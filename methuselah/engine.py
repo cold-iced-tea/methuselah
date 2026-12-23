@@ -1539,14 +1539,10 @@ class Engine:
             self._sync_real_clock_if_needed()
             player = self._player_row()
             npc = self._resolve_person(person_query, prefer_here=True)
-            if npc["id"] == player["id"]:
-                raise RefusalError("You cannot hold a conversation with yourself")
-            if npc["status"] != "alive":
-                raise RefusalError(f"{npc['name']} is not available to talk")
             now = self._current_time()
-            npc_loc, npc_act = effective_person_location(self.conn, npc, now)
-            if npc_loc != player["location_id"]:
-                raise RefusalError(f"{npc['name']} is not here")
+            npc_loc, npc_act = validate_live_interaction(
+                self.conn, player, npc, sim_time=now, verb="talk"
+            )
 
             self._mark_person_met(npc["id"])
             self._mark_lead_pointed(f"person:{npc['id']}")
@@ -1828,6 +1824,7 @@ class Engine:
             player = self._player_row()
             npc = self._resolve_person(with_person, prefer_here=True)
             now = self._current_time()
+            validate_live_interaction(self.conn, player, npc, sim_time=now, verb="record")
             ev = self.log.append(
                 sim_time=now,
                 event_type="transcript_recorded",
@@ -1929,12 +1926,9 @@ class Engine:
             if fact is None or not person_knows(self.conn, player["id"], fact_id):
                 raise RefusalError("Unknown fact")
             npc = self._resolve_person(person_query, prefer_here=True)
-            if npc["id"] == player["id"]:
-                raise RefusalError("Cannot tell yourself")
-            if npc["status"] != "alive":
-                raise RefusalError(f"{npc['name']} is not available")
-            if effective_person_location(self.conn, npc, self._current_time())[0] != player["location_id"]:
-                raise RefusalError(f"{npc['name']} is not here")
+            validate_live_interaction(
+                self.conn, player, npc, sim_time=self._current_time(), verb="tell"
+            )
             return self._create_proposal(
                 action_type="tell",
                 summary=f"Disclose {fact_id} to {npc['name']}",
@@ -2609,11 +2603,11 @@ class Engine:
             elif atype == "tell":
                 npc_id = params["to_person_id"]
                 fid = params["fact_id"]
-                npc = self.conn.execute("SELECT * FROM people WHERE id = ?", (npc_id,)).fetchone()
-                if npc is None or effective_person_location(self.conn, npc, now)[0] != player["location_id"]:
-                    raise RefusalError("Recipient is no longer present")
-                if not person_knows(self.conn, player["id"], fid):
+                fact = player_visible_fact_lookup(self.conn, player["id"], fid)
+                if fact is None or not person_knows(self.conn, player["id"], fid):
                     raise RefusalError("Unknown fact")
+                npc = self.conn.execute("SELECT * FROM people WHERE id = ?", (npc_id,)).fetchone()
+                validate_live_interaction(self.conn, player, npc, sim_time=now, verb="tell")
                 self._mark_person_met(npc_id)
                 self.log.append(
                     sim_time=now,
@@ -2854,24 +2848,14 @@ class Engine:
             elif atype == "act":
                 sit_id = params["situation_id"]
                 act_id = params["action_id"]
-                sit = self.conn.execute("SELECT * FROM situations WHERE id = ?", (sit_id,)).fetchone()
-                if sit is None or sit["resolved"]:
-                    raise RefusalError("That situation is already resolved")
-                template = json.loads(sit["template_json"])
-                bindings = json.loads(sit["bindings_json"])
-                act = next((a for a in template.get("actions", []) if a.get("id") == act_id), None)
-                if act is None:
-                    raise RefusalError("Unknown action")
-                if not evaluate_all_conditions(
-                    self.conn, act.get("if", []), bindings=bindings, sit_row=sit, player_id=player["id"]
-                ):
-                    raise RefusalError(render_prose(act.get("refusal", "Conditions no longer met."), bindings, self.conn, player["id"]))
-
-                cost = act.get("cost") or {}
-                cost_money = int(cost.get("money", 0))
-                cost_minutes = int(cost.get("minutes", 0))
-                if cost_money > 0 and account_balance(self.conn, player["id"]) < cost_money:
-                    raise RefusalError(f"Insufficient funds: need {cost_money} scrip")
+                sit, act, bindings, cost_money, cost_minutes = validate_action_at_confirm(
+                    self.conn,
+                    situation_id=sit_id,
+                    action_id=act_id,
+                    viewer_id=player["id"],
+                    place_id=player["location_id"],
+                    sim_time=now,
+                )
 
                 if cost_minutes > 0:
                     self._advance_to(add_duration(now, minutes=cost_minutes), through=True, reason=f"act:{act_id}")
