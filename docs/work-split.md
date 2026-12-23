@@ -139,3 +139,17 @@ Astra's third review of 121ffc0 (its report is the brief for this section) found
 **E. Saves are safe.** A supported `backup` command; rebuild checks the chain first, works on a copy, and replaces the save only if the result validates. Malformed queued work ends as a recorded failure and never blocks time. (3, and the queue part of 1 and 2)
 **F. Casting must be playable.** A cast is valid only if the schedules let the needed meetings happen before their deadlines. (14)
 **G.** Replay places a new character where they were. (16)
+
+# Ninth additions (2026-12-23), from seeds 31 and 32 (docs/playtests/round-2/)
+- **People keep up with the world.** (content, checked by the validator) Any line that names a date, a ship's plans, an offer, a count of days or a dispute needs a `when`, and a later version for after it changes. Once the Patient Margin is lost, nobody says she leaves Friday. The validator runs each situation to each ending and to 12 weeks, then flags lines that contradict the state.
+- **Jobs and notices change at the moment the world does.** (engine) A grounded or lost ship, a passed deadline or a finished shift updates offers, notices and signs together. `job quit` never relists a finished or expired job.
+- **Coming back works.** (engine) After a long wait or on `load`, `recap` tells the player in sentences what they know has changed, what they promised or were owed, and what they had been doing, with names. `wait` names what the player would have noticed. `ledger` lists dated transactions with the reason for each.
+- **Actions show when they can be done.** (engine) At 14:00 at berth 14, looking at the door is possible. `act` matches plain phrases ("pull the docket"). Learning one fact early never makes others unreachable.
+- **Words match loosely.** (conversation) Case, hyphens, spaces, plurals and common synonyms make no difference, so "Patient Margin" and "bots" match. An unknown command gets a plain sentence, never a parser dump. Durations accept weekdays.
+- **No one pays out what the player should not.** An action's cost shown to the player is what the player pays, and a deal between two other people never needs the player's money.
+
+# Tenth additions (2026-12-23), from Nat and the heir (docs/playtests/round-2/)
+- **Threats are not keys.** (conversation, content) A threat, lie or insult has its own effect: lower trust, a refusal, a warning, a call to the port office, word getting around. It never opens a guarded topic by containing the right words. Fear may move some people, once, and they remember it.
+- **Danger is ordinary.** (part A) A player can be hurt or killed through play: a vacuum, a machine, a fight, neglect. The game says when something is deadly before the player confirms. `help` and a refused `attempt` list what can be attempted in plain words. Testers must be able to reach death without knowing any internal name.
+- **Heirs are people.** (part A) Naming an heir takes effect at the registry or port office. The heir hears about it, has something to say, may decline, and it changes how they treat the player. If a dead player has no accepted heir, the estate is auctioned.
+- **Taking and stealing** (part A) work on things that exist, have owners, and are noticed by whoever is there.

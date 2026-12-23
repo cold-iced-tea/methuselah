@@ -352,5 +352,27 @@
   "greeting": "Quiet morning. Wipe your boots by the rail and say what you're after.",
   "refusal_reply": "Wise enough. Nobody on Deck 3 loses sleep when a newcomer says no.",
   "repeat_reply": "Already told you plain. Old ears don't improve a number on the third pass.",
-  "wake_reply": "He slips a strip of torn paper into his book to save the page before looking up. 'Curtains mean lights out on this deck, friend.'"
+  "wake_reply": "He slips a strip of torn paper into his book to save the page before looking up. 'Curtains mean lights out on this deck, friend.'",
+  "reactions": {
+    "threat": {
+      "kind": "stand_firm",
+      "trust_delta": -25,
+      "says": "He sets his book down flat. 'Old hands don't jump at loud mouths. Take a breath or sleep out on the concourse.'"
+    },
+    "lie": {
+      "kind": "spread_word",
+      "trust_delta": -15,
+      "says": "Deck 3's a small corridor. Folks learn fast whose word bends when the rent comes due."
+    },
+    "insult": {
+      "kind": "spread_word",
+      "trust_delta": -15,
+      "says": "I've been called worse in thinner air. Just don't expect anyone here to watch your bunk."
+    },
+    "named_heir": {
+      "accepts": true,
+      "trust_delta": 15,
+      "says": "I'm sixty-three, friend, so I'm not the safest bet on the calendar—but if you mean it, I'll make sure nothing gets pinched."
+    }
+  }
 }

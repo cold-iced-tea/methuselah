@@ -232,7 +232,99 @@
       "says": "A berth is a signed working bunk and crew share aboard my ship—nine weeks round trip to the Outer Belt relay depots, basic rations included, 1,400 scrip paid on return.",
       "when": [
         {
-          "type": "always"
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "berthed"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "berth",
+        "hand",
+        "hire",
+        "voyage",
+        "what is a berth"
+      ],
+      "says": "Port office put us under a hold. I'm not hiring hands until the door paperwork clears.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "grounded"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "berth",
+        "hand",
+        "hire",
+        "voyage",
+        "what is a berth"
+      ],
+      "says": "We cleared outward bound—crew list is locked for the run.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "departed"
+            },
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "in_transit"
+            }
+          ]
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "berth",
+        "hand",
+        "hire",
+        "voyage",
+        "what is a berth"
+      ],
+      "says": "The ship didn't make it back. No berth to offer.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "lost"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "berth",
+        "hand",
+        "hire",
+        "voyage",
+        "what is a berth"
+      ],
+      "says": "We're back from the run and settling the ledger before posting another berth.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "arrived"
         }
       ],
       "reveals": null
@@ -280,7 +372,91 @@
       "says": "She's an honest ship. Tight margins, same as every independent along this arm, and cargo is ready to seal once the crew list closes.",
       "when": [
         {
-          "type": "always"
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "berthed"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "ship",
+        "patient margin",
+        "patient-margin",
+        "cargo",
+        "berth 14"
+      ],
+      "says": "Port office tagged us grounded. Sitting on a cold collar earns nobody a scrip.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "grounded"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "ship",
+        "patient margin",
+        "patient-margin",
+        "cargo",
+        "berth 14"
+      ],
+      "says": "We cleared outward bound for the Outer Belt relays.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "departed"
+            },
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "in_transit"
+            }
+          ]
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "ship",
+        "patient margin",
+        "patient-margin",
+        "cargo",
+        "berth 14"
+      ],
+      "says": "She's lost. Nothing left to say about the hull.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "lost"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "ship",
+        "patient margin",
+        "patient-margin",
+        "cargo",
+        "berth 14"
+      ],
+      "says": "Made the round trip in one piece. Clearing cargo and accounts now.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "arrived"
         }
       ],
       "reveals": null
@@ -339,6 +515,224 @@
       ],
       "says": "Petra quoted 1,900 and two days' bay time for a fresh seal. I told her after this run, when the freight clears. A ship doesn't earn scrip sitting cold on a collar.",
       "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "berthed"
+        },
+        {
+          "type": "value_compare",
+          "subject": "patient-margin",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "captain-oyelaran",
+              "other": "$player",
+              "min": 20
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-seal-quote-deferred"
+    },
+    {
+      "ask": [
+        "seal",
+        "door",
+        "quote",
+        "repair",
+        "petra",
+        "yard"
+      ],
+      "says": "The seal's been replaced and signed off. Petra took 1,900 and two days' bay time.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "patient-margin",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": true
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "captain-oyelaran",
+              "other": "$player",
+              "min": 20
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-seal-quote-deferred"
+    },
+    {
+      "ask": [
+        "seal",
+        "door",
+        "quote",
+        "repair",
+        "petra",
+        "yard"
+      ],
+      "says": "Port grounded us over that door. Petra's 1,900 quote isn't waiting on a voyage anymore—we don't leave until it's fixed.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "grounded"
+        },
+        {
+          "type": "value_compare",
+          "subject": "patient-margin",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "captain-oyelaran",
+              "other": "$player",
+              "min": 20
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-seal-quote-deferred"
+    },
+    {
+      "ask": [
+        "seal",
+        "door",
+        "quote",
+        "repair",
+        "petra",
+        "yard"
+      ],
+      "says": "We cleared berth without changing it. Out on the run now.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "departed"
+            },
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "in_transit"
+            }
+          ]
+        },
+        {
+          "type": "value_compare",
+          "subject": "patient-margin",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "captain-oyelaran",
+              "other": "$player",
+              "min": 20
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-seal-quote-deferred"
+    },
+    {
+      "ask": [
+        "seal",
+        "door",
+        "quote",
+        "repair",
+        "petra",
+        "yard"
+      ],
+      "says": "She's gone. That 1,900 quote doesn't matter anymore.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "lost"
+        },
         {
           "type": "any",
           "conds": [
@@ -498,5 +892,27 @@
   "greeting": "Afternoon. Step clear of the hatch cables and speak plain.",
   "refusal_reply": "Fair. Better a man says no on the dock than regrets it three weeks out.",
   "repeat_reply": "You heard my answer the first time. My mind's not a ledger you flip back and forth.",
-  "wake_reply": "He sits upright slowly to spare his knees and steadies a hand on the doorframe. 'If the mooring clamps aren't slipping, let an old man sleep.'"
+  "wake_reply": "He sits upright slowly to spare his knees and steadies a hand on the doorframe. 'If the mooring clamps aren't slipping, let an old man sleep.'",
+  "reactions": {
+    "threat": {
+      "kind": "stand_firm",
+      "trust_delta": -30,
+      "says": "Step off my collar before I show you how far sixty-year-old knuckles still reach. Nobody bullies a captain on his own dock."
+    },
+    "lie": {
+      "kind": "refuse",
+      "trust_delta": -20,
+      "says": "You just lost my ear. Bring clean papers next time, or walk down another arm."
+    },
+    "insult": {
+      "kind": "refuse",
+      "trust_delta": -15,
+      "says": "I've taken worse from solar flares and port wardens. Take your mouth off my berth."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": 5,
+      "says": "I've got a hull and a crew to carry already. Find someone ashore who'll stay put to answer the registry clerk."
+    }
+  }
 }

@@ -225,8 +225,105 @@
         "claim",
         "outage"
       ],
-      "says": "Kestrel-4's automated extraction rig stopped reporting nineteen days ago. Logged in the public telemetry gap file, plain as day.",
+      "says": "Kestrel-4's automated extraction rig has gone silent—logged in the public telemetry gap file at the port office. Pull the docket for the exact last ping date.",
       "when": [
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "rig_online",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "sale_closed",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "kestrel"
+            },
+            {
+              "type": "asked_about",
+              "topic": "telemetry"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "kestrel4-occupation-lapse"
+            }
+          ]
+        }
+      ],
+      "reveals": "kestrel4-occupation-lapse"
+    },
+    {
+      "ask": [
+        "kestrel",
+        "telemetry",
+        "rig",
+        "claim",
+        "outage"
+      ],
+      "says": "Kestrel-4's rig came back online after the charter run. Telemetry file's been updated.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "rig_online",
+          "op": "==",
+          "value": true
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "kestrel"
+            },
+            {
+              "type": "asked_about",
+              "topic": "telemetry"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "kestrel4-occupation-lapse"
+            }
+          ]
+        }
+      ],
+      "reveals": "kestrel4-occupation-lapse"
+    },
+    {
+      "ask": [
+        "kestrel",
+        "telemetry",
+        "rig",
+        "claim",
+        "outage"
+      ],
+      "says": "Quarterly audit flagged that silent Kestrel-4 rig right after escrow cleared.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "sale_closed",
+          "op": "==",
+          "value": true
+        },
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "rig_online",
+          "op": "==",
+          "value": false
+        },
         {
           "type": "any",
           "conds": [
@@ -386,5 +483,27 @@
   "greeting": "Good morning. State a manifest number or a plain question—I've got a stack waiting.",
   "refusal_reply": "Good. Not every offer on these docks deserves a signature.",
   "repeat_reply": "I already answered that clearly. The filing hasn't sprouted extra lines since.",
-  "wake_reply": "She pulls her spectacles off the bedside hook and peers sharply over the top rim. 'Archive hours are posted on the door. Read them in daylight.'"
+  "wake_reply": "She pulls her spectacles off the bedside hook and peers sharply over the top rim. 'Archive hours are posted on the door. Read them in daylight.'",
+  "reactions": {
+    "threat": {
+      "kind": "call_port_office",
+      "trust_delta": -30,
+      "says": "One more threat at a filing window and I stamp a security flag straight onto your dock pass."
+    },
+    "lie": {
+      "kind": "call_port_office",
+      "trust_delta": -20,
+      "says": "False declarations at the Port Office carry a docket entry. Say the truth or step back from the counter."
+    },
+    "insult": {
+      "kind": "dismiss",
+      "trust_delta": -10,
+      "says": "I've got three stacks of manifests waiting and zero patience for rudeness. Next."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": 0,
+      "says": "I already keep one son's name on my form and half the station's filings on my desk. Choose someone who isn't your records clerk."
+    }
+  }
 }

@@ -180,7 +180,7 @@
       "with": "$registrar",
       "npc": {
         "who": "$registrar",
-        "after": "4d",
+        "after": "5950m",
         "if": [
           {"type": "value_compare", "subject": "$registry", "key": "audit_filed", "op": "==", "value": false},
           {"type": "value_compare", "subject": "$registry", "key": "self_disclosed", "op": "==", "value": false}
