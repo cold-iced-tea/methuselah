@@ -78,6 +78,7 @@ from methuselah.situations import (
     fire_situation_npc_action,
     fire_situation_pressure,
     fire_situation_trace,
+    fire_situation_visit,
     instantiate_situation,
     list_available_actions,
     register_situation_handlers,
@@ -1390,6 +1391,14 @@ class Engine:
                 situation_id=p["situation_id"],
                 action_index=int(p["action_index"]),
             )
+            return
+
+        if kind == "situation_visit_start":
+            fire_situation_visit(self.conn, self.log, sim_time=due_time, payload=p, is_end=False)
+            return
+
+        if kind == "situation_visit_end":
+            fire_situation_visit(self.conn, self.log, sim_time=due_time, payload=p, is_end=True)
             return
 
         if kind == "situation_trace":
