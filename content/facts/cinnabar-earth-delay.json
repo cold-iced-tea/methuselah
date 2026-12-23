@@ -1,0 +1,7 @@
+{
+  "id": "cinnabar-earth-delay",
+  "statement": "Ceres-to-Earth light lag runs thirteen to thirty-three minutes one way, keeping the Cinnabar Express's sealed clinical and diplomatic mail pouches full.",
+  "truth": true,
+  "hidden": false,
+  "about": ["cinnabar-express", "helena-kwame", "berths-north"]
+}

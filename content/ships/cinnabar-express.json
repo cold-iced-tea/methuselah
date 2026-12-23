@@ -3,6 +3,7 @@
   "name": "Cinnabar Express",
   "kind": "scheduled",
   "berth": "berths-north",
+  "yard": "repair-yard",
   "status": "berthed",
   "route": "Ceres - Earth fast courier and passenger transfer",
   "timetable": {
@@ -12,7 +13,9 @@
     "dock_stay_days": 28
   },
   "departure_conditions": null,
-  "crew": [],
+  "crew": [
+    {"role": "purser", "person": "helena-kwame"}
+  ],
   "berths": [
     {"role": "steward", "pay": 2200, "voyage_duration": "18w", "status": "closed", "note": "Company contract; Earth-adapted applicants preferred"}
   ],

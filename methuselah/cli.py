@@ -1,0 +1,414 @@
+"""Command-line interface for Methuselah (JSON and readable text output)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from typing import Any
+
+from methuselah.engine import Engine
+from methuselah.operations import RefusalError
+
+
+def _extract_global_flags(argv: list[str]) -> tuple[list[str], str | None, bool, bool]:
+    """Allow --save, --json, and --storyteller anywhere before or after the subcommand."""
+    cleaned: list[str] = []
+    save_path: str | None = None
+    json_mode = False
+    storyteller = False
+    i = 0
+    while i < len(argv):
+        tok = argv[i]
+        if tok == "--json":
+            json_mode = True
+            i += 1
+        elif tok == "--storyteller":
+            storyteller = True
+            i += 1
+        elif tok in ("--save", "--db") and i + 1 < len(argv):
+            save_path = argv[i + 1]
+            i += 2
+        elif tok.startswith("--save="):
+            save_path = tok.split("=", 1)[1]
+            i += 1
+        elif tok.startswith("--db="):
+            save_path = tok.split("=", 1)[1]
+            i += 1
+        else:
+            cleaned.append(tok)
+            i += 1
+    return cleaned, save_path, json_mode, storyteller
+
+
+def _format_text(cmd: str, data: Any) -> str:
+    """Render command data as concise, player-safe readable text."""
+    if not isinstance(data, dict):
+        return str(data)
+
+    if cmd == "new":
+        lines = []
+        if data.get("opening"):
+            lines.append(data["opening"])
+            lines.append("")
+        lines.append(f"Campaign started (seed={data['seed']}, clock={data['clock']}, time={data['time']}).")
+        return "\n".join(lines)
+
+    if cmd == "help":
+        lines = [data.get("summary", ""), ""]
+        for c in data.get("commands", []):
+            lines.append(f"  {c['command']:<38} {c['description']}")
+        return "\n".join(lines)
+
+    if cmd == "look":
+        pl = data["place"]
+        lines = [
+            f"{pl['name']} ({data['time']}, open {pl.get('open_hours', '24h')})",
+            pl.get("description", ""),
+        ]
+        if data.get("people"):
+            ppl = ", ".join(f"{p['display']} ({p['activity']})" for p in data["people"])
+            lines.append(f"Here: {ppl}")
+        if data.get("ships"):
+            ships = ", ".join(f"{s['name']} [{s['status']}]" for s in data["ships"])
+            lines.append(f"Ships: {ships}")
+        if pl.get("exits"):
+            ex_str = ", ".join(
+                f"{e['name']} ({e['minutes']}m, {e['open_hours']})" for e in pl["exits"]
+            )
+            lines.append(f"Exits: {ex_str}")
+        if data.get("traces"):
+            lines.append("Notices:")
+            for tr in data["traces"]:
+                lines.append(f"  - {tr['text']}")
+        return "\n".join(lines)
+
+    if cmd == "people":
+        if not data.get("people"):
+            return "Nobody else is here."
+        return "\n".join(f"- {p['display']} ({p['activity']})" for p in data["people"])
+
+    if cmd == "talk":
+        who = data["person"]["name"]
+        if not data.get("shared"):
+            return f"{who} has nothing to add on '{data.get('topic', '')}'."
+        lines = [f"{who} says:"]
+        for item in data["shared"]:
+            lines.append(f"  - [{item['fact']}] {item['statement']}")
+        return "\n".join(lines)
+
+    if "proposal_id" in data and data.get("status") == "pending":
+        lines = [f"Proposal {data['proposal_id']}: {data['summary']}"]
+        if data.get("notice"):
+            lines.append(f"Note: {data['notice']}")
+        lines.append(f"Run `confirm {data['proposal_id']}` or `decline {data['proposal_id']}`.")
+        return "\n".join(lines)
+
+    if cmd == "brief":
+        pub = data["public"]
+        lines = [
+            f"Time: {pub['time']} | Place: {pub['place']['name']} | Player: {pub['player']['name']} ({pub['player']['money']} scrip)",
+        ]
+        if pub.get("people"):
+            lines.append("Present: " + ", ".join(p["display"] for p in pub["people"]))
+        if pub.get("promises"):
+            lines.append("Open promises: " + "; ".join(f"{p['id']}: {p['text']}" for p in pub["promises"]))
+        if "storyteller_only" in data:
+            lines.append("--- STORYTELLER ONLY ---")
+            st = data["storyteller_only"]
+            lines.append(f"Hidden facts: {len(st.get('hidden_facts', []))}")
+            for sid, sit in st.get("situations", {}).items():
+                lines.append(f"Situation {sid}: status={sit['status']} outcome={sit['outcome']}")
+        return "\n".join(lines)
+
+    if cmd == "why":
+        lines = [f"Fact {data['fact']}: {data['statement']}"]
+        for step in data.get("chain", []):
+            lines.append(f"  - {step['time']} via {step['source']}: {step['belief']}")
+        return "\n".join(lines)
+
+    if cmd == "ledger":
+        lines = [f"Ledger balanced={data['balanced']} (debits={data['total_debits']}, credits={data['total_credits']})"]
+        for acc, bal in sorted(data.get("balances", {}).items()):
+            lines.append(f"  {acc}: {bal}")
+        return "\n".join(lines)
+
+    return json.dumps(data, indent=2)
+
+
+def _emit(ok: bool, payload: Any, *, json_mode: bool, cmd: str = "", exit_code: int = 0) -> int:
+    if json_mode:
+        if ok:
+            print(json.dumps({"ok": True, "data": payload}, ensure_ascii=True))
+        else:
+            print(json.dumps({"ok": False, "reason": str(payload)}, ensure_ascii=True))
+    else:
+        if ok:
+            print(_format_text(cmd, payload))
+        else:
+            print(f"Refused: {payload}" if exit_code == 2 else f"Error: {payload}")
+    return exit_code
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="methuselah", add_help=False)
+    sub = parser.add_subparsers(dest="command")
+
+    p_new = sub.add_parser("new")
+    p_new.add_argument("--seed", type=int, default=1)
+    p_new.add_argument("--content", default="content")
+    p_new.add_argument("--clock", choices=["test", "real"], default="real")
+    p_new.add_argument("--player", default="Kash")
+    p_new.add_argument("--recast", action="store_true")
+    p_new.add_argument("--force", action="store_true")
+
+    sub.add_parser("load")
+    sub.add_parser("help")
+
+    p_look = sub.add_parser("look")
+    p_look.add_argument("target", nargs="?")
+
+    p_people = sub.add_parser("people")
+    p_people.add_argument("--all", action="store_true")
+
+    p_move = sub.add_parser("move")
+    p_move.add_argument("place", nargs="+")
+
+    for wname in ("wait", "advance"):
+        p_w = sub.add_parser(wname)
+        p_w.add_argument("duration")
+        p_w.add_argument("--through", action="store_true")
+
+    p_talk = sub.add_parser("talk")
+    p_talk.add_argument("person", nargs="+")
+    p_talk.add_argument("--topic", default="")
+
+    p_tell = sub.add_parser("tell")
+    p_tell.add_argument("person", nargs="+")
+    p_tell.add_argument("--fact", required=True)
+    p_tell.add_argument("--reveal-source", action="store_true")
+
+    p_rec = sub.add_parser("record")
+    p_rec.add_argument("--with", dest="with_person", required=True)
+    p_rec.add_argument("--text", required=True)
+
+    p_pay = sub.add_parser("pay")
+    p_pay.add_argument("person")
+    p_pay.add_argument("amount", type=int)
+    p_pay.add_argument("--for", dest="reason", required=True)
+
+    p_contract = sub.add_parser("contract")
+    c_sub = p_contract.add_subparsers(dest="contract_cmd")
+    c_off = c_sub.add_parser("offer")
+    c_off.add_argument("contract_id", nargs="?")
+    c_off.add_argument("--with", dest="counterparty")
+    c_off.add_argument("--title")
+    c_off.add_argument("--amount", type=int, default=0)
+    c_off.add_argument("--interest", type=float, default=0.0)
+    c_off.add_argument("--payee")
+    c_off.add_argument("--due")
+    c_off.add_argument("--terms", default="")
+
+    c_sign = c_sub.add_parser("sign")
+    c_sign.add_argument("contract_id")
+    c_sign.add_argument("--by")
+
+    c_show = c_sub.add_parser("show")
+    c_show.add_argument("contract_id", nargs="?")
+
+    p_job = sub.add_parser("job")
+    j_sub = p_job.add_subparsers(dest="job_cmd")
+    j_sub.add_parser("list")
+    j_take = j_sub.add_parser("take")
+    j_take.add_argument("job_id")
+    j_quit = j_sub.add_parser("quit")
+    j_quit.add_argument("job_id", nargs="?")
+    j_work = j_sub.add_parser("work")
+    j_work.add_argument("job_id", nargs="?")
+
+    p_prom = sub.add_parser("promise")
+    pr_sub = p_prom.add_subparsers(dest="promise_cmd")
+    pr_add = pr_sub.add_parser("add")
+    pr_add.add_argument("--to", required=True)
+    pr_add.add_argument("--text", required=True)
+    pr_add.add_argument("--due")
+    pr_keep = pr_sub.add_parser("keep")
+    pr_keep.add_argument("promise_id")
+    pr_keep.add_argument("--note", default="")
+    pr_break = pr_sub.add_parser("break")
+    pr_break.add_argument("promise_id")
+    pr_break.add_argument("--note", default="")
+    pr_list = pr_sub.add_parser("list")
+    pr_list.add_argument("--open", action="store_true")
+
+    p_heir = sub.add_parser("heir")
+    h_sub = p_heir.add_subparsers(dest="heir_cmd")
+    h_name = h_sub.add_parser("name")
+    h_name.add_argument("person", nargs="+")
+
+    p_act = sub.add_parser("act")
+    p_act.add_argument("action", nargs="*")
+
+    p_att = sub.add_parser("attempt")
+    p_att.add_argument("--text", required=True)
+    p_att.add_argument("--effects", required=True)
+
+    p_conf = sub.add_parser("confirm")
+    p_conf.add_argument("proposal_id")
+    p_conf.add_argument("--by-player", default="")
+
+    p_dec = sub.add_parser("decline")
+    p_dec.add_argument("proposal_id")
+    p_dec.add_argument("--by-player", default="")
+
+    sub.add_parser("brief")
+
+    p_hist = sub.add_parser("history")
+    p_hist.add_argument("--about")
+    p_hist.add_argument("--search")
+    p_hist.add_argument("--limit", type=int, default=200)
+
+    p_why = sub.add_parser("why")
+    p_why.add_argument("fact_id")
+
+    sub.add_parser("ledger")
+    sub.add_parser("check")
+    sub.add_parser("rebuild")
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    cleaned, save_path, json_mode, storyteller = _extract_global_flags(raw_argv)
+
+    parser = _build_parser()
+    try:
+        args = parser.parse_args(cleaned)
+    except SystemExit as exc:
+        # Handle argparse errors cleanly with JSON format when --json is enabled.
+        if exc.code == 0:
+            return 0
+        return _emit(False, "Invalid command or arguments", json_mode=json_mode, exit_code=1)
+
+    cmd = args.command
+    if not cmd:
+        return _emit(False, "No command specified (try `help`)", json_mode=json_mode, exit_code=1)
+
+    if cmd == "help":
+        with Engine(":memory:") as eng:
+            return _emit(True, eng.help_info(), json_mode=json_mode, cmd="help", exit_code=0)
+
+    if not save_path:
+        return _emit(False, "Missing --save <file>", json_mode=json_mode, exit_code=1)
+
+    try:
+        with Engine(save_path) as eng:
+            if cmd == "new":
+                data = eng.new_campaign(
+                    seed=args.seed,
+                    content_dir=args.content,
+                    clock_mode=args.clock,
+                    player_name=args.player,
+                    recast=args.recast,
+                    force=args.force,
+                )
+            elif cmd == "load":
+                data = eng.load()
+            elif cmd == "look":
+                data = eng.look(target=args.target)
+            elif cmd == "people":
+                data = eng.people(show_all=args.all)
+            elif cmd == "move":
+                data = eng.move(" ".join(args.place))
+            elif cmd in ("wait", "advance"):
+                data = eng.wait(args.duration, through=args.through)
+            elif cmd == "talk":
+                data = eng.talk(" ".join(args.person), topic=args.topic)
+            elif cmd == "tell":
+                data = eng.propose_tell(" ".join(args.person), fact_id=args.fact, reveal_source=args.reveal_source)
+            elif cmd == "record":
+                data = eng.record(with_person=args.with_person, text=args.text)
+            elif cmd == "pay":
+                data = eng.propose_pay(args.person, args.amount, reason=args.reason)
+            elif cmd == "contract":
+                if args.contract_cmd == "offer":
+                    data = eng.propose_contract_offer(
+                        args.contract_id,
+                        counterparty=args.counterparty,
+                        title=args.title,
+                        amount=args.amount,
+                        interest_pct=args.interest,
+                        payee=args.payee,
+                        due=args.due,
+                        terms=args.terms,
+                    )
+                elif args.contract_cmd == "sign":
+                    data = eng.contract_sign(args.contract_id, by=args.by)
+                elif args.contract_cmd == "show":
+                    data = eng.contract_show(args.contract_id)
+                else:
+                    return _emit(False, "Usage: contract offer|sign|show", json_mode=json_mode, exit_code=1)
+            elif cmd == "job":
+                if args.job_cmd == "list":
+                    data = eng.job_list()
+                elif args.job_cmd == "take":
+                    data = eng.propose_job_take(args.job_id)
+                elif args.job_cmd == "quit":
+                    data = eng.job_quit(args.job_id)
+                elif args.job_cmd == "work":
+                    data = eng.job_work(args.job_id)
+                else:
+                    return _emit(False, "Usage: job list|take|quit|work", json_mode=json_mode, exit_code=1)
+            elif cmd == "promise":
+                if args.promise_cmd == "add":
+                    data = eng.propose_promise_add(to_person=args.to, text=args.text, due=args.due)
+                elif args.promise_cmd == "keep":
+                    data = eng.resolve_promise(args.promise_id, status="kept", note=args.note)
+                elif args.promise_cmd == "break":
+                    data = eng.resolve_promise(args.promise_id, status="broken", note=args.note)
+                elif args.promise_cmd == "list":
+                    data = eng.promise_list(open_only=args.open)
+                else:
+                    return _emit(False, "Usage: promise add|keep|break|list", json_mode=json_mode, exit_code=1)
+            elif cmd == "heir":
+                if args.heir_cmd == "name":
+                    data = eng.propose_heir_name(" ".join(args.person))
+                else:
+                    return _emit(False, "Usage: heir name PERSON", json_mode=json_mode, exit_code=1)
+            elif cmd == "act":
+                if args.action:
+                    data = eng.propose_act(" ".join(args.action))
+                else:
+                    data = eng.act_list()
+            elif cmd == "attempt":
+                try:
+                    effects = json.loads(args.effects)
+                except json.JSONDecodeError as exc:
+                    raise RefusalError(f"Invalid --effects JSON: {exc}") from exc
+                data = eng.propose_attempt(text=args.text, effects=effects)
+            elif cmd == "confirm":
+                data = eng.confirm(args.proposal_id, by_player=args.by_player)
+            elif cmd == "decline":
+                data = eng.decline(args.proposal_id, by_player=args.by_player)
+            elif cmd == "brief":
+                data = eng.brief(storyteller=storyteller)
+            elif cmd == "history":
+                data = eng.history(about=args.about, search=args.search, storyteller=storyteller, limit=args.limit)
+            elif cmd == "why":
+                data = eng.why(args.fact_id, storyteller=storyteller)
+            elif cmd == "ledger":
+                data = eng.ledger(storyteller=storyteller)
+            elif cmd == "check":
+                data = eng.check()
+            elif cmd == "rebuild":
+                data = eng.rebuild()
+            else:
+                return _emit(False, f"Unknown command: {cmd}", json_mode=json_mode, exit_code=1)
+
+            return _emit(True, data, json_mode=json_mode, cmd=cmd, exit_code=0)
+
+    except RefusalError as exc:
+        return _emit(False, str(exc), json_mode=json_mode, exit_code=2)
+    except Exception as exc:
+        return _emit(False, f"Internal error: {exc}", json_mode=json_mode, exit_code=1)

@@ -17,6 +17,7 @@ DERIVED_TABLES = [
     "ledger_lines",
     "people",
     "met_people",
+    "pointed_leads",
     "schedules",
     "relationships",
     "ships",
@@ -131,6 +132,7 @@ CREATE TABLE IF NOT EXISTS people (
     bunk_place_id TEXT,
     bunk_paid_until TEXT,
     heir_id TEXT,
+    heir_registered INTEGER NOT NULL DEFAULT 0,
     public_bio TEXT NOT NULL DEFAULT '',
     appearance TEXT NOT NULL DEFAULT '',
     private_notes TEXT NOT NULL DEFAULT '',
@@ -148,6 +150,12 @@ CREATE TABLE IF NOT EXISTS met_people (
     person_id TEXT NOT NULL,
     met_at TEXT NOT NULL,
     PRIMARY KEY (player_id, person_id)
+);
+
+CREATE TABLE IF NOT EXISTS pointed_leads (
+    observer_id TEXT NOT NULL,
+    lead_key TEXT NOT NULL,
+    PRIMARY KEY (observer_id, lead_key)
 );
 
 CREATE TABLE IF NOT EXISTS schedules (
@@ -189,6 +197,7 @@ CREATE TABLE IF NOT EXISTS ships (
     departed_at TEXT,
     expected_return_at TEXT,
     condition TEXT NOT NULL DEFAULT 'nominal',
+    outcome TEXT,
     notes TEXT NOT NULL DEFAULT ''
 );
 
@@ -278,6 +287,8 @@ CREATE TABLE IF NOT EXISTS contracts (
     contingent_on_ship_id TEXT,
     amount INTEGER NOT NULL DEFAULT 0,
     interest_pct REAL NOT NULL DEFAULT 0.0,
+    repayment_rate REAL NOT NULL DEFAULT 1.0,
+    loss_recorded INTEGER NOT NULL DEFAULT 0,
     contributors_json TEXT NOT NULL DEFAULT '[]',
     due_at TEXT,
     expires_at TEXT,
@@ -401,12 +412,13 @@ CREATE INDEX IF NOT EXISTS idx_due_events_order ON due_events(status, due_time, 
 
 
 def connect(db_path: str | Path) -> sqlite3.Connection:
-    """Open a SQLite connection configured for deterministic single-file storage."""
+    """Open a SQLite connection configured for deterministic single-file concurrent storage."""
     path_str = str(db_path)
     if path_str != ":memory:":
         Path(path_str).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path_str)
+    conn = sqlite3.connect(path_str, timeout=30.0, isolation_level=None)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 30000")
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA synchronous = NORMAL")
     return conn
@@ -419,14 +431,49 @@ def init_schema(conn: sqlite3.Connection) -> None:
 
 
 def reset_derived_tables(conn: sqlite3.Connection) -> None:
-    """Drop and recreate all derived tables while preserving the append-only event log."""
-    conn.execute("PRAGMA foreign_keys = OFF")
-    try:
-        for table in reversed(DERIVED_TABLES):
-            conn.execute(f"DROP TABLE IF EXISTS {table}")
-        conn.executescript(DERIVED_SCHEMA)
-    finally:
-        conn.execute("PRAGMA foreign_keys = ON")
+    """Clear all derived tables in reverse FK dependency order inside a transaction.
+
+    Never uses executescript() (which implicitly commits), so a failed rebuild
+    rolls back cleanly without leaving half-rebuilt state.
+    """
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
+    # Child tables first so deletion succeeds with PRAGMA foreign_keys = ON.
+    delete_order = [
+        "due_events",
+        "traces",
+        "situations",
+        "proposals",
+        "promises",
+        "jobs",
+        "hold_deposits",
+        "contracts",
+        "debts",
+        "attributes",
+        "knowledge_claims",
+        "facts",
+        "ship_timetable",
+        "ships",
+        "relationships",
+        "schedules",
+        "pointed_leads",
+        "met_people",
+        "people",
+        "ledger_lines",
+        "ledger_entries",
+        "accounts",
+        "routes",
+        "places",
+        "state_meta",
+    ]
+    for table in delete_order:
+        conn.execute(f"DELETE FROM {table}")
+    # Reset AUTOINCREMENT sequences for derived tables only (keep events sequence intact).
+    has_seq = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'"
+    ).fetchone()
+    if has_seq is not None:
+        conn.execute("DELETE FROM sqlite_sequence WHERE name != 'events'")
 
 
 def snapshot_derived_state(conn: sqlite3.Connection) -> dict[str, list[dict]]:

@@ -1,6 +1,6 @@
 # Methuselah Content Vocabulary
 
-Version: 3 (2026-12-23, aligned with Second additions in `docs/work-split.md`)
+Version: 4 (2026-12-23, aligned with Fourth additions and review finding 14)
 
 This file defines the exact JSON conventions, condition predicates, and effect
 verbs used under `content/`. The engine implements this vocabulary; content
@@ -26,19 +26,27 @@ files must not use verbs or fields outside it.
 - **Currency**: integer `scrip`.
 - **Typed variables inside situations**:
   - `$<var>` refers to a role declared in `roles` (type `person`, `place`,
-    `ship`, `object`, or `fact`). It is used identically in structured fields
-    (`if`, `effects`, `actions`, `traces`, `ways_in`, `hidden_facts`,
-    `initial_values`, `resolutions`, `default_outcomes`) **and in prose
-    strings** (rendered to the bound entity's display name or label).
+    `ship`, `object`, `fact`, or `contract`). It is used identically in
+    structured fields (`if`, `effects`, `actions`, `traces`, `ways_in`,
+    `hidden_facts`, `initial_values`, `fact_templates`, `resolutions`,
+    `default_outcomes`) **and in prose strings** (rendered to the bound
+    entity's display name or label).
   - `$player` refers to the player character.
-  - Situations never hardcode a literal person ID, ship ID, or character name
-    in pressures, effects, actions, traces, ways in, outcomes, resolutions, or
-    prose. A role's `cast` value is only a preferred binding for the default
-    campaign.
+  - Situations never hardcode a literal person ID, ship ID, place ID, contract
+    ID, or character name in pressures, effects, actions, traces, ways in,
+    outcomes, resolutions, fact templates, or prose. A role's `cast` value is
+    only a preferred binding for the default campaign.
+- **No-fallback casting rule**:
+  - Every role must resolve to a candidate matching its `type` and `requires`
+    (and its `from` grouped binding, if specified).
+  - If any role has no qualified candidate, or a `from` target is missing or
+    `null`, situation instantiation **fails with an error** — never fall back
+    to the default `cast` or an unqualified entity.
 - **System ledger accounts** for `money_transfer`:
-  - `"hold:<contract_id>"` — hold account for funds promised to an unsigned
-    contract (released to payee on sign, refunded on cancel).
-  - `"escrow:<label>"` — escrow holding account.
+  - `"hold:<contract_id>"` (or `"hold:$<contract_role>"` inside situations) —
+    hold account for funds promised to an unsigned contract (released to payee
+    on sign, refunded to recorded depositors on cancel/decline).
+  - `"escrow:<label>"` — escrow holding account (must never go negative).
   - `"civic:treasury"` — Ceres civic treasury.
   - `"external:<label>"` — external/off-map counterparty.
 - **Contract states**: `offered`, `signed`, `active`, `fulfilled`, `breached`,
@@ -72,7 +80,7 @@ hidden facts, ending on a moment where the player acts.
   },
   "present_by_description": [
     {"id": "wanjiru-lindqvist", "description": "the woman behind the noodle counter"},
-    {"id": "tunde-bhatt", "description": "a young dock loader off shift, watching the counter"}
+    {"id": "tunde-bhatt", "description": "a young dock loader sitting off shift"}
   ],
   "known_places": ["wanjiru-counter", "docks-concourse", "berth-14", "port-office", "old-company-decks-3", "clinic-spinning-ward"],
   "text": "..."
@@ -121,7 +129,7 @@ Exits are symmetric (every edge `A -> B` of `m` minutes has `B -> A` of `m` minu
       "fact": "pm-crew-tab-unpaid",
       "belief": true,
       "source": "document:wanjiru-counter:crew-tab-slate",
-      "learned_at": "2260-08-14T08:20",
+      "learned_at": "2260-08-14T06:30",
       "keep_source_private": false,
       "willing_when": [{"type": "asked_about", "topic": "patient-margin"}]
     }
@@ -138,7 +146,7 @@ Exits are symmetric (every edge `A -> B` of `m` minutes has `B -> A` of `m` minu
   - If an entry's `activity` begins with `"Transit to "`, its duration must be
     `>=` shortest-path minutes from the previous entry's place to the next
     entry's place.
-  - Otherwise, if its `place` differs from the previous entry's place`, the
+  - Otherwise, if its `place` differs from the previous entry's place, the
     entry's own duration must be `>=` shortest-path minutes between them.
   - Wrap-around from Sunday `24:00` to Monday `00:00` is checked the same way.
 - `knows`: immutable initial knowledge claims. Multiple people may hold the
@@ -152,15 +160,15 @@ Exits are symmetric (every edge `A -> B` of `m` minutes has `B -> A` of `m` minu
   - `overheard:<place_id>` — overheard conversation at `<place_id>`.
   - `public:<place_id>` — public posting or common knowledge at `<place_id>`.
   - `personal:<label>` — first-person involvement, contract, or memory.
-- `knows[].belief`: boolean (what this person believes; may disagree with the
-  fact's `truth`).
+- `knows[].belief`: boolean (may disagree with the fact's `truth`).
 - `knows[].learned_at`: ISO timestamp (`<=` campaign epoch for initial claims).
 - `knows[].keep_source_private`: boolean; when `true`, the engine must not
-  reveal this claim's `source` in player-facing `talk` or `why` output unless
-  disclosed properly.
+  reveal this claim's `source` in player-facing `talk` or `why` output.
 - `knows[].willing_when`: list of condition objects (implicit AND).
 
 ### `content/facts/<id>.json`
+Static baseline facts for the default campaign (referenced by `people/*.json`
+`knows` claims):
 ```json
 {
   "id": "pm-seal-leaking-vacuum",
@@ -170,14 +178,20 @@ Exits are symmetric (every edge `A -> B` of `m` minutes has `B -> A` of `m` minu
   "about": ["patient-margin", "dov-amadi"]
 }
 ```
+When a situation is instantiated, its `fact_templates.<fact_role>` entries
+override static fact statements and `about` lists by rendering `$role`
+variables with the active bindings (so a recast never carries default names).
 
 ### `content/ships/<id>.json`
+Ships declare `berth` and `yard` (place IDs) plus `crew` entries so grouped
+bindings in situations derive ship-dependent roles directly from the ship file:
 ```json
 {
   "id": "patient-margin",
   "name": "Patient Margin",
   "kind": "independent",
   "berth": "berth-14",
+  "yard": "repair-yard",
   "status": "berthed",
   "route": "Ceres - Outer Belt relay depots (9 weeks round trip)",
   "timetable": null,
@@ -218,61 +232,85 @@ and `departure_conditions` to `null`.
   "starts_at": "2260-08-14T06:50",
   "roles": [
     {"role": "ship", "type": "ship", "requires": {"kind": "independent"}, "cast": "patient-margin"},
-    {"role": "captain", "type": "person", "requires": {"skills": ["piloting"], "traits": ["proud"]}, "cast": "captain-oyelaran"}
+    {"role": "captain", "type": "person", "from": "$ship.crew.captain", "requires": {"skills": ["piloting"], "traits": ["proud"]}, "cast": "captain-oyelaran"},
+    {"role": "berth", "type": "place", "from": "$ship.berth", "requires": {"district": "docks"}, "cast": "berth-14"},
+    {"role": "yard", "type": "place", "from": "$ship.yard", "requires": {"district": "docks"}, "cast": "repair-yard"},
+    {"role": "repair_loan", "type": "contract", "id_template": "contract-$ship-repair-loan", "requires": {}, "cast": "contract-patient-margin-repair-loan"}
   ],
   "hidden_facts": ["$leak_fact"],
+  "fact_templates": {
+    "leak_fact": {
+      "statement": "$ship's $seal leaks in vacuum: 0.2 kPa an hour in week one, worsening to 1.1 kPa an hour by week nine.",
+      "truth": true,
+      "hidden": true,
+      "about": ["$ship", "$berth", "$former_hand", "$captain"]
+    }
+  },
   "initial_values": [
     {"subject": "$ship", "key": "seal_leak_kpa_hr", "value": 0.2}
   ],
   "actions": [
     {
       "id": "check-counter-slate",
-      "label": "Check the credit slate at $counter",
+      "label": "Check the credit slate behind $counter",
       "at": "$counter",
       "with": "$creditor",
       "if": [],
       "cost": {"money": 0, "minutes": 10},
       "effects": [
-        {"type": "learn_fact", "who": "$player", "fact": "$tab_fact", "source": "document:$counter:credit-slate"}
+        {"type": "learn_fact", "who": "$player", "fact": "$tab_fact", "source": "document:$counter:crew-tab-slate"}
       ],
       "refusal": "Nothing to read on the slate right now."
     }
   ],
-  "pressures": [
-    {"id": "pressure-id", "after": "370m", "if": [...], "effects": [...]}
-  ],
-  "resolutions": [
-    {"id": "resolution-id", "summary": "...", "if": [...], "effects": [...]}
-  ],
+  "pressures": [...],
+  "resolutions": [...],
   "default_deadline": "63d",
-  "default_outcomes": [
-    {"id": "outcome-a", "chance": 0.65, "summary": "...", "effects": [...]},
-    {"id": "outcome-b", "chance": 0.35, "summary": "...", "effects": [...]}
-  ],
-  "traces": [
-    {"id": "trace-id", "when": "0m", "where_or_who": "$counter", "fact": "$tab_fact", "text": "..."}
-  ],
-  "ways_in": [
-    {"id": "way-id", "label": "...", "where_or_who": "$counter", "fact": "$tab_fact", "description": "..."}
-  ]
+  "default_outcomes": [...],
+  "traces": [...],
+  "ways_in": [...]
 }
 ```
-- `roles[].type`: one of `"person"`, `"place"`, `"ship"`, `"object"`, `"fact"`.
-- `roles[].cast`: optional preferred binding ID (or string label for `object`).
-- `actions`: player-visible only once the player has learned every fact named in
-  `person_knows` conditions inside `if`.
-  - `at`: place role variable (`$<place_role>`).
-  - `with`: optional person role variable (`$<person_role>`).
-  - `cost`: `{"money": <int >= 0>, "minutes": <int >= 0>}`.
-  - `chance`: optional float in `(0, 1]`.
-  - `npc`: optional `{"who": "<person_role>", "if": [...], "after": "<duration>"}`
-    for actions a resident may take on their own clock.
-  - `refusal`: plain-language reason returned if attempted when conditions fail.
+- **Role types**: `"person"`, `"place"`, `"ship"`, `"object"`, `"fact"`,
+  `"contract"`.
+- **Grouped bindings (`from`)**: optional selector binding a role directly from
+  another bound entity before falling back to general search (and never falling
+  back on failure):
+  - `"$<ship_role>.<field>"` (e.g., `"$ship.berth"`, `"$ship.yard"`) reads the
+    place/entity ID field from the bound ship JSON.
+  - `"$<ship_role>.crew.<crew_role>"` (e.g., `"$ship.crew.captain"`,
+    `"$ship.crew.first-mate"`, `"$ship.crew.deckhand"`) reads `person` from the
+    matching `crew[]` entry in the bound ship JSON.
+  - If the field or crew slot is missing or `null`, or does not satisfy
+    `requires`, binding **fails** (no fallback).
+- **Contract roles (`type: "contract"`)**: carry `"id_template"` containing
+  `$role` variables (e.g., `"contract-$ship-repair-loan"`). When instantiated,
+  the engine substitutes entity IDs (never display names) into `id_template` to
+  produce a unique, recast-safe contract ID used in `contract_status`,
+  `contract_set`, and `hold:$<contract_role>`.
+- **Fact templates (`fact_templates`)**: object keyed by `fact` role name
+  (without `$`). Each entry has:
+  - `statement`: template string using `$role` variables (rendered to display
+    names/labels).
+  - `truth`: boolean.
+  - `hidden`: boolean.
+  - `about`: list of `$role` variables (resolved to bound entity IDs).
+  For recasts, the engine creates distinct rendered fact records so default-cast
+  fact IDs and statements never leak into a recast story.
+- **Action rules**:
+  - `cost.money` is what the player must be able to afford; it is never charged
+    by itself. Only `money_transfer` effects move money.
+  - An action whose only condition is that the player does not know something
+    yet is a **lead** (shown by `act` only once unlocked by a trace, sign, or
+    conversation; asking directly always works).
+  - `at`: `$<place_role>`. `with`: optional `$<person_role>`.
+  - `npc`: optional `{"who": "$<person_role>", "if": [...], "after": "<duration>"}`.
+  - `refusal`: plain-language reason when conditions fail.
 - `hidden_facts`: list of `$<fact_role>` references.
 - `default_outcomes[].chance`: floats summing to `1.0` (tolerance `1e-6`).
 - `resolutions`: evaluated in listed order; first matching resolution fires and
   resolves the situation. Every resolution must be reachable via `actions`
-  starting from the initial state in `content/opening.json`.
+  starting from `content/opening.json`.
 - `ways_in`: at least 3 independent entries with distinct `where_or_who` bindings.
 
 ---
@@ -303,9 +341,10 @@ Effects execute sequentially in list order:
 
 | `type` | Fields | Meaning |
 |---|---|---|
-| `money_transfer` | `from`, `to`, `amount`, `memo`, optional `allow_debt` | Double-entry ledger transfer of `amount` scrip from `from` to `to`. Use `hold:<contract_id>` to hold unsigned-contract funds, release to payee on sign, or refund on cancel. Refuses if balance insufficient unless `allow_debt: true`. |
-| `contract_set` | `contract`, `status`, optional `parties`, optional `amount`, optional `terms` | Creates or updates a contract (`offered`, `signed`, `active`, `fulfilled`, `breached`, `cancelled`). |
+| `money_transfer` | `from`, `to`, `amount`, `memo`, optional `allow_debt` | Double-entry ledger transfer of `amount` scrip from `from` to `to`. Use `hold:<contract_id>` to hold unsigned-contract funds, release to payee on sign, or refund on cancel. Refuses if balance insufficient unless `allow_debt: true` (escrow accounts never go negative; overdraft applies only to named outside parties). |
+| `contract_set` | `contract`, `status`, optional `parties`, optional `amount`, optional `terms` | Creates or updates a contract (`offered`, `signed`, `active`, `fulfilled`, `breached`, `cancelled`). Omitted optional keys default only on insert and preserve existing values on update. |
 | `person_job` | `person`, `title`, `place`, `pay` | Updates `person`'s job (`title: null`, `place: null`, `pay: 0` sets unemployed). |
+| `person_dies` | `who`, `cause` | Engine/attempt death effect (reserved; not emitted by starter situations). Ends jobs and unsigned offers, settles debts from estate, transfers residue to named heir (or auction), and requires confirmation when `who` is the player. |
 | `learn_fact` | `who`, `fact`, `source`, optional `belief`, optional `keep_source_private` | Records an immutable knowledge claim for `who` learned from `source` (`belief` defaults to the fact's current `truth`, `keep_source_private` defaults to `false`). Does not make the fact public. |
 | `set_fact` | `fact`, optional `truth`, optional `hidden` | Sets `fact`'s `truth` and/or `hidden` flag in world truth. `hidden: false` means genuine public knowledge and must only be used for real publicity. |
 | `set_value` | `subject`, `key`, `value` | Sets a tracked numeric, string, or boolean attribute on `subject`. |
@@ -315,3 +354,4 @@ Effects execute sequentially in list order:
 | `schedule` | `after`, `effects` | Enqueues follow-on `effects` on the simulation time queue to fire `after` the given duration (e.g., 108% loan repayment when a ship returns, or loss write-off). |
 | `resolve_situation` | `situation`, `outcome`, `summary` | Marks `situation` resolved with outcome `outcome`, preventing further resolutions or default outcomes. |
 | `adjust_trust` | `person`, `other`, `delta`, optional `note` | Adjusts `person`'s trust toward `other` by `delta`, clamped to `[-100, 100]`. |
+| `person_dies` | `who`, `cause` | Fixes the time of death for `who`, ends jobs and unsigned offers, settles debts from the estate, and transfers the remainder to the named heir (immediately if registered, after 10 days if only declared) or to `public-auction`. Requires player confirmation via `attempt` when `who` is `$player`. |

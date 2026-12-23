@@ -180,16 +180,31 @@ def _apply_knowledge_claimed(conn: sqlite3.Connection, event: dict[str, Any]) ->
 
     raw_belief = p.get("belief")
     belief_bool: int | None = None
-    if isinstance(raw_belief, bool):
+    if raw_belief is None:
+        belief_bool = 1 if bool(fact_row["is_true"]) else 0
+        belief_text = fact_row["summary"] if belief_bool else f"Believes false: {fact_row['summary']}"
+    elif isinstance(raw_belief, bool):
         belief_bool = 1 if raw_belief else 0
         belief_text = fact_row["summary"] if raw_belief else f"Believes false: {fact_row['summary']}"
-    elif raw_belief is None:
-        belief_bool = 1
-        belief_text = fact_row["summary"]
     else:
         belief_text = str(raw_belief)
         if "belief_bool" in p and p["belief_bool"] is not None:
             belief_bool = 1 if p["belief_bool"] else 0
+
+    if source_type == "told_by":
+        if not inferred_person:
+            raise KnowledgeError("told_by claim requires a source person")
+        if inferred_person == p["person_id"]:
+            raise KnowledgeError("A person cannot learn a fact via told_by themselves")
+        has_people = conn.execute("SELECT 1 FROM people LIMIT 1").fetchone() is not None
+        if has_people:
+            speaker = conn.execute("SELECT id FROM people WHERE id = ?", (inferred_person,)).fetchone()
+            if speaker is None:
+                raise KnowledgeError(f"told_by speaker does not exist: {inferred_person}")
+            if not person_knows(conn, inferred_person, p["fact_id"]):
+                raise KnowledgeError(
+                    f"told_by speaker {inferred_person} does not know fact {p['fact_id']}"
+                )
 
     is_accurate = p.get("is_accurate")
     if is_accurate is None:
@@ -295,17 +310,19 @@ def has_identical_claim(
     fact_id: str,
     belief: str,
     source_type: str,
-    source_person_id: str | None,
+    source_detail: str = "",
+    source_person_id: str | None = None,
 ) -> bool:
-    """Check whether this exact claim already exists (avoids spamming identical repeats)."""
+    """Check whether this exact claim (including exact source_detail) already exists."""
     row = conn.execute(
         """
         SELECT 1 FROM knowledge_claims
         WHERE person_id = ? AND fact_id = ? AND belief = ? AND source_type = ?
+          AND source_detail = ?
           AND COALESCE(source_person_id, '') = COALESCE(?, '')
         LIMIT 1
         """,
-        (person_id, fact_id, belief, source_type, source_person_id),
+        (person_id, fact_id, belief, source_type, source_detail, source_person_id),
     ).fetchone()
     return row is not None
 
@@ -317,31 +334,39 @@ def player_visible_fact_lookup(
 ) -> dict[str, Any] | None:
     """Pre-lookup filtered fact lookup for player-safe commands.
 
-    Returns None for BOTH non-existent facts AND hidden facts the player has not learned,
-    ensuring callers produce the exact same refusal for both.
+    Returns ONLY the viewer's own belief and disclosed source (never global about,
+    details, live truth, or private sources). Returns None for BOTH unknown IDs
+    and unlearned hidden IDs.
     """
+    claims = person_claims(conn, player_id, fact_id)
+    if claims:
+        non_priv = [c for c in claims if not c["keep_source_private"]]
+        chosen = non_priv[-1] if non_priv else claims[-1]
+        if chosen["keep_source_private"]:
+            src = "private source"
+        elif chosen["source_type"] == "told_by" and chosen.get("source_person_id"):
+            src = f"told_by:{chosen['source_person_id']}"
+        else:
+            src = chosen.get("source_detail") or chosen["source_type"]
+        return {
+            "id": fact_id,
+            "belief": chosen["belief"],
+            "source": src,
+            "learned_at": chosen["learned_at"],
+        }
+
     row = conn.execute(
-        """
-        SELECT f.*
-        FROM facts f
-        WHERE f.id = ?
-          AND (
-              f.visibility = 'public'
-              OR EXISTS (
-                  SELECT 1 FROM knowledge_claims c
-                  WHERE c.person_id = ? AND c.fact_id = f.id
-              )
-          )
-        """,
-        (fact_id, player_id),
+        "SELECT id, summary FROM facts WHERE id = ? AND visibility = 'public'",
+        (fact_id,),
     ).fetchone()
     if row is None:
         return None
-    item = dict(row)
-    item["about"] = json.loads(item.pop("about_json"))
-    item["details"] = json.loads(item.pop("details_json"))
-    item["is_true"] = bool(item["is_true"])
-    return item
+    return {
+        "id": row["id"],
+        "belief": row["summary"],
+        "source": "public",
+        "learned_at": None,
+    }
 
 
 def player_visible_fact_ids(conn: sqlite3.Connection, player_id: str) -> set[str]:
@@ -391,8 +416,31 @@ def verify_knowledge(conn: sqlite3.Connection) -> list[str]:
         fact = conn.execute("SELECT id FROM facts WHERE id = ?", (row["fact_id"],)).fetchone()
         if fact is None:
             errors.append(f"Claim {row['id']} references missing fact {row['fact_id']}")
-        if row["source_type"] == "told_by" and not row["source_person_id"]:
-            errors.append(
-                f"Claim {row['id']} has source_type='told_by' without source_person_id"
-            )
+        if row["source_type"] == "told_by":
+            speaker_id = row["source_person_id"]
+            if not speaker_id:
+                errors.append(
+                    f"Claim {row['id']} has source_type='told_by' without source_person_id"
+                )
+            elif speaker_id == row["person_id"]:
+                errors.append(f"Claim {row['id']} has told_by pointing to self ({speaker_id})")
+            else:
+                has_people = conn.execute("SELECT 1 FROM people LIMIT 1").fetchone() is not None
+                if has_people:
+                    sp = conn.execute("SELECT id FROM people WHERE id = ?", (speaker_id,)).fetchone()
+                    if sp is None:
+                        errors.append(f"Claim {row['id']} cites non-existent speaker {speaker_id}")
+                    else:
+                        sp_claim = conn.execute(
+                            """
+                            SELECT 1 FROM knowledge_claims
+                            WHERE person_id = ? AND fact_id = ? AND source_event_seq < ?
+                            LIMIT 1
+                            """,
+                            (speaker_id, row["fact_id"], row["source_event_seq"]),
+                        ).fetchone()
+                        if sp_claim is None:
+                            errors.append(
+                                f"Claim {row['id']} cites speaker {speaker_id} who had no prior claim on {row['fact_id']}"
+                            )
     return errors

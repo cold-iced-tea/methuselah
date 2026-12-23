@@ -4,17 +4,21 @@
 Checks:
 - kebab-case ids matching filenames and uniqueness
 - place exit symmetry, graph connectivity, open_hours
-- ship types, statuses, timetables/departure conditions, crew, contracts
+- ship types, statuses, berth/yard, timetables/departure conditions, crew, contracts
 - facts schema and about references
 - people schedules: full 7-day coverage, zero gaps/overlaps, travel feasibility,
   open_hours compliance
 - knowledge: unique (person, fact, source), valid structured sources,
   told_by existence and cycle-free provenance DAG
-- situations: typed role variables everywhere (including prose), no leaked
-  entity ids or display names, valid conditions/effects matching VOCABULARY.md,
-  chance sums, >=3 independent ways in
-- recast validation: Patient Margin situation recast with different people/ship,
-  and registrar situation recast with different people/places
+- opening.json: <=150 words, player-safe, known places/people exist
+- situations: typed role variables everywhere (including fact_templates,
+  contract roles/id_templates, actions, pressures, resolutions, outcomes,
+  traces, ways_in, and prose), grouped `from` bindings resolved from ship files,
+  no fallback when a role lacks a qualified candidate, >=3 independent ways in
+- vocabulary parity with content/VOCABULARY.md (allowing reserved `person_dies`)
+- BFS reachability search for every resolution from content/opening.json
+- full-string recast rendering that fails if any replaced default-cast name,
+  id, ship, or place remains anywhere in the recast output
 """
 
 from __future__ import annotations
@@ -39,8 +43,10 @@ EPOCH = "2260-08-14T06:50"
 
 CONTRACT_STATES = {"offered", "signed", "active", "fulfilled", "breached", "cancelled"}
 SHIP_STATES = {"berthed", "departed", "in_transit", "arrived", "grounded", "lost"}
-ROLE_TYPES = {"person", "place", "ship", "object", "fact"}
+ROLE_TYPES = {"person", "place", "ship", "object", "fact", "contract"}
 OPS = {"==", "!=", "<", "<=", ">", ">="}
+
+RESERVED_EFFECTS = {"person_dies"}
 
 CONDITION_TYPES = {
     "always",
@@ -62,6 +68,7 @@ EFFECT_TYPES = {
     "emit_trace",
     "learn_fact",
     "money_transfer",
+    "person_dies",
     "person_job",
     "resolve_situation",
     "schedule",
@@ -70,25 +77,23 @@ EFFECT_TYPES = {
     "ship_status",
 }
 
+# Recast cases omit roles derived via `from` (captain, first_mate, junior_hand,
+# berth, yard for leaking-cargo-seal; charter_pilot for drifting-claim-sale) so
+# the validator proves grouped bindings come directly from the ship file.
 RECAST_CASES = [
     {
         "name": "leaking-cargo-seal recast (Iron Lantern)",
         "situation": "leaking-cargo-seal",
         "bindings": {
             "ship": "iron-lantern",
-            "captain": "harun-taleb",
-            "first_mate": "sanaa-haddad",
-            "junior_hand": "amara-ndiaye",
             "former_hand": "jorgen-maki",
             "creditor": "chidi-okonkwo",
             "applicant": "ravi-deshmukh",
             "fitter": "ishaan-okafor",
             "inspector": "meera-bhatt",
-            "berth": "berths-north",
             "counter": "hiring-hall",
             "bunks": "old-company-decks-1",
             "port_office": "docks-concourse",
-            "yard": "repair-yard",
         },
         "forbidden_terms": [
             "patient-margin",
@@ -97,18 +102,30 @@ RECAST_CASES = [
             "Oyelaran",
             "ines-barrow",
             "Ines Barrow",
+            "Ines",
+            "teo",
+            "Teo",
             "dov-amadi",
             "Dov Amadi",
+            "Dov",
             "wanjiru-lindqvist",
             "Wanjiru",
             "tunde-bhatt",
             "Tunde",
             "petra-solis",
             "Petra Solis",
+            "Petra",
             "tomas-vermeer",
             "Tomas Vermeer",
+            "Tomas",
             "berth-14",
             "Berth 14",
+            "wanjiru-counter",
+            "Wanjiru's Counter",
+            "old-company-decks-3",
+            "Old Company Decks, Deck 3",
+            "port-office",
+            "Port Office",
         ],
     },
     {
@@ -141,6 +158,12 @@ RECAST_CASES = [
             "Amara",
             "civic-registry",
             "Civic Registry",
+            "middle-rings-plaza",
+            "Middle Rings Plaza",
+            "clinic-spinning-ward",
+            "Spinning Ward Clinic",
+            "claims-exchange",
+            "Claims Exchange",
         ],
     },
 ]
@@ -259,10 +282,162 @@ def check_role_match(
             errs.append(f"{candidate_id} hidden {f.get('hidden')} != {req['hidden']}")
         if "truth" in req and f.get("truth") != req["truth"]:
             errs.append(f"{candidate_id} truth {f.get('truth')} != {req['truth']}")
-    elif rtype == "object":
+    elif rtype in {"object", "contract"}:
         if not isinstance(candidate_id, str) or not candidate_id:
-            errs.append("object binding must be non-empty string")
+            errs.append(f"{rtype} binding must be non-empty string")
     return errs
+
+
+def qualified_candidates(
+    role_spec: dict[str, Any],
+    people: dict[str, dict[str, Any]],
+    places: dict[str, dict[str, Any]],
+    ships: dict[str, dict[str, Any]],
+    facts: dict[str, dict[str, Any]],
+) -> list[str]:
+    pool: dict[str, dict[str, Any]]
+    rtype = role_spec["type"]
+    if rtype == "person":
+        pool = people
+    elif rtype == "place":
+        pool = places
+    elif rtype == "ship":
+        pool = ships
+    elif rtype == "fact":
+        pool = facts
+    else:
+        return [role_spec.get("cast", role_spec.get("label", role_spec["role"]))]
+    return [cid for cid in pool if not check_role_match(role_spec, cid, people, places, ships, facts)]
+
+
+def resolve_from_selector(
+    selector: str,
+    bindings: dict[str, str],
+    ships: dict[str, dict[str, Any]],
+) -> tuple[str | None, str | None]:
+    if not selector.startswith("$") or "." not in selector:
+        return None, f"invalid from selector '{selector}'"
+    parts = selector[1:].split(".")
+    src_role = parts[0]
+    src_id = bindings.get(src_role)
+    if not src_id or src_id not in ships:
+        return None, f"from selector '{selector}' requires bound ship role '${src_role}'"
+    ship = ships[src_id]
+    if len(parts) == 2:
+        val = ship.get(parts[1])
+        if not isinstance(val, str) or not val:
+            return None, f"ship '{src_id}' missing string field '{parts[1]}' for '{selector}'"
+        return val, None
+    if len(parts) == 3 and parts[1] == "crew":
+        crew_role = parts[2]
+        for member in ship.get("crew", []):
+            if member.get("role") == crew_role:
+                person = member.get("person")
+                if not isinstance(person, str) or not person:
+                    return None, f"ship '{src_id}' crew role '{crew_role}' is vacant/null"
+                return person, None
+        return None, f"ship '{src_id}' has no crew role '{crew_role}'"
+    return None, f"unsupported from selector '{selector}'"
+
+
+def resolve_bindings(
+    sit: dict[str, Any],
+    overrides: dict[str, str],
+    people: dict[str, dict[str, Any]],
+    places: dict[str, dict[str, Any]],
+    ships: dict[str, dict[str, Any]],
+    facts: dict[str, dict[str, Any]],
+) -> tuple[dict[str, str], list[str]]:
+    """Resolve situation roles strictly: no fallback on missing/unqualified bindings."""
+    errs: list[str] = []
+    roles = sit.get("roles", [])
+    role_map = {r["role"]: r for r in roles}
+    bindings: dict[str, str] = {}
+
+    # Pass 1: primary roles without `from` and non-contract roles.
+    for r in roles:
+        rname = r["role"]
+        if r.get("from") or r["type"] == "contract":
+            continue
+        if rname in overrides:
+            cid = overrides[rname]
+        elif "cast" in r:
+            cid = r["cast"]
+        elif r["type"] == "object" and r.get("label"):
+            cid = r["label"]
+        else:
+            errs.append(f"role '{rname}': missing binding (no fallback permitted)")
+            continue
+        match_errs = check_role_match(r, cid, people, places, ships, facts)
+        if match_errs:
+            errs.extend(f"role '{rname}': {e}" for e in match_errs)
+        bindings[rname] = cid
+
+    # Pass 2: grouped bindings via `from`.
+    for r in roles:
+        rname = r["role"]
+        sel = r.get("from")
+        if not sel:
+            continue
+        if rname in overrides:
+            cid = overrides[rname]
+        else:
+            cid, sel_err = resolve_from_selector(sel, bindings, ships)
+            if sel_err:
+                errs.append(f"role '{rname}': {sel_err}")
+                continue
+        assert cid is not None
+        match_errs = check_role_match(r, cid, people, places, ships, facts)
+        if match_errs:
+            errs.extend(f"role '{rname}' (from {sel}): {e}" for e in match_errs)
+        bindings[rname] = cid
+
+    # Pass 3: contract roles via id_template rendered with entity IDs.
+    for r in roles:
+        rname = r["role"]
+        if r["type"] != "contract":
+            continue
+        tmpl = r.get("id_template")
+        if not isinstance(tmpl, str) or not tmpl:
+            errs.append(f"role '{rname}': contract role requires id_template")
+            continue
+
+        def repl_id(m: re.Match[str]) -> str:
+            key = m.group(1)
+            return bindings.get(key, m.group(0))
+
+        rendered_id = VAR_RE.sub(repl_id, tmpl)
+        if "$" in rendered_id:
+            errs.append(f"role '{rname}': unresolved variable in id_template '{rendered_id}'")
+        elif not ID_RE.match(rendered_id):
+            errs.append(f"role '{rname}': rendered contract id '{rendered_id}' is not kebab-case")
+        bindings[rname] = rendered_id
+
+    # Verify distinct people across person roles.
+    used_people: dict[str, str] = {}
+    for r in roles:
+        if r["type"] == "person" and r["role"] in bindings:
+            pid = bindings[r["role"]]
+            if pid in used_people:
+                errs.append(
+                    f"role '{r['role']}': duplicate person binding '{pid}' (also bound to '{used_people[pid]}')"
+                )
+            else:
+                used_people[pid] = r["role"]
+
+    # Check every non-from, non-contract, non-object role has >= 1 qualified candidate.
+    for r in roles:
+        if r.get("from") or r["type"] in {"contract", "object"}:
+            continue
+        cands = qualified_candidates(r, people, places, ships, facts)
+        if not cands:
+            errs.append(f"role '{r['role']}': no qualified candidate exists in content")
+
+    # Sanity check: ensure every role in role_map was bound.
+    for rname in role_map:
+        if rname not in bindings:
+            errs.append(f"role '{rname}': left unbound")
+    return bindings, errs
 
 
 def walk_strings(obj: Any):
@@ -321,7 +496,7 @@ def validate_condition(
             return
         errors.append(f"{ctx}: unresolved {label} '{val}'")
 
-    if ctype in {"always", "never"}:
+    if ctype == "always":
         return
     if ctype == "not":
         validate_condition(cond.get("cond"), f"{ctx}.not", errors, used_conditions, people, places, ships, facts, role_map)
@@ -332,10 +507,6 @@ def validate_condition(
         else:
             for i, sub in enumerate(conds):
                 validate_condition(sub, f"{ctx}.any[{i}]", errors, used_conditions, people, places, ships, facts, role_map)
-    elif ctype == "fact_is":
-        check_ref(cond.get("fact"), {"fact"}, "fact")
-        if not isinstance(cond.get("truth"), bool):
-            errors.append(f"{ctx}: fact_is.truth must be bool")
     elif ctype == "fact_visible":
         check_ref(cond.get("fact"), {"fact"}, "fact")
         if not isinstance(cond.get("hidden"), bool):
@@ -351,12 +522,10 @@ def validate_condition(
         check_ref(cond.get("other"), {"person"}, "other")
         if not isinstance(cond.get("min"), (int, float)):
             errors.append(f"{ctx}: trust_at_least.min must be numeric")
-    elif ctype == "money_at_least":
-        check_ref(cond.get("person"), {"person"}, "person")
-        if not isinstance(cond.get("amount"), int):
-            errors.append(f"{ctx}: money_at_least.amount must be int")
     elif ctype == "contract_status":
-        if not isinstance(cond.get("contract"), str) or not cond["contract"]:
+        if role_map is not None:
+            check_ref(cond.get("contract"), {"contract"}, "contract")
+        elif not isinstance(cond.get("contract"), str) or not cond["contract"]:
             errors.append(f"{ctx}: contract_status.contract must be string")
         if cond.get("status") not in CONTRACT_STATES:
             errors.append(f"{ctx}: invalid contract status '{cond.get('status')}'")
@@ -372,12 +541,6 @@ def validate_condition(
         check_ref(cond.get("ship"), {"ship"}, "ship")
         if cond.get("status") not in SHIP_STATES:
             errors.append(f"{ctx}: invalid ship status '{cond.get('status')}'")
-    elif ctype == "elapsed_at_least":
-        if not isinstance(cond.get("duration"), str) or not DUR_RE.match(cond["duration"]):
-            errors.append(f"{ctx}: invalid duration '{cond.get('duration')}'")
-    elif ctype == "person_at":
-        check_ref(cond.get("person"), {"person"}, "person")
-        check_ref(cond.get("place"), {"place"}, "place")
 
 
 def validate_effect(
@@ -402,9 +565,14 @@ def validate_effect(
         if not isinstance(val, str) or not val:
             errors.append(f"{ctx}: {label} must be non-empty string")
             return
+        if allow_system and val.startswith("hold:"):
+            target = val[5:]
+            if target.startswith("$") and target[1:] in role_map and role_map[target[1:]]["type"] == "contract":
+                return
+            errors.append(f"{ctx}: hold account '{val}' must reference a $contract role variable")
+            return
         if allow_system and (
-            val.startswith("hold:")
-            or val.startswith("escrow:")
+            val.startswith("escrow:")
             or val.startswith("external:")
             or val == "civic:treasury"
         ):
@@ -428,21 +596,21 @@ def validate_effect(
         if not isinstance(eff.get("memo"), str) or not eff["memo"]:
             errors.append(f"{ctx}: money_transfer.memo required")
     elif etype == "contract_set":
-        if not isinstance(eff.get("contract"), str) or not ID_RE.match(eff["contract"]):
-            errors.append(f"{ctx}: invalid contract id '{eff.get('contract')}'")
+        check_var(eff.get("contract"), {"contract"}, "contract")
         if eff.get("status") not in CONTRACT_STATES:
             errors.append(f"{ctx}: invalid contract status '{eff.get('status')}'")
         for party in eff.get("parties", []):
             check_var(party, {"person", "ship", "place"}, "party")
-    elif etype == "person_move":
-        check_var(eff.get("person"), {"person"}, "person")
-        check_var(eff.get("to"), {"place"}, "to")
     elif etype == "person_job":
         check_var(eff.get("person"), {"person"}, "person")
         if eff.get("place") is not None:
             check_var(eff.get("place"), {"place"}, "place")
         if not isinstance(eff.get("pay"), int):
             errors.append(f"{ctx}: person_job.pay must be int")
+    elif etype == "person_dies":
+        check_var(eff.get("who"), {"person"}, "who")
+        if not isinstance(eff.get("cause"), str) or not eff["cause"].strip():
+            errors.append(f"{ctx}: person_dies.cause required")
     elif etype == "learn_fact":
         check_var(eff.get("who"), {"person"}, "who")
         check_var(eff.get("fact"), {"fact"}, "fact")
@@ -519,7 +687,7 @@ def validate_vocabulary_doc(
         errors.append(f"condition '{c}' listed in VOCABULARY.md but never used in content")
     for e in sorted(used_effects - doc_effs):
         errors.append(f"effect '{e}' used in content but missing from VOCABULARY.md")
-    for e in sorted(doc_effs - used_effects):
+    for e in sorted((doc_effs - used_effects) - RESERVED_EFFECTS):
         errors.append(f"effect '{e}' listed in VOCABULARY.md but never used in content")
 
 
@@ -635,14 +803,7 @@ def _apply_action(state: dict[str, Any], action: dict[str, Any]) -> dict[str, An
     if state["money"] < cost_money:
         return None
     effects = action.get("effects", [])
-    # Track net player outflow via money_transfer; only charge cost_money directly
-    # if effects do not already transfer that amount out of $player.
-    player_transfers = sum(
-        e["amount"] for e in effects if e["type"] == "money_transfer" and e["from"] == "$player"
-    )
-    if player_transfers > state["money"]:
-        return None
-
+    # Per contract: cost.money is affordability check only; money_transfer moves funds.
     nxt = {
         "money": state["money"],
         "hidden": dict(state["hidden"]),
@@ -653,8 +814,6 @@ def _apply_action(state: dict[str, Any], action: dict[str, Any]) -> dict[str, An
         "trust": dict(state["trust"]),
         "balances": dict(state["balances"]),
     }
-    if player_transfers == 0 and cost_money > 0:
-        nxt["money"] -= cost_money
 
     for eff in effects:
         et = eff["type"]
@@ -736,7 +895,6 @@ def _check_reachability_for_binding(
     max_states = 4000
     while q and len(found) < len(target_ids) and len(seen) <= max_states:
         state, path = q.popleft()
-        # Check exclusive resolution order (first match wins).
         matched = None
         for res in sit.get("resolutions", []):
             if all(_eval_cond(c, state) for c in res.get("if", [])):
@@ -768,6 +926,12 @@ def _check_reachability_for_binding(
             notes.append(f"PASS reachability [{label}] {rid}: {steps} (money left: {found_money[rid]})")
 
 
+def _check_term_leak(term: str, rendered: str) -> bool:
+    if len(term) <= 3 and term.isalpha():
+        return re.search(rf"\b{re.escape(term)}\b", rendered) is not None
+    return term in rendered
+
+
 def validate_recasts(
     situations: dict[str, dict[str, Any]],
     people: dict[str, dict[str, Any]],
@@ -794,55 +958,108 @@ def validate_recasts(
         if not sit:
             errors.append(f"recast '{case['name']}': missing situation '{sid}'")
             continue
+
+        bindings, bind_errs = resolve_bindings(sit, case["bindings"], people, places, ships, facts)
+        if bind_errs:
+            for e in bind_errs:
+                errors.append(f"recast '{case['name']}': {e}")
+            continue
+
         role_map = {r["role"]: r for r in sit["roles"]}
-        bindings: dict[str, str] = {}
+        # Use object labels for human prose, entity display names for people/places/ships,
+        # and rendered contract IDs for contract roles.
+        render_map = dict(bindings)
         for rname, rspec in role_map.items():
-            if rname in case["bindings"]:
-                bindings[rname] = case["bindings"][rname]
-            elif rspec["type"] == "object" and rspec.get("label"):
-                bindings[rname] = rspec["label"]
-            else:
-                bindings[rname] = rspec.get("cast", rspec.get("label", rname))
+            if rspec["type"] == "object" and rspec.get("label"):
+                render_map[rname] = rspec["label"]
 
+        # Render EVERY string in the situation (except roles metadata).
         recast_errs: list[str] = []
-        used_people: set[str] = set()
-        for rname, rspec in role_map.items():
-            if rname in case["bindings"]:
-                cid = bindings[rname]
-                recast_errs.extend(
-                    f"role '{rname}': {e}" for e in check_role_match(rspec, cid, people, places, ships, facts)
-                )
-                if rspec["type"] == "person":
-                    if cid in used_people:
-                        recast_errs.append(f"role '{rname}': duplicate person binding '{cid}'")
-                    used_people.add(cid)
-
-        # Render prose fields and ensure no forbidden original terms leak and no unresolved $var remains.
-        prose_texts = [sit["summary"]]
-        for coll in ("actions", "pressures", "resolutions", "default_outcomes", "traces", "ways_in"):
-            for entry in sit.get(coll, []):
-                for field in ("summary", "text", "description", "label", "refusal"):
-                    if field in entry:
-                        prose_texts.append(entry[field])
-        for raw in prose_texts:
-            rendered = render_with_bindings(raw, bindings, display)
+        sit_payload = {k: v for k, v in sit.items() if k != "roles"}
+        for raw in walk_strings(sit_payload):
+            rendered = render_with_bindings(raw, render_map, display)
             leftover = [m.group(0) for m in VAR_RE.finditer(rendered) if m.group(1) != "player"]
             if leftover:
-                recast_errs.append(f"unresolved variables in rendered text: {leftover}")
+                recast_errs.append(f"unresolved variables in rendered text: {leftover} ({raw})")
             for term in case["forbidden_terms"]:
-                if term in rendered:
-                    recast_errs.append(f"leaked original term '{term}' in rendered text: {rendered}")
+                if _check_term_leak(term, rendered):
+                    recast_errs.append(f"leaked default-cast term '{term}' in rendered text: {rendered}")
+
+        # Also check resolved contract IDs for leaked default-cast terms.
+        for rname, rspec in role_map.items():
+            if rspec["type"] == "contract":
+                cid = bindings[rname]
+                for term in case["forbidden_terms"]:
+                    if _check_term_leak(term, cid):
+                        recast_errs.append(f"leaked default-cast term '{term}' in contract id '{cid}'")
 
         if recast_errs:
             for e in recast_errs:
                 errors.append(f"recast '{case['name']}': {e}")
         else:
-            sample = render_with_bindings(sit["summary"], bindings, display)
-            messages.append(f"PASS recast: {case['name']} -> {sample}")
+            sample = render_with_bindings(sit["summary"], render_map, display)
+            grouped = [
+                f"{r['role']}={bindings[r['role']]}" for r in sit["roles"] if r.get("from")
+            ]
+            messages.append(f"PASS recast: {case['name']} [grouped: {', '.join(grouped)}] -> {sample}")
             _check_reachability_for_binding(
                 case["name"], sit, bindings, player_start, people, facts, errors, messages
             )
     return messages
+
+
+def validate_ship_crews(
+    ships: dict[str, dict[str, Any]],
+    people: dict[str, dict[str, Any]],
+    errors: list[str],
+) -> None:
+    """Enforce crew uniqueness across ships, matching job, and matching berth schedule."""
+    assigned_ship: dict[str, str] = {}
+    for sid, sh in sorted(ships.items()):
+        crew = sh.get("crew", [])
+        named_crew = [m.get("person") for m in crew if m.get("person") is not None]
+        if sh.get("kind") == "scheduled" and not named_crew:
+            errors.append(f"ship '{sid}': scheduled carrier must have at least one named crew member")
+        berth = sh.get("berth")
+        sname = sh.get("name", "")
+        for member in crew:
+            cp = member.get("person")
+            if cp is None:
+                continue
+            if cp not in people:
+                continue
+            if cp in assigned_ship:
+                other = assigned_ship[cp]
+                errors.append(f"ship '{sid}': crew member '{cp}' already serves on ship '{other}'")
+            else:
+                assigned_ship[cp] = sid
+            person = people[cp]
+            job = person.get("job", {})
+            if job.get("place") != berth:
+                errors.append(
+                    f"ship '{sid}': crew member '{cp}' job.place '{job.get('place')}' does not match berth '{berth}'"
+                )
+            title = job.get("title") or ""
+            if sname and sname.lower() not in title.lower():
+                errors.append(
+                    f"ship '{sid}': crew member '{cp}' job.title '{title}' does not name ship '{sname}'"
+                )
+            # Check person's schedule places them at the ship's berth every day (>= 240m/day).
+            minutes_at_berth = {d: 0 for d in DAYS}
+            for entry in person.get("schedule", []):
+                if entry.get("place") == berth and not entry.get("activity", "").startswith("Transit to "):
+                    try:
+                        dur = parse_time(entry["to"], allow_24=True) - parse_time(entry["from"])
+                    except (KeyError, ValueError):
+                        continue
+                    for d in entry.get("days", []):
+                        if d in minutes_at_berth:
+                            minutes_at_berth[d] += max(0, dur)
+            short_days = [d for d in DAYS if minutes_at_berth[d] < 240]
+            if short_days:
+                errors.append(
+                    f"ship '{sid}': crew member '{cp}' spends <4h at berth '{berth}' on {short_days}"
+                )
 
 
 def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
@@ -855,7 +1072,6 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
     people = load_dir(content_dir / "people", errors)
     situations = load_dir(content_dir / "situations", errors)
 
-    # Cross-category ID uniqueness.
     seen_ids: dict[str, str] = {}
     for cat, mapping in (
         ("places", places),
@@ -872,7 +1088,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
     used_conditions: set[str] = set()
     used_effects: set[str] = set()
 
-    # 1. Places: symmetric exits, connectivity, open_hours.
+    # 1. Places.
     for pid, pl in places.items():
         oh = pl.get("open_hours", {})
         if not isinstance(oh, dict) or not oh.get("days"):
@@ -924,6 +1140,8 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
             errors.append(f"ship '{sid}': invalid status '{sh.get('status')}'")
         if sh.get("berth") not in places:
             errors.append(f"ship '{sid}': unknown berth '{sh.get('berth')}'")
+        if "yard" in sh and sh.get("yard") not in places:
+            errors.append(f"ship '{sid}': unknown yard '{sh.get('yard')}'")
         if kind == "scheduled":
             if not isinstance(sh.get("timetable"), dict):
                 errors.append(f"ship '{sid}': scheduled ship requires timetable")
@@ -945,6 +1163,9 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
                 if party not in ships and party not in people and party not in places:
                     errors.append(f"ship '{sid}': contract '{contract.get('id')}' unknown party '{party}'")
 
+    # 2b. Ship crew uniqueness, job match, and berth schedule consistency.
+    validate_ship_crews(ships, people, errors)
+
     # 3. Facts.
     for fid, fa in facts.items():
         if not isinstance(fa.get("truth"), bool):
@@ -957,9 +1178,9 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
             if target not in people and target not in places and target not in ships:
                 errors.append(f"fact '{fid}': about references unknown entity '{target}'")
 
-    # 4. People: schedules, relationships, knowledge.
+    # 4. People.
     known_by_person: dict[str, set[str]] = {}
-    told_edges: list[tuple[str, str, str]] = []  # (listener, speaker, fact)
+    told_edges: list[tuple[str, str, str]] = []
 
     for pid, pe in people.items():
         if pe.get("home") not in places:
@@ -978,7 +1199,6 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
             if not isinstance(trust, int) or not (-100 <= trust <= 100):
                 errors.append(f"person '{pid}': relationship trust out of [-100, 100]: {trust}")
 
-        # Expand week schedule: day index 0..6, slots covering [0, 1440).
         day_slots: dict[int, list[tuple[int, int, str, str]]] = {i: [] for i in range(7)}
         for idx, entry in enumerate(pe.get("schedule", [])):
             pl = entry.get("place")
@@ -1001,7 +1221,6 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
                     continue
                 day_slots[DAYS.index(d)].append((fmin, tmin, pl, act))
 
-        # Check zero gaps, zero overlaps, open_hours.
         week_seq: list[tuple[int, int, int, str, str]] = []
         for di in range(7):
             slots = sorted(day_slots[di], key=lambda x: (x[0], x[1]))
@@ -1013,7 +1232,6 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
                     errors.append(f"person '{pid}': schedule overlap on {DAYS[di]} at {fmin}")
                 cursor = tmin
                 week_seq.append((di, fmin, tmin, pl, act))
-                # Non-transit blocks must fall inside place open_hours.
                 if not act.startswith("Transit to "):
                     oh = places[pl]["open_hours"]
                     of = parse_time(oh["from"])
@@ -1025,7 +1243,6 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
             if cursor != 1440:
                 errors.append(f"person '{pid}': schedule ends at {cursor} on {DAYS[di]} (expected 1440)")
 
-        # Check travel feasibility around the full week loop.
         n = len(week_seq)
         for i in range(n):
             di, fmin, tmin, pl, act = week_seq[i]
@@ -1045,7 +1262,6 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
                         f"person '{pid}': jump {prev_pl} -> {pl} on {DAYS[di]} ({dur}m < {req_min}m)"
                     )
 
-        # Knowledge checks.
         seen_claims: set[tuple[str, str]] = set()
         known_by_person[pid] = set()
         for kidx, claim in enumerate(pe.get("knows", [])):
@@ -1100,12 +1316,10 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
                     facts,
                 )
 
-    # Check told_by speaker actually knows the fact, and DAG has no cycles.
     for listener, speaker, fid in told_edges:
         if fid not in known_by_person.get(speaker, set()):
             errors.append(f"knowledge: '{listener}' told '{fid}' by '{speaker}', who does not know it")
 
-    # Cycle detection per fact on told_by graph.
     adj: dict[tuple[str, str], list[str]] = {}
     for listener, speaker, fid in told_edges:
         adj.setdefault((listener, fid), []).append(speaker)
@@ -1139,7 +1353,9 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
         forbidden_literals.add(oid)
         forbidden_literals.add(obj["name"])
 
-    for sid, sit in situations.items():
+    player_start = validate_opening(content_dir, places, people, errors, notes)
+
+    for sid, sit in sorted(situations.items()):
         roles = sit.get("roles", [])
         role_map: dict[str, dict[str, Any]] = {}
         for r in roles:
@@ -1154,18 +1370,40 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
             if rname in role_map:
                 errors.append(f"situation '{sid}': duplicate role '{rname}'")
             role_map[rname] = r
-            if "cast" in r:
-                for err in check_role_match(r, r["cast"], people, places, ships, facts):
-                    errors.append(f"situation '{sid}': default cast for '{rname}' failed: {err}")
 
-        # Check hidden_facts use $fact variables.
+        default_bindings, bind_errs = resolve_bindings(sit, {}, people, places, ships, facts)
+        for err in bind_errs:
+            errors.append(f"situation '{sid}' default binding: {err}")
+
+        # Validate fact_templates cover all fact roles and use $role variables only.
+        fact_roles = {r["role"] for r in roles if r["type"] == "fact"}
+        ftemplates = sit.get("fact_templates", {})
+        for fr in sorted(fact_roles):
+            ft = ftemplates.get(fr)
+            if not isinstance(ft, dict):
+                errors.append(f"situation '{sid}': missing fact_templates entry for fact role '{fr}'")
+                continue
+            if not isinstance(ft.get("statement"), str) or not ft["statement"].strip():
+                errors.append(f"situation '{sid}'.fact_templates.{fr}: empty statement")
+            if not isinstance(ft.get("truth"), bool):
+                errors.append(f"situation '{sid}'.fact_templates.{fr}: truth must be bool")
+            if not isinstance(ft.get("hidden"), bool):
+                errors.append(f"situation '{sid}'.fact_templates.{fr}: hidden must be bool")
+            about = ft.get("about", [])
+            if not isinstance(about, list) or not about:
+                errors.append(f"situation '{sid}'.fact_templates.{fr}: about must be non-empty list")
+            for a in about:
+                if not isinstance(a, str) or not a.startswith("$") or a[1:] not in role_map:
+                    errors.append(f"situation '{sid}'.fact_templates.{fr}: about entry '{a}' must be a $role variable")
+        for extra in sorted(set(ftemplates) - fact_roles):
+            errors.append(f"situation '{sid}': unknown fact_templates entry '{extra}'")
+
         for hf in sit.get("hidden_facts", []):
             if not isinstance(hf, str) or not hf.startswith("$") or hf[1:] not in role_map:
                 errors.append(f"situation '{sid}': hidden_fact '{hf}' must be a $fact role variable")
             elif role_map[hf[1:]]["type"] != "fact":
                 errors.append(f"situation '{sid}': hidden_fact '{hf}' must have role type 'fact'")
 
-        # Check ways_in >= 3 independent entries with distinct where_or_who.
         ways_in = sit.get("ways_in", [])
         if len(ways_in) < 3:
             errors.append(f"situation '{sid}': needs at least 3 ways_in (has {len(ways_in)})")
@@ -1177,7 +1415,6 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
             if not loc.startswith("$") or loc[1:] not in role_map:
                 errors.append(f"situation '{sid}': ways_in '{w.get('id')}' invalid where_or_who '{loc}'")
 
-        # Check default_outcomes chances sum to 1.0.
         outcomes = sit.get("default_outcomes", [])
         if not outcomes:
             errors.append(f"situation '{sid}': missing default_outcomes")
@@ -1188,13 +1425,11 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
 
         valid_outcomes = {r["id"] for r in sit.get("resolutions", [])} | {o["id"] for o in outcomes}
 
-        # Check initial_values, pressures, resolutions, default_outcomes.
         for iv in sit.get("initial_values", []):
             subj = iv.get("subject", "")
             if not subj.startswith("$") or subj[1:] not in role_map:
                 errors.append(f"situation '{sid}': initial_values subject '{subj}' must be role variable")
 
-        # Validate actions (player & optional NPC actions).
         seen_actions: set[str] = set()
         for act in sit.get("actions", []):
             aid = act.get("id")
@@ -1209,13 +1444,13 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
             if w is not None:
                 if not isinstance(w, str) or not w.startswith("$") or w[1:] not in role_map or role_map[w[1:]]["type"] != "person":
                     errors.append(f"situation '{sid}'.action[{aid}]: 'with' must be a $person role variable")
-                elif at.startswith("$") and at[1:] in role_map and "cast" in role_map[at[1:]] and "cast" in role_map[w[1:]]:
-                    target_place = role_map[at[1:]]["cast"]
-                    person_obj = people.get(role_map[w[1:]]["cast"], {})
+                elif at.startswith("$") and at[1:] in default_bindings and w[1:] in default_bindings:
+                    target_place = default_bindings[at[1:]]
+                    person_obj = people.get(default_bindings[w[1:]], {})
                     scheduled_places = {e["place"] for e in person_obj.get("schedule", [])}
                     if target_place not in scheduled_places:
                         errors.append(
-                            f"situation '{sid}'.action[{aid}]: '{role_map[w[1:]]['cast']}' is never scheduled at '{target_place}'"
+                            f"situation '{sid}'.action[{aid}]: '{default_bindings[w[1:]]}' is never scheduled at '{target_place}'"
                         )
             cost = act.get("cost", {})
             if not isinstance(cost, dict) or not isinstance(cost.get("money", 0), int) or cost.get("money", 0) < 0:
@@ -1265,7 +1500,6 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
             if not loc.startswith("$") or loc[1:] not in role_map:
                 errors.append(f"situation '{sid}': trace '{tr.get('id')}' invalid where_or_who '{loc}'")
 
-        # Ensure zero leaked literal entity IDs or display names outside roles[].cast / roles[].requires.
         sit_without_roles = {k: v for k, v in sit.items() if k != "roles"}
         for s in walk_strings(sit_without_roles):
             for m in VAR_RE.finditer(s):
@@ -1273,17 +1507,13 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
                 if vname != "player" and vname not in role_map:
                     errors.append(f"situation '{sid}': undeclared variable '${vname}' in '{s}'")
             for lit in forbidden_literals:
-                if lit in s:
+                if _check_term_leak(lit, s):
                     errors.append(f"situation '{sid}': literal entity '{lit}' found in '{s}'")
 
-    player_start = validate_opening(content_dir, places, people, errors, notes)
-    for sid, sit in sorted(situations.items()):
-        default_bindings = {
-            r["role"]: r.get("cast", r.get("label", r["role"])) for r in sit.get("roles", [])
-        }
-        _check_reachability_for_binding(
-            f"{sid} default", sit, default_bindings, player_start, people, facts, errors, notes
-        )
+        if not bind_errs:
+            _check_reachability_for_binding(
+                f"{sid} default", sit, default_bindings, player_start, people, facts, errors, notes
+            )
 
     validate_vocabulary_doc(content_dir, used_conditions, used_effects, errors)
     notes.extend(validate_recasts(situations, people, places, ships, facts, player_start, errors))

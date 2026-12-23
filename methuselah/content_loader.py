@@ -125,6 +125,41 @@ def load_content_bundle(content_dir: str | Path) -> dict[str, Any]:
                 )
         person_ids.add(pid)
 
+    # Validate initial told_by claims across people (speaker exists, not self, holds fact, acyclic)
+    knows_map: dict[str, set[str]] = {
+        p["id"]: {k["fact"] for k in p.get("knows", []) if isinstance(k, dict) and k.get("fact")}
+        for p in people
+    }
+    told_edges: dict[tuple[str, str], str] = {}
+    for person in people:
+        pid = person["id"]
+        for know in person.get("knows", []):
+            src = str(know.get("source", ""))
+            fid = know.get("fact")
+            if src.startswith("told_by:"):
+                speaker = src.split(":", 1)[1].strip()
+                if speaker not in person_ids:
+                    raise ContentValidationError(
+                        f"Person {pid} knows {fid} from non-existent speaker '{speaker}'"
+                    )
+                if speaker == pid:
+                    raise ContentValidationError(
+                        f"Person {pid} cannot know {fid} via told_by self"
+                    )
+                if fid not in knows_map.get(speaker, set()):
+                    raise ContentValidationError(
+                        f"Person {pid} knows {fid} from '{speaker}', who does not know {fid}"
+                    )
+                told_edges[(pid, fid)] = speaker
+    for (start_p, fid) in told_edges:
+        seen = {start_p}
+        cur = told_edges[(start_p, fid)]
+        while (cur, fid) in told_edges:
+            if cur in seen:
+                raise ContentValidationError(f"Cyclic told_by provenance on fact {fid} involving {cur}")
+            seen.add(cur)
+            cur = told_edges[(cur, fid)]
+
     ship_ids: set[str] = set()
     for s in ships:
         sid = _check_id(s, "ship")
@@ -151,8 +186,8 @@ def load_content_bundle(content_dir: str | Path) -> dict[str, Any]:
         situation_ids.add(sid)
 
     start_time = world_cfg.get("start_time")
-    if not start_time and opening_cfg and opening_cfg.get("start_time"):
-        start_time = opening_cfg["start_time"]
+    if not start_time and opening_cfg:
+        start_time = opening_cfg.get("start_time") or opening_cfg.get("epoch")
     if not start_time and situations and situations[0].get("starts_at"):
         start_time = situations[0]["starts_at"]
     if not start_time:
@@ -162,7 +197,7 @@ def load_content_bundle(content_dir: str | Path) -> dict[str, Any]:
     if not start_place and opening_cfg:
         start_place = opening_cfg.get("start_place") or opening_cfg.get("place")
     if not start_place:
-        for preferred in ("wanjiru-counter", "wanjirus-counter", "docks-concourse"):
+        for preferred in ("wanjiru-counter", "docks-counter", "wanjirus-counter", "docks-concourse"):
             if preferred in place_ids:
                 start_place = preferred
                 break

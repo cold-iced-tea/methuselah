@@ -1,0 +1,40 @@
+{
+  "id": "noor-rahman",
+  "name": "Noor Rahman",
+  "age": 22,
+  "tier": "minor",
+  "home": "berths-north",
+  "job": {"title": "Deckhand, Iron Lantern", "place": "berths-north", "pay": 0},
+  "money": 85,
+  "traits": ["quiet", "observant", "practical"],
+  "skills": ["deck-work", "maintenance"],
+  "wants": [
+    "Pay off 95 scrip owed to Emeka Sorensen for a late rental-suit battery charge",
+    "Buy a vacuum harness of his own instead of borrowing a patched spare"
+  ],
+  "relationships": [
+    {"to": "mariam-abebe", "kind": "supervisor", "trust": 45, "note": "Counts on her steady hand when loading slips."},
+    {"to": "harun-taleb", "kind": "captain", "trust": 25, "note": "Respects the berth he gave him, keeps quiet about arrears."},
+    {"to": "emeka-sorensen", "kind": "creditor", "trust": 20, "note": "Owes 95 scrip on a battery-pack fee from last dock stay."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:45", "place": "berths-north", "activity": "Sleeping aboard the Iron Lantern"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:45", "to": "12:30", "place": "berths-north", "activity": "Checking hatch straps and sketching hull markings on cargo tags"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "12:30", "to": "12:45", "place": "berths-north", "activity": "Transit to Old Company Decks, Deck 1"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "12:45", "to": "13:45", "place": "old-company-decks-1", "activity": "Swapping suit batteries and checking his balance with Emeka"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "13:45", "to": "14:00", "place": "old-company-decks-1", "activity": "Transit to Berths North"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "14:00", "to": "24:00", "place": "berths-north", "activity": "Afternoon tie-downs and bunk aboard the Iron Lantern"}
+  ],
+  "knows": [
+    {
+      "fact": "iron-lantern-thin-margin",
+      "belief": true,
+      "source": "told_by:mariam-abebe",
+      "learned_at": "2260-08-08T19:00",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "asked_about", "topic": "iron-lantern"}
+      ]
+    }
+  ]
+}
