@@ -198,10 +198,20 @@ def _format_text(cmd: str, data: Any) -> str:
         return "\n".join(lines)
 
     if cmd == "load":
-        return (
-            f"Loaded campaign (seed={data['seed']}, clock={data['clock']}).\n"
-            f"Time: {format_human_time(data['time'])} | Place: {data['place']} | Money: {data['money']} scrip"
-        )
+        lines = [f"Loaded campaign (seed={data['seed']}, clock={data['clock']})."]
+        recap_data = data.get("recap") or {}
+        sents = recap_data.get("sentences") or []
+        if sents:
+            lines.extend(sents)
+        else:
+            lines.append(
+                f"Time: {format_human_time(data['time'])} | Place: {data['place']} | Money: {data['money']} scrip"
+            )
+        return "\n".join(lines)
+
+    if cmd == "recap":
+        sents = data.get("sentences") or []
+        return "\n".join(sents) if sents else "Nothing to recap yet."
 
     if cmd in ("status", "next", "what"):
         pl = data["place"]
@@ -315,8 +325,14 @@ def _format_text(cmd: str, data: Any) -> str:
         lines = [
             f"Time advanced from {format_human_time(data['from_time'])} to {format_human_time(data['time'])} ({data.get('events_processed', 0)} world events)."
         ]
+        seen_n: set[str] = set()
         for n in data.get("notices") or []:
-            lines.append(f"Noticed ({format_human_time(n['time'])}): {n['text']}")
+            txt = f"Noticed ({format_human_time(n['time'])}): {n['text']}"
+            seen_n.add(n["text"])
+            lines.append(txt)
+        for ch in data.get("world_changes") or []:
+            if not any(sn in ch for sn in seen_n):
+                lines.append(f"  - {ch}")
         if data.get("stopped_for_decision"):
             lines.append(f"Paused for decision: {data.get('stop_reason', 'player decision required')}")
         elif data.get("stopped_for_notice"):
@@ -587,6 +603,22 @@ def _format_text(cmd: str, data: Any) -> str:
             if bk.get("warning"):
                 b_line += f" — {bk['warning']}"
             lines.append(b_line)
+        entries = data.get("entries") or []
+        if entries:
+            lines.append("Transactions:")
+            own_accs = set((data.get("balances") or {}).keys())
+            for ent in entries:
+                when = format_human_time(ent.get("time", ""))
+                desc = ent.get("description") or ent.get("type") or "entry"
+                el = ent.get("lines") or []
+                own_delta = sum(int(x.get("delta", 0)) for x in el if x.get("account") in own_accs)
+                if own_delta > 0:
+                    amt_str = f"+{own_delta} scrip"
+                elif own_delta < 0:
+                    amt_str = f"{own_delta} scrip"
+                else:
+                    amt_str = f"{int(ent.get('amount', 0))} scrip"
+                lines.append(f"  {when:<28} {amt_str:>11}  {desc}")
         return "\n".join(lines)
 
     if cmd == "check":
@@ -621,8 +653,15 @@ def _emit(ok: bool, payload: Any, *, json_mode: bool, cmd: str = "", exit_code: 
     return exit_code
 
 
+class _QuietArgumentParser(argparse.ArgumentParser):
+    """Avoid dumping raw argparse usage lists on unknown commands."""
+
+    def error(self, message: str) -> None:  # type: ignore[override]
+        raise ValueError(message)
+
+
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="methuselah", add_help=False)
+    parser = _QuietArgumentParser(prog="methuselah", add_help=False)
     sub = parser.add_subparsers(dest="command")
 
     p_new = sub.add_parser("new")
@@ -636,6 +675,7 @@ def _build_parser() -> argparse.ArgumentParser:
     sub.add_parser("load")
     sub.add_parser("help")
     sub.add_parser("status")
+    sub.add_parser("recap")
     sub.add_parser("next")
     p_what = sub.add_parser("what")
     p_what.add_argument("rest", nargs="*")
@@ -767,6 +807,21 @@ def main(argv: list[str] | None = None) -> int:
     parser = _build_parser()
     try:
         args = parser.parse_args(cleaned)
+    except ValueError as exc:
+        msg = str(exc)
+        if "invalid choice" in msg and cleaned:
+            return _emit(
+                False,
+                f"I did not recognize '{cleaned[0]}'. Run `help` to see available commands.",
+                json_mode=json_mode,
+                exit_code=1,
+            )
+        return _emit(
+            False,
+            f"Could not read that command ({msg}). Run `help` to see command forms.",
+            json_mode=json_mode,
+            exit_code=1,
+        )
     except SystemExit as exc:
         # Handle argparse errors cleanly with JSON format when --json is enabled.
         if exc.code == 0:
@@ -805,6 +860,8 @@ def main(argv: list[str] | None = None) -> int:
                 )
             elif cmd == "load":
                 data = eng.load()
+            elif cmd == "recap":
+                data = eng.recap()
             elif cmd == "status":
                 data = eng.status(include_suggestions=False)
             elif cmd in ("next", "what"):

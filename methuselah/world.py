@@ -491,6 +491,14 @@ def _apply_ship_status_changed(conn: sqlite3.Connection, event: dict[str, Any]) 
     crew = json.loads(row["crew_ids_json"])
     if status in ("departed", "in_transit", "underway"):
         conn.execute("UPDATE ships SET departed_at = COALESCE(departed_at, ?) WHERE id = ?", (event["sim_time"], ship_id))
+        conn.execute(
+            """
+            UPDATE jobs
+            SET status = 'closed', outcome_note = ?
+            WHERE job_kind = 'berth' AND subject_id = ? AND status = 'open'
+            """,
+            (f"Ship {status}.", ship_id),
+        )
         for person_id in crew:
             conn.execute(
                 """
@@ -501,6 +509,15 @@ def _apply_ship_status_changed(conn: sqlite3.Connection, event: dict[str, Any]) 
                 """,
                 (ship_id, f"ship:{ship_id}", person_id),
             )
+    if status == "grounded":
+        conn.execute(
+            """
+            UPDATE jobs
+            SET status = 'closed', holder_id = NULL, outcome_note = 'Ship grounded.'
+            WHERE job_kind = 'berth' AND subject_id = ? AND status IN ('open', 'active')
+            """,
+            (ship_id,),
+        )
     if status in ("arrived", "berthed", "returned"):
         if status == "arrived":
             conn.execute("UPDATE ships SET outcome = COALESCE(?, outcome, 'returned') WHERE id = ?", (p.get("outcome"), ship_id))
@@ -517,6 +534,14 @@ def _apply_ship_status_changed(conn: sqlite3.Connection, event: dict[str, Any]) 
             )
     elif status in ("lost", "overdue"):
         conn.execute("UPDATE ships SET outcome = COALESCE(?, 'overdue') WHERE id = ?", (p.get("outcome"), ship_id))
+        conn.execute(
+            """
+            UPDATE jobs
+            SET status = 'closed', holder_id = NULL, outcome_note = 'Ship lost.'
+            WHERE job_kind = 'berth' AND subject_id = ? AND status IN ('open', 'active')
+            """,
+            (ship_id,),
+        )
         for person_id in crew:
             conn.execute(
                 """
@@ -539,6 +564,14 @@ def _apply_ship_departed(conn: sqlite3.Connection, event: dict[str, Any]) -> Non
         WHERE id = ?
         """,
         (event["sim_time"], p.get("expected_return_at"), p.get("destination"), ship_id),
+    )
+    conn.execute(
+        """
+        UPDATE jobs
+        SET status = 'closed', outcome_note = 'Ship departed.'
+        WHERE job_kind = 'berth' AND subject_id = ? AND status = 'open'
+        """,
+        (ship_id,),
     )
     row = conn.execute("SELECT crew_ids_json FROM ships WHERE id = ?", (ship_id,)).fetchone()
     if row:
@@ -594,6 +627,14 @@ def _apply_ship_lost(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     conn.execute(
         "UPDATE ships SET status = 'lost', condition = 'lost', outcome = COALESCE(?, 'overdue') WHERE id = ?",
         (p.get("outcome"), ship_id),
+    )
+    conn.execute(
+        """
+        UPDATE jobs
+        SET status = 'closed', holder_id = NULL, outcome_note = 'Ship lost.'
+        WHERE job_kind = 'berth' AND subject_id = ? AND status IN ('open', 'active')
+        """,
+        (ship_id,),
     )
     if row:
         for person_id in json.loads(row["crew_ids_json"]):

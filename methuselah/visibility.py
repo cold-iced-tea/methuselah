@@ -27,6 +27,7 @@ from methuselah.ledger import account_balance, verify_ledger
 from methuselah.operations import RefusalError
 from methuselah.situations import (
     _required_facts_for_action,
+    evaluate_action_conditions,
     evaluate_all_conditions,
     find_situation_action,
     list_available_actions,
@@ -413,11 +414,44 @@ def visible_traces(
             "SELECT * FROM traces WHERE visibility = 'public' ORDER BY created_event_seq ASC"
         ).fetchall()
 
+    # Supersede older traces replaced by a newer notice for the same (situation_id, place_id, reveals_fact_id),
+    # or pre-resolution traces at a place where the resolved situation posted a newer outcome notice.
+    latest_by_key: dict[tuple[str, str, str], int] = {}
+    resolved_seq_by_sit: dict[str, int] = {}
+    for ev_row in conn.execute(
+        "SELECT seq, payload_json FROM events WHERE event_type = 'situation_resolved'"
+    ).fetchall():
+        sp = json.loads(ev_row["payload_json"])
+        sid_res = sp.get("situation_id")
+        if sid_res:
+            resolved_seq_by_sit[str(sid_res)] = int(ev_row["seq"])
+    has_post_res_trace: set[tuple[str, str]] = set()
+    for r in rows:
+        sid = r["situation_id"]
+        pid = r["place_id"]
+        rfid = r["reveals_fact_id"]
+        seq = int(r["created_event_seq"])
+        if sid and pid and rfid:
+            k = (str(sid), str(pid), str(rfid))
+            if seq > latest_by_key.get(k, -1):
+                latest_by_key[k] = seq
+        if sid and pid and str(sid) in resolved_seq_by_sit and seq >= resolved_seq_by_sit[str(sid)]:
+            has_post_res_trace.add((str(sid), str(pid)))
+
     out: list[dict[str, Any]] = []
     for r in rows:
         fid = r["reveals_fact_id"]
         if fid and fid not in vis_facts:
             continue
+        sid = r["situation_id"]
+        pid = r["place_id"]
+        seq = int(r["created_event_seq"])
+        if sid and pid and fid:
+            if seq < latest_by_key.get((str(sid), str(pid), str(fid)), seq):
+                continue
+        if sid and pid and str(sid) in resolved_seq_by_sit:
+            if seq < resolved_seq_by_sit[str(sid)] and (str(sid), str(pid)) in has_post_res_trace:
+                continue
         out.append(
             {
                 "id": _public_trace_id(
@@ -639,7 +673,7 @@ def _check_action_visibility_and_preconditions(
         if w_row is None or w_row["status"] != "alive" or w_loc != place_id:
             raise RefusalError("The required person is no longer present" if at_confirm else "Unknown action")
 
-    if not evaluate_all_conditions(conn, act.get("if", []), bindings=bindings, sit_row=sit, player_id=viewer_id):
+    if not evaluate_action_conditions(conn, act, bindings=bindings, sit_row=sit, player_id=viewer_id):
         raise RefusalError("Conditions for that action are no longer met" if at_confirm else "Unknown action")
 
     cost = act.get("cost") or {}
@@ -1196,7 +1230,9 @@ def view_jobs(
     """Return open public jobs (local jobs first) and viewer's own active jobs."""
     p_row = conn.execute("SELECT location_id FROM people WHERE id = ?", (viewer_id,)).fetchone()
     here = p_row["location_id"] if p_row is not None else ""
-    avail = conn.execute(
+    now = get_meta(conn, "current_time", "") or ""
+    today = now[:10] if now else ""
+    raw_avail = conn.execute(
         """
         SELECT * FROM jobs
         WHERE status = 'open'
@@ -1207,6 +1243,19 @@ def view_jobs(
         """,
         (here,),
     ).fetchall()
+    avail: list[sqlite3.Row] = []
+    for r in raw_avail:
+        if r["due_at"] and now and now > r["due_at"]:
+            continue
+        if r["job_kind"] == "berth" and r["subject_id"]:
+            srow = conn.execute("SELECT status FROM ships WHERE id = ?", (r["subject_id"],)).fetchone()
+            if srow is not None and srow["status"] not in ("berthed", "docked"):
+                continue
+        if r["job_kind"] == "shift" and today and r["last_completed_day"] == today:
+            max_day = int(r["max_per_day"] or 1)
+            if int(r["completed_today_count"] or 0) >= max_day:
+                continue
+        avail.append(r)
     if storyteller:
         active = conn.execute("SELECT * FROM jobs WHERE status = 'active' ORDER BY id ASC").fetchall()
     else:

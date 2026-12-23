@@ -67,7 +67,9 @@ from methuselah.queue import (
     register_queue_handlers,
     schedule_due_event,
 )
+from methuselah.recap import build_recap
 from methuselah.situations import (
+    _normalize_action_tokens,
     _required_facts_for_action,
     evaluate_all_conditions,
     evaluate_all_situations_resolutions,
@@ -81,6 +83,7 @@ from methuselah.situations import (
     fire_situation_visit,
     instantiate_situation,
     list_available_actions,
+    list_berth_inspection_actions,
     register_situation_handlers,
     render_prose,
     resolve_ref,
@@ -1618,9 +1621,17 @@ class Engine:
                 "time": self._current_time(),
                 "game_minute": self._game_minute(),
                 "player": player["id"],
+                "player_name": player["name"],
                 "place": player["location_id"],
                 "money": account_balance(self.conn, player["id"]),
+                "recap": build_recap(self.conn, player["id"]),
             }
+
+    def recap(self, *, since_time: str | None = None) -> dict[str, Any]:
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            return build_recap(self.conn, self._player_id(), since_time=since_time)
 
     def help_info(self) -> dict[str, Any]:
         """Plain-language player help with zero spoilers."""
@@ -1628,6 +1639,7 @@ class Engine:
             "summary": "You can look around, walk to nearby places, talk to people, take jobs, trade scrip, make promises, check your records, or try your own ideas.",
             "commands": [
                 {"command": "status", "description": "See time, place, scrip, bunk nights, jobs, promises, debts, and what is due next."},
+                {"command": "recap", "description": "Catch up in plain sentences on what changed, what you were doing, promises, and money."},
                 {"command": "next / what can I do", "description": "See your status along with three plain things you can try right now."},
                 {"command": "look", "description": "See where you are, who is here, open hours, and walking times."},
                 {"command": "people", "description": "See who is here or who you know on Ceres."},
@@ -1768,8 +1780,13 @@ class Engine:
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
-            target = add_duration(self._current_time(), seconds=seconds)
+            start_ts = self._current_time()
+            target = add_duration(start_ts, seconds=seconds)
             res = self._advance_to(target, through=through, reason=f"wait:{duration_spec}")
+            if res.get("events_processed", 0) > 0:
+                changes = build_recap(self.conn, self._player_id(), since_time=start_ts).get("changes") or []
+                if changes:
+                    res["world_changes"] = changes
             self._update_real_clock_anchor()
             return res
 
@@ -2461,13 +2478,23 @@ class Engine:
             cancel_pending_by_prefix(
                 self.conn, self.log, sim_time=now, prefix=f"job:{row['id']}:shift:", reason="job_quit"
             )
+            quit_status = "open"
+            quit_note = f"Quit at {format_human_time(now)}."
+            if row["due_at"] and now > row["due_at"]:
+                quit_status = "expired"
+                quit_note = f"Quit after deadline ({format_human_time(row['due_at'])})."
+            elif row["job_kind"] == "berth" and row["subject_id"]:
+                ship_chk = self.conn.execute("SELECT status FROM ships WHERE id = ?", (row["subject_id"],)).fetchone()
+                if ship_chk is not None and ship_chk["status"] not in ("berthed", "docked"):
+                    quit_status = "closed"
+                    quit_note = f"Quit while ship status is {ship_chk['status']}."
             self.log.append(
                 sim_time=now,
                 event_type="job_ended",
                 actor_id=player["id"],
                 location_id=player["location_id"],
                 visibility="public",
-                payload={"job_id": row["id"], "status": "open", "reason": "quit"},
+                payload={"job_id": row["id"], "status": quit_status, "reason": "quit", "outcome_note": quit_note},
             )
             if row["job_kind"] == "berth" and row["subject_id"]:
                 self.log.append(
@@ -2927,18 +2954,47 @@ class Engine:
                 storyteller=storyteller,
             )
 
+    def _match_berth_inspection(self, query: str, player_id: str, place_id: str, sim_time: str) -> dict[str, Any] | None:
+        q_low = query.strip().lower()
+        q_toks = _normalize_action_tokens(q_low)
+        for cand in list_berth_inspection_actions(self.conn, player_id=player_id, place_id=place_id, sim_time=sim_time):
+            if cand["id"].lower() == q_low or q_low in cand["label"].lower():
+                return cand
+            hay_toks = _normalize_action_tokens(f"{cand['id']} {cand['label']} cargo door hull")
+            if q_toks and (len(q_toks & hay_toks) >= 2 or (q_toks <= hay_toks and len(q_toks) >= 1)):
+                return cand
+        return None
+
     def propose_act(self, action_query: str) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
-            sit, act, bindings, cost_money, cost_minutes = resolve_visible_action(
-                self.conn,
-                action_query,
-                viewer_id=player["id"],
-                place_id=player["location_id"],
-                sim_time=self._current_time(),
-            )
+            now = self._current_time()
+            try:
+                sit, act, bindings, cost_money, cost_minutes = resolve_visible_action(
+                    self.conn,
+                    action_query,
+                    viewer_id=player["id"],
+                    place_id=player["location_id"],
+                    sim_time=now,
+                )
+            except RefusalError:
+                berth_act = self._match_berth_inspection(action_query, player["id"], player["location_id"], now)
+                if berth_act is None:
+                    raise
+                return self._create_proposal(
+                    action_type="act",
+                    summary=berth_act["label"],
+                    params={
+                        "situation_id": None,
+                        "action_id": berth_act["id"],
+                        "berth_ship_id": berth_act["ship_id"],
+                        "label": berth_act["label"],
+                        "cost_minutes": int(berth_act["cost"]["minutes"]),
+                    },
+                    cost={"money": 0, "minutes": int(berth_act["cost"]["minutes"])},
+                )
             label = render_prose(act.get("label", act["id"]), bindings, self.conn, player["id"])
             return self._create_proposal(
                 action_type="act",
@@ -3451,109 +3507,173 @@ class Engine:
                 result = {"contract": self._format_contract(self.conn.execute("SELECT * FROM contracts WHERE id = ?", (cid,)).fetchone())}
 
             elif atype == "act":
-                sit_id = params["situation_id"]
-                act_id = params["action_id"]
-                sit, act, bindings, cost_money, cost_minutes = validate_action_at_confirm(
-                    self.conn,
-                    situation_id=sit_id,
-                    action_id=act_id,
-                    viewer_id=player["id"],
-                    place_id=player["location_id"],
-                    sim_time=now,
-                )
-
-                recheck_failed_reason: str | None = None
-                if cost_minutes > 0:
-                    adv_act = self._advance_to(
+                if params.get("berth_ship_id"):
+                    ship_id = params["berth_ship_id"]
+                    act_id = params["action_id"]
+                    cost_minutes = int(params.get("cost_minutes", 15))
+                    ship_row = self.conn.execute("SELECT * FROM ships WHERE id = ?", (ship_id,)).fetchone()
+                    if ship_row is None or ship_row["status"] != "berthed" or ship_row["berth_place_id"] != player["location_id"]:
+                        raise RefusalError("That ship is no longer berthed here")
+                    adv_b = self._advance_to(
                         add_duration(now, minutes=cost_minutes),
                         through=False,
                         stop_on_notices=False,
                         reason=f"act:{act_id}",
                         actor_id=player["id"],
                         expected_place=player["location_id"],
-                        on_complete=lambda t: validate_action_at_confirm(
-                            self.conn,
-                            situation_id=sit_id,
-                            action_id=act_id,
-                            viewer_id=player["id"],
-                            place_id=player["location_id"],
-                            sim_time=t,
-                        ),
                     )
-                    if adv_act.get("stopped_for_decision"):
-                        raise RefusalError(adv_act.get("stop_reason") or "A pending decision must be resolved first")
-                    now = adv_act["time"]
-                    if not adv_act.get("recheck_ok", True):
-                        recheck_failed_reason = adv_act.get("recheck_reason") or "Conditions changed before completion"
-
-                # Optional chance roll (resolved and recorded in log, independent of log seq)
-                succeeded = recheck_failed_reason is None
-                if succeeded and act.get("chance") is not None:
-                    seed = int(get_meta(self.conn, "seed", "1") or "1")
-                    roll = deterministic_float(seed, sit_id, act_id, now)
-                    succeeded = roll < float(act["chance"])
+                    if adv_b.get("stopped_for_decision"):
+                        raise RefusalError(adv_b.get("stop_reason") or "A pending decision must be resolved first")
+                    now = adv_b["time"]
+                    ship_after = self.conn.execute("SELECT * FROM ships WHERE id = ?", (ship_id,)).fetchone()
+                    succeeded = bool(
+                        adv_b.get("recheck_ok", True)
+                        and ship_after is not None
+                        and ship_after["status"] == "berthed"
+                        and ship_after["berth_place_id"] == player["location_id"]
+                    )
                     self.log.append(
                         sim_time=now,
-                        event_type="chance_rolled",
+                        event_type="action_executed",
                         actor_id=player["id"],
-                        visibility="system",
-                        payload={"domain": f"act:{act_id}", "seed": seed, "roll": roll, "succeeded": succeeded},
+                        location_id=player["location_id"],
+                        visibility="public",
+                        payload={"situation_id": None, "action_id": act_id, "succeeded": succeeded},
                     )
-
-                known_before = {c["fact_id"] for c in person_claims(self.conn, player["id"])}
-                bal_before = account_balance(self.conn, player["id"])
-                rendered_label = render_prose(act.get("label", act_id), bindings, self.conn, player["id"])
-
-                self.log.append(
-                    sim_time=now,
-                    event_type="action_executed",
-                    actor_id=player["id"],
-                    location_id=player["location_id"],
-                    visibility="public",
-                    payload={"situation_id": sit_id, "action_id": act_id, "succeeded": succeeded},
-                )
-                if succeeded:
-                    for eff_idx, eff in enumerate(act.get("effects", [])):
-                        execute_effect(
-                            self.conn, self.log, eff,
-                            sim_time=now, situation_id=sit_id, bindings=bindings, player_id=player["id"],
-                            origin=f"act:{sit_id}:{act_id}", effect_ordinal=eff_idx,
-                        )
-                facts_learned: list[dict[str, str]] = []
-                if succeeded:
-                    seen_new: set[str] = set()
-                    for cl in person_claims(self.conn, player["id"]):
-                        fid = cl["fact_id"]
-                        if fid not in known_before and fid not in seen_new:
-                            seen_new.add(fid)
-                            facts_learned.append({"fact": fid, "statement": str(cl["belief"])})
-                bal_after = account_balance(self.conn, player["id"])
-                bal_delta = bal_after - bal_before
-                time_bit = f" ({cost_minutes}m)" if cost_minutes > 0 else ""
-                if not succeeded:
-                    fail_detail = f" ({recheck_failed_reason})" if recheck_failed_reason else ""
-                    summary = (
-                        f"Tried to {rendered_label[0].lower() + rendered_label[1:] if rendered_label else act_id}"
-                        f"{time_bit}, but it did not succeed{fail_detail}."
-                    )
+                    if succeeded:
+                        self._mark_lead_pointed(f"about:{ship_id}")
+                        for srow in self.conn.execute("SELECT bindings_json FROM situations WHERE resolved = 0").fetchall():
+                            sb = json.loads(srow["bindings_json"])
+                            if any(b.get("type") == "ship" and b.get("id") == ship_id for b in sb.values()):
+                                if "inspection_fact" in sb:
+                                    self._mark_lead_pointed(f"fact:{sb['inspection_fact']['id']}")
+                        repaired = bool(get_attribute(self.conn, ship_id, "seal_repaired", False))
+                        if repaired:
+                            summary = (
+                                f"You inspect the hull and cargo door of {ship_after['name']} ({cost_minutes}m). "
+                                f"The plating and newly fitted door gasket sit tight and evenly dogged."
+                            )
+                        else:
+                            summary = (
+                                f"You walk the berth apron beside {ship_after['name']} ({cost_minutes}m). "
+                                f"In dock the cargo door sits closed behind its clamps; the tag stamped beside the "
+                                f"coaming is dated before her last run. Check the public docket at the Port Office "
+                                f"or ask the crew who sailed her."
+                            )
+                    else:
+                        summary = f"Could not finish inspecting {ship_row['name']} ({adv_b.get('recheck_reason') or 'conditions changed'})."
+                    result = {
+                        "action_id": act_id,
+                        "label": params.get("label") or act_id,
+                        "succeeded": succeeded,
+                        "minutes": cost_minutes,
+                        "facts_learned": [],
+                        "summary": summary,
+                    }
                 else:
-                    parts = [f"{rendered_label}{time_bit}."]
-                    if bal_delta < 0:
-                        parts.append(f"Spent {-bal_delta} scrip (balance: {bal_after} scrip).")
-                    elif bal_delta > 0:
-                        parts.append(f"Received {bal_delta} scrip (balance: {bal_after} scrip).")
-                    if facts_learned:
-                        learned_txt = " ".join(fl["statement"] for fl in facts_learned)
-                        parts.append(f"Learned: {learned_txt}")
-                    summary = " ".join(parts)
-                result = {
-                    "action_id": act_id,
-                    "label": rendered_label,
-                    "succeeded": succeeded,
-                    "minutes": cost_minutes,
-                    "facts_learned": facts_learned,
-                    "summary": summary,
-                }
+                    sit_id = params["situation_id"]
+                    act_id = params["action_id"]
+                    sit, act, bindings, cost_money, cost_minutes = validate_action_at_confirm(
+                        self.conn,
+                        situation_id=sit_id,
+                        action_id=act_id,
+                        viewer_id=player["id"],
+                        place_id=player["location_id"],
+                        sim_time=now,
+                    )
+
+                    recheck_failed_reason: str | None = None
+                    if cost_minutes > 0:
+                        adv_act = self._advance_to(
+                            add_duration(now, minutes=cost_minutes),
+                            through=False,
+                            stop_on_notices=False,
+                            reason=f"act:{act_id}",
+                            actor_id=player["id"],
+                            expected_place=player["location_id"],
+                            on_complete=lambda t: validate_action_at_confirm(
+                                self.conn,
+                                situation_id=sit_id,
+                                action_id=act_id,
+                                viewer_id=player["id"],
+                                place_id=player["location_id"],
+                                sim_time=t,
+                            ),
+                        )
+                        if adv_act.get("stopped_for_decision"):
+                            raise RefusalError(adv_act.get("stop_reason") or "A pending decision must be resolved first")
+                        now = adv_act["time"]
+                        if not adv_act.get("recheck_ok", True):
+                            recheck_failed_reason = adv_act.get("recheck_reason") or "Conditions changed before completion"
+
+                    # Optional chance roll (resolved and recorded in log, independent of log seq)
+                    succeeded = recheck_failed_reason is None
+                    if succeeded and act.get("chance") is not None:
+                        seed = int(get_meta(self.conn, "seed", "1") or "1")
+                        roll = deterministic_float(seed, sit_id, act_id, now)
+                        succeeded = roll < float(act["chance"])
+                        self.log.append(
+                            sim_time=now,
+                            event_type="chance_rolled",
+                            actor_id=player["id"],
+                            visibility="system",
+                            payload={"domain": f"act:{act_id}", "seed": seed, "roll": roll, "succeeded": succeeded},
+                        )
+
+                    known_before = {c["fact_id"] for c in person_claims(self.conn, player["id"])}
+                    bal_before = account_balance(self.conn, player["id"])
+                    rendered_label = render_prose(act.get("label", act_id), bindings, self.conn, player["id"])
+
+                    self.log.append(
+                        sim_time=now,
+                        event_type="action_executed",
+                        actor_id=player["id"],
+                        location_id=player["location_id"],
+                        visibility="public",
+                        payload={"situation_id": sit_id, "action_id": act_id, "succeeded": succeeded},
+                    )
+                    if succeeded:
+                        for eff_idx, eff in enumerate(act.get("effects", [])):
+                            execute_effect(
+                                self.conn, self.log, eff,
+                                sim_time=now, situation_id=sit_id, bindings=bindings, player_id=player["id"],
+                                origin=f"act:{sit_id}:{act_id}", effect_ordinal=eff_idx,
+                            )
+                    facts_learned: list[dict[str, str]] = []
+                    if succeeded:
+                        seen_new: set[str] = set()
+                        for cl in person_claims(self.conn, player["id"]):
+                            fid = cl["fact_id"]
+                            if fid not in known_before and fid not in seen_new:
+                                seen_new.add(fid)
+                                facts_learned.append({"fact": fid, "statement": str(cl["belief"])})
+                    bal_after = account_balance(self.conn, player["id"])
+                    bal_delta = bal_after - bal_before
+                    time_bit = f" ({cost_minutes}m)" if cost_minutes > 0 else ""
+                    if not succeeded:
+                        fail_detail = f" ({recheck_failed_reason})" if recheck_failed_reason else ""
+                        summary = (
+                            f"Tried to {rendered_label[0].lower() + rendered_label[1:] if rendered_label else act_id}"
+                            f"{time_bit}, but it did not succeed{fail_detail}."
+                        )
+                    else:
+                        parts = [f"{rendered_label}{time_bit}."]
+                        if bal_delta < 0:
+                            parts.append(f"Spent {-bal_delta} scrip (balance: {bal_after} scrip).")
+                        elif bal_delta > 0:
+                            parts.append(f"Received {bal_delta} scrip (balance: {bal_after} scrip).")
+                        if facts_learned:
+                            learned_txt = " ".join(fl["statement"] for fl in facts_learned)
+                            parts.append(f"Learned: {learned_txt}")
+                        summary = " ".join(parts)
+                    result = {
+                        "action_id": act_id,
+                        "label": rendered_label,
+                        "succeeded": succeeded,
+                        "minutes": cost_minutes,
+                        "facts_learned": facts_learned,
+                        "summary": summary,
+                    }
 
             elif atype == "attempt":
                 effects = self._validate_attempt_effects(params["effects"], player)

@@ -1,0 +1,226 @@
+"""Player-safe session recap for returning players (`recap` and `load`, Ninth additions)."""
+
+from __future__ import annotations
+
+import sqlite3
+from typing import Any
+
+from methuselah.clock import DEFAULT_START_TIME, format_human_time
+from methuselah.knowledge import get_attribute
+from methuselah.ledger import account_balance
+from methuselah.visibility import (
+    met_person_ids,
+    view_contracts,
+    view_history,
+    view_ledger,
+    view_promises,
+)
+from methuselah.world import get_meta
+
+
+def _name_for_entity(conn: sqlite3.Connection, entity_id: str | None) -> str:
+    if not entity_id:
+        return "someone"
+    for tbl in ("people", "ships", "places", "accounts"):
+        row = conn.execute(f"SELECT name FROM {tbl} WHERE id = ?", (entity_id,)).fetchone()
+        if row is not None and row["name"]:
+            return str(row["name"])
+    return str(entity_id).replace("-", " ").replace("_", " ").strip()
+
+
+def build_recap(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    *,
+    since_time: str | None = None,
+) -> dict[str, Any]:
+    """Summarize in plain sentences what the player knows changed, owes/is owed, promised, and was doing."""
+    now = get_meta(conn, "current_time", DEFAULT_START_TIME) or DEFAULT_START_TIME
+    player = conn.execute("SELECT * FROM people WHERE id = ?", (viewer_id,)).fetchone()
+    if player is None:
+        return {"time": now, "sentences": ["No active character found."]}
+
+    place_id = player["location_id"]
+    place_name = _name_for_entity(conn, place_id)
+    money = account_balance(conn, viewer_id)
+    nights_left = int(player["bunk_nights_left"] or 0)
+    bunk_place = player["bunk_place_id"]
+    bunk_name = _name_for_entity(conn, bunk_place) if bunk_place else None
+    bunk_locked = bool(get_attribute(conn, viewer_id, "bunk_locked", False)) or nights_left <= 0
+
+    sentences: list[str] = [
+        f"It is {format_human_time(now)} at {place_name}. You have {money} scrip."
+    ]
+    if bunk_place:
+        if bunk_locked or nights_left <= 0:
+            sentences.append(
+                f"Your paid bunk nights at {bunk_name} have run out; your bunk is locked until you pay."
+            )
+        elif nights_left == 1:
+            sentences.append(f"You have 1 paid night left on your bunk at {bunk_name}.")
+        else:
+            sentences.append(f"You have {nights_left} paid nights left on your bunk at {bunk_name}.")
+
+    # Player-safe history only (strictly routed through visibility.py)
+    hist = view_history(conn, viewer_id, storyteller=False, limit=400)["events"]
+    if since_time:
+        hist = [ev for ev in hist if ev.get("time", "") >= since_time]
+
+    changes: list[str] = []
+    seen_change_keys: set[str] = set()
+    recent_actions: list[str] = []
+
+    for ev in hist:
+        etype = ev.get("type", "")
+        p = ev.get("payload") or {}
+        when_short = format_human_time(ev.get("time", now))
+        if etype == "ship_departed":
+            sname = _name_for_entity(conn, p.get("ship_id"))
+            line = f"{sname} departed on {when_short}."
+            if line not in seen_change_keys:
+                seen_change_keys.add(line)
+                changes.append(line)
+        elif etype == "ship_arrived":
+            sname = _name_for_entity(conn, p.get("ship_id"))
+            line = f"{sname} arrived on {when_short}."
+            if line not in seen_change_keys:
+                seen_change_keys.add(line)
+                changes.append(line)
+        elif etype == "ship_lost":
+            sname = _name_for_entity(conn, p.get("ship_id"))
+            line = f"{sname} was posted overdue and presumed lost ({when_short})."
+            if line not in seen_change_keys:
+                seen_change_keys.add(line)
+                changes.append(line)
+        elif etype == "ship_status_changed":
+            sname = _name_for_entity(conn, p.get("ship_id"))
+            st = str(p.get("status") or "")
+            if st in ("grounded", "lost", "departed", "arrived"):
+                line = f"{sname} status changed to {st} ({when_short})."
+                if line not in seen_change_keys:
+                    seen_change_keys.add(line)
+                    changes.append(line)
+        elif etype == "person_died":
+            dname = p.get("name") or _name_for_entity(conn, p.get("person_id"))
+            cause = p.get("cause")
+            line = f"{dname} died ({cause}) on {p.get('date') or when_short}." if cause else f"{dname} died on {p.get('date') or when_short}."
+            if line not in seen_change_keys:
+                seen_change_keys.add(line)
+                changes.append(line)
+        elif etype == "notice_observed":
+            txt = str(p.get("text") or "").strip()
+            if txt:
+                line = f"You noticed ({when_short}): {txt}"
+                if line not in seen_change_keys:
+                    seen_change_keys.add(line)
+                    changes.append(line)
+        elif etype == "trace_added":
+            txt = str(p.get("summary") or p.get("title") or "").strip()
+            if txt:
+                line = f"Notice ({when_short}): {txt}"
+                if line not in seen_change_keys:
+                    seen_change_keys.add(line)
+                    changes.append(line)
+        elif etype == "job_ended" and p.get("status") == "expired":
+            jname = _name_for_entity(conn, p.get("job_id"))
+            line = f"Job offer expired ({when_short}): {jname}."
+            if line not in seen_change_keys:
+                seen_change_keys.add(line)
+                changes.append(line)
+        elif etype == "dialogue_talked":
+            who = _name_for_entity(conn, p.get("person_id"))
+            topic = str(p.get("topic") or "").strip()
+            recent_actions.append(
+                f"Spoke with {who} about {topic} ({when_short})." if topic else f"Spoke with {who} ({when_short})."
+            )
+        elif etype == "job_taken":
+            jrow = conn.execute("SELECT title FROM jobs WHERE id = ?", (p.get("job_id"),)).fetchone()
+            jtitle = jrow["title"] if jrow else _name_for_entity(conn, p.get("job_id"))
+            recent_actions.append(f"Took job {jtitle} ({when_short}).")
+        elif etype == "job_worked":
+            jrow = conn.execute("SELECT title FROM jobs WHERE id = ?", (p.get("job_id"),)).fetchone()
+            jtitle = jrow["title"] if jrow else _name_for_entity(conn, p.get("job_id"))
+            recent_actions.append(f"Finished {jtitle} for {int(p.get('pay', 0))} scrip ({when_short}).")
+
+    # Active jobs
+    active_jobs = conn.execute(
+        "SELECT * FROM jobs WHERE status = 'active' AND holder_id = ? ORDER BY created_event_seq ASC",
+        (viewer_id,),
+    ).fetchall()
+    doing: list[str] = []
+    for j in active_jobs:
+        if j["job_kind"] == "shift":
+            total_m = int(j["duration_hours"]) * 60
+            worked_m = int(j["minutes_worked"] or 0)
+            doing.append(
+                f"Active shift: {j['title']} at {_name_for_entity(conn, j['location_id'])} "
+                f"({worked_m}m worked, {max(0, total_m - worked_m)}m left)."
+            )
+        elif j["job_kind"] == "delivery":
+            due_bit = f" by {format_human_time(j['due_at'])}" if j["due_at"] else ""
+            doing.append(
+                f"Active delivery: {j['title']} to {_name_for_entity(conn, j['recipient_id'])} "
+                f"at {_name_for_entity(conn, j['destination_place_id'])}{due_bit}."
+            )
+        else:
+            doing.append(f"Active job: {j['title']} ({int(j['pay'])} scrip).")
+    if not doing and recent_actions:
+        doing.extend(recent_actions[-3:])
+
+    # Open promises
+    open_promises = view_promises(conn, viewer_id, open_only=True, storyteller=False)["promises"]
+    promise_lines: list[str] = []
+    for pr in open_promises:
+        to_name = _name_for_entity(conn, pr["to"])
+        due_bit = f" (due {format_human_time(pr['due_at'])})" if pr.get("due_at") else ""
+        promise_lines.append(f"You promised {to_name}: {pr['text']}{due_bit}.")
+
+    # Open debts and visible active/offered contracts
+    ledger_view = view_ledger(conn, viewer_id, storyteller=False)
+    obligation_lines: list[str] = []
+    for d in ledger_view.get("debts", []):
+        if d.get("status") != "open":
+            continue
+        if d["debtor_account_id"] == viewer_id:
+            cred = _name_for_entity(conn, d["creditor_account_id"])
+            obligation_lines.append(f"You owe {cred} {int(d['remaining'])} scrip ({d['reason']}).")
+        elif d["creditor_account_id"] == viewer_id:
+            debtor = _name_for_entity(conn, d["debtor_account_id"])
+            obligation_lines.append(f"{debtor} owes you {int(d['remaining'])} scrip ({d['reason']}).")
+
+    contracts_view = view_contracts(conn, viewer_id, storyteller=False)["contracts"]
+    for c in contracts_view:
+        if c.get("status") in ("offered", "active", "signed"):
+            share = c.get("your_share")
+            share_bit = f" (your share: {share} scrip)" if share else ""
+            obligation_lines.append(
+                f"Contract '{c['title']}' is {c['status']} for {int(c['amount'])} scrip{share_bit}."
+            )
+
+    # People met
+    met_ids = sorted(met_person_ids(conn, viewer_id))
+    people_met = [_name_for_entity(conn, mid) for mid in met_ids]
+
+    if changes:
+        sentences.append("What changed: " + " ".join(changes[-6:]))
+    if doing:
+        sentences.append("What you were doing: " + " ".join(doing))
+    if promise_lines:
+        sentences.append("Promises: " + " ".join(promise_lines))
+    if obligation_lines:
+        sentences.append("Money & agreements: " + " ".join(obligation_lines))
+    if people_met:
+        sentences.append("People you have met: " + ", ".join(people_met) + ".")
+
+    return {
+        "time": now,
+        "place": {"id": place_id, "name": place_name},
+        "money": money,
+        "bunk_nights_left": nights_left,
+        "changes": changes[-8:],
+        "doing": doing,
+        "promises": promise_lines,
+        "obligations": obligation_lines,
+        "people_met": people_met,
+        "sentences": sentences,
+    }
