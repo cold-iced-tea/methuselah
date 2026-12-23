@@ -1793,17 +1793,15 @@ class Engine:
             if acc_id == player["id"]:
                 raise RefusalError("Cannot pay yourself")
             if person is not None:
-                if person["status"] != "alive":
+                if person["status"] == "dead":
                     raise RefusalError(f"{person['name']} cannot receive payment")
-                # Person-to-person payment requires co-location unless paying a named entity account
-                if person["location_id"] != player["location_id"]:
-                    # Check if player has met them (known account)
-                    met = self.conn.execute(
-                        "SELECT 1 FROM met_people WHERE player_id = ? AND person_id = ?",
-                        (player["id"], person["id"]),
-                    ).fetchone()
-                    if met is None:
-                        raise RefusalError(f"{person['name']} is not here")
+                # Present person OR paying by named account/name from anywhere (Fourth additions)
+                is_named = (
+                    recipient_query.strip().lower() == person["id"].lower()
+                    or recipient_query.strip().lower() == person["name"].lower()
+                )
+                if person["location_id"] != player["location_id"] and not is_named:
+                    raise RefusalError(f"{person['name']} is not here")
             bal = account_balance(self.conn, player["id"])
             if bal < amount:
                 raise RefusalError(f"Insufficient funds: have {bal} scrip, need {amount}")
