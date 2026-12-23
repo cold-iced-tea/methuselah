@@ -1126,50 +1126,6 @@ def effective_person_location(
     ):
         return str(person_row["location_id"]), str(person_row["activity"])
 
-
-def effective_person_seen_as(
-    conn: sqlite3.Connection,
-    person_row: sqlite3.Row | dict[str, Any],
-    sim_time: str | None = None,
-) -> str:
-    """Compute what a stranger onlooker sees a person doing, NEVER falling back to private activity.
-
-    Uses the active schedule entry's `seen_as` when present; otherwise falls back to the
-    person's job (at their workplace, without ship names) or a neutral phrase.
-    """
-    if person_row["status"] != "alive":
-        return "deceased" if person_row["status"] == "dead" else str(person_row["status"])
-    if person_row["ship_id"] is not None:
-        return "aboard ship"
-
-    now = sim_time or get_meta(conn, "current_time") or ""
-    loc, _ = effective_person_location(conn, person_row, now)
-
-    has_override = bool(
-        person_row["override_location_id"]
-        and (person_row["override_until"] is None or (now and now < person_row["override_until"]))
-    )
-    if not person_row["is_player"] and not has_override and now:
-        slots = conn.execute(
-            "SELECT days_json, from_minute, to_minute, location_id, seen_as FROM schedules WHERE person_id = ? ORDER BY id ASC",
-            (person_row["id"],),
-        ).fetchall()
-        if slots:
-            wd, cur_m = weekday_and_minutes(now)
-            for slot in slots:
-                days = set(json.loads(slot["days_json"]))
-                if wd in days and is_minute_in_range(cur_m, int(slot["from_minute"]), int(slot["to_minute"])):
-                    if slot["seen_as"]:
-                        return str(slot["seen_as"])
-                    break
-
-    job_title = (person_row["job_title"] or "").strip()
-    if job_title and loc == person_row["job_place_id"]:
-        role_part = job_title.split(",", 1)[0].strip().lower()
-        if role_part:
-            return f"at work ({role_part})"
-    return "around here"
-
     now = sim_time or get_meta(conn, "current_time") or ""
     if person_row["override_location_id"] and (
         person_row["override_until"] is None or (now and now < person_row["override_until"])
