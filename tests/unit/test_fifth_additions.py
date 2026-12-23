@@ -97,8 +97,12 @@ class FifthAdditionsTests(unittest.TestCase):
             self.assertTrue(warm["topics"])
             self.assertTrue(any("0.2 kpa" in t["says"].lower() for t in warm["topics"]))
             self.assertIn("0.2 kpa", warm["topics"][0]["says"].lower())
-            shared_ids = {s["fact"] for s in warm["shared"]}
-            self.assertIn("pm-seal-leaking-vacuum", shared_ids)
+            # Player-facing talk returns an opaque note ref (no raw fact id), accepted by why
+            self.assertNotIn("pm-seal-leaking-vacuum", json.dumps(warm))
+            self.assertTrue(warm["notes"])
+            note_ref = warm["notes"][0]["note"]
+            self.assertTrue(note_ref.startswith("note-"))
+            self.assertEqual(eng.why(note_ref)["fact"], "pm-seal-leaking-vacuum")
 
     def test_all_three_opening_offers_real_from_first_minute(self) -> None:
         # 1. Counter shift

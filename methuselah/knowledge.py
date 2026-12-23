@@ -29,15 +29,35 @@ def _apply_fact_recorded(conn: sqlite3.Connection, event: dict[str, Any]) -> Non
     visibility = p.get("visibility")
     if visibility is None:
         visibility = "hidden" if p.get("hidden", False) else "public"
+    existing = conn.execute("SELECT opaque_ref FROM facts WHERE id = ?", (p["fact_id"],)).fetchone()
+    opaque_ref = str(p.get("opaque_ref") or "").strip()
+    if not opaque_ref and existing is not None and existing["opaque_ref"]:
+        opaque_ref = str(existing["opaque_ref"])
+    meta_row = conn.execute("SELECT value FROM state_meta WHERE key = 'next_note_ref_num'").fetchone()
+    cur_num = int(meta_row["value"]) if (meta_row and str(meta_row["value"]).isdigit()) else 1
+    if not opaque_ref:
+        opaque_ref = f"note-{cur_num}"
+        conn.execute(
+            "INSERT OR REPLACE INTO state_meta (key, value) VALUES ('next_note_ref_num', ?)",
+            (str(cur_num + 1),),
+        )
+    elif opaque_ref.startswith("note-"):
+        tail = opaque_ref[5:]
+        if tail.isdigit() and int(tail) >= cur_num:
+            conn.execute(
+                "INSERT OR REPLACE INTO state_meta (key, value) VALUES ('next_note_ref_num', ?)",
+                (str(int(tail) + 1),),
+            )
     conn.execute(
         """
         INSERT OR REPLACE INTO facts (
-            id, category, visibility, subject_id, situation_id, about_json, summary,
+            id, opaque_ref, category, visibility, subject_id, situation_id, about_json, summary,
             is_true, details_json, created_event_seq, updated_event_seq
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             p["fact_id"],
+            opaque_ref,
             p.get("category", "world"),
             visibility,
             subject_id,
@@ -349,6 +369,51 @@ def has_identical_claim(
     return row is not None
 
 
+def fact_note_ref(conn: sqlite3.Connection, fact_id: str) -> str:
+    """Return the save-stable opaque note ref (e.g. 'note-4') for a fact."""
+    row = conn.execute("SELECT opaque_ref FROM facts WHERE id = ?", (fact_id,)).fetchone()
+    if row is not None and row["opaque_ref"]:
+        return str(row["opaque_ref"])
+    return fact_id
+
+
+def resolve_visible_fact_id(
+    conn: sqlite3.Connection,
+    player_id: str,
+    fact_query: str,
+    *,
+    storyteller: bool = False,
+) -> str | None:
+    """Resolve either a fact ID or an opaque note ref ('note-4') within the viewer's visible facts."""
+    q = (fact_query or "").strip()
+    if not q:
+        return None
+    q_low = q.lower()
+    if storyteller:
+        row = conn.execute(
+            "SELECT id FROM facts WHERE id = ? OR lower(opaque_ref) = ? LIMIT 1",
+            (q, q_low),
+        ).fetchone()
+        return str(row["id"]) if row is not None else None
+    row = conn.execute(
+        """
+        SELECT f.id
+        FROM facts f
+        WHERE (f.id = ? OR lower(f.opaque_ref) = ?)
+          AND (
+              f.visibility = 'public'
+              OR EXISTS (
+                  SELECT 1 FROM knowledge_claims c
+                  WHERE c.person_id = ? AND c.fact_id = f.id
+              )
+          )
+        LIMIT 1
+        """,
+        (q, q_low, player_id),
+    ).fetchone()
+    return str(row["id"]) if row is not None else None
+
+
 def player_visible_fact_lookup(
     conn: sqlite3.Connection,
     player_id: str,
@@ -356,11 +421,17 @@ def player_visible_fact_lookup(
 ) -> dict[str, Any] | None:
     """Pre-lookup filtered fact lookup for player-safe commands.
 
+    Accepts either a real fact_id or an opaque note ref (e.g. 'note-4').
     Returns ONLY the viewer's own belief and disclosed source (never global about,
     details, live truth, or private sources). Respects per-source privacy updates.
     Returns None for BOTH unknown IDs and unlearned hidden IDs.
     """
-    claims = person_claims(conn, player_id, fact_id)
+    real_fact_id = resolve_visible_fact_id(conn, player_id, fact_id, storyteller=False)
+    if real_fact_id is None:
+        return None
+    note_ref = fact_note_ref(conn, real_fact_id)
+
+    claims = person_claims(conn, player_id, real_fact_id)
     if claims:
         latest_by_source: dict[tuple[str, str, str], dict[str, Any]] = {}
         for c in claims:
@@ -380,7 +451,8 @@ def player_visible_fact_lookup(
         else:
             src = chosen.get("source_detail") or chosen["source_type"]
         return {
-            "id": fact_id,
+            "id": real_fact_id,
+            "note": note_ref,
             "belief": claims[-1]["belief"],
             "source": src,
             "learned_at": chosen["learned_at"],
@@ -388,12 +460,13 @@ def player_visible_fact_lookup(
 
     row = conn.execute(
         "SELECT id, summary FROM facts WHERE id = ? AND visibility = 'public'",
-        (fact_id,),
+        (real_fact_id,),
     ).fetchone()
     if row is None:
         return None
     return {
         "id": row["id"],
+        "note": note_ref,
         "belief": row["summary"],
         "source": "public",
         "learned_at": None,

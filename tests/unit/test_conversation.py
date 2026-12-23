@@ -1,0 +1,337 @@
+"""Unit tests for Seventh additions Conversation engine:
+- Choosing one best topic (at most two for distinct multi-part questions)
+- Non-repetition within the same talk (move on or repeat_reply)
+- Sticking offer refusals (suppressed until positively asked again)
+- No fact IDs, no truth values, and no 'Believes false' in player talk (text & JSON)
+- Save-stable opaque note refs accepted by tell and why
+- Greetings and unique per-resident waking reactions
+- Naming people by any clear phrase from description or place
+- Storyteller talk returning every matching topic, held-back items, and plain-English why
+- Replay of exact lines Dee (seed 11) and Cole (seed 12) typed
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+from methuselah.engine import Engine
+from tests.scratch import cleanup_scratch, make_test_scratch
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+REAL_CONTENT = REPO_ROOT / "content"
+
+
+class ConversationTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.scratch = make_test_scratch(self.id(), "unit-conv")
+
+    def tearDown(self) -> None:
+        cleanup_scratch(self.scratch)
+
+    def _cli(self, db: Path, *args: str, json_mode: bool = False) -> subprocess.CompletedProcess[str]:
+        cmd = [sys.executable, "-m", "methuselah", "--save", str(db)]
+        if json_mode:
+            cmd.append("--json")
+        cmd.extend(args)
+        return subprocess.run(cmd, capture_output=True, text=True, cwd=str(REPO_ROOT))
+
+    def test_dee_exact_lines_greetings_phrases_waking_and_no_fact_leaks(self) -> None:
+        db = self.scratch / "dee-seed11.db"
+        self.assertEqual(
+            self._cli(db, "new", "--seed", "11", "--content", "content", "--clock", "test").returncode,
+            0,
+        )
+
+        # 1. Ambiguous 'woman' still refuses cleanly without leaking unmet names
+        r_ambig = self._cli(db, "talk", "woman", "--topic", "hello, sorry, what is this place")
+        self.assertEqual(r_ambig.returncode, 2)
+        self.assertIn("more than one", r_ambig.stdout.lower())
+        self.assertNotIn("wanjiru", r_ambig.stdout.lower())
+        self.assertNotIn("amara", r_ambig.stdout.lower())
+
+        # 2. Clear phrase "the woman behind the counter" resolves uniquely to Wanjiru and greets
+        r_w_hi = self._cli(db, "talk", "the woman behind the counter", "--topic", "hello")
+        self.assertEqual(r_w_hi.returncode, 0, r_w_hi.stdout)
+        self.assertIn("Wanjiru Lindqvist", r_w_hi.stdout)
+        self.assertNotIn("Open offers:", r_w_hi.stdout)
+        self.assertNotIn("three clocks", r_w_hi.stdout.lower())
+
+        # 3. "loader" and "nineteen" resolve to Tunde; greeting never leaks pm-door-inspected-clean
+        r_loader = self._cli(db, "talk", "loader", "--topic", "hi")
+        self.assertEqual(r_loader.returncode, 0, r_loader.stdout)
+        self.assertIn("Tunde Bhatt", r_loader.stdout)
+        self.assertNotIn("pm-door-inspected-clean", r_loader.stdout)
+        self.assertNotIn("passed a current vacuum safety inspection", r_loader.stdout)
+        self.assertNotIn("Open offers:", r_loader.stdout)
+
+        r_nineteen = self._cli(db, "talk", "nineteen", "--topic", "hi", json_mode=True)
+        self.assertEqual(r_nineteen.returncode, 0, r_nineteen.stdout)
+        tunde_hi_data = json.loads(r_nineteen.stdout)["data"]
+        self.assertEqual(tunde_hi_data["shared"], [])
+        self.assertEqual(tunde_hi_data["general"]["offers"], [])
+
+        # 4. Tunde eating & door lines never append bracketed fact IDs or false inspection stamps
+        r_eat = self._cli(db, "talk", "Tunde", "--topic", "what are you eating")
+        self.assertEqual(r_eat.returncode, 0)
+        self.assertNotIn("[pm-door-inspected-clean]", r_eat.stdout)
+        self.assertNotIn("passed a current vacuum safety inspection", r_eat.stdout)
+
+        r_door = self._cli(db, "talk", "Tunde", "--topic", "what did you mean about a door")
+        self.assertEqual(r_door.returncode, 0)
+        self.assertIn("Dov", r_door.stdout)
+        self.assertNotIn("[pm-door-inspected-clean]", r_door.stdout)
+        self.assertNotIn("Believes false", r_door.stdout)
+
+        # 5. Wanjiru newcomer lines: no unsolicited job menus, real answers on refusal, berth, and directions
+        for line in (
+            "what am I supposed to do",
+            "which way is out, I need to find my bed",
+        ):
+            res = self._cli(db, "talk", "Wanjiru", "--topic", line)
+            self.assertEqual(res.returncode, 0, f"line={line!r}: {res.stdout}")
+            self.assertNotIn("Open offers:", res.stdout, f"Unsolicited offers on {line!r}: {res.stdout}")
+            self.assertNotIn("Role:", res.stdout)
+
+        r_refuse = self._cli(db, "talk", "Wanjiru", "--topic", "do I have to take a job")
+        self.assertEqual(r_refuse.returncode, 0)
+        self.assertIn("no penalty", r_refuse.stdout.lower())
+
+        r_berth = self._cli(db, "talk", "Wanjiru", "--topic", "what's a berth")
+        self.assertEqual(r_berth.returncode, 0)
+        self.assertIn("signed working bed", r_berth.stdout.lower())
+        self.assertNotIn("Open offers:", r_berth.stdout)
+
+        # 6. Repeating the same question in the same talk uses repeat_reply instead of repeating verbatim
+        r_berth_again = self._cli(db, "talk", "Wanjiru", "--topic", "what's a berth")
+        self.assertEqual(r_berth_again.returncode, 0)
+        self.assertNotIn("signed working bed", r_berth_again.stdout.lower())
+        self.assertIn("already", r_berth_again.stdout.lower())
+        self.assertNotIn("Open offers:", r_berth_again.stdout)
+
+        # 7. Deck 3: waking three sleeping men produces THREE DISTINCT wake reactions
+        self.assertEqual(self._cli(db, "move", "Old Company Decks, Deck 3").returncode, 0)
+        wakes: list[str] = []
+        for phrase in ("lean", "flannel", "receipts"):
+            rw = self._cli(db, "talk", phrase, "--topic", "hello", json_mode=True)
+            self.assertEqual(rw.returncode, 0, rw.stdout)
+            d = json.loads(rw.stdout)["data"]
+            self.assertIn("woken", d)
+            wakes.append(d["woken"]["reaction"])
+        self.assertEqual(len(set(wakes)), 3, f"Expected 3 unique wake reactions, got: {wakes}")
+
+        # 8. Event log and derived tables pass check & rebuild cleanly
+        r_chk = self._cli(db, "check", "--storyteller", json_mode=True)
+        self.assertEqual(r_chk.returncode, 0)
+        self.assertTrue(json.loads(r_chk.stdout)["data"]["ok"])
+
+    def test_cole_exact_lines_sticking_refusals_single_topic_and_no_believes_false(self) -> None:
+        db = self.scratch / "cole-seed12.db"
+        self.assertEqual(
+            self._cli(db, "new", "--seed", "12", "--content", "content", "--clock", "test").returncode,
+            0,
+        )
+
+        # 1. Noodles price
+        r_price = self._cli(db, "talk", "watchful", "--topic", "noodles. how much")
+        self.assertEqual(r_price.returncode, 0)
+        self.assertIn("6 scrip", r_price.stdout)
+        self.assertNotIn("Open offers:", r_price.stdout)
+
+        # 2. Cole refuses the ship AND the parcel while taking only the counter shift
+        r_ref = self._cli(
+            db,
+            "talk",
+            "watchful",
+            "--topic",
+            "not the ship. not the parcel. I'll take the counter shift, that's it",
+            json_mode=True,
+        )
+        self.assertEqual(r_ref.returncode, 0, r_ref.stdout)
+        d_ref = json.loads(r_ref.stdout)["data"]
+        # Must NOT dump 4 topics! At most 1-2 topics, and NO ship/parcel offers!
+        self.assertLessEqual(len(d_ref["topics"]), 2)
+        offer_ids = {o["id"] for o in d_ref["general"]["offers"]}
+        self.assertIn("counter-shift", offer_ids)
+        self.assertNotIn("clinic-parcel", offer_ids)
+        self.assertNotIn("patient-margin-general-hand", offer_ids)
+        spoken_ref = " ".join(t["says"].lower() for t in d_ref["topics"])
+        self.assertNotIn("berth 14", spoken_ref)
+        self.assertNotIn("1,400", spoken_ref)
+
+        # 3. Dropping the ship sticks: Wanjiru does NOT talk about Berth 14 / Friday
+        r_drop = self._cli(
+            db,
+            "talk",
+            "Wanjiru",
+            "--topic",
+            "drop the ship. where's the meal that came with the 38",
+        )
+        self.assertEqual(r_drop.returncode, 0, r_drop.stdout)
+        self.assertNotIn("Berth 14", r_drop.stdout)
+        self.assertNotIn("leaves Friday", r_drop.stdout)
+
+        # 4. Asking for work later STILL omits refused ship & parcel offers
+        r_work_later = self._cli(db, "talk", "Wanjiru", "--topic", "any work?", json_mode=True)
+        self.assertEqual(r_work_later.returncode, 0)
+        d_later = json.loads(r_work_later.stdout)["data"]
+        later_ids = {o["id"] for o in d_later["general"]["offers"]}
+        self.assertIn("counter-shift", later_ids)
+        self.assertNotIn("clinic-parcel", later_ids)
+        self.assertNotIn("patient-margin-general-hand", later_ids)
+
+        # 5. Explicitly asking about the ship berth again positively REOPENS it
+        r_reopen = self._cli(db, "talk", "Wanjiru", "--topic", "actually tell me about the ship berth", json_mode=True)
+        self.assertEqual(r_reopen.returncode, 0)
+        d_reopen = json.loads(r_reopen.stdout)["data"]
+        reopen_ids = {o["id"] for o in d_reopen["general"]["offers"]}
+        self.assertIn("patient-margin-general-hand", reopen_ids)
+        self.assertNotIn("clinic-parcel", reopen_ids)  # parcel stays refused!
+
+        # 6. Hiring hall: Chidi answers BOTH day work and certificate cost cleanly (no ship pitch)
+        self.assertEqual(self._cli(db, "wait", "15m", "--through").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "hiring-hall").returncode, 0)
+        r_chidi = self._cli(
+            db,
+            "talk",
+            "broad",
+            "--topic",
+            "day work on the station. not a ship. what pays this week, and what does a certificate cost",
+            json_mode=True,
+        )
+        self.assertEqual(r_chidi.returncode, 0, r_chidi.stdout)
+        d_chidi = json.loads(r_chidi.stdout)["data"]
+        self.assertLessEqual(len(d_chidi["topics"]), 2)
+        chidi_blob = " ".join(t["says"] for t in d_chidi["topics"])
+        self.assertIn("280", chidi_blob)
+        self.assertIn("32", chidi_blob)
+
+        # 7. Leocadia at midday counter: no 'Believes false', no fact ID, no Wanjiru counter offers!
+        self.assertEqual(self._cli(db, "wait", "4h30m", "--through").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "wanjiru-counter").returncode, 0)
+        r_leo_txt = self._cli(
+            db,
+            "talk",
+            "composed",
+            "--topic",
+            "you listening for work? I want day wages on the station. not a ship",
+        )
+        self.assertEqual(r_leo_txt.returncode, 0, r_leo_txt.stdout)
+        self.assertIn("freight factoring", r_leo_txt.stdout)
+        self.assertNotIn("Believes false", r_leo_txt.stdout)
+        self.assertNotIn("leocadia-same-legal-person", r_leo_txt.stdout)
+        self.assertNotIn("Open offers:", r_leo_txt.stdout)
+
+        # Asking Leocadia who she is records the note with an opaque note ref and NEVER shows fact id or 'Believes false'
+        r_leo_who = self._cli(db, "talk", "Leocadia", "--topic", "who are you", json_mode=True)
+        self.assertEqual(r_leo_who.returncode, 0, r_leo_who.stdout)
+        self.assertNotIn("leocadia-same-legal-person", r_leo_who.stdout)
+        self.assertNotIn("Believes false", r_leo_who.stdout)
+        leo_data = json.loads(r_leo_who.stdout)["data"]
+        self.assertTrue(leo_data["notes"])
+        leo_note = leo_data["notes"][0]["note"]
+        self.assertTrue(leo_note.startswith("note-"))
+
+        # Opaque note ref works in `why`!
+        r_why = self._cli(db, "why", leo_note, json_mode=True)
+        self.assertEqual(r_why.returncode, 0, r_why.stdout)
+        self.assertEqual(json.loads(r_why.stdout)["data"]["note"], leo_note)
+
+        # 8. Jorgen on Deck 3: answers bunk balance cleanly without dumping self intro
+        self.assertEqual(self._cli(db, "move", "old-company-decks-3").returncode, 0)
+        r_jorgen = self._cli(
+            db,
+            "talk",
+            "flannel",
+            "--topic",
+            "you take the bunk payments. how many of my six nights are left, and what do I owe after that",
+            json_mode=True,
+        )
+        self.assertEqual(r_jorgen.returncode, 0, r_jorgen.stdout)
+        d_jorgen = json.loads(r_jorgen.stdout)["data"]
+        self.assertEqual(len(d_jorgen["topics"]), 1)
+        self.assertIn("18 scrip", d_jorgen["topics"][0]["says"])
+
+        # 9. Rebuild & check invariance holds across all conversation memory and refusals!
+        r_chk = self._cli(db, "check", "--storyteller", json_mode=True)
+        self.assertEqual(r_chk.returncode, 0)
+        self.assertTrue(json.loads(r_chk.stdout)["data"]["ok"])
+
+    def test_storyteller_talk_returns_all_matching_topics_held_back_and_why(self) -> None:
+        db = self.scratch / "storyteller.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
+            # Player refuses parcel first
+            eng.talk("wanjiru-lindqvist", topic="not the parcel")
+
+            # Storyteller query touching multiple topics at once
+            st = eng.talk("wanjiru-lindqvist", topic="work ship dov tunde", storyteller=True)
+            self.assertIn("storyteller_only", st)
+            so = st["storyteller_only"]
+
+            # Returns ALL matching topics (not capped at 1-2 like player view!)
+            self.assertGreaterEqual(len(so["all_matching_topics"]), 3)
+            self.assertEqual(len(st["topics"]), len(so["all_matching_topics"]))
+
+            # Active refused offers visible
+            self.assertIn("parcel", so["refused_offers"])
+            self.assertIn("clinic-parcel", so["refused_offers"])
+
+            # Held-back claims and gated topics each carry a plain-English `why`
+            self.assertTrue(so["holding_back"])
+            for hb in so["holding_back"]:
+                self.assertTrue(hb.get("why"), f"Held-back entry missing why: {hb}")
+            self.assertTrue(so["gated_topics"])
+            for gt in so["gated_topics"]:
+                self.assertTrue(gt.get("why"), f"Gated topic missing why: {gt}")
+
+            # Storyteller JSON retains real fact IDs
+            self.assertTrue(any(hb.get("fact") == "pm-crew-tab-unpaid" for hb in so["holding_back"]))
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+        # Text output for --storyteller includes why reasons
+        r_txt = self._cli(db, "talk", "Wanjiru", "--topic", "work ship dov", "--storyteller")
+        self.assertEqual(r_txt.returncode, 0)
+        self.assertIn("STORYTELLER ONLY", r_txt.stdout)
+        self.assertIn("why:", r_txt.stdout)
+        self.assertIn("All matching topics", r_txt.stdout)
+
+    def test_opaque_note_ref_accepted_by_tell_and_rejects_unlearned_identically(self) -> None:
+        db = self.scratch / "note-refs.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
+            # Learn pm-door-inspected-clean from Tunde -> player talk returns note-N, no raw fact id
+            t = eng.talk("tunde-bhatt", topic="door inspection")
+            self.assertNotIn("pm-door-inspected-clean", json.dumps(t))
+            self.assertTrue(t["notes"])
+            note_ref = t["notes"][0]["note"]
+            self.assertTrue(note_ref.startswith("note-"))
+
+            # Propose & confirm tell using opaque note ref
+            prop = eng.propose_tell("wanjiru-lindqvist", fact_id=note_ref)
+            self.assertEqual(prop["status"], "pending")
+            self.assertNotIn("pm-door-inspected-clean", prop["summary"])
+            conf = eng.confirm(prop["proposal_id"], by_player="sharing what Tunde said")
+            self.assertEqual(conf["status"], "confirmed")
+
+            # Unknown note ref and unlearned hidden note ref give identical refusal
+            hidden_row = eng.conn.execute(
+                "SELECT opaque_ref FROM facts WHERE id = 'pm-seal-leaking-vacuum'"
+            ).fetchone()
+            hidden_note = str(hidden_row["opaque_ref"])
+            r_hidden = self._cli(db, "why", hidden_note, json_mode=True)
+            r_bogus = self._cli(db, "why", "note-99999", json_mode=True)
+            self.assertEqual(r_hidden.returncode, 2)
+            self.assertEqual(r_bogus.returncode, 2)
+            self.assertEqual(json.loads(r_hidden.stdout), json.loads(r_bogus.stdout))
+
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+
+if __name__ == "__main__":
+    unittest.main()

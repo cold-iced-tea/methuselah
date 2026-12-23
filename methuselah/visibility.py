@@ -17,11 +17,13 @@ import sqlite3
 from typing import Any
 
 from methuselah.knowledge import (
+    fact_note_ref,
     get_attribute,
     person_claims,
     person_knows,
     player_visible_fact_ids,
     player_visible_fact_lookup,
+    resolve_visible_fact_id,
 )
 from methuselah.ledger import account_balance, verify_ledger
 from methuselah.operations import RefusalError
@@ -109,6 +111,7 @@ def known_facts_for_viewer(conn: sqlite3.Connection, viewer_id: str) -> list[dic
         known_facts.append(
             {
                 "fact": fid,
+                "note": fact_note_ref(conn, fid),
                 "belief": latest_belief,
                 "source": safe_source_label(chosen_src),
                 "time": chosen_src["learned_at"],
@@ -129,8 +132,9 @@ def view_why(
         fact = player_visible_fact_lookup(conn, viewer_id, fact_id)
         if fact is None:
             raise RefusalError("Unknown fact")
-        raw_claims = person_claims(conn, viewer_id, fact_id)
-        eff_claims = effective_claims_for_viewer(conn, viewer_id, fact_id)
+        real_fact_id = fact["id"]
+        raw_claims = person_claims(conn, viewer_id, real_fact_id)
+        eff_claims = effective_claims_for_viewer(conn, viewer_id, real_fact_id)
         non_priv = [c for c in eff_claims if not c["keep_source_private"]]
         visible_claims = non_priv if non_priv else eff_claims
         chain = [
@@ -144,17 +148,21 @@ def view_why(
         ]
         statement = raw_claims[-1]["belief"] if raw_claims else fact["belief"]
         return {
-            "fact": fact_id,
+            "note": fact["note"],
+            "fact": real_fact_id,
             "statement": statement,
             "chain": chain,
         }
 
-    f_row = conn.execute("SELECT * FROM facts WHERE id = ?", (fact_id,)).fetchone()
+    resolved_st_id = resolve_visible_fact_id(conn, viewer_id, fact_id, storyteller=True)
+    if resolved_st_id is None:
+        raise RefusalError("Unknown fact")
+    f_row = conn.execute("SELECT * FROM facts WHERE id = ?", (resolved_st_id,)).fetchone()
     if f_row is None:
         raise RefusalError("Unknown fact")
     all_claims = conn.execute(
         "SELECT * FROM knowledge_claims WHERE fact_id = ? ORDER BY id ASC",
-        (fact_id,),
+        (resolved_st_id,),
     ).fetchall()
     claims_by_person: dict[str, list[dict[str, Any]]] = {}
     for c in all_claims:
@@ -169,7 +177,8 @@ def view_why(
             }
         )
     return {
-        "fact": fact_id,
+        "note": f_row["opaque_ref"] or resolved_st_id,
+        "fact": resolved_st_id,
         "statement": f_row["summary"],
         "truth": bool(f_row["is_true"]),
         "hidden": f_row["visibility"] == "hidden",
@@ -1261,7 +1270,10 @@ def _project_event_for_viewer(
     elif etype == "dialogue_talked":
         if actor != viewer_id and payload.get("person_id") != viewer_id:
             return None
-        safe_payload = payload
+        safe_payload = {
+            "person_id": payload.get("person_id"),
+            "topic": payload.get("topic", ""),
+        }
 
     elif etype == "dialogue_told":
         if actor != viewer_id and payload.get("to_person_id") != viewer_id:
@@ -1687,12 +1699,24 @@ def view_brief(
 
 
 def filter_talk_response(resp: dict[str, Any], *, storyteller: bool = False) -> dict[str, Any]:
-    """Ensure talk responses never carry storyteller-only fields when storyteller=False."""
+    """Ensure player-facing talk responses never carry storyteller-only fields, fact IDs, or truth values."""
     if storyteller:
         return resp
-    if "storyteller_only" in resp:
-        return {k: v for k, v in resp.items() if k != "storyteller_only"}
-    return resp
+    out = {k: v for k, v in resp.items() if k != "storyteller_only"}
+    if isinstance(out.get("topics"), list):
+        out["topics"] = [
+            {k: v for k, v in t.items() if k not in ("reveals", "fact", "truth")}
+            for t in out["topics"]
+            if isinstance(t, dict)
+        ]
+    for key in ("shared", "notes"):
+        if isinstance(out.get(key), list):
+            out[key] = [
+                {k: v for k, v in s.items() if k not in ("fact", "truth", "raw_belief")}
+                for s in out[key]
+                if isinstance(s, dict)
+            ]
+    return out
 
 
 def view_check(full_result: dict[str, Any], *, storyteller: bool = False) -> dict[str, Any]:

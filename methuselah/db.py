@@ -18,6 +18,8 @@ DERIVED_TABLES = [
     "people",
     "met_people",
     "pointed_leads",
+    "conversation_topics",
+    "conversation_refusals",
     "schedules",
     "relationships",
     "ships",
@@ -136,6 +138,10 @@ CREATE TABLE IF NOT EXISTS people (
     heir_registered INTEGER NOT NULL DEFAULT 0,
     public_bio TEXT NOT NULL DEFAULT '',
     appearance TEXT NOT NULL DEFAULT '',
+    greeting TEXT NOT NULL DEFAULT '',
+    refusal_reply TEXT NOT NULL DEFAULT '',
+    repeat_reply TEXT NOT NULL DEFAULT '',
+    wake_reply TEXT NOT NULL DEFAULT '',
     private_notes TEXT NOT NULL DEFAULT '',
     traits_json TEXT NOT NULL DEFAULT '[]',
     wants_json TEXT NOT NULL DEFAULT '[]',
@@ -158,6 +164,24 @@ CREATE TABLE IF NOT EXISTS pointed_leads (
     observer_id TEXT NOT NULL,
     lead_key TEXT NOT NULL,
     PRIMARY KEY (observer_id, lead_key)
+);
+
+CREATE TABLE IF NOT EXISTS conversation_topics (
+    player_id TEXT NOT NULL,
+    npc_id TEXT NOT NULL,
+    topic_key TEXT NOT NULL,
+    delivered_at TEXT NOT NULL,
+    place_id TEXT NOT NULL DEFAULT '',
+    times_delivered INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (player_id, npc_id, topic_key)
+);
+
+CREATE TABLE IF NOT EXISTS conversation_refusals (
+    player_id TEXT NOT NULL,
+    npc_id TEXT NOT NULL,
+    offer_key TEXT NOT NULL,
+    refused_at TEXT NOT NULL,
+    PRIMARY KEY (player_id, npc_id, offer_key)
 );
 
 CREATE TABLE IF NOT EXISTS schedules (
@@ -216,6 +240,7 @@ CREATE TABLE IF NOT EXISTS ship_timetable (
 
 CREATE TABLE IF NOT EXISTS facts (
     id TEXT PRIMARY KEY,
+    opaque_ref TEXT NOT NULL DEFAULT '',
     category TEXT NOT NULL DEFAULT 'world',
     visibility TEXT NOT NULL,
     subject_id TEXT,
@@ -231,6 +256,7 @@ CREATE TABLE IF NOT EXISTS facts (
 CREATE INDEX IF NOT EXISTS idx_facts_visibility ON facts(visibility);
 CREATE INDEX IF NOT EXISTS idx_facts_situation ON facts(situation_id);
 CREATE INDEX IF NOT EXISTS idx_facts_subject ON facts(subject_id);
+CREATE INDEX IF NOT EXISTS idx_facts_opaque_ref ON facts(opaque_ref);
 
 CREATE TABLE IF NOT EXISTS knowledge_claims (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -507,6 +533,8 @@ def reset_derived_tables(conn: sqlite3.Connection) -> None:
         "ships",
         "relationships",
         "schedules",
+        "conversation_refusals",
+        "conversation_topics",
         "pointed_leads",
         "met_people",
         "people",

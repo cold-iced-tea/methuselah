@@ -86,6 +86,7 @@ from methuselah.situations import (
     trigger_default_outcome,
     validate_improvised_effects,
 )
+from methuselah.conversation import execute_talk, resolve_person_query
 from methuselah.visibility import (
     filter_talk_response,
     format_contract,
@@ -337,84 +338,13 @@ class Engine:
         raise RefusalError(f"Unknown place: {query}")
 
     def _resolve_person(self, query: str, *, prefer_here: bool = True) -> sqlite3.Row:
-        q = query.strip()
-        q_low = q.lower()
-        player = self._player_row()
-        here = player["location_id"]
-        now = self._current_time()
-        rows = self.conn.execute("SELECT * FROM people ORDER BY id ASC").fetchall()
-        met_ids = {
-            r["person_id"]
-            for r in self.conn.execute(
-                "SELECT person_id FROM met_people WHERE player_id = ?",
-                (player["id"],),
-            ).fetchall()
-        }
-
-        def _safe_label(r: sqlite3.Row) -> str:
-            if r["id"] in met_ids:
-                return f"{r['name']} ({r['appearance']})" if r["appearance"] else r["name"]
-            return r["appearance"] or f"a resident in their {(int(r['age']) // 10) * 10}s"
-
-        # 1. Exact ID or save-stable opaque ref (e.g. 'person-3')
-        for r in rows:
-            if (
-                r["id"] == q
-                or r["id"].lower() == q_low
-                or (r["opaque_ref"] and r["opaque_ref"].lower() == q_low)
-            ):
-                return r
-        # 2. Exact name
-        for r in rows:
-            if r["name"].lower() == q_low:
-                return r
-        # 3. Exact appearance / description match (preferring present)
-        desc_exact = [r for r in rows if r["appearance"] and r["appearance"].lower() == q_low]
-        if len(desc_exact) == 1:
-            return desc_exact[0]
-        if len(desc_exact) > 1 and prefer_here:
-            here_only = [r for r in desc_exact if effective_person_location(self.conn, r, now)[0] == here]
-            if len(here_only) == 1:
-                return here_only[0]
-
-        # 4. Article-stripped substring and token match on name / appearance (plus job_title/role only once met)
-        q_core = re.sub(r"^(?:the|a|an)\s+", "", q_low).strip()
-        stop_words = {"the", "a", "an", "of", "in", "at", "by", "on", "to", "with", "who", "is"}
-        q_tokens = [w for w in re.findall(r"[a-z0-9]+", q_core) if w not in stop_words]
-
-        def _matches(r: sqlite3.Row) -> bool:
-            parts = [r["name"], r["appearance"]]
-            if r["id"] in met_ids:
-                parts.extend([r["job_title"] or "", r["role"]])
-            hay = " ".join(filter(None, parts)).lower()
-            if q_low in hay:
-                return True
-            if q_core and q_core in hay:
-                return True
-            if q_tokens and all(re.search(rf"\b{re.escape(tok)}", hay) for tok in q_tokens):
-                return True
-            return False
-
-        here_matches = [
-            r
-            for r in rows
-            if r["status"] == "alive"
-            and r["id"] != player["id"]
-            and effective_person_location(self.conn, r, now)[0] == here
-            and _matches(r)
-        ]
-        if prefer_here and len(here_matches) == 1:
-            return here_matches[0]
-        if prefer_here and len(here_matches) > 1:
-            descs = "; ".join(_safe_label(m) for m in here_matches[:5])
-            raise RefusalError(f"'{query}' could mean more than one person here: {descs}")
-        all_matches = [r for r in rows if _matches(r)]
-        if len(all_matches) == 1:
-            return all_matches[0]
-        if len(all_matches) > 1:
-            descs = "; ".join(_safe_label(m) for m in all_matches[:5])
-            raise RefusalError(f"'{query}' could mean more than one person: {descs}")
-        raise RefusalError(f"Unknown person: {query}")
+        return resolve_person_query(
+            self.conn,
+            query,
+            player_row=self._player_row(),
+            sim_time=self._current_time(),
+            prefer_here=prefer_here,
+        )
 
     def _resolve_account_or_person(self, query: str) -> tuple[str, sqlite3.Row | None]:
         """Resolve a payment target to (account_id, person_row_or_None)."""
@@ -559,7 +489,15 @@ class Engine:
                         },
                     )
 
-            # 2. Facts
+            # 2. Facts (assign deterministic, seed-shuffled opaque note refs `note-1`..`note-N`)
+            ranked_fids = sorted(
+                [fact["id"] for fact in bundle["facts"]],
+                key=lambda fid: (
+                    hashlib.sha256(f"{int(seed)}:note-ref:{fid}".encode("utf-8")).hexdigest(),
+                    fid,
+                ),
+            )
+            note_ref_map = {fid: f"note-{idx}" for idx, fid in enumerate(ranked_fids, start=1)}
             for fact in bundle["facts"]:
                 self.log.append(
                     sim_time=start_time,
@@ -568,6 +506,7 @@ class Engine:
                     visibility="system" if fact.get("hidden", False) else "public",
                     payload={
                         "fact_id": fact["id"],
+                        "opaque_ref": note_ref_map.get(fact["id"], ""),
                         "category": fact.get("category", "world"),
                         "summary": fact.get("statement", fact.get("summary", fact["id"])),
                         "is_true": bool(fact.get("truth", True)),
@@ -670,6 +609,10 @@ class Engine:
                         "bunk_place_id": bunk_place,
                         "bunk_paid_until": bunk_until,
                         "appearance": appearance,
+                        "greeting": p.get("greeting", ""),
+                        "refusal_reply": p.get("refusal_reply", ""),
+                        "repeat_reply": p.get("repeat_reply", ""),
+                        "wake_reply": p.get("wake_reply", ""),
                         "traits": p.get("traits", []),
                         "wants": p.get("wants", []),
                         "skills": p.get("skills", []),
@@ -1664,386 +1607,17 @@ class Engine:
             player = self._player_row()
             npc = self._resolve_person(person_query, prefer_here=True)
             now = self._current_time()
-            npc_loc, npc_act = validate_live_interaction(
-                self.conn, player, npc, sim_time=now, verb="talk"
-            )
-
-            woken_info: dict[str, Any] | None = None
-            if "sleep" in npc_act.lower():
-                prev_act = npc_act
-                reaction = (
-                    f"{npc['name']} stirs from sleep, blinking groggily and rubbing a hand over their face "
-                    f"before focusing on you."
-                )
-                self.log.append(
-                    sim_time=now,
-                    event_type="person_woken",
-                    actor_id=player["id"],
-                    location_id=player["location_id"],
-                    visibility="public",
-                    payload={
-                        "person_id": npc["id"],
-                        "previous_activity": prev_act,
-                        "reaction": reaction,
-                    },
-                )
-                self.log.append(
-                    sim_time=now,
-                    event_type="person_override_set",
-                    actor_id=npc["id"],
-                    location_id=npc_loc,
-                    visibility="system",
-                    payload={
-                        "person_id": npc["id"],
-                        "location_id": npc_loc,
-                        "activity": "awake, just woken",
-                        "until": add_duration(now, minutes=15),
-                    },
-                )
-                npc_act = "awake, just woken"
-                woken_info = {
-                    "person": npc["name"],
-                    "previous_activity": prev_act,
-                    "reaction": reaction,
-                }
-
-            self._mark_person_met(npc["id"])
-            self._mark_lead_pointed(f"person:{npc['id']}")
-            if topic:
-                self._mark_lead_pointed(f"topic:{topic.lower()}")
-
-            self.log.append(
+            return execute_talk(
+                self.conn,
+                self.log,
+                player_row=player,
+                npc=npc,
                 sim_time=now,
-                event_type="dialogue_talked",
-                actor_id=player["id"],
-                location_id=player["location_id"],
-                visibility="public",
-                payload={"person_id": npc["id"], "topic": topic},
+                topic=topic,
+                storyteller=storyteller,
+                mark_person_met=self._mark_person_met,
+                mark_lead_pointed=self._mark_lead_pointed,
             )
-
-            # 1. Evaluate conversational `topics` (VOCABULARY.md v5) against the FULL player utterance
-            raw_topics = json.loads(npc["topics_json"] or "[]")
-            claims = person_claims(self.conn, npc["id"])
-            claims_by_fact: dict[str, list[dict[str, Any]]] = {}
-            for cl in claims:
-                claims_by_fact.setdefault(cl["fact_id"], []).append(cl)
-
-            def _ask_matches(entry: dict[str, Any], asked: str) -> bool:
-                asks = entry.get("ask") or []
-                if not asked.strip():
-                    return any(str(w).strip().lower() in ("", "self", "hello", "greeting") for w in asks)
-                return any(topic_matches(str(w), asked) for w in asks)
-
-            matched_topics: list[dict[str, Any]] = []
-            gated_topic_facts: set[str] = set()
-            held_back_topics: list[dict[str, Any]] = []
-            shared: list[dict[str, Any]] = []
-            seen_facts: set[str] = set()
-
-            for entry in raw_topics:
-                when_conds = entry.get("when", [{"type": "always"}])
-                when_ok = evaluate_willing_when_conditions(
-                    when_conds,
-                    conn=self.conn,
-                    npc_id=npc["id"],
-                    player_id=player["id"],
-                    asked_topic=topic,
-                )
-                rev = entry.get("reveals")
-                if not when_ok:
-                    if rev:
-                        gated_topic_facts.add(str(rev))
-                        held_back_topics.append(
-                            {
-                                "ask": entry.get("ask", []),
-                                "reveals": rev,
-                                "when": when_conds,
-                            }
-                        )
-                    continue
-                if not _ask_matches(entry, topic):
-                    continue
-                matched_topics.append(
-                    {
-                        "says": entry.get("says", ""),
-                        "reveals": rev,
-                        "_priority": (1 if rev else 0, max((len(str(w)) for w in (entry.get("ask") or []) if topic_matches(str(w), topic)), default=0)),
-                    }
-                )
-                if rev and str(rev) not in seen_facts:
-                    fid = str(rev)
-                    if self.conn.execute("SELECT 1 FROM facts WHERE id = ?", (fid,)).fetchone() is not None:
-                        npc_cl = claims_by_fact.get(fid, [None])[-1]
-                        keep_priv = bool(npc_cl["keep_source_private"]) if npc_cl else False
-                        belief_val = (
-                            npc_cl["belief_bool"]
-                            if (npc_cl and npc_cl["belief_bool"] is not None)
-                            else (npc_cl["belief"] if npc_cl else None)
-                        )
-                        if person_knows(self.conn, npc["id"], fid):
-                            grant_claim(
-                                self.conn,
-                                self.log,
-                                sim_time=now,
-                                person_id=player["id"],
-                                fact_id=fid,
-                                source_type="told_by",
-                                source_person_id=npc["id"],
-                                belief=belief_val,
-                                keep_source_private=keep_priv,
-                                visibility="private",
-                                location_id=player["location_id"],
-                            )
-                        else:
-                            grant_claim(
-                                self.conn,
-                                self.log,
-                                sim_time=now,
-                                person_id=player["id"],
-                                fact_id=fid,
-                                source_type=f"conversation:{npc['id']}",
-                                belief=belief_val,
-                                keep_source_private=keep_priv,
-                                visibility="private",
-                                location_id=player["location_id"],
-                            )
-                        seen_facts.add(fid)
-                        self._mark_lead_pointed(f"fact:{fid}")
-                        f_about = self.conn.execute("SELECT about_json, summary FROM facts WHERE id = ?", (fid,)).fetchone()
-                        if f_about:
-                            for about_id in json.loads(f_about["about_json"]):
-                                self._mark_lead_pointed(f"about:{about_id}")
-                        shared.append(
-                            {
-                                "fact": fid,
-                                "statement": npc_cl["belief"] if npc_cl else (f_about["summary"] if f_about else fid),
-                                "keep_source_private": keep_priv,
-                            }
-                        )
-
-            # 2. Evaluate willing `knows` claims (latest claim per fact first so belief/privacy updates win)
-            held_back_claims: list[dict[str, Any]] = []
-            for cl in reversed(claims):
-                fid = cl["fact_id"]
-                if fid in seen_facts:
-                    continue
-                if fid in gated_topic_facts:
-                    held_back_claims.append(
-                        {
-                            "fact": fid,
-                            "statement": cl["belief"],
-                            "keep_source_private": bool(cl["keep_source_private"]),
-                            "reason": "guarded_by_topic",
-                        }
-                    )
-                    continue
-                willing = evaluate_willing_when_conditions(
-                    cl["willing_when"],
-                    conn=self.conn,
-                    npc_id=npc["id"],
-                    player_id=player["id"],
-                    asked_topic=topic,
-                )
-                if not willing:
-                    held_back_claims.append(
-                        {
-                            "fact": fid,
-                            "statement": cl["belief"],
-                            "keep_source_private": bool(cl["keep_source_private"]),
-                            "willing_when": cl["willing_when"],
-                        }
-                    )
-                    continue
-                seen_facts.add(fid)
-                keep_priv = bool(cl["keep_source_private"])
-                grant_claim(
-                    self.conn,
-                    self.log,
-                    sim_time=now,
-                    person_id=player["id"],
-                    fact_id=fid,
-                    source_type="told_by",
-                    source_person_id=npc["id"],
-                    belief=cl["belief_bool"] if cl["belief_bool"] is not None else cl["belief"],
-                    keep_source_private=keep_priv,
-                    visibility="private",
-                    location_id=player["location_id"],
-                )
-                self._mark_lead_pointed(f"fact:{fid}")
-                for about_id in cl.get("about", []):
-                    self._mark_lead_pointed(f"about:{about_id}")
-                shared.append(
-                    {
-                        "fact": fid,
-                        "statement": cl["belief"],
-                        "keep_source_private": keep_priv,
-                    }
-                )
-
-            # 3. General player-safe material the storyteller can always voice (job, activity, place, open offers)
-            place_row = self.conn.execute("SELECT * FROM places WHERE id = ?", (player["location_id"],)).fetchone()
-            exit_rows = self.conn.execute(
-                """
-                SELECT r.to_place_id, r.travel_minutes, p.name, p.open_hours_json
-                FROM routes r
-                JOIN places p ON p.id = r.to_place_id
-                WHERE r.from_place_id = ?
-                ORDER BY r.travel_minutes ASC, p.id ASC
-                """,
-                (player["location_id"],),
-            ).fetchall()
-            open_jobs = self.conn.execute(
-                """
-                SELECT id, title, pay, duration_hours, job_kind, notes, employer_id, location_id
-                FROM jobs
-                WHERE status = 'open'
-                  AND (employer_id = ? OR location_id = ?)
-                ORDER BY id ASC
-                """,
-                (npc["id"], player["location_id"]),
-            ).fetchall()
-            offers = [
-                {
-                    "id": j["id"],
-                    "title": j["title"],
-                    "pay": int(j["pay"]),
-                    "duration_hours": int(j["duration_hours"]),
-                    "kind": j["job_kind"],
-                    "notes": j["notes"],
-                }
-                for j in open_jobs
-            ]
-            if npc["id"] == "wanjiru-lindqvist":
-                seen_offer_ids = {o["id"] for o in offers}
-                for bj in self.conn.execute(
-                    "SELECT id, title, pay, duration_hours, job_kind, notes FROM jobs WHERE status = 'open' AND job_kind = 'berth' ORDER BY id ASC"
-                ).fetchall():
-                    if bj["id"] not in seen_offer_ids:
-                        offers.append(
-                            {
-                                "id": bj["id"],
-                                "title": bj["title"],
-                                "pay": int(bj["pay"]),
-                                "duration_hours": int(bj["duration_hours"]),
-                                "kind": bj["job_kind"],
-                                "notes": bj["notes"],
-                            }
-                        )
-
-            npc_seen_as = effective_person_seen_as(self.conn, npc, now)
-            general: dict[str, Any] = {
-                "job": npc["job_title"] or None,
-                "seen_as": npc_seen_as,
-                "place": {
-                    "id": place_row["id"],
-                    "name": place_row["name"],
-                    "open_hours": format_open_hours(place_row["open_hours_json"]),
-                    "exits": [
-                        {"to": er["to_place_id"], "name": er["name"], "minutes": int(er["travel_minutes"])}
-                        for er in exit_rows
-                    ],
-                }
-                if place_row
-                else None,
-                "offers": offers,
-            }
-            if storyteller:
-                general["activity"] = npc_act
-
-            matched_topics.sort(key=lambda item: item["_priority"], reverse=True)
-            matched_topics_out = [{"says": item["says"], "reveals": item["reveals"]} for item in matched_topics]
-
-            # Auto-complete an active delivery job when talking to the recipient at the destination about the delivery
-            delivery_completed: dict[str, Any] | None = None
-            topic_low = topic.lower()
-            delivery_words = ("parcel", "deliver", "delivery", "package", "wanjiru", "drop", "here")
-            if not topic_low or any(w in topic_low for w in delivery_words):
-                deliv_rows = self.conn.execute(
-                    """
-                    SELECT * FROM jobs
-                    WHERE status = 'active' AND job_kind = 'delivery' AND holder_id = ?
-                      AND destination_place_id = ?
-                    ORDER BY created_event_seq ASC
-                    """,
-                    (player["id"], player["location_id"]),
-                ).fetchall()
-                for djob in deliv_rows:
-                    if djob["recipient_id"] and djob["recipient_id"] != npc["id"]:
-                        continue
-                    if djob["due_at"] and now > djob["due_at"]:
-                        continue
-                    pay = int(djob["pay"])
-                    if pay > 0:
-                        transfer_money(
-                            self.conn,
-                            self.log,
-                            sim_time=now,
-                            from_account=djob["employer_id"],
-                            to_account=player["id"],
-                            amount=pay,
-                            description=f"Delivery payment for {djob['title']}",
-                            entry_type="wages",
-                            actor_id=djob["employer_id"],
-                            location_id=player["location_id"],
-                            allow_default=True,
-                        )
-                    self.log.append(
-                        sim_time=now,
-                        event_type="job_worked",
-                        actor_id=player["id"],
-                        location_id=player["location_id"],
-                        visibility="public",
-                        payload={"job_id": djob["id"], "hours": 0, "minutes": 0, "pay": pay, "complete_job": True},
-                    )
-                    self.log.append(
-                        sim_time=now,
-                        event_type="person_job_changed",
-                        actor_id=player["id"],
-                        visibility="public",
-                        payload={"person_id": player["id"], "title": None, "place_id": None, "pay": 0},
-                    )
-                    delivery_completed = {
-                        "job_id": djob["id"],
-                        "title": djob["title"],
-                        "recipient": npc["name"],
-                        "pay": pay,
-                    }
-                    break
-
-            evaluate_all_situations_resolutions(self.conn, self.log, sim_time=now)
-            person_info: dict[str, Any] = {
-                "id": npc["id"],
-                "ref": npc["opaque_ref"],
-                "name": npc["name"],
-                "appearance": npc["appearance"],
-                "seen_as": npc_seen_as,
-            }
-            if storyteller:
-                person_info["activity"] = npc_act
-            resp: dict[str, Any] = {
-                "person": person_info,
-                "topic": topic,
-                "topics": matched_topics_out,
-                "shared": shared,
-                "general": general,
-                "time": now,
-            }
-            if woken_info is not None:
-                resp["woken"] = woken_info
-            if delivery_completed is not None:
-                resp["delivery_completed"] = delivery_completed
-            if storyteller:
-                rel_row = self.conn.execute(
-                    "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
-                    (npc["id"], player["id"]),
-                ).fetchone()
-                resp["storyteller_only"] = {
-                    "holding_back": held_back_claims,
-                    "gated_topics": held_back_topics,
-                    "wants": json.loads(npc["wants_json"] or "[]"),
-                    "trust_toward_player": int(rel_row["trust"]) if rel_row else 0,
-                }
-            return filter_talk_response(resp, storyteller=storyteller)
 
     def record(self, *, with_person: str, text: str) -> dict[str, Any]:
         """Record a freeform transcript entry only. Never changes money, facts, or contracts."""
@@ -2170,8 +1744,9 @@ class Engine:
             # Pre-lookup visibility filter BEFORE checking fact details:
             # unknown ID and unlearned hidden ID produce the exact same refusal!
             fact = player_visible_fact_lookup(self.conn, player["id"], fact_id)
-            if fact is None or not person_knows(self.conn, player["id"], fact_id):
+            if fact is None or not person_knows(self.conn, player["id"], fact["id"]):
                 raise RefusalError("Unknown fact")
+            real_fact_id = fact["id"]
             npc = self._resolve_person(person_query, prefer_here=True)
             validate_live_interaction(
                 self.conn, player, npc, sim_time=self._current_time(), verb="tell"
@@ -2180,10 +1755,11 @@ class Engine:
             q_low = person_query.strip().lower()
             named_by_user = q_low in (npc["id"].lower(), npc["name"].lower())
             npc_label = npc["name"] if (npc["id"] in met_ids or named_by_user) else (npc["opaque_ref"] or "person")
+            display_fact = fact["note"] if fact_id.strip().lower() == fact["note"].lower() else fact_id
             return self._create_proposal(
                 action_type="tell",
-                summary=f"Disclose {fact_id} to {npc_label}",
-                params={"to_person_id": npc["id"], "fact_id": fact_id, "reveal_source": reveal_source},
+                summary=f"Disclose {display_fact} to {npc_label}",
+                params={"to_person_id": npc["id"], "fact_id": real_fact_id, "reveal_source": reveal_source},
                 cost={"money": 0, "minutes": 0},
             )
 

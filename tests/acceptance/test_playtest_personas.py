@@ -132,7 +132,13 @@ class TestPlaytestPersonas(MethuselahTestCase):
         talk_res = self.cli(save, "talk", "Sunniva Achebe", "--topic", "long-life treatment centrifuge")
         talk_data = self.assert_ok(talk_res, context="imani talk sunniva")
         self.assert_no_hidden_leaks(talk_res, context="imani clinic talk")
-        self.assertIn("clinic-centrifuge-fact", json.dumps(talk_data))
+        self.assertNotIn("clinic-centrifuge-fact", json.dumps(talk_data))
+        notes = talk_data.get("notes") or talk_data.get("shared") or []
+        clinic_note = next((n["note"] for n in notes if "centrifuge" in n.get("statement", "").lower()), None)
+        self.assertIsNotNone(clinic_note, f"Expected an opaque note ref for centrifuge treatment: {talk_data}")
+        self.assertTrue(str(clinic_note).startswith("note-"), f"Expected opaque note-N ref: {clinic_note}")
+        why_clinic = self.assert_ok(self.cli(save, "why", str(clinic_note)), context="why clinic note ref")
+        self.assertIn("centrifuge", json.dumps(why_clinic).lower())
 
         # Walk back to the docks; confirm NO ship contract, NO loan, NO job signed!
         self.assert_ok(self.cli(save, "move", "Old Company Decks, Deck 3"))

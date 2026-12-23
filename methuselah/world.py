@@ -64,7 +64,7 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("proposal_cancelled", _apply_proposal_cancelled)
     event_log.register("trace_added", _apply_trace_added)
     event_log.register("transcript_recorded", _apply_noop)
-    event_log.register("dialogue_talked", _apply_noop)
+    event_log.register("dialogue_talked", _apply_dialogue_talked)
     event_log.register("dialogue_told", _apply_noop)
     event_log.register("person_woken", _apply_noop)
     event_log.register("improvised_attempt_applied", _apply_noop)
@@ -74,6 +74,12 @@ def register_world_handlers(event_log: EventLog) -> None:
 
 def _apply_noop(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     return None
+
+
+def _apply_dialogue_talked(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    from methuselah.conversation import apply_dialogue_talked
+
+    apply_dialogue_talked(conn, event)
 
 
 def _set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:
@@ -109,6 +115,7 @@ def _apply_campaign_created(conn: sqlite3.Connection, event: dict[str, Any]) -> 
     _set_meta(conn, "next_job_num", "1")
     _set_meta(conn, "next_arrival_num", "1")
     _set_meta(conn, "next_person_ref_num", "1")
+    _set_meta(conn, "next_note_ref_num", "1")
 
 
 def _apply_time_advanced(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -182,8 +189,9 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
             id, opaque_ref, name, age, remembered_age, role, job_title, job_place_id, job_pay,
             district, home_place_id, location_id, activity, status, died_at, ship_id,
             is_player, bunk_place_id, bunk_paid_until, heir_id,
-            public_bio, appearance, private_notes, traits_json, wants_json, skills_json, tags_json, topics_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            public_bio, appearance, greeting, refusal_reply, repeat_reply, wake_reply,
+            private_notes, traits_json, wants_json, skills_json, tags_json, topics_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             p["id"],
@@ -207,6 +215,10 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
             p.get("heir_id"),
             p.get("public_bio", ""),
             p.get("appearance", ""),
+            p.get("greeting", ""),
+            p.get("refusal_reply", ""),
+            p.get("repeat_reply", ""),
+            p.get("wake_reply", ""),
             p.get("private_notes", ""),
             canonical_json(p.get("traits", [])),
             canonical_json(p.get("wants", [])),

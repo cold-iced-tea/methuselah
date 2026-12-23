@@ -1,0 +1,1697 @@
+"""Conversation engine: natural person resolution, single-best topic selection,
+non-repetition, sticking refusals, greetings, unique wake replies, player-safe
+talk output (no fact IDs or truth values), and full storyteller diagnostics.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+import sqlite3
+from typing import Any
+
+from methuselah.clock import add_duration, parse_sim_time
+from methuselah.events import EventLog
+from methuselah.knowledge import (
+    fact_note_ref,
+    person_claims,
+    person_knows,
+    topic_matches,
+)
+from methuselah.operations import RefusalError, transfer_money
+from methuselah.situations import (
+    evaluate_all_situations_resolutions,
+    evaluate_condition,
+    evaluate_willing_when_conditions,
+    grant_claim,
+)
+from methuselah.visibility import (
+    filter_talk_response,
+    met_person_ids,
+    validate_live_interaction,
+)
+from methuselah.world import (
+    effective_person_location,
+    effective_person_seen_as,
+    format_open_hours,
+    get_meta,
+)
+
+# ---------- Event Projection (Event-Sourced Conversation Memory) ----------
+
+
+def apply_dialogue_talked(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    """Project delivered topics and sticking offer refusals from dialogue_talked events."""
+    p = event["payload"]
+    player_id = str(event.get("actor_id") or "")
+    npc_id = str(p.get("person_id") or "")
+    if not player_id or not npc_id:
+        return
+    sim_time = str(event["sim_time"])
+    place_id = str(event.get("location_id") or "")
+
+    for tkey in p.get("delivered_topics") or []:
+        tkey_s = str(tkey).strip()
+        if not tkey_s:
+            continue
+        existing = conn.execute(
+            """
+            SELECT times_delivered FROM conversation_topics
+            WHERE player_id = ? AND npc_id = ? AND topic_key = ?
+            """,
+            (player_id, npc_id, tkey_s),
+        ).fetchone()
+        if existing is None:
+            conn.execute(
+                """
+                INSERT INTO conversation_topics (
+                    player_id, npc_id, topic_key, delivered_at, place_id, times_delivered
+                ) VALUES (?, ?, ?, ?, ?, 1)
+                """,
+                (player_id, npc_id, tkey_s, sim_time, place_id),
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE conversation_topics
+                SET delivered_at = ?, place_id = ?, times_delivered = ?
+                WHERE player_id = ? AND npc_id = ? AND topic_key = ?
+                """,
+                (sim_time, place_id, int(existing["times_delivered"]) + 1, player_id, npc_id, tkey_s),
+            )
+
+    for rkey in p.get("reopened_offers") or []:
+        rkey_s = str(rkey).strip()
+        if rkey_s:
+            conn.execute(
+                "DELETE FROM conversation_refusals WHERE player_id = ? AND npc_id = ? AND offer_key = ?",
+                (player_id, npc_id, rkey_s),
+            )
+
+    for okey in p.get("refused_offers") or []:
+        okey_s = str(okey).strip()
+        if okey_s:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO conversation_refusals (
+                    player_id, npc_id, offer_key, refused_at
+                ) VALUES (?, ?, ?, ?)
+                """,
+                (player_id, npc_id, okey_s, sim_time),
+            )
+
+
+# ---------- Natural Person Resolution ----------
+
+_PERSON_STOP_WORDS = frozenset(
+    {
+        "the",
+        "a",
+        "an",
+        "of",
+        "in",
+        "at",
+        "by",
+        "on",
+        "to",
+        "with",
+        "who",
+        "is",
+        "are",
+        "was",
+        "near",
+        "beside",
+        "around",
+        "from",
+        "behind",
+        "wearing",
+        "holding",
+        "sitting",
+        "standing",
+        "here",
+        "there",
+        "over",
+        "that",
+        "this",
+        "one",
+    }
+)
+
+_PERSON_TOKEN_SYNONYMS: dict[str, tuple[str, ...]] = {
+    "lady": ("woman",),
+    "guy": ("man",),
+    "fellow": ("man",),
+    "bloke": ("man",),
+    "boy": ("nineteen", "young", "youth", "teen", "boy"),
+    "kid": ("nineteen", "young", "youth", "teen", "kid"),
+    "teen": ("nineteen", "young", "teen"),
+    "teenager": ("nineteen", "young", "teen"),
+    "loader": ("loader", "loading", "dock loader"),
+    "photo": ("photo", "photograph"),
+    "book": ("book", "notebook"),
+    "receipt": ("receipt", "receipts"),
+    "strap": ("strap", "straps"),
+    "jacket": ("jacket", "coat"),
+    "apron": ("apron",),
+    "satchel": ("satchel", "bag"),
+    "coveralls": ("coveralls", "coverall"),
+}
+
+
+def _opening_descriptions_map(conn: sqlite3.Connection) -> dict[str, str]:
+    raw = get_meta(conn, "content_bundle_json", "{}") or "{}"
+    try:
+        bundle = json.loads(raw)
+    except (ValueError, TypeError):
+        return {}
+    opening = bundle.get("opening") or {}
+    out: dict[str, str] = {}
+    for entry in opening.get("present_by_description") or []:
+        pid = str(entry.get("id") or "").strip()
+        desc = str(entry.get("description") or "").strip()
+        if pid and desc:
+            out[pid] = desc
+    return out
+
+
+def _workplace_cues_for_place(place_name: str, place_id: str) -> str:
+    low = f"{place_name} {place_id}".lower()
+    extras: list[str] = [place_name]
+    if "counter" in low:
+        extras.extend(["counter", "behind the counter", "noodle counter", "kettle"])
+    if "office" in low or "registry" in low:
+        extras.extend(["desk", "behind the desk", "counter", "clerk"])
+    if "hall" in low:
+        extras.extend(["hall", "board", "boards", "job board", "desk"])
+    if "clinic" in low:
+        extras.extend(["clinic", "ward", "desk"])
+    if "yard" in low:
+        extras.extend(["yard", "bay", "repair yard"])
+    if "exchange" in low:
+        extras.extend(["exchange", "desk", "counter"])
+    return " ".join(extras)
+
+
+def _token_in_hay(tok: str, hay: str) -> bool:
+    candidates = _PERSON_TOKEN_SYNONYMS.get(tok, (tok,))
+    for cand in candidates:
+        if " " in cand:
+            if re.search(rf"\b{re.escape(cand)}\b", hay):
+                return True
+            continue
+        if re.search(rf"\b{re.escape(cand)}", hay):
+            return True
+        if len(cand) >= 4 and cand.endswith("s"):
+            if re.search(rf"\b{re.escape(cand[:-1])}", hay):
+                return True
+        if len(cand) >= 5 and cand.endswith("er"):
+            stem = cand[:-2]
+            if re.search(rf"\b{re.escape(stem)}(?:er|ing|s)?\b", hay):
+                return True
+    return False
+
+
+def resolve_person_query(
+    conn: sqlite3.Connection,
+    query: str,
+    *,
+    player_row: sqlite3.Row,
+    sim_time: str,
+    prefer_here: bool = True,
+) -> sqlite3.Row:
+    """Resolve a person by id, opaque ref, name, appearance, seen_as, opening description, or clear place phrase.
+
+    Never leaks private activity or unmet distant identities.
+    """
+    q = query.strip()
+    if not q:
+        raise RefusalError("Unknown person")
+    q_low = q.lower()
+    here = player_row["location_id"]
+    rows = conn.execute("SELECT * FROM people ORDER BY id ASC").fetchall()
+    met_ids = met_person_ids(conn, player_row["id"])
+    opening_descs = _opening_descriptions_map(conn)
+
+    place_row = conn.execute("SELECT id, name FROM places WHERE id = ?", (here,)).fetchone()
+    here_name = str(place_row["name"]) if place_row else ""
+
+    def _safe_label(r: sqlite3.Row) -> str:
+        if r["id"] in met_ids:
+            return f"{r['name']} ({r['appearance']})" if r["appearance"] else r["name"]
+        return r["appearance"] or f"a resident in their {(int(r['age']) // 10) * 10}s"
+
+    # 1. Exact ID or save-stable opaque ref (e.g. 'person-3')
+    for r in rows:
+        if (
+            r["id"] == q
+            or r["id"].lower() == q_low
+            or (r["opaque_ref"] and r["opaque_ref"].lower() == q_low)
+        ):
+            return r
+
+    # 2. Exact name
+    for r in rows:
+        if r["name"].lower() == q_low:
+            return r
+
+    # 3. Exact appearance or opening description match (preferring present)
+    desc_exact = [
+        r
+        for r in rows
+        if (r["appearance"] and r["appearance"].lower() == q_low)
+        or (opening_descs.get(r["id"], "").lower() == q_low)
+    ]
+    if len(desc_exact) == 1:
+        return desc_exact[0]
+    if len(desc_exact) > 1 and prefer_here:
+        here_only = [
+            r
+            for r in desc_exact
+            if r["status"] == "alive" and effective_person_location(conn, r, sim_time)[0] == here
+        ]
+        if len(here_only) == 1:
+            return here_only[0]
+
+    # 4. Article-stripped substring and token match on player-visible descriptors
+    q_core = re.sub(r"^(?:the|a|an)\s+", "", q_low).strip()
+    q_tokens = [w for w in re.findall(r"[a-z0-9]+", q_core) if w not in _PERSON_STOP_WORDS]
+    if not q_tokens:
+        q_tokens = re.findall(r"[a-z0-9]+", q_core)
+
+    def _visible_haystack(r: sqlite3.Row, *, is_here: bool) -> str:
+        parts: list[str] = [r["name"], r["appearance"]]
+        if r["id"] in met_ids:
+            parts.extend([r["job_title"] or "", r["role"]])
+        op_desc = opening_descs.get(r["id"], "")
+        if op_desc:
+            parts.append(op_desc)
+        if is_here:
+            seen = effective_person_seen_as(conn, r, sim_time)
+            if seen:
+                parts.append(seen)
+            if r["job_place_id"] == here and here_name:
+                parts.append(_workplace_cues_for_place(here_name, here))
+        return " ".join(filter(None, parts)).lower()
+
+    def _matches(r: sqlite3.Row, *, is_here: bool) -> bool:
+        hay = _visible_haystack(r, is_here=is_here)
+        if q_low in hay or (q_core and q_core in hay):
+            return True
+        if q_tokens and all(_token_in_hay(tok, hay) for tok in q_tokens):
+            return True
+        return False
+
+    present_rows = [
+        r
+        for r in rows
+        if r["status"] == "alive"
+        and r["id"] != player_row["id"]
+        and effective_person_location(conn, r, sim_time)[0] == here
+    ]
+    here_matches = [r for r in present_rows if _matches(r, is_here=True)]
+    if prefer_here and len(here_matches) == 1:
+        return here_matches[0]
+    if prefer_here and len(here_matches) > 1:
+        # Disambiguate ONLY if the query carries an explicit workplace positional cue
+        # (e.g. "behind the counter") and strictly one matched person works here.
+        workplace_cue = bool(
+            re.search(r"\b(?:behind|running|minding|working|at\s+the\s+(?:counter|desk|kettle|board))\b", q_low)
+        )
+        if workplace_cue:
+            workers = [r for r in here_matches if r["job_place_id"] == here]
+            if len(workers) == 1:
+                return workers[0]
+        descs = "; ".join(_safe_label(m) for m in here_matches[:5])
+        raise RefusalError(f"'{query}' could mean more than one person here: {descs}")
+
+    all_matches = [r for r in rows if r["id"] != player_row["id"] and _matches(r, is_here=False)]
+    if len(all_matches) == 1:
+        return all_matches[0]
+    if len(all_matches) > 1:
+        descs = "; ".join(_safe_label(m) for m in all_matches[:5])
+        raise RefusalError(f"'{query}' could mean more than one person: {descs}")
+    raise RefusalError(f"Unknown person: {query}")
+
+
+# ---------- Greetings & Waking Reactions ----------
+
+_GREETING_WORDS = frozenset(
+    {
+        "hi",
+        "hello",
+        "hey",
+        "hiya",
+        "howdy",
+        "yo",
+        "greetings",
+        "good",
+        "morning",
+        "afternoon",
+        "evening",
+        "night",
+        "there",
+        "excuse",
+        "me",
+        "sorry",
+        "pardon",
+        "um",
+        "uh",
+        "well",
+        "sir",
+        "maam",
+        "friend",
+        "mate",
+        "boss",
+        "pal",
+        "please",
+    }
+)
+
+
+def is_pure_greeting(topic: str) -> bool:
+    """Return True if the player's utterance is empty or purely a greeting with no question."""
+    text = (topic or "").strip()
+    if not text:
+        return True
+    cleaned = re.sub(r"[^a-z0-9'\s]", " ", text.lower())
+    tokens = [t.strip("'") for t in cleaned.split() if t.strip("'")]
+    if not tokens:
+        return True
+    remaining = [t for t in tokens if t not in _GREETING_WORDS]
+    return len(remaining) == 0
+
+
+def greeting_for_person(npc_row: sqlite3.Row, *, already_met: bool, sim_time: str) -> str:
+    """Return an in-character greeting (using v7 content `greeting` when available)."""
+    custom = str(npc_row["greeting"] or "").strip() if "greeting" in npc_row.keys() else ""
+    if custom:
+        return custom
+    hour = parse_sim_time(sim_time).hour
+    salutation = "Morning." if hour < 12 else ("Afternoon." if hour < 18 else "Evening.")
+    first = str(npc_row["name"]).split()[0]
+    if not already_met:
+        return f"{salutation} {first}. What can I do for you?"
+    return f"{salutation} What do you need?"
+
+
+def wake_reaction_for_person(npc_row: sqlite3.Row) -> str:
+    """Return a unique per-resident wake reaction (using v7 `wake_reply` when available)."""
+    custom = str(npc_row["wake_reply"] or "").strip() if "wake_reply" in npc_row.keys() else ""
+    if custom:
+        return custom
+    name = str(npc_row["name"])
+    traits = set(json.loads(npc_row["traits_json"] or "[]"))
+    if "cautious" in traits or "quiet" in traits:
+        return f"{name} wakes with a start, hand tensing before relaxing. \"Keep it brief—what's wrong?\""
+    if "patient" in traits or "retired-hand" in traits:
+        return f"{name} sits up slowly and swings a boot over the edge. \"Someone's up early. What is it?\""
+    if "anxious" in traits or "meticulous" in traits:
+        return f"{name} blinks awake and checks the chronometer with a sharp breath. \"What hour is it?\""
+    # Deterministic fallback pool by person id so no two nearby strangers copy one line.
+    pool = [
+        f"{name} blinks awake, squinting against the corridor light. \"That had better not wait till morning.\"",
+        f"{name} pushes the curtain back an inch and rubs both eyes. \"Yeah? What's the trouble?\"",
+        f"{name} mutters, sits up on one elbow, and waits for you to speak.",
+        f"{name} exhales through their nose, waking fast. \"Speak up—I'm listening.\"",
+    ]
+    idx = int(hashlib.sha256(str(npc_row["id"]).encode("utf-8")).hexdigest()[:8], 16) % len(pool)
+    return pool[idx]
+
+
+def refusal_reply_for_person(npc_row: sqlite3.Row) -> str:
+    custom = str(npc_row["refusal_reply"] or "").strip() if "refusal_reply" in npc_row.keys() else ""
+    if custom:
+        return custom
+    return "Fair enough. I won't push it—ask again if you change your mind."
+
+
+def repeat_reply_for_person(npc_row: sqlite3.Row) -> str:
+    custom = str(npc_row["repeat_reply"] or "").strip() if "repeat_reply" in npc_row.keys() else ""
+    if custom:
+        return custom
+    return "I already told you what I have on that."
+
+
+# ---------- Polarity, Negation & Sticking Refusals ----------
+
+OFFER_CATEGORY_TERMS: dict[str, frozenset[str]] = {
+    "ship": frozenset({"ship", "ships", "berth", "berths", "hauler", "haulers", "voyage", "vessel", "patient margin", "patient-margin", "iron lantern", "veridian loop", "salt ledger", "cinnabar"}),
+    "parcel": frozenset({"parcel", "parcels", "delivery", "package", "errand", "clinic parcel", "clinic-parcel"}),
+    "shift": frozenset({"shift", "shifts", "counter shift", "counter-shift"}),
+}
+
+_JOB_KIND_TO_CATEGORY = {
+    "berth": "ship",
+    "delivery": "parcel",
+    "shift": "shift",
+}
+
+_NEGATION_RE = re.compile(
+    r"(?:^|\b)(?:not|no|never|drop|skip|forget|refuse|decline|pass\s+on|done\s+with|"
+    r"enough\s+(?:about|of)|stop\s+(?:offering|mentioning|pushing|talking\s+about)|"
+    r"don'?t\s+(?:want|need|offer|mention|push|bring\s+up)|won'?t\s+take|"
+    r"no\s+thanks\s+to)\s+(?:the\s+|a\s+|an\s+|that\s+|this\s+|your\s+|any\s+|about\s+)?"
+    r"([a-z0-9][a-z0-9\-' ]{1,30})",
+    re.IGNORECASE,
+)
+
+_WORK_ASK_WORDS = frozenset(
+    {
+        "work",
+        "job",
+        "jobs",
+        "offer",
+        "offers",
+        "hire",
+        "hiring",
+        "shift",
+        "shifts",
+        "parcel",
+        "wage",
+        "wages",
+        "day work",
+        "day rate",
+        "station work",
+        "earn",
+        "earning",
+    }
+)
+
+_DEFINITIONAL_ONLY_RE = re.compile(
+    r"^\s*(?:what(?:'s|\s+is|\s+are)|explain|define)\s+(?:a\s+|an\s+|the\s+)?(?:berth|shift|parcel|certificate|cert)\b[?.!\s]*$",
+    re.IGNORECASE,
+)
+
+
+def _phrase_in_text(phrase: str, text_low: str) -> bool:
+    norm = phrase.lower().replace("-", " ").replace("_", " ").strip()
+    t_norm = text_low.replace("-", " ").replace("_", " ")
+    if not norm:
+        return False
+    return re.search(rf"\b{re.escape(norm)}\b", t_norm) is not None
+
+
+def parse_utterance_polarity(
+    topic: str,
+    *,
+    active_refusals: set[str],
+    open_jobs: list[sqlite3.Row],
+) -> dict[str, Any]:
+    """Separate negated/refused targets from positively asked content in a player utterance."""
+    text = (topic or "").strip()
+    text_low = text.lower()
+    negated_spans: list[str] = []
+    positive_parts: list[str] = []
+
+    clauses = re.split(r"(?<=[.!?;\n])\s+|\s*[.!?;\n]+\s*", text_low)
+    for clause in clauses:
+        c = clause.strip()
+        if not c:
+            continue
+        last_end = 0
+        pos_buf: list[str] = []
+        for m in _NEGATION_RE.finditer(c):
+            pos_buf.append(c[last_end : m.start()])
+            # Stop the negated span at commas or conjunctions ('but', 'and i', 'i want', 'where')
+            span_raw = m.group(1)
+            span_cut = re.split(r"(?:,|\b(?:but|where|what|how|when|who|i'll|i will|i want|is there)\b)", span_raw)[0].strip()
+            if span_cut:
+                negated_spans.append(span_cut)
+            # Re-add anything after the split inside group(1) as positive text
+            consumed_len = m.start(1) + len(span_cut)
+            last_end = consumed_len
+        pos_buf.append(c[last_end:])
+        positive_parts.append(" ".join(p.strip() for p in pos_buf if p.strip()))
+
+    positive_text = " ".join(p for p in positive_parts if p).strip()
+    negated_blob = " . ".join(negated_spans)
+
+    negated_terms: set[str] = set()
+    newly_refused: set[str] = set()
+    for cat, terms in OFFER_CATEGORY_TERMS.items():
+        if any(_phrase_in_text(term, negated_blob) for term in terms):
+            negated_terms.update(terms)
+            newly_refused.add(cat)
+            for j in open_jobs:
+                if _JOB_KIND_TO_CATEGORY.get(j["job_kind"]) == cat:
+                    newly_refused.add(str(j["id"]))
+
+    # Also check specific job IDs/titles mentioned inside a negated span
+    for j in open_jobs:
+        jid = str(j["id"])
+        jtitle = str(j["title"]).lower()
+        if _phrase_in_text(jid, negated_blob) or (jtitle and _phrase_in_text(jtitle, negated_blob)):
+            newly_refused.add(jid)
+
+    # Do not refuse a category if the player positively accepted it in another clause of the same utterance
+    # (e.g., "not the ship. not the parcel. I'll take the counter shift")
+    positive_accept_re = re.compile(r"\b(?:take|accept|want|do|work)\s+(?:the\s+|a\s+)?([a-z0-9\- ]{2,25})", re.IGNORECASE)
+    for m in positive_accept_re.finditer(positive_text):
+        acc = m.group(1)
+        for cat, terms in OFFER_CATEGORY_TERMS.items():
+            if any(_phrase_in_text(term, acc) for term in terms):
+                newly_refused.discard(cat)
+                for j in open_jobs:
+                    if _JOB_KIND_TO_CATEGORY.get(j["job_kind"]) == cat:
+                        newly_refused.discard(str(j["id"]))
+
+    # Reopen a previously refused offer ONLY when positively asked about (not merely complained about like "only shows ships")
+    complaint_only_re = re.compile(r"\bonly\s+shows?\s+(?:ships?|berths?|parcels?)\b", re.IGNORECASE)
+    reopen_text = complaint_only_re.sub("", positive_text)
+    reopened: set[str] = set()
+    for rkey in active_refusals:
+        if rkey in newly_refused:
+            continue
+        if rkey in OFFER_CATEGORY_TERMS:
+            if any(_phrase_in_text(term, reopen_text) for term in OFFER_CATEGORY_TERMS[rkey]):
+                reopened.add(rkey)
+                for j in open_jobs:
+                    if _JOB_KIND_TO_CATEGORY.get(j["job_kind"]) == rkey:
+                        reopened.add(str(j["id"]))
+        elif _phrase_in_text(rkey, reopen_text):
+            reopened.add(rkey)
+            for j in open_jobs:
+                if str(j["id"]) == rkey:
+                    cat = _JOB_KIND_TO_CATEGORY.get(j["job_kind"])
+                    if cat:
+                        reopened.add(cat)
+
+    effective_refusals = (active_refusals - reopened) | newly_refused
+    return {
+        "positive_text": positive_text,
+        "negated_blob": negated_blob,
+        "negated_terms": negated_terms,
+        "newly_refused": sorted(newly_refused),
+        "reopened": sorted(reopened),
+        "effective_refusals": effective_refusals,
+    }
+
+
+def asked_about_work(positive_text: str) -> bool:
+    """Return True only when the player positively asked about work, jobs, shifts, or offers."""
+    if not positive_text or _DEFINITIONAL_ONLY_RE.match(positive_text):
+        return False
+    if any(_phrase_in_text(w, positive_text) for w in _WORK_ASK_WORDS):
+        return True
+    # Only treat "berth" as asking for work offers when not purely a definitional question
+    if _phrase_in_text("berth", positive_text) and not re.search(r"\bwhat(?:'s|\s+is)\s+a\s+berth\b", positive_text, re.IGNORECASE):
+        return True
+    return False
+
+
+def _offer_is_refused(job_row: sqlite3.Row, effective_refusals: set[str]) -> bool:
+    if str(job_row["id"]) in effective_refusals:
+        return True
+    cat = _JOB_KIND_TO_CATEGORY.get(str(job_row["job_kind"]))
+    return bool(cat and cat in effective_refusals)
+
+
+def _filter_refused_offer_sentences(says: str, effective_refusals: set[str], unrefused_offers: list[dict[str, Any]], refusal_reply: str) -> str:
+    """Remove pitches for refused offers from a combined multi-offer topic line."""
+    if not effective_refusals:
+        return says
+    # Check if this speech actually pitches any refused offer category
+    says_low = says.lower()
+    mentions_refused = False
+    for cat in ("ship", "parcel", "shift"):
+        if cat in effective_refusals and any(_phrase_in_text(t, says_low) for t in OFFER_CATEGORY_TERMS[cat]):
+            mentions_refused = True
+            break
+    if not mentions_refused:
+        return says
+
+    # Split into sentences/clauses while preserving punctuation cleanly
+    parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", says.strip()) if p.strip()]
+    kept: list[str] = []
+    for part in parts:
+        p_low = part.lower()
+        # Handle semicolon-separated sub-clauses inside one sentence
+        if ";" in part:
+            subparts = [sp.strip() for sp in part.split(";") if sp.strip()]
+            kept_subs = []
+            for sp in subparts:
+                sp_low = sp.lower()
+                drop_sp = any(
+                    cat in effective_refusals and any(_phrase_in_text(t, sp_low) for t in OFFER_CATEGORY_TERMS[cat])
+                    for cat in ("ship", "parcel", "shift")
+                )
+                if not drop_sp:
+                    kept_subs.append(sp)
+            if kept_subs:
+                rejoined = "; ".join(kept_subs)
+                if not rejoined.endswith((".", "!", "?")):
+                    rejoined += "."
+                kept.append(rejoined)
+            continue
+        drop = False
+        for cat in ("ship", "parcel", "shift"):
+            if cat in effective_refusals and any(_phrase_in_text(t, p_low) for t in OFFER_CATEGORY_TERMS[cat]):
+                other_unrefr = any(
+                    oc not in effective_refusals and any(_phrase_in_text(t, p_low) for t in OFFER_CATEGORY_TERMS[oc])
+                    for oc in ("ship", "parcel", "shift")
+                    if oc != cat
+                )
+                if not other_unrefr:
+                    drop = True
+                    break
+        if not drop:
+            kept.append(part)
+
+    # Also clean "Three clocks open this morning..." lead-in when some offers were dropped
+    cleaned = " ".join(kept).strip()
+    if not cleaned or ("three clocks" in cleaned.lower() and len(effective_refusals) > 0):
+        if unrefused_offers:
+            descs = []
+            for o in unrefused_offers[:3]:
+                descs.append(f"{o['title']} ({o['pay']} scrip, {o['duration_hours']}h)")
+            return f"{refusal_reply} Still open if you want it: " + "; ".join(descs) + "."
+        return refusal_reply
+    return cleaned
+
+
+# ---------- Topic Scoring, Single-Best Selection & Non-Repetition ----------
+
+_GENERIC_TRIGGERS = frozenset({"you", "self", "here", "me", "it", "this", "that"})
+
+_SYNONYM_EXPANSIONS: list[tuple[re.Pattern[str], tuple[str, ...]]] = [
+    (re.compile(r"\b(?:bed|beds|sleep|sleeping|pod|curtain)\b", re.IGNORECASE), ("bunk", "deck 3")),
+    (re.compile(r"\b(?:way\s+out|directions?|where\s+is|find\s+my|get\s+to|exits?)\b", re.IGNORECASE), ("places", "directions", "deck 3")),
+    (re.compile(r"\b(?:eating|hungry|food|broth|soup|drink|tea|having|meal)\b", re.IGNORECASE), ("noodles", "bowl", "prices", "meal")),
+    (re.compile(r"\b(?:who\s+are\s+you|what'?s\s+your\s+name|what\s+is\s+your\s+name|your\s+name)\b", re.IGNORECASE), ("self", "name")),
+    (re.compile(r"\b(?:do\s+i\s+have\s+to|what\s+happens\s+if\s+i\s+don'?t|obligated|forced)\b", re.IGNORECASE), ("refuse", "have to", "say no")),
+    (re.compile(r"\b(?:day\s+wages?|day\s+work|day\s+rate|station\s+work|pays\s+this\s+week)\b", re.IGNORECASE), ("day work", "day rate", "work")),
+    (re.compile(r"\b(?:how\s+much|cost|costs|price|charge|fee)\b", re.IGNORECASE), ("price", "prices", "cost")),
+    (re.compile(r"\b(?:news|rumour|rumor|gossip|happening|around\s+ceres)\b", re.IGNORECASE), ("gossip", "rumour", "ships", "neighbours", "ceres")),
+    (re.compile(r"\b(?:bot|bots|robot|battery|pack)\b", re.IGNORECASE), ("bot", "bot shift", "robot", "rental")),
+    (re.compile(r"\b(?:nights?\s+(?:are\s+)?left|six\s+nights|prepaid|owe\s+after|bunk\s+payments?)\b", re.IGNORECASE), ("nights left", "bunk", "prepaid", "owe")),
+]
+
+_IDENTITY_QUESTION_RE = re.compile(
+    r"\b(?:who\s+are\s+you|what'?s\s+your\s+name|what\s+is\s+your\s+name|tell\s+me\s+about\s+yourself|introduce\s+yourself)\b",
+    re.IGNORECASE,
+)
+
+
+def _topic_key(entry: dict[str, Any]) -> str:
+    says = str(entry.get("says") or "").strip()
+    digest = hashlib.sha256(says.encode("utf-8")).hexdigest()[:12]
+    return f"t:{digest}"
+
+
+def _trigger_match_strength(trigger: str, positive_text: str, full_text: str) -> int:
+    """Return match strength for one trigger word/phrase against positive_text (0 if no match)."""
+    trig = str(trigger).strip().lower()
+    if not trig or not positive_text:
+        return 0
+    trig_norm = trig.replace("-", " ").replace("_", " ")
+    pos_norm = positive_text.lower().replace("-", " ").replace("_", " ")
+
+    # Generic pronoun triggers ("you", "self") only match strictly as whole word and with low weight
+    # unless the player is actually asking who the person is.
+    if trig_norm in _GENERIC_TRIGGERS:
+        if _IDENTITY_QUESTION_RE.search(full_text):
+            return 14 if trig_norm in ("self", "you") else 2
+        if re.search(rf"\b{re.escape(trig_norm)}\b", pos_norm):
+            return 2
+        return 0
+
+    # "counter" inside "counter shift" refers to the work shift, not the self/counter intro
+    if trig_norm == "counter" and re.search(r"\bcounter\s+shift\b", pos_norm):
+        return 0
+
+    # Multi-word exact phrase match -> highest specificity
+    if " " in trig_norm:
+        if re.search(rf"\b{re.escape(trig_norm)}\b", pos_norm):
+            return 20 + len(trig_norm)
+        return 0
+
+    # Exact whole-word match
+    if re.search(rf"\b{re.escape(trig_norm)}\b", pos_norm):
+        return 12 + min(len(trig_norm), 10)
+
+    # Simple plural / verb inflection match (e.g., "price" <-> "prices", "work" <-> "working", "pay" <-> "pays")
+    if len(trig_norm) >= 4:
+        if trig_norm.endswith("s") and re.search(rf"\b{re.escape(trig_norm[:-1])}\b", pos_norm):
+            return 9 + min(len(trig_norm), 8)
+        if re.search(rf"\b{re.escape(trig_norm)}(?:s|es|ed|ing)\b", pos_norm):
+            return 9 + min(len(trig_norm), 8)
+    return 0
+
+
+def _synonym_tags_for_text(positive_text: str) -> set[str]:
+    tags: set[str] = set()
+    for pat, mapped in _SYNONYM_EXPANSIONS:
+        if pat.search(positive_text):
+            tags.update(mapped)
+    return tags
+
+
+def _topic_suppressed_by_refusal(
+    entry: dict[str, Any],
+    matched_triggers: list[str],
+    effective_refusals: set[str],
+    positive_text: str,
+) -> bool:
+    """Return True if a topic is purely about a refused offer and wasn't positively asked."""
+    if not effective_refusals:
+        return False
+    asks_low = {str(w).strip().lower() for w in (entry.get("ask") or [])}
+    # If every matched trigger belongs to a refused offer category AND this is not a broader work/price/refusal topic
+    for cat in ("ship", "parcel", "shift"):
+        if cat not in effective_refusals:
+            continue
+        cat_terms = OFFER_CATEGORY_TERMS[cat]
+        if matched_triggers and all(t in cat_terms for t in matched_triggers):
+            # Only suppress if the positive text didn't explicitly ask about a different unrefused aspect
+            if not any(_phrase_in_text(w, positive_text) for w in ("tab", "slate", "credit", "seal", "door", "leak", "dov", "readings")):
+                return True
+        # Also if the topic's asks are ONLY about the refused category (e.g. a pure berth pitch)
+        if asks_low and asks_low.issubset(cat_terms | {"what is a berth", "crew share"}):
+            if not any(_phrase_in_text(w, positive_text) for w in ("what is a berth", "what's a berth", "crew share")):
+                return True
+    return False
+
+
+def _same_talk_delivered_keys(
+    conn: sqlite3.Connection,
+    *,
+    player_id: str,
+    npc_id: str,
+    place_id: str,
+    sim_time: str,
+) -> set[str]:
+    """Return topic_keys already delivered in the current talk encounter (same place, <=120m, no move since)."""
+    rows = conn.execute(
+        """
+        SELECT topic_key, delivered_at, place_id
+        FROM conversation_topics
+        WHERE player_id = ? AND npc_id = ?
+        """,
+        (player_id, npc_id),
+    ).fetchall()
+    if not rows:
+        return set()
+
+    # Check timestamp of player's latest move
+    last_move = conn.execute(
+        """
+        SELECT sim_time FROM events
+        WHERE event_type = 'person_moved' AND actor_id = ?
+        ORDER BY seq DESC LIMIT 1
+        """,
+        (player_id,),
+    ).fetchone()
+    last_move_time = str(last_move["sim_time"]) if last_move else ""
+
+    now_dt = parse_sim_time(sim_time)
+    same_talk: set[str] = set()
+    for r in rows:
+        if r["place_id"] != place_id:
+            continue
+        del_time = str(r["delivered_at"])
+        if last_move_time and last_move_time > del_time:
+            continue
+        delta_mins = (now_dt - parse_sim_time(del_time)).total_seconds() / 60.0
+        if 0 <= delta_mins <= 120:
+            same_talk.add(str(r["topic_key"]))
+    return same_talk
+
+
+# ---------- Human-Readable Explanations for Held-Back Conditions (--storyteller) ----------
+
+
+def explain_unmet_conditions(
+    conds: Any,
+    *,
+    conn: sqlite3.Connection,
+    npc_id: str,
+    player_id: str,
+    asked_topic: str,
+) -> str:
+    """Produce a concise plain-English explanation of why a topic or knowledge claim is being held back."""
+    if conds is None or conds is True:
+        return "condition met"
+    if conds is False:
+        return "never shared voluntarily"
+    if isinstance(conds, str):
+        low = conds.strip().lower()
+        if low in ("never", "secret", "no", "false"):
+            return "never shared voluntarily"
+        if low.startswith("topic:"):
+            kws = ", ".join(k.strip() for k in low[6:].split(",") if k.strip())
+            return f"requires asking about: {kws}"
+        if low in ("trusted", "likes", "liked"):
+            return "requires higher trust with player"
+        return f"requires condition: {conds}"
+
+    if isinstance(conds, dict):
+        ctype = conds.get("type") or conds.get("op")
+        if not ctype:
+            parts = []
+            if "min_trust" in conds:
+                parts.append(f"requires trust >= {conds['min_trust']}")
+            if "topic" in conds:
+                parts.append(f"requires asking about '{conds['topic']}'")
+            return "; ".join(parts) if parts else "condition not met"
+        if ctype == "always":
+            return "always willing"
+        if ctype == "asked_about":
+            return f"requires asking about '{conds.get('topic', '')}'"
+        if ctype == "trust_at_least":
+            rel = conn.execute(
+                "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
+                (npc_id, player_id),
+            ).fetchone()
+            cur = int(rel["trust"]) if rel else 0
+            return f"requires trust >= {conds.get('min', 0)} (current trust: {cur})"
+        if ctype == "person_knows":
+            return f"requires player to know {conds.get('fact', '')}"
+        if ctype == "fact_visible":
+            vis = "hidden" if conds.get("hidden") else "public"
+            return f"requires {conds.get('fact', '')} to be {vis}"
+        if ctype == "contract_status":
+            return f"requires contract {conds.get('contract', '')} to be {conds.get('status', '')}"
+        if ctype == "ship_status":
+            return f"requires ship {conds.get('ship', '')} to be {conds.get('status', '')}"
+        if ctype == "value_compare":
+            return f"requires {conds.get('subject', '')}.{conds.get('key', '')} {conds.get('op', '')} {conds.get('value', '')}"
+        if ctype == "any":
+            sub = [
+                explain_unmet_conditions(c, conn=conn, npc_id=npc_id, player_id=player_id, asked_topic=asked_topic)
+                for c in (conds.get("conds") or [])
+            ]
+            return "requires any of: " + " OR ".join(sub)
+        if ctype == "not":
+            inner = explain_unmet_conditions(
+                conds.get("cond"), conn=conn, npc_id=npc_id, player_id=player_id, asked_topic=asked_topic
+            )
+            return f"blocked while ({inner})"
+        return f"requires {ctype}"
+
+    if isinstance(conds, list):
+        unmet: list[str] = []
+        for c in conds:
+            if not evaluate_condition(conn, c, bindings={}, sit_row=None, player_id=player_id, asked_topic=asked_topic):
+                unmet.append(
+                    explain_unmet_conditions(c, conn=conn, npc_id=npc_id, player_id=player_id, asked_topic=asked_topic)
+                )
+        return "; ".join(unmet) if unmet else "condition not met"
+    return "condition not met"
+
+
+# ---------- Spoken Belief Formatting (No Fact IDs, No Truth Values, No "Believes false") ----------
+
+
+def spoken_belief_statement(belief_text: str, belief_bool: bool | None, speaker_name: str) -> str:
+    """Turn a knowledge claim's belief into plain spoken phrasing without 'Believes false:' or truth tags."""
+    raw = str(belief_text or "").strip()
+    if raw.lower().startswith("believes false:"):
+        inner = raw[len("believes false:") :].strip()
+        if inner:
+            lowered = inner[0].lower() + inner[1:] if len(inner) > 1 and not inner[:2].isupper() else inner
+            return f"Does not think {lowered}"
+    if belief_bool is False and not raw.lower().startswith(("does not", "doesn't", "no,", "not ")):
+        if raw:
+            lowered = raw[0].lower() + raw[1:] if len(raw) > 1 and not raw[:2].isupper() else raw
+            return f"Does not think {lowered}"
+    return raw
+
+
+def _claim_relevant_to_utterance(
+    conn: sqlite3.Connection,
+    claim: dict[str, Any],
+    positive_text: str,
+    full_text: str,
+) -> bool:
+    """Check whether an always-willing knowledge claim actually relates to what the player asked about."""
+    if not positive_text or is_pure_greeting(full_text):
+        return False
+    pos_low = positive_text.lower().replace("-", " ").replace("_", " ")
+    pos_tokens = {
+        w
+        for w in re.findall(r"[a-z0-9]+", pos_low)
+        if len(w) >= 3 and w not in _PERSON_STOP_WORDS and w not in {"what", "how", "why", "who", "you", "your", "are", "for", "and", "not", "can", "have", "does", "did", "was", "were", "about", "mean", "tell", "say", "said"}
+    }
+    if not pos_tokens:
+        return False
+
+    fid = str(claim["fact_id"])
+    f_row = conn.execute("SELECT summary, about_json FROM facts WHERE id = ?", (fid,)).fetchone()
+    summary = str(f_row["summary"]) if f_row else str(claim.get("belief") or "")
+    about = json.loads(f_row["about_json"]) if f_row else (claim.get("about") or [])
+    fact_blob = " ".join([fid.replace("-", " "), summary] + [str(a).replace("-", " ") for a in about]).lower()
+    fact_tokens = {
+        w
+        for w in re.findall(r"[a-z0-9]+", fact_blob)
+        if len(w) >= 3 and w not in _PERSON_STOP_WORDS and w not in {"has", "had", "was", "were", "under", "current", "passed", "from", "into", "their", "they", "them", "been", "being"}
+    }
+    return bool(pos_tokens & fact_tokens)
+
+
+def _is_always_willing(willing_when: Any) -> bool:
+    if willing_when is None or willing_when is True:
+        return True
+    if isinstance(willing_when, str):
+        return willing_when.strip().lower() in ("always", "public", "yes", "true")
+    if isinstance(willing_when, list):
+        if not willing_when:
+            return True
+        return all(isinstance(c, dict) and c.get("type") == "always" for c in willing_when)
+    if isinstance(willing_when, dict):
+        return willing_when.get("type") == "always"
+    return False
+
+
+# ---------- Natural In-Character Fallback (No Robotic Job Menus) ----------
+
+
+def _natural_fallback_reply(
+    npc_row: sqlite3.Row,
+    *,
+    seen_as: str,
+    place_name: str,
+    topic: str,
+    positive_text: str,
+    work_asked: bool,
+    offers: list[dict[str, Any]],
+    has_refusals: bool,
+) -> str:
+    """Build a natural in-character reply when no specific topic matched."""
+    if has_refusals and not positive_text:
+        return refusal_reply_for_person(npc_row)
+    if work_asked:
+        if offers:
+            bits = [f"{o['title']} ({o['pay']} scrip, {o['duration_hours']}h)" for o in offers[:3]]
+            return "Here is what I have open right now: " + "; ".join(bits) + "."
+        if has_refusals:
+            return refusal_reply_for_person(npc_row)
+        job = npc_row["job_title"]
+        if job:
+            return f"I'm only minding my own work ({job.lower()}). Try the Hiring Hall if you want a posted shift."
+        return "I don't have work to hand out. Try the Hiring Hall or Wanjiru's counter."
+
+    # Uncertain/newcomer meta-questions
+    if re.search(r"\b(?:supposed\s+to\s+do|doing\s+this\s+right|options?\s+i\s+can\s+click)\b", topic, re.IGNORECASE):
+        return f"Nobody runs your clock for you here at {place_name}. Ask around, look over the rooms, and pick what pays."
+
+    job_str = str(npc_row["job_title"] or "").strip()
+    obs_low = seen_as.strip().lower() if seen_as else ""
+    if job_str:
+        return f"Can't tell you much about that—I'm focused on {job_str.lower()} here at {place_name}."
+    if obs_low and obs_low not in ("idle", "around here", "awake, just woken"):
+        return f"Couldn't say. I'm just {obs_low} here at {place_name}."
+    return f"Can't help you much with that—ask around {place_name} if you're looking for someone who knows."
+
+
+# ---------- Main Conversation Entry Point ----------
+
+
+def execute_talk(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    player_row: sqlite3.Row,
+    npc: sqlite3.Row,
+    sim_time: str,
+    topic: str,
+    storyteller: bool,
+    mark_person_met: Any,
+    mark_lead_pointed: Any,
+) -> dict[str, Any]:
+    """Execute one full `talk` interaction and return viewer-filtered response."""
+    npc_loc, npc_act = validate_live_interaction(
+        conn, player_row, npc, sim_time=sim_time, verb="talk"
+    )
+
+    already_met = npc["id"] in met_person_ids(conn, player_row["id"])
+
+    # 1. Handle waking a sleeping resident with a unique in-voice wake reaction
+    woken_info: dict[str, Any] | None = None
+    if "sleep" in npc_act.lower():
+        prev_act = npc_act
+        reaction = wake_reaction_for_person(npc)
+        event_log.append(
+            sim_time=sim_time,
+            event_type="person_woken",
+            actor_id=player_row["id"],
+            location_id=player_row["location_id"],
+            visibility="public",
+            payload={
+                "person_id": npc["id"],
+                "previous_activity": prev_act,
+                "reaction": reaction,
+            },
+        )
+        event_log.append(
+            sim_time=sim_time,
+            event_type="person_override_set",
+            actor_id=npc["id"],
+            location_id=npc_loc,
+            visibility="system",
+            payload={
+                "person_id": npc["id"],
+                "location_id": npc_loc,
+                "activity": "awake, just woken",
+                "until": add_duration(sim_time, minutes=15),
+            },
+        )
+        npc_act = "awake, just woken"
+        woken_info = {
+            "person": npc["name"],
+            "previous_activity": prev_act,
+            "reaction": reaction,
+        }
+
+    mark_person_met(npc["id"])
+    mark_lead_pointed(f"person:{npc['id']}")
+    if topic:
+        mark_lead_pointed(f"topic:{topic.lower()}")
+
+    # 2. Load open jobs actually offered by this NPC (never attach a counter's jobs to a visiting customer!)
+    open_jobs = list(
+        conn.execute(
+            """
+            SELECT id, title, pay, duration_hours, job_kind, notes, employer_id, location_id
+            FROM jobs
+            WHERE status = 'open'
+              AND employer_id = ?
+            ORDER BY id ASC
+            """,
+            (npc["id"],),
+        ).fetchall()
+    )
+    if npc["id"] == "wanjiru-lindqvist":
+        seen_offer_ids = {j["id"] for j in open_jobs}
+        for bj in conn.execute(
+            "SELECT id, title, pay, duration_hours, job_kind, notes, employer_id, location_id FROM jobs WHERE status = 'open' AND job_kind = 'berth' ORDER BY id ASC"
+        ).fetchall():
+            if bj["id"] not in seen_offer_ids:
+                open_jobs.append(bj)
+    elif npc["job_place_id"] == player_row["location_id"] and npc["job_place_id"] == "hiring-hall":
+        seen_offer_ids = {j["id"] for j in open_jobs}
+        for hj in conn.execute(
+            "SELECT id, title, pay, duration_hours, job_kind, notes, employer_id, location_id FROM jobs WHERE status = 'open' AND location_id = ? ORDER BY id ASC",
+            (player_row["location_id"],),
+        ).fetchall():
+            if hj["id"] not in seen_offer_ids:
+                open_jobs.append(hj)
+
+    active_refusals = {
+        str(r["offer_key"])
+        for r in conn.execute(
+            "SELECT offer_key FROM conversation_refusals WHERE player_id = ? AND npc_id = ?",
+            (player_row["id"], npc["id"]),
+        ).fetchall()
+    }
+    polarity = parse_utterance_polarity(topic, active_refusals=active_refusals, open_jobs=open_jobs)
+    positive_text = polarity["positive_text"]
+    effective_refusals: set[str] = polarity["effective_refusals"]
+    newly_refused: list[str] = polarity["newly_refused"]
+    reopened_offers: list[str] = polarity["reopened"]
+
+    # Build offer lists (full for storyteller, unrefused-only & work-gated for player)
+    all_offers = [
+        {
+            "id": j["id"],
+            "title": j["title"],
+            "pay": int(j["pay"]),
+            "duration_hours": int(j["duration_hours"]),
+            "kind": j["job_kind"],
+            "notes": j["notes"],
+            "refused": _offer_is_refused(j, effective_refusals),
+        }
+        for j in open_jobs
+    ]
+    unrefused_offers = [
+        {k: v for k, v in o.items() if k != "refused"}
+        for o in all_offers
+        if not o["refused"]
+    ]
+    work_asked = asked_about_work(positive_text)
+
+    # 3. Load NPC topics, claims, and same-talk memory
+    raw_topics = json.loads(npc["topics_json"] or "[]")
+    claims = person_claims(conn, npc["id"])
+    claims_by_fact: dict[str, list[dict[str, Any]]] = {}
+    for cl in claims:
+        claims_by_fact.setdefault(cl["fact_id"], []).append(cl)
+    topic_owned_facts = {str(e["reveals"]) for e in raw_topics if e.get("reveals")}
+
+    already_said_keys = _same_talk_delivered_keys(
+        conn,
+        player_id=player_row["id"],
+        npc_id=npc["id"],
+        place_id=player_row["location_id"],
+        sim_time=sim_time,
+    )
+
+    pure_greeting = is_pure_greeting(topic) and not newly_refused
+    syn_tags = _synonym_tags_for_text(positive_text)
+
+    # 4. Evaluate EVERY topic (both matching and gated) so storyteller sees the full picture
+    all_matching_topics: list[dict[str, Any]] = []
+    gated_topics: list[dict[str, Any]] = []
+    gated_topic_facts: set[str] = set()
+
+    for entry in raw_topics:
+        when_conds = entry.get("when", [{"type": "always"}])
+        when_ok = evaluate_willing_when_conditions(
+            when_conds,
+            conn=conn,
+            npc_id=npc["id"],
+            player_id=player_row["id"],
+            asked_topic=topic,
+        )
+        rev = entry.get("reveals")
+        asks = [str(w) for w in (entry.get("ask") or [])]
+
+        if not when_ok:
+            if rev:
+                gated_topic_facts.add(str(rev))
+            why_held = explain_unmet_conditions(
+                when_conds, conn=conn, npc_id=npc["id"], player_id=player_row["id"], asked_topic=topic
+            )
+            # Include in gated_topics if it reveals something or matches what was asked
+            if rev or any(_trigger_match_strength(w, positive_text, topic) > 0 for w in asks):
+                gated_topics.append(
+                    {
+                        "ask": asks,
+                        "reveals": rev,
+                        "when": when_conds,
+                        "why": why_held,
+                    }
+                )
+            continue
+
+        if pure_greeting:
+            continue
+
+        matched_triggers: list[str] = []
+        best_by_stem: dict[str, int] = {}
+        substantive_hits = 0
+        for w in asks:
+            strength = _trigger_match_strength(w, positive_text, topic)
+            if strength > 0:
+                w_low = w.strip().lower()
+                matched_triggers.append(w_low)
+                stem = w_low[:-1] if (len(w_low) >= 4 and w_low.endswith("s") and " " not in w_low) else w_low
+                if strength > best_by_stem.get(stem, 0):
+                    best_by_stem[stem] = strength
+                if w_low not in _GENERIC_TRIGGERS:
+                    substantive_hits += 1
+        total_direct = sum(best_by_stem.values())
+
+        syn_hits = 0
+        if not matched_triggers and syn_tags:
+            for w in asks:
+                w_low = w.strip().lower()
+                if w_low in syn_tags:
+                    matched_triggers.append(w_low)
+                    syn_hits += 1
+
+        if not matched_triggers:
+            continue
+
+        tkey = _topic_key(entry)
+        already_said = tkey in already_said_keys
+        suppressed = _topic_suppressed_by_refusal(entry, matched_triggers, effective_refusals, positive_text)
+        reveals_unlearned = bool(rev and not person_knows(conn, player_row["id"], str(rev)))
+        score = total_direct + (6 * syn_hits) + (8 if reveals_unlearned else 0) + (4 if substantive_hits > 0 else 0)
+
+        all_matching_topics.append(
+            {
+                "key": tkey,
+                "says": str(entry.get("says") or ""),
+                "reveals": rev,
+                "ask": asks,
+                "matched_triggers": matched_triggers,
+                "substantive_hits": substantive_hits,
+                "syn_hits": syn_hits,
+                "reveals_unlearned": reveals_unlearned,
+                "already_said": already_said,
+                "suppressed_by_refusal": suppressed,
+                "score": score,
+            }
+        )
+
+    # Sort all matching topics by specificity / relevance
+    all_matching_topics.sort(
+        key=lambda item: (
+            0 if item["suppressed_by_refusal"] else 1,
+            1 if (item["substantive_hits"] > 0 or item["syn_hits"] > 0) else 0,
+            1 if item["reveals_unlearned"] else 0,
+            item["score"],
+            len(item["matched_triggers"]),
+        ),
+        reverse=True,
+    )
+
+    # 5. Select the best single topic (at most 2 if two distinct positive questions were asked) for player view
+    selected_topics: list[dict[str, Any]] = []
+    delivered_topic_keys: list[str] = []
+    repeat_triggered = False
+
+    if pure_greeting:
+        greeting_line = greeting_for_person(npc, already_met=already_met, sim_time=sim_time)
+        selected_topics.append({"says": greeting_line, "reveals": None, "kind": "greeting"})
+    else:
+        eligible = [t for t in all_matching_topics if not t["suppressed_by_refusal"]]
+        unrepeated = [t for t in eligible if not t["already_said"]]
+
+        # Detect whether the player asked multiple distinct questions in one utterance
+        multi_question = (
+            topic.count("?") >= 2
+            or bool(re.search(r"\band\s+(?:what|how|where|when|who|why|is|are|do|does|can)\b", positive_text, re.IGNORECASE))
+            or len([c for c in re.split(r"[.?!;]+", positive_text) if len(c.strip().split()) >= 3]) >= 2
+        )
+
+        if unrepeated:
+            first = unrepeated[0]
+            first_says = _filter_refused_offer_sentences(
+                first["says"], effective_refusals, unrefused_offers, refusal_reply_for_person(npc)
+            )
+            selected_topics.append({**first, "says": first_says})
+            delivered_topic_keys.append(first["key"])
+
+            if multi_question and len(unrepeated) > 1:
+                first_trigs = set(first["matched_triggers"])
+                for cand in unrepeated[1:]:
+                    if cand["says"] == first["says"]:
+                        continue
+                    # Only add a 2nd topic if it's substantive (not generic 'you'/'self') and answers a distinct keyword
+                    cand_subst = [t for t in cand["matched_triggers"] if t not in _GENERIC_TRIGGERS]
+                    distinct_trigs = [t for t in cand_subst if t not in first_trigs]
+                    if distinct_trigs and cand["score"] >= 10:
+                        cand_says = _filter_refused_offer_sentences(
+                            cand["says"], effective_refusals, unrefused_offers, refusal_reply_for_person(npc)
+                        )
+                        selected_topics.append({**cand, "says": cand_says})
+                        delivered_topic_keys.append(cand["key"])
+                        break
+        elif eligible:
+            # All eligible matching topics were already delivered in the same talk!
+            if newly_refused:
+                selected_topics.append({"says": refusal_reply_for_person(npc), "reveals": None, "kind": "refusal"})
+            else:
+                repeat_triggered = True
+                selected_topics.append({"says": repeat_reply_for_person(npc), "reveals": None, "kind": "repeat"})
+        elif newly_refused and not positive_text:
+            selected_topics.append({"says": refusal_reply_for_person(npc), "reveals": None, "kind": "refusal"})
+        elif newly_refused:
+            # Player refused something AND made another statement/question that didn't match a topic
+            if work_asked and unrefused_offers:
+                bits = [f"{o['title']} ({o['pay']} scrip, {o['duration_hours']}h)" for o in unrefused_offers[:2]]
+                selected_topics.append(
+                    {
+                        "says": f"{refusal_reply_for_person(npc)} Still open here: " + "; ".join(bits) + ".",
+                        "reveals": None,
+                        "kind": "refusal",
+                    }
+                )
+            else:
+                selected_topics.append({"says": refusal_reply_for_person(npc), "reveals": None, "kind": "refusal"})
+
+    # 6. Record learned facts from selected topics AND relevant willing `knows` claims
+    shared_full: list[dict[str, Any]] = []
+    seen_facts: set[str] = set()
+
+    def _record_shared_fact(fid: str, npc_cl: dict[str, Any] | None) -> None:
+        if fid in seen_facts:
+            return
+        f_row = conn.execute("SELECT about_json, summary, is_true FROM facts WHERE id = ?", (fid,)).fetchone()
+        if f_row is None:
+            return
+        keep_priv = bool(npc_cl["keep_source_private"]) if npc_cl else False
+        belief_bool = npc_cl["belief_bool"] if npc_cl else bool(f_row["is_true"])
+        belief_val = (
+            npc_cl["belief_bool"]
+            if (npc_cl and npc_cl["belief_bool"] is not None)
+            else (npc_cl["belief"] if npc_cl else None)
+        )
+        if person_knows(conn, npc["id"], fid):
+            grant_claim(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                person_id=player_row["id"],
+                fact_id=fid,
+                source_type="told_by",
+                source_person_id=npc["id"],
+                belief=belief_val,
+                keep_source_private=keep_priv,
+                visibility="private",
+                location_id=player_row["location_id"],
+            )
+        else:
+            grant_claim(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                person_id=player_row["id"],
+                fact_id=fid,
+                source_type=f"conversation:{npc['id']}",
+                belief=belief_val,
+                keep_source_private=keep_priv,
+                visibility="private",
+                location_id=player_row["location_id"],
+            )
+        seen_facts.add(fid)
+        mark_lead_pointed(f"fact:{fid}")
+        for about_id in json.loads(f_row["about_json"]):
+            mark_lead_pointed(f"about:{about_id}")
+        raw_stmt = str(npc_cl["belief"]) if npc_cl else str(f_row["summary"])
+        spoken_stmt = spoken_belief_statement(raw_stmt, belief_bool, str(npc["name"]))
+        note_ref = fact_note_ref(conn, fid)
+        shared_full.append(
+            {
+                "fact": fid,
+                "note": note_ref,
+                "statement": spoken_stmt,
+                "raw_belief": raw_stmt,
+                "from": npc["name"],
+                "keep_source_private": keep_priv,
+            }
+        )
+
+    for st_topic in selected_topics:
+        rev = st_topic.get("reveals")
+        if rev:
+            fid = str(rev)
+            npc_cl = claims_by_fact.get(fid, [None])[-1]
+            _record_shared_fact(fid, npc_cl)
+
+    held_back_claims: list[dict[str, Any]] = []
+    for cl in reversed(claims):
+        fid = cl["fact_id"]
+        if fid in seen_facts:
+            continue
+        if fid in gated_topic_facts:
+            matching_gated = next((g for g in gated_topics if g.get("reveals") == fid), None)
+            why_str = matching_gated["why"] if matching_gated else "guarded by an unmet topic condition"
+            held_back_claims.append(
+                {
+                    "fact": fid,
+                    "statement": cl["belief"],
+                    "keep_source_private": bool(cl["keep_source_private"]),
+                    "reason": "guarded_by_topic",
+                    "why": why_str,
+                }
+            )
+            continue
+
+        willing = evaluate_willing_when_conditions(
+            cl["willing_when"],
+            conn=conn,
+            npc_id=npc["id"],
+            player_id=player_row["id"],
+            asked_topic=topic,
+        )
+        if not willing:
+            held_back_claims.append(
+                {
+                    "fact": fid,
+                    "statement": cl["belief"],
+                    "keep_source_private": bool(cl["keep_source_private"]),
+                    "willing_when": cl["willing_when"],
+                    "why": explain_unmet_conditions(
+                        cl["willing_when"],
+                        conn=conn,
+                        npc_id=npc["id"],
+                        player_id=player_row["id"],
+                        asked_topic=topic,
+                    ),
+                }
+            )
+            continue
+
+        # Never dump `always` claims on greetings or unrelated topics!
+        if pure_greeting:
+            held_back_claims.append(
+                {
+                    "fact": fid,
+                    "statement": cl["belief"],
+                    "keep_source_private": bool(cl["keep_source_private"]),
+                    "reason": "not_asked_greeting",
+                    "why": "not volunteered during a plain greeting",
+                }
+            )
+            continue
+
+        if _is_always_willing(cl["willing_when"]):
+            if not _claim_relevant_to_utterance(conn, cl, positive_text, topic):
+                held_back_claims.append(
+                    {
+                        "fact": fid,
+                        "statement": cl["belief"],
+                        "keep_source_private": bool(cl["keep_source_private"]),
+                        "reason": "off_topic",
+                        "why": "player did not ask about this subject",
+                    }
+                )
+                continue
+        elif fid in topic_owned_facts and raw_topics and not _claim_relevant_to_utterance(conn, cl, positive_text, topic):
+            # If the NPC has a topic specifically owning this fact and that topic didn't match, don't blurt it off-topic
+            held_back_claims.append(
+                {
+                    "fact": fid,
+                    "statement": cl["belief"],
+                    "keep_source_private": bool(cl["keep_source_private"]),
+                    "reason": "off_topic",
+                    "why": "owned by a topic that was not selected",
+                }
+            )
+            continue
+
+        _record_shared_fact(fid, cl)
+
+    # Also note suppressed-by-refusal topics in storyteller holding_back
+    for mt in all_matching_topics:
+        if mt["suppressed_by_refusal"]:
+            held_back_claims.append(
+                {
+                    "fact": mt["reveals"],
+                    "statement": mt["says"],
+                    "reason": "refused_by_player",
+                    "why": f"player previously refused this offer ({', '.join(sorted(effective_refusals))})",
+                }
+            )
+
+    # 7. Append the event-sourced `dialogue_talked` event recording delivered topics and refusals
+    talk_payload: dict[str, Any] = {
+        "person_id": npc["id"],
+        "topic": topic,
+    }
+    if delivered_topic_keys:
+        talk_payload["delivered_topics"] = delivered_topic_keys
+    if newly_refused:
+        talk_payload["refused_offers"] = newly_refused
+    if reopened_offers:
+        talk_payload["reopened_offers"] = reopened_offers
+
+    event_log.append(
+        sim_time=sim_time,
+        event_type="dialogue_talked",
+        actor_id=player_row["id"],
+        location_id=player_row["location_id"],
+        visibility="public",
+        payload=talk_payload,
+    )
+
+    # 8. Place context & natural fallback if nothing spoke yet (and no shared claim spoke)
+    place_row = conn.execute("SELECT * FROM places WHERE id = ?", (player_row["location_id"],)).fetchone()
+    exit_rows = conn.execute(
+        """
+        SELECT r.to_place_id, r.travel_minutes, p.name, p.open_hours_json
+        FROM routes r
+        JOIN places p ON p.id = r.to_place_id
+        WHERE r.from_place_id = ?
+        ORDER BY r.travel_minutes ASC, p.id ASC
+        """,
+        (player_row["location_id"],),
+    ).fetchall()
+    npc_seen_as = effective_person_seen_as(conn, npc, sim_time)
+    place_name = str(place_row["name"]) if place_row else str(player_row["location_id"])
+
+    fallback_reply: str | None = None
+    if not selected_topics and not shared_full:
+        fallback_reply = _natural_fallback_reply(
+            npc,
+            seen_as=npc_seen_as,
+            place_name=place_name,
+            topic=topic,
+            positive_text=positive_text,
+            work_asked=work_asked,
+            offers=unrefused_offers,
+            has_refusals=bool(effective_refusals),
+        )
+
+    # 9. Auto-complete an active delivery job when talking to the recipient at the destination
+    delivery_completed: dict[str, Any] | None = None
+    topic_low = topic.lower()
+    delivery_words = ("parcel", "deliver", "delivery", "package", "wanjiru", "drop", "here")
+    if not topic_low or any(w in topic_low for w in delivery_words):
+        deliv_rows = conn.execute(
+            """
+            SELECT * FROM jobs
+            WHERE status = 'active' AND job_kind = 'delivery' AND holder_id = ?
+              AND destination_place_id = ?
+            ORDER BY created_event_seq ASC
+            """,
+            (player_row["id"], player_row["location_id"]),
+        ).fetchall()
+        for djob in deliv_rows:
+            if djob["recipient_id"] and djob["recipient_id"] != npc["id"]:
+                continue
+            if djob["due_at"] and sim_time > djob["due_at"]:
+                continue
+            pay = int(djob["pay"])
+            if pay > 0:
+                transfer_money(
+                    conn,
+                    event_log,
+                    sim_time=sim_time,
+                    from_account=djob["employer_id"],
+                    to_account=player_row["id"],
+                    amount=pay,
+                    description=f"Delivery payment for {djob['title']}",
+                    entry_type="wages",
+                    actor_id=djob["employer_id"],
+                    location_id=player_row["location_id"],
+                    allow_default=True,
+                )
+            event_log.append(
+                sim_time=sim_time,
+                event_type="job_worked",
+                actor_id=player_row["id"],
+                location_id=player_row["location_id"],
+                visibility="public",
+                payload={"job_id": djob["id"], "hours": 0, "minutes": 0, "pay": pay, "complete_job": True},
+            )
+            event_log.append(
+                sim_time=sim_time,
+                event_type="person_job_changed",
+                actor_id=player_row["id"],
+                visibility="public",
+                payload={"person_id": player_row["id"], "title": None, "place_id": None, "pay": 0},
+            )
+            delivery_completed = {
+                "job_id": djob["id"],
+                "title": djob["title"],
+                "recipient": npc["name"],
+                "pay": pay,
+            }
+            break
+
+    evaluate_all_situations_resolutions(conn, event_log, sim_time=sim_time)
+
+    # 10. Assemble player-safe vs storyteller response
+    general: dict[str, Any] = {
+        "job": npc["job_title"] or None,
+        "seen_as": npc_seen_as,
+        "place": {
+            "id": place_row["id"],
+            "name": place_row["name"],
+            "open_hours": format_open_hours(place_row["open_hours_json"]),
+            "exits": [
+                {"to": er["to_place_id"], "name": er["name"], "minutes": int(er["travel_minutes"])}
+                for er in exit_rows
+            ],
+        }
+        if place_row
+        else None,
+        "offers": unrefused_offers if work_asked else [],
+    }
+    if storyteller:
+        general["activity"] = npc_act
+
+    person_info: dict[str, Any] = {
+        "id": npc["id"],
+        "ref": npc["opaque_ref"],
+        "name": npc["name"],
+        "appearance": npc["appearance"],
+        "seen_as": npc_seen_as,
+    }
+    if storyteller:
+        person_info["activity"] = npc_act
+
+    if storyteller:
+        topics_out = [
+            {
+                "says": t["says"],
+                "reveals": t["reveals"],
+                "score": t["score"],
+                "already_said": t["already_said"],
+                "suppressed_by_refusal": t["suppressed_by_refusal"],
+                "matched_triggers": t["matched_triggers"],
+            }
+            for t in all_matching_topics
+        ]
+        if not topics_out and selected_topics:
+            topics_out = [{"says": t["says"], "reveals": t.get("reveals")} for t in selected_topics]
+        shared_out = [
+            {
+                "fact": s["fact"],
+                "note": s["note"],
+                "statement": s["statement"],
+                "from": s["from"],
+                "keep_source_private": s["keep_source_private"],
+            }
+            for s in shared_full
+        ]
+    else:
+        # Player-facing: NO fact IDs, NO truth values, NO 'Believes false', best 1 (at most 2) topics!
+        topics_out = [{"says": t["says"]} for t in selected_topics]
+        shared_out = [
+            {
+                "note": s["note"],
+                "statement": s["statement"],
+                "from": s["from"],
+                "keep_source_private": s["keep_source_private"],
+            }
+            for s in shared_full
+        ]
+
+    resp: dict[str, Any] = {
+        "person": person_info,
+        "topic": topic,
+        "topics": topics_out,
+        "shared": shared_out,
+        "notes": shared_out,
+        "general": general,
+        "time": sim_time,
+    }
+    if fallback_reply is not None:
+        resp["reply"] = fallback_reply
+    if repeat_triggered:
+        resp["repeated"] = True
+    if woken_info is not None:
+        resp["woken"] = woken_info
+    if delivery_completed is not None:
+        resp["delivery_completed"] = delivery_completed
+    if storyteller:
+        rel_row = conn.execute(
+            "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
+            (npc["id"], player_row["id"]),
+        ).fetchone()
+        resp["storyteller_only"] = {
+            "all_matching_topics": [
+                {
+                    "says": t["says"],
+                    "reveals": t["reveals"],
+                    "score": t["score"],
+                    "already_said": t["already_said"],
+                    "suppressed_by_refusal": t["suppressed_by_refusal"],
+                    "matched_triggers": t["matched_triggers"],
+                }
+                for t in all_matching_topics
+            ],
+            "holding_back": held_back_claims,
+            "gated_topics": gated_topics,
+            "refused_offers": sorted(effective_refusals),
+            "already_said": sorted(already_said_keys),
+            "available_offers": all_offers,
+            "wants": json.loads(npc["wants_json"] or "[]"),
+            "trust_toward_player": int(rel_row["trust"]) if rel_row else 0,
+        }
+    return filter_talk_response(resp, storyteller=storyteller)

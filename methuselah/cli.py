@@ -247,51 +247,68 @@ def _format_text(cmd: str, data: Any) -> str:
         spoken = False
         if data.get("woken"):
             lines.append(f"  {data['woken']['reaction']}")
-        for t in data.get("topics", []):
+        topics_list = data.get("topics") or []
+        for t in topics_list:
             if t.get("says"):
                 lines.append(f"  \"{t['says']}\"")
                 spoken = True
-        if data.get("shared"):
+        # Only render shared claim prose when no topic spoke for the resident (e.g. claim-only NPCs),
+        # and NEVER print fact IDs, truth values, or 'Believes false'.
+        if not spoken and data.get("shared"):
             for item in data["shared"]:
-                lines.append(f"  - [{item['fact']}] {item['statement']}")
-                spoken = True
+                stmt = str(item.get("statement") or "").strip()
+                if stmt:
+                    lines.append(f"  \"{stmt}\"")
+                    spoken = True
         if data.get("delivery_completed"):
             dc = data["delivery_completed"]
             lines.append(f"  Delivered {dc['title']} to {dc['recipient']} (+{dc['pay']} scrip).")
             spoken = True
+        if not spoken and data.get("reply"):
+            lines.append(f"  \"{data['reply']}\"")
+            spoken = True
         gen = data.get("general") or {}
+        if gen.get("offers") and not data.get("repeated"):
+            lines.append("  Open offers:")
+            for o in gen["offers"]:
+                lines.append(f"    - {o['title']} ({o['id']}): {o['pay']} scrip, {o['duration_hours']}h")
+            spoken = True
         if not spoken:
-            gen_parts = []
-            if gen.get("job"):
-                gen_parts.append(f"Role: {gen['job']}")
-            gen_obs = gen.get("seen_as") or gen.get("activity")
-            if gen_obs:
-                gen_parts.append(f"Doing: {gen_obs}")
-            if gen.get("place"):
-                gp = gen["place"]
-                gen_parts.append(f"At {gp['name']} (open {gp['open_hours']})")
-            if gen_parts:
-                lines.append("  " + " | ".join(gen_parts))
-                spoken = True
-            if gen.get("offers"):
-                lines.append("  Open offers:")
-                for o in gen["offers"]:
-                    lines.append(f"    - {o['title']} ({o['id']}): {o['pay']} scrip, {o['duration_hours']}h")
-                spoken = True
-        if not spoken:
-            lines.append(f"  {who} has nothing to add on '{data.get('topic', '')}'.")
+            lines.append(f"  \"{who} shakes their head and goes back to what they were doing.\"")
         if "storyteller_only" in data:
             st = data["storyteller_only"]
             lines.append("--- STORYTELLER ONLY ---")
             lines.append(f"Trust toward player: {st.get('trust_toward_player', 0)}")
             if st.get("wants"):
                 lines.append("Wants: " + "; ".join(st["wants"]))
+            if st.get("refused_offers"):
+                lines.append("Refused offers: " + ", ".join(st["refused_offers"]))
+            if st.get("all_matching_topics"):
+                lines.append(f"All matching topics ({len(st['all_matching_topics'])}):")
+                for mt in st["all_matching_topics"]:
+                    flags = []
+                    if mt.get("reveals"):
+                        flags.append(f"reveals={mt['reveals']}")
+                    if mt.get("already_said"):
+                        flags.append("already_said")
+                    if mt.get("suppressed_by_refusal"):
+                        flags.append("suppressed_by_refusal")
+                    tag = f" [{', '.join(flags)}]" if flags else ""
+                    lines.append(f"  - \"{mt['says']}\"{tag}")
             if st.get("holding_back"):
                 lines.append("Holding back:")
                 for hb in st["holding_back"]:
-                    lines.append(f"  - [{hb['fact']}] {hb['statement']}")
+                    fid_tag = f"[{hb['fact']}] " if hb.get("fact") else ""
+                    why_tag = f" (why: {hb['why']})" if hb.get("why") else ""
+                    lines.append(f"  - {fid_tag}{hb['statement']}{why_tag}")
             else:
                 lines.append("Holding back: nothing")
+            if st.get("gated_topics"):
+                lines.append("Gated topics:")
+                for gt in st["gated_topics"]:
+                    rev_tag = f" -> {gt['reveals']}" if gt.get("reveals") else ""
+                    why_tag = f" (why: {gt['why']})" if gt.get("why") else ""
+                    lines.append(f"  - ask={', '.join(gt.get('ask', []))}{rev_tag}{why_tag}")
         return "\n".join(lines)
 
     if cmd == "record":

@@ -111,25 +111,31 @@ class TestSecretsAndKnowledge(MethuselahTestCase):
     def test_teo_confirms_leak_without_exposing_dov(self) -> None:
         save = self.new_game(seed=42)
 
-        # 1) Player visits Dov at Old Company Decks and learns the leak privately.
+        # 1) Player visits Dov at Old Company Decks and learns the leak privately (player JSON returns an opaque note ref).
         self.assert_ok(self.cli(save, "move", "old-company-decks"))
         dov_talk = self.assert_ok(self.cli(save, "talk", "dov-amadi", "--topic", "door seal readings"))
-        self.assertIn("seal-leak-hidden", json.dumps(dov_talk))
+        self.assertNotIn("seal-leak-hidden", json.dumps(dov_talk))
+        dov_notes = dov_talk.get("notes") or dov_talk.get("shared") or []
+        leak_note = next((n["note"] for n in dov_notes if "kpa" in n.get("statement", "").lower() or "leak" in n.get("statement", "").lower()), None)
+        self.assertIsNotNone(leak_note, f"Expected an opaque note ref for the seal leak: {dov_talk}")
+        self.assertTrue(str(leak_note).startswith("note-"), f"Expected opaque note-N ref: {leak_note}")
 
         # Wait until after 10:00 so Teo is at Berth 14, then go to Berth 14.
         self.assert_ok(self.cli(save, "move", "docks-counter"))
         self.assert_ok(self.cli(save, "wait", "4h"))
         self.assert_ok(self.cli(save, "move", "berth-14"))
 
-        # 2) Teo independently confirms the leak from his own pressure-gauge watch.
+        # 2) Teo independently confirms the leak from his own pressure-gauge watch (same stable note ref).
         teo_talk = self.assert_ok(self.cli(save, "talk", "teo", "--topic", "readings gauge confirm"))
-        self.assertIn("seal-leak-hidden", json.dumps(teo_talk))
+        self.assertNotIn("seal-leak-hidden", json.dumps(teo_talk))
+        teo_notes = teo_talk.get("notes") or teo_talk.get("shared") or []
+        self.assertIn(leak_note, [n.get("note") for n in teo_notes])
 
-        # 3) Player tells Captain Oyelaran about the leak (confirmed via proposal).
-        self.execute_authoritative(save, "tell", "oyelaran", "--fact", "seal-leak-hidden")
+        # 3) Player tells Captain Oyelaran about the leak using the opaque note ref (confirmed via proposal).
+        self.execute_authoritative(save, "tell", "oyelaran", "--fact", str(leak_note))
 
-        # Player-safe `why` and public `brief` must point to Teo and NEVER expose Dov!
-        why_res = self.cli(save, "why", "seal-leak-hidden")
+        # Player-safe `why` (accepting the opaque note ref) and public `brief` must point to Teo and NEVER expose Dov!
+        why_res = self.cli(save, "why", str(leak_note))
         why_data = self.assert_ok(why_res, context="why after Teo confirms")
         why_text = json.dumps(why_data).lower()
         self.assertIn("teo", why_text)
