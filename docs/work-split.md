@@ -97,3 +97,11 @@ The first content set checks flags such as `audit_filed`, `self_disclosed`, `rig
 - **The opening's offers are real.** The counter shift, the clinic parcel and the Patient Margin berth can all be asked about, taken and completed from the first minute.
 - Text output is readable prose or tables, never raw JSON.
 - **The log holds what mattered.** Routine schedule moves are computed from the schedule, not logged one by one. A 12-week wait should add hundreds of events at most, not tens of thousands. Log a person's movement only when it differs from their schedule.
+
+# Sixth additions (2026-12-23): what a player may see
+- `look` and `people` show `seen_as`, what an onlooker would notice, never the private `activity`. Each schedule entry gains `seen_as` when its activity gives anything away.
+- Until the player learns a name, JSON gives an opaque `ref` such as `person-3`, stable within a save, in place of the id. Commands accept it.
+- A joint loan shows the player the total and their own share, not the other lenders' amounts, unless told.
+- A death shows as a public notice: name, date, and cause only if officially stated.
+- `check` gives a player "ok" or not. Counts and details need `--storyteller`.
+- Tests that read other people's balances must pass `--storyteller`.
