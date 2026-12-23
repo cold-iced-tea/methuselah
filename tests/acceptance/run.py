@@ -161,7 +161,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--engine", type=str, default=None, help="Explicit engine command (e.g. 'python3 -m methuselah')")
     parser.add_argument("--fast-only", action="store_true", help="Run only fast suites")
     parser.add_argument("--slow-only", action="store_true", help="Run only slow campaign suites")
-    parser.add_argument("--workers", type=int, default=min(8, os.cpu_count() or 4), help="Parallel worker count")
+    parser.add_argument("--workers", type=int, default=min(12, os.cpu_count() or 8), help="Parallel worker count")
     parser.add_argument("-v", "--verbose", action="store_true", help="Print full tracebacks for failures")
     parser.add_argument("--_worker", type=str, default=None, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
