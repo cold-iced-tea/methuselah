@@ -193,6 +193,22 @@ def met_person_ids(conn: sqlite3.Connection, viewer_id: str) -> set[str]:
     }
 
 
+def person_ref_for_viewer(
+    conn: sqlite3.Connection,
+    person_id: str,
+    met_ids: set[str],
+    *,
+    storyteller: bool = False,
+) -> str:
+    """Return person_id if met (or storyteller), else their stable opaque ref."""
+    if storyteller or person_id in met_ids:
+        return person_id
+    row = conn.execute("SELECT opaque_ref FROM people WHERE id = ?", (person_id,)).fetchone()
+    if row is not None and row["opaque_ref"]:
+        return str(row["opaque_ref"])
+    return person_id
+
+
 def format_person_for_viewer(
     person_row: sqlite3.Row,
     met_ids: set[str],
@@ -204,8 +220,9 @@ def format_person_for_viewer(
     is_here: bool = False,
     storyteller: bool = False,
 ) -> dict[str, Any]:
-    """Format a person row for the viewer, showing observable `seen_as` and never private `activity`."""
+    """Format a person row for the viewer, showing opaque `ref` in place of `id` until met."""
     pid = person_row["id"]
+    ref = str(person_row["opaque_ref"] or "")
     is_met = storyteller or (pid in met_ids)
     desc = person_row["appearance"] or f"a resident in their {(int(person_row['age']) // 10) * 10}s"
     if include_live_activity or storyteller:
@@ -213,14 +230,16 @@ def format_person_for_viewer(
     else:
         obs_str = person_row["status"] if person_row["status"] != "alive" else "elsewhere"
 
-    view: dict[str, Any] = {
-        "id": pid,
-        "display": person_row["name"] if is_met else desc,
-        "name": person_row["name"] if is_met else None,
-        "description": desc,
-        "met": pid in met_ids,
-        "seen_as": obs_str,
-    }
+    view: dict[str, Any] = {}
+    if is_met:
+        view["id"] = pid
+    if ref:
+        view["ref"] = ref
+    view["display"] = person_row["name"] if is_met else desc
+    view["name"] = person_row["name"] if is_met else None
+    view["description"] = desc
+    view["met"] = pid in met_ids
+    view["seen_as"] = obs_str
     if storyteller:
         view["activity"] = activity if activity is not None else person_row["activity"]
     if show_status:
@@ -547,12 +566,13 @@ def view_act_list(
     if storyteller:
         acts = raw_acts
     else:
+        met_ids = met_person_ids(conn, viewer_id)
         acts = [
             {
                 "id": a["id"],
                 "label": a["label"],
                 "at": a["at"],
-                "with": a["with"],
+                "with": person_ref_for_viewer(conn, a["with"], met_ids) if a.get("with") else None,
                 "cost": a["cost"],
             }
             for a in raw_acts
@@ -1117,6 +1137,7 @@ def _project_event_for_viewer(
     row: sqlite3.Row,
     *,
     viewer_id: str,
+    met_ids: set[str],
     vis_facts: set[str],
     vis_accounts: set[str],
     vis_contracts: set[str],
@@ -1134,7 +1155,10 @@ def _project_event_for_viewer(
     if etype == "transcript_recorded":
         if actor != viewer_id and payload.get("with_person_id") != viewer_id:
             return None
-        safe_payload = payload
+        safe_payload = dict(payload)
+        wp = safe_payload.get("with_person_id")
+        if wp and wp != viewer_id:
+            safe_payload["with_person_id"] = person_ref_for_viewer(conn, str(wp), met_ids)
 
     elif etype == "dialogue_talked":
         if actor != viewer_id and payload.get("person_id") != viewer_id:
@@ -1343,6 +1367,7 @@ def view_history(
 
         vis_accounts = visible_account_ids_for_viewer(conn, viewer_id)
         vis_contracts = visible_contract_ids_for_viewer(conn, viewer_id)
+        met_ids = met_person_ids(conn, viewer_id)
         vis_promise_ids = {
             r["id"]
             for r in conn.execute(
@@ -1356,6 +1381,7 @@ def view_history(
                 conn,
                 r,
                 viewer_id=viewer_id,
+                met_ids=met_ids,
                 vis_facts=vis_facts,
                 vis_accounts=vis_accounts,
                 vis_contracts=vis_contracts,

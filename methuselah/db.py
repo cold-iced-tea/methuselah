@@ -114,6 +114,7 @@ CREATE INDEX IF NOT EXISTS idx_ledger_lines_entry ON ledger_lines(entry_id);
 
 CREATE TABLE IF NOT EXISTS people (
     id TEXT PRIMARY KEY,
+    opaque_ref TEXT NOT NULL DEFAULT '',
     name TEXT NOT NULL,
     age INTEGER NOT NULL,
     remembered_age INTEGER,

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -326,9 +327,13 @@ class Engine:
         here = player["location_id"]
         rows = self.conn.execute("SELECT * FROM people ORDER BY id ASC").fetchall()
 
-        # 1. Exact ID
+        # 1. Exact ID or save-stable opaque ref (e.g. 'person-3')
         for r in rows:
-            if r["id"] == q or r["id"].lower() == q_low:
+            if (
+                r["id"] == q
+                or r["id"].lower() == q_low
+                or (r["opaque_ref"] and r["opaque_ref"].lower() == q_low)
+            ):
                 return r
         # 2. Exact name
         for r in rows:
@@ -541,6 +546,19 @@ class Engine:
             opening_lines: list[dict[str, Any]] = []
             opening_total = 0
 
+            # Assign deterministic, save-stable opaque refs (`person-1`..`person-N`) shuffled by seed
+            all_initial_pids = [p["id"] for p in bundle["people"]]
+            if player_def is None and player_id not in all_initial_pids:
+                all_initial_pids.append(player_id)
+            ranked_pids = sorted(
+                all_initial_pids,
+                key=lambda pid: (
+                    hashlib.sha256(f"{int(seed)}:person-ref:{pid}".encode("utf-8")).hexdigest(),
+                    pid,
+                ),
+            )
+            opaque_ref_map = {pid: f"person-{idx}" for idx, pid in enumerate(ranked_pids, start=1)}
+
             def _seed_person(p: dict[str, Any], is_player_flag: bool) -> None:
                 nonlocal opening_total
                 pid = p["id"]
@@ -594,6 +612,7 @@ class Engine:
                     visibility="system",
                     payload={
                         "id": pid,
+                        "opaque_ref": opaque_ref_map.get(pid, ""),
                         "name": p["name"],
                         "age": int(p.get("age", 25)),
                         "remembered_age": p.get("remembered_age"),
@@ -1795,6 +1814,7 @@ class Engine:
             evaluate_all_situations_resolutions(self.conn, self.log, sim_time=now)
             person_info: dict[str, Any] = {
                 "id": npc["id"],
+                "ref": npc["opaque_ref"],
                 "name": npc["name"],
                 "appearance": npc["appearance"],
                 "seen_as": npc_seen_as,
@@ -1833,6 +1853,7 @@ class Engine:
             npc = self._resolve_person(with_person, prefer_here=True)
             now = self._current_time()
             validate_live_interaction(self.conn, player, npc, sim_time=now, verb="record")
+            met_ids = met_person_ids(self.conn, player["id"])
             ev = self.log.append(
                 sim_time=now,
                 event_type="transcript_recorded",
@@ -1841,9 +1862,10 @@ class Engine:
                 visibility="public",
                 payload={"with_person_id": npc["id"], "text": text},
             )
+            with_label = npc["id"] if npc["id"] in met_ids else (npc["opaque_ref"] or npc["id"])
             return {
                 "seq": ev["seq"],
-                "with": npc["id"],
+                "with": with_label,
                 "text": text,
                 "time": now,
             }
@@ -1915,7 +1937,17 @@ class Engine:
             bal = account_balance(self.conn, player["id"])
             if bal < amount:
                 raise RefusalError(f"Insufficient funds: have {bal} scrip, need {amount}")
-            target_label = person["name"] if person else acc_id
+            if person is not None:
+                met_ids = met_person_ids(self.conn, player["id"])
+                q_low = recipient_query.strip().lower()
+                named_by_user = q_low in (person["id"].lower(), person["name"].lower())
+                target_label = (
+                    person["name"]
+                    if (person["id"] in met_ids or named_by_user)
+                    else (person["opaque_ref"] or person["appearance"] or "recipient")
+                )
+            else:
+                target_label = acc_id
             return self._create_proposal(
                 action_type="pay",
                 summary=f"Pay {amount} scrip to {target_label} for: {reason}",
@@ -1937,9 +1969,13 @@ class Engine:
             validate_live_interaction(
                 self.conn, player, npc, sim_time=self._current_time(), verb="tell"
             )
+            met_ids = met_person_ids(self.conn, player["id"])
+            q_low = person_query.strip().lower()
+            named_by_user = q_low in (npc["id"].lower(), npc["name"].lower())
+            npc_label = npc["name"] if (npc["id"] in met_ids or named_by_user) else (npc["opaque_ref"] or "person")
             return self._create_proposal(
                 action_type="tell",
-                summary=f"Disclose {fact_id} to {npc['name']}",
+                summary=f"Disclose {fact_id} to {npc_label}",
                 params={"to_person_id": npc["id"], "fact_id": fact_id, "reveal_source": reveal_source},
                 cost={"money": 0, "minutes": 0},
             )

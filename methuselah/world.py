@@ -107,6 +107,7 @@ def _apply_campaign_created(conn: sqlite3.Connection, event: dict[str, Any]) -> 
     _set_meta(conn, "next_trace_num", "1")
     _set_meta(conn, "next_job_num", "1")
     _set_meta(conn, "next_arrival_num", "1")
+    _set_meta(conn, "next_person_ref_num", "1")
 
 
 def _apply_time_advanced(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -164,17 +165,28 @@ def _apply_route_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
 
 def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
+    opaque_ref = str(p.get("opaque_ref") or "").strip()
+    cur_ref_num = int(get_meta(conn, "next_person_ref_num", "1") or "1")
+    if not opaque_ref:
+        opaque_ref = f"person-{cur_ref_num}"
+        _set_meta(conn, "next_person_ref_num", str(cur_ref_num + 1))
+    elif opaque_ref.startswith("person-"):
+        tail = opaque_ref[7:]
+        if tail.isdigit() and int(tail) >= cur_ref_num:
+            _set_meta(conn, "next_person_ref_num", str(int(tail) + 1))
+
     conn.execute(
         """
         INSERT OR REPLACE INTO people (
-            id, name, age, remembered_age, role, job_title, job_place_id, job_pay,
+            id, opaque_ref, name, age, remembered_age, role, job_title, job_place_id, job_pay,
             district, home_place_id, location_id, activity, status, died_at, ship_id,
             is_player, bunk_place_id, bunk_paid_until, heir_id,
             public_bio, appearance, private_notes, traits_json, wants_json, skills_json, tags_json, topics_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             p["id"],
+            opaque_ref,
             p["name"],
             int(p.get("age", 25)),
             p.get("remembered_age"),
