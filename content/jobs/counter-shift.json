@@ -1,0 +1,11 @@
+{
+  "id": "counter-shift",
+  "title": "Four-hour counter shift",
+  "employer_id": "wanjiru-lindqvist",
+  "location_id": "wanjiru-counter",
+  "pay": 38,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "notes": "Four-hour counter shift starting now, 38 scrip plus a hot meal."
+}

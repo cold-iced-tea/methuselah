@@ -1,0 +1,13 @@
+{
+  "id": "clinic-parcel",
+  "title": "Parcel delivery to Spinning Ward Clinic",
+  "employer_id": "wanjiru-lindqvist",
+  "location_id": "wanjiru-counter",
+  "destination_place_id": "clinic-spinning-ward",
+  "recipient_id": "sunniva-achebe",
+  "pay": 15,
+  "duration_hours": 2,
+  "job_kind": "delivery",
+  "repeatable": false,
+  "notes": "Sealed parcel due at the spinning-ward clinic in the Rings by 09:00 for 15 scrip on delivery."
+}
