@@ -52,7 +52,7 @@ class EngineInvariantsTests(unittest.TestCase):
             p_heir = eng.propose_heir_name("Sunniva Achebe")
             eng.confirm(p_heir["proposal_id"], by_player="Name Sunniva")
 
-            sun_before = eng.ledger()["balances"]["sunniva-achebe"]
+            sun_before = eng.ledger(storyteller=True)["balances"]["sunniva-achebe"]
             p_die = eng.propose_attempt(
                 text="Airlock failure kills Kash",
                 effects=[{"type": "person_dies", "who": "$player", "cause": "airlock failure"}],
@@ -62,14 +62,14 @@ class EngineInvariantsTests(unittest.TestCase):
             # Player control passes immediately to Sunniva, estate sits in hold for 10 days!
             b_now = eng.brief()["public"]
             self.assertEqual(b_now["player"]["id"], "sunniva-achebe")
-            bals_mid = eng.ledger()["balances"]
+            bals_mid = eng.ledger(storyteller=True)["balances"]
             self.assertEqual(bals_mid["kash"], 0)
             self.assertEqual(bals_mid["sunniva-achebe"], sun_before)
             self.assertEqual(bals_mid["hold:estate-kash"], 212)
 
             # After 10 days, estate releases to Sunniva!
             eng.wait("10d", through=True)
-            bals_post = eng.ledger()["balances"]
+            bals_post = eng.ledger(storyteller=True)["balances"]
             self.assertEqual(bals_post["hold:estate-kash"], 0)
             self.assertEqual(bals_post["sunniva-achebe"], sun_before + 212)
             self.assertTrue(eng.check()["ok"])
@@ -83,13 +83,13 @@ class EngineInvariantsTests(unittest.TestCase):
             eng.move("port-office")
             p_heir = eng.propose_heir_name("Sunniva Achebe")
             eng.confirm(p_heir["proposal_id"], by_player="Register Sunniva at port office")
-            sun_before = eng.ledger()["balances"]["sunniva-achebe"]
+            sun_before = eng.ledger(storyteller=True)["balances"]["sunniva-achebe"]
             p_die = eng.propose_attempt(
                 text="Decompression kills Kash",
                 effects=[{"type": "person_dies", "who": "$player", "cause": "decompression"}],
             )
             eng.confirm(p_die["proposal_id"], by_player="Accept death")
-            bals = eng.ledger()["balances"]
+            bals = eng.ledger(storyteller=True)["balances"]
             self.assertEqual(bals["kash"], 0)
             self.assertEqual(bals["sunniva-achebe"], sun_before + 212)
             self.assertTrue(eng.check()["ok"])
@@ -103,7 +103,7 @@ class EngineInvariantsTests(unittest.TestCase):
                 effects=[{"type": "person_dies", "who": "$player", "cause": "decompression"}],
             )
             eng.confirm(p_die["proposal_id"], by_player="Accept death")
-            bals = eng.ledger()["balances"]
+            bals = eng.ledger(storyteller=True)["balances"]
             self.assertEqual(bals["kash"], 0)
             self.assertEqual(bals["public-auction"], 212)
             self.assertNotEqual(eng.brief()["public"]["player"]["id"], "kash")
@@ -125,7 +125,7 @@ class EngineInvariantsTests(unittest.TestCase):
                     )
                 self.assertIsNotNone(out)
                 seen.add(out)  # type: ignore[arg-type]
-                c = eng.contract_show("contract-kestrel-4-sale")["contract"]
+                c = eng.contract_show("contract-kestrel-4-sale", storyteller=True)["contract"]
                 self.assertIn(c["status"], ("fulfilled", "breached"))
                 self.assertTrue(eng.check()["ok"])
             if len(seen) >= 2:
@@ -156,12 +156,12 @@ class EngineInvariantsTests(unittest.TestCase):
 
             st = eng.brief(storyteller=True)["storyteller_only"]
             self.assertEqual(st["situations"]["leaking-cargo-seal"]["outcome"], "repair-loan-source-protected")
-            sc = eng.contract_show("contract-patient-margin-silence-clause")["contract"]
+            sc = eng.contract_show("contract-patient-margin-silence-clause", storyteller=True)["contract"]
             self.assertEqual(sc["status"], "fulfilled")
 
             # Advance 12 weeks -> scheduled 108% repayment fires cleanly!
             eng.wait("12w", through=True)
-            bals = eng.ledger()["balances"]
+            bals = eng.ledger(storyteller=True)["balances"]
             self.assertEqual(bals["kash"], 12 + 216)
             self.assertEqual(bals["wanjiru-lindqvist"], 1836 + 640)
             self.assertTrue(eng.check()["ok"])
