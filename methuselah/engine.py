@@ -316,7 +316,7 @@ class Engine:
                 payload={"hint": hint},
             )
 
-    def _mark_lead_pointed(self, lead_key: str) -> None:
+    def _mark_lead_pointed(self, lead_key: str, *, sim_time: str | None = None) -> None:
         pid = self._player_id()
         row = self.conn.execute(
             "SELECT 1 FROM pointed_leads WHERE observer_id = ? AND lead_key = ?",
@@ -324,7 +324,7 @@ class Engine:
         ).fetchone()
         if row is None:
             self.log.append(
-                sim_time=self._current_time(),
+                sim_time=sim_time or self._current_time(),
                 event_type="lead_pointed",
                 actor_id=pid,
                 visibility="private",
@@ -1409,7 +1409,7 @@ class Engine:
                     )
                     rfid = tp.get("reveals_fact_id")
                     if rfid:
-                        self._mark_lead_pointed(f"fact:{rfid}")
+                        self._mark_lead_pointed(f"fact:{rfid}", sim_time=due_time)
                     if notices_out is not None:
                         notices_out.append(
                             {"time": due_time, "place": tr_place, "text": summary_text}
