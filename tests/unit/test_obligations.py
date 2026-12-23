@@ -45,6 +45,7 @@ class ObligationsAndVoyagesTests(unittest.TestCase):
         return eng
 
     def _complete_repair_loan_sign(self, eng: Engine) -> None:
+        eng.talk("wanjiru-lindqvist", topic="dov")
         eng.move("old-company-decks-3")
         p1 = eng.propose_act("talk-former-hand")
         eng.confirm(p1["proposal_id"], by_player="yes")

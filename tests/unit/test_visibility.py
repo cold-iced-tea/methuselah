@@ -901,29 +901,33 @@ class VisibilityTests(unittest.TestCase):
         """Eighth additions Part D (Findings 12, 13, 15): one door out, one disclosure rule, canonical privacy."""
         save = self._new_save("part-d.db", seed=1)
 
-        # 1. Oversized improvised transfer from another resident must NOT leak their exact 1,700 balance
-        r_over = _cli(
-            save,
-            "attempt",
-            "--text",
-            "ask Wanjiru for 2000",
-            "--effects",
-            json.dumps([{"type": "money_transfer", "from": "wanjiru-lindqvist", "to": "$player", "amount": 2000}]),
-        )
-        self.assertEqual(r_over.returncode, 2, r_over)
-        self.assertNotIn("1700", r_over.combined_output)
-        self.assertNotIn("1,700", r_over.combined_output)
+        # 1. Oversized transfer from another resident must NOT leak their exact 1,700 balance
+        with Engine(save) as eng:
+            from methuselah.operations import RefusalError, transfer_money
+            with self.assertRaises(RefusalError) as ctx_bal:
+                with eng._write_tx():
+                    transfer_money(
+                        eng.conn,
+                        eng.log,
+                        sim_time=eng._current_time(),
+                        from_account="wanjiru-lindqvist",
+                        to_account="kash",
+                        amount=2000,
+                        description="test",
+                    )
+            self.assertNotIn("1700", str(ctx_bal.exception))
+            self.assertNotIn("1,700", str(ctx_bal.exception))
 
-        # 2. Improvised death on Tunde returns public death notice ONLY (no unofficial cause or 145 estate)
+        # 2. Death via attempt --acts returns public death notice ONLY (no unofficial cause or 145 estate)
         r_die = self._confirm(
             save,
             _cli(
                 save,
                 "attempt",
                 "--text",
-                "tunde accident",
-                "--effects",
-                json.dumps([{"type": "person_dies", "who": "tunde-bhatt", "cause": "SECRET-MEDICAL-991"}]),
+                "tunde fatal accident",
+                "--acts",
+                json.dumps([{"act": "die", "who": "tunde-bhatt", "cause": "SECRET-MEDICAL-991"}]),
             ),
         )
         self.assertEqual(r_die.returncode, 0, r_die)
