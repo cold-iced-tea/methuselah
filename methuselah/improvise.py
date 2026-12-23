@@ -1,0 +1,1392 @@
+"""Ordinary-act improvised attempts (`attempt --text ... --acts '[...]'`).
+
+Replaces raw-effects `attempt` with a short list of ordinary acts that invoke
+the same checks, costs, and time rules as the standard commands:
+  - pay / give
+  - tell
+  - walk
+  - ask (NPC may refuse)
+  - take / leave (objects)
+  - spend_time (alias: wait)
+  - change_trust (alias: trust; small bounds)
+  - damage / repair (declared physical values within range, at current location)
+  - hurt / die
+
+Strictly forbidden in `attempt`: setting contracts, ships, situations, or facts;
+scheduling deferred effects; and supplying internal IDs.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import json
+import math
+import re
+import sqlite3
+from typing import TYPE_CHECKING, Any
+
+from methuselah.clock import add_duration, add_duration_spec, parse_duration_seconds
+from methuselah.knowledge import get_attribute, person_knows
+from methuselah.ledger import account_balance
+from methuselah.operations import RefusalError, grant_claim, process_person_death, transfer_money
+from methuselah.situations import evaluate_all_situations_resolutions
+from methuselah.visibility import (
+    latest_belief_for_relay,
+    met_person_ids,
+    player_visible_fact_lookup,
+    validate_live_interaction,
+)
+from methuselah.world import (
+    effective_person_location,
+    get_meta,
+    is_place_open,
+    people_at_place,
+)
+
+if TYPE_CHECKING:
+    from methuselah.engine import Engine
+
+MAX_ACTS_PER_ATTEMPT = 8
+MAX_TRUST_DELTA = 10
+MAX_OBJECT_NAME_LEN = 80
+HURT_SEVERITY_DELTAS = {"minor": 10, "moderate": 25, "severe": 50}
+
+# Declared physical value specifications: (min, max, default, worse_direction, ships_only)
+# worse_direction = +1 means higher is worse (damage adds, repair subtracts)
+# worse_direction = -1 means lower is worse (damage subtracts, repair adds)
+DECLARED_PHYSICAL_RANGES: dict[str, tuple[float, float, float, int, bool]] = {
+    "seal_leak_kpa_hr": (0.0, 10.0, 0.0, +1, True),
+    "integrity": (0.0, 100.0, 100.0, -1, False),
+    "hull_integrity": (0.0, 100.0, 100.0, -1, True),
+    "condition": (0.0, 100.0, 100.0, -1, False),
+    "pressure_kpa": (0.0, 120.0, 101.3, -1, False),
+}
+
+RESERVED_ACCOUNT_PREFIXES = ("hold:", "escrow:", "system:", "civic:", "external:", "credit:", "world-")
+RESERVED_ACCOUNT_NAMES = {"world-treasury", "treasury", "public-auction"}
+
+FORBIDDEN_ACT_KEYS = {
+    "id",
+    "due_id",
+    "schedule_id",
+    "contract_id",
+    "situation_id",
+    "event_id",
+    "proposal_id",
+    "effects",
+    "after",
+    "if",
+    "allow_debt",
+    "allow_default",
+}
+
+ALLOWED_ACTS = {
+    "pay",
+    "give",
+    "tell",
+    "walk",
+    "ask",
+    "take",
+    "leave",
+    "spend_time",
+    "wait",
+    "change_trust",
+    "trust",
+    "damage",
+    "repair",
+    "hurt",
+    "die",
+}
+
+_ACT_ALLOWED_KEYS: dict[str, set[str]] = {
+    "pay": {"act", "to", "amount", "for", "reason"},
+    "give": {"act", "to", "object", "amount", "for", "reason"},
+    "tell": {"act", "to", "fact", "reveal_source"},
+    "walk": {"act", "to"},
+    "ask": {"act", "who", "request", "to", "meet_place", "meet_in"},
+    "take": {"act", "object"},
+    "leave": {"act", "object"},
+    "spend_time": {"act", "duration", "minutes"},
+    "change_trust": {"act", "who", "delta", "note"},
+    "damage": {"act", "target", "key", "amount"},
+    "repair": {"act", "target", "key", "amount"},
+    "hurt": {"act", "who", "severity", "amount", "cause"},
+    "die": {"act", "who", "cause", "official_cause"},
+}
+
+
+def _canonical_act_name(raw: Any) -> str:
+    if not isinstance(raw, str) or not raw.strip():
+        raise RefusalError(
+            "Each act must specify an ordinary 'act' verb "
+            "(pay, give, tell, walk, ask, take, leave, spend_time, change_trust, damage, repair, hurt, die)"
+        )
+    verb = raw.strip().lower().replace("-", "_")
+    if verb == "wait":
+        return "spend_time"
+    if verb == "trust":
+        return "change_trust"
+    if verb not in ALLOWED_ACTS:
+        raise RefusalError(
+            f"Unsupported act {raw!r}; attempt only accepts ordinary acts "
+            "(pay, give, tell, walk, ask, take, leave, spend_time, change_trust, damage, repair, hurt, die)"
+        )
+    return verb
+
+
+def _slugify_object(name: str) -> str:
+    cleaned = name.strip()
+    if not cleaned:
+        raise RefusalError("Object name cannot be empty")
+    if len(cleaned) > MAX_OBJECT_NAME_LEN:
+        raise RefusalError(f"Object name is too long (max {MAX_OBJECT_NAME_LEN} characters)")
+    slug = re.sub(r"[^a-z0-9]+", "-", cleaned.lower()).strip("-")
+    if not slug:
+        raise RefusalError("Object name must contain letters or digits")
+    return slug
+
+
+def _is_existing_entity_id(conn: sqlite3.Connection, candidate: str) -> bool:
+    for table in ("people", "places", "ships", "contracts", "facts", "situations"):
+        if conn.execute(f"SELECT 1 FROM {table} WHERE id = ?", (candidate,)).fetchone() is not None:
+            return True
+    return False
+
+
+def _is_positive_int(val: Any) -> bool:
+    return isinstance(val, int) and not isinstance(val, bool) and val > 0
+
+
+def _is_positive_number(val: Any) -> bool:
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        return False
+    f = float(val)
+    return math.isfinite(f) and f > 0.0
+
+
+def _person_safe_label(person: sqlite3.Row, met_ids: set[str], query: str = "") -> str:
+    q_low = query.strip().lower()
+    named_by_user = q_low in (person["id"].lower(), person["name"].lower()) if q_low else False
+    if person["id"] in met_ids or named_by_user:
+        return str(person["name"])
+    return str(person["opaque_ref"] or person["appearance"] or "someone")
+
+
+def _person_safe_ref(person: sqlite3.Row, met_ids: set[str]) -> str:
+    if person["id"] in met_ids:
+        return str(person["id"])
+    return str(person["opaque_ref"] or person["id"])
+
+
+def _resolve_person_at(
+    engine: Engine,
+    query: str,
+    *,
+    player_id: str,
+    sim_place: str,
+    sim_time: str,
+    dead_people: set[str],
+    met_ids: set[str],
+    allow_self: bool = False,
+) -> sqlite3.Row:
+    """Resolve a person who must be alive and present at (sim_place, sim_time)."""
+    if not isinstance(query, str) or not query.strip():
+        raise RefusalError("Person cannot be empty")
+    q = query.strip()
+    if q == "$player":
+        if not allow_self:
+            raise RefusalError("Cannot target yourself with that act")
+        p_row = engine.conn.execute("SELECT * FROM people WHERE id = ?", (player_id,)).fetchone()
+        if p_row is None or p_row["status"] != "alive" or player_id in dead_people:
+            raise RefusalError("Cannot act while deceased")
+        return p_row
+
+    # First check people actually present at sim_place at sim_time (supports plain names, refs, descriptions)
+    present_rows = [r for r, _, _ in people_at_place(engine.conn, sim_place, sim_time) if r["id"] != player_id]
+    ql = q.lower()
+    matches: list[sqlite3.Row] = []
+    for r in present_rows:
+        if (
+            r["id"].lower() == ql
+            or (r["opaque_ref"] or "").lower() == ql
+            or r["name"].lower() == ql
+        ):
+            matches = [r]
+            break
+    if not matches:
+        for r in present_rows:
+            hay = " ".join([r["name"], r["appearance"] or "", r["role"] or "", r["job_title"] or ""]).lower()
+            if ql in hay:
+                matches.append(r)
+    if len(matches) == 1:
+        target = matches[0]
+        if target["status"] != "alive" or target["id"] in dead_people:
+            raise RefusalError(f"{_person_safe_label(target, met_ids, q)} is not alive")
+        return target
+    if len(matches) > 1:
+        raise RefusalError(f"Multiple people match {q!r}; be more specific")
+
+    # Check if the player explicitly targeted themselves
+    p_self = engine.conn.execute("SELECT * FROM people WHERE id = ?", (player_id,)).fetchone()
+    if p_self is not None and ql in (p_self["id"].lower(), p_self["name"].lower()):
+        if not allow_self:
+            raise RefusalError("Cannot target yourself with that act")
+        if p_self["status"] != "alive" or player_id in dead_people:
+            raise RefusalError("Cannot act while deceased")
+        return p_self
+
+    # Fall back to engine's resolver ONLY to give a clean present/dead refusal for known people
+    # without leaking unmet absent people's names or IDs.
+    try:
+        cand = engine._resolve_person(q, prefer_here=True)
+    except RefusalError:
+        raise RefusalError("No such person is here") from None
+
+    if cand["id"] == player_id:
+        if not allow_self:
+            raise RefusalError("Cannot target yourself with that act")
+        if cand["status"] != "alive" or player_id in dead_people:
+            raise RefusalError("Cannot act while deceased")
+        return cand
+
+    if cand["status"] != "alive" or cand["id"] in dead_people:
+        if cand["id"] in met_ids:
+            raise RefusalError(f"{cand['name']} is not alive")
+        raise RefusalError("No such person is here")
+
+    loc, _ = effective_person_location(engine.conn, cand, sim_time)
+    if loc != sim_place:
+        if cand["id"] in met_ids:
+            raise RefusalError(f"{cand['name']} is not here")
+        raise RefusalError("No such person is here")
+    return cand
+
+
+def _resolve_physical_range(
+    conn: sqlite3.Connection,
+    key: str,
+    *,
+    is_ship: bool,
+) -> tuple[float, float, float, int]:
+    """Return (min_val, max_val, default_val, worse_direction) for a declared physical value."""
+    if key in DECLARED_PHYSICAL_RANGES:
+        mn, mx, default_v, direction, ships_only = DECLARED_PHYSICAL_RANGES[key]
+        if ships_only and not is_ship:
+            raise RefusalError(f"Physical value '{key}' applies only to a ship")
+        return mn, mx, default_v, direction
+
+    # Also honor explicit numeric min/max ranges declared in active situation initial_values
+    rows = conn.execute("SELECT template_json FROM situations WHERE resolved = 0").fetchall()
+    for row in rows:
+        tpl = json.loads(row["template_json"])
+        for iv in tpl.get("initial_values", []):
+            if iv.get("key") == key and isinstance(iv.get("min"), (int, float)) and isinstance(iv.get("max"), (int, float)):
+                mn = float(iv["min"])
+                mx = float(iv["max"])
+                default_v = float(iv.get("value", mn)) if isinstance(iv.get("value"), (int, float)) else mn
+                direction = int(iv.get("worse_direction", -1))
+                if direction not in (-1, 1):
+                    direction = -1
+                return mn, mx, default_v, direction
+
+    raise RefusalError(f"Unknown or non-physical value: {key!r}")
+
+
+def _resolve_physical_target(
+    engine: Engine,
+    target_query: str,
+    *,
+    sim_place: str,
+    player_id: str,
+    player_ship_id: str | None,
+    object_states: dict[str, dict[str, str] | None],
+) -> tuple[str, str, bool]:
+    """Resolve a damage/repair target at the player's current location.
+
+    Returns (subject_id, display_name, is_ship).
+    """
+    if not isinstance(target_query, str) or not target_query.strip():
+        raise RefusalError("Target cannot be empty")
+    q = target_query.strip()
+    ql = q.lower()
+
+    # Reject targeting people, contracts, facts, or situations
+    for table, label in (("people", "person"), ("contracts", "contract"), ("facts", "fact"), ("situations", "situation")):
+        row = engine.conn.execute(f"SELECT id FROM {table} WHERE lower(id) = ?", (ql,)).fetchone()
+        if row is not None:
+            raise RefusalError(f"Cannot damage or repair a {label}")
+
+    # 1. Ship by id or name (must be berthed here or player aboard it, and not lost)
+    ship = engine.conn.execute(
+        "SELECT * FROM ships WHERE lower(id) = ? OR lower(name) = ?",
+        (ql, ql),
+    ).fetchone()
+    if ship is not None:
+        if ship["status"] == "lost":
+            raise RefusalError(f"{ship['name']} is lost")
+        here = (ship["status"] == "berthed" and ship["berth_place_id"] == sim_place) or (player_ship_id == ship["id"])
+        if not here:
+            raise RefusalError(f"{ship['name']} is not here")
+        return str(ship["id"]), str(ship["name"]), True
+
+    # 2. Current place by id or name
+    place = engine.conn.execute(
+        "SELECT id, name FROM places WHERE lower(id) = ? OR lower(name) = ?",
+        (ql, ql),
+    ).fetchone()
+    if place is not None:
+        if place["id"] != sim_place:
+            raise RefusalError(f"{place['name']} is not where you are")
+        return str(place["id"]), str(place["name"]), False
+
+    # 3. Tracked or local physical object (must be held by player, at sim_place, or unheld local fixture)
+    slug = _slugify_object(q)
+    subj_id = f"object:{slug}"
+    if slug not in object_states:
+        raw_state = get_attribute(engine.conn, subj_id, "state", None)
+        object_states[slug] = dict(raw_state) if isinstance(raw_state, dict) else None
+    st = object_states[slug]
+    if st is not None:
+        if st.get("holder_type") == "person" and st.get("holder_id") != player_id:
+            raise RefusalError("Someone else is holding that object")
+        if st.get("holder_type") == "place" and st.get("holder_id") != sim_place:
+            raise RefusalError("That object is not here")
+        return subj_id, str(st.get("label") or q), False
+
+    return subj_id, q, False
+
+
+@dataclass
+class _SimContext:
+    player_id: str
+    place_id: str
+    sim_time: str
+    player_balance: int
+    player_ship_id: str | None
+    met_ids: set[str]
+    total_money: int = 0
+    total_minutes: int = 0
+    trust_deltas: dict[str, int] = field(default_factory=dict)
+    physical_values: dict[tuple[str, str], float] = field(default_factory=dict)
+    health_values: dict[str, int] = field(default_factory=dict)
+    dead_people: set[str] = field(default_factory=set)
+    object_states: dict[str, dict[str, str] | None] = field(default_factory=dict)
+
+
+def _get_sim_object_state(conn: sqlite3.Connection, ctx: _SimContext, slug: str) -> dict[str, str] | None:
+    if slug not in ctx.object_states:
+        raw = get_attribute(conn, f"object:{slug}", "state", None)
+        ctx.object_states[slug] = dict(raw) if isinstance(raw, dict) else None
+    return ctx.object_states[slug]
+
+
+def validate_and_plan_acts(
+    engine: Engine,
+    acts: Any,
+    *,
+    player: sqlite3.Row,
+    at_time: str,
+) -> tuple[list[dict[str, Any]], dict[str, int]]:
+    """Validate a list of ordinary acts sequentially against live state.
+
+    Returns (normalized_plan, cost_dict) where cost_dict = {"money": int, "minutes": int}.
+    """
+    if player["status"] != "alive":
+        raise RefusalError("Cannot act while deceased")
+    if not isinstance(acts, list) or not acts:
+        raise RefusalError("Attempt acts must be a non-empty JSON list of ordinary acts")
+    if len(acts) > MAX_ACTS_PER_ATTEMPT:
+        raise RefusalError(f"Attempt may contain at most {MAX_ACTS_PER_ATTEMPT} ordinary acts")
+
+    ctx = _SimContext(
+        player_id=str(player["id"]),
+        place_id=str(player["location_id"]),
+        sim_time=at_time,
+        player_balance=account_balance(engine.conn, player["id"]),
+        player_ship_id=player["ship_id"],
+        met_ids=met_person_ids(engine.conn, player["id"]),
+    )
+
+    plan: list[dict[str, Any]] = []
+
+    for idx, raw_act in enumerate(acts):
+        if ctx.player_id in ctx.dead_people:
+            raise RefusalError("Cannot perform further acts after death")
+        if not isinstance(raw_act, dict):
+            raise RefusalError(f"Act #{idx + 1} must be a JSON object")
+
+        # Reject forbidden keys (explicit IDs, scheduling, raw effects, debt flags)
+        bad_forbidden = sorted(k for k in raw_act if k in FORBIDDEN_ACT_KEYS)
+        if bad_forbidden:
+            raise RefusalError(
+                f"Act #{idx + 1} contains forbidden field(s): {', '.join(bad_forbidden)}; "
+                "attempt cannot supply IDs, schedule effects, or use raw effect fields"
+            )
+        if "type" in raw_act or "op" in raw_act:
+            raise RefusalError(
+                "attempt no longer accepts raw effects ('type'/'op'); "
+                "use ordinary acts with an 'act' field (pay, give, tell, walk, ask, take, leave, spend_time, change_trust, damage, repair, hurt, die)"
+            )
+
+        verb = _canonical_act_name(raw_act.get("act"))
+        allowed_keys = _ACT_ALLOWED_KEYS[verb]
+        extra_keys = sorted(k for k in raw_act if k not in allowed_keys)
+        if extra_keys:
+            raise RefusalError(f"Unexpected field(s) for '{verb}' act: {', '.join(extra_keys)}")
+
+        # Normalize `give` with `amount` (and no `object`) to `pay`
+        if verb == "give" and "amount" in raw_act and "object" not in raw_act:
+            verb = "pay"
+
+        if verb == "pay":
+            if "object" in raw_act:
+                raise RefusalError("Use 'give' with 'object' for objects, or 'pay' with 'amount' for scrip")
+            to_q = raw_act.get("to")
+            if not isinstance(to_q, str) or not to_q.strip():
+                raise RefusalError("pay requires a non-empty 'to' recipient")
+            amt = raw_act.get("amount")
+            if not _is_positive_int(amt):
+                raise RefusalError("pay requires a positive integer 'amount'")
+            reason = str(raw_act.get("for") or raw_act.get("reason") or "payment").strip()
+            if not reason:
+                raise RefusalError("pay reason cannot be empty")
+
+            to_low = to_q.strip().lower()
+            if to_low.startswith(RESERVED_ACCOUNT_PREFIXES) or to_low in RESERVED_ACCOUNT_NAMES:
+                raise RefusalError("Cannot pay a reserved or system account")
+
+            acc_id, person = engine._resolve_account_or_person(to_q)
+            if acc_id == ctx.player_id:
+                raise RefusalError("Cannot pay yourself")
+            if acc_id.lower().startswith(RESERVED_ACCOUNT_PREFIXES) or acc_id.lower() in RESERVED_ACCOUNT_NAMES:
+                raise RefusalError("Cannot pay a reserved or system account")
+            acc_row = engine.conn.execute("SELECT allow_negative FROM accounts WHERE id = ?", (acc_id,)).fetchone()
+            if acc_row is None or acc_row["allow_negative"]:
+                raise RefusalError("Cannot pay an unauthorized account")
+
+            require_present = False
+            if person is not None:
+                if person["status"] != "alive" or person["id"] in ctx.dead_people:
+                    if person["id"] in ctx.met_ids:
+                        raise RefusalError(f"{person['name']} cannot receive payment")
+                    raise RefusalError("Recipient is not available")
+                p_loc, _ = effective_person_location(engine.conn, person, ctx.sim_time)
+                named_by_user = to_low in (person["id"].lower(), person["name"].lower())
+                if p_loc != ctx.place_id:
+                    # Remote payment only permitted to an already-met person named directly
+                    if not (person["id"] in ctx.met_ids and named_by_user):
+                        if person["id"] in ctx.met_ids:
+                            raise RefusalError(f"{person['name']} is not here")
+                        raise RefusalError("No such person is here")
+                else:
+                    require_present = not (person["id"] in ctx.met_ids and named_by_user)
+
+            if ctx.player_balance < amt:
+                raise RefusalError(f"Insufficient funds: have {ctx.player_balance} scrip, need {amt}")
+            ctx.player_balance -= amt
+            ctx.total_money += amt
+            plan.append(
+                {
+                    "act": "pay",
+                    "to_account": acc_id,
+                    "to_query": to_q.strip(),
+                    "amount": amt,
+                    "reason": reason,
+                    "require_present": require_present,
+                }
+            )
+
+        elif verb == "give":
+            to_q = raw_act.get("to")
+            obj_name = raw_act.get("object")
+            if not isinstance(to_q, str) or not to_q.strip():
+                raise RefusalError("give requires a non-empty 'to' recipient")
+            if not isinstance(obj_name, str) or not obj_name.strip():
+                raise RefusalError("give requires a non-empty 'object' (or 'amount' for scrip)")
+            slug = _slugify_object(obj_name)
+            if _is_existing_entity_id(engine.conn, slug):
+                raise RefusalError("That is not a portable object")
+            recipient = _resolve_person_at(
+                engine,
+                to_q,
+                player_id=ctx.player_id,
+                sim_place=ctx.place_id,
+                sim_time=ctx.sim_time,
+                dead_people=ctx.dead_people,
+                met_ids=ctx.met_ids,
+                allow_self=False,
+            )
+            st = _get_sim_object_state(engine.conn, ctx, slug)
+            if st is None or st.get("holder_type") != "person" or st.get("holder_id") != ctx.player_id:
+                raise RefusalError(f"You are not carrying '{obj_name.strip()}'")
+            ctx.object_states[slug] = {
+                "label": st.get("label") or obj_name.strip(),
+                "holder_type": "person",
+                "holder_id": str(recipient["id"]),
+            }
+            plan.append(
+                {
+                    "act": "give",
+                    "to_person_id": str(recipient["id"]),
+                    "object_slug": slug,
+                    "object_label": st.get("label") or obj_name.strip(),
+                }
+            )
+
+        elif verb == "tell":
+            to_q = raw_act.get("to")
+            fact_id = raw_act.get("fact")
+            reveal_source = raw_act.get("reveal_source", False)
+            if not isinstance(fact_id, str) or not fact_id.strip():
+                raise RefusalError("Unknown fact")
+            if not isinstance(reveal_source, bool):
+                raise RefusalError("reveal_source must be a boolean")
+            # Pre-lookup visibility filter: hidden unlearned fact produces exact same refusal as unknown!
+            fact = player_visible_fact_lookup(engine.conn, ctx.player_id, fact_id.strip())
+            if fact is None or not person_knows(engine.conn, ctx.player_id, fact_id.strip()):
+                raise RefusalError("Unknown fact")
+            recipient = _resolve_person_at(
+                engine,
+                str(to_q or ""),
+                player_id=ctx.player_id,
+                sim_place=ctx.place_id,
+                sim_time=ctx.sim_time,
+                dead_people=ctx.dead_people,
+                met_ids=ctx.met_ids,
+                allow_self=False,
+            )
+            plan.append(
+                {
+                    "act": "tell",
+                    "to_person_id": str(recipient["id"]),
+                    "fact_id": fact_id.strip(),
+                    "reveal_source": reveal_source,
+                }
+            )
+
+        elif verb == "walk":
+            to_q = raw_act.get("to")
+            if not isinstance(to_q, str) or not to_q.strip():
+                raise RefusalError("walk requires a destination place in 'to'")
+            if ctx.player_ship_id is not None:
+                raise RefusalError("Cannot walk away while aboard an underway ship")
+            dest = engine._resolve_place(to_q.strip())
+            if dest["id"] == ctx.place_id:
+                raise RefusalError(f"You are already at {dest['name']}")
+            route = engine.conn.execute(
+                "SELECT travel_minutes FROM routes WHERE from_place_id = ? AND to_place_id = ?",
+                (ctx.place_id, dest["id"]),
+            ).fetchone()
+            if route is None:
+                raise RefusalError(
+                    f"{dest['name']} is not directly reachable from here; move via a connected exit"
+                )
+            minutes = int(route["travel_minutes"])
+            arrival_time = add_duration(ctx.sim_time, minutes=minutes)
+            open_ok, open_reason = is_place_open(dest, arrival_time)
+            if not open_ok:
+                raise RefusalError(open_reason)
+            ctx.total_minutes += minutes
+            ctx.sim_time = arrival_time
+            ctx.place_id = str(dest["id"])
+            plan.append(
+                {
+                    "act": "walk",
+                    "to_place_id": str(dest["id"]),
+                    "to_place_name": str(dest["name"]),
+                    "minutes": minutes,
+                }
+            )
+
+        elif verb == "ask":
+            who_q = raw_act.get("who")
+            req_text = raw_act.get("request")
+            if not isinstance(req_text, str) or not req_text.strip():
+                raise RefusalError("ask requires a non-empty 'request'")
+            npc = _resolve_person_at(
+                engine,
+                str(who_q or ""),
+                player_id=ctx.player_id,
+                sim_place=ctx.place_id,
+                sim_time=ctx.sim_time,
+                dead_people=ctx.dead_people,
+                met_ids=ctx.met_ids,
+                allow_self=False,
+            )
+            ask_item: dict[str, Any] = {
+                "act": "ask",
+                "who_person_id": str(npc["id"]),
+                "request": req_text.strip(),
+            }
+            if "to" in raw_act and raw_act["to"] is not None:
+                if not isinstance(raw_act["to"], str) or not raw_act["to"].strip():
+                    raise RefusalError("ask 'to' must be a non-empty place name")
+                if npc["ship_id"] is not None:
+                    raise RefusalError("That person cannot walk away while aboard an underway ship")
+                dest = engine._resolve_place(raw_act["to"].strip())
+                if dest["id"] == ctx.place_id:
+                    raise RefusalError(f"Already at {dest['name']}")
+                route = engine.conn.execute(
+                    "SELECT travel_minutes FROM routes WHERE from_place_id = ? AND to_place_id = ?",
+                    (ctx.place_id, dest["id"]),
+                ).fetchone()
+                if route is None:
+                    raise RefusalError(f"{dest['name']} is not directly reachable from here")
+                open_ok, open_reason = is_place_open(dest, add_duration(ctx.sim_time, minutes=int(route["travel_minutes"])))
+                if not open_ok:
+                    raise RefusalError(open_reason)
+                ask_item["to_place_id"] = str(dest["id"])
+                ask_item["to_place_name"] = str(dest["name"])
+                ask_item["to_minutes"] = int(route["travel_minutes"])
+
+            has_mp = "meet_place" in raw_act and raw_act["meet_place"] is not None
+            has_mi = "meet_in" in raw_act and raw_act["meet_in"] is not None
+            if has_mp != has_mi:
+                raise RefusalError("ask requires both 'meet_place' and 'meet_in' to arrange a meeting")
+            if has_mp and has_mi:
+                if not isinstance(raw_act["meet_place"], str) or not raw_act["meet_place"].strip():
+                    raise RefusalError("meet_place must be a non-empty place name")
+                if not isinstance(raw_act["meet_in"], str) or not raw_act["meet_in"].strip():
+                    raise RefusalError("meet_in must be a positive duration such as '2h'")
+                try:
+                    secs = parse_duration_seconds(raw_act["meet_in"])
+                except ValueError as exc:
+                    raise RefusalError(f"Invalid meet_in duration: {exc}") from exc
+                if secs <= 0:
+                    raise RefusalError("meet_in duration must be positive")
+                m_place = engine._resolve_place(raw_act["meet_place"].strip())
+                meet_at = add_duration(ctx.sim_time, seconds=secs)
+                open_ok, open_reason = is_place_open(m_place, meet_at)
+                if not open_ok:
+                    raise RefusalError(open_reason)
+                ask_item["meet_place_id"] = str(m_place["id"])
+                ask_item["meet_place_name"] = str(m_place["name"])
+                ask_item["meet_in"] = raw_act["meet_in"].strip()
+            plan.append(ask_item)
+
+        elif verb == "take":
+            obj_name = raw_act.get("object")
+            if not isinstance(obj_name, str) or not obj_name.strip():
+                raise RefusalError("take requires a non-empty 'object'")
+            slug = _slugify_object(obj_name)
+            if _is_existing_entity_id(engine.conn, slug):
+                raise RefusalError("That is not a portable object")
+            st = _get_sim_object_state(engine.conn, ctx, slug)
+            if st is not None:
+                if st.get("holder_type") == "person":
+                    if st.get("holder_id") == ctx.player_id:
+                        raise RefusalError(f"You are already carrying '{obj_name.strip()}'")
+                    raise RefusalError("Someone else is holding that object")
+                if st.get("holder_type") == "place" and st.get("holder_id") != ctx.place_id:
+                    raise RefusalError("That object is not here")
+            label = (st.get("label") if st else None) or obj_name.strip()
+            ctx.object_states[slug] = {
+                "label": label,
+                "holder_type": "person",
+                "holder_id": ctx.player_id,
+            }
+            plan.append({"act": "take", "object_slug": slug, "object_label": label})
+
+        elif verb == "leave":
+            obj_name = raw_act.get("object")
+            if not isinstance(obj_name, str) or not obj_name.strip():
+                raise RefusalError("leave requires a non-empty 'object'")
+            slug = _slugify_object(obj_name)
+            if _is_existing_entity_id(engine.conn, slug):
+                raise RefusalError("That is not a portable object")
+            st = _get_sim_object_state(engine.conn, ctx, slug)
+            if st is None or st.get("holder_type") != "person" or st.get("holder_id") != ctx.player_id:
+                raise RefusalError(f"You are not carrying '{obj_name.strip()}'")
+            label = st.get("label") or obj_name.strip()
+            ctx.object_states[slug] = {
+                "label": label,
+                "holder_type": "place",
+                "holder_id": ctx.place_id,
+            }
+            plan.append({"act": "leave", "object_slug": slug, "object_label": label})
+
+        elif verb == "spend_time":
+            has_dur = "duration" in raw_act and raw_act["duration"] is not None
+            has_min = "minutes" in raw_act and raw_act["minutes"] is not None
+            if has_dur == has_min:
+                raise RefusalError("spend_time requires either 'duration' (e.g. '15m') or positive integer 'minutes'")
+            if has_dur:
+                if not isinstance(raw_act["duration"], str) or not raw_act["duration"].strip():
+                    raise RefusalError("spend_time 'duration' must be a non-empty string")
+                try:
+                    seconds = parse_duration_seconds(raw_act["duration"])
+                except ValueError as exc:
+                    raise RefusalError(str(exc)) from exc
+            else:
+                if not _is_positive_int(raw_act["minutes"]):
+                    raise RefusalError("spend_time 'minutes' must be a positive integer")
+                seconds = int(raw_act["minutes"]) * 60
+            if seconds <= 0:
+                raise RefusalError("spend_time duration must be positive")
+            minutes = max(1, math.ceil(seconds / 60))
+            ctx.total_minutes += minutes
+            ctx.sim_time = add_duration(ctx.sim_time, seconds=seconds)
+            plan.append({"act": "spend_time", "seconds": seconds, "minutes": minutes})
+
+        elif verb == "change_trust":
+            who_q = raw_act.get("who")
+            delta = raw_act.get("delta")
+            note = str(raw_act.get("note") or "").strip()
+            if isinstance(delta, bool) or not isinstance(delta, int) or delta == 0:
+                raise RefusalError("change_trust requires a non-zero integer 'delta'")
+            if abs(delta) > MAX_TRUST_DELTA:
+                raise RefusalError(f"change_trust delta must be between -{MAX_TRUST_DELTA} and +{MAX_TRUST_DELTA}")
+            npc = _resolve_person_at(
+                engine,
+                str(who_q or ""),
+                player_id=ctx.player_id,
+                sim_place=ctx.place_id,
+                sim_time=ctx.sim_time,
+                dead_people=ctx.dead_people,
+                met_ids=ctx.met_ids,
+                allow_self=False,
+            )
+            npc_id = str(npc["id"])
+            cum = ctx.trust_deltas.get(npc_id, 0) + delta
+            if abs(cum) > MAX_TRUST_DELTA:
+                raise RefusalError(
+                    f"Total trust change for one person in a single attempt cannot exceed +/-{MAX_TRUST_DELTA}"
+                )
+            ctx.trust_deltas[npc_id] = cum
+            plan.append({"act": "change_trust", "who_person_id": npc_id, "delta": delta, "note": note})
+
+        elif verb in ("damage", "repair"):
+            target_q = raw_act.get("target")
+            amount = raw_act.get("amount")
+            key = str(raw_act.get("key") or "integrity").strip()
+            if not _is_positive_number(amount):
+                raise RefusalError(f"{verb} requires a positive numeric 'amount'")
+            subj_id, display_name, is_ship = _resolve_physical_target(
+                engine,
+                str(target_q or ""),
+                sim_place=ctx.place_id,
+                player_id=ctx.player_id,
+                player_ship_id=ctx.player_ship_id,
+                object_states=ctx.object_states,
+            )
+            mn, mx, default_v, worse_dir = _resolve_physical_range(engine.conn, key, is_ship=is_ship)
+            cache_key = (subj_id, key)
+            if cache_key not in ctx.physical_values:
+                raw_cur = get_attribute(engine.conn, subj_id, key, default_v)
+                if isinstance(raw_cur, bool) or not isinstance(raw_cur, (int, float)):
+                    raise RefusalError(f"Attribute '{key}' on {display_name} is not a numeric physical value")
+                ctx.physical_values[cache_key] = float(raw_cur)
+            cur_val = ctx.physical_values[cache_key]
+            sign = worse_dir if verb == "damage" else -worse_dir
+            new_val = round(cur_val + sign * float(amount), 6)
+            if new_val < mn or new_val > mx:
+                raise RefusalError(
+                    f"{verb} on '{key}' would move {cur_val} to {new_val}, outside declared range [{mn}, {mx}]"
+                )
+            ctx.physical_values[cache_key] = new_val
+            plan.append(
+                {
+                    "act": verb,
+                    "subject_id": subj_id,
+                    "display_name": display_name,
+                    "key": key,
+                    "amount": float(amount),
+                    "sign": sign,
+                    "min": mn,
+                    "max": mx,
+                }
+            )
+
+        elif verb == "hurt":
+            who_q = raw_act.get("who", "$player")
+            cause = raw_act.get("cause")
+            if not isinstance(cause, str) or not cause.strip():
+                raise RefusalError("hurt requires a non-empty 'cause'")
+            if "severity" in raw_act and "amount" in raw_act:
+                raise RefusalError("hurt accepts either 'severity' or 'amount', not both")
+            if "severity" in raw_act:
+                sev = str(raw_act["severity"]).strip().lower()
+                if sev not in HURT_SEVERITY_DELTAS:
+                    raise RefusalError("hurt 'severity' must be one of: minor, moderate, severe")
+                delta = HURT_SEVERITY_DELTAS[sev]
+            elif "amount" in raw_act:
+                amt = raw_act["amount"]
+                if not _is_positive_int(amt) or amt > 50:
+                    raise RefusalError("hurt 'amount' must be an integer between 1 and 50")
+                delta = int(amt)
+            else:
+                delta = 10
+            target = _resolve_person_at(
+                engine,
+                str(who_q),
+                player_id=ctx.player_id,
+                sim_place=ctx.place_id,
+                sim_time=ctx.sim_time,
+                dead_people=ctx.dead_people,
+                met_ids=ctx.met_ids,
+                allow_self=True,
+            )
+            tid = str(target["id"])
+            if tid not in ctx.health_values:
+                raw_hp = get_attribute(engine.conn, tid, "health", 100)
+                ctx.health_values[tid] = int(raw_hp) if isinstance(raw_hp, (int, float)) else 100
+            new_hp = ctx.health_values[tid] - delta
+            if new_hp <= 0:
+                raise RefusalError("Fatal injury must use the 'die' act")
+            ctx.health_values[tid] = new_hp
+            plan.append({"act": "hurt", "who_person_id": tid, "delta": delta, "cause": cause.strip()})
+
+        elif verb == "die":
+            who_q = raw_act.get("who", "$player")
+            cause = raw_act.get("cause")
+            if not isinstance(cause, str) or not cause.strip():
+                raise RefusalError("die requires a non-empty 'cause'")
+            official = raw_act.get("official_cause")
+            if official is not None and (not isinstance(official, str) or not official.strip()):
+                raise RefusalError("official_cause must be a non-empty string when provided")
+            target = _resolve_person_at(
+                engine,
+                str(who_q),
+                player_id=ctx.player_id,
+                sim_place=ctx.place_id,
+                sim_time=ctx.sim_time,
+                dead_people=ctx.dead_people,
+                met_ids=ctx.met_ids,
+                allow_self=True,
+            )
+            tid = str(target["id"])
+            ctx.dead_people.add(tid)
+            plan.append(
+                {
+                    "act": "die",
+                    "who_person_id": tid,
+                    "cause": cause.strip(),
+                    "official_cause": official.strip() if official else None,
+                }
+            )
+
+    return plan, {"money": ctx.total_money, "minutes": ctx.total_minutes}
+
+
+def propose_attempt(engine: Engine, *, text: str, acts: Any) -> dict[str, Any]:
+    """Validate ordinary acts and create an improvised proposal with exact quoted cost."""
+    if not isinstance(text, str) or not text.strip():
+        raise RefusalError("Attempt text cannot be empty")
+    with engine._write_tx():
+        engine._ensure_loaded()
+        engine._sync_real_clock_if_needed()
+        player = engine._player_row()
+        at_time = engine._current_time()
+        _plan, cost = validate_and_plan_acts(engine, acts, player=player, at_time=at_time)
+        return engine._create_proposal(
+            action_type="attempt",
+            summary=f"Improvised attempt: {text.strip()}",
+            params={"text": text.strip(), "acts": acts},
+            cost=cost,
+            improvised=True,
+        )
+
+
+def confirm_attempt(
+    engine: Engine,
+    *,
+    proposal_id: str,
+    params: dict[str, Any],
+    player: sqlite3.Row,
+    now: str,
+) -> dict[str, Any]:
+    """Re-validate and execute an improvised attempt's ordinary acts inside the active write transaction."""
+    if "acts" not in params:
+        raise RefusalError("Legacy raw-effects attempt proposals are no longer supported")
+    acts = params["acts"]
+    plan, _cost = validate_and_plan_acts(engine, acts, player=player, at_time=now)
+    met_ids = met_person_ids(engine.conn, player["id"])
+
+    engine.log.append(
+        sim_time=now,
+        event_type="improvised_attempt_applied",
+        actor_id=player["id"],
+        location_id=player["location_id"],
+        visibility="public",
+        payload={"text": params["text"], "improvised": True, "acts_count": len(plan)},
+    )
+
+    outcomes: list[dict[str, Any]] = []
+    death_notice: dict[str, Any] | None = None
+    stopped_for_decision = False
+    stop_reason: str | None = None
+
+    for step_idx, item in enumerate(plan):
+        cur_player = engine.conn.execute("SELECT * FROM people WHERE id = ?", (player["id"],)).fetchone()
+        cur_time = engine._current_time()
+        if cur_player is None or cur_player["status"] != "alive":
+            raise RefusalError("Cannot continue attempt while deceased")
+
+        verb = item["act"]
+
+        if verb == "pay":
+            to_acc = item["to_account"]
+            amt = int(item["amount"])
+            p_row = engine.conn.execute("SELECT * FROM people WHERE id = ?", (to_acc,)).fetchone()
+            if p_row is not None:
+                if p_row["status"] != "alive":
+                    raise RefusalError("Recipient cannot receive payment")
+                if item.get("require_present") and effective_person_location(engine.conn, p_row, cur_time)[0] != cur_player["location_id"]:
+                    raise RefusalError("Recipient is no longer here")
+            bal = account_balance(engine.conn, cur_player["id"])
+            if bal < amt:
+                raise RefusalError(f"Insufficient funds: have {bal} scrip, need {amt}")
+            transfer_money(
+                engine.conn,
+                engine.log,
+                sim_time=cur_time,
+                from_account=cur_player["id"],
+                to_account=to_acc,
+                amount=amt,
+                description=item["reason"],
+                entry_type="payment",
+                actor_id=cur_player["id"],
+                location_id=cur_player["location_id"],
+            )
+            to_ref = _person_safe_ref(p_row, met_ids) if p_row is not None else to_acc
+            outcomes.append({"act": "pay", "to": to_ref, "amount": amt, "reason": item["reason"]})
+
+        elif verb == "give":
+            npc = engine.conn.execute("SELECT * FROM people WHERE id = ?", (item["to_person_id"],)).fetchone()
+            validate_live_interaction(engine.conn, cur_player, npc, sim_time=cur_time, verb="give")
+            slug = item["object_slug"]
+            st = get_attribute(engine.conn, f"object:{slug}", "state", None)
+            if not isinstance(st, dict) or st.get("holder_type") != "person" or st.get("holder_id") != cur_player["id"]:
+                raise RefusalError(f"You are no longer carrying '{item['object_label']}'")
+            engine.log.append(
+                sim_time=cur_time,
+                event_type="attribute_set",
+                actor_id=cur_player["id"],
+                location_id=cur_player["location_id"],
+                visibility="public",
+                payload={
+                    "subject_id": f"object:{slug}",
+                    "key": "state",
+                    "value": {
+                        "label": item["object_label"],
+                        "holder_type": "person",
+                        "holder_id": npc["id"],
+                    },
+                },
+            )
+            outcomes.append({"act": "give", "to": _person_safe_ref(npc, met_ids), "object": item["object_label"]})
+
+        elif verb == "tell":
+            npc = engine.conn.execute("SELECT * FROM people WHERE id = ?", (item["to_person_id"],)).fetchone()
+            fid = item["fact_id"]
+            fact = player_visible_fact_lookup(engine.conn, cur_player["id"], fid)
+            if fact is None or not person_knows(engine.conn, cur_player["id"], fid):
+                raise RefusalError("Unknown fact")
+            validate_live_interaction(engine.conn, cur_player, npc, sim_time=cur_time, verb="tell")
+            engine._mark_person_met(npc["id"])
+            met_ids.add(npc["id"])
+            engine.log.append(
+                sim_time=cur_time,
+                event_type="dialogue_told",
+                actor_id=cur_player["id"],
+                location_id=cur_player["location_id"],
+                visibility="public",
+                payload={
+                    "to_person_id": npc["id"],
+                    "fact_id": fid,
+                    "reveal_source": bool(item.get("reveal_source")),
+                },
+            )
+            relayed = latest_belief_for_relay(engine.conn, cur_player["id"], fid)
+            if relayed is None:
+                raise RefusalError("Unknown fact")
+            grant_claim(
+                engine.conn,
+                engine.log,
+                sim_time=cur_time,
+                person_id=npc["id"],
+                fact_id=fid,
+                source_type="told_by",
+                source_person_id=cur_player["id"],
+                belief=relayed[0],
+                keep_source_private=False,
+                visibility="private",
+                location_id=cur_player["location_id"],
+            )
+            outcomes.append({"act": "tell", "to": _person_safe_ref(npc, met_ids), "fact": fid})
+
+        elif verb == "walk":
+            if cur_player["ship_id"] is not None:
+                raise RefusalError("Cannot walk away while aboard an underway ship")
+            dest = engine.conn.execute("SELECT * FROM places WHERE id = ?", (item["to_place_id"],)).fetchone()
+            if dest is None:
+                raise RefusalError("Destination no longer exists")
+            route = engine.conn.execute(
+                "SELECT travel_minutes FROM routes WHERE from_place_id = ? AND to_place_id = ?",
+                (cur_player["location_id"], dest["id"]),
+            ).fetchone()
+            if route is None:
+                raise RefusalError(f"{dest['name']} is not directly reachable from here")
+            minutes = int(route["travel_minutes"])
+            arrival_time = add_duration(cur_time, minutes=minutes)
+            open_ok, open_reason = is_place_open(dest, arrival_time)
+            if not open_ok:
+                raise RefusalError(open_reason)
+            adv = engine._advance_to(arrival_time, through=False, reason=f"attempt:{proposal_id}:walk")
+            if adv.get("stopped_for_decision"):
+                stopped_for_decision = True
+                stop_reason = adv.get("stop_reason")
+                outcomes.append(
+                    {
+                        "act": "walk",
+                        "to": dest["name"],
+                        "stopped_for_decision": True,
+                        "stop_reason": stop_reason,
+                    }
+                )
+                break
+            cur_after = engine.conn.execute("SELECT * FROM people WHERE id = ?", (cur_player["id"],)).fetchone()
+            if cur_after is None or cur_after["status"] != "alive":
+                raise RefusalError("Cannot finish walking while deceased")
+            if cur_after["ship_id"] is not None:
+                raise RefusalError("Cannot walk away while aboard an underway ship")
+            engine.log.append(
+                sim_time=engine._current_time(),
+                event_type="person_moved",
+                actor_id=cur_player["id"],
+                location_id=dest["id"],
+                visibility="public",
+                payload={
+                    "person_id": cur_player["id"],
+                    "from_place_id": cur_player["location_id"],
+                    "to_place_id": dest["id"],
+                    "minutes": minutes,
+                    "activity": "arrived",
+                },
+            )
+            outcomes.append({"act": "walk", "to": dest["name"], "minutes": minutes})
+
+        elif verb == "ask":
+            npc = engine.conn.execute("SELECT * FROM people WHERE id = ?", (item["who_person_id"],)).fetchone()
+            validate_live_interaction(engine.conn, cur_player, npc, sim_time=cur_time, verb="ask")
+            rel = engine.conn.execute(
+                "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
+                (npc["id"], cur_player["id"]),
+            ).fetchone()
+            trust = int(rel["trust"]) if rel is not None else 0
+            npc_label = _person_safe_label(npc, met_ids)
+            npc_ref = _person_safe_ref(npc, met_ids)
+
+            if item.get("to_place_id"):
+                # Asking someone to walk somewhere with you requires positive rapport (>= 5) and open route
+                dest = engine.conn.execute("SELECT * FROM places WHERE id = ?", (item["to_place_id"],)).fetchone()
+                route = engine.conn.execute(
+                    "SELECT travel_minutes FROM routes WHERE from_place_id = ? AND to_place_id = ?",
+                    (cur_player["location_id"], item["to_place_id"]),
+                ).fetchone()
+                open_ok = False
+                if dest is not None and route is not None:
+                    open_ok, _ = is_place_open(dest, add_duration(cur_time, minutes=int(route["travel_minutes"])))
+                if trust >= 5 and npc["ship_id"] is None and dest is not None and route is not None and open_ok:
+                    arr_time = add_duration(cur_time, minutes=int(route["travel_minutes"]))
+                    override_until = add_duration(arr_time, minutes=30)
+                    engine.log.append(
+                        sim_time=cur_time,
+                        event_type="person_moved",
+                        actor_id=npc["id"],
+                        location_id=dest["id"],
+                        visibility="public",
+                        payload={
+                            "person_id": npc["id"],
+                            "from_place_id": cur_player["location_id"],
+                            "to_place_id": dest["id"],
+                            "minutes": int(route["travel_minutes"]),
+                            "activity": "accompanied",
+                        },
+                    )
+                    engine.log.append(
+                        sim_time=cur_time,
+                        event_type="person_override_set",
+                        actor_id=npc["id"],
+                        location_id=dest["id"],
+                        visibility="system",
+                        payload={
+                            "person_id": npc["id"],
+                            "location_id": dest["id"],
+                            "activity": f"at {dest['name']}",
+                            "until": override_until,
+                        },
+                    )
+                    outcomes.append(
+                        {
+                            "act": "ask",
+                            "who": npc_ref,
+                            "request": item["request"],
+                            "accepted": True,
+                            "response": f"{npc_label} agrees and heads to {dest['name']}.",
+                        }
+                    )
+                else:
+                    outcomes.append(
+                        {
+                            "act": "ask",
+                            "who": npc_ref,
+                            "request": item["request"],
+                            "accepted": False,
+                            "response": f"{npc_label} turns down the request.",
+                        }
+                    )
+            elif item.get("meet_place_id"):
+                # Arranging to meet later records an open promise/appointment (no raw scheduled effects)
+                m_place = engine.conn.execute("SELECT * FROM places WHERE id = ?", (item["meet_place_id"],)).fetchone()
+                meet_at = add_duration_spec(cur_time, item["meet_in"])
+                open_ok = False
+                if m_place is not None:
+                    open_ok, _ = is_place_open(m_place, meet_at)
+                if trust >= 0 and m_place is not None and open_ok:
+                    next_num = int(get_meta(engine.conn, "next_promise_num", "1") or "1")
+                    prom_id = f"prom-{next_num:04d}"
+                    summary = f"Meet at {m_place['name']}: {item['request']}"
+                    engine.log.append(
+                        sim_time=cur_time,
+                        event_type="promise_created",
+                        actor_id=cur_player["id"],
+                        location_id=cur_player["location_id"],
+                        visibility="public",
+                        payload={
+                            "promise_id": prom_id,
+                            "promiser_id": cur_player["id"],
+                            "promisee_id": npc["id"],
+                            "summary": summary,
+                            "due_at": meet_at,
+                        },
+                    )
+                    outcomes.append(
+                        {
+                            "act": "ask",
+                            "who": npc_ref,
+                            "request": item["request"],
+                            "accepted": True,
+                            "appointment_id": prom_id,
+                            "meet_place": m_place["name"],
+                            "meet_at": meet_at,
+                            "response": f"{npc_label} agrees to meet at {m_place['name']}.",
+                        }
+                    )
+                else:
+                    outcomes.append(
+                        {
+                            "act": "ask",
+                            "who": npc_ref,
+                            "request": item["request"],
+                            "accepted": False,
+                            "response": f"{npc_label} declines to make an appointment.",
+                        }
+                    )
+            else:
+                if trust >= 0:
+                    outcomes.append(
+                        {
+                            "act": "ask",
+                            "who": npc_ref,
+                            "request": item["request"],
+                            "accepted": True,
+                            "response": f"{npc_label} agrees.",
+                        }
+                    )
+                else:
+                    outcomes.append(
+                        {
+                            "act": "ask",
+                            "who": npc_ref,
+                            "request": item["request"],
+                            "accepted": False,
+                            "response": f"{npc_label} refuses.",
+                        }
+                    )
+
+        elif verb == "take":
+            slug = item["object_slug"]
+            st = get_attribute(engine.conn, f"object:{slug}", "state", None)
+            if isinstance(st, dict):
+                if st.get("holder_type") == "person":
+                    if st.get("holder_id") == cur_player["id"]:
+                        raise RefusalError(f"You are already carrying '{item['object_label']}'")
+                    raise RefusalError("Someone else is holding that object")
+                if st.get("holder_type") == "place" and st.get("holder_id") != cur_player["location_id"]:
+                    raise RefusalError("That object is not here")
+            engine.log.append(
+                sim_time=cur_time,
+                event_type="attribute_set",
+                actor_id=cur_player["id"],
+                location_id=cur_player["location_id"],
+                visibility="public",
+                payload={
+                    "subject_id": f"object:{slug}",
+                    "key": "state",
+                    "value": {
+                        "label": item["object_label"],
+                        "holder_type": "person",
+                        "holder_id": cur_player["id"],
+                    },
+                },
+            )
+            outcomes.append({"act": "take", "object": item["object_label"]})
+
+        elif verb == "leave":
+            slug = item["object_slug"]
+            st = get_attribute(engine.conn, f"object:{slug}", "state", None)
+            if not isinstance(st, dict) or st.get("holder_type") != "person" or st.get("holder_id") != cur_player["id"]:
+                raise RefusalError(f"You are not carrying '{item['object_label']}'")
+            engine.log.append(
+                sim_time=cur_time,
+                event_type="attribute_set",
+                actor_id=cur_player["id"],
+                location_id=cur_player["location_id"],
+                visibility="public",
+                payload={
+                    "subject_id": f"object:{slug}",
+                    "key": "state",
+                    "value": {
+                        "label": item["object_label"],
+                        "holder_type": "place",
+                        "holder_id": cur_player["location_id"],
+                    },
+                },
+            )
+            outcomes.append({"act": "leave", "object": item["object_label"], "place": cur_player["location_id"]})
+
+        elif verb == "spend_time":
+            target_time = add_duration(cur_time, seconds=int(item["seconds"]))
+            adv = engine._advance_to(target_time, through=False, reason=f"attempt:{proposal_id}:spend_time")
+            entry: dict[str, Any] = {
+                "act": "spend_time",
+                "minutes": int(item["minutes"]),
+                "time": engine._current_time(),
+            }
+            if adv.get("stopped_for_decision"):
+                stopped_for_decision = True
+                stop_reason = adv.get("stop_reason")
+                entry["stopped_for_decision"] = True
+                entry["stop_reason"] = stop_reason
+                outcomes.append(entry)
+                break
+            outcomes.append(entry)
+
+        elif verb == "change_trust":
+            npc = engine.conn.execute("SELECT * FROM people WHERE id = ?", (item["who_person_id"],)).fetchone()
+            validate_live_interaction(engine.conn, cur_player, npc, sim_time=cur_time, verb="interact")
+            engine.log.append(
+                sim_time=cur_time,
+                event_type="relationship_updated",
+                actor_id=npc["id"],
+                location_id=cur_player["location_id"],
+                visibility="private",
+                payload={
+                    "person_id": npc["id"],
+                    "target_id": cur_player["id"],
+                    "trust_delta": int(item["delta"]),
+                    "note": item.get("note", ""),
+                },
+            )
+            outcomes.append({"act": "change_trust", "who": _person_safe_ref(npc, met_ids), "delta": int(item["delta"])})
+
+        elif verb in ("damage", "repair"):
+            subj_id = item["subject_id"]
+            key = item["key"]
+            mn = float(item["min"])
+            mx = float(item["max"])
+            sign = int(item["sign"])
+            default_v = DECLARED_PHYSICAL_RANGES[key][2] if key in DECLARED_PHYSICAL_RANGES else mn
+            cur_val = get_attribute(engine.conn, subj_id, key, default_v)
+            if isinstance(cur_val, bool) or not isinstance(cur_val, (int, float)):
+                raise RefusalError(f"Attribute '{key}' is not a numeric physical value")
+            new_val = round(float(cur_val) + sign * float(item["amount"]), 6)
+            if new_val < mn or new_val > mx:
+                raise RefusalError(f"Physical value '{key}' would exceed declared range [{mn}, {mx}]")
+            engine.log.append(
+                sim_time=cur_time,
+                event_type="attribute_set",
+                actor_id=cur_player["id"],
+                location_id=cur_player["location_id"],
+                visibility="public",
+                payload={"subject_id": subj_id, "key": key, "value": new_val},
+            )
+            outcomes.append(
+                {
+                    "act": verb,
+                    "target": item["display_name"],
+                    "key": key,
+                    "value": new_val,
+                }
+            )
+
+        elif verb == "hurt":
+            target = engine.conn.execute("SELECT * FROM people WHERE id = ?", (item["who_person_id"],)).fetchone()
+            if target is None or target["status"] != "alive":
+                raise RefusalError("Target is not alive")
+            if target["id"] != cur_player["id"]:
+                validate_live_interaction(engine.conn, cur_player, target, sim_time=cur_time, verb="hurt")
+            raw_hp = get_attribute(engine.conn, target["id"], "health", 100)
+            cur_hp = int(raw_hp) if isinstance(raw_hp, (int, float)) else 100
+            new_hp = cur_hp - int(item["delta"])
+            if new_hp <= 0:
+                raise RefusalError("Fatal injury must use the 'die' act")
+            engine.log.append(
+                sim_time=cur_time,
+                event_type="attribute_set",
+                actor_id=cur_player["id"],
+                location_id=cur_player["location_id"],
+                visibility="public",
+                payload={"subject_id": target["id"], "key": "health", "value": new_hp},
+            )
+            engine.log.append(
+                sim_time=cur_time,
+                event_type="attribute_set",
+                actor_id=cur_player["id"],
+                location_id=cur_player["location_id"],
+                visibility="public",
+                payload={"subject_id": target["id"], "key": "last_injury", "value": item["cause"]},
+            )
+            who_ref = target["id"] if target["id"] == cur_player["id"] else _person_safe_ref(target, met_ids)
+            outcomes.append({"act": "hurt", "who": who_ref, "health": new_hp, "cause": item["cause"]})
+
+        elif verb == "die":
+            target = engine.conn.execute("SELECT * FROM people WHERE id = ?", (item["who_person_id"],)).fetchone()
+            if target is None or target["status"] == "dead":
+                raise RefusalError("Person is already dead")
+            if target["id"] != cur_player["id"]:
+                validate_live_interaction(engine.conn, cur_player, target, sim_time=cur_time, verb="kill")
+            process_person_death(
+                engine.conn,
+                engine.log,
+                sim_time=cur_time,
+                person_id=target["id"],
+                cause=item["cause"],
+                official_cause=item.get("official_cause"),
+            )
+            # Return ONLY the public death notice (never unofficial cause or private estate balance!)
+            notice: dict[str, Any] = {
+                "person": target["name"],
+                "died_at": cur_time,
+            }
+            if item.get("official_cause"):
+                notice["official_cause"] = item["official_cause"]
+            death_notice = notice
+            outcomes.append({"act": "die", **notice})
+
+        # Let world situations react naturally after each step
+        evaluate_all_situations_resolutions(engine.conn, engine.log, sim_time=engine._current_time())
+
+    res: dict[str, Any] = {
+        "improvised": True,
+        "text": params["text"],
+        "acts": outcomes,
+    }
+    if death_notice is not None:
+        res["death"] = death_notice
+    if stopped_for_decision:
+        res["stopped_for_decision"] = True
+        if stop_reason:
+            res["stop_reason"] = stop_reason
+    return res

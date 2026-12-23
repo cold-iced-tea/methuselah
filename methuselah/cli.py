@@ -609,7 +609,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_att = sub.add_parser("attempt")
     p_att.add_argument("--text", required=True)
-    p_att.add_argument("--effects", required=True)
+    p_att.add_argument("--acts", default=None)
+    p_att.add_argument("--effects", default=None)
 
     p_conf = sub.add_parser("confirm")
     p_conf.add_argument("proposal_id")
@@ -740,11 +741,21 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     data = eng.act_list(storyteller=storyteller)
             elif cmd == "attempt":
+                if args.effects is not None:
+                    raise RefusalError(
+                        "attempt no longer takes raw --effects; use --acts with a JSON list of ordinary acts "
+                        "(pay, give, tell, walk, ask, take, leave, spend_time, change_trust, damage, repair, hurt, die)"
+                    )
+                if args.acts is None:
+                    raise RefusalError(
+                        "attempt requires --acts with a JSON list of ordinary acts "
+                        "(pay, give, tell, walk, ask, take, leave, spend_time, change_trust, damage, repair, hurt, die)"
+                    )
                 try:
-                    effects = json.loads(args.effects)
+                    acts = json.loads(args.acts)
                 except json.JSONDecodeError as exc:
-                    raise RefusalError(f"Invalid --effects JSON: {exc}") from exc
-                data = eng.propose_attempt(text=args.text, effects=effects)
+                    raise RefusalError(f"Invalid --acts JSON: {exc}") from exc
+                data = eng.propose_attempt(text=args.text, acts=acts)
             elif cmd == "confirm":
                 data = eng.confirm(args.proposal_id, by_player=args.by_player)
             elif cmd == "decline":

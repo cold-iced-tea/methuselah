@@ -67,6 +67,7 @@ from methuselah.queue import (
     register_queue_handlers,
     schedule_due_event,
 )
+from methuselah import improvise
 from methuselah.situations import (
     _required_facts_for_action,
     evaluate_all_conditions,
@@ -85,7 +86,6 @@ from methuselah.situations import (
     render_prose,
     resolve_ref,
     trigger_default_outcome,
-    validate_improvised_effects,
 )
 from methuselah.visibility import (
     filter_talk_response,
@@ -1553,7 +1553,7 @@ class Engine:
                 {"command": "talk <person> --topic <text>", "description": "Ask someone present about a topic in your own words."},
                 {"command": "tell <person> --fact <id>", "description": "Share a fact you know with someone present (creates a proposal)."},
                 {"command": "act [action]", "description": "List actions you can take here now, or propose one by ID or plain words."},
-                {"command": "attempt --text <text> --effects <json>", "description": "Propose an improvised action using world rules."},
+                {"command": "attempt --text <text> --acts <json>", "description": "Propose an improvised action from ordinary acts: pay, give, tell, walk, ask, take, leave, spend_time, change_trust, damage, repair, hurt, or die."},
                 {"command": "pay <person> <amount> --for <reason>", "description": "Propose paying scrip to someone."},
                 {"command": "job list|take|work|quit", "description": "Inspect, accept, work, or leave jobs."},
                 {"command": "contract show|offer|sign", "description": "Inspect, offer, or sign contracts."},
@@ -2700,38 +2700,8 @@ class Engine:
                 cost={"money": cost_money, "minutes": cost_minutes},
             )
 
-    def _validate_attempt_effects(self, effects: Any, player: sqlite3.Row) -> list[dict[str, Any]]:
-        return validate_improvised_effects(
-            self.conn,
-            effects,
-            player_id=player["id"],
-            place_id=player["location_id"],
-            at_time=self._current_time(),
-            depth=0,
-            is_deferred=False,
-        )
-
-    def propose_attempt(self, *, text: str, effects: list[dict[str, Any]]) -> dict[str, Any]:
-        if not text.strip():
-            raise RefusalError("Attempt text cannot be empty")
-        with self._write_tx():
-            self._ensure_loaded()
-            self._sync_real_clock_if_needed()
-            player = self._player_row()
-            validated = self._validate_attempt_effects(effects, player)
-            player_outflow = sum(
-                int(e["amount"])
-                for e in validated
-                if str(e.get("type", "")).lower() == "money_transfer"
-                and (e.get("from") == "$player" or e.get("from") == player["id"])
-            )
-            return self._create_proposal(
-                action_type="attempt",
-                summary=f"Improvised attempt: {text}",
-                params={"text": text, "effects": validated},
-                cost={"money": player_outflow, "minutes": 0},
-                improvised=True,
-            )
+    def propose_attempt(self, *, text: str, acts: list[dict[str, Any]]) -> dict[str, Any]:
+        return improvise.propose_attempt(self, text=text, acts=acts)
 
     def confirm(self, proposal_id: str, *, by_player: str = "") -> dict[str, Any]:
         with self._write_tx():
@@ -3144,40 +3114,13 @@ class Engine:
                 result = {"action_id": act_id, "succeeded": succeeded, "minutes": cost_minutes}
 
             elif atype == "attempt":
-                effects = self._validate_attempt_effects(params["effects"], player)
-                self.log.append(
-                    sim_time=now,
-                    event_type="improvised_attempt_applied",
-                    actor_id=player["id"],
-                    location_id=player["location_id"],
-                    visibility="public",
-                    payload={"text": params["text"], "improvised": True, "effects_count": len(effects)},
+                result = improvise.confirm_attempt(
+                    self,
+                    proposal_id=proposal_id,
+                    params=params,
+                    player=player,
+                    now=now,
                 )
-                death_result = None
-                for eff_idx, eff in enumerate(effects):
-                    etype = str(eff.get("type", "")).lower().replace("-", "_")
-                    if etype == "person_dies":
-                        who = player["id"] if eff.get("who") == "$player" else str(eff.get("who"))
-                        official_cause = eff.get("official_cause")
-                        if official_cause is None and eff.get("cause_official"):
-                            official_cause = eff.get("cause")
-                        death_result = process_person_death(
-                            self.conn,
-                            self.log,
-                            sim_time=now,
-                            person_id=who,
-                            cause=str(eff.get("cause", "died")),
-                            official_cause=str(official_cause).strip() if official_cause else None,
-                        )
-                    else:
-                        execute_effect(
-                            self.conn, self.log, eff,
-                            sim_time=now, situation_id=None, bindings={}, player_id=player["id"],
-                            origin=f"attempt:{proposal_id}", effect_ordinal=eff_idx, improvised=True,
-                        )
-                result = {"improvised": True, "text": params["text"]}
-                if death_result:
-                    result["death"] = death_result
 
             # Cancel contract decision pause if contract was just signed
             if atype == "contract_sign":
