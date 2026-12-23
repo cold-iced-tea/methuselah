@@ -764,6 +764,8 @@ def validate_opening(
         if ent.get("id") not in people:
             errors.append(f"opening.json: unknown present person '{ent.get('id')}'")
     lower_text = text.lower()
+    if "asked for work" in lower_text:
+        errors.append("opening.json: text must not assume the player already 'asked for work'")
     for term in ("seal", "leak", "640", "silence clause", "pressurized", "dov", "recording", "last hand", "patient margin"):
         if term in lower_text:
             errors.append(f"opening.json: hidden/spoiling term '{term}' found in player-facing text")
@@ -1062,6 +1064,7 @@ def validate_jobs(
     people: dict[str, dict[str, Any]],
     errors: list[str],
     notes: list[str],
+    facts: dict[str, dict[str, Any]] | None = None,
 ) -> None:
     jobs_dir = content_dir / "jobs"
     if not jobs_dir.is_dir():
@@ -1078,11 +1081,49 @@ def validate_jobs(
             errors.append(f"job '{jid}': unknown recipient_id '{job['recipient_id']}'")
         if not isinstance(job.get("pay"), int) or job["pay"] < 0:
             errors.append(f"job '{jid}': invalid pay '{job.get('pay')}'")
-        if not isinstance(job.get("duration_hours"), int) or job["duration_hours"] <= 0:
-            errors.append(f"job '{jid}': invalid duration_hours '{job.get('duration_hours')}'")
+        dur_h = job.get("duration_hours")
+        if not isinstance(dur_h, int) or dur_h <= 0:
+            errors.append(f"job '{jid}': invalid duration_hours '{dur_h}'")
         if job.get("job_kind") not in JOB_KINDS:
             errors.append(f"job '{jid}': invalid job_kind '{job.get('job_kind')}'")
+        if "slot" in job and (not isinstance(job["slot"], str) or not job["slot"].strip()):
+            errors.append(f"job '{jid}': invalid slot '{job.get('slot')}'")
+        if "max_per_day" in job and (not isinstance(job["max_per_day"], int) or job["max_per_day"] <= 0):
+            errors.append(f"job '{jid}': invalid max_per_day '{job.get('max_per_day')}'")
+        if "includes_meal" in job and not isinstance(job["includes_meal"], bool):
+            errors.append(f"job '{jid}': includes_meal must be bool")
+        if "open_hours_required" in job and not isinstance(job["open_hours_required"], bool):
+            errors.append(f"job '{jid}': open_hours_required must be bool")
+        if "expires_at" in job and job["expires_at"] is not None:
+            if not isinstance(job["expires_at"], str) or not ISO_RE.match(job["expires_at"]):
+                errors.append(f"job '{jid}': invalid expires_at '{job.get('expires_at')}'")
+        if "events" in job:
+            evs = job["events"]
+            if not isinstance(evs, list):
+                errors.append(f"job '{jid}': events must be a list")
+            else:
+                max_min = (dur_h * 60) if isinstance(dur_h, int) and dur_h > 0 else 0
+                for eidx, ev in enumerate(evs):
+                    if not isinstance(ev, dict):
+                        errors.append(f"job '{jid}': events[{eidx}] must be an object")
+                        continue
+                    at_m = ev.get("at_minute")
+                    if not isinstance(at_m, int) or at_m <= 0 or (max_min and at_m >= max_min):
+                        errors.append(f"job '{jid}': events[{eidx}].at_minute '{at_m}' must be in (0, {max_min})")
+                    if not isinstance(ev.get("text"), str) or not ev["text"].strip():
+                        errors.append(f"job '{jid}': events[{eidx}].text must be a non-empty string")
+                    ev_fact = ev.get("fact")
+                    if ev_fact is not None and facts is not None and ev_fact not in facts:
+                        errors.append(f"job '{jid}': events[{eidx}].fact unknown fact '{ev_fact}'")
     notes.append(f"PASS jobs/: {len(jobs)} explicit job file(s) validated.")
+
+
+_TOPIC_DOMAINS: dict[str, set[str]] = {
+    "earth": {"earth"},
+    "long_life": {"long life", "long-life"},
+    "copies": {"copy", "copies"},
+    "heirs": {"heir", "heirs"},
+}
 
 
 def validate_person_topics(
@@ -1095,6 +1136,7 @@ def validate_person_topics(
     places: dict[str, dict[str, Any]],
     used_conditions: set[str],
     errors: list[str],
+    wake_seen: dict[str, str] | None = None,
 ) -> None:
     app = pe.get("appearance")
     if not isinstance(app, str) or not app.strip():
@@ -1108,6 +1150,18 @@ def validate_person_topics(
         for word in APPEARANCE_TITLE_WORDS:
             if re.search(rf"\b{re.escape(word)}\b", app_low):
                 errors.append(f"person '{pid}': appearance leaks job title word '{word}'")
+
+    for field in ("greeting", "refusal_reply", "repeat_reply", "wake_reply"):
+        val = pe.get(field)
+        if not isinstance(val, str) or not val.strip():
+            errors.append(f"person '{pid}': missing non-empty '{field}' string")
+    wake = pe.get("wake_reply")
+    if wake_seen is not None and isinstance(wake, str) and wake.strip():
+        norm_wake = " ".join(wake.lower().split())
+        if norm_wake in wake_seen:
+            errors.append(f"person '{pid}': wake_reply duplicates '{wake_seen[norm_wake]}'")
+        else:
+            wake_seen[norm_wake] = pid
 
     topics = pe.get("topics")
     if not isinstance(topics, list):
@@ -1124,6 +1178,13 @@ def validate_person_topics(
         ask = topic.get("ask")
         if not isinstance(ask, list) or not ask or not all(isinstance(w, str) and w.strip() for w in ask):
             errors.append(f"person '{pid}': topics[{tidx}].ask must be a non-empty list of strings")
+        else:
+            ask_low = {w.strip().lower() for w in ask}
+            matched_domains = sorted(d for d, keys in _TOPIC_DOMAINS.items() if ask_low & keys)
+            if len(matched_domains) > 1:
+                errors.append(
+                    f"person '{pid}': topics[{tidx}].ask bundles multiple domains {matched_domains}"
+                )
         says = topic.get("says")
         if not isinstance(says, str) or not says.strip():
             errors.append(f"person '{pid}': topics[{tidx}].says must be a non-empty string")
@@ -1400,6 +1461,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
     known_by_person: dict[str, set[str]] = {}
     told_edges: list[tuple[str, str, str]] = []
 
+    wake_seen: dict[str, str] = {}
     for pid, pe in people.items():
         if pe.get("home") not in places:
             errors.append(f"person '{pid}': unknown home '{pe.get('home')}'")
@@ -1545,6 +1607,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
             places,
             used_conditions,
             errors,
+            wake_seen,
         )
 
     for listener, speaker, fid in told_edges:
@@ -1585,7 +1648,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
         forbidden_literals.add(obj["name"])
 
     player_start = validate_opening(content_dir, places, people, errors, notes)
-    validate_jobs(content_dir, places, people, errors, notes)
+    validate_jobs(content_dir, places, people, errors, notes, facts)
 
     for sid, sit in sorted(situations.items()):
         roles = sit.get("roles", [])
