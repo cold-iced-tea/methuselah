@@ -1,0 +1,28 @@
+{
+  "id": "veridian-loop",
+  "name": "Veridian Loop",
+  "kind": "scheduled",
+  "berth": "berths-north",
+  "status": "berthed",
+  "route": "Ceres - Vesta - Pallas Belt circuit",
+  "timetable": {
+    "cycle_days": 77,
+    "next_departure": "2260-08-28T12:00",
+    "outbound_duration": "11w",
+    "dock_stay_days": 10
+  },
+  "departure_conditions": null,
+  "crew": [],
+  "berths": [
+    {"role": "cargo-hand", "pay": 1100, "voyage_duration": "11w", "status": "open", "note": "Requires valid vacuum safety certificate"}
+  ],
+  "contracts": [
+    {
+      "id": "contract-vl-spares-loop",
+      "parties": ["veridian-loop", "port-office"],
+      "status": "active",
+      "amount": 0,
+      "terms": "Rotating refinery spares, propellant drums, and circuit crew mail."
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "id": "wanjiru-counter",
+  "name": "Wanjiru's Counter",
+  "district": "docks",
+  "gravity_g": 0.03,
+  "description": "A narrow noodle counter bolted to the bulkhead off the main dock spine. Bowls clip to magnetic rings; broth stays low if you eat carefully. Noodles are 6 scrip. A hand-wiped credit slate hangs behind the kettle where crews settle their tabs—or do not.",
+  "exits": [
+    {"to": "docks-concourse", "minutes": 4},
+    {"to": "berth-14", "minutes": 8},
+    {"to": "old-company-decks-3", "minutes": 12}
+  ],
+  "open_hours": {
+    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    "from": "05:30",
+    "to": "23:30"
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "id": "patient-margin",
+  "name": "Patient Margin",
+  "kind": "independent",
+  "berth": "berth-14",
+  "status": "berthed",
+  "route": "Ceres - Outer Belt relay depots (9 weeks round trip)",
+  "timetable": null,
+  "departure_conditions": {
+    "target_departure": "2260-08-17T06:00",
+    "requires": ["cargo_loaded", "crew_complete"]
+  },
+  "crew": [
+    {"role": "captain", "person": "captain-oyelaran"},
+    {"role": "first-mate", "person": "ines-barrow"},
+    {"role": "deckhand", "person": "teo"},
+    {"role": "general-hand", "person": null}
+  ],
+  "berths": [
+    {"role": "general-hand", "pay": 1400, "voyage_duration": "9w", "status": "open", "note": "Paid on return"}
+  ],
+  "contracts": [
+    {
+      "id": "contract-pm-tab-wanjiru",
+      "parties": ["patient-margin", "wanjiru-lindqvist"],
+      "status": "active",
+      "amount": 640,
+      "terms": "Unpaid galley and provisions tab carried by the crew; settled when the ship sails and clears freight."
+    },
+    {
+      "id": "contract-pm-dov-silence",
+      "parties": ["patient-margin", "dov-amadi"],
+      "status": "active",
+      "amount": 1400,
+      "terms": "Final voyage pay owed to former general hand, conditioned on a non-disclosure clause regarding ship defects."
+    }
+  ]
+}

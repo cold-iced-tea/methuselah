@@ -1,0 +1,18 @@
+{
+  "id": "berth-14",
+  "name": "Berth 14",
+  "district": "docks",
+  "gravity_g": 0.03,
+  "description": "A worn independent berth on the southern dock arm. Umbilical lines sag gently beside the airlock collar, and stencil paint marks cargo clearances and fuel rates. The seal around the lock smells faintly of grease and dry dust.",
+  "exits": [
+    {"to": "docks-concourse", "minutes": 6},
+    {"to": "wanjiru-counter", "minutes": 8},
+    {"to": "repair-yard", "minutes": 5},
+    {"to": "berths-north", "minutes": 10}
+  ],
+  "open_hours": {
+    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    "from": "00:00",
+    "to": "24:00"
+  }
+}

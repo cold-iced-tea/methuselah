@@ -1,0 +1,16 @@
+{
+  "id": "hiring-hall",
+  "name": "Hiring Hall",
+  "district": "docks",
+  "gravity_g": 0.03,
+  "description": "Low benches strapped to the deck and three walls of shifting job boards. Crew berths, day shifts, certificate checks, and broker notes scroll past without ceremony. The room smells of damp coveralls and stale tea.",
+  "exits": [
+    {"to": "docks-concourse", "minutes": 4},
+    {"to": "claims-exchange", "minutes": 5}
+  ],
+  "open_hours": {
+    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    "from": "06:00",
+    "to": "20:00"
+  }
+}
