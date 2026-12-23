@@ -1,0 +1,43 @@
+{
+  "id": "petra-solis",
+  "name": "Petra Solis",
+  "age": 44,
+  "tier": "minor",
+  "home": "old-company-decks-3",
+  "job": {"title": "Seal fitter and hull welder", "place": "repair-yard", "pay": 0},
+  "money": 1180,
+  "traits": ["blunt", "pragmatic", "skilled"],
+  "skills": ["hull-repair", "maintenance", "inspection"],
+  "wants": [
+    "Get paid up front or directly by the lender for major seal jobs",
+    "Keep her weld bays booked without chasing bad debt"
+  ],
+  "relationships": [
+    {"to": "captain-oyelaran", "kind": "client", "trust": 20, "note": "Gave him an honest 1,900 scrip quote he deferred."},
+    {"to": "dov-amadi", "kind": "acquaintance", "trust": 35, "note": "Mentioned the deferred quote to him in passing."},
+    {"to": "sanaa-haddad", "kind": "client", "trust": 40, "note": "Leases the tow winch and manifold kit to the Second Thought."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:30", "place": "old-company-decks-3", "activity": "Sleeping in bunk pod"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:30", "to": "07:00", "place": "old-company-decks-3", "activity": "Transit to Repair Yard"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "18:00", "place": "repair-yard", "activity": "Fitting gaskets, welding locks, and running pressure tests"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:00", "to": "18:30", "place": "repair-yard", "activity": "Transit to Old Company Decks, Deck 3"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:30", "to": "24:00", "place": "old-company-decks-3", "activity": "Off shift on Deck 3"}
+  ],
+  "knows": [
+    {
+      "fact": "pm-seal-quote-deferred",
+      "belief": true,
+      "source": "personal:issued-quote",
+      "learned_at": "2260-08-10T15:00",
+      "keep_source_private": false,
+      "willing_when": [
+        {"type": "any", "conds": [
+          {"type": "asked_about", "topic": "seal"},
+          {"type": "asked_about", "topic": "patient-margin"},
+          {"type": "asked_about", "topic": "quote"}
+        ]}
+      ]
+    }
+  ]
+}

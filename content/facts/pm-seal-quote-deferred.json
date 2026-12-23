@@ -1,0 +1,7 @@
+{
+  "id": "pm-seal-quote-deferred",
+  "statement": "Petra Solis at the Repair Yard quoted 1,900 scrip and two days' work for a fitted replacement seal, and Captain Oyelaran deferred it until after the run.",
+  "truth": true,
+  "hidden": true,
+  "about": ["patient-margin", "petra-solis", "captain-oyelaran", "repair-yard"]
+}

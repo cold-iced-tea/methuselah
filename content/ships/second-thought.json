@@ -1,0 +1,29 @@
+{
+  "id": "second-thought",
+  "name": "Second Thought",
+  "kind": "independent",
+  "berth": "berths-north",
+  "status": "berthed",
+  "route": "Ceres - Local claims and orbital salvage (3 weeks round trip)",
+  "timetable": null,
+  "departure_conditions": {
+    "target_departure": "2260-08-18T12:00",
+    "requires": ["charter_signed"]
+  },
+  "crew": [
+    {"role": "captain", "person": "sanaa-haddad"},
+    {"role": "rigger", "person": null}
+  ],
+  "berths": [
+    {"role": "rigger", "pay": 600, "voyage_duration": "3w", "status": "open", "note": "Short salvage or beacon-repair charter"}
+  ],
+  "contracts": [
+    {
+      "id": "contract-st-tow-lease",
+      "parties": ["second-thought", "repair-yard"],
+      "status": "active",
+      "amount": 480,
+      "terms": "Quarterly lease on the heavy tow winch and vacuum manifold kit."
+    }
+  ]
+}

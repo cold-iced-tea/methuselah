@@ -1,0 +1,7 @@
+{
+  "id": "pm-inspection-pressurized",
+  "statement": "The inspection on file at the Port Office predates the Patient Margin's last voyage and was conducted in dock with the bay pressurized, masking any vacuum leak.",
+  "truth": true,
+  "hidden": true,
+  "about": ["patient-margin", "port-office", "tomas-vermeer"]
+}

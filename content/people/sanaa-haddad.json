@@ -1,0 +1,40 @@
+{
+  "id": "sanaa-haddad",
+  "name": "Sanaa Haddad",
+  "age": 48,
+  "tier": "minor",
+  "home": "berths-north",
+  "job": {"title": "Salvage pilot, Second Thought", "place": "berths-north", "pay": 0},
+  "money": 690,
+  "traits": ["pragmatic", "direct", "steady"],
+  "skills": ["piloting", "cargo-ops", "hull-repair", "prospecting"],
+  "wants": [
+    "Pay off the 480 scrip quarterly tow-winch lease",
+    "Book a clean three-week charter on a nearby claim or salvage job"
+  ],
+  "relationships": [
+    {"to": "harun-taleb", "kind": "neighbor", "trust": 35, "note": "Tied up near the Iron Lantern at North Berths."},
+    {"to": "petra-solis", "kind": "lessor", "trust": 40, "note": "Leases her manifold kit from Petra's yard."},
+    {"to": "ravi-deshmukh", "kind": "prospective-client", "trust": 30, "note": "Offered to haul a rig crew out to Kestrel-4 if funded."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "07:00", "place": "berths-north", "activity": "Sleeping aboard the Second Thought"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "13:00", "place": "berths-north", "activity": "Checking tow winch and beacon spares"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "13:00", "to": "13:10", "place": "berths-north", "activity": "Transit to Repair Yard"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "13:10", "to": "15:00", "place": "repair-yard", "activity": "Servicing vacuum manifold seals"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:00", "to": "15:10", "place": "repair-yard", "activity": "Transit to Berths North"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:10", "to": "24:00", "place": "berths-north", "activity": "Evening watch aboard the Second Thought"}
+  ],
+  "knows": [
+    {
+      "fact": "iron-lantern-thin-margin",
+      "belief": true,
+      "source": "overheard:berths-north",
+      "learned_at": "2260-08-12T17:20",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "asked_about", "topic": "iron-lantern"}
+      ]
+    }
+  ]
+}

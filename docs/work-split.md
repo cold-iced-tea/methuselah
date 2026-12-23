@@ -56,3 +56,24 @@ Edit only what you own. If you need a change elsewhere, say so in your report. P
 - Roles, places, ships and objects are typed variables. Pressures, effects, traces and prose refer to `$role`, never to a person's id. A hand-cast person is only a preferred binding.
 - Outcomes are exclusive: exactly one resolution or default outcome fires, first match in the listed order.
 - `tools/validate_content.py` must pass for the Patient Margin recast with different people and ship, and for an unrelated registrar situation.
+
+# Second additions (2026-12-23), after the content and first playtest came in. These win over anything above.
+
+## Players must be able to cause every resolution
+The first content set checks flags such as `audit_filed`, `self_disclosed`, `rig_online` and `source_named`, but nothing a player does can set them.
+- Situations gain `actions`: [{id, label, at (place or role), with (role, optional), if, cost {money, minutes}, chance (optional), effects, refusal}]. Every resolution must be reachable through actions, disclosed facts or contracts, starting from what a new player has. The validator proves this by search, for the default cast and one recast.
+- `act` lists the actions the player knows are possible here and now. `act ID` proposes one. An action appears only once the player has learned the facts it depends on.
+- Residents may take actions too: an optional `npc: {who, if, after}` lets a person act on their own schedule.
+
+## Things nobody wrote
+- `attempt --text TEXT --effects JSON` lets the storyteller propose an outcome for an idea the content did not foresee. Only vocabulary effects are allowed. The engine checks them by general rules (people present, money exists, physical limits, no hidden fact revealed as a side effect), logs the event as improvised, and applies it only after `confirm`.
+- `attempt` cannot resolve a situation directly. It changes conditions, and the situation responds.
+
+## Vocabulary
+- Add `learn_fact {who, fact, source}`: one person learns something. `set_fact hidden:false` means public knowledge and is for real publicity only.
+- Add `schedule {after, effects}` for consequences after a resolution, such as the loan repaid at 108 percent when the ship returns, or written off if it is lost.
+
+## The first hour
+- `content/opening.json` holds the player-facing start: at most 150 words, no hidden facts, ending on a moment where the player acts. `docs/scene-01.md` is background and must never reach a player.
+- `look` in the first hour shows places the player can name, with walking times and opening hours, and who is present by description until their name is learned. Commands accept names and descriptions as well as ids.
+- `help` explains in plain words what the player can try. The first time a job would take hours, the game says what the commitment is and that others will act meanwhile. Heir is explained the first time it matters.

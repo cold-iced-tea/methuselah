@@ -1,0 +1,43 @@
+{
+  "id": "jorgen-maki",
+  "name": "Jorgen Maki",
+  "age": 63,
+  "tier": "minor",
+  "home": "old-company-decks-3",
+  "job": {"title": null, "place": null, "pay": 0},
+  "money": 540,
+  "traits": ["observant", "patient", "retired-hand"],
+  "skills": ["deck-work", "maintenance", "courier"],
+  "wants": [
+    "Keep Deck 3 quiet and orderly after lights-out",
+    "Look out for younger hands before they sign bad contracts"
+  ],
+  "relationships": [
+    {"to": "dov-amadi", "kind": "neighbor", "trust": 35, "note": "Two veteran hands sharing a narrow bunk corridor."},
+    {"to": "emeka-sorensen", "kind": "neighbor", "trust": 30, "note": "Helps keep an eye on the Deck 1 lockers."},
+    {"to": "ravi-deshmukh", "kind": "neighbor", "trust": 25, "note": "Listens when Ravi gets worried about his claim."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "07:30", "place": "old-company-decks-3", "activity": "Sleeping lightly in bunk pod"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:30", "to": "10:00", "place": "old-company-decks-3", "activity": "Minding Deck 3 corridor and bunk payments"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "10:00", "to": "10:15", "place": "old-company-decks-3", "activity": "Transit to Wanjiru's Counter"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "10:15", "to": "11:30", "place": "wanjiru-counter", "activity": "Morning noodles and dock gossip"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "11:30", "to": "11:45", "place": "wanjiru-counter", "activity": "Transit to Old Company Decks, Deck 3"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "11:45", "to": "24:00", "place": "old-company-decks-3", "activity": "Reading and keeping watch on Deck 3"}
+  ],
+  "knows": [
+    {
+      "fact": "pm-dov-holds-readings",
+      "belief": true,
+      "source": "overheard:old-company-decks-3",
+      "learned_at": "2260-08-13T21:30",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "any", "conds": [
+          {"type": "asked_about", "topic": "dov"},
+          {"type": "asked_about", "topic": "patient-margin"}
+        ]}
+      ]
+    }
+  ]
+}

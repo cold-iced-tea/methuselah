@@ -1,0 +1,42 @@
+{
+  "id": "sunniva-achebe",
+  "name": "Sunniva Achebe",
+  "age": 23,
+  "tier": "named",
+  "home": "inner-rings-commons",
+  "job": {"title": "Clinic technician", "place": "clinic-spinning-ward", "pay": 52},
+  "money": 380,
+  "traits": ["gentle", "observant", "practical"],
+  "skills": ["medical-tech", "records"],
+  "wants": [
+    "Keep the centrifuge ward running without cutting corners",
+    "Help people caught between old lives and new bodies"
+  ],
+  "relationships": [
+    {"to": "ishaan-okafor", "kind": "neighbor", "trust": 45, "note": "Lives down the curved street in the Inner Rings."},
+    {"to": "leocadia-nwosu", "kind": "former-patient", "trust": 40, "note": "Logged her waking intake eight months ago."},
+    {"to": "wanjiru-lindqvist", "kind": "acquaintance", "trust": 30, "note": "Orders clinic supply parcels through Wanjiru's counter."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:30", "place": "inner-rings-commons", "activity": "Sleeping at home"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:30", "to": "06:50", "place": "inner-rings-commons", "activity": "Transit to Spinning Ward Clinic"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:50", "to": "15:00", "place": "clinic-spinning-ward", "activity": "Tending the 1 g centrifuge ward and intake logs"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:00", "to": "15:20", "place": "clinic-spinning-ward", "activity": "Transit to Inner Rings Commons"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:20", "to": "24:00", "place": "inner-rings-commons", "activity": "Off shift at home"}
+  ],
+  "knows": [
+    {
+      "fact": "sunniva-scan-witness",
+      "belief": true,
+      "source": "witnessed:clinic-spinning-ward",
+      "learned_at": "2259-12-14T10:20",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "any", "conds": [
+          {"type": "asked_about", "topic": "leocadia"},
+          {"type": "asked_about", "topic": "copy"}
+        ]}
+      ]
+    }
+  ]
+}

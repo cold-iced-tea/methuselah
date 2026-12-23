@@ -1,0 +1,28 @@
+{
+  "id": "cinnabar-express",
+  "name": "Cinnabar Express",
+  "kind": "scheduled",
+  "berth": "berths-north",
+  "status": "berthed",
+  "route": "Ceres - Earth fast courier and passenger transfer",
+  "timetable": {
+    "cycle_days": 280,
+    "next_departure": "2260-08-24T08:00",
+    "outbound_duration": "18w",
+    "dock_stay_days": 28
+  },
+  "departure_conditions": null,
+  "crew": [],
+  "berths": [
+    {"role": "steward", "pay": 2200, "voyage_duration": "18w", "status": "closed", "note": "Company contract; Earth-adapted applicants preferred"}
+  ],
+  "contracts": [
+    {
+      "id": "contract-ce-mail-earth",
+      "parties": ["cinnabar-express", "port-office"],
+      "status": "active",
+      "amount": 0,
+      "terms": "Priority diplomatic, clinical, and delayed-light correspondence packet for Earth."
+    }
+  ]
+}

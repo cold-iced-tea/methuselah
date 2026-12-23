@@ -1,0 +1,7 @@
+{
+  "id": "pm-crew-tab-unpaid",
+  "statement": "The Patient Margin crew owes Wanjiru Lindqvist 640 scrip on an unpaid galley tab that only gets settled if the ship sails.",
+  "truth": true,
+  "hidden": true,
+  "about": ["patient-margin", "wanjiru-lindqvist", "ines-barrow", "wanjiru-counter"]
+}
