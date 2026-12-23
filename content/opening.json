@@ -1,0 +1,37 @@
+{
+  "id": "opening",
+  "epoch": "2260-08-14T06:50",
+  "start_place": "wanjiru-counter",
+  "player": {
+    "money": 212,
+    "bunk_place": "old-company-decks-3",
+    "bunk_nights_paid": 6,
+    "job": null,
+    "heir": null,
+    "known_facts": []
+  },
+  "present_by_description": [
+    {
+      "id": "wanjiru-lindqvist",
+      "description": "the woman behind the noodle counter"
+    },
+    {
+      "id": "tunde-bhatt",
+      "description": "a young dock loader sitting off shift"
+    }
+  ],
+  "known_places": [
+    "wanjiru-counter",
+    "docks-concourse",
+    "berth-14",
+    "hiring-hall",
+    "port-office",
+    "repair-yard",
+    "claims-exchange",
+    "old-company-decks-3",
+    "middle-rings-plaza",
+    "civic-registry",
+    "clinic-spinning-ward"
+  ],
+  "text": "Tuesday, 14 August 2260, 06:50. Docks, Ceres. At 0.03 g, a dropped spoon takes three seconds to reach the deck.\n\nYou arrived with 212 scrip, a bunk paid for six nights on Old Company Decks, deck 3 (18 a night), no job, and no heir named. You stand at a bolted-down noodle counter; bowls are 6 scrip. Behind the kettle waits a watchful woman in her forties. Beside you sits a young dock loader off shift.\n\nAsked for work, she offers three clocks: a four-hour counter shift now for 38 plus a meal; a parcel due at the spinning-ward clinic in the Rings by 09:00 for 15; or an open hand's berth on a hauler leaving Friday, nine weeks for 1,400 on return.\n\nAt the last one, the loader goes still.\n\nWhat do you do?"
+}

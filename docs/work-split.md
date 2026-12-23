@@ -77,3 +77,8 @@ The first content set checks flags such as `audit_filed`, `self_disclosed`, `rig
 - `content/opening.json` holds the player-facing start: at most 150 words, no hidden facts, ending on a moment where the player acts. `docs/scene-01.md` is background and must never reach a player.
 - `look` in the first hour shows places the player can name, with walking times and opening hours, and who is present by description until their name is learned. Commands accept names and descriptions as well as ids.
 - `help` explains in plain words what the player can try. The first time a job would take hours, the game says what the commitment is and that others will act meanwhile. Heir is explained the first time it matters.
+
+# Third additions (2026-12-23)
+- `cost.money` is what the player must be able to afford. It is never charged by itself; only `money_transfer` effects move money.
+- An action whose only condition is that the player does not know something yet is a lead. `act` lists it only after a trace, a conversation or a visible sign has pointed the player there. Asking in the player's own words always works, listed or not.
+- `docs/storyteller.md` (content worker) tells an AI how to run a session. It must work for any capable model with only the command line.

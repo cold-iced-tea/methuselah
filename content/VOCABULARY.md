@@ -1,6 +1,6 @@
 # Methuselah Content Vocabulary
 
-Version: 2 (2026-12-23, aligned with post-design-review contract in `docs/work-split.md`)
+Version: 3 (2026-12-23, aligned with Second additions in `docs/work-split.md`)
 
 This file defines the exact JSON conventions, condition predicates, and effect
 verbs used under `content/`. The engine implements this vocabulary; content
@@ -27,16 +27,17 @@ files must not use verbs or fields outside it.
 - **Typed variables inside situations**:
   - `$<var>` refers to a role declared in `roles` (type `person`, `place`,
     `ship`, `object`, or `fact`). It is used identically in structured fields
-    (`if`, `effects`, `traces`, `ways_in`, `hidden_facts`, `initial_values`,
-    `resolutions`, `default_outcomes`) **and in prose strings** (rendered to the
-    bound entity's display name or label).
+    (`if`, `effects`, `actions`, `traces`, `ways_in`, `hidden_facts`,
+    `initial_values`, `resolutions`, `default_outcomes`) **and in prose
+    strings** (rendered to the bound entity's display name or label).
   - `$player` refers to the player character.
   - Situations never hardcode a literal person ID, ship ID, or character name
-    in pressures, effects, traces, ways in, outcomes, resolutions, or prose.
-    A role's `cast` value is only a preferred binding for the default campaign.
+    in pressures, effects, actions, traces, ways in, outcomes, resolutions, or
+    prose. A role's `cast` value is only a preferred binding for the default
+    campaign.
 - **System ledger accounts** for `money_transfer`:
   - `"hold:<contract_id>"` — hold account for funds promised to an unsigned
-    contract (released to payee on sign, refunded on cancel/decline).
+    contract (released to payee on sign, refunded on cancel).
   - `"escrow:<label>"` — escrow holding account.
   - `"civic:treasury"` — Ceres civic treasury.
   - `"external:<label>"` — external/off-map counterparty.
@@ -52,6 +53,31 @@ files must not use verbs or fields outside it.
 ## 2. File Schemas
 
 Each directory holds one JSON object per file, named `<id>.json`.
+
+### `content/opening.json`
+Player-facing start of a new campaign. At most **150 words** in `text`, zero
+hidden facts, ending on a moment where the player acts.
+```json
+{
+  "id": "opening",
+  "epoch": "2260-08-14T06:50",
+  "start_place": "wanjiru-counter",
+  "player": {
+    "money": 212,
+    "bunk_place": "old-company-decks-3",
+    "bunk_nights_paid": 6,
+    "job": null,
+    "heir": null,
+    "known_facts": []
+  },
+  "present_by_description": [
+    {"id": "wanjiru-lindqvist", "description": "the woman behind the noodle counter"},
+    {"id": "tunde-bhatt", "description": "a young dock loader off shift, watching the counter"}
+  ],
+  "known_places": ["wanjiru-counter", "docks-concourse", "berth-14", "port-office", "old-company-decks-3", "clinic-spinning-ward"],
+  "text": "..."
+}
+```
 
 ### `content/places/<id>.json`
 ```json
@@ -112,7 +138,7 @@ Exits are symmetric (every edge `A -> B` of `m` minutes has `B -> A` of `m` minu
   - If an entry's `activity` begins with `"Transit to "`, its duration must be
     `>=` shortest-path minutes from the previous entry's place to the next
     entry's place.
-  - Otherwise, if its `place` differs from the previous entry's `place`, the
+  - Otherwise, if its `place` differs from the previous entry's place`, the
     entry's own duration must be `>=` shortest-path minutes between them.
   - Wrap-around from Sunday `24:00` to Monday `00:00` is checked the same way.
 - `knows`: immutable initial knowledge claims. Multiple people may hold the
@@ -188,44 +214,29 @@ and `departure_conditions` to `null`.
 ```json
 {
   "id": "leaking-cargo-seal",
-  "summary": "$ship is due out from $berth in three days with a failing seal.",
+  "summary": "$ship is due out from $berth in three days with a failing $seal.",
   "starts_at": "2260-08-14T06:50",
   "roles": [
-    {
-      "role": "ship",
-      "type": "ship",
-      "requires": {"kind": "independent"},
-      "cast": "patient-margin"
-    },
-    {
-      "role": "captain",
-      "type": "person",
-      "requires": {"skills": ["piloting"], "traits": ["proud"]},
-      "cast": "captain-oyelaran"
-    },
-    {
-      "role": "berth",
-      "type": "place",
-      "requires": {"district": "docks"},
-      "cast": "berth-14"
-    },
-    {
-      "role": "seal_record",
-      "type": "object",
-      "label": "pressure-reading recording",
-      "requires": {},
-      "cast": "pressure-reading-recording"
-    },
-    {
-      "role": "leak_fact",
-      "type": "fact",
-      "requires": {"hidden": true},
-      "cast": "pm-seal-leaking-vacuum"
-    }
+    {"role": "ship", "type": "ship", "requires": {"kind": "independent"}, "cast": "patient-margin"},
+    {"role": "captain", "type": "person", "requires": {"skills": ["piloting"], "traits": ["proud"]}, "cast": "captain-oyelaran"}
   ],
   "hidden_facts": ["$leak_fact"],
   "initial_values": [
     {"subject": "$ship", "key": "seal_leak_kpa_hr", "value": 0.2}
+  ],
+  "actions": [
+    {
+      "id": "check-counter-slate",
+      "label": "Check the credit slate at $counter",
+      "at": "$counter",
+      "with": "$creditor",
+      "if": [],
+      "cost": {"money": 0, "minutes": 10},
+      "effects": [
+        {"type": "learn_fact", "who": "$player", "fact": "$tab_fact", "source": "document:$counter:credit-slate"}
+      ],
+      "refusal": "Nothing to read on the slate right now."
+    }
   ],
   "pressures": [
     {"id": "pressure-id", "after": "370m", "if": [...], "effects": [...]}
@@ -247,16 +258,21 @@ and `departure_conditions` to `null`.
 }
 ```
 - `roles[].type`: one of `"person"`, `"place"`, `"ship"`, `"object"`, `"fact"`.
-- `roles[].requires`:
-  - for `person`: `skills` (all required), `traits` (all required), `job_place` (place id), `job_null` (bool), `min_age` (int), `max_age` (int), `has_debt` (bool).
-  - for `ship`: `kind` (`independent` or `scheduled`), `status` (ship status).
-  - for `place`: `district` (string).
-  - for `fact`: `hidden` (bool), `truth` (bool).
-  - for `object`: optional `label` string on the role (symbolic world item).
 - `roles[].cast`: optional preferred binding ID (or string label for `object`).
+- `actions`: player-visible only once the player has learned every fact named in
+  `person_knows` conditions inside `if`.
+  - `at`: place role variable (`$<place_role>`).
+  - `with`: optional person role variable (`$<person_role>`).
+  - `cost`: `{"money": <int >= 0>, "minutes": <int >= 0>}`.
+  - `chance`: optional float in `(0, 1]`.
+  - `npc`: optional `{"who": "<person_role>", "if": [...], "after": "<duration>"}`
+    for actions a resident may take on their own clock.
+  - `refusal`: plain-language reason returned if attempted when conditions fail.
 - `hidden_facts`: list of `$<fact_role>` references.
 - `default_outcomes[].chance`: floats summing to `1.0` (tolerance `1e-6`).
-- `resolutions`: evaluated in listed order; first matching resolution fires and resolves the situation.
+- `resolutions`: evaluated in listed order; first matching resolution fires and
+  resolves the situation. Every resolution must be reachable via `actions`
+  starting from the initial state in `content/opening.json`.
 - `ways_in`: at least 3 independent entries with distinct `where_or_who` bindings.
 
 ---
@@ -290,10 +306,12 @@ Effects execute sequentially in list order:
 | `money_transfer` | `from`, `to`, `amount`, `memo`, optional `allow_debt` | Double-entry ledger transfer of `amount` scrip from `from` to `to`. Use `hold:<contract_id>` to hold unsigned-contract funds, release to payee on sign, or refund on cancel. Refuses if balance insufficient unless `allow_debt: true`. |
 | `contract_set` | `contract`, `status`, optional `parties`, optional `amount`, optional `terms` | Creates or updates a contract (`offered`, `signed`, `active`, `fulfilled`, `breached`, `cancelled`). |
 | `person_job` | `person`, `title`, `place`, `pay` | Updates `person`'s job (`title: null`, `place: null`, `pay: 0` sets unemployed). |
-| `set_fact` | `fact`, optional `truth`, optional `hidden` | Sets `fact`'s `truth` and/or `hidden` flag in world truth. |
+| `learn_fact` | `who`, `fact`, `source`, optional `belief`, optional `keep_source_private` | Records an immutable knowledge claim for `who` learned from `source` (`belief` defaults to the fact's current `truth`, `keep_source_private` defaults to `false`). Does not make the fact public. |
+| `set_fact` | `fact`, optional `truth`, optional `hidden` | Sets `fact`'s `truth` and/or `hidden` flag in world truth. `hidden: false` means genuine public knowledge and must only be used for real publicity. |
 | `set_value` | `subject`, `key`, `value` | Sets a tracked numeric, string, or boolean attribute on `subject`. |
 | `add_value` | `subject`, `key`, `delta` | Adds numeric `delta` to `subject.key` (initialized to `0` if unset). |
 | `ship_status` | `ship`, `status`, optional `note` | Transitions ship status (`berthed`, `departed`, `in_transit`, `arrived`, `grounded`, `lost`) and logs it. |
 | `emit_trace` | `where`, `fact`, `text`, `visibility` | Places a discoverable trace at a place or with a person (`visibility`: `public` or `private`). |
+| `schedule` | `after`, `effects` | Enqueues follow-on `effects` on the simulation time queue to fire `after` the given duration (e.g., 108% loan repayment when a ship returns, or loss write-off). |
 | `resolve_situation` | `situation`, `outcome`, `summary` | Marks `situation` resolved with outcome `outcome`, preventing further resolutions or default outcomes. |
 | `adjust_trust` | `person`, `other`, `delta`, optional `note` | Adjusts `person`'s trust toward `other` by `delta`, clamped to `[-100, 100]`. |
