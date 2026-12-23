@@ -1,0 +1,17 @@
+# Methuselah — setting interview, 2026-12-22
+
+Working direction from Kash. Ceres first. Somewhere between 2150 and 2300, with a frontier still open to settlement and invention. Earth is secure, beautiful, insular, planned and import-dependent. Enterprising emigrants shaped Mars and the Belt. Outward settlements grow increasingly improvised, culturally strange and physically divergent. Adapted humans, different languages, translator bots, possibly optional biological embodiment.
+
+Earth claims the system but lacks the will and infrastructure to govern it all. Old Earth corporations provide baseline prices and employment until players compete. Players could govern Ceres through elections including NPC voters with interests of their own. Life is dangerous. Economic conflict emphasized, combat exists, limits on harm undecided.
+
+Intelligences usually count as extensions of owners and are treated as expendable appliances. Perceived consciousness changes social responses. Some cover their costs and purchase independence. Remote autonomous enclaves may trade with humans.
+
+Wealth could buy indefinite life. Rough lifespan targets around 200 on Earth, possibly approaching 300, and 120 on Mars or in the Belt with uneven medical access and radiation exposure. Aging matters. Death and inheritance unresolved. Fictional simple extraterrestrial life, possibly aquatic organisms on Europa, provides research opportunities. No advanced alien encounters planned.
+
+2026-12-22 — Young people on Ceres often dream of leaving, getting a ship and going into business for themselves. Belters readily relocate for opportunity. A family enterprise can anchor someone locally. The frontier still has profitable work for small independent operators.
+
+2026-12-22 — Design around a text MUD with tables, charts and small visuals, possibly ASCII. Prioritize economic and simulation rules. A 3D client is optional later. General crew can leave Ceres within days. Specific jobs may require certificates. Savings and departure schedules naturally allow preparation. Voyages take full real time. Amenities, consoles and access to specialized robotic equipment make berths valuable. Players may negotiate passage for their own bots or put an intelligence into ship equipment. Route declarations, reporting and recourse against misconduct are open design questions.
+
+2026-12-22 — Manufacturer and era shape instrument interfaces. Simulate physical space independently of presentation for possible future 3D. Multiple models can share a body, including specialists. One intelligence can direct multiple bodies subject to physical constraints. Simulate compute economics in depth even for external agents. Communication lag matters. Players may keep branches distinct or merge memories like Git. At shift end the intelligence leaves the rented body and both ship and intelligence keep shift experience. Attachment varies. Broad delegation and dissent are possible. Personal assistant boundaries, pricing and transition to independent NPC status remain open.
+
+2026-12-22 — Kash likes shared local operations but enforcement is unresolved. Independent in-world descendants are welcome. Multiple currencies, corporate scrip, banks and eventual player issuance. Earth megacorps supply baseline goods while the population grows. In-world scams, betrayal and espionage are fair play. Protect the integrity of the simulation. Settlements may fail. Migration lets competing institutions attract residents. Preserve a viable start somewhere. Asteroid ownership remains open.
