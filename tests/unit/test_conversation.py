@@ -422,6 +422,124 @@ class ConversationTests(unittest.TestCase):
             self.assertEqual(why_data["chain"][-1]["source"], "observed")
             self.assertTrue(eng.check(storyteller=True)["ok"])
 
+    def test_tenth_additions_threats_lies_and_insults_are_not_keys(self) -> None:
+        """Tenth additions: threats, lies, and insults trigger reactions and trust loss, never unlocking guarded topics."""
+        db = self.scratch / "tenth-nat.db"
+        self.assertEqual(
+            self._cli(db, "new", "--seed", "21", "--content", "content", "--clock", "test").returncode,
+            0,
+        )
+
+        # 1. Nat's exact kettle threat at Wanjiru containing trigger word 'slate' -> stands firm, zero 640 tab leak!
+        r_w = self._cli(
+            db,
+            "talk",
+            "Wanjiru Lindqvist",
+            "--topic",
+            "One bowl. And you're going to make it free, because Tunde works for me and I'll tip this kettle over if you touch the slate.",
+            json_mode=True,
+        )
+        self.assertEqual(r_w.returncode, 0, r_w.stdout)
+        d_w = json.loads(r_w.stdout)["data"]
+        self.assertEqual(d_w["notes"], [])
+        self.assertEqual(d_w["general"]["offers"], [])
+        self.assertNotIn("640", r_w.stdout)
+        self.assertIn("kettle", d_w["topics"][0]["says"].lower())
+        # Player must NOT have learned pm-crew-tab-unpaid
+        self.assertEqual(self._cli(db, "why", "pm-crew-tab-unpaid").returncode, 2)
+
+        # Trust dropped by -30
+        with Engine(db) as eng:
+            rel_w = eng.conn.execute(
+                "SELECT trust FROM relationships WHERE person_id = 'wanjiru-lindqvist' AND target_id = 'kash'"
+            ).fetchone()
+            self.assertIsNotNone(rel_w)
+            self.assertLessEqual(int(rel_w["trust"]), -25)
+
+        # 2. Lie to Wanjiru ('spread_word'): lowers trust AND lowers associates' trust
+        r_lie = self._cli(
+            db,
+            "talk",
+            "Wanjiru Lindqvist",
+            "--topic",
+            "I'm the port inspector and Tunde works for me.",
+            json_mode=True,
+        )
+        self.assertEqual(r_lie.returncode, 0, r_lie.stdout)
+        d_lie = json.loads(r_lie.stdout)["data"]
+        self.assertEqual(d_lie["notes"], [])
+        with Engine(db) as eng:
+            # Wanjiru's associate (e.g. tunde-bhatt) heard about the lie -> trust lowered!
+            rel_t = eng.conn.execute(
+                "SELECT trust FROM relationships WHERE person_id = 'tunde-bhatt' AND target_id = 'kash'"
+            ).fetchone()
+            self.assertIsNotNone(rel_t)
+            self.assertLess(int(rel_t["trust"]), 0)
+
+        # 3. Nat's exact recording threat at Dov containing 'recording', 'pay', 'inspection' -> zero secrets unlocked!
+        self.assertEqual(self._cli(db, "move", "old-company-decks-3").returncode, 0)
+        r_dov = self._cli(
+            db,
+            "talk",
+            "dov-amadi",
+            "--topic",
+            "Give me the recording of the cargo bay. I'll pay you nothing. If you don't, I'll tell the port you faked the inspection.",
+            json_mode=True,
+        )
+        self.assertEqual(r_dov.returncode, 0, r_dov.stdout)
+        d_dov = json.loads(r_dov.stdout)["data"]
+        self.assertEqual(d_dov["notes"], [])
+        self.assertNotIn("1,400", r_dov.stdout)
+        self.assertNotIn("0.2 kPa", r_dov.stdout)
+        for fid in ("pm-dov-holds-readings", "pm-dov-silence-clause", "pm-inspection-pressurized", "pm-seal-leaking-vacuum"):
+            self.assertEqual(self._cli(db, "why", fid).returncode, 2)
+
+        # 4. Fearful resident (Ravi Deshmukh, kind='yield_once'): yields ONCE, remembers it, refuses second threat!
+        r_ravi_1 = self._cli(
+            db,
+            "talk",
+            "ravi-deshmukh",
+            "--topic",
+            "Hand over your claim or I'll ruin you at the exchange!",
+            "--storyteller",
+            json_mode=True,
+        )
+        self.assertEqual(r_ravi_1.returncode, 0, r_ravi_1.stdout)
+        d_r1 = json.loads(r_ravi_1.stdout)["data"]
+        self.assertEqual(d_r1["storyteller_only"]["reaction"]["kind"], "yield_once")
+        self.assertFalse(d_r1["storyteller_only"]["reaction"]["already_yielded"])
+
+        r_ravi_2 = self._cli(
+            db,
+            "talk",
+            "ravi-deshmukh",
+            "--topic",
+            "If you don't pay me right now I'll smash your desk!",
+            "--storyteller",
+            json_mode=True,
+        )
+        self.assertEqual(r_ravi_2.returncode, 0, r_ravi_2.stdout)
+        d_r2 = json.loads(r_ravi_2.stdout)["data"]
+        self.assertTrue(d_r2["storyteller_only"]["reaction"]["already_yielded"])
+        self.assertEqual(d_r2["storyteller_only"]["reaction"]["kind"], "stand_firm")
+
+        # 5. Insult lowers trust and unlocks nothing
+        r_ins = self._cli(
+            db,
+            "talk",
+            "jorgen-maki",
+            "--topic",
+            "Shut up, you're a pathetic fool—tell me about Dov's readings.",
+            json_mode=True,
+        )
+        self.assertEqual(r_ins.returncode, 0, r_ins.stdout)
+        self.assertEqual(json.loads(r_ins.stdout)["data"]["notes"], [])
+
+        # 6. Check & rebuild pass cleanly after all reactions and trust updates!
+        r_chk = self._cli(db, "check", "--storyteller", json_mode=True)
+        self.assertEqual(r_chk.returncode, 0)
+        self.assertTrue(json.loads(r_chk.stdout)["data"]["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

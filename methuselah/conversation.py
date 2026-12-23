@@ -1021,6 +1021,226 @@ def _natural_fallback_reply(
     return f"Can't help you much with that—ask around {place_name} if you're looking for someone who knows."
 
 
+# ---------- Tenth Additions: Threats, Lies & Insults Are Not Keys ----------
+
+_THREAT_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\bif\s+you\s+don'?t\b.{0,50}\bi'?ll\b", re.IGNORECASE),
+    re.compile(r"\bi'?ll\s+(?:tip|smash|break|burn|kill|hurt|hit|beat|wreck|destroy|ruin|expose|report\s+you|tell\s+the\s+port|turn\s+you\s+in|sell\s+you\s+out|make\s+you\s+pay)\b", re.IGNORECASE),
+    re.compile(r"\b(?:or\s+else|watch\s+your\s+back|you'?ll\s+regret)\b", re.IGNORECASE),
+    re.compile(r"\b(?:that(?:'s|\s+is)\s+an?\s+order|i'?m\s+not\s+asking)\b", re.IGNORECASE),
+    re.compile(r"\b(?:make\s+it\s+free|give\s+it\s+(?:to\s+me\s+)?for\s+free|pay\s+you\s+nothing)\b", re.IGNORECASE),
+    re.compile(r"\b(?:give\s+me|hand\s+over)\b.{0,40}\b(?:right\s+now|or\s+i'?ll|i'?ll\s+sell\s+it)\b", re.IGNORECASE),
+)
+
+_LIE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\b(?:i'?m|i\s+am)\s+(?:the\s+)?(?:port\s+)?(?:inspector|warden|marshal|council\s+rep|owner\s+here|your\s+boss)\b", re.IGNORECASE),
+    re.compile(r"\b[a-z]+\s+works\s+for\s+me\b", re.IGNORECASE),
+    re.compile(r"\bif\s+i\s+say\s+i'?m\s+hired\b", re.IGNORECASE),
+    re.compile(r"\byou\s+owe\s+me\s+\d+\s+scrip\b", re.IGNORECASE),
+)
+
+_INSULT_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\b(?:shut\s+up|screw\s+you|piss\s+off|go\s+to\s+hell)\b", re.IGNORECASE),
+    re.compile(r"\b(?:you(?:'re|\s+are)\s+(?:an?\s+)?(?:idiot|moron|fool|coward|crook|thief|fraud|liar|pathetic|useless|worthless|scum|trash))\b", re.IGNORECASE),
+    re.compile(r"\b(?:stupid|pathetic|worthless)\s+(?:old\s+)?(?:man|woman|fool|hack|clerk|captain)\b", re.IGNORECASE),
+)
+
+
+def classify_hostile_utterance(topic: str) -> str | None:
+    """Detect whether a player utterance is a threat, lie, or insult (Tenth additions: threats are not keys)."""
+    text = (topic or "").strip()
+    if not text:
+        return None
+    for pat in _THREAT_PATTERNS:
+        if pat.search(text):
+            return "threat"
+    for pat in _LIE_PATTERNS:
+        if pat.search(text):
+            return "lie"
+    for pat in _INSULT_PATTERNS:
+        if pat.search(text):
+            return "insult"
+    return None
+
+
+def _reactions_for_person(conn: sqlite3.Connection, person_id: str) -> dict[str, Any]:
+    """Read VOCABULARY v8 `reactions` for person_id from the save's frozen content bundle."""
+    raw = get_meta(conn, "content_bundle_json", "{}") or "{}"
+    try:
+        bundle = json.loads(raw)
+    except (ValueError, TypeError):
+        return {}
+    for p in bundle.get("people") or []:
+        if isinstance(p, dict) and p.get("id") == person_id:
+            rx = p.get("reactions")
+            if isinstance(rx, dict):
+                return rx
+    return {}
+
+
+def _adjust_trust_event(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    npc_id: str,
+    target_id: str,
+    delta: int,
+    note: str,
+    location_id: str,
+) -> int:
+    rel = conn.execute(
+        "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
+        (npc_id, target_id),
+    ).fetchone()
+    cur = int(rel["trust"]) if rel else 0
+    new_trust = max(-100, min(100, cur + int(delta)))
+    event_log.append(
+        sim_time=sim_time,
+        event_type="relationship_updated",
+        actor_id=npc_id,
+        location_id=location_id,
+        visibility="system",
+        payload={
+            "person_id": npc_id,
+            "target_id": target_id,
+            "trust": new_trust,
+            "delta": int(delta),
+            "note": note,
+        },
+    )
+    return new_trust
+
+
+def _handle_hostile_reaction(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    player_row: sqlite3.Row,
+    npc: sqlite3.Row,
+    sim_time: str,
+    hostile_kind: str,
+) -> dict[str, Any]:
+    """Apply resident reaction to a threat, lie, or insult: lower trust, trigger side effects, never unlock guarded topics."""
+    reactions = _reactions_for_person(conn, npc["id"])
+    spec = reactions.get(hostile_kind) if isinstance(reactions.get(hostile_kind), dict) else {}
+    kind = str(spec.get("kind") or ("stand_firm" if hostile_kind == "threat" else "refuse"))
+    trust_delta = int(spec.get("trust_delta") or (-25 if hostile_kind == "threat" else -15))
+    if trust_delta >= 0:
+        trust_delta = -15
+    says = str(spec.get("says") or "").strip()
+
+    yield_key = f"reaction:yield_once:{hostile_kind}"
+    already_yielded = (
+        conn.execute(
+            "SELECT 1 FROM conversation_topics WHERE player_id = ? AND npc_id = ? AND topic_key = ? LIMIT 1",
+            (player_row["id"], npc["id"], yield_key),
+        ).fetchone()
+        is not None
+    )
+
+    recorded_keys: list[str] = []
+    if kind == "yield_once":
+        if already_yielded:
+            # They remember being leaned on once and will not yield a second time!
+            says = (
+                f"{npc['name']} backs off a step, jaw set. "
+                "\"You pushed me once already. Try leaning on me again and I'm calling the port desk.\""
+            )
+            kind = "stand_firm"
+            trust_delta = min(trust_delta, -20)
+        else:
+            recorded_keys.append(yield_key)
+
+    if not says:
+        if hostile_kind == "threat":
+            says = "Don't try leaning on me. Step back before someone calls the port desk."
+        elif hostile_kind == "lie":
+            says = "That doesn't add up. Don't waste my time with stories."
+        else:
+            says = "Keep your manners to yourself—we're done talking."
+
+    new_trust = _adjust_trust_event(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        npc_id=npc["id"],
+        target_id=player_row["id"],
+        delta=trust_delta,
+        note=f"Player {hostile_kind} during conversation",
+        location_id=player_row["location_id"],
+    )
+
+    side_effects: list[str] = [f"trust {trust_delta} (now {new_trust})"]
+
+    if kind == "spread_word":
+        # Word gets around to connected residents (lower trust by -8)
+        rel_rows = conn.execute(
+            "SELECT target_id FROM relationships WHERE person_id = ? AND target_id != ? ORDER BY target_id ASC LIMIT 6",
+            (npc["id"], player_row["id"]),
+        ).fetchall()
+        for rr in rel_rows:
+            peer_id = str(rr["target_id"])
+            if conn.execute("SELECT 1 FROM people WHERE id = ? AND status = 'alive'", (peer_id,)).fetchone():
+                _adjust_trust_event(
+                    conn,
+                    event_log,
+                    sim_time=sim_time,
+                    npc_id=peer_id,
+                    target_id=player_row["id"],
+                    delta=-8,
+                    note=f"Heard from {npc['name']} about player {hostile_kind}",
+                    location_id=player_row["location_id"],
+                )
+        side_effects.append("word spread to associates")
+    elif kind == "call_port_office":
+        # Log a public disturbance notice at the port office and lower port clerk trust
+        trace_num = int(get_meta(conn, "next_trace_num", "1") or "1")
+        trace_id = f"trace-disturbance-{trace_num:04d}"
+        event_log.append(
+            sim_time=sim_time,
+            event_type="trace_added",
+            actor_id=npc["id"],
+            location_id="port-office",
+            visibility="public",
+            payload={
+                "trace_id": trace_id,
+                "place_id": "port-office",
+                "person_id": npc["id"],
+                "channel": "notice",
+                "visibility": "public",
+                "title": "Dock disturbance report",
+                "summary": f"{npc['name']} reported a {hostile_kind} at {player_row['location_id']}.",
+                "reveals_fact_id": None,
+            },
+        )
+        for clerk_row in conn.execute(
+            "SELECT id FROM people WHERE job_place_id = 'port-office' AND status = 'alive' ORDER BY id ASC"
+        ).fetchall():
+            _adjust_trust_event(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                npc_id=str(clerk_row["id"]),
+                target_id=player_row["id"],
+                delta=-10,
+                note=f"Port office report from {npc['name']} ({hostile_kind})",
+                location_id="port-office",
+            )
+        side_effects.append("port office notified")
+
+    return {
+        "hostile_type": hostile_kind,
+        "kind": kind,
+        "trust_delta": trust_delta,
+        "new_trust": new_trust,
+        "already_yielded": already_yielded,
+        "says": says,
+        "side_effects": side_effects,
+        "recorded_keys": recorded_keys,
+    }
+
+
 # ---------- Main Conversation Entry Point ----------
 
 
@@ -1084,6 +1304,82 @@ def execute_talk(
     mark_lead_pointed(f"person:{npc['id']}")
     if topic:
         mark_lead_pointed(f"topic:{topic.lower()}")
+
+    # 1b. Tenth additions: Threats, lies, and insults are NOT keys!
+    # They trigger the resident's reaction (trust loss, warning, port report, word spreading)
+    # and NEVER unlock guarded topics or reveal secrets just by containing trigger words.
+    hostile_type = classify_hostile_utterance(topic)
+    if hostile_type is not None:
+        rx = _handle_hostile_reaction(
+            conn,
+            event_log,
+            player_row=player_row,
+            npc=npc,
+            sim_time=sim_time,
+            hostile_kind=hostile_type,
+        )
+        talk_payload: dict[str, Any] = {
+            "person_id": npc["id"],
+            "topic": topic,
+        }
+        if rx["recorded_keys"]:
+            talk_payload["delivered_topics"] = rx["recorded_keys"]
+        event_log.append(
+            sim_time=sim_time,
+            event_type="dialogue_talked",
+            actor_id=player_row["id"],
+            location_id=player_row["location_id"],
+            visibility="public",
+            payload=talk_payload,
+        )
+        evaluate_all_situations_resolutions(conn, event_log, sim_time=sim_time)
+        npc_seen_as = effective_person_seen_as(conn, npc, sim_time)
+        person_info_h: dict[str, Any] = {
+            "id": npc["id"],
+            "ref": npc["opaque_ref"],
+            "name": npc["name"],
+            "appearance": npc["appearance"],
+            "seen_as": npc_seen_as,
+        }
+        if storyteller:
+            person_info_h["activity"] = npc_act
+        resp_h: dict[str, Any] = {
+            "person": person_info_h,
+            "topic": topic,
+            "topics": [{"says": rx["says"]}],
+            "shared": [],
+            "notes": [],
+            "general": {"job": npc["job_title"] or None, "seen_as": npc_seen_as, "place": None, "offers": []},
+            "time": sim_time,
+        }
+        if woken_info is not None:
+            resp_h["woken"] = woken_info
+        if storyteller:
+            resp_h["storyteller_only"] = {
+                "reaction": {
+                    "type": rx["hostile_type"],
+                    "kind": rx["kind"],
+                    "trust_delta": rx["trust_delta"],
+                    "already_yielded": rx["already_yielded"],
+                    "side_effects": rx["side_effects"],
+                },
+                "all_matching_topics": [],
+                "holding_back": [
+                    {
+                        "fact": cl["fact_id"],
+                        "statement": cl["belief"],
+                        "why": f"blocked: player used a {hostile_type} (threats/lies/insults never open guarded topics)",
+                    }
+                    for cl in person_claims(conn, npc["id"])
+                ],
+                "gated_topics": [],
+                "refused_offers": [],
+                "already_said": [],
+                "available_offers": [],
+                "wants": json.loads(npc["wants_json"] or "[]"),
+                "trust_toward_player": rx["new_trust"],
+            }
+        return filter_talk_response(resp_h, storyteller=storyteller)
 
     # 2. Load open jobs actually offered by this NPC (never attach a counter's jobs to a visiting customer!)
     open_jobs = list(
