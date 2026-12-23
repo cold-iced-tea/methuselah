@@ -13,9 +13,9 @@
     {"role": "fitter", "type": "person", "requires": {"skills": ["hull-repair"]}, "cast": "petra-solis"},
     {"role": "inspector", "type": "person", "requires": {"skills": ["inspection"], "job_place": "port-office"}, "cast": "tomas-vermeer"},
     {"role": "berth", "type": "place", "from": "$ship.berth", "requires": {"district": "docks"}, "cast": "berth-14"},
-    {"role": "counter", "type": "place", "requires": {"district": "docks"}, "cast": "wanjiru-counter"},
-    {"role": "bunks", "type": "place", "requires": {"district": "company-decks"}, "cast": "old-company-decks-3"},
-    {"role": "port_office", "type": "place", "requires": {"district": "docks"}, "cast": "port-office"},
+    {"role": "counter", "type": "place", "from": "$creditor.job_place", "requires": {"district": "docks"}, "cast": "wanjiru-counter"},
+    {"role": "bunks", "type": "place", "from": "$former_hand.home", "requires": {"district": "company-decks"}, "cast": "old-company-decks-3"},
+    {"role": "port_office", "type": "place", "from": "$inspector.job_place", "requires": {"district": "docks"}, "cast": "port-office"},
     {"role": "yard", "type": "place", "from": "$ship.yard", "requires": {"district": "docks"}, "cast": "repair-yard"},
     {"role": "seal", "type": "object", "label": "inner cargo-bay pressure door seal", "requires": {}, "cast": "cargo-door-seal"},
     {"role": "readings", "type": "object", "label": "pressure-reading recording", "requires": {}, "cast": "pressure-reading-recording"},
@@ -136,17 +136,16 @@
     },
     {
       "id": "ask-repair-quote",
-      "label": "Ask $fitter at $yard about deferred quotes for $ship",
+      "label": "Check $fitter's deferred quote slate at $yard for $ship",
       "at": "$yard",
-      "with": "$fitter",
       "if": [
         {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$quote_fact"}}
       ],
       "cost": {"money": 0, "minutes": 15},
       "effects": [
-        {"type": "learn_fact", "who": "$player", "fact": "$quote_fact", "source": "told_by:$fitter"}
+        {"type": "learn_fact", "who": "$player", "fact": "$quote_fact", "source": "document:$yard:quote-slate"}
       ],
-      "refusal": "$fitter already gave you the deferred quote for the $seal."
+      "refusal": "You already checked the deferred quote for the $seal at $yard."
     },
     {
       "id": "warn-applicant",
@@ -274,7 +273,9 @@
       "effects": [
         {"type": "set_value", "subject": "$ship", "key": "applicant_signed", "value": true},
         {"type": "contract_set", "contract": "$applicant_berth", "status": "signed", "parties": ["$ship", "$applicant"], "amount": 1400, "terms": "Open general-hand berth on $ship for the nine-week voyage, paid on return."},
-        {"type": "person_job", "person": "$applicant", "title": "General hand", "place": "$berth", "pay": 0},
+        {"type": "person_job", "person": "$applicant", "title": "General hand, $ship", "place": "$berth", "pay": 0},
+        {"type": "person_joins_crew", "person": "$applicant", "ship": "$ship"},
+        {"type": "person_move", "person": "$applicant", "to": "$berth", "activity": "Joined crew aboard $ship"},
         {"type": "emit_trace", "where": "$berth", "fact": "$applicant_fact", "text": "$applicant signed onto $ship before the $seal was repaired.", "visibility": "public"}
       ],
       "refusal": "The open berth on $ship is already filled or grounded."
@@ -292,8 +293,21 @@
       "effects": [
         {"type": "set_value", "subject": "$ship", "key": "applicant_signed", "value": true},
         {"type": "contract_set", "contract": "$applicant_berth", "status": "signed", "parties": ["$ship", "$applicant"], "amount": 1400, "terms": "Open general-hand berth on $ship for the nine-week voyage, paid on return."},
-        {"type": "person_job", "person": "$applicant", "title": "General hand", "place": "$berth", "pay": 0},
+        {"type": "person_job", "person": "$applicant", "title": "General hand, $ship", "place": "$berth", "pay": 0},
+        {"type": "person_joins_crew", "person": "$applicant", "ship": "$ship"},
+        {"type": "person_move", "person": "$applicant", "to": "$berth", "activity": "Joined crew aboard $ship"},
         {"type": "emit_trace", "where": "$berth", "fact": "$applicant_fact", "text": "$applicant signed onto $ship before the $seal was repaired.", "visibility": "public"}
+      ]
+    },
+    {
+      "id": "expire-unsigned-loan",
+      "after": "4269m",
+      "if": [
+        {"type": "contract_status", "contract": "$repair_loan", "status": "offered"}
+      ],
+      "effects": [
+        {"type": "contract_set", "contract": "$repair_loan", "status": "cancelled", "parties": ["$creditor", "$ship"], "amount": 1900, "terms": "Unsigned repair loan expired at $ship departure deadline; held funds refunded to depositors."},
+        {"type": "emit_trace", "where": "$counter", "fact": "$quote_fact", "text": "The unsigned repair loan for $ship expired at departure; all held funds were refunded.", "visibility": "public"}
       ]
     },
     {
@@ -341,6 +355,9 @@
         {
           "type": "schedule",
           "after": "63d",
+          "if": [
+            {"type": "not", "cond": {"type": "ship_status", "ship": "$ship", "status": "lost"}}
+          ],
           "effects": [
             {"type": "ship_status", "ship": "$ship", "status": "arrived", "note": "$ship returned intact after the nine-week voyage with a sound $seal."},
             {"type": "money_transfer", "from": "$ship", "to": "$creditor", "amount": 1836, "memo": "108 percent repayment of $creditor's 1,700 scrip repair loan share.", "allow_debt": true},
@@ -349,6 +366,18 @@
             {"type": "money_transfer", "from": "$ship", "to": "$creditor", "amount": 640, "memo": "Crew galley tab settled on return.", "allow_debt": true},
             {"type": "contract_set", "contract": "$crew_tab", "status": "fulfilled", "parties": ["$ship", "$creditor"], "amount": 640, "terms": "Galley tab owed to $creditor by $ship crew, settled on return."},
             {"type": "emit_trace", "where": "$port_office", "fact": "$quote_fact", "text": "$ship arrived at $berth and repaid the repair loan at 108 percent from cargo proceeds.", "visibility": "public"}
+          ]
+        },
+        {
+          "type": "schedule",
+          "after": "63d",
+          "if": [
+            {"type": "not", "cond": {"type": "ship_status", "ship": "$ship", "status": "lost"}},
+            {"type": "value_compare", "subject": "$ship", "key": "applicant_signed", "op": "==", "value": true}
+          ],
+          "effects": [
+            {"type": "money_transfer", "from": "$ship", "to": "$applicant", "amount": 1400, "memo": "Voyage wage paid to $applicant on return of $ship.", "allow_debt": true},
+            {"type": "contract_set", "contract": "$applicant_berth", "status": "fulfilled", "parties": ["$ship", "$applicant"], "amount": 1400, "terms": "General-hand wage on $ship paid on return."}
           ]
         },
         {"type": "resolve_situation", "situation": "leaking-cargo-seal", "outcome": "repair-loan-source-protected", "summary": "$captain took the loan without naming $former_hand; $fitter replaced the $seal before departure and $former_hand was paid."}
@@ -372,6 +401,9 @@
         {
           "type": "schedule",
           "after": "63d",
+          "if": [
+            {"type": "not", "cond": {"type": "ship_status", "ship": "$ship", "status": "lost"}}
+          ],
           "effects": [
             {"type": "ship_status", "ship": "$ship", "status": "arrived", "note": "$ship returned intact after the nine-week voyage with a sound $seal."},
             {"type": "money_transfer", "from": "$ship", "to": "$creditor", "amount": 1836, "memo": "108 percent repayment of $creditor's 1,700 scrip repair loan share.", "allow_debt": true},
@@ -380,6 +412,18 @@
             {"type": "money_transfer", "from": "$ship", "to": "$creditor", "amount": 640, "memo": "Crew galley tab settled on return.", "allow_debt": true},
             {"type": "contract_set", "contract": "$crew_tab", "status": "fulfilled", "parties": ["$ship", "$creditor"], "amount": 640, "terms": "Galley tab owed to $creditor by $ship crew, settled on return."},
             {"type": "emit_trace", "where": "$port_office", "fact": "$quote_fact", "text": "$ship arrived at $berth and repaid the repair loan at 108 percent from cargo proceeds.", "visibility": "public"}
+          ]
+        },
+        {
+          "type": "schedule",
+          "after": "63d",
+          "if": [
+            {"type": "not", "cond": {"type": "ship_status", "ship": "$ship", "status": "lost"}},
+            {"type": "value_compare", "subject": "$ship", "key": "applicant_signed", "op": "==", "value": true}
+          ],
+          "effects": [
+            {"type": "money_transfer", "from": "$ship", "to": "$applicant", "amount": 1400, "memo": "Voyage wage paid to $applicant on return of $ship.", "allow_debt": true},
+            {"type": "contract_set", "contract": "$applicant_berth", "status": "fulfilled", "parties": ["$ship", "$applicant"], "amount": 1400, "terms": "General-hand wage on $ship paid on return."}
           ]
         },
         {"type": "resolve_situation", "situation": "leaking-cargo-seal", "outcome": "repair-loan-source-exposed", "summary": "The $seal on $ship is replaced, but $captain invoked the silence clause against $former_hand."}
@@ -445,9 +489,19 @@
         {
           "type": "schedule",
           "after": "7d",
+          "if": [
+            {"type": "contract_status", "contract": "$repair_loan", "status": "active"}
+          ],
           "effects": [
             {"type": "contract_set", "contract": "$repair_loan", "status": "breached"},
             {"type": "emit_trace", "where": "$counter", "fact": "$tab_fact", "text": "$creditor struck the unpaid $ship tab off the active slate as a recorded loss.", "visibility": "public"}
+          ]
+        },
+        {
+          "type": "schedule",
+          "after": "7d",
+          "effects": [
+            {"type": "emit_trace", "where": "$counter", "fact": "$tab_fact", "text": "$creditor wrote off the unpaid $ship crew tab after the ship was posted lost.", "visibility": "public"}
           ]
         },
         {"type": "resolve_situation", "situation": "leaking-cargo-seal", "outcome": "lost-in-transit", "summary": "$ship did not return from the nine-week run."}
