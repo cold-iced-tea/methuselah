@@ -1,6 +1,6 @@
 # Methuselah Content Vocabulary
 
-Version: 5 (2026-12-23, aligned with Fifth additions)
+Version: 6 (2026-12-23, aligned with Sixth additions)
 
 This file defines the exact JSON conventions, condition predicates, and effect
 verbs used under `content/`. The engine implements this vocabulary; content
@@ -145,7 +145,8 @@ berths auto-exposed from `content/ships/*.json`):
     {"to": "ines-barrow", "kind": "creditor", "trust": 15, "note": "..."}
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "05:45", "place": "middle-rings-plaza", "activity": "Sleeping at home"}
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "05:45", "place": "middle-rings-plaza", "activity": "Sleeping at home"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:00", "to": "15:00", "place": "wanjiru-counter", "activity": "Running the noodle counter and credit slate", "seen_as": "Serving bowls behind the kettle"}
   ],
   "knows": [
     {
@@ -192,6 +193,12 @@ berths auto-exposed from `content/ships/*.json`):
   - Otherwise, if its `place` differs from the previous entry's place, the
     entry's own duration must be `>=` shortest-path minutes between them.
   - Wrap-around from Sunday `24:00` to Monday `00:00` is checked the same way.
+- `schedule[].seen_as`: optional string describing only what a stranger
+  looking at the person would notice (used by player-facing `look` and
+  `people` instead of the private `activity`). Required whenever `activity`
+  mentions seals, gauges, leaks, tabs, debts, rig logs, telemetry gaps,
+  concession drafts, inspections, keeping low, or anything else tied to a
+  hidden fact. `seen_as` must never hint that a secret exists.
 - `knows`: immutable initial knowledge claims. Multiple people may hold the
   same `fact` from different sources. Each `(person, fact, source)` tuple must
   be unique, and `source` must be non-empty using one of:
