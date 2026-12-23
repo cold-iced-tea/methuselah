@@ -49,7 +49,34 @@ if TYPE_CHECKING:
 MAX_ACTS_PER_ATTEMPT = 8
 MAX_TRUST_DELTA = 10
 MAX_OBJECT_NAME_LEN = 80
-HURT_SEVERITY_DELTAS = {"minor": 10, "moderate": 25, "severe": 50}
+HURT_SEVERITY_DELTAS = {
+    "minor": 10,
+    "moderate": 25,
+    "severe": 50,
+    "fatal": 100,
+    "deadly": 100,
+    "lethal": 100,
+}
+HAZARD_DEFAULT_CAUSES = {
+    "vacuum": "vacuum exposure",
+    "machine": "machinery accident",
+    "fight": "injuries in a fight",
+    "neglect": "neglect and exhaustion",
+    "accident": "accident",
+}
+SELF_ALIASES = {"$player", "me", "myself", "self", "i", "player"}
+
+PLAIN_ATTEMPT_GUIDE = (
+    "You can attempt ordinary acts with --acts '[...]': "
+    "pay (to, amount, for), give (to, object), tell (to, fact), walk (to), "
+    "ask (who, request, optional to or meet_place + meet_in), "
+    "take (object), leave (object), spend_time (duration), "
+    "change_trust (who, delta), damage or repair (target, key, amount), "
+    "hurt (hazard: vacuum|machine|fight|neglect, severity: minor|moderate|severe|fatal, cause), "
+    "or die (cause or hazard). "
+    "You never need internal IDs—for example, to risk a fatal vacuum accident, use "
+    "--acts '[{\"act\":\"die\",\"cause\":\"stepped into an open airlock\"}]'."
+)
 
 # Declared physical value specifications: (min, max, default, worse_direction, ships_only)
 # worse_direction = +1 means higher is worse (damage adds, repair subtracts)
@@ -110,27 +137,21 @@ _ACT_ALLOWED_KEYS: dict[str, set[str]] = {
     "change_trust": {"act", "who", "delta", "note"},
     "damage": {"act", "target", "key", "amount"},
     "repair": {"act", "target", "key", "amount"},
-    "hurt": {"act", "who", "severity", "amount", "cause"},
-    "die": {"act", "who", "cause", "official_cause"},
+    "hurt": {"act", "who", "hazard", "severity", "amount", "cause", "official_cause"},
+    "die": {"act", "who", "hazard", "cause", "official_cause"},
 }
 
 
 def _canonical_act_name(raw: Any) -> str:
     if not isinstance(raw, str) or not raw.strip():
-        raise RefusalError(
-            "Each act must specify an ordinary 'act' verb "
-            "(pay, give, tell, walk, ask, take, leave, spend_time, change_trust, damage, repair, hurt, die)"
-        )
+        raise RefusalError(f"Each act must specify an ordinary 'act' verb. {PLAIN_ATTEMPT_GUIDE}")
     verb = raw.strip().lower().replace("-", "_")
     if verb == "wait":
         return "spend_time"
     if verb == "trust":
         return "change_trust"
     if verb not in ALLOWED_ACTS:
-        raise RefusalError(
-            f"Unsupported act {raw!r}; attempt only accepts ordinary acts "
-            "(pay, give, tell, walk, ask, take, leave, spend_time, change_trust, damage, repair, hurt, die)"
-        )
+        raise RefusalError(f"Unsupported act {raw!r}. {PLAIN_ATTEMPT_GUIDE}")
     return verb
 
 
@@ -193,7 +214,7 @@ def _resolve_person_at(
     if not isinstance(query, str) or not query.strip():
         raise RefusalError("Person cannot be empty")
     q = query.strip()
-    if q == "$player":
+    if q.lower() in SELF_ALIASES:
         if not allow_self:
             raise RefusalError("Cannot target yourself with that act")
         p_row = engine.conn.execute("SELECT * FROM people WHERE id = ?", (player_id,)).fetchone()
@@ -394,7 +415,7 @@ def validate_and_plan_acts(
     if player["status"] != "alive":
         raise RefusalError("Cannot act while deceased")
     if not isinstance(acts, list) or not acts:
-        raise RefusalError("Attempt acts must be a non-empty JSON list of ordinary acts")
+        raise RefusalError(f"Attempt acts must be a non-empty JSON list. {PLAIN_ATTEMPT_GUIDE}")
     if len(acts) > MAX_ACTS_PER_ATTEMPT:
         raise RefusalError(f"Attempt may contain at most {MAX_ACTS_PER_ATTEMPT} ordinary acts")
 
@@ -423,10 +444,7 @@ def validate_and_plan_acts(
                 "attempt cannot supply IDs, schedule effects, or use raw effect fields"
             )
         if "type" in raw_act or "op" in raw_act:
-            raise RefusalError(
-                "attempt no longer accepts raw effects ('type'/'op'); "
-                "use ordinary acts with an 'act' field (pay, give, tell, walk, ask, take, leave, spend_time, change_trust, damage, repair, hurt, die)"
-            )
+            raise RefusalError(f"attempt no longer accepts raw effects ('type'/'op'). {PLAIN_ATTEMPT_GUIDE}")
 
         verb = _canonical_act_name(raw_act.get("act"))
         allowed_keys = _ACT_ALLOWED_KEYS[verb]
@@ -798,24 +816,42 @@ def validate_and_plan_acts(
             )
 
         elif verb == "hurt":
-            who_q = raw_act.get("who", "$player")
+            who_q = raw_act.get("who")
+            if who_q is None or (isinstance(who_q, str) and not who_q.strip()):
+                who_q = "me"
+            hazard = raw_act.get("hazard")
+            hazard_norm: str | None = None
+            if hazard is not None:
+                if not isinstance(hazard, str) or hazard.strip().lower() not in HAZARD_DEFAULT_CAUSES:
+                    raise RefusalError(
+                        "hurt 'hazard' must be one of: vacuum, machine, fight, neglect, accident"
+                    )
+                hazard_norm = hazard.strip().lower()
             cause = raw_act.get("cause")
-            if not isinstance(cause, str) or not cause.strip():
-                raise RefusalError("hurt requires a non-empty 'cause'")
+            if cause is None or (isinstance(cause, str) and not cause.strip()):
+                if hazard_norm is not None:
+                    cause = HAZARD_DEFAULT_CAUSES[hazard_norm]
+                else:
+                    raise RefusalError("hurt requires a non-empty 'cause' or 'hazard' (vacuum, machine, fight, neglect)")
+            elif not isinstance(cause, str):
+                raise RefusalError("hurt 'cause' must be a string")
+            official = raw_act.get("official_cause")
+            if official is not None and (not isinstance(official, str) or not official.strip()):
+                raise RefusalError("official_cause must be a non-empty string when provided")
             if "severity" in raw_act and "amount" in raw_act:
                 raise RefusalError("hurt accepts either 'severity' or 'amount', not both")
             if "severity" in raw_act:
                 sev = str(raw_act["severity"]).strip().lower()
                 if sev not in HURT_SEVERITY_DELTAS:
-                    raise RefusalError("hurt 'severity' must be one of: minor, moderate, severe")
+                    raise RefusalError("hurt 'severity' must be one of: minor, moderate, severe, fatal")
                 delta = HURT_SEVERITY_DELTAS[sev]
             elif "amount" in raw_act:
                 amt = raw_act["amount"]
-                if not _is_positive_int(amt) or amt > 50:
-                    raise RefusalError("hurt 'amount' must be an integer between 1 and 50")
+                if not _is_positive_int(amt) or amt > 100:
+                    raise RefusalError("hurt 'amount' must be an integer between 1 and 100")
                 delta = int(amt)
             else:
-                delta = 10
+                delta = 100 if hazard_norm == "vacuum" else 20
             target = _resolve_person_at(
                 engine,
                 str(who_q),
@@ -831,16 +867,45 @@ def validate_and_plan_acts(
                 raw_hp = get_attribute(engine.conn, tid, "health", 100)
                 ctx.health_values[tid] = int(raw_hp) if isinstance(raw_hp, (int, float)) else 100
             new_hp = ctx.health_values[tid] - delta
-            if new_hp <= 0:
-                raise RefusalError("Fatal injury must use the 'die' act")
-            ctx.health_values[tid] = new_hp
-            plan.append({"act": "hurt", "who_person_id": tid, "delta": delta, "cause": cause.strip()})
+            fatal = new_hp <= 0
+            if fatal:
+                ctx.health_values[tid] = 0
+                ctx.dead_people.add(tid)
+            else:
+                ctx.health_values[tid] = new_hp
+            plan.append(
+                {
+                    "act": "hurt",
+                    "who_person_id": tid,
+                    "who_label": _person_safe_label(target, ctx.met_ids),
+                    "delta": delta,
+                    "hazard": hazard_norm,
+                    "cause": cause.strip(),
+                    "official_cause": official.strip() if official else None,
+                    "fatal": fatal,
+                }
+            )
 
         elif verb == "die":
-            who_q = raw_act.get("who", "$player")
+            who_q = raw_act.get("who")
+            if who_q is None or (isinstance(who_q, str) and not who_q.strip()):
+                who_q = "me"
+            hazard = raw_act.get("hazard")
+            hazard_norm = None
+            if hazard is not None:
+                if not isinstance(hazard, str) or hazard.strip().lower() not in HAZARD_DEFAULT_CAUSES:
+                    raise RefusalError(
+                        "die 'hazard' must be one of: vacuum, machine, fight, neglect, accident"
+                    )
+                hazard_norm = hazard.strip().lower()
             cause = raw_act.get("cause")
-            if not isinstance(cause, str) or not cause.strip():
-                raise RefusalError("die requires a non-empty 'cause'")
+            if cause is None or (isinstance(cause, str) and not cause.strip()):
+                if hazard_norm is not None:
+                    cause = HAZARD_DEFAULT_CAUSES[hazard_norm]
+                else:
+                    raise RefusalError("die requires a non-empty 'cause' or 'hazard' (vacuum, machine, fight, neglect)")
+            elif not isinstance(cause, str):
+                raise RefusalError("die 'cause' must be a string")
             official = raw_act.get("official_cause")
             if official is not None and (not isinstance(official, str) or not official.strip()):
                 raise RefusalError("official_cause must be a non-empty string when provided")
@@ -860,12 +925,31 @@ def validate_and_plan_acts(
                 {
                     "act": "die",
                     "who_person_id": tid,
+                    "who_label": _person_safe_label(target, ctx.met_ids),
+                    "hazard": hazard_norm,
                     "cause": cause.strip(),
                     "official_cause": official.strip() if official else None,
+                    "fatal": True,
                 }
             )
 
     return plan, {"money": ctx.total_money, "minutes": ctx.total_minutes}
+
+
+def _deadly_notice(plan: list[dict[str, Any]], player_id: str) -> str | None:
+    """Return a clear pre-confirmation warning whenever an attempt will kill someone."""
+    for item in plan:
+        if item.get("fatal") or item.get("act") == "die":
+            who_id = item.get("who_person_id")
+            if who_id == player_id:
+                return (
+                    "WARNING — DEADLY: Confirming this will kill you. "
+                    "Your estate will pass to an accepted heir, or go to public auction. "
+                    "Confirm only if you accept death."
+                )
+            label = item.get("who_label") or "someone present"
+            return f"WARNING — DEADLY: Confirming this will kill {label}. Confirm only if you mean to do this."
+    return None
 
 
 def propose_attempt(engine: Engine, *, text: str, acts: Any) -> dict[str, Any]:
@@ -877,13 +961,15 @@ def propose_attempt(engine: Engine, *, text: str, acts: Any) -> dict[str, Any]:
         engine._sync_real_clock_if_needed()
         player = engine._player_row()
         at_time = engine._current_time()
-        _plan, cost = validate_and_plan_acts(engine, acts, player=player, at_time=at_time)
+        plan, cost = validate_and_plan_acts(engine, acts, player=player, at_time=at_time)
+        notice = _deadly_notice(plan, str(player["id"]))
         return engine._create_proposal(
             action_type="attempt",
             summary=f"Improvised attempt: {text.strip()}",
             params={"text": text.strip(), "acts": acts},
             cost=cost,
             improvised=True,
+            notice=notice,
         )
 
 
@@ -1331,25 +1417,41 @@ def confirm_attempt(
             cur_hp = int(raw_hp) if isinstance(raw_hp, (int, float)) else 100
             new_hp = cur_hp - int(item["delta"])
             if new_hp <= 0:
-                raise RefusalError("Fatal injury must use the 'die' act")
-            engine.log.append(
-                sim_time=cur_time,
-                event_type="attribute_set",
-                actor_id=cur_player["id"],
-                location_id=cur_player["location_id"],
-                visibility="public",
-                payload={"subject_id": target["id"], "key": "health", "value": new_hp},
-            )
-            engine.log.append(
-                sim_time=cur_time,
-                event_type="attribute_set",
-                actor_id=cur_player["id"],
-                location_id=cur_player["location_id"],
-                visibility="public",
-                payload={"subject_id": target["id"], "key": "last_injury", "value": item["cause"]},
-            )
-            who_ref = target["id"] if target["id"] == cur_player["id"] else _person_safe_ref(target, met_ids)
-            outcomes.append({"act": "hurt", "who": who_ref, "health": new_hp, "cause": item["cause"]})
+                process_person_death(
+                    engine.conn,
+                    engine.log,
+                    sim_time=cur_time,
+                    person_id=target["id"],
+                    cause=item["cause"],
+                    official_cause=item.get("official_cause"),
+                )
+                notice: dict[str, Any] = {
+                    "person": target["name"],
+                    "died_at": cur_time,
+                }
+                if item.get("official_cause"):
+                    notice["official_cause"] = item["official_cause"]
+                death_notice = notice
+                outcomes.append({"act": "hurt", "fatal": True, **notice})
+            else:
+                engine.log.append(
+                    sim_time=cur_time,
+                    event_type="attribute_set",
+                    actor_id=cur_player["id"],
+                    location_id=cur_player["location_id"],
+                    visibility="public",
+                    payload={"subject_id": target["id"], "key": "health", "value": new_hp},
+                )
+                engine.log.append(
+                    sim_time=cur_time,
+                    event_type="attribute_set",
+                    actor_id=cur_player["id"],
+                    location_id=cur_player["location_id"],
+                    visibility="public",
+                    payload={"subject_id": target["id"], "key": "last_injury", "value": item["cause"]},
+                )
+                who_ref = target["id"] if target["id"] == cur_player["id"] else _person_safe_ref(target, met_ids)
+                outcomes.append({"act": "hurt", "who": who_ref, "health": new_hp, "cause": item["cause"]})
 
         elif verb == "die":
             target = engine.conn.execute("SELECT * FROM people WHERE id = ?", (item["who_person_id"],)).fetchone()

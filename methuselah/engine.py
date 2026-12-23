@@ -1576,6 +1576,7 @@ class Engine:
                 {"command": "history / why <fact> / ledger", "description": "Review what happened, how you learned a fact, and your accounts."},
                 {"command": "backup <dest>", "description": "Make a safe SQLite backup copy of this save file."},
             ],
+            "can_attempt": improvise.PLAIN_ATTEMPT_GUIDE,
         }
 
     def look(self, *, target: str | None = None, storyteller: bool = False) -> dict[str, Any]:

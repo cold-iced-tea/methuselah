@@ -184,6 +184,9 @@ def _format_text(cmd: str, data: Any) -> str:
         lines = [data.get("summary", ""), ""]
         for c in data.get("commands", []):
             lines.append(f"  {c['command']:<38} {c['description']}")
+        if data.get("can_attempt"):
+            lines.append("")
+            lines.append(data["can_attempt"])
         return "\n".join(lines)
 
     if cmd == "look":
@@ -752,20 +755,20 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     data = eng.act_list(storyteller=storyteller)
             elif cmd == "attempt":
+                from methuselah.improvise import PLAIN_ATTEMPT_GUIDE
+
                 if args.effects is not None:
                     raise RefusalError(
-                        "attempt no longer takes raw --effects; use --acts with a JSON list of ordinary acts "
-                        "(pay, give, tell, walk, ask, take, leave, spend_time, change_trust, damage, repair, hurt, die)"
+                        f"attempt no longer takes raw --effects. {PLAIN_ATTEMPT_GUIDE}"
                     )
                 if args.acts is None:
                     raise RefusalError(
-                        "attempt requires --acts with a JSON list of ordinary acts "
-                        "(pay, give, tell, walk, ask, take, leave, spend_time, change_trust, damage, repair, hurt, die)"
+                        f"attempt requires --acts with a JSON list of ordinary acts. {PLAIN_ATTEMPT_GUIDE}"
                     )
                 try:
                     acts = json.loads(args.acts)
                 except json.JSONDecodeError as exc:
-                    raise RefusalError(f"Invalid --acts JSON: {exc}") from exc
+                    raise RefusalError(f"Invalid --acts JSON: {exc}. {PLAIN_ATTEMPT_GUIDE}") from exc
                 data = eng.propose_attempt(text=args.text, acts=acts)
             elif cmd == "confirm":
                 data = eng.confirm(args.proposal_id, by_player=args.by_player)

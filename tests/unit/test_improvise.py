@@ -270,10 +270,68 @@ class TestImproviseOrdinaryActs(unittest.TestCase):
 
         rc, d, _, _ = self._attempt(
             "Try walking back to counter from space",
-            [{"act": "walk", "to": "wanjiru-counter"}],
+            [{"act": "walk", "to": "Wanjiru's Counter"}],
             confirm=False,
         )
         self.assertEqual(rc, 2, d)
+
+    def test_danger_hazards_deadly_warning_and_plain_word_help_and_death(self) -> None:
+        # 1) `help` and refused `attempt` list what can be attempted in plain words (no internal IDs!)
+        rc_h, help_txt = _cli(self.save, "help", json_mode=False)
+        self.assertEqual(rc_h, 0, help_txt)
+        for word in ("pay", "walk", "ask", "hurt", "die", "vacuum", "machine", "fight", "neglect"):
+            self.assertIn(word, help_txt.lower())
+        self.assertNotIn("$player", help_txt)
+
+        rc_ref, d_ref = _cli(self.save, "attempt", "--text", "bad", "--acts", json.dumps([{"act": "fly"}]))
+        self.assertEqual(rc_ref, 2)
+        self.assertIn("die", d_ref["reason"].lower())
+        self.assertIn("hurt", d_ref["reason"].lower())
+        self.assertNotIn("$player", d_ref["reason"])
+
+        # 2) Machine, fight, and neglect injuries accumulate health loss; when lethal, proposal warns DEADLY before confirm!
+        rc1, d1, rc1c, _ = self._attempt(
+            "Caught sleeve in cargo winch",
+            [{"act": "hurt", "who": "me", "hazard": "machine", "severity": "severe"}],
+        )
+        self.assertEqual(rc1, 0, d1)
+        self.assertIsNone(d1["data"].get("notice"))  # 100 -> 50 health, non-deadly
+        self.assertEqual(rc1c, 0)
+
+        rc2, d2, rc2c, _ = self._attempt(
+            "Missed sleep and water for days",
+            [{"act": "hurt", "hazard": "neglect", "severity": "moderate"}],
+        )
+        self.assertEqual(rc2, 0, d2)
+        self.assertIsNone(d2["data"].get("notice"))  # 50 -> 25 health, still alive
+        self.assertEqual(rc2c, 0)
+
+        # Next severe fight injury would drop 25 -> 0: proposal MUST warn deadly BEFORE confirming!
+        rc3, d3, _, _ = self._attempt(
+            "Bad dockside brawl",
+            [{"act": "hurt", "hazard": "fight", "severity": "severe"}],
+            confirm=False,
+        )
+        self.assertEqual(rc3, 0, d3)
+        self.assertIn("deadly", str(d3["data"].get("notice", "")).lower())
+        self.assertIn("kill", str(d3["data"].get("notice", "")).lower())
+
+        # Confirming kills the player without ever using an internal name!
+        rc3c, d3c = _cli(self.save, "confirm", d3["data"]["proposal_id"], "--by-player", "Accept fate")
+        self.assertEqual(rc3c, 0, d3c)
+        self.assertNotEqual(_cli(self.save, "brief")[1]["data"]["public"]["player"]["id"], "kash")
+
+        # 3) Fresh player can also reach death directly via plain vacuum hazard without knowing any internal name
+        rc4, d4, _, _ = self._attempt(
+            "Step into unpressurized lock",
+            [{"act": "die", "hazard": "vacuum"}],
+            confirm=False,
+        )
+        self.assertEqual(rc4, 0, d4)
+        self.assertIn("deadly", str(d4["data"].get("notice", "")).lower())
+        rc4c, d4c = _cli(self.save, "confirm", d4["data"]["proposal_id"], "--by-player", "Open the lock")
+        self.assertEqual(rc4c, 0, d4c)
+        self.assertTrue(_cli(self.save, "check", storyteller=True)[1]["data"]["ok"])
 
 
 if __name__ == "__main__":
