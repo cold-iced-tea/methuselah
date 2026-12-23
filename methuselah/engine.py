@@ -222,11 +222,22 @@ class Engine:
         elapsed = int(now_epoch - last_epoch)
         if elapsed > 0:
             target = add_duration(self._current_time(), seconds=elapsed)
-            self._advance_to(target, through=True, reason="real_clock")
+            # Respect pending player decision gates during real-clock catch-up (Finding #15)
+            self._advance_to(target, through=False, reason="real_clock")
             self.conn.execute(
                 "INSERT OR REPLACE INTO runtime_meta (key, value) VALUES ('last_real_epoch', ?)",
                 (f"{now_epoch:.6f}",),
             )
+
+    def _sync_real_clock_for_read(self) -> None:
+        """Catch up real clock before read commands so reads are never stale."""
+        row = self.conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='state_meta'"
+        ).fetchone()
+        if row is not None and get_meta(self.conn, "clock_mode") == "real":
+            with self._write_tx():
+                self._ensure_loaded()
+                self._sync_real_clock_if_needed()
 
     def _update_real_clock_anchor(self) -> None:
         if get_meta(self.conn, "clock_mode") == "real":
@@ -431,6 +442,10 @@ class Engine:
         with self._write_tx():
             if force:
                 self.conn.execute("DELETE FROM events")
+                if self.conn.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'"
+                ).fetchone():
+                    self.conn.execute("DELETE FROM sqlite_sequence WHERE name = 'events'")
                 reset_derived_tables(self.conn)
 
             start_time = format_sim_time(parse_sim_time(bundle["start_time"]))
@@ -2233,10 +2248,14 @@ class Engine:
             if bal < amount:
                 raise RefusalError(f"Insufficient funds: have {bal} scrip, need {amount}")
             target_label = person["name"] if person else acc_id
+            require_present = person is not None and not (
+                recipient_query.strip().lower() == person["id"].lower()
+                or recipient_query.strip().lower() == person["name"].lower()
+            )
             return self._create_proposal(
                 action_type="pay",
                 summary=f"Pay {amount} scrip to {target_label} for: {reason}",
-                params={"to_account": acc_id, "amount": amount, "reason": reason},
+                params={"to_account": acc_id, "amount": amount, "reason": reason, "require_present": require_present},
                 cost={"money": amount, "minutes": 0},
             )
 
@@ -2324,6 +2343,7 @@ class Engine:
             return {"promise_id": promise_id, "status": status, "time": now}
 
     def promise_list(self, *, open_only: bool = False) -> dict[str, Any]:
+        self._sync_real_clock_for_read()
         with self._read_tx():
             self._ensure_loaded()
             if open_only:
@@ -2585,6 +2605,7 @@ class Engine:
             return {"job_id": row["id"], "hours": hours, "pay": pay, "time": now}
 
     def job_list(self) -> dict[str, Any]:
+        self._sync_real_clock_for_read()
         with self._read_tx():
             self._ensure_loaded()
             player = self._player_row()
@@ -2800,6 +2821,7 @@ class Engine:
         }
 
     def contract_show(self, contract_id: str | None = None) -> dict[str, Any]:
+        self._sync_real_clock_for_read()
         with self._read_tx():
             self._ensure_loaded()
             if contract_id:
@@ -2936,6 +2958,8 @@ class Engine:
                 raise RefusalError(f"Proposal {proposal_id} is already {prop['status']}")
 
             player = self._player_row()
+            if player["status"] != "alive":
+                raise RefusalError("Cannot confirm actions while deceased")
             now = self._current_time()
             atype = prop["action_type"]
             params = json.loads(prop["params_json"])
@@ -2952,19 +2976,33 @@ class Engine:
             )
 
             if atype == "pay":
+                to_acc = params["to_account"]
+                amt = int(params["amount"])
+                if to_acc == player["id"]:
+                    raise RefusalError("Cannot pay yourself")
+                if to_acc.startswith(("hold:", "escrow:")):
+                    raise RefusalError("Only contract operations may touch hold or escrow accounts")
+                p_row = self.conn.execute("SELECT * FROM people WHERE id = ?", (to_acc,)).fetchone()
+                if p_row is not None:
+                    if p_row["status"] != "alive":
+                        raise RefusalError(f"{p_row['name']} cannot receive payment")
+                    if params.get("require_present") and effective_person_location(self.conn, p_row, now)[0] != player["location_id"]:
+                        raise RefusalError(f"{p_row['name']} is no longer here")
+                if account_balance(self.conn, player["id"]) < amt:
+                    raise RefusalError(f"Insufficient funds: have {account_balance(self.conn, player['id'])} scrip, need {amt}")
                 transfer_money(
                     self.conn,
                     self.log,
                     sim_time=now,
                     from_account=player["id"],
-                    to_account=params["to_account"],
-                    amount=int(params["amount"]),
+                    to_account=to_acc,
+                    amount=amt,
                     description=params["reason"],
                     entry_type="payment",
                     actor_id=player["id"],
                     location_id=player["location_id"],
                 )
-                result = {"paid": int(params["amount"]), "to": params["to_account"], "reason": params["reason"]}
+                result = {"paid": amt, "to": to_acc, "reason": params["reason"]}
 
             elif atype == "tell":
                 npc_id = params["to_person_id"]
@@ -2999,6 +3037,11 @@ class Engine:
                 result = {"told": npc_id, "fact": fid}
 
             elif atype == "promise_add":
+                promisee = self.conn.execute("SELECT * FROM people WHERE id = ?", (params["to_person_id"],)).fetchone()
+                if promisee is None or promisee["status"] != "alive":
+                    raise RefusalError("Recipient is no longer available")
+                if effective_person_location(self.conn, promisee, now)[0] != player["location_id"]:
+                    raise RefusalError(f"{promisee['name']} is no longer here")
                 next_num = int(get_meta(self.conn, "next_promise_num", "1") or "1")
                 prom_id = f"prom-{next_num:04d}"
                 self.log.append(
@@ -3168,6 +3211,9 @@ class Engine:
                         )
                     result = {"contract": self._format_contract(self.conn.execute("SELECT * FROM contracts WHERE id = ?", (cid,)).fetchone())}
                 else:
+                    cp_row = self.conn.execute("SELECT status, name FROM people WHERE id = ?", (params["counterparty_id"],)).fetchone()
+                    if cp_row is not None and cp_row["status"] != "alive":
+                        raise RefusalError(f"{cp_row['name']} is not alive")
                     created = offer_contract_now(
                         self.conn,
                         self.log,
@@ -3182,6 +3228,21 @@ class Engine:
                         terms_text=params.get("terms", ""),
                         location_id=player["location_id"],
                     )
+                    if params.get("due_at"):
+                        pause_time = add_duration(params["due_at"], minutes=-30)
+                        if pause_time <= now:
+                            pause_time = params["due_at"]
+                        schedule_due_event(
+                            self.log,
+                            sim_time=now,
+                            due_id=f"contract:{created['id']}:decision_pause",
+                            due_time=pause_time,
+                            priority=PRIORITY_CONTRACT - 1,
+                            kind="decision_pause",
+                            payload={"contract_id": created["id"]},
+                            needs_player_decision=True,
+                            decision_reason=f"Contract '{created['id']}' is due at {params['due_at']}",
+                        )
                     result = {"contract": self._format_contract(self.conn.execute("SELECT * FROM contracts WHERE id = ?", (created["id"],)).fetchone())}
 
             elif atype == "contract_sign":
@@ -3228,6 +3289,23 @@ class Engine:
                 act = next((a for a in template.get("actions", []) if a.get("id") == act_id), None)
                 if act is None:
                     raise RefusalError("Unknown action")
+                # Re-check EVERY precondition at confirm time (Finding #4): knowledge, place, person presence, conditions, affordability!
+                req_facts = _required_facts_for_action(act, bindings, player["id"])
+                if any(not person_knows(self.conn, player["id"], fid) for fid in req_facts):
+                    raise RefusalError("Unknown action")
+                at_id = resolve_ref(act.get("at"), bindings, player["id"]) if act.get("at") else None
+                if at_id and at_id != player["location_id"]:
+                    raise RefusalError(
+                        render_prose(act.get("refusal", f"You are no longer in the right place for {act['id']}."), bindings, self.conn, player["id"])
+                    )
+                with_id = resolve_ref(act.get("with"), bindings, player["id"]) if act.get("with") else None
+                if with_id:
+                    w_row = self.conn.execute("SELECT * FROM people WHERE id = ?", (with_id,)).fetchone()
+                    w_loc = effective_person_location(self.conn, w_row, now)[0] if w_row is not None else None
+                    if w_row is None or w_row["status"] != "alive" or w_loc != player["location_id"]:
+                        raise RefusalError(
+                            render_prose(act.get("refusal", "The required person is no longer present here."), bindings, self.conn, player["id"])
+                        )
                 if not evaluate_all_conditions(
                     self.conn, act.get("if", []), bindings=bindings, sit_row=sit, player_id=player["id"]
                 ):
@@ -3516,6 +3594,7 @@ class Engine:
             }
 
     def why(self, fact_id: str, *, storyteller: bool = False) -> dict[str, Any]:
+        self._sync_real_clock_for_read()
         with self._read_tx():
             self._ensure_loaded()
             player_id = self._player_id()
@@ -3581,6 +3660,7 @@ class Engine:
         storyteller: bool = False,
         limit: int = 200,
     ) -> dict[str, Any]:
+        self._sync_real_clock_for_read()
         with self._read_tx():
             self._ensure_loaded()
             player_id = self._player_id()
@@ -3666,6 +3746,7 @@ class Engine:
             return {"events": matched, "total": len(matched)}
 
     def ledger(self, *, storyteller: bool = False) -> dict[str, Any]:
+        self._sync_real_clock_for_read()
         with self._read_tx():
             self._ensure_loaded()
             accounts = self.conn.execute("SELECT id, name, owner_type, balance FROM accounts ORDER BY id ASC").fetchall()

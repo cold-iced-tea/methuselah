@@ -1638,6 +1638,9 @@ def execute_effect(
     if etype in ("person_joins_crew", "sign_crew"):
         pid = resolve_ref(effect["person"], bindings, player_id)
         sid = resolve_ref(effect["ship"], bindings, player_id)
+        p_row = conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone()
+        if p_row is None or p_row["status"] != "alive":
+            return
         event_log.append(
             sim_time=sim_time,
             event_type="ship_crew_added",
@@ -2083,6 +2086,32 @@ def execute_effect(
 
 # ---------- Pressures, NPC Actions, Scheduled Effects, Resolutions, Exclusive Default Outcomes ----------
 
+def _pressure_actors_for_npc_check(
+    conn: sqlite3.Connection,
+    effects: list[dict[str, Any]],
+    bindings: dict[str, dict[str, str]],
+    player_id: str,
+) -> set[str]:
+    """Identify NPCs on whose behalf a pressure acts (signing contracts, taking jobs, joining crew)."""
+    actors: set[str] = set()
+    for eff in effects:
+        etype = _verb(eff)
+        if etype in ("person_joins_crew", "sign_crew", "person_job", "person_changes_job", "change_job", "person_moves", "person_move", "move_person"):
+            pid = resolve_ref(eff.get("person"), bindings, player_id)
+            if isinstance(pid, str) and conn.execute("SELECT 1 FROM people WHERE id = ?", (pid,)).fetchone():
+                actors.add(pid)
+        elif etype == "contract_sign":
+            pid = resolve_ref(eff.get("by") or eff.get("person"), bindings, player_id)
+            if isinstance(pid, str) and conn.execute("SELECT 1 FROM people WHERE id = ?", (pid,)).fetchone():
+                actors.add(pid)
+        elif etype == "contract_set" and str(eff.get("status", "")) == "signed":
+            for party in eff.get("parties") or []:
+                pid = resolve_ref(party, bindings, player_id)
+                if isinstance(pid, str) and conn.execute("SELECT 1 FROM people WHERE id = ?", (pid,)).fetchone():
+                    actors.add(pid)
+    return actors
+
+
 def fire_situation_pressure(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -2102,6 +2131,13 @@ def fire_situation_pressure(
     pressure = pressures[pressure_index]
     bindings = json.loads(sit["bindings_json"])
     player_id = get_meta(conn, "player_id", "kash") or "kash"
+
+    # Never execute an NPC signing/job/crew pressure if the acting character is dead or currently player-controlled!
+    acting_npcs = _pressure_actors_for_npc_check(conn, pressure.get("effects", []), bindings, player_id)
+    for pid in acting_npcs:
+        p_row = conn.execute("SELECT status, is_player FROM people WHERE id = ?", (pid,)).fetchone()
+        if p_row is None or p_row["status"] != "alive" or p_row["is_player"]:
+            return False
 
     if not evaluate_all_conditions(
         conn, pressure.get("if", []), bindings=bindings, sit_row=sit, player_id=player_id
@@ -2153,8 +2189,8 @@ def fire_situation_npc_action(
 
     who_id = resolve_ref(npc_cfg.get("who"), bindings, player_id)
     if who_id:
-        p_row = conn.execute("SELECT status FROM people WHERE id = ?", (who_id,)).fetchone()
-        if p_row is None or p_row["status"] != "alive":
+        p_row = conn.execute("SELECT status, is_player FROM people WHERE id = ?", (who_id,)).fetchone()
+        if p_row is None or p_row["status"] != "alive" or p_row["is_player"]:
             return False
 
     conds = npc_cfg.get("if", act.get("if", []))
