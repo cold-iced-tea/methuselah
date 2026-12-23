@@ -243,14 +243,18 @@ class Engine:
             )
 
     def _mark_lead_pointed(self, lead_key: str) -> None:
-        leads = json.loads(get_meta(self.conn, "pointed_leads_json", "[]") or "[]")
-        if lead_key not in leads:
+        pid = self._player_id()
+        row = self.conn.execute(
+            "SELECT 1 FROM pointed_leads WHERE observer_id = ? AND lead_key = ?",
+            (pid, lead_key),
+        ).fetchone()
+        if row is None:
             self.log.append(
                 sim_time=self._current_time(),
                 event_type="lead_pointed",
-                actor_id="system",
-                visibility="system",
-                payload={"lead_key": lead_key},
+                actor_id=pid,
+                visibility="private",
+                payload={"observer_id": pid, "lead_key": lead_key},
             )
 
     def _mark_person_met(self, person_id: str) -> None:
@@ -635,12 +639,17 @@ class Engine:
                     },
                 )
 
-            # Seed initial knowledge claims for all people
+            # Seed initial knowledge claims in topological order (direct sources before told_by chains)
+            pending_told: list[tuple[str, dict[str, Any]]] = []
             for person in bundle["people"]:
                 pid = person["id"]
                 for know in person.get("knows", []):
                     fid = know["fact"]
                     if self.conn.execute("SELECT 1 FROM facts WHERE id = ?", (fid,)).fetchone() is None:
+                        continue
+                    src = str(know.get("source", "background"))
+                    if src.startswith("told_by:"):
+                        pending_told.append((pid, know))
                         continue
                     learned_at = know.get("learned_at")
                     if learned_at:
@@ -651,13 +660,52 @@ class Engine:
                         sim_time=start_time,
                         person_id=pid,
                         fact_id=fid,
-                        source_type=str(know.get("source", "background")),
+                        source_type=src,
                         belief=know.get("belief"),
                         keep_source_private=bool(know.get("keep_source_private", False)),
                         willing_when=know.get("willing_when"),
                         visibility="system",
                         learned_at=learned_at or start_time,
                     )
+
+            # Resolve told_by claims iteratively so multi-hop told_by chains succeed in order
+            for _ in range(max(1, len(pending_told) + 1)):
+                if not pending_told:
+                    break
+                still_waiting: list[tuple[str, dict[str, Any]]] = []
+                progressed = False
+                for pid, know in pending_told:
+                    fid = know["fact"]
+                    src = str(know.get("source", ""))
+                    speaker = src.split(":", 1)[1].strip()
+                    if person_knows(self.conn, speaker, fid):
+                        learned_at = know.get("learned_at")
+                        if learned_at:
+                            learned_at = format_sim_time(parse_sim_time(learned_at))
+                        grant_claim(
+                            self.conn,
+                            self.log,
+                            sim_time=start_time,
+                            person_id=pid,
+                            fact_id=fid,
+                            source_type=src,
+                            belief=know.get("belief"),
+                            keep_source_private=bool(know.get("keep_source_private", False)),
+                            willing_when=know.get("willing_when"),
+                            visibility="system",
+                            learned_at=learned_at or start_time,
+                        )
+                        progressed = True
+                    else:
+                        still_waiting.append((pid, know))
+                pending_told = still_waiting
+                if not progressed:
+                    break
+            if pending_told:
+                bad_pid, bad_know = pending_told[0]
+                raise RefusalError(
+                    f"Unresolvable told_by claim for {bad_pid} on {bad_know.get('fact')} from {bad_know.get('source')}"
+                )
 
             # Seed player's initial known_facts from opening.json (if any)
             for fid in (opening.get("player") or {}).get("known_facts", []):
@@ -2971,9 +3019,6 @@ class Engine:
                 if fact is None:
                     raise RefusalError("Unknown fact")
                 my_claims = person_claims(self.conn, player_id, fact_id)
-                if not my_claims and fact["visibility"] != "public":
-                    raise RefusalError("Unknown fact")
-                # If non-private confirmations exist (e.g., Teo confirmed after Dov), show ONLY non-private chain!
                 non_priv = [c for c in my_claims if not c["keep_source_private"]]
                 visible_claims = non_priv if non_priv else my_claims
                 chain = [
@@ -2987,7 +3032,7 @@ class Engine:
                 ]
                 return {
                     "fact": fact_id,
-                    "statement": visible_claims[-1]["belief"] if visible_claims else fact["summary"],
+                    "statement": fact["belief"],
                     "chain": chain,
                 }
 

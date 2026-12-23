@@ -1998,7 +1998,13 @@ def is_lead_pointed(
             if person_knows(conn, player_id, rfid):
                 return True
 
-    pointed = set(json.loads(get_meta(conn, "pointed_leads_json", "[]") or "[]"))
+    pointed = {
+        r["lead_key"]
+        for r in conn.execute(
+            "SELECT lead_key FROM pointed_leads WHERE observer_id = ?",
+            (player_id,),
+        ).fetchall()
+    }
     target_facts = _extract_unlearned_target_facts(action.get("if", []), bindings, player_id)
     with_id = resolve_ref(action.get("with"), bindings, player_id) if action.get("with") else None
     at_id = resolve_ref(action.get("at"), bindings, player_id) if action.get("at") else None

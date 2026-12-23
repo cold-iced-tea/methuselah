@@ -17,6 +17,7 @@ DERIVED_TABLES = [
     "ledger_lines",
     "people",
     "met_people",
+    "pointed_leads",
     "schedules",
     "relationships",
     "ships",
@@ -149,6 +150,12 @@ CREATE TABLE IF NOT EXISTS met_people (
     person_id TEXT NOT NULL,
     met_at TEXT NOT NULL,
     PRIMARY KEY (player_id, person_id)
+);
+
+CREATE TABLE IF NOT EXISTS pointed_leads (
+    observer_id TEXT NOT NULL,
+    lead_key TEXT NOT NULL,
+    PRIMARY KEY (observer_id, lead_key)
 );
 
 CREATE TABLE IF NOT EXISTS schedules (
@@ -447,6 +454,7 @@ def reset_derived_tables(conn: sqlite3.Connection) -> None:
         "ships",
         "relationships",
         "schedules",
+        "pointed_leads",
         "met_people",
         "people",
         "ledger_lines",

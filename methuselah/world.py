@@ -124,11 +124,11 @@ def _apply_hint_shown(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
 
 def _apply_lead_pointed(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
-    leads = json.loads(get_meta(conn, "pointed_leads_json", "[]") or "[]")
-    key = p["lead_key"]
-    if key not in leads:
-        leads.append(key)
-    _set_meta(conn, "pointed_leads_json", canonical_json(leads))
+    observer_id = p.get("observer_id") or event.get("actor_id") or get_meta(conn, "player_id", "kash") or "kash"
+    conn.execute(
+        "INSERT OR IGNORE INTO pointed_leads (observer_id, lead_key) VALUES (?, ?)",
+        (observer_id, p["lead_key"]),
+    )
 
 
 def _apply_place_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None:

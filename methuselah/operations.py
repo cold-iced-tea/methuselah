@@ -341,14 +341,28 @@ def grant_claim(
 
     parsed_type, source_detail, inferred_person = parse_source_spec(source_type, source_person_id)
 
+    if parsed_type == "told_by":
+        if not inferred_person:
+            raise RefusalError("told_by claim requires a valid speaker")
+        if inferred_person == person_id:
+            raise RefusalError("A person cannot learn a fact via told_by themselves")
+        has_people = conn.execute("SELECT 1 FROM people LIMIT 1").fetchone() is not None
+        if has_people:
+            sp = conn.execute("SELECT id FROM people WHERE id = ?", (inferred_person,)).fetchone()
+            if sp is None:
+                raise RefusalError(f"Unknown speaker for told_by claim: {inferred_person}")
+            if not person_knows(conn, inferred_person, fact_id):
+                raise RefusalError(f"Speaker {inferred_person} does not know fact {fact_id}")
+
     if isinstance(belief, bool):
         actual_belief = fact_row["summary"] if belief else f"Believes false: {fact_row['summary']}"
         belief_bool: bool | None = belief
         is_accurate = belief == bool(fact_row["is_true"])
     elif belief is None:
-        actual_belief = fact_row["summary"]
-        belief_bool = True
-        is_accurate = bool(fact_row["is_true"])
+        default_truth = bool(fact_row["is_true"])
+        actual_belief = fact_row["summary"] if default_truth else f"Believes false: {fact_row['summary']}"
+        belief_bool = default_truth
+        is_accurate = True
     else:
         actual_belief = str(belief)
         belief_bool = None
@@ -360,6 +374,7 @@ def grant_claim(
         fact_id=fact_id,
         belief=actual_belief,
         source_type=parsed_type,
+        source_detail=source_detail,
         source_person_id=inferred_person,
     ):
         return None
