@@ -92,7 +92,7 @@ Consequences: the rich keep money under Earth law and avoid dying on Ceres. Cred
 ## Death and heirs
 (Kash) A character who dies without a copy continues as a named heir. Proposed rules:
 - Register an heir at any civic office. It must be a real resident with their own life: relative, partner, apprentice or crewmate.
-- The heir gets what is left after debts and a settlement period, plus some of the family's reputation. Skills, certificates and friendships stay with the dead.
+- The heir gets what is left after debts and a settlement period, plus some of the family's reputation. Certificates and friendships stay with the dead. (Kash, 2026-12-23) An heir the character trained as an apprentice keeps part of their skill. An untrained heir starts fresh. How much carries over is not decided.
 - No named heir: the estate goes to public auction and the player begins as a new arrival.
 - Your intelligence passes with the estate if you owned it, and remembers the person who died.
 - Heirs can refuse, die first, or want you dead.
