@@ -81,6 +81,28 @@ from methuselah.situations import (
     resolve_ref,
     trigger_default_outcome,
 )
+from methuselah.visibility import (
+    filter_talk_response,
+    format_contract,
+    latest_belief_for_relay,
+    lookup_resolvable_promise,
+    lookup_viewer_proposal,
+    lookup_visible_contract,
+    met_person_ids,
+    resolve_visible_action,
+    validate_action_at_confirm,
+    validate_live_interaction,
+    view_act_list,
+    view_brief,
+    view_contracts,
+    view_history,
+    view_jobs,
+    view_ledger,
+    view_look,
+    view_people,
+    view_promises,
+    view_why,
+)
 from methuselah.world import (
     effective_person_location,
     format_open_hours,
@@ -312,6 +334,7 @@ class Engine:
             if r["name"].lower() == q_low:
                 return r
         now = self._current_time()
+        met_ids = met_person_ids(self.conn, player["id"])
         # 3. Exact appearance / description match (preferring present)
         desc_exact = [r for r in rows if r["appearance"] and r["appearance"].lower() == q_low]
         if len(desc_exact) == 1:
@@ -320,12 +343,18 @@ class Engine:
             here_only = [r for r in desc_exact if effective_person_location(self.conn, r, now)[0] == here]
             if len(here_only) == 1:
                 return here_only[0]
-        # 4. Substring on name / appearance / job_title (preferring present at current location)
+        # 4. Substring on name / appearance (plus job_title/role only once met)
         def _matches(r: sqlite3.Row) -> bool:
-            hay = " ".join(
-                filter(None, [r["name"], r["appearance"], r["job_title"] or "", r["role"]])
-            ).lower()
+            parts = [r["name"], r["appearance"]]
+            if r["id"] in met_ids:
+                parts.extend([r["job_title"] or "", r["role"]])
+            hay = " ".join(filter(None, parts)).lower()
             return q_low in hay
+
+        def _safe_label(r: sqlite3.Row) -> str:
+            if r["id"] in met_ids:
+                return str(r["name"])
+            return str(r["appearance"] or "resident")
 
         here_matches = [
             r for r in rows if effective_person_location(self.conn, r, now)[0] == here and _matches(r)
@@ -337,9 +366,9 @@ class Engine:
             return all_matches[0]
         if len(all_matches) > 1:
             if prefer_here and here_matches:
-                names = ", ".join(m["name"] for m in here_matches[:4])
+                names = ", ".join(_safe_label(m) for m in here_matches[:4])
                 raise RefusalError(f"Ambiguous person '{query}' here; matches: {names}")
-            names = ", ".join(m["name"] for m in all_matches[:4])
+            names = ", ".join(_safe_label(m) for m in all_matches[:4])
             raise RefusalError(f"Ambiguous person '{query}'; matches: {names}")
         raise RefusalError(f"Unknown person: {query}")
 
@@ -1402,193 +1431,36 @@ class Engine:
             ],
         }
 
-    def _public_traces_at(self, place_id: str | None = None) -> list[dict[str, Any]]:
-        """Return only player-safe traces (public fact or already known by player)."""
-        player_id = self._player_id()
-        vis_facts = player_visible_fact_ids(self.conn, player_id)
-        if place_id is not None:
-            rows = self.conn.execute(
-                "SELECT * FROM traces WHERE place_id = ? AND visibility = 'public' ORDER BY created_event_seq ASC",
-                (place_id,),
-            ).fetchall()
-        else:
-            rows = self.conn.execute(
-                "SELECT * FROM traces WHERE visibility = 'public' ORDER BY created_event_seq ASC"
-            ).fetchall()
-
-        out: list[dict[str, Any]] = []
-        for r in rows:
-            fid = r["reveals_fact_id"]
-            if fid and fid not in vis_facts:
-                continue
-            out.append(
-                {
-                    "id": r["id"],
-                    "place": r["place_id"],
-                    "channel": r["channel"],
-                    "title": r["title"],
-                    "text": r["summary"],
-                    "fact": fid,
-                    "time": r["created_at"],
-                }
-            )
-        return out
-
-    def _player_facing_person_view(
-        self,
-        person_row: sqlite3.Row,
-        met_ids: set[str],
-        *,
-        activity: str | None = None,
-    ) -> dict[str, Any]:
-        pid = person_row["id"]
-        is_met = pid in met_ids
-        desc = person_row["appearance"] or f"a resident in their {(int(person_row['age']) // 10) * 10}s"
-        return {
-            "id": pid,
-            "display": person_row["name"] if is_met else desc,
-            "name": person_row["name"] if is_met else None,
-            "description": desc,
-            "met": is_met,
-            "activity": activity if activity is not None else person_row["activity"],
-        }
-
-    def look(self, *, target: str | None = None) -> dict[str, Any]:
+    def look(self, *, target: str | None = None, storyteller: bool = False) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
-            place_id = player["location_id"]
-            place = self.conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
-            if place is None:
-                return {
-                    "time": self._current_time(),
-                    "game_minute": self._game_minute(),
-                    "place": {"id": place_id, "name": place_id, "description": "Aboard ship in transit.", "open_hours": "24h", "exits": []},
-                    "people": [],
-                    "ships": [],
-                    "traces": [],
-                }
-
-            exit_rows = self.conn.execute(
-                """
-                SELECT r.to_place_id, r.travel_minutes, p.name, p.open_hours_json
-                FROM routes r
-                JOIN places p ON p.id = r.to_place_id
-                WHERE r.from_place_id = ?
-                ORDER BY r.travel_minutes ASC, p.id ASC
-                """,
-                (place_id,),
-            ).fetchall()
-            exits = [
-                {
-                    "to": er["to_place_id"],
-                    "name": er["name"],
-                    "minutes": int(er["travel_minutes"]),
-                    "open_hours": format_open_hours(er["open_hours_json"]),
-                }
-                for er in exit_rows
-            ]
-
-            met_ids = {
-                r["person_id"]
-                for r in self.conn.execute(
-                    "SELECT person_id FROM met_people WHERE player_id = ?",
-                    (player["id"],),
-                ).fetchall()
-            }
-
-            now = self._current_time()
-            present = people_at_place(self.conn, place_id, now, exclude_id=player["id"])
-            people_here = [self._player_facing_person_view(r, met_ids, activity=act) for r, _, act in present]
-
-            ship_rows = self.conn.execute(
-                "SELECT id, name, ship_kind, status, destination FROM ships WHERE berth_place_id = ? AND status IN ('berthed', 'arrived', 'grounded', 'docked') ORDER BY id ASC",
-                (place_id,),
-            ).fetchall()
-            ships_here = [dict(s) for s in ship_rows]
-
-            traces_here = self._public_traces_at(place_id)
-            # Mark any public trace seen here as pointing to its fact
-            for tr in traces_here:
-                if tr.get("fact"):
-                    self._mark_lead_pointed(f"fact:{tr['fact']}")
-
-            result: dict[str, Any] = {
-                "time": self._current_time(),
-                "game_minute": self._game_minute(),
-                "place": {
-                    "id": place["id"],
-                    "name": place["name"],
-                    "district": place["district"],
-                    "gravity_g": place["gravity_g"],
-                    "description": place["description"],
-                    "open_hours": format_open_hours(place["open_hours_json"]),
-                    "exits": exits,
-                },
-                "people": people_here,
-                "ships": ships_here,
-                "traces": traces_here,
-            }
-
-            # In the first hour, include known_places from opening.json with walking times and open_hours
-            if self._game_minute() <= 60:
-                bundle = json.loads(get_meta(self.conn, "content_bundle_json", "{}") or "{}")
-                opening = bundle.get("opening") or {}
-                known_place_ids = opening.get("known_places") or []
-                if known_place_ids:
-                    known_places = []
-                    for kpid in known_place_ids:
-                        kp = self.conn.execute("SELECT * FROM places WHERE id = ?", (kpid,)).fetchone()
-                        if kp is None:
-                            continue
-                        sp = shortest_path(self.conn, place_id, kpid)
-                        known_places.append(
-                            {
-                                "id": kp["id"],
-                                "name": kp["name"],
-                                "minutes": sp[0] if sp else None,
-                                "open_hours": format_open_hours(kp["open_hours_json"]),
-                            }
-                        )
-                    result["known_places"] = known_places
-
+            result, trace_fact_ids = view_look(
+                self.conn,
+                player["id"],
+                player["location_id"],
+                self._current_time(),
+                self._game_minute(),
+                storyteller=storyteller,
+            )
+            for fid in trace_fact_ids:
+                self._mark_lead_pointed(f"fact:{fid}")
             return result
 
-    def people(self, *, show_all: bool = False) -> dict[str, Any]:
+    def people(self, *, show_all: bool = False, storyteller: bool = False) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
-            met_ids = {
-                r["person_id"]
-                for r in self.conn.execute(
-                    "SELECT person_id FROM met_people WHERE player_id = ?",
-                    (player["id"],),
-                ).fetchall()
-            }
-            now = self._current_time()
-            people_list = []
-            if show_all:
-                rows = self.conn.execute(
-                    "SELECT * FROM people WHERE id != ? ORDER BY id ASC",
-                    (player["id"],),
-                ).fetchall()
-                for r in rows:
-                    loc, act = effective_person_location(self.conn, r, now)
-                    view = self._player_facing_person_view(r, met_ids, activity=act)
-                    view["status"] = r["status"]
-                    if loc == player["location_id"]:
-                        view["here"] = True
-                    people_list.append(view)
-            else:
-                for r, _, act in people_at_place(self.conn, player["location_id"], now, exclude_id=player["id"]):
-                    people_list.append(self._player_facing_person_view(r, met_ids, activity=act))
-            return {
-                "time": self._current_time(),
-                "place": player["location_id"],
-                "people": people_list,
-            }
+            return view_people(
+                self.conn,
+                player["id"],
+                player["location_id"],
+                self._current_time(),
+                show_all=show_all,
+                storyteller=storyteller,
+            )
 
     def move(self, destination_query: str) -> dict[str, Any]:
         with self._write_tx():
@@ -1944,7 +1816,7 @@ class Engine:
                     "wants": json.loads(npc["wants_json"] or "[]"),
                     "trust_toward_player": int(rel_row["trust"]) if rel_row else 0,
                 }
-            return resp
+            return filter_talk_response(resp, storyteller=storyteller)
 
     def record(self, *, with_person: str, text: str) -> dict[str, Any]:
         """Record a freeform transcript entry only. Never changes money, facts, or contracts."""
@@ -2101,9 +1973,7 @@ class Engine:
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
-            row = self.conn.execute("SELECT * FROM promises WHERE id = ?", (promise_id,)).fetchone()
-            if row is None:
-                raise RefusalError(f"Unknown promise: {promise_id}")
+            row = lookup_resolvable_promise(self.conn, self._player_id(), promise_id)
             if row["status"] != "open":
                 raise RefusalError(f"Promise {promise_id} is already {row['status']}")
             now = self._current_time()
@@ -2129,27 +1999,15 @@ class Engine:
             )
             return {"promise_id": promise_id, "status": status, "time": now}
 
-    def promise_list(self, *, open_only: bool = False) -> dict[str, Any]:
+    def promise_list(self, *, open_only: bool = False, storyteller: bool = False) -> dict[str, Any]:
         with self._read_tx():
             self._ensure_loaded()
-            if open_only:
-                rows = self.conn.execute("SELECT * FROM promises WHERE status = 'open' ORDER BY created_event_seq ASC").fetchall()
-            else:
-                rows = self.conn.execute("SELECT * FROM promises ORDER BY created_event_seq ASC").fetchall()
-            return {
-                "promises": [
-                    {
-                        "id": r["id"],
-                        "by": r["promiser_id"],
-                        "to": r["promisee_id"],
-                        "text": r["summary"],
-                        "status": r["status"],
-                        "due_at": r["due_at"],
-                        "created_at": r["created_at"],
-                    }
-                    for r in rows
-                ]
-            }
+            return view_promises(
+                self.conn,
+                self._player_id(),
+                open_only=open_only,
+                storyteller=storyteller,
+            )
 
     def _resolve_job(
         self,
@@ -2384,39 +2242,10 @@ class Engine:
             )
             return {"job_id": row["id"], "hours": hours, "pay": pay, "time": now}
 
-    def job_list(self) -> dict[str, Any]:
+    def job_list(self, *, storyteller: bool = False) -> dict[str, Any]:
         with self._read_tx():
             self._ensure_loaded()
-            player_id = self._player_id()
-            avail = self.conn.execute("SELECT * FROM jobs WHERE status = 'open' ORDER BY id ASC").fetchall()
-            active = self.conn.execute(
-                "SELECT * FROM jobs WHERE status = 'active' AND holder_id = ? ORDER BY id ASC",
-                (player_id,),
-            ).fetchall()
-            def _fmt(r: sqlite3.Row) -> dict[str, Any]:
-                item: dict[str, Any] = {
-                    "id": r["id"],
-                    "title": r["title"],
-                    "employer": r["employer_id"],
-                    "place": r["location_id"],
-                    "pay": int(r["pay"]),
-                    "duration_hours": int(r["duration_hours"]),
-                    "kind": r["job_kind"],
-                    "status": r["status"],
-                }
-                if r["destination_place_id"]:
-                    item["destination"] = r["destination_place_id"]
-                if r["recipient_id"]:
-                    item["recipient"] = r["recipient_id"]
-                if r["due_at"]:
-                    item["due_at"] = r["due_at"]
-                if r["notes"]:
-                    item["notes"] = r["notes"]
-                return item
-            return {
-                "available": [_fmt(r) for r in avail],
-                "active": [_fmt(r) for r in active],
-            }
+            return view_jobs(self.conn, self._player_id(), storyteller=storyteller)
 
     def propose_heir_name(self, person_query: str) -> dict[str, Any]:
         with self._write_tx():
@@ -2465,9 +2294,7 @@ class Engine:
             now = self._current_time()
 
             if contract_id:
-                existing = self.conn.execute("SELECT * FROM contracts WHERE id = ?", (contract_id,)).fetchone()
-                if existing is None:
-                    raise RefusalError(f"Unknown contract: {contract_id}")
+                existing = lookup_visible_contract(self.conn, player["id"], contract_id)
                 if existing["status"] != "available":
                     raise RefusalError(
                         f"Contract '{contract_id}' cannot be offered in state '{existing['status']}'"
@@ -2518,9 +2345,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
-            row = self.conn.execute("SELECT * FROM contracts WHERE id = ?", (contract_id,)).fetchone()
-            if row is None:
-                raise RefusalError(f"Unknown contract: {contract_id}")
+            row = lookup_visible_contract(self.conn, player["id"], contract_id)
 
             if by is not None:
                 signer = self._resolve_person(by, prefer_here=False)
@@ -2561,113 +2386,45 @@ class Engine:
         )
 
     def _format_contract(self, row: sqlite3.Row) -> dict[str, Any]:
-        hold_acc = row["hold_account_id"] or f"hold:{row['id']}"
-        hold_row = self.conn.execute("SELECT balance FROM accounts WHERE id = ?", (hold_acc,)).fetchone()
-        hold_bal = int(hold_row["balance"]) if hold_row else 0
-        signed_by_list = json.loads(row["signed_by_json"])
-        signed_by = signed_by_list[-1] if signed_by_list else None
-        return {
-            "id": row["id"],
-            "title": row["title"],
-            "type": row["contract_type"],
-            "state": row["status"],
-            "status": row["status"],
-            "amount": int(row["amount"]),
-            "hold_balance": hold_bal,
-            "repayment_rate": float(row["repayment_rate"]),
-            "loss_recorded": int(row["loss_recorded"]),
-            "parties": json.loads(row["parties_json"]),
-            "signed_by": signed_by,
-            "signed_by_list": signed_by_list,
-            "terms": row["terms_text"],
-            "expires_at": row["expires_at"],
-        }
+        return format_contract(self.conn, row)
 
-    def contract_show(self, contract_id: str | None = None) -> dict[str, Any]:
+    def contract_show(self, contract_id: str | None = None, *, storyteller: bool = False) -> dict[str, Any]:
         with self._read_tx():
             self._ensure_loaded()
-            if contract_id:
-                row = self.conn.execute("SELECT * FROM contracts WHERE id = ?", (contract_id,)).fetchone()
-                if row is None:
-                    raise RefusalError(f"Unknown contract: {contract_id}")
-                return {"contract": self._format_contract(row)}
-            rows = self.conn.execute("SELECT * FROM contracts ORDER BY id ASC").fetchall()
-            return {"contracts": [self._format_contract(r) for r in rows]}
+            return view_contracts(
+                self.conn,
+                self._player_id(),
+                contract_id,
+                storyteller=storyteller,
+            )
 
     # ---------- Situation Actions (`act`) and Improvised Attempts (`attempt`) ----------
 
-    def act_list(self) -> dict[str, Any]:
+    def act_list(self, *, storyteller: bool = False) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
-            acts = list_available_actions(
+            return view_act_list(
                 self.conn,
-                player_id=player["id"],
-                place_id=player["location_id"],
-                include_unpointed_leads=False,
+                player["id"],
+                player["location_id"],
+                self._current_time(),
+                storyteller=storyteller,
             )
-            return {
-                "place": player["location_id"],
-                "time": self._current_time(),
-                "actions": acts,
-            }
 
     def propose_act(self, action_query: str) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
-            found = find_situation_action(
+            sit, act, bindings, cost_money, cost_minutes = resolve_visible_action(
                 self.conn,
                 action_query,
-                player_id=player["id"],
+                viewer_id=player["id"],
                 place_id=player["location_id"],
+                sim_time=self._current_time(),
             )
-            if found is None:
-                raise RefusalError("Unknown action")
-            sit, act, bindings = found
-
-            # Pre-lookup knowledge gate: an action gated on unlearned facts gives the EXACT SAME refusal as unknown!
-            req_facts = _required_facts_for_action(act, bindings, player["id"])
-            if any(not person_knows(self.conn, player["id"], fid) for fid in req_facts):
-                raise RefusalError("Unknown action")
-
-            at_id = resolve_ref(act.get("at"), bindings, player["id"]) if act.get("at") else None
-            if at_id and at_id != player["location_id"]:
-                raise RefusalError(
-                    render_prose(act.get("refusal", f"You are not in the right place for {act['id']}."), bindings, self.conn, player["id"])
-                )
-            with_id = resolve_ref(act.get("with"), bindings, player["id"]) if act.get("with") else None
-            if with_id:
-                w_row = self.conn.execute("SELECT * FROM people WHERE id = ?", (with_id,)).fetchone()
-                w_loc = effective_person_location(self.conn, w_row, self._current_time())[0] if w_row is not None else None
-                if w_row is None or w_row["status"] != "alive" or w_loc != player["location_id"]:
-                    raise RefusalError(
-                        render_prose(act.get("refusal", "The required person is not present here."), bindings, self.conn, player["id"])
-                    )
-
-            if not evaluate_all_conditions(
-                self.conn, act.get("if", []), bindings=bindings, sit_row=sit, player_id=player["id"]
-            ):
-                raise RefusalError(
-                    render_prose(act.get("refusal", "That action is not available right now."), bindings, self.conn, player["id"])
-                )
-
-            cost = act.get("cost") or {}
-            cost_money = int(cost.get("money", 0))
-            cost_minutes = int(cost.get("minutes", 0))
-            # Third additions: cost.money is an affordability check ONLY (never charged by itself!)
-            if cost_money > 0 and account_balance(self.conn, player["id"]) < cost_money:
-                raise RefusalError(
-                    render_prose(
-                        act.get("refusal", f"Insufficient funds: need {cost_money} scrip."),
-                        bindings,
-                        self.conn,
-                        player["id"],
-                    )
-                )
-
             label = render_prose(act.get("label", act["id"]), bindings, self.conn, player["id"])
             return self._create_proposal(
                 action_type="act",
@@ -2814,13 +2571,11 @@ class Engine:
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
-            prop = self.conn.execute("SELECT * FROM proposals WHERE id = ?", (proposal_id,)).fetchone()
-            if prop is None:
-                raise RefusalError(f"Unknown proposal: {proposal_id}")
+            player = self._player_row()
+            prop = lookup_viewer_proposal(self.conn, player["id"], proposal_id)
             if prop["status"] != "pending":
                 raise RefusalError(f"Proposal {proposal_id} is already {prop['status']}")
 
-            player = self._player_row()
             now = self._current_time()
             atype = prop["action_type"]
             params = json.loads(prop["params_json"])
@@ -3196,9 +2951,7 @@ class Engine:
     def decline(self, proposal_id: str, *, by_player: str = "") -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
-            prop = self.conn.execute("SELECT * FROM proposals WHERE id = ?", (proposal_id,)).fetchone()
-            if prop is None:
-                raise RefusalError(f"Unknown proposal: {proposal_id}")
+            prop = lookup_viewer_proposal(self.conn, self._player_id(), proposal_id)
             if prop["status"] != "pending":
                 raise RefusalError(f"Proposal {proposal_id} is already {prop['status']}")
             now = self._current_time()
@@ -3213,239 +2966,23 @@ class Engine:
 
     # ---------- Brief, History, Why, Ledger, Check, Rebuild ----------
 
-    def _safe_player_source_label(self, claim: dict[str, Any]) -> str:
-        if claim["keep_source_private"]:
-            return "private source"
-        if claim["source_type"] == "told_by" and claim.get("source_person_id"):
-            return f"told_by:{claim['source_person_id']}"
-        return claim.get("source_detail") or claim["source_type"]
-
     def brief(self, *, storyteller: bool = False) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
-            place_id = player["location_id"]
-            place = self.conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
-
-            met_ids = {
-                r["person_id"]
-                for r in self.conn.execute(
-                    "SELECT person_id FROM met_people WHERE player_id = ?",
-                    (player["id"],),
-                ).fetchall()
-            }
-            now = self._current_time()
-            present = people_at_place(self.conn, place_id, now, exclude_id=player["id"])
-
-            active_job = self.conn.execute(
-                "SELECT id, title FROM jobs WHERE holder_id = ? AND status = 'active' ORDER BY created_event_seq ASC LIMIT 1",
-                (player["id"],),
-            ).fetchone()
-
-            # Group player's known facts; prefer non-private claim when both private and public confirmation exist!
-            raw_claims = person_claims(self.conn, player["id"])
-            by_fact: dict[str, list[dict[str, Any]]] = {}
-            for cl in raw_claims:
-                by_fact.setdefault(cl["fact_id"], []).append(cl)
-            known_facts = []
-            for fid, clist in by_fact.items():
-                non_priv = [c for c in clist if not c["keep_source_private"]]
-                chosen = non_priv[-1] if non_priv else clist[-1]
-                known_facts.append(
-                    {
-                        "fact": fid,
-                        "belief": chosen["belief"],
-                        "source": self._safe_player_source_label(chosen),
-                        "time": chosen["learned_at"],
-                    }
-                )
-
-            open_promises = [
-                {
-                    "id": r["id"],
-                    "to": r["promisee_id"],
-                    "text": r["summary"],
-                    "due_at": r["due_at"],
-                }
-                for r in self.conn.execute(
-                    "SELECT * FROM promises WHERE status = 'open' ORDER BY created_event_seq ASC"
-                ).fetchall()
-            ]
-            pending_proposals = [
-                {"id": r["id"], "action": r["action_type"], "summary": r["summary"]}
-                for r in self.conn.execute(
-                    "SELECT * FROM proposals WHERE status = 'pending' ORDER BY created_event_seq ASC"
-                ).fetchall()
-            ]
-
-            public_section = {
-                "time": self._current_time(),
-                "game_minute": self._game_minute(),
-                "place": {
-                    "id": place["id"] if place else place_id,
-                    "name": place["name"] if place else place_id,
-                    "open_hours": format_open_hours(place["open_hours_json"]) if place else "24h",
-                },
-                "player": {
-                    "id": player["id"],
-                    "name": player["name"],
-                    "money": account_balance(self.conn, player["id"]),
-                    "place": place_id,
-                    "job": active_job["id"] if active_job else None,
-                    "heir": player["heir_id"],
-                    "heir_registered": bool(player["heir_registered"]),
-                    "bunk_paid_until": player["bunk_paid_until"],
-                },
-                "people": [self._player_facing_person_view(r, met_ids, activity=act) for r, _, act in present],
-                "known_facts": known_facts,
-                "promises": open_promises,
-                "traces": self._public_traces_at(),
-                "pending_proposals": pending_proposals,
-            }
-
-            if not storyteller:
-                return {"public": public_section}
-
-            # Storyteller-only section: full hidden facts, all knowledge claims, ship & situation internals
-            all_knowledge: dict[str, list[dict[str, Any]]] = {}
-            all_people = self.conn.execute("SELECT id FROM people ORDER BY id ASC").fetchall()
-            for pr in all_people:
-                pid = pr["id"]
-                all_knowledge[pid] = [
-                    {
-                        "fact": c["fact_id"],
-                        "belief": c["belief"],
-                        "source": c["source_detail"] or c["source_type"],
-                        "source_person": c["source_person_id"],
-                        "time": c["learned_at"],
-                        "keep_source_private": c["keep_source_private"],
-                        "accurate": c["is_accurate"],
-                    }
-                    for c in person_claims(self.conn, pid)
-                ]
-
-            hidden_facts = [
-                {
-                    "id": r["id"],
-                    "summary": r["summary"],
-                    "truth": bool(r["is_true"]),
-                    "about": json.loads(r["about_json"]),
-                    "details": json.loads(r["details_json"]),
-                }
-                for r in self.conn.execute("SELECT * FROM facts WHERE visibility = 'hidden' ORDER BY id ASC").fetchall()
-            ]
-
-            ships_map: dict[str, Any] = {}
-            for s in self.conn.execute("SELECT * FROM ships ORDER BY id ASC").fetchall():
-                sid = s["id"]
-                seal_rep = bool(get_attribute(self.conn, sid, "seal_repaired", False))
-                ships_map[sid] = {
-                    "id": sid,
-                    "name": s["name"],
-                    "kind": s["ship_kind"],
-                    "status": s["status"],
-                    "outcome": s["outcome"],
-                    "condition": s["condition"],
-                    "berth": s["berth_place_id"],
-                    "crew": json.loads(s["crew_ids_json"]),
-                    "seal_repaired": seal_rep,
-                }
-
-            situations_map: dict[str, Any] = {}
-            for sit in self.conn.execute("SELECT * FROM situations ORDER BY id ASC").fetchall():
-                situations_map[sit["id"]] = {
-                    "id": sit["id"],
-                    "name": sit["name"],
-                    "status": sit["status"],
-                    "resolved": bool(sit["resolved"]),
-                    "outcome": sit["resolved_outcome"],
-                    "summary": sit["resolved_summary"],
-                    "bindings": json.loads(sit["bindings_json"]),
-                }
-
-            all_traces = [
-                {
-                    "id": r["id"],
-                    "situation_id": r["situation_id"],
-                    "place": r["place_id"],
-                    "person": r["person_id"],
-                    "visibility": r["visibility"],
-                    "text": r["summary"],
-                    "fact": r["reveals_fact_id"],
-                    "time": r["created_at"],
-                }
-                for r in self.conn.execute("SELECT * FROM traces ORDER BY created_event_seq ASC").fetchall()
-            ]
-
-            return {
-                "public": public_section,
-                "storyteller_only": {
-                    "all_knowledge": all_knowledge,
-                    "hidden_facts": hidden_facts,
-                    "ships": ships_map,
-                    "situations": situations_map,
-                    "traces": all_traces,
-                },
-            }
+            return view_brief(
+                self.conn,
+                player,
+                self._current_time(),
+                self._game_minute(),
+                storyteller=storyteller,
+            )
 
     def why(self, fact_id: str, *, storyteller: bool = False) -> dict[str, Any]:
         with self._read_tx():
             self._ensure_loaded()
-            player_id = self._player_id()
-
-            if not storyteller:
-                # Pre-lookup visibility filter: unknown ID and unlearned hidden ID give IDENTICAL refusal!
-                fact = player_visible_fact_lookup(self.conn, player_id, fact_id)
-                if fact is None:
-                    raise RefusalError("Unknown fact")
-                my_claims = person_claims(self.conn, player_id, fact_id)
-                non_priv = [c for c in my_claims if not c["keep_source_private"]]
-                visible_claims = non_priv if non_priv else my_claims
-                chain = [
-                    {
-                        "belief": c["belief"],
-                        "source": self._safe_player_source_label(c),
-                        "time": c["learned_at"],
-                        "event_seq": c["source_event_seq"],
-                    }
-                    for c in visible_claims
-                ]
-                return {
-                    "fact": fact_id,
-                    "statement": fact["belief"],
-                    "chain": chain,
-                }
-
-            # Storyteller view: full fact + claims across all residents
-            f_row = self.conn.execute("SELECT * FROM facts WHERE id = ?", (fact_id,)).fetchone()
-            if f_row is None:
-                raise RefusalError("Unknown fact")
-            all_claims = self.conn.execute(
-                "SELECT * FROM knowledge_claims WHERE fact_id = ? ORDER BY id ASC",
-                (fact_id,),
-            ).fetchall()
-            claims_by_person: dict[str, list[dict[str, Any]]] = {}
-            for c in all_claims:
-                claims_by_person.setdefault(c["person_id"], []).append(
-                    {
-                        "belief": c["belief"],
-                        "source": c["source_detail"] or c["source_type"],
-                        "source_person": c["source_person_id"],
-                        "keep_source_private": bool(c["keep_source_private"]),
-                        "time": c["learned_at"],
-                        "event_seq": c["source_event_seq"],
-                    }
-                )
-            return {
-                "fact": fact_id,
-                "statement": f_row["summary"],
-                "truth": bool(f_row["is_true"]),
-                "hidden": f_row["visibility"] == "hidden",
-                "created_event_seq": f_row["created_event_seq"],
-                "updated_event_seq": f_row["updated_event_seq"],
-                "claims_by_person": claims_by_person,
-            }
+            return view_why(self.conn, self._player_id(), fact_id, storyteller=storyteller)
 
     def history(
         self,
@@ -3457,134 +2994,19 @@ class Engine:
     ) -> dict[str, Any]:
         with self._read_tx():
             self._ensure_loaded()
-            player_id = self._player_id()
-            vis_facts = player_visible_fact_ids(self.conn, player_id)
-
-            # Pre-lookup check for --about when not storyteller:
-            # If --about is a hidden unlearned fact, return empty result identical to an unknown ID!
-            if not storyteller and about:
-                hidden_check = self.conn.execute(
-                    "SELECT id FROM facts WHERE id = ? AND visibility = 'hidden'",
-                    (about,),
-                ).fetchone()
-                if hidden_check is not None and about not in vis_facts:
-                    return {"events": [], "total": 0}
-
-            rows = self.conn.execute("SELECT * FROM events ORDER BY seq ASC").fetchall()
-            matched: list[dict[str, Any]] = []
-            # Skip pure boilerplate/wait events in player-facing history so wait granularity matches cleanly!
-            player_visible_types = {
-                "transcript_recorded",
-                "dialogue_talked",
-                "dialogue_told",
-                "proposal_confirmed",
-                "ledger_posted",
-                "promise_created",
-                "promise_resolved",
-                "job_taken",
-                "job_ended",
-                "job_worked",
-                "contract_offered",
-                "contract_signed",
-                "contract_activated",
-                "contract_ended",
-                "contract_upserted",
-                "heir_named",
-                "person_died",
-                "player_switched",
-                "ship_departed",
-                "ship_arrived",
-                "ship_lost",
-                "ship_status_changed",
-                "trace_added",
-                "action_executed",
-                "improvised_attempt_applied",
-                "person_moved",
-            }
-            for r in rows:
-                etype = r["event_type"]
-                payload = json.loads(r["payload_json"])
-                if not storyteller:
-                    if r["visibility"] != "public" or etype not in player_visible_types:
-                        continue
-                    # Never expose NPC-only moves in player history (prevents schedule churn differences)
-                    if etype == "person_moved" and r["actor_id"] != player_id:
-                        continue
-                    # Never expose traces tied to unlearned hidden facts!
-                    if etype == "trace_added":
-                        rfid = payload.get("reveals_fact_id")
-                        if rfid and rfid not in vis_facts:
-                            continue
-                    # Never expose told facts if hidden and unlearned by current player (e.g. after heir switch)
-                    if etype == "dialogue_told":
-                        if payload.get("fact_id") not in vis_facts:
-                            continue
-
-                entry = {
-                    "seq": int(r["seq"]),
-                    "time": r["sim_time"],
-                    "type": etype,
-                    "actor": r["actor_id"],
-                    "place": r["location_id"],
-                    "payload": payload,
-                }
-                blob = json.dumps(entry).lower()
-                if about and about.lower() not in blob:
-                    continue
-                if search and search.lower() not in blob:
-                    continue
-                matched.append(entry)
-
-            if limit and len(matched) > limit:
-                matched = matched[-limit:]
-            return {"events": matched, "total": len(matched)}
+            return view_history(
+                self.conn,
+                self._player_id(),
+                about=about,
+                search=search,
+                storyteller=storyteller,
+                limit=limit,
+            )
 
     def ledger(self, *, storyteller: bool = False) -> dict[str, Any]:
         with self._read_tx():
             self._ensure_loaded()
-            accounts = self.conn.execute("SELECT id, name, owner_type, balance FROM accounts ORDER BY id ASC").fetchall()
-            balances = {a["id"]: int(a["balance"]) for a in accounts}
-
-            entries_rows = self.conn.execute(
-                "SELECT id, event_seq, sim_time, entry_type, description FROM ledger_entries ORDER BY id ASC"
-            ).fetchall()
-            entries: list[dict[str, Any]] = []
-            total_debits = 0
-            total_credits = 0
-            for er in entries_rows:
-                lines = self.conn.execute(
-                    "SELECT account_id, delta FROM ledger_lines WHERE entry_id = ? ORDER BY id ASC",
-                    (er["id"],),
-                ).fetchall()
-                debits = sum(-int(l["delta"]) for l in lines if int(l["delta"]) < 0)
-                credits = sum(int(l["delta"]) for l in lines if int(l["delta"]) > 0)
-                total_debits += debits
-                total_credits += credits
-                entries.append(
-                    {
-                        "id": int(er["id"]),
-                        "seq": int(er["event_seq"]),
-                        "time": er["sim_time"],
-                        "type": er["entry_type"],
-                        "description": er["description"],
-                        "amount": credits,
-                        "lines": [{"account": l["account_id"], "delta": int(l["delta"])} for l in lines],
-                    }
-                )
-
-            debts = [
-                dict(d)
-                for d in self.conn.execute("SELECT * FROM debts ORDER BY created_event_seq ASC").fetchall()
-            ]
-            errs = verify_ledger(self.conn)
-            return {
-                "balanced": len(errs) == 0 and total_debits == total_credits,
-                "total_debits": total_debits,
-                "total_credits": total_credits,
-                "balances": balances,
-                "entries": entries,
-                "debts": debts,
-            }
+            return view_ledger(self.conn, self._player_id(), storyteller=storyteller)
 
     def check(self) -> dict[str, Any]:
         """Verify event hash chain, double-entry ledger, knowledge provenance, and exact rebuild equality."""
