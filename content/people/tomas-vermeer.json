@@ -180,10 +180,73 @@
         "pressurized",
         "filing"
       ],
+      "says": "Public filings sit on the terminal behind you. Pull the docket if you want a date.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "tomas-vermeer",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "vacuum"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-inspection-pressurized"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-leaking-vacuum"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "inspection",
+        "patient margin",
+        "patient-margin",
+        "pressurized",
+        "filing"
+      ],
       "says": "The Patient Margin filing predates the last voyage. It was run in dock under pressurized air—standard on a rushed queue, not a vacuum seal test.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "tomas-vermeer",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "vacuum"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            }
+          ]
         }
       ],
       "reveals": "pm-inspection-pressurized"
@@ -195,10 +258,72 @@
         "vacuum",
         "seal"
       ],
+      "says": "The stamp covers the checklist signed that day. Nothing else.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "tomas-vermeer",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "vacuum"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-inspection-pressurized"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-leaking-vacuum"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "door",
+        "clean",
+        "vacuum",
+        "seal"
+      ],
       "says": "No, that stamp didn't test the door in vacuum. I told myself dock air was enough at the time; it isn't the same thing.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "tomas-vermeer",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "vacuum"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            }
+          ]
         }
       ],
       "reveals": "pm-door-inspected-clean"

@@ -292,10 +292,73 @@
         "leak",
         "readings"
       ],
-      "says": "I watch the bay gauges on my shift. If you want to talk about the pressure readings, ask me straight when nobody's shouting over the gantry.",
+      "says": "I just haul net straps and keep my head down. Talk to Ines if you want to ask about the bay.",
       "when": [
         {
-          "type": "always"
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "teo",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-leaking-vacuum"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-inspection-pressurized"
+              },
+              {
+                "type": "asked_about",
+                "topic": "quiet"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "gauge",
+        "door",
+        "seal",
+        "leak",
+        "readings"
+      ],
+      "says": "I watched the bay gauges on my shift. The readings Dov recorded were real—I saw the needle creep too.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "teo",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            },
+            {
+              "type": "asked_about",
+              "topic": "quiet"
+            }
+          ]
         }
       ],
       "reveals": "pm-seal-leaking-vacuum"
@@ -306,10 +369,71 @@
         "port office",
         "filing"
       ],
+      "says": "Paperwork's at the port office, not with me.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "teo",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-leaking-vacuum"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-inspection-pressurized"
+              },
+              {
+                "type": "asked_about",
+                "topic": "quiet"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "inspection",
+        "port office",
+        "filing"
+      ],
       "says": "They ran the check right here on the berth before the last trip. Bay had dock air in it the whole time.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "teo",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            },
+            {
+              "type": "asked_about",
+              "topic": "quiet"
+            }
+          ]
         }
       ],
       "reveals": "pm-inspection-pressurized"

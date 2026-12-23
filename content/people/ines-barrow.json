@@ -306,10 +306,56 @@
         "money",
         "prices"
       ],
+      "says": "Crew eats on credit when we're in dock. Normal as gravity.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "ines-barrow",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-crew-tab-unpaid"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "tab",
+        "credit",
+        "wanjiru",
+        "slate",
+        "money",
+        "prices"
+      ],
       "says": "We put meals on the slate here while loading. Wanjiru gets paid out of freight like everyone else once we sail and get back.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "ines-barrow",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-crew-tab-unpaid"
+            }
+          ]
         }
       ],
       "reveals": "pm-crew-tab-unpaid"

@@ -204,10 +204,66 @@
         "leocadia",
         "grief"
       ],
+      "says": "I don't discuss family across an escrow counter.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "naomi-keller",
+                "other": "$player",
+                "min": 20
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "sunniva-scan-witness"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "naomi-grief-reason"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "mother",
+        "funeral",
+        "copy",
+        "copies",
+        "leocadia",
+        "grief"
+      ],
       "says": "We held a Mourner's funeral for my mother. I buried her. I don't want someone walking out of a clinic with her voice asking why I won't open the door.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "naomi-keller",
+              "other": "$player",
+              "min": 20
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "sunniva-scan-witness"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "naomi-grief-reason"
+            }
+          ]
         }
       ],
       "reveals": "naomi-grief-reason"
@@ -219,10 +275,54 @@
         "settlement",
         "registry"
       ],
+      "says": "Probate questions go to the Civic Registry, not here.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "naomi-keller",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "leocadia-estate-frozen"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "estate",
+        "probate",
+        "settlement",
+        "registry"
+      ],
       "says": "The estate closes in ten days under Ceres law. I haven't signed the final release yet—it isn't about rushing the money.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "naomi-keller",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "leocadia-estate-frozen"
+            }
+          ]
         }
       ],
       "reveals": "leocadia-estate-frozen"
@@ -237,10 +337,57 @@
         "long life",
         "heir"
       ],
+      "says": "Escrow files stay closed until closing day.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "naomi-keller",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "kestrel4-ravi-default"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "kestrel",
+        "ravi",
+        "debt",
+        "farid",
+        "earth",
+        "long life",
+        "heir"
+      ],
       "says": "Ravi's stake has a 1,200 scrip note hanging behind the escrow queue. Everything else stays in the folder until closing day.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "naomi-keller",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "kestrel4-ravi-default"
+            }
+          ]
         }
       ],
       "reveals": "kestrel4-ravi-default"

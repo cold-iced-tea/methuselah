@@ -192,10 +192,63 @@
         "kofi",
         "dock"
       ],
+      "says": "Council sets berth leases, not me. If you're looking for work, read the scrolling board.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "chidi-okonkwo",
+                "other": "$player",
+                "min": 20
+              },
+              {
+                "type": "asked_about",
+                "topic": "patrol"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "dock-sale-proposal"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "concession",
+        "earth",
+        "berth",
+        "kofi",
+        "dock"
+      ],
       "says": "Off-world money has been sniffing around North Berth capacity. Keep your voice low if you're asking whose office it goes through.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "chidi-okonkwo",
+              "other": "$player",
+              "min": 20
+            },
+            {
+              "type": "asked_about",
+              "topic": "patrol"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "dock-sale-proposal"
+            }
+          ]
         }
       ],
       "reveals": "dock-sale-proposal"

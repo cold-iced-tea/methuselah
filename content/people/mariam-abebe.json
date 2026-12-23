@@ -249,10 +249,64 @@
         "harun",
         "work"
       ],
+      "says": "Tight runs along the whole north arm. Drink your tea before it floats.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "mariam-abebe",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "valve"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "iron-lantern-thin-margin"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "iron lantern",
+        "iron-lantern",
+        "ship",
+        "fees",
+        "harun",
+        "work"
+      ],
       "says": "Thin margins, same story along North Berths. We're 320 behind on dock fees, and Harun puts off valve work whenever cash dips.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "mariam-abebe",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "valve"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "iron-lantern-thin-margin"
+            }
+          ]
         }
       ],
       "reveals": "iron-lantern-thin-margin"

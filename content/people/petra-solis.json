@@ -176,12 +176,84 @@
         "patient margin",
         "patient-margin",
         "oyelaran",
-        "1900"
+        "1900",
+        "deferred"
+      ],
+      "says": "I chalk prices on the board. What a captain buys or puts off is between him and his hull.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "asked_about",
+                "topic": "deferred"
+              },
+              {
+                "type": "asked_about",
+                "topic": "patient margin"
+              },
+              {
+                "type": "asked_about",
+                "topic": "quote"
+              },
+              {
+                "type": "trust_at_least",
+                "person": "petra-solis",
+                "other": "$player",
+                "min": 10
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-leaking-vacuum"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "seal",
+        "quote",
+        "patient margin",
+        "patient-margin",
+        "oyelaran",
+        "1900",
+        "deferred"
       ],
       "says": "Quoted the Patient Margin 1,900 scrip fitted, two days' work. Oyelaran pushed it off until after this run. Not my first deferred gasket this month.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "deferred"
+            },
+            {
+              "type": "asked_about",
+              "topic": "patient margin"
+            },
+            {
+              "type": "asked_about",
+              "topic": "quote"
+            },
+            {
+              "type": "trust_at_least",
+              "person": "petra-solis",
+              "other": "$player",
+              "min": 10
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            }
+          ]
         }
       ],
       "reveals": "pm-seal-quote-deferred"

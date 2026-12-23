@@ -204,10 +204,72 @@
         "ceres",
         "prices"
       ],
+      "says": "Private estate figures stay between me and the Registry.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "leocadia-nwosu",
+                "other": "$player",
+                "min": 10
+              },
+              {
+                "type": "asked_about",
+                "topic": "estate"
+              },
+              {
+                "type": "asked_about",
+                "topic": "probate"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "leocadia-estate-frozen"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "estate",
+        "probate",
+        "money",
+        "law",
+        "ceres",
+        "prices"
+      ],
       "says": "Ceres gave the estate—3,800 scrip residual and the flat—to my daughter. Final release closes in ten days. I am living on whatever clerking scraps keep me in a rented room.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "leocadia-nwosu",
+              "other": "$player",
+              "min": 10
+            },
+            {
+              "type": "asked_about",
+              "topic": "estate"
+            },
+            {
+              "type": "asked_about",
+              "topic": "probate"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "leocadia-estate-frozen"
+            }
+          ]
         }
       ],
       "reveals": "leocadia-estate-frozen"

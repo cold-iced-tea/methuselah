@@ -241,7 +241,7 @@
         "name",
         "you"
       ],
-      "says": "Dov. Fifty years of dock straps and cargo bays. Between berths right now, sitting out my notice on Deck 3.",
+      "says": "Dov. Fifty years of dock straps and cargo bays. Between berths right now, sitting quiet on Deck 3.",
       "when": [
         {
           "type": "always"
@@ -260,10 +260,94 @@
         "last hand",
         "quit"
       ],
+      "says": "(His hand eases the bunk curtain half shut.) \"I don't know you. If you're asking about the south arm, go ask the berth.\"",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "dov-amadi",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "offered"
+              },
+              {
+                "type": "asked_about",
+                "topic": "wanjiru"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-dov-holds-readings"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-inspection-pressurized"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-quote-deferred"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "door",
+        "seal",
+        "leak",
+        "ship",
+        "patient margin",
+        "patient-margin",
+        "last hand",
+        "quit"
+      ],
       "says": "Inner cargo door leaks in vacuum. Starts at 0.2 kPa an hour in week one, climbs to 1.1 by week nine. Crew bunks on the other side. The air plant covered it last run, barely.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "dov-amadi",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "offered"
+            },
+            {
+              "type": "asked_about",
+              "topic": "wanjiru"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-dov-holds-readings"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-quote-deferred"
+            }
+          ]
         }
       ],
       "reveals": "pm-seal-leaking-vacuum"
@@ -275,10 +359,90 @@
         "proof",
         "gauge"
       ],
+      "says": "\"Don't know what you mean.\" He keeps mending the strap without looking up.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "dov-amadi",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "offered"
+              },
+              {
+                "type": "asked_about",
+                "topic": "wanjiru"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-dov-holds-readings"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-inspection-pressurized"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-quote-deferred"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "readings",
+        "recording",
+        "proof",
+        "gauge"
+      ],
       "says": "I kept a copy of the gauge readings from the last run. Take a look if you want, just keep my name off any paper.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "dov-amadi",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "offered"
+            },
+            {
+              "type": "asked_about",
+              "topic": "wanjiru"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-dov-holds-readings"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-quote-deferred"
+            }
+          ]
         }
       ],
       "reveals": "pm-dov-holds-readings"
@@ -292,10 +456,92 @@
         "money",
         "owed"
       ],
+      "says": "\"My pay is between me and the hiring ledger.\" His voice stays flat and low.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "dov-amadi",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "offered"
+              },
+              {
+                "type": "asked_about",
+                "topic": "wanjiru"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-dov-holds-readings"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-inspection-pressurized"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-quote-deferred"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "clause",
+        "silence",
+        "pay",
+        "1400",
+        "money",
+        "owed"
+      ],
       "says": "They still owe me 1,400 from the last trip, and they put a silence clause under my thumb. My name goes to the captain, that money evaporates.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "dov-amadi",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "offered"
+            },
+            {
+              "type": "asked_about",
+              "topic": "wanjiru"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-dov-holds-readings"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-quote-deferred"
+            }
+          ]
         }
       ],
       "reveals": "pm-dov-silence-clause"
@@ -306,10 +552,89 @@
         "port office",
         "filing"
       ],
+      "says": "Public filings sit on the terminal at the port office. Read them yourself.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "dov-amadi",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "offered"
+              },
+              {
+                "type": "asked_about",
+                "topic": "wanjiru"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-dov-holds-readings"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-inspection-pressurized"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-quote-deferred"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "inspection",
+        "port office",
+        "filing"
+      ],
       "says": "Filing on record was done tied to the dock with the bay pressurized. Honest stamp, useless test.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "dov-amadi",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "offered"
+            },
+            {
+              "type": "asked_about",
+              "topic": "wanjiru"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-dov-holds-readings"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-quote-deferred"
+            }
+          ]
         }
       ],
       "reveals": "pm-inspection-pressurized"
@@ -322,10 +647,91 @@
         "yard",
         "work"
       ],
+      "says": "Petra runs her own board at the yard. Ask her what she charges.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "dov-amadi",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "offered"
+              },
+              {
+                "type": "asked_about",
+                "topic": "wanjiru"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-dov-holds-readings"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-inspection-pressurized"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-quote-deferred"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "quote",
+        "repair",
+        "petra",
+        "yard",
+        "work"
+      ],
       "says": "Petra at the yard priced a new seal at 1,900 fitted, two days' work. Captain said after the next voyage. Same thing everyone says until a seal tears.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "dov-amadi",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "offered"
+            },
+            {
+              "type": "asked_about",
+              "topic": "wanjiru"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-dov-holds-readings"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-quote-deferred"
+            }
+          ]
         }
       ],
       "reveals": "pm-seal-quote-deferred"
@@ -339,7 +745,7 @@
         "prices",
         "places"
       ],
-      "says": "Deck 3 is 18 a night and loud through the curtains. Jorgen keeps an eye on the corridor. Young Tunde came through asking about the berth; I told him the same numbers I told you.",
+      "says": "Deck 3 is 18 a night and thin curtains. Jorgen keeps an eye on the corridor. Young Tunde bunks down the row and watches the job boards like a hawk—haven't seen him through here this morning.",
       "when": [
         {
           "type": "always"

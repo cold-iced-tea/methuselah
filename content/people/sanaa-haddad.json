@@ -196,10 +196,54 @@
         "harun",
         "fees"
       ],
+      "says": "Harun's tied up two collars over. If you want his business, ask him.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "sanaa-haddad",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "iron-lantern-thin-margin"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "iron lantern",
+        "iron-lantern",
+        "harun",
+        "fees"
+      ],
       "says": "Tied up two collars over from Harun. Heard him arguing over 320 in deferred fees—good pilot, thin bankroll.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "sanaa-haddad",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "iron-lantern-thin-margin"
+            }
+          ]
         }
       ],
       "reveals": "iron-lantern-thin-margin"

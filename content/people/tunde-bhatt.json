@@ -341,10 +341,71 @@
         "neighbours",
         "neighbors"
       ],
-      "says": "My mum works the filing desks at the port office. She wants me staying on Ceres until I've got a proper card in my pocket. I haven't bothered arguing with her about Friday.",
+      "says": "My mum works the filing desks at the port office. Keeps busy.",
       "when": [
         {
-          "type": "always"
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "tunde-bhatt",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "friday"
+              },
+              {
+                "type": "asked_about",
+                "topic": "leave"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "tunde-wants-pm-berth"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "mother",
+        "family",
+        "meera",
+        "neighbours",
+        "neighbors"
+      ],
+      "says": "My mum works the filing desks at the port office. She wants me staying on Ceres until I've got a proper card in my pocket. I haven't bothered telling her about Friday.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "tunde-bhatt",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "friday"
+            },
+            {
+              "type": "asked_about",
+              "topic": "leave"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "tunde-wants-pm-berth"
+            }
+          ]
         }
       ],
       "reveals": "tunde-wants-pm-berth"
