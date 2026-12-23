@@ -4,26 +4,137 @@
   "age": 41,
   "tier": "named",
   "home": "middle-rings-plaza",
-  "job": {"title": null, "place": null, "pay": 0},
+  "job": {
+    "title": null,
+    "place": null,
+    "pay": 0
+  },
   "money": 190,
-  "traits": ["copy", "patient", "indebted"],
-  "skills": ["accounting", "negotiation", "records"],
+  "traits": [
+    "copy",
+    "patient",
+    "indebted"
+  ],
+  "skills": [
+    "accounting",
+    "negotiation",
+    "records"
+  ],
   "wants": [
     "Speak once with her daughter Naomi before the estate closes",
     "Build a living on Ceres under a law that calls her a new person"
   ],
   "relationships": [
-    {"to": "naomi-keller", "kind": "daughter-of-original", "trust": 30, "note": "Remembers raising her; Naomi will not see her."},
-    {"to": "sunniva-achebe", "kind": "clinic-tech", "trust": 40, "note": "Grateful for her quiet kindness on waking day."},
-    {"to": "mirembe-castellanos", "kind": "registrar", "trust": 25, "note": "Has been polite and unhurried about the probate deadline."}
+    {
+      "to": "naomi-keller",
+      "kind": "daughter-of-original",
+      "trust": 30,
+      "note": "Remembers raising her; Naomi will not see her."
+    },
+    {
+      "to": "sunniva-achebe",
+      "kind": "clinic-tech",
+      "trust": 40,
+      "note": "Grateful for her quiet kindness on waking day."
+    },
+    {
+      "to": "mirembe-castellanos",
+      "kind": "registrar",
+      "trust": 25,
+      "note": "Has been polite and unhurried about the probate deadline."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "08:30", "place": "middle-rings-plaza", "activity": "Sleeping in rented room (8 months awake, 41 remembered)"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:30", "to": "11:00", "place": "middle-rings-plaza", "activity": "Sitting by the plaza benches with a worn printed photo"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "11:00", "to": "11:30", "place": "middle-rings-plaza", "activity": "Transit to Wanjiru's Counter"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "11:30", "to": "13:00", "place": "wanjiru-counter", "activity": "Midday noodles and listening for work"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "13:00", "to": "13:30", "place": "wanjiru-counter", "activity": "Transit to Middle Rings Plaza"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "13:30", "to": "24:00", "place": "middle-rings-plaza", "activity": "Reading legal notices and staying near home"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "08:30",
+      "place": "middle-rings-plaza",
+      "activity": "Sleeping in rented room (8 months awake, 41 remembered)"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "08:30",
+      "to": "11:00",
+      "place": "middle-rings-plaza",
+      "activity": "Sitting by the plaza benches with a worn printed photo"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "11:00",
+      "to": "11:30",
+      "place": "middle-rings-plaza",
+      "activity": "Transit to Wanjiru's Counter"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "11:30",
+      "to": "13:00",
+      "place": "wanjiru-counter",
+      "activity": "Midday noodles and listening for work"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "13:00",
+      "to": "13:30",
+      "place": "wanjiru-counter",
+      "activity": "Transit to Middle Rings Plaza"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "13:30",
+      "to": "24:00",
+      "place": "middle-rings-plaza",
+      "activity": "Reading legal notices and staying near home"
+    }
   ],
   "knows": [
     {
@@ -33,11 +144,23 @@
       "learned_at": "2260-08-10T11:30",
       "keep_source_private": false,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "estate"},
-          {"type": "asked_about", "topic": "naomi"},
-          {"type": "asked_about", "topic": "copy"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "estate"
+            },
+            {
+              "type": "asked_about",
+              "topic": "naomi"
+            },
+            {
+              "type": "asked_about",
+              "topic": "copy"
+            }
+          ]
+        }
       ]
     },
     {
@@ -46,7 +169,112 @@
       "source": "document:civic-registry:probate-nwosu",
       "learned_at": "2259-12-20T14:00",
       "keep_source_private": false,
-      "willing_when": [{"type": "always"}]
+      "willing_when": [
+        {
+          "type": "always"
+        }
+      ]
+    }
+  ],
+  "appearance": "A composed woman around forty sitting on the plaza bench with a worn printed photograph held flat against her knee.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "leocadia",
+        "name",
+        "you",
+        "copy",
+        "copies"
+      ],
+      "says": "Leocadia Nwosu. Eight months awake in a fresh body, forty-one years remembered. Under Ceres law that makes me a newcomer.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "leocadia-same-legal-person"
+    },
+    {
+      "ask": [
+        "estate",
+        "probate",
+        "money",
+        "law",
+        "ceres",
+        "prices"
+      ],
+      "says": "Ceres gave the estate—3,800 scrip residual and the flat—to my daughter. Final release closes in ten days. I am living on whatever clerking scraps keep me in a rented room.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "leocadia-estate-frozen"
+    },
+    {
+      "ask": [
+        "naomi",
+        "daughter",
+        "family",
+        "photo",
+        "heir",
+        "heirs"
+      ],
+      "says": "Naomi won't see me. I understand why the Mourners bury who we were, even while I remember braiding her hair. I'd settle for one quiet cup of tea.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "skills",
+        "accounting"
+      ],
+      "says": "I did freight factoring and books for twenty years. Nobody wants to hire a copy whose former name still sits in probate.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "neighbours",
+        "neighbors",
+        "sunniva",
+        "mirembe",
+        "wanjiru"
+      ],
+      "says": "Sunniva was gentle the morning I woke up. Mirembe has been polite about the calendar. Wanjiru doesn't ask twice before pouring tea.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth",
+        "long life",
+        "mars",
+        "ships",
+        "places"
+      ],
+      "says": "On Earth I'd have kept the flat and the debts. On Mars we'd spend three years arguing in court. On Ceres it takes ten days and a signature.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

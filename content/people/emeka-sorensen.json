@@ -4,25 +4,131 @@
   "age": 30,
   "tier": "named",
   "home": "old-company-decks-1",
-  "job": {"title": "Bot-rental clerk", "place": "old-company-decks-1", "pay": 42},
+  "job": {
+    "title": "Bot-rental clerk",
+    "place": "old-company-decks-1",
+    "pay": 42
+  },
   "money": 260,
-  "traits": ["tired", "indebted", "reliable"],
-  "skills": ["maintenance", "records", "errands"],
+  "traits": [
+    "tired",
+    "indebted",
+    "reliable"
+  ],
+  "skills": [
+    "maintenance",
+    "records",
+    "errands"
+  ],
   "wants": [
     "Finish the last nine payments on a robot of his own",
     "Stop renting out shifts in his own body"
   ],
   "relationships": [
-    {"to": "jorgen-maki", "kind": "neighbor", "trust": 30, "note": "Trades shifts and keeps an eye on the Deck 1 lockers."},
-    {"to": "amara-ndiaye", "kind": "regular", "trust": 25, "note": "Rents courier batteries to her between runs."}
+    {
+      "to": "jorgen-maki",
+      "kind": "neighbor",
+      "trust": 30,
+      "note": "Trades shifts and keeps an eye on the Deck 1 lockers."
+    },
+    {
+      "to": "amara-ndiaye",
+      "kind": "regular",
+      "trust": 25,
+      "note": "Rents courier batteries to her between runs."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "07:00", "place": "old-company-decks-1", "activity": "Sleeping near the rental kiosk"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "17:00", "place": "old-company-decks-1", "activity": "Signing out rental bots and logging shift returns"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "17:00", "to": "17:15", "place": "old-company-decks-1", "activity": "Transit to Wanjiru's Counter"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "17:15", "to": "18:15", "place": "wanjiru-counter", "activity": "Dinner bowl off shift"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:15", "to": "18:30", "place": "wanjiru-counter", "activity": "Transit to Old Company Decks, Deck 1"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:30", "to": "24:00", "place": "old-company-decks-1", "activity": "Checking payment ledger and resting"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "07:00",
+      "place": "old-company-decks-1",
+      "activity": "Sleeping near the rental kiosk"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:00",
+      "to": "17:00",
+      "place": "old-company-decks-1",
+      "activity": "Signing out rental bots and logging shift returns"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "17:00",
+      "to": "17:15",
+      "place": "old-company-decks-1",
+      "activity": "Transit to Wanjiru's Counter"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "17:15",
+      "to": "18:15",
+      "place": "wanjiru-counter",
+      "activity": "Dinner bowl off shift"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "18:15",
+      "to": "18:30",
+      "place": "wanjiru-counter",
+      "activity": "Transit to Old Company Decks, Deck 1"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "18:30",
+      "to": "24:00",
+      "place": "old-company-decks-1",
+      "activity": "Checking payment ledger and resting"
+    }
   ],
   "knows": [
     {
@@ -32,11 +138,121 @@
       "learned_at": "2260-08-01T09:00",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "bot"},
-          {"type": "asked_about", "topic": "payments"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "bot"
+            },
+            {
+              "type": "asked_about",
+              "topic": "payments"
+            }
+          ]
+        }
       ]
+    }
+  ],
+  "appearance": "A weary man of thirty behind a row of charging racks, grease-ringed knuckles tapping a cracked payment slate.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "emeka",
+        "name",
+        "you",
+        "work",
+        "bot",
+        "payments"
+      ],
+      "says": "Emeka Sorensen. Sign out bots, swap packs, rent shifts in my own body when I'm short. Nine payments left before I own a unit outright.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "emeka-bot-payments"
+    },
+    {
+      "ask": [
+        "prices",
+        "battery",
+        "rent",
+        "bunk",
+        "deck 1",
+        "deck 3"
+      ],
+      "says": "Deck 3 bunks are 18 a night. Battery swaps are cheap unless you bring a dead pack back past shift—then the company adds a penalty nobody warns you about.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "places",
+        "old company decks",
+        "docks",
+        "plaque"
+      ],
+      "says": "Old Company Decks still belong to Earth capital. That brass plaque by the door is from the 2140s Air Strike—they kept the building and stopped charging for breath.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "neighbours",
+        "neighbors",
+        "jorgen",
+        "amara",
+        "noor",
+        "daria"
+      ],
+      "says": "Jorgen keeps Deck 3 quiet. Amara pays on time, Noor's a little behind on a late pack, Daria clears her tab every time the loop gets back.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth",
+        "long life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs"
+      ],
+      "says": "You don't buy a copy when you're nine payments short of a second-hand loader bot. I just want my shifts back in my own hands.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "ships",
+        "dock",
+        "north berths"
+      ],
+      "says": "Crews run packs through here whenever a scheduled ship hits berth. Faster turnarounds mean more overtime and less sleep.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

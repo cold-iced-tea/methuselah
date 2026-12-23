@@ -4,25 +4,122 @@
   "age": 27,
   "tier": "named",
   "home": "inner-rings-commons",
-  "job": {"title": "Air-system mechanic", "place": "air-plant-annex", "pay": 58},
+  "job": {
+    "title": "Air-system mechanic",
+    "place": "air-plant-annex",
+    "pay": 58
+  },
   "money": 640,
-  "traits": ["calm", "light-boned", "attentive"],
-  "skills": ["maintenance", "hull-repair", "deck-work"],
+  "traits": [
+    "calm",
+    "light-boned",
+    "attentive"
+  ],
+  "skills": [
+    "maintenance",
+    "hull-repair",
+    "deck-work"
+  ],
   "wants": [
     "Keep the inner-deck scrubber trunks balanced",
     "Find rare pre-2150 recordings of rain"
   ],
   "relationships": [
-    {"to": "sunniva-achebe", "kind": "neighbor", "trust": 45, "note": "Both live on Inner Rings Commons and swap old music and rain tapes."},
-    {"to": "adaeze-rao", "kind": "colleague", "trust": 35, "note": "Coordinates scrubber load during refinery peak shifts."},
-    {"to": "meera-bhatt", "kind": "neighbor", "trust": 30, "note": "Drops off spare tea when her shifts run late."}
+    {
+      "to": "sunniva-achebe",
+      "kind": "neighbor",
+      "trust": 45,
+      "note": "Both live on Inner Rings Commons and swap old music and rain tapes."
+    },
+    {
+      "to": "adaeze-rao",
+      "kind": "colleague",
+      "trust": 35,
+      "note": "Coordinates scrubber load during refinery peak shifts."
+    },
+    {
+      "to": "meera-bhatt",
+      "kind": "neighbor",
+      "trust": 30,
+      "note": "Drops off spare tea when her shifts run late."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:45", "place": "inner-rings-commons", "activity": "Sleeping in light-spin flat"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:45", "to": "07:00", "place": "inner-rings-commons", "activity": "Transit to Air Plant Annex"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "15:30", "place": "air-plant-annex", "activity": "Checking scrubber valves and pressure trunks"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:30", "to": "15:45", "place": "air-plant-annex", "activity": "Transit to Inner Rings Commons"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:45", "to": "24:00", "place": "inner-rings-commons", "activity": "Evening at home listening to rain recordings"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "06:45",
+      "place": "inner-rings-commons",
+      "activity": "Sleeping in light-spin flat"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "06:45",
+      "to": "07:00",
+      "place": "inner-rings-commons",
+      "activity": "Transit to Air Plant Annex"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:00",
+      "to": "15:30",
+      "place": "air-plant-annex",
+      "activity": "Checking scrubber valves and pressure trunks"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "15:30",
+      "to": "15:45",
+      "place": "air-plant-annex",
+      "activity": "Transit to Inner Rings Commons"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "15:45",
+      "to": "24:00",
+      "place": "inner-rings-commons",
+      "activity": "Evening at home listening to rain recordings"
+    }
   ],
   "knows": [
     {
@@ -31,7 +128,113 @@
       "source": "personal:collection",
       "learned_at": "2258-03-01T12:00",
       "keep_source_private": false,
-      "willing_when": [{"type": "always"}]
+      "willing_when": [
+        {
+          "type": "always"
+        }
+      ]
+    }
+  ],
+  "appearance": "A tall, narrow-shouldered man in his late twenties wearing clipped earphones around his neck and a linen shirt grey with filter dust.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "ishaan",
+        "name",
+        "you",
+        "rain",
+        "recordings"
+      ],
+      "says": "Ishaan Okafor. Grew up on the inner decks—too light-boned to ever step onto Earth. I collect old recordings of rain instead.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "ishaan-rain-recordings"
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "air",
+        "scrubber",
+        "valves",
+        "annex"
+      ],
+      "says": "Since the Air Strike, breathable air is a public right. My shift is keeping the scrubbers boring so nobody remembers we have a pressure trunk.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth",
+        "gravity",
+        "bone",
+        "long life",
+        "long-life"
+      ],
+      "says": "Earth's at 1 g. People raised here crack like dry reed down there unless they pay months of bone work. Easier to listen to rain through cheap headphones.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "prices",
+        "places",
+        "inner rings",
+        "rent",
+        "bunk"
+      ],
+      "says": "Inner Rings are cheap, light spin, 0.15 g. Harder on growing kids, fine on my knees. Lift to the Docks is fourteen minutes if it's not stalled for cargo.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "neighbours",
+        "neighbors",
+        "sunniva",
+        "adaeze",
+        "meera"
+      ],
+      "says": "Sunniva swaps old audio tapes with me between clinic shifts. Adaeze calls down from Occator when refinery draws hit the main trunk. Meera's good people—never leaves her door locked against a neighbour.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "copies",
+        "copy",
+        "heir",
+        "heirs",
+        "ships",
+        "dock"
+      ],
+      "says": "If I drop dead, whoever wants my rain drives can have them. Never cared much for ships leaving the rock anyway.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

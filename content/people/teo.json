@@ -4,30 +4,196 @@
   "age": 21,
   "tier": "named",
   "home": "berth-14",
-  "job": {"title": "Deckhand, Patient Margin", "place": "berth-14", "pay": 0},
+  "job": {
+    "title": "Deckhand, Patient Margin",
+    "place": "berth-14",
+    "pay": 0
+  },
   "money": 110,
-  "traits": ["quiet", "honest", "nervous"],
-  "skills": ["deck-work", "maintenance"],
+  "traits": [
+    "quiet",
+    "honest",
+    "nervous"
+  ],
+  "skills": [
+    "deck-work",
+    "maintenance"
+  ],
   "wants": [
     "Survive the next voyage without lying about the gauges",
     "Keep his berth and earn his share"
   ],
   "relationships": [
-    {"to": "ines-barrow", "kind": "supervisor", "trust": 45, "note": "Follows her lead at the counter."},
-    {"to": "captain-oyelaran", "kind": "captain", "trust": 25, "note": "Respects him, afraid to contradict him alone."},
-    {"to": "dov-amadi", "kind": "former-crew", "trust": 50, "note": "Watched the pressure gauge alongside Dov on the last run."}
+    {
+      "to": "ines-barrow",
+      "kind": "supervisor",
+      "trust": 45,
+      "note": "Follows her lead at the counter."
+    },
+    {
+      "to": "captain-oyelaran",
+      "kind": "captain",
+      "trust": 25,
+      "note": "Respects him, afraid to contradict him alone."
+    },
+    {
+      "to": "dov-amadi",
+      "kind": "former-crew",
+      "trust": 50,
+      "note": "Watched the pressure gauge alongside Dov on the last run."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:30", "place": "berth-14", "activity": "Sleeping aboard the Patient Margin"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:30", "to": "08:00", "place": "berth-14", "activity": "Checking seals and cargo straps"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:00", "to": "08:10", "place": "berth-14", "activity": "Transit to Wanjiru's Counter"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:10", "to": "09:10", "place": "wanjiru-counter", "activity": "Breakfast with Ines on the tab"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "09:10", "to": "09:20", "place": "wanjiru-counter", "activity": "Transit to Berth 14"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "09:20", "to": "17:30", "place": "berth-14", "activity": "Hauling nets and reading bay gauges"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "17:30", "to": "17:45", "place": "berth-14", "activity": "Transit to Docks Concourse"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "17:45", "to": "19:00", "place": "docks-concourse", "activity": "Off shift near the noticeboards"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "19:00", "to": "19:15", "place": "docks-concourse", "activity": "Transit to Berth 14"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "19:15", "to": "24:00", "place": "berth-14", "activity": "Bunked aboard the ship"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "06:30",
+      "place": "berth-14",
+      "activity": "Sleeping aboard the Patient Margin"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "06:30",
+      "to": "08:00",
+      "place": "berth-14",
+      "activity": "Checking seals and cargo straps"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "08:00",
+      "to": "08:10",
+      "place": "berth-14",
+      "activity": "Transit to Wanjiru's Counter"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "08:10",
+      "to": "09:10",
+      "place": "wanjiru-counter",
+      "activity": "Breakfast with Ines on the tab"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "09:10",
+      "to": "09:20",
+      "place": "wanjiru-counter",
+      "activity": "Transit to Berth 14"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "09:20",
+      "to": "17:30",
+      "place": "berth-14",
+      "activity": "Hauling nets and reading bay gauges"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "17:30",
+      "to": "17:45",
+      "place": "berth-14",
+      "activity": "Transit to Docks Concourse"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "17:45",
+      "to": "19:00",
+      "place": "docks-concourse",
+      "activity": "Off shift near the noticeboards"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "19:00",
+      "to": "19:15",
+      "place": "docks-concourse",
+      "activity": "Transit to Berth 14"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "19:15",
+      "to": "24:00",
+      "place": "berth-14",
+      "activity": "Bunked aboard the ship"
+    }
   ],
   "knows": [
     {
@@ -37,10 +203,20 @@
       "learned_at": "2260-08-05T14:30",
       "keep_source_private": false,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "person_knows", "person": "$player", "fact": "pm-seal-leaking-vacuum"},
-          {"type": "asked_about", "topic": "gauge"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            },
+            {
+              "type": "asked_about",
+              "topic": "gauge"
+            }
+          ]
+        }
       ]
     },
     {
@@ -50,8 +226,126 @@
       "learned_at": "2260-07-18T11:15",
       "keep_source_private": false,
       "willing_when": [
-        {"type": "asked_about", "topic": "inspection"}
+        {
+          "type": "asked_about",
+          "topic": "inspection"
+        }
       ]
+    }
+  ],
+  "appearance": "A thin young man with cropped hair and oil-smudged cuffs, keeping his hands folded close to his chest.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "teo",
+        "name",
+        "you"
+      ],
+      "says": "Teo. Deck work, net straps, checking gauges. Second run out of Ceres.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "berth",
+        "hand",
+        "shift"
+      ],
+      "says": "Hard work, low sleep on loading days, decent broth if we eat at Wanjiru's. You learn quick once the lock cycles.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "ship",
+        "patient margin",
+        "patient-margin",
+        "ines",
+        "oyelaran",
+        "neighbours",
+        "neighbors"
+      ],
+      "says": "Ines runs a fair watch. The captain knows the runs better than anybody. Mostly I just do what they put on the board.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "gauge",
+        "door",
+        "seal",
+        "leak",
+        "readings"
+      ],
+      "says": "I watch the bay gauges on my shift. If you want to talk about the pressure readings, ask me straight when nobody's shouting over the gantry.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "pm-seal-leaking-vacuum"
+    },
+    {
+      "ask": [
+        "inspection",
+        "port office",
+        "filing"
+      ],
+      "says": "They ran the check right here on the berth before the last trip. Bay had dock air in it the whole time.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "pm-inspection-pressurized"
+    },
+    {
+      "ask": [
+        "prices",
+        "places",
+        "bunk",
+        "deck 3",
+        "wanjiru"
+      ],
+      "says": "I sleep aboard while we're tied up, saves 18 a night. Wanjiru's is the closest hot bowl.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth",
+        "long life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs"
+      ],
+      "says": "Long life's for Outer Ring money. I just want to make it home with my share.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

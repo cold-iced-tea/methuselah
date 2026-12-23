@@ -4,24 +4,116 @@
   "age": 35,
   "tier": "minor",
   "home": "middle-rings-plaza",
-  "job": {"title": "Junior port inspector", "place": "port-office", "pay": 72},
+  "job": {
+    "title": "Junior port inspector",
+    "place": "port-office",
+    "pay": 72
+  },
   "money": 760,
-  "traits": ["anxious", "careful", "overworked"],
-  "skills": ["inspection", "records", "civic-law"],
+  "traits": [
+    "anxious",
+    "careful",
+    "overworked"
+  ],
+  "skills": [
+    "inspection",
+    "records",
+    "civic-law"
+  ],
   "wants": [
     "Avoid taking blame for dockside pressurized inspections signed under time pressure",
     "Keep his inspection backlog under control"
   ],
   "relationships": [
-    {"to": "meera-bhatt", "kind": "colleague", "trust": 35, "note": "Relies on her to keep the archive filings tidy."},
-    {"to": "captain-oyelaran", "kind": "subject", "trust": 10, "note": "Signed off on the Patient Margin pressurized bay check before the last voyage."}
+    {
+      "to": "meera-bhatt",
+      "kind": "colleague",
+      "trust": 35,
+      "note": "Relies on her to keep the archive filings tidy."
+    },
+    {
+      "to": "captain-oyelaran",
+      "kind": "subject",
+      "trust": 10,
+      "note": "Signed off on the Patient Margin pressurized bay check before the last voyage."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "07:00", "place": "middle-rings-plaza", "activity": "Sleeping at home"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "07:30", "place": "middle-rings-plaza", "activity": "Transit to Port Office"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:30", "to": "17:00", "place": "port-office", "activity": "Reviewing safety inspections and berth clearances"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "17:00", "to": "17:30", "place": "port-office", "activity": "Transit to Middle Rings Plaza"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "17:30", "to": "24:00", "place": "middle-rings-plaza", "activity": "Evening at home"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "07:00",
+      "place": "middle-rings-plaza",
+      "activity": "Sleeping at home"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:00",
+      "to": "07:30",
+      "place": "middle-rings-plaza",
+      "activity": "Transit to Port Office"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:30",
+      "to": "17:00",
+      "place": "port-office",
+      "activity": "Reviewing safety inspections and berth clearances"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "17:00",
+      "to": "17:30",
+      "place": "port-office",
+      "activity": "Transit to Middle Rings Plaza"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "17:30",
+      "to": "24:00",
+      "place": "middle-rings-plaza",
+      "activity": "Evening at home"
+    }
   ],
   "knows": [
     {
@@ -31,10 +123,19 @@
       "learned_at": "2260-07-18T11:30",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "inspection"},
-          {"type": "asked_about", "topic": "patient-margin"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "inspection"
+            },
+            {
+              "type": "asked_about",
+              "topic": "patient-margin"
+            }
+          ]
+        }
       ]
     },
     {
@@ -44,8 +145,81 @@
       "learned_at": "2260-07-18T11:30",
       "keep_source_private": false,
       "willing_when": [
-        {"type": "asked_about", "topic": "door"}
+        {
+          "type": "asked_about",
+          "topic": "door"
+        }
       ]
+    }
+  ],
+  "appearance": "A tired man in his mid-thirties in a creased grey uniform shirt, spectacles slipping slightly as he flips through carbon dockets.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "tomas",
+        "name",
+        "you",
+        "work",
+        "inspector",
+        "port office"
+      ],
+      "says": "Tomas Vermeer. Junior inspection desk. Three berths waiting on every clerk and half the captains asking for yesterday's stamp.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "inspection",
+        "patient margin",
+        "patient-margin",
+        "pressurized",
+        "filing"
+      ],
+      "says": "The Patient Margin filing predates the last voyage. It was run in dock under pressurized air—standard on a rushed queue, not a vacuum seal test.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "pm-inspection-pressurized"
+    },
+    {
+      "ask": [
+        "door",
+        "clean",
+        "vacuum",
+        "seal"
+      ],
+      "says": "No, that stamp didn't test the door in vacuum. I told myself dock air was enough at the time; it isn't the same thing.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "pm-door-inspected-clean"
+    },
+    {
+      "ask": [
+        "meera",
+        "neighbours",
+        "neighbors",
+        "prices",
+        "earth",
+        "long life",
+        "heir"
+      ],
+      "says": "Meera keeps the archive from turning into soup. Everything else—Earth carriers, heirs, Mars packets—gets filed in the next tray.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

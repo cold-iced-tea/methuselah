@@ -4,25 +4,121 @@
   "age": 22,
   "tier": "minor",
   "home": "middle-rings-plaza",
-  "job": {"title": "Escrow clerk", "place": "claims-exchange", "pay": 56},
+  "job": {
+    "title": "Escrow clerk",
+    "place": "claims-exchange",
+    "pay": 56
+  },
   "money": 1140,
-  "traits": ["guarded", "mourner", "methodical"],
-  "skills": ["accounting", "records"],
+  "traits": [
+    "guarded",
+    "mourner",
+    "methodical"
+  ],
+  "skills": [
+    "accounting",
+    "records"
+  ],
   "wants": [
     "Hold onto the funeral she already gave her mother",
     "Close out the claims escrow queue without personal entanglements"
   ],
   "relationships": [
-    {"to": "leocadia-nwosu", "kind": "copy-of-mother", "trust": -20, "note": "Will not meet the copy; feels grief, not greed."},
-    {"to": "farid-mensah", "kind": "colleague", "trust": 25, "note": "Processes escrow packets for his brokerage deals."},
-    {"to": "mirembe-castellanos", "kind": "registrar", "trust": 15, "note": "Receives final probate reminders from her desk."}
+    {
+      "to": "leocadia-nwosu",
+      "kind": "copy-of-mother",
+      "trust": -20,
+      "note": "Will not meet the copy; feels grief, not greed."
+    },
+    {
+      "to": "farid-mensah",
+      "kind": "colleague",
+      "trust": 25,
+      "note": "Processes escrow packets for his brokerage deals."
+    },
+    {
+      "to": "mirembe-castellanos",
+      "kind": "registrar",
+      "trust": 15,
+      "note": "Receives final probate reminders from her desk."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "08:00", "place": "middle-rings-plaza", "activity": "Sleeping at home"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:00", "to": "08:30", "place": "middle-rings-plaza", "activity": "Transit to Claims Exchange"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:30", "to": "17:00", "place": "claims-exchange", "activity": "Handling escrow packets and claim closings"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "17:00", "to": "17:30", "place": "claims-exchange", "activity": "Transit to Middle Rings Plaza"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "17:30", "to": "24:00", "place": "middle-rings-plaza", "activity": "Quiet evening at home"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "08:00",
+      "place": "middle-rings-plaza",
+      "activity": "Sleeping at home"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "08:00",
+      "to": "08:30",
+      "place": "middle-rings-plaza",
+      "activity": "Transit to Claims Exchange"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "08:30",
+      "to": "17:00",
+      "place": "claims-exchange",
+      "activity": "Handling escrow packets and claim closings"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "17:00",
+      "to": "17:30",
+      "place": "claims-exchange",
+      "activity": "Transit to Middle Rings Plaza"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "17:30",
+      "to": "24:00",
+      "place": "middle-rings-plaza",
+      "activity": "Quiet evening at home"
+    }
   ],
   "knows": [
     {
@@ -32,11 +128,25 @@
       "learned_at": "2259-12-10T15:00",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "mother"},
-          {"type": "asked_about", "topic": "funeral"},
-          {"type": "trust_at_least", "person": "naomi-keller", "other": "$player", "min": 25}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "mother"
+            },
+            {
+              "type": "asked_about",
+              "topic": "funeral"
+            },
+            {
+              "type": "trust_at_least",
+              "person": "naomi-keller",
+              "other": "$player",
+              "min": 25
+            }
+          ]
+        }
       ]
     },
     {
@@ -46,7 +156,10 @@
       "learned_at": "2260-08-10T12:00",
       "keep_source_private": false,
       "willing_when": [
-        {"type": "asked_about", "topic": "estate"}
+        {
+          "type": "asked_about",
+          "topic": "estate"
+        }
       ]
     },
     {
@@ -56,8 +169,81 @@
       "learned_at": "2260-08-09T14:20",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "asked_about", "topic": "escrow"}
+        {
+          "type": "asked_about",
+          "topic": "escrow"
+        }
       ]
+    }
+  ],
+  "appearance": "A slight woman of twenty-two with dark hair clipped flat, sorting crisp escrow packets with guarded, precise hands.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "naomi",
+        "name",
+        "you",
+        "work",
+        "escrow"
+      ],
+      "says": "Naomi Keller. Escrow packets and claim closings. If the signatures match and the funds clear, I stamp it.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "mother",
+        "funeral",
+        "copy",
+        "copies",
+        "leocadia",
+        "grief"
+      ],
+      "says": "We held a Mourner's funeral for my mother. I buried her. I don't want someone walking out of a clinic with her voice asking why I won't open the door.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "naomi-grief-reason"
+    },
+    {
+      "ask": [
+        "estate",
+        "probate",
+        "settlement",
+        "registry"
+      ],
+      "says": "The estate closes in ten days under Ceres law. I haven't signed the final release yet—it isn't about rushing the money.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "leocadia-estate-frozen"
+    },
+    {
+      "ask": [
+        "kestrel",
+        "ravi",
+        "debt",
+        "farid",
+        "earth",
+        "long life",
+        "heir"
+      ],
+      "says": "Ravi's stake has a 1,200 scrip note hanging behind the escrow queue. Everything else stays in the folder until closing day.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "kestrel4-ravi-default"
     }
   ]
 }

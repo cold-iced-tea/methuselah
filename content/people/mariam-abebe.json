@@ -4,31 +4,198 @@
   "age": 41,
   "tier": "named",
   "home": "berths-north",
-  "job": {"title": "First mate, Iron Lantern", "place": "berths-north", "pay": 0},
+  "job": {
+    "title": "First mate, Iron Lantern",
+    "place": "berths-north",
+    "pay": 0
+  },
   "money": 195,
-  "traits": ["pragmatic", "dry-humored", "loyal"],
-  "skills": ["cargo-ops", "piloting", "negotiation"],
+  "traits": [
+    "pragmatic",
+    "dry-humored",
+    "loyal"
+  ],
+  "skills": [
+    "cargo-ops",
+    "piloting",
+    "negotiation"
+  ],
   "wants": [
     "Keep the Iron Lantern running without skipping a valve check",
     "Send her younger brother's Mars tuition share before departure",
     "Clear the 180 scrip she owes Wanjiru Lindqvist for winter gear and meals"
   ],
   "relationships": [
-    {"to": "harun-taleb", "kind": "captain", "trust": 50, "note": "Four years together on thin runs; pushes back softly when he defers maintenance."},
-    {"to": "noor-rahman", "kind": "crewmate", "trust": 45, "note": "Teaches him gauge discipline and shares spiced cardamom tea off watch."},
-    {"to": "wanjiru-lindqvist", "kind": "creditor", "trust": 30, "note": "Owes 180 scrip for insulated coveralls and counter meals; always pays from freight share."}
+    {
+      "to": "harun-taleb",
+      "kind": "captain",
+      "trust": 50,
+      "note": "Four years together on thin runs; pushes back softly when he defers maintenance."
+    },
+    {
+      "to": "noor-rahman",
+      "kind": "crewmate",
+      "trust": 45,
+      "note": "Teaches him gauge discipline and shares spiced cardamom tea off watch."
+    },
+    {
+      "to": "wanjiru-lindqvist",
+      "kind": "creditor",
+      "trust": 30,
+      "note": "Owes 180 scrip for insulated coveralls and counter meals; always pays from freight share."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:30", "place": "berths-north", "activity": "Sleeping aboard the Iron Lantern"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:30", "to": "08:30", "place": "berths-north", "activity": "Running morning manifold and manifest checks on the Iron Lantern"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:30", "to": "08:45", "place": "berths-north", "activity": "Transit to Wanjiru's Counter"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:45", "to": "09:45", "place": "wanjiru-counter", "activity": "Cardamom tea from her own clipped tin and noodles"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "09:45", "to": "10:00", "place": "wanjiru-counter", "activity": "Transit to Berths North"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "10:00", "to": "17:30", "place": "berths-north", "activity": "Loading water-ice canisters and balancing cargo trim on the Iron Lantern"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "17:30", "to": "17:40", "place": "berths-north", "activity": "Transit to Repair Yard"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "17:40", "to": "18:30", "place": "repair-yard", "activity": "Pricing spare valve gaskets and trade-in seals"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:30", "to": "18:40", "place": "repair-yard", "activity": "Transit to Berths North"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:40", "to": "24:00", "place": "berths-north", "activity": "Evening watch and bunk aboard the Iron Lantern"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "06:30",
+      "place": "berths-north",
+      "activity": "Sleeping aboard the Iron Lantern"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "06:30",
+      "to": "08:30",
+      "place": "berths-north",
+      "activity": "Running morning manifold and manifest checks on the Iron Lantern"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "08:30",
+      "to": "08:45",
+      "place": "berths-north",
+      "activity": "Transit to Wanjiru's Counter"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "08:45",
+      "to": "09:45",
+      "place": "wanjiru-counter",
+      "activity": "Cardamom tea from her own clipped tin and noodles"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "09:45",
+      "to": "10:00",
+      "place": "wanjiru-counter",
+      "activity": "Transit to Berths North"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "10:00",
+      "to": "17:30",
+      "place": "berths-north",
+      "activity": "Loading water-ice canisters and balancing cargo trim on the Iron Lantern"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "17:30",
+      "to": "17:40",
+      "place": "berths-north",
+      "activity": "Transit to Repair Yard"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "17:40",
+      "to": "18:30",
+      "place": "repair-yard",
+      "activity": "Pricing spare valve gaskets and trade-in seals"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "18:30",
+      "to": "18:40",
+      "place": "repair-yard",
+      "activity": "Transit to Berths North"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "18:40",
+      "to": "24:00",
+      "place": "berths-north",
+      "activity": "Evening watch and bunk aboard the Iron Lantern"
+    }
   ],
   "knows": [
     {
@@ -38,11 +205,123 @@
       "learned_at": "2260-08-06T16:20",
       "keep_source_private": false,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "iron-lantern"},
-          {"type": "asked_about", "topic": "fees"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "iron-lantern"
+            },
+            {
+              "type": "asked_about",
+              "topic": "fees"
+            }
+          ]
+        }
       ]
+    }
+  ],
+  "appearance": "A steady woman in her early forties with a chipped tin of spiced tea clipped to her mag-harness and ink along one thumb.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "mariam",
+        "name",
+        "you",
+        "tea",
+        "brother"
+      ],
+      "says": "Mariam Abebe. Four years balancing cargo on the north arm, with a tin of cardamom tea that travels better than I do. Half my share goes to my brother studying orbital mechanics on Mars.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "iron lantern",
+        "iron-lantern",
+        "ship",
+        "fees",
+        "harun",
+        "work"
+      ],
+      "says": "Thin margins, same story along North Berths. We're 320 behind on dock fees, and Harun puts off valve work whenever cash dips.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "iron-lantern-thin-margin"
+    },
+    {
+      "ask": [
+        "noor",
+        "neighbours",
+        "neighbors",
+        "wanjiru",
+        "credit",
+        "debt"
+      ],
+      "says": "Noor sketches every ship's markings on scrap cargo tags; give him two years and he'll know every hull in the Belt. I owe Wanjiru 180 for insulated coveralls and hot bowls—she gets paid first.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "prices",
+        "places",
+        "north berths",
+        "repair yard",
+        "berth"
+      ],
+      "says": "North Berths is six minutes off the concourse, repair yard right behind us. If you need a gasket, Petra chalks her price once and means it.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "ships",
+        "carriers",
+        "cinnabar",
+        "salt ledger",
+        "veridian"
+      ],
+      "says": "Cinnabar Express smells of Earth soap, Salt Ledger smells of dry paper, and Veridian Loop smells of hot pump oil. Guess which crew drinks real tea with us.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth",
+        "long life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs"
+      ],
+      "says": "Mars is expensive enough for my brother's books without dreaming of Earth clinics. Named him my heir last cycle—figured he might as well get my tea tin.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

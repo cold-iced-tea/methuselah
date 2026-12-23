@@ -4,29 +4,159 @@
   "age": 60,
   "tier": "named",
   "home": "berth-14",
-  "job": {"title": "Captain, Patient Margin", "place": "berth-14", "pay": 0},
+  "job": {
+    "title": "Captain, Patient Margin",
+    "place": "berth-14",
+    "pay": 0
+  },
   "money": 410,
-  "traits": ["proud", "tired", "stubborn"],
-  "skills": ["piloting", "cargo-ops", "negotiation"],
+  "traits": [
+    "proud",
+    "tired",
+    "stubborn"
+  ],
+  "skills": [
+    "piloting",
+    "cargo-ops",
+    "negotiation"
+  ],
   "wants": [
     "Sail on schedule and clear the freight contract",
     "Keep control of the ship out of lender hands",
     "Replace the cargo door seal after this voyage pays out"
   ],
   "relationships": [
-    {"to": "ines-barrow", "kind": "first-mate", "trust": 65, "note": "Counts on her to keep the crew steady."},
-    {"to": "dov-amadi", "kind": "former-crew", "trust": -25, "note": "Angry over the silence clause friction, yet owes him 1,400."},
-    {"to": "teo", "kind": "crewmate", "trust": 40, "note": "Sees him as green but honest."},
-    {"to": "petra-solis", "kind": "vendor", "trust": 20, "note": "Pushed off her 1,900 scrip seal quote."}
+    {
+      "to": "ines-barrow",
+      "kind": "first-mate",
+      "trust": 65,
+      "note": "Counts on her to keep the crew steady."
+    },
+    {
+      "to": "dov-amadi",
+      "kind": "former-crew",
+      "trust": -25,
+      "note": "Angry over the silence clause friction, yet owes him 1,400."
+    },
+    {
+      "to": "teo",
+      "kind": "crewmate",
+      "trust": 40,
+      "note": "Sees him as green but honest."
+    },
+    {
+      "to": "petra-solis",
+      "kind": "vendor",
+      "trust": 20,
+      "note": "Pushed off her 1,900 scrip seal quote."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "07:00", "place": "berth-14", "activity": "Sleeping aboard the Patient Margin"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "10:00", "place": "berth-14", "activity": "Bridge logs and cargo bay checks"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "10:00", "to": "10:15", "place": "berth-14", "activity": "Transit to Port Office"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "10:15", "to": "11:45", "place": "port-office", "activity": "Filing clearance papers and dock fees"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "11:45", "to": "12:00", "place": "port-office", "activity": "Transit to Berth 14"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "12:00", "to": "19:30", "place": "berth-14", "activity": "Interviewing hands and overseeing loading"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "19:30", "to": "24:00", "place": "berth-14", "activity": "Off watch aboard the ship"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "07:00",
+      "place": "berth-14",
+      "activity": "Sleeping aboard the Patient Margin"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:00",
+      "to": "10:00",
+      "place": "berth-14",
+      "activity": "Bridge logs and cargo bay checks"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "10:00",
+      "to": "10:15",
+      "place": "berth-14",
+      "activity": "Transit to Port Office"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "10:15",
+      "to": "11:45",
+      "place": "port-office",
+      "activity": "Filing clearance papers and dock fees"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "11:45",
+      "to": "12:00",
+      "place": "port-office",
+      "activity": "Transit to Berth 14"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "12:00",
+      "to": "19:30",
+      "place": "berth-14",
+      "activity": "Interviewing hands and overseeing loading"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "19:30",
+      "to": "24:00",
+      "place": "berth-14",
+      "activity": "Off watch aboard the ship"
+    }
   ],
   "knows": [
     {
@@ -36,7 +166,11 @@
       "learned_at": "2260-08-06T09:00",
       "keep_source_private": false,
       "willing_when": [
-        {"type": "person_knows", "person": "$player", "fact": "pm-seal-quote-deferred"}
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "pm-seal-quote-deferred"
+        }
       ]
     },
     {
@@ -46,7 +180,10 @@
       "learned_at": "2260-08-10T15:30",
       "keep_source_private": false,
       "willing_when": [
-        {"type": "asked_about", "topic": "seal"}
+        {
+          "type": "asked_about",
+          "topic": "seal"
+        }
       ]
     },
     {
@@ -56,7 +193,10 @@
       "learned_at": "2260-08-11T16:00",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "asked_about", "topic": "dov"}
+        {
+          "type": "asked_about",
+          "topic": "dov"
+        }
       ]
     },
     {
@@ -66,8 +206,129 @@
       "learned_at": "2260-07-18T11:00",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "person_knows", "person": "$player", "fact": "pm-inspection-pressurized"}
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "pm-inspection-pressurized"
+        }
       ]
+    }
+  ],
+  "appearance": "A broad, grey-haired man near sixty in a neat patched jacket, moving with the unhurried care of old joints.",
+  "topics": [
+    {
+      "ask": [
+        "work",
+        "job",
+        "berth",
+        "hand",
+        "hire",
+        "voyage"
+      ],
+      "says": "I need one steady general hand before Friday morning. Nine weeks, 1,400 on return. No drama, no skipping watches.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "self",
+        "oyelaran",
+        "captain",
+        "name",
+        "you"
+      ],
+      "says": "Oyelaran. Been flying independent haulers out of Ceres since before the Inner Rings got their second lift.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "ship",
+        "patient margin",
+        "patient-margin",
+        "cargo",
+        "berth 14"
+      ],
+      "says": "She's an honest ship. Tight margins, same as every independent along this arm, and cargo is ready to seal once the crew list closes.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "seal",
+        "door",
+        "quote",
+        "repair",
+        "petra",
+        "yard"
+      ],
+      "says": "Petra quoted 1,900 and two days' bay time for a fresh seal. I told her after this run, when the freight clears. A ship doesn't earn scrip sitting cold on a collar.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "pm-seal-quote-deferred"
+    },
+    {
+      "ask": [
+        "dov",
+        "last hand",
+        "clause",
+        "pay",
+        "silence"
+      ],
+      "says": "Dov signed his paperwork when he stepped off. I don't discuss private crew settlements on the dock.",
+      "when": [
+        {
+          "type": "asked_about",
+          "topic": "dov"
+        }
+      ],
+      "reveals": "pm-dov-silence-clause"
+    },
+    {
+      "ask": [
+        "inspection",
+        "port office",
+        "filing"
+      ],
+      "says": "Clearance paperwork is in the docket at the port office. Everything required for departure is stamped.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth",
+        "long life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs"
+      ],
+      "says": "Earth ships run on company money and century contracts. Out here you keep your own vessel and pass it to someone who knows how to fly it.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

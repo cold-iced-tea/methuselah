@@ -4,28 +4,144 @@
   "age": 50,
   "tier": "named",
   "home": "old-company-decks-3",
-  "job": {"title": null, "place": null, "pay": 0},
+  "job": {
+    "title": null,
+    "place": null,
+    "pay": 0
+  },
   "money": 80,
-  "traits": ["cautious", "experienced", "quiet"],
-  "skills": ["deck-work", "maintenance", "dock-loading"],
+  "traits": [
+    "cautious",
+    "experienced",
+    "quiet"
+  ],
+  "skills": [
+    "deck-work",
+    "maintenance",
+    "dock-loading"
+  ],
   "wants": [
     "Collect his unpaid 1,400 scrip final voyage pay",
     "Keep his name off any complaint under the silence clause",
     "Make sure nobody sleeps behind a leaking door blind"
   ],
   "relationships": [
-    {"to": "captain-oyelaran", "kind": "former-captain", "trust": -25, "note": "Owed 1,400 scrip and bound by silence clause."},
-    {"to": "teo", "kind": "former-crew", "trust": 50, "note": "Good kid who actually reads the gauges."},
-    {"to": "wanjiru-lindqvist", "kind": "acquaintance", "trust": 40, "note": "Knows she keeps a quiet ear."},
-    {"to": "jorgen-maki", "kind": "neighbor", "trust": 35, "note": "Bunks on the same corridor of Deck 3."}
+    {
+      "to": "captain-oyelaran",
+      "kind": "former-captain",
+      "trust": -25,
+      "note": "Owed 1,400 scrip and bound by silence clause."
+    },
+    {
+      "to": "teo",
+      "kind": "former-crew",
+      "trust": 50,
+      "note": "Good kid who actually reads the gauges."
+    },
+    {
+      "to": "wanjiru-lindqvist",
+      "kind": "acquaintance",
+      "trust": 40,
+      "note": "Knows she keeps a quiet ear."
+    },
+    {
+      "to": "jorgen-maki",
+      "kind": "neighbor",
+      "trust": 35,
+      "note": "Bunks on the same corridor of Deck 3."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "08:00", "place": "old-company-decks-3", "activity": "Sleeping in bunk pod"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:00", "to": "15:00", "place": "old-company-decks-3", "activity": "Keeping low on Deck 3, mending straps"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:00", "to": "15:15", "place": "old-company-decks-3", "activity": "Transit to Wanjiru's Counter"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:15", "to": "16:30", "place": "wanjiru-counter", "activity": "Late afternoon noodles away from dock crews"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "16:30", "to": "16:45", "place": "wanjiru-counter", "activity": "Transit to Old Company Decks, Deck 3"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "16:45", "to": "24:00", "place": "old-company-decks-3", "activity": "Quiet evening on Deck 3"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "08:00",
+      "place": "old-company-decks-3",
+      "activity": "Sleeping in bunk pod"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "08:00",
+      "to": "15:00",
+      "place": "old-company-decks-3",
+      "activity": "Keeping low on Deck 3, mending straps"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "15:00",
+      "to": "15:15",
+      "place": "old-company-decks-3",
+      "activity": "Transit to Wanjiru's Counter"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "15:15",
+      "to": "16:30",
+      "place": "wanjiru-counter",
+      "activity": "Late afternoon noodles away from dock crews"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "16:30",
+      "to": "16:45",
+      "place": "wanjiru-counter",
+      "activity": "Transit to Old Company Decks, Deck 3"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "16:45",
+      "to": "24:00",
+      "place": "old-company-decks-3",
+      "activity": "Quiet evening on Deck 3"
+    }
   ],
   "knows": [
     {
@@ -35,11 +151,23 @@
       "learned_at": "2260-08-05T14:00",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "door"},
-          {"type": "asked_about", "topic": "seal"},
-          {"type": "asked_about", "topic": "patient-margin"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "door"
+            },
+            {
+              "type": "asked_about",
+              "topic": "seal"
+            },
+            {
+              "type": "asked_about",
+              "topic": "patient-margin"
+            }
+          ]
+        }
       ]
     },
     {
@@ -49,7 +177,10 @@
       "learned_at": "2260-08-05T15:00",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "asked_about", "topic": "readings"}
+        {
+          "type": "asked_about",
+          "topic": "readings"
+        }
       ]
     },
     {
@@ -59,10 +190,19 @@
       "learned_at": "2260-08-11T16:00",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "clause"},
-          {"type": "asked_about", "topic": "pay"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "clause"
+            },
+            {
+              "type": "asked_about",
+              "topic": "pay"
+            }
+          ]
+        }
       ]
     },
     {
@@ -72,7 +212,10 @@
       "learned_at": "2260-08-12T10:30",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "asked_about", "topic": "inspection"}
+        {
+          "type": "asked_about",
+          "topic": "inspection"
+        }
       ]
     },
     {
@@ -82,8 +225,144 @@
       "learned_at": "2260-08-11T18:00",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "asked_about", "topic": "seal"}
+        {
+          "type": "asked_about",
+          "topic": "seal"
+        }
       ]
+    }
+  ],
+  "appearance": "A lean man about fifty sitting with his back to the bunk bulkhead, mending a cargo strap with slow, even stitches.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "dov",
+        "name",
+        "you"
+      ],
+      "says": "Dov. Fifty years of dock straps and cargo bays. Between berths right now, sitting out my notice on Deck 3.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "door",
+        "seal",
+        "leak",
+        "ship",
+        "patient margin",
+        "patient-margin",
+        "last hand",
+        "quit"
+      ],
+      "says": "Inner cargo door leaks in vacuum. Starts at 0.2 kPa an hour in week one, climbs to 1.1 by week nine. Crew bunks on the other side. The air plant covered it last run, barely.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "pm-seal-leaking-vacuum"
+    },
+    {
+      "ask": [
+        "readings",
+        "recording",
+        "proof",
+        "gauge"
+      ],
+      "says": "I kept a copy of the gauge readings from the last run. Take a look if you want, just keep my name off any paper.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "pm-dov-holds-readings"
+    },
+    {
+      "ask": [
+        "clause",
+        "silence",
+        "pay",
+        "1400",
+        "money",
+        "owed"
+      ],
+      "says": "They still owe me 1,400 from the last trip, and they put a silence clause under my thumb. My name goes to the captain, that money evaporates.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "pm-dov-silence-clause"
+    },
+    {
+      "ask": [
+        "inspection",
+        "port office",
+        "filing"
+      ],
+      "says": "Filing on record was done tied to the dock with the bay pressurized. Honest stamp, useless test.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "pm-inspection-pressurized"
+    },
+    {
+      "ask": [
+        "quote",
+        "repair",
+        "petra",
+        "yard",
+        "work"
+      ],
+      "says": "Petra at the yard priced a new seal at 1,900 fitted, two days' work. Captain said after the next voyage. Same thing everyone says until a seal tears.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "pm-seal-quote-deferred"
+    },
+    {
+      "ask": [
+        "tunde",
+        "jorgen",
+        "neighbours",
+        "neighbors",
+        "prices",
+        "places"
+      ],
+      "says": "Deck 3 is 18 a night and loud through the curtains. Jorgen keeps an eye on the corridor. Young Tunde came through asking about the berth; I told him the same numbers I told you.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth",
+        "long life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs"
+      ],
+      "says": "Rich people buy extra decades and grown bodies. Crewmen settle for a door that holds pressure.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

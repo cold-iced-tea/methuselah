@@ -18,7 +18,7 @@
     {"role": "general-hand", "person": null}
   ],
   "berths": [
-    {"role": "deckhand", "pay": 950, "voyage_duration": "6w", "status": "open", "note": "Paid on return; light cargo run"}
+    {"role": "general-hand", "pay": 950, "voyage_duration": "6w", "status": "open", "note": "Paid on return; light cargo run"}
   ],
   "contracts": [
     {

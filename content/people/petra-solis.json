@@ -4,25 +4,122 @@
   "age": 44,
   "tier": "minor",
   "home": "old-company-decks-3",
-  "job": {"title": "Seal fitter and hull welder", "place": "repair-yard", "pay": 0},
+  "job": {
+    "title": "Seal fitter and hull welder",
+    "place": "repair-yard",
+    "pay": 0
+  },
   "money": 1180,
-  "traits": ["blunt", "pragmatic", "skilled"],
-  "skills": ["hull-repair", "maintenance", "inspection"],
+  "traits": [
+    "blunt",
+    "pragmatic",
+    "skilled"
+  ],
+  "skills": [
+    "hull-repair",
+    "maintenance",
+    "inspection"
+  ],
   "wants": [
     "Get paid up front or directly by the lender for major seal jobs",
     "Keep her weld bays booked without chasing bad debt"
   ],
   "relationships": [
-    {"to": "captain-oyelaran", "kind": "client", "trust": 20, "note": "Gave him an honest 1,900 scrip quote he deferred."},
-    {"to": "dov-amadi", "kind": "acquaintance", "trust": 35, "note": "Mentioned the deferred quote to him in passing."},
-    {"to": "sanaa-haddad", "kind": "client", "trust": 40, "note": "Leases the tow winch and manifold kit to the Second Thought."}
+    {
+      "to": "captain-oyelaran",
+      "kind": "client",
+      "trust": 20,
+      "note": "Gave him an honest 1,900 scrip quote he deferred."
+    },
+    {
+      "to": "dov-amadi",
+      "kind": "acquaintance",
+      "trust": 35,
+      "note": "Mentioned the deferred quote to him in passing."
+    },
+    {
+      "to": "sanaa-haddad",
+      "kind": "client",
+      "trust": 40,
+      "note": "Leases the tow winch and manifold kit to the Second Thought."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:30", "place": "old-company-decks-3", "activity": "Sleeping in bunk pod"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:30", "to": "07:00", "place": "old-company-decks-3", "activity": "Transit to Repair Yard"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "18:00", "place": "repair-yard", "activity": "Fitting gaskets, welding locks, and running pressure tests"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:00", "to": "18:30", "place": "repair-yard", "activity": "Transit to Old Company Decks, Deck 3"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:30", "to": "24:00", "place": "old-company-decks-3", "activity": "Off shift on Deck 3"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "06:30",
+      "place": "old-company-decks-3",
+      "activity": "Sleeping in bunk pod"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "06:30",
+      "to": "07:00",
+      "place": "old-company-decks-3",
+      "activity": "Transit to Repair Yard"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:00",
+      "to": "18:00",
+      "place": "repair-yard",
+      "activity": "Fitting gaskets, welding locks, and running pressure tests"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "18:00",
+      "to": "18:30",
+      "place": "repair-yard",
+      "activity": "Transit to Old Company Decks, Deck 3"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "18:30",
+      "to": "24:00",
+      "place": "old-company-decks-3",
+      "activity": "Off shift on Deck 3"
+    }
   ],
   "knows": [
     {
@@ -32,12 +129,96 @@
       "learned_at": "2260-08-10T15:00",
       "keep_source_private": false,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "seal"},
-          {"type": "asked_about", "topic": "patient-margin"},
-          {"type": "asked_about", "topic": "quote"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "seal"
+            },
+            {
+              "type": "asked_about",
+              "topic": "patient-margin"
+            },
+            {
+              "type": "asked_about",
+              "topic": "quote"
+            }
+          ]
+        }
       ]
+    }
+  ],
+  "appearance": "A broad woman in her forties with weld-scarred forearms, chalk dust across her apron, standing beside a manifold bench.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "petra",
+        "name",
+        "you",
+        "work",
+        "yard",
+        "repair"
+      ],
+      "says": "Petra Solis. Seals, locks, pressure welds. Price goes on the steel board in chalk; lender pays me direct on big jobs so I don't chase ghosts.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "seal",
+        "quote",
+        "patient margin",
+        "patient-margin",
+        "oyelaran",
+        "1900"
+      ],
+      "says": "Quoted the Patient Margin 1,900 scrip fitted, two days' work. Oyelaran pushed it off until after this run. Not my first deferred gasket this month.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "pm-seal-quote-deferred"
+    },
+    {
+      "ask": [
+        "sanaa",
+        "ibrahim",
+        "second thought",
+        "salt ledger",
+        "prices"
+      ],
+      "says": "Sanaa leases my manifold kit—keeps it cleaner than my own crew. Ibrahim settles up every time the Salt Ledger hits north dock.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth",
+        "long life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs",
+        "places"
+      ],
+      "says": "Old steel lasts longer than most contracts. If a seal looks tired, you replace it before vacuum asks twice.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

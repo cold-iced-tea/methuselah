@@ -4,26 +4,138 @@
   "age": 48,
   "tier": "minor",
   "home": "berths-north",
-  "job": {"title": "Salvage pilot, Second Thought", "place": "berths-north", "pay": 0},
+  "job": {
+    "title": "Salvage pilot, Second Thought",
+    "place": "berths-north",
+    "pay": 0
+  },
   "money": 690,
-  "traits": ["pragmatic", "direct", "steady"],
-  "skills": ["piloting", "cargo-ops", "hull-repair", "prospecting"],
+  "traits": [
+    "pragmatic",
+    "direct",
+    "steady"
+  ],
+  "skills": [
+    "piloting",
+    "cargo-ops",
+    "hull-repair",
+    "prospecting"
+  ],
   "wants": [
     "Pay off the 480 scrip quarterly tow-winch lease",
     "Book a clean three-week charter on a nearby claim or salvage job"
   ],
   "relationships": [
-    {"to": "harun-taleb", "kind": "neighbor", "trust": 35, "note": "Tied up near the Iron Lantern at North Berths."},
-    {"to": "petra-solis", "kind": "lessor", "trust": 40, "note": "Leases her manifold kit from Petra's yard."},
-    {"to": "ravi-deshmukh", "kind": "prospective-client", "trust": 30, "note": "Offered to haul a rig crew out to Kestrel-4 if funded."}
+    {
+      "to": "harun-taleb",
+      "kind": "neighbor",
+      "trust": 35,
+      "note": "Tied up near the Iron Lantern at North Berths."
+    },
+    {
+      "to": "petra-solis",
+      "kind": "lessor",
+      "trust": 40,
+      "note": "Leases her manifold kit from Petra's yard."
+    },
+    {
+      "to": "ravi-deshmukh",
+      "kind": "prospective-client",
+      "trust": 30,
+      "note": "Offered to haul a rig crew out to Kestrel-4 if funded."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "07:00", "place": "berths-north", "activity": "Sleeping aboard the Second Thought"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "13:00", "place": "berths-north", "activity": "Checking tow winch and beacon spares"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "13:00", "to": "13:10", "place": "berths-north", "activity": "Transit to Repair Yard"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "13:10", "to": "15:00", "place": "repair-yard", "activity": "Servicing vacuum manifold seals"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:00", "to": "15:10", "place": "repair-yard", "activity": "Transit to Berths North"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:10", "to": "24:00", "place": "berths-north", "activity": "Evening watch aboard the Second Thought"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "07:00",
+      "place": "berths-north",
+      "activity": "Sleeping aboard the Second Thought"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:00",
+      "to": "13:00",
+      "place": "berths-north",
+      "activity": "Checking tow winch and beacon spares"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "13:00",
+      "to": "13:10",
+      "place": "berths-north",
+      "activity": "Transit to Repair Yard"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "13:10",
+      "to": "15:00",
+      "place": "repair-yard",
+      "activity": "Servicing vacuum manifold seals"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "15:00",
+      "to": "15:10",
+      "place": "repair-yard",
+      "activity": "Transit to Berths North"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "15:10",
+      "to": "24:00",
+      "place": "berths-north",
+      "activity": "Evening watch aboard the Second Thought"
+    }
   ],
   "knows": [
     {
@@ -33,8 +145,82 @@
       "learned_at": "2260-08-12T17:20",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "asked_about", "topic": "iron-lantern"}
+        {
+          "type": "asked_about",
+          "topic": "iron-lantern"
+        }
       ]
+    }
+  ],
+  "appearance": "A lean woman near fifty with close-cropped grey hair and a heavy brass wrench looped through her utility belt.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "sanaa",
+        "name",
+        "you",
+        "work",
+        "second thought",
+        "salvage"
+      ],
+      "says": "Sanaa Haddad. Short salvage runs and beacon charters—three weeks out, clean invoices, back before the dock rusts.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "lease",
+        "petra",
+        "charter",
+        "ravi",
+        "kestrel",
+        "prices"
+      ],
+      "says": "Winch lease at Petra's runs 480 a quarter. I'll take a crew out to restart a dead rig for 600 if somebody puts the charter in writing.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "iron lantern",
+        "iron-lantern",
+        "harun",
+        "fees"
+      ],
+      "says": "Tied up two collars over from Harun. Heard him arguing over 320 in deferred fees—good pilot, thin bankroll.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "iron-lantern-thin-margin"
+    },
+    {
+      "ask": [
+        "earth",
+        "long life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs",
+        "places"
+      ],
+      "says": "Independent salvage isn't glamorous, just honest. Better to own one working tug than wait on a century of Earth dividends.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

@@ -4,32 +4,204 @@
   "age": 36,
   "tier": "named",
   "home": "berth-14",
-  "job": {"title": "First mate, Patient Margin", "place": "berth-14", "pay": 0},
+  "job": {
+    "title": "First mate, Patient Margin",
+    "place": "berth-14",
+    "pay": 0
+  },
   "money": 290,
-  "traits": ["pragmatic", "protective", "tight-lipped"],
-  "skills": ["cargo-ops", "piloting", "negotiation"],
+  "traits": [
+    "pragmatic",
+    "protective",
+    "tight-lipped"
+  ],
+  "skills": [
+    "cargo-ops",
+    "piloting",
+    "negotiation"
+  ],
   "wants": [
     "Get the Patient Margin loaded and out on time",
     "Keep the crew fed and paid",
     "Avoid grounding the ship before the next freight payout"
   ],
   "relationships": [
-    {"to": "captain-oyelaran", "kind": "captain", "trust": 60, "note": "Loyal to him even when his pride slows hard calls."},
-    {"to": "teo", "kind": "crewmate", "trust": 55, "note": "Watches out for the youngest hand aboard."},
-    {"to": "wanjiru-lindqvist", "kind": "creditor", "trust": 15, "note": "Keeps the crew tab open at her counter."},
-    {"to": "dov-amadi", "kind": "former-crew", "trust": -10, "note": "Resents that he walked before sailing, though she understands why."}
+    {
+      "to": "captain-oyelaran",
+      "kind": "captain",
+      "trust": 60,
+      "note": "Loyal to him even when his pride slows hard calls."
+    },
+    {
+      "to": "teo",
+      "kind": "crewmate",
+      "trust": 55,
+      "note": "Watches out for the youngest hand aboard."
+    },
+    {
+      "to": "wanjiru-lindqvist",
+      "kind": "creditor",
+      "trust": 15,
+      "note": "Keeps the crew tab open at her counter."
+    },
+    {
+      "to": "dov-amadi",
+      "kind": "former-crew",
+      "trust": -10,
+      "note": "Resents that he walked before sailing, though she understands why."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:30", "place": "berth-14", "activity": "Sleeping aboard the Patient Margin"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:30", "to": "08:00", "place": "berth-14", "activity": "Cargo manifest check at airlock"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:00", "to": "08:10", "place": "berth-14", "activity": "Transit to Wanjiru's Counter"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:10", "to": "09:10", "place": "wanjiru-counter", "activity": "Breakfast with crew on the tab"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "09:10", "to": "09:20", "place": "wanjiru-counter", "activity": "Transit to Berth 14"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "09:20", "to": "18:00", "place": "berth-14", "activity": "Supervising loading and departure prep"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:00", "to": "18:10", "place": "berth-14", "activity": "Transit to Repair Yard"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:10", "to": "19:00", "place": "repair-yard", "activity": "Checking spares and manifold prices"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "19:00", "to": "19:10", "place": "repair-yard", "activity": "Transit to Berth 14"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "19:10", "to": "24:00", "place": "berth-14", "activity": "Evening watch and bunk aboard"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "06:30",
+      "place": "berth-14",
+      "activity": "Sleeping aboard the Patient Margin"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "06:30",
+      "to": "08:00",
+      "place": "berth-14",
+      "activity": "Cargo manifest check at airlock"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "08:00",
+      "to": "08:10",
+      "place": "berth-14",
+      "activity": "Transit to Wanjiru's Counter"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "08:10",
+      "to": "09:10",
+      "place": "wanjiru-counter",
+      "activity": "Breakfast with crew on the tab"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "09:10",
+      "to": "09:20",
+      "place": "wanjiru-counter",
+      "activity": "Transit to Berth 14"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "09:20",
+      "to": "18:00",
+      "place": "berth-14",
+      "activity": "Supervising loading and departure prep"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "18:00",
+      "to": "18:10",
+      "place": "berth-14",
+      "activity": "Transit to Repair Yard"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "18:10",
+      "to": "19:00",
+      "place": "repair-yard",
+      "activity": "Checking spares and manifold prices"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "19:00",
+      "to": "19:10",
+      "place": "repair-yard",
+      "activity": "Transit to Berth 14"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "19:10",
+      "to": "24:00",
+      "place": "berth-14",
+      "activity": "Evening watch and bunk aboard"
+    }
   ],
   "knows": [
     {
@@ -39,7 +211,11 @@
       "learned_at": "2260-08-05T14:20",
       "keep_source_private": false,
       "willing_when": [
-        {"type": "person_knows", "person": "$player", "fact": "pm-dov-holds-readings"}
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "pm-dov-holds-readings"
+        }
       ]
     },
     {
@@ -48,7 +224,12 @@
       "source": "document:port-office:inspection-pm-2260",
       "learned_at": "2260-08-09T10:00",
       "keep_source_private": false,
-      "willing_when": [{"type": "asked_about", "topic": "door"}]
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "door"
+        }
+      ]
     },
     {
       "fact": "pm-crew-tab-unpaid",
@@ -56,7 +237,131 @@
       "source": "document:wanjiru-counter:crew-tab-slate",
       "learned_at": "2260-08-12T19:00",
       "keep_source_private": false,
-      "willing_when": [{"type": "asked_about", "topic": "tab"}]
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "tab"
+        }
+      ]
+    }
+  ],
+  "appearance": "A compact woman in stained dark coveralls, grease along her knuckles, eyes already counting heads as she steps up.",
+  "topics": [
+    {
+      "ask": [
+        "last hand",
+        "dov",
+        "quit",
+        "door",
+        "walked"
+      ],
+      "says": "He didn't like a door. It was inspected. Berth 14 at two if you want to look at the hull yourself.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "pm-door-inspected-clean"
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "berth",
+        "hand",
+        "hire",
+        "patient margin",
+        "patient-margin",
+        "ship"
+      ],
+      "says": "General hand, nine weeks out, 1,400 when we clear cargo back here. Show up on time at Berth 14 and you can speak to the captain.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "self",
+        "ines",
+        "name",
+        "you"
+      ],
+      "says": "Ines Barrow. I keep the cargo balanced and the crew fed. That's enough job for two people.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "tab",
+        "credit",
+        "wanjiru",
+        "slate",
+        "money",
+        "prices"
+      ],
+      "says": "We put meals on the slate here while loading. Wanjiru gets paid out of freight like everyone else once we sail and get back.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "pm-crew-tab-unpaid"
+    },
+    {
+      "ask": [
+        "teo",
+        "oyelaran",
+        "captain",
+        "crew",
+        "neighbours",
+        "neighbors"
+      ],
+      "says": "Teo's young, keeps his head down, learns fast. The captain's been hauling this arm longer than half the dock has been alive. We run tight and we come home.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "places",
+        "berth 14",
+        "port office",
+        "repair yard"
+      ],
+      "says": "Berth 14 is down the south corridor, eight minutes from here. Repair yard's right behind it if you're looking for gaskets.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth",
+        "long life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs"
+      ],
+      "says": "Never seen a copy sign onto a hauler. Heirs are for people who own more than a bunk curtain and a harness.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

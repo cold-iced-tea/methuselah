@@ -4,24 +4,117 @@
   "age": 34,
   "tier": "named",
   "home": "outer-rings-terrace",
-  "job": {"title": "Ice-refinery supervisor", "place": "tram-gate-occator", "pay": 120},
+  "job": {
+    "title": "Ice-refinery supervisor",
+    "place": "tram-gate-occator",
+    "pay": 120
+  },
   "money": 1850,
-  "traits": ["steady", "guarded", "competent"],
-  "skills": ["maintenance", "management", "negotiation", "politics"],
+  "traits": [
+    "steady",
+    "guarded",
+    "competent"
+  ],
+  "skills": [
+    "maintenance",
+    "management",
+    "negotiation",
+    "politics"
+  ],
   "wants": [
     "Keep the forty refinery machines meeting quota",
     "Resolve the overrun machine quietly before a failure hurts someone"
   ],
   "relationships": [
-    {"to": "kofi-venkataraman", "kind": "constituent", "trust": 10, "note": "Lives on the same Outer Rings terrace; wary of dock sales."},
-    {"to": "ishaan-okafor", "kind": "colleague", "trust": 35, "note": "Relies on him when scrubber trunks couple into refinery supply."}
+    {
+      "to": "kofi-venkataraman",
+      "kind": "constituent",
+      "trust": 10,
+      "note": "Lives on the same Outer Rings terrace; wary of dock sales."
+    },
+    {
+      "to": "ishaan-okafor",
+      "kind": "colleague",
+      "trust": 35,
+      "note": "Relies on him when scrubber trunks couple into refinery supply."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:15", "place": "outer-rings-terrace", "activity": "Sleeping at home"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:15", "to": "07:00", "place": "outer-rings-terrace", "activity": "Transit to Occator Tram Gate"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "16:00", "place": "tram-gate-occator", "activity": "Supervising Occator refinery dispatch and shift boards"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "16:00", "to": "16:45", "place": "tram-gate-occator", "activity": "Transit to Outer Rings Terrace"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "16:45", "to": "24:00", "place": "outer-rings-terrace", "activity": "Evening at home"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "06:15",
+      "place": "outer-rings-terrace",
+      "activity": "Sleeping at home"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "06:15",
+      "to": "07:00",
+      "place": "outer-rings-terrace",
+      "activity": "Transit to Occator Tram Gate"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:00",
+      "to": "16:00",
+      "place": "tram-gate-occator",
+      "activity": "Supervising Occator refinery dispatch and shift boards"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "16:00",
+      "to": "16:45",
+      "place": "tram-gate-occator",
+      "activity": "Transit to Outer Rings Terrace"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "16:45",
+      "to": "24:00",
+      "place": "outer-rings-terrace",
+      "activity": "Evening at home"
+    }
   ],
   "knows": [
     {
@@ -31,8 +124,127 @@
       "learned_at": "2260-08-12T13:15",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "trust_at_least", "person": "adaeze-rao", "other": "$player", "min": 30}
+        {
+          "type": "trust_at_least",
+          "person": "adaeze-rao",
+          "other": "$player",
+          "min": 30
+        }
       ]
+    }
+  ],
+  "appearance": "A composed woman in her thirties wearing a clean thermal shell with a faded Occator shift badge clipped low.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "adaeze",
+        "name",
+        "you"
+      ],
+      "says": "Adaeze Rao. I run the dispatch board here for the Occator tram shifts—forty machines, mostly running ahead of themselves.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "occator",
+        "refinery",
+        "machines",
+        "ice"
+      ],
+      "says": "Ice refineries pay better than the Docks if you can take the spin and the tram hours. Most of the work is watching telemetry and deciding which fault can wait a shift.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "overrun",
+        "fault",
+        "limit",
+        "problem",
+        "report"
+      ],
+      "says": "Every supervisor keeps a quiet list of bearings running hot. You fix them between quotas if you can, before anyone forces a shutdown.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "places",
+        "outer rings",
+        "rings",
+        "prices",
+        "rent"
+      ],
+      "says": "Outer Rings run near 0.85 g and price rent like water. Quiet if you can afford the stairs.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "neighbours",
+        "neighbors",
+        "kofi",
+        "ishaan"
+      ],
+      "says": "Kofi lives along my terrace and talks budget like it's weather. Ishaan down at the air plant is the only person who fixes a scrubber without complaining first.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth",
+        "long life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs"
+      ],
+      "says": "Earth ships want ice and silence. Their managers keep their money under Earth law so nobody ever waits on an inheritance.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "ships",
+        "dock",
+        "carriers",
+        "berth"
+      ],
+      "says": "Veridian Loop carries our spares out to Vesta and Pallas. When she runs late, half our shift board turns amber.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

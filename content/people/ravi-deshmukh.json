@@ -4,27 +4,152 @@
   "age": 31,
   "tier": "minor",
   "home": "old-company-decks-3",
-  "job": {"title": "Small claim-holder and prospector", "place": "claims-exchange", "pay": 0},
+  "job": {
+    "title": "Small claim-holder and prospector",
+    "place": "claims-exchange",
+    "pay": 0
+  },
   "money": 165,
-  "traits": ["anxious", "indebted", "ambitious"],
-  "skills": ["prospecting", "dock-loading", "maintenance"],
+  "traits": [
+    "anxious",
+    "indebted",
+    "ambitious"
+  ],
+  "skills": [
+    "prospecting",
+    "dock-loading",
+    "maintenance"
+  ],
   "wants": [
     "Clear the 1,200 scrip note on Kestrel-4 before month's end",
     "Sell his stake fairly or restart the dead extraction rig"
   ],
   "relationships": [
-    {"to": "farid-mensah", "kind": "broker", "trust": 15, "note": "Counting on Farid to close a buyer before the audit."},
-    {"to": "sanaa-haddad", "kind": "acquaintance", "trust": 30, "note": "Hoping she can run a short rig-restart charter."},
-    {"to": "jorgen-maki", "kind": "neighbor", "trust": 25, "note": "Shares tea on Deck 3 when stressed over filings."}
+    {
+      "to": "farid-mensah",
+      "kind": "broker",
+      "trust": 15,
+      "note": "Counting on Farid to close a buyer before the audit."
+    },
+    {
+      "to": "sanaa-haddad",
+      "kind": "acquaintance",
+      "trust": 30,
+      "note": "Hoping she can run a short rig-restart charter."
+    },
+    {
+      "to": "jorgen-maki",
+      "kind": "neighbor",
+      "trust": 25,
+      "note": "Shares tea on Deck 3 when stressed over filings."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "08:00", "place": "old-company-decks-3", "activity": "Sleeping in bunk pod"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:00", "to": "08:15", "place": "old-company-decks-3", "activity": "Transit to Wanjiru's Counter"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:15", "to": "09:15", "place": "wanjiru-counter", "activity": "Counting claim receipts over cheap tea"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "09:15", "to": "09:30", "place": "wanjiru-counter", "activity": "Transit to Claims Exchange"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "09:30", "to": "15:00", "place": "claims-exchange", "activity": "Waiting on offers for Kestrel-4"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:00", "to": "15:20", "place": "claims-exchange", "activity": "Transit to Old Company Decks, Deck 3"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:20", "to": "24:00", "place": "old-company-decks-3", "activity": "Reviewing rig logs and resting on Deck 3"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "08:00",
+      "place": "old-company-decks-3",
+      "activity": "Sleeping in bunk pod"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "08:00",
+      "to": "08:15",
+      "place": "old-company-decks-3",
+      "activity": "Transit to Wanjiru's Counter"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "08:15",
+      "to": "09:15",
+      "place": "wanjiru-counter",
+      "activity": "Counting claim receipts over cheap tea"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "09:15",
+      "to": "09:30",
+      "place": "wanjiru-counter",
+      "activity": "Transit to Claims Exchange"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "09:30",
+      "to": "15:00",
+      "place": "claims-exchange",
+      "activity": "Waiting on offers for Kestrel-4"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "15:00",
+      "to": "15:20",
+      "place": "claims-exchange",
+      "activity": "Transit to Old Company Decks, Deck 3"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "15:20",
+      "to": "24:00",
+      "place": "old-company-decks-3",
+      "activity": "Reviewing rig logs and resting on Deck 3"
+    }
   ],
   "knows": [
     {
@@ -34,10 +159,19 @@
       "learned_at": "2260-07-15T12:00",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "debt"},
-          {"type": "asked_about", "topic": "kestrel"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "debt"
+            },
+            {
+              "type": "asked_about",
+              "topic": "kestrel"
+            }
+          ]
+        }
       ]
     },
     {
@@ -47,10 +181,20 @@
       "learned_at": "2260-08-02T11:30",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "rig"},
-          {"type": "person_knows", "person": "$player", "fact": "kestrel4-occupation-lapse"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "rig"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "kestrel4-occupation-lapse"
+            }
+          ]
+        }
       ]
     },
     {
@@ -60,8 +204,82 @@
       "learned_at": "2260-07-10T10:00",
       "keep_source_private": false,
       "willing_when": [
-        {"type": "asked_about", "topic": "orbit"}
+        {
+          "type": "asked_about",
+          "topic": "orbit"
+        }
       ]
+    }
+  ],
+  "appearance": "An anxious man in his early thirties tapping a stack of folded receipts against his palm, dusty boots from the exchange floor.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "ravi",
+        "name",
+        "you",
+        "work",
+        "claim",
+        "kestrel"
+      ],
+      "says": "Ravi Deshmukh. Small claim-holder trying to sell a clean slice of Kestrel-4 before the calendar eats me alive.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "debt",
+        "note",
+        "1200",
+        "default",
+        "money",
+        "prices"
+      ],
+      "says": "I owe 1,200 on the claim note due at month's end. If escrow doesn't close or the rig doesn't wake, the bank takes the whole rock.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "kestrel4-ravi-default"
+    },
+    {
+      "ask": [
+        "rig",
+        "telemetry",
+        "outage",
+        "occupation",
+        "sanaa"
+      ],
+      "says": "Automated rig stopped calling home nineteen days back. Meera flagged it at the port office. I'm trying to scrape up a short charter to restart it.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "kestrel4-occupation-lapse"
+    },
+    {
+      "ask": [
+        "drift",
+        "orbit",
+        "farid",
+        "earth",
+        "long life",
+        "heir"
+      ],
+      "says": "Farid says Kestrel-4 drifts out of Ceres's protection in twelve years. Twelve years sounds long until you're trying to sell it in two weeks.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "kestrel4-drift-date"
     }
   ]
 }

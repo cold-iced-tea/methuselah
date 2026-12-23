@@ -4,30 +4,206 @@
   "age": 25,
   "tier": "minor",
   "home": "old-company-decks-1",
-  "job": {"title": "Dockside courier", "place": "docks-concourse", "pay": 30},
+  "job": {
+    "title": "Dockside courier",
+    "place": "docks-concourse",
+    "pay": 30
+  },
   "money": 210,
-  "traits": ["quick", "quiet", "curious"],
-  "skills": ["courier", "deck-work", "errands"],
+  "traits": [
+    "quick",
+    "quiet",
+    "curious"
+  ],
+  "skills": [
+    "courier",
+    "deck-work",
+    "errands"
+  ],
   "wants": [
     "Save enough for a cabin berth out on a scheduled Belt loop",
     "Keep courier trust intact by never opening a sealed packet"
   ],
   "relationships": [
-    {"to": "wanjiru-lindqvist", "kind": "patron", "trust": 30, "note": "Runs parcels out of Wanjiru's Counter."},
-    {"to": "emeka-sorensen", "kind": "vendor", "trust": 25, "note": "Rents battery packs at the Deck 1 kiosk."}
+    {
+      "to": "wanjiru-lindqvist",
+      "kind": "patron",
+      "trust": 30,
+      "note": "Runs parcels out of Wanjiru's Counter."
+    },
+    {
+      "to": "emeka-sorensen",
+      "kind": "vendor",
+      "trust": 25,
+      "note": "Rents battery packs at the Deck 1 kiosk."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:30", "place": "old-company-decks-1", "activity": "Sleeping in bunk locker"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:30", "to": "06:45", "place": "old-company-decks-1", "activity": "Transit to Wanjiru's Counter"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:45", "to": "08:00", "place": "wanjiru-counter", "activity": "Picking up morning parcels and tea"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:00", "to": "08:10", "place": "wanjiru-counter", "activity": "Transit to Docks Concourse"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:10", "to": "14:00", "place": "docks-concourse", "activity": "Running parcels between the berths and offices"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "14:00", "to": "14:15", "place": "docks-concourse", "activity": "Transit to Inner Rings Commons"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "14:15", "to": "16:00", "place": "inner-rings-commons", "activity": "Afternoon parcel drop on the Rings"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "16:00", "to": "16:15", "place": "inner-rings-commons", "activity": "Transit to Docks Concourse"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "16:15", "to": "18:30", "place": "docks-concourse", "activity": "Final dock deliveries"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:30", "to": "18:45", "place": "docks-concourse", "activity": "Transit to Old Company Decks, Deck 1"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:45", "to": "24:00", "place": "old-company-decks-1", "activity": "Off shift near Deck 1"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "06:30",
+      "place": "old-company-decks-1",
+      "activity": "Sleeping in bunk locker"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "06:30",
+      "to": "06:45",
+      "place": "old-company-decks-1",
+      "activity": "Transit to Wanjiru's Counter"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "06:45",
+      "to": "08:00",
+      "place": "wanjiru-counter",
+      "activity": "Picking up morning parcels and tea"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "08:00",
+      "to": "08:10",
+      "place": "wanjiru-counter",
+      "activity": "Transit to Docks Concourse"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "08:10",
+      "to": "14:00",
+      "place": "docks-concourse",
+      "activity": "Running parcels between the berths and offices"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "14:00",
+      "to": "14:15",
+      "place": "docks-concourse",
+      "activity": "Transit to Inner Rings Commons"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "14:15",
+      "to": "16:00",
+      "place": "inner-rings-commons",
+      "activity": "Afternoon parcel drop on the Rings"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "16:00",
+      "to": "16:15",
+      "place": "inner-rings-commons",
+      "activity": "Transit to Docks Concourse"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "16:15",
+      "to": "18:30",
+      "place": "docks-concourse",
+      "activity": "Final dock deliveries"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "18:30",
+      "to": "18:45",
+      "place": "docks-concourse",
+      "activity": "Transit to Old Company Decks, Deck 1"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "18:45",
+      "to": "24:00",
+      "place": "old-company-decks-1",
+      "activity": "Off shift near Deck 1"
+    }
   ],
   "knows": [
     {
@@ -37,11 +213,90 @@
       "learned_at": "2260-08-13T15:10",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "registry"},
-          {"type": "asked_about", "topic": "note"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "registry"
+            },
+            {
+              "type": "asked_about",
+              "topic": "note"
+            }
+          ]
+        }
       ]
+    }
+  ],
+  "appearance": "A quick-moving woman in her mid-twenties with a canvas satchel strapped across her chest and bright tape on her cuffs.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "amara",
+        "name",
+        "you",
+        "work",
+        "courier"
+      ],
+      "says": "Amara. Parcels between the berths, the offices, and the Inner Rings. Rule one: never break a wax seal or a mag-strip.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "note",
+        "registry",
+        "civic registry",
+        "gossip",
+        "rumour"
+      ],
+      "says": "Wait long enough by the Registry counter and you hear things you shouldn't—heard someone slipped an unsigned note in the drop-box about an old timestamp.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "mirembe-blackmail-note"
+    },
+    {
+      "ask": [
+        "places",
+        "prices",
+        "wanjiru",
+        "emeka",
+        "rings"
+      ],
+      "says": "Wanjiru gives fair runs and hot broth. Emeka rents batteries on Deck 1. Saving up for a clean cabin berth on the Veridian Loop.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth",
+        "long life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs",
+        "ships"
+      ],
+      "says": "Every courier packet bound for Earth takes weeks in a pouch. Makes me glad my whole life fits inside one satchel.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

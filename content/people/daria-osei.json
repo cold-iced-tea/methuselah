@@ -4,25 +4,131 @@
   "age": 37,
   "tier": "minor",
   "home": "berths-north",
-  "job": {"title": "Purser, Veridian Loop", "place": "berths-north", "pay": 85},
+  "job": {
+    "title": "Purser, Veridian Loop",
+    "place": "berths-north",
+    "pay": 85
+  },
   "money": 910,
-  "traits": ["direct", "organized", "fair"],
-  "skills": ["accounting", "cargo-ops", "records"],
+  "traits": [
+    "direct",
+    "organized",
+    "fair"
+  ],
+  "skills": [
+    "accounting",
+    "cargo-ops",
+    "records"
+  ],
   "wants": [
     "Fill the open cargo-hand berth before the 28 August Belt loop departure",
     "Settle her 140 scrip rental-battery tab with Emeka Sorensen"
   ],
   "relationships": [
-    {"to": "emeka-sorensen", "kind": "creditor", "trust": 30, "note": "Owes 140 scrip for dockside battery swaps on the loop turn."},
-    {"to": "chidi-okonkwo", "kind": "broker", "trust": 25, "note": "Posts the open cargo-hand berth through his hiring board."}
+    {
+      "to": "emeka-sorensen",
+      "kind": "creditor",
+      "trust": 30,
+      "note": "Owes 140 scrip for dockside battery swaps on the loop turn."
+    },
+    {
+      "to": "chidi-okonkwo",
+      "kind": "broker",
+      "trust": 25,
+      "note": "Posts the open cargo-hand berth through his hiring board."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "07:15", "place": "berths-north", "activity": "Sleeping aboard the Veridian Loop"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:15", "to": "15:00", "place": "berths-north", "activity": "Checking refinery spares manifests and berth certs on the Veridian Loop"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:00", "to": "15:15", "place": "berths-north", "activity": "Transit to Hiring Hall"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:15", "to": "16:30", "place": "hiring-hall", "activity": "Reviewing cargo-hand applicants with Chidi"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "16:30", "to": "16:45", "place": "hiring-hall", "activity": "Transit to Berths North"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "16:45", "to": "24:00", "place": "berths-north", "activity": "Evening manifest work and bunk aboard the Veridian Loop"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "07:15",
+      "place": "berths-north",
+      "activity": "Sleeping aboard the Veridian Loop"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:15",
+      "to": "15:00",
+      "place": "berths-north",
+      "activity": "Checking refinery spares manifests and berth certs on the Veridian Loop"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "15:00",
+      "to": "15:15",
+      "place": "berths-north",
+      "activity": "Transit to Hiring Hall"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "15:15",
+      "to": "16:30",
+      "place": "hiring-hall",
+      "activity": "Reviewing cargo-hand applicants with Chidi"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "16:30",
+      "to": "16:45",
+      "place": "hiring-hall",
+      "activity": "Transit to Berths North"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "16:45",
+      "to": "24:00",
+      "place": "berths-north",
+      "activity": "Evening manifest work and bunk aboard the Veridian Loop"
+    }
   ],
   "knows": [
     {
@@ -31,7 +137,81 @@
       "source": "personal:voyage-manifests",
       "learned_at": "2260-08-03T10:15",
       "keep_source_private": false,
-      "willing_when": [{"type": "always"}]
+      "willing_when": [
+        {
+          "type": "always"
+        }
+      ]
+    }
+  ],
+  "appearance": "A brisk woman in her late thirties wearing a collared grey jacket with two faded transit stamps pinned to the lapel.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "daria",
+        "name",
+        "you",
+        "work",
+        "veridian loop",
+        "ship"
+      ],
+      "says": "Daria Osei. Eleven-week Belt circuit—Ceres, Vesta, Pallas—hauling refinery spares, propellant, and tired hands back home.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "spares",
+        "vesta",
+        "pallas",
+        "cargo",
+        "prices"
+      ],
+      "says": "Outer stations pay double for pump spares and vacuum seals when their stock runs low. That keeps the Loop running on timetable.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "veridian-loop-spares-demand"
+    },
+    {
+      "ask": [
+        "berth",
+        "hire",
+        "cargo-hand",
+        "hand"
+      ],
+      "says": "One cargo-hand berth open for the 28 August turn. 1,100 scrip, eleven weeks, and bring a valid vacuum safety certificate.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "neighbours",
+        "neighbors",
+        "emeka",
+        "chidi",
+        "earth",
+        "long life",
+        "heir"
+      ],
+      "says": "I owe Emeka 140 on batteries from last turn—gets paid before we cast off. Give me honest Belt ports over Earth customs any day.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

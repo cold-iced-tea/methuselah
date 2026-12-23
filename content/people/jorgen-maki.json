@@ -4,26 +4,137 @@
   "age": 63,
   "tier": "minor",
   "home": "old-company-decks-3",
-  "job": {"title": null, "place": null, "pay": 0},
+  "job": {
+    "title": null,
+    "place": null,
+    "pay": 0
+  },
   "money": 540,
-  "traits": ["observant", "patient", "retired-hand"],
-  "skills": ["deck-work", "maintenance", "courier"],
+  "traits": [
+    "observant",
+    "patient",
+    "retired-hand"
+  ],
+  "skills": [
+    "deck-work",
+    "maintenance",
+    "courier"
+  ],
   "wants": [
     "Keep Deck 3 quiet and orderly after lights-out",
     "Look out for younger hands before they sign bad contracts"
   ],
   "relationships": [
-    {"to": "dov-amadi", "kind": "neighbor", "trust": 35, "note": "Two veteran hands sharing a narrow bunk corridor."},
-    {"to": "emeka-sorensen", "kind": "neighbor", "trust": 30, "note": "Helps keep an eye on the Deck 1 lockers."},
-    {"to": "ravi-deshmukh", "kind": "neighbor", "trust": 25, "note": "Listens when Ravi gets worried about his claim."}
+    {
+      "to": "dov-amadi",
+      "kind": "neighbor",
+      "trust": 35,
+      "note": "Two veteran hands sharing a narrow bunk corridor."
+    },
+    {
+      "to": "emeka-sorensen",
+      "kind": "neighbor",
+      "trust": 30,
+      "note": "Helps keep an eye on the Deck 1 lockers."
+    },
+    {
+      "to": "ravi-deshmukh",
+      "kind": "neighbor",
+      "trust": 25,
+      "note": "Listens when Ravi gets worried about his claim."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "07:30", "place": "old-company-decks-3", "activity": "Sleeping lightly in bunk pod"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:30", "to": "10:00", "place": "old-company-decks-3", "activity": "Minding Deck 3 corridor and bunk payments"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "10:00", "to": "10:15", "place": "old-company-decks-3", "activity": "Transit to Wanjiru's Counter"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "10:15", "to": "11:30", "place": "wanjiru-counter", "activity": "Morning noodles and dock gossip"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "11:30", "to": "11:45", "place": "wanjiru-counter", "activity": "Transit to Old Company Decks, Deck 3"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "11:45", "to": "24:00", "place": "old-company-decks-3", "activity": "Reading and keeping watch on Deck 3"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "07:30",
+      "place": "old-company-decks-3",
+      "activity": "Sleeping lightly in bunk pod"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:30",
+      "to": "10:00",
+      "place": "old-company-decks-3",
+      "activity": "Minding Deck 3 corridor and bunk payments"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "10:00",
+      "to": "10:15",
+      "place": "old-company-decks-3",
+      "activity": "Transit to Wanjiru's Counter"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "10:15",
+      "to": "11:30",
+      "place": "wanjiru-counter",
+      "activity": "Morning noodles and dock gossip"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "11:30",
+      "to": "11:45",
+      "place": "wanjiru-counter",
+      "activity": "Transit to Old Company Decks, Deck 3"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "11:45",
+      "to": "24:00",
+      "place": "old-company-decks-3",
+      "activity": "Reading and keeping watch on Deck 3"
+    }
   ],
   "knows": [
     {
@@ -33,11 +144,91 @@
       "learned_at": "2260-08-13T21:30",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "dov"},
-          {"type": "asked_about", "topic": "patient-margin"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "dov"
+            },
+            {
+              "type": "asked_about",
+              "topic": "patient-margin"
+            }
+          ]
+        }
       ]
+    }
+  ],
+  "appearance": "A stocky older man past sixty in a frayed flannel vest, sitting just outside the bunk curtains with a folded paper book.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "jorgen",
+        "name",
+        "you",
+        "work",
+        "deck 3"
+      ],
+      "says": "Jorgen Maki. Retired off the haulers years ago. Now I keep Deck 3 quiet after lights-out and notice who comes home late.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "dov",
+        "readings",
+        "patient margin",
+        "patient-margin",
+        "door"
+      ],
+      "says": "Dov keeps to himself down the row. Heard him mention gauge readings off his last ship—told young Tunde to listen before signing anything.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "pm-dov-holds-readings"
+    },
+    {
+      "ask": [
+        "prices",
+        "bunk",
+        "ravi",
+        "emeka",
+        "neighbours",
+        "neighbors"
+      ],
+      "says": "Eighteen a night buys a curtain and a dry pad. Ravi's up nights adding receipts, Emeka's working twice as hard as any man ought to for one machine.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth",
+        "long life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs",
+        "ships"
+      ],
+      "says": "Never chased extra decades. Saw enough good hands miss a seal check trying to chase a payout.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

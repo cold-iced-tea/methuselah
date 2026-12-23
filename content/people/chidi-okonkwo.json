@@ -4,25 +4,124 @@
   "age": 56,
   "tier": "minor",
   "home": "middle-rings-plaza",
-  "job": {"title": "Hiring agent and freight broker", "place": "hiring-hall", "pay": 0},
+  "job": {
+    "title": "Hiring agent and freight broker",
+    "place": "hiring-hall",
+    "pay": 0
+  },
   "money": 2150,
-  "traits": ["observant", "broker", "lender", "pragmatic"],
-  "skills": ["brokerage", "negotiation", "accounting", "claims-law"],
+  "traits": [
+    "observant",
+    "broker",
+    "lender",
+    "pragmatic"
+  ],
+  "skills": [
+    "brokerage",
+    "negotiation",
+    "accounting",
+    "claims-law"
+  ],
   "wants": [
     "Fill open independent berths without certificate headaches",
     "Stay on good terms with Council negotiators over berth leases"
   ],
   "relationships": [
-    {"to": "kofi-venkataraman", "kind": "liaison", "trust": 35, "note": "Sounds out dock operators for Kofi's concession talks."},
-    {"to": "farid-mensah", "kind": "associate", "trust": 20, "note": "Trades market gossip across the Docks corridor."},
-    {"to": "harun-taleb", "kind": "client", "trust": 15, "note": "Posts berths and cargo notes for the Iron Lantern."}
+    {
+      "to": "kofi-venkataraman",
+      "kind": "liaison",
+      "trust": 35,
+      "note": "Sounds out dock operators for Kofi's concession talks."
+    },
+    {
+      "to": "farid-mensah",
+      "kind": "associate",
+      "trust": 20,
+      "note": "Trades market gossip across the Docks corridor."
+    },
+    {
+      "to": "harun-taleb",
+      "kind": "client",
+      "trust": 15,
+      "note": "Posts berths and cargo notes for the Iron Lantern."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:30", "place": "middle-rings-plaza", "activity": "Sleeping at home"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:30", "to": "07:00", "place": "middle-rings-plaza", "activity": "Transit to Hiring Hall"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "17:30", "place": "hiring-hall", "activity": "Posting berths, checking certificates, and brokering freight"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "17:30", "to": "18:00", "place": "hiring-hall", "activity": "Transit to Middle Rings Plaza"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:00", "to": "24:00", "place": "middle-rings-plaza", "activity": "Evening at home"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "06:30",
+      "place": "middle-rings-plaza",
+      "activity": "Sleeping at home"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "06:30",
+      "to": "07:00",
+      "place": "middle-rings-plaza",
+      "activity": "Transit to Hiring Hall"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:00",
+      "to": "17:30",
+      "place": "hiring-hall",
+      "activity": "Posting berths, checking certificates, and brokering freight"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "17:30",
+      "to": "18:00",
+      "place": "hiring-hall",
+      "activity": "Transit to Middle Rings Plaza"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "18:00",
+      "to": "24:00",
+      "place": "middle-rings-plaza",
+      "activity": "Evening at home"
+    }
   ],
   "knows": [
     {
@@ -32,11 +131,23 @@
       "learned_at": "2260-08-06T13:30",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "concession"},
-          {"type": "asked_about", "topic": "earth"},
-          {"type": "asked_about", "topic": "berth"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "concession"
+            },
+            {
+              "type": "asked_about",
+              "topic": "earth"
+            },
+            {
+              "type": "asked_about",
+              "topic": "berth"
+            }
+          ]
+        }
       ]
     },
     {
@@ -45,7 +156,81 @@
       "source": "public:claims-exchange",
       "learned_at": "2260-08-03T11:00",
       "keep_source_private": false,
-      "willing_when": [{"type": "asked_about", "topic": "kestrel"}]
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "kestrel"
+        }
+      ]
+    }
+  ],
+  "appearance": "A broad-shouldered man in his fifties leaning near the job boards, a rolled manifest tucked behind his belt.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "chidi",
+        "name",
+        "you",
+        "work",
+        "hiring hall",
+        "berth"
+      ],
+      "says": "Chidi Okonkwo. I post berths, check safety certs, and keep track of who owes dock fees before a ship slips its collar.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "concession",
+        "earth",
+        "berth",
+        "kofi",
+        "dock"
+      ],
+      "says": "Off-world money has been sniffing around North Berth capacity. Keep your voice low if you're asking whose office it goes through.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "dock-sale-proposal"
+    },
+    {
+      "ask": [
+        "kestrel",
+        "farid",
+        "claim",
+        "prospectus"
+      ],
+      "says": "Farid's Kestrel-4 sheet is posted neat enough—just notice what dates it leaves blank before putting scrip down.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "kestrel4-prospectus-vague"
+    },
+    {
+      "ask": [
+        "prices",
+        "ships",
+        "iron lantern",
+        "patient margin",
+        "long life",
+        "heir"
+      ],
+      "says": "Independent hands run 950 to 1,400 depending on risk and weeks out. Always check who signs the certificate before signing the berth.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }
