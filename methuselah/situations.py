@@ -33,6 +33,7 @@ from methuselah.operations import (
 from methuselah.queue import (
     PRIORITY_OUTCOME,
     PRIORITY_PRESSURE,
+    cancel_due_event,
     cancel_pending_by_situation,
     schedule_due_event,
 )
@@ -1548,6 +1549,19 @@ def execute_effect(
             visibility="public",
             payload=payload_cs,
         )
+        if status in ("signed", "active", "fulfilled", "breached", "cancelled"):
+            cancel_due_event(
+                event_log,
+                sim_time=sim_time,
+                due_id=f"contract:{cid}:decision_pause",
+                reason=f"contract_{status}",
+            )
+            cancel_due_event(
+                event_log,
+                sim_time=sim_time,
+                due_id=f"contract:{cid}:expire",
+                reason=f"contract_{status}",
+            )
         return
 
     if etype == "contract_sign":

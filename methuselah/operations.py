@@ -608,6 +608,12 @@ def sign_contract_now(
         due_id=f"contract:{contract_id}:expire",
         reason="contract_signed",
     )
+    cancel_due_event(
+        event_log,
+        sim_time=sim_time,
+        due_id=f"contract:{contract_id}:decision_pause",
+        reason="contract_signed",
+    )
 
     if hold_account_id and conn.execute("SELECT 1 FROM accounts WHERE id = ?", (hold_account_id,)).fetchone():
         held = account_balance(conn, hold_account_id)
@@ -723,6 +729,12 @@ def cancel_contract_now(
         event_log,
         sim_time=sim_time,
         due_id=f"contract:{contract_id}:expire",
+        reason=reason,
+    )
+    cancel_due_event(
+        event_log,
+        sim_time=sim_time,
+        due_id=f"contract:{contract_id}:decision_pause",
         reason=reason,
     )
     event_log.append(
