@@ -90,3 +90,10 @@ The first content set checks flags such as `audit_filed`, `self_disclosed`, `rig
 - `heir name PERSON` works anywhere as a declaration of intent, and takes legal effect at the civic registry or port office. If the player dies before that, the declared heir inherits after a ten-day delay.
 - Death comes from the world: a condition, a ship lost with the player aboard, or `attempt` with a `person_dies {who, cause}` effect, which needs confirmation when it is the player. There is no separate test command. Add `person_dies` to the vocabulary.
 - A lead is unlocked when the player has seen a trace or sign for its fact or its situation, or someone has talked to them about its topic, person or place. Knowing a place exists is not enough.
+
+# Fifth additions (2026-12-23), from the first hands-on play
+- **People must have something to say.** On the first build Wanjiru had "nothing to add" about work, though the opening says she offers three jobs, and Ines had nothing to add about the last hand. Each person gains `appearance` (how a stranger would describe them, never their job title and ship) and `topics`: [{ask: [words], says, when, reveals}]. `says` is what they would tell a stranger, in their own voice, including deflections such as Ines saying Dov didn't like a door. `reveals` names a fact learned, if any.
+- `talk` returns, in order: matching topics, facts they are willing to share, then general material the storyteller can voice (job, what they are doing, public prices and places). "Nothing to add" is a last resort. With `--storyteller` it also says when the person is holding something back, and what they want.
+- **The opening's offers are real.** The counter shift, the clinic parcel and the Patient Margin berth can all be asked about, taken and completed from the first minute.
+- Text output is readable prose or tables, never raw JSON.
+- **The log holds what mattered.** Routine schedule moves are computed from the schedule, not logged one by one. A 12-week wait should add hundreds of events at most, not tens of thousands. Log a person's movement only when it differs from their schedule.
