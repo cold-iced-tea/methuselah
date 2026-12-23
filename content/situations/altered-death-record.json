@@ -199,17 +199,6 @@
   ],
   "pressures": [
     {
-      "id": "archive-box-pulled",
-      "after": "4d",
-      "if": [
-        {"type": "value_compare", "subject": "$registry", "key": "audit_filed", "op": "==", "value": false},
-        {"type": "value_compare", "subject": "$registry", "key": "self_disclosed", "op": "==", "value": false}
-      ],
-      "effects": [
-        {"type": "emit_trace", "where": "$registry", "fact": "$note_fact", "text": "$registrar pulled the twelve-year-old $ledger after hours at $registry following a routine cross-check notice.", "visibility": "public"}
-      ]
-    },
-    {
       "id": "settlement-packet-delivered",
       "after": "6d",
       "if": [

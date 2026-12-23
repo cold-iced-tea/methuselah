@@ -283,23 +283,6 @@
   ],
   "pressures": [
     {
-      "id": "applicant-signs-berth",
-      "after": "370m",
-      "if": [
-        {"type": "value_compare", "subject": "$ship", "key": "applicant_signed", "op": "==", "value": false},
-        {"type": "not", "cond": {"type": "ship_status", "ship": "$ship", "status": "grounded"}},
-        {"type": "not", "cond": {"type": "contract_status", "contract": "$repair_loan", "status": "active"}}
-      ],
-      "effects": [
-        {"type": "set_value", "subject": "$ship", "key": "applicant_signed", "value": true},
-        {"type": "contract_set", "contract": "$applicant_berth", "status": "signed", "parties": ["$ship", "$applicant"], "amount": 1400, "terms": "Open general-hand berth on $ship for the nine-week voyage, paid on return."},
-        {"type": "person_job", "person": "$applicant", "title": "General hand, $ship", "place": "$berth", "pay": 0},
-        {"type": "person_joins_crew", "person": "$applicant", "ship": "$ship"},
-        {"type": "person_move", "person": "$applicant", "to": "$berth", "activity": "Joined crew aboard $ship"},
-        {"type": "emit_trace", "where": "$berth", "fact": "$applicant_fact", "text": "$applicant signed onto $ship before the $seal was repaired.", "visibility": "public"}
-      ]
-    },
-    {
       "id": "expire-unsigned-loan",
       "after": "4269m",
       "if": [
