@@ -352,6 +352,8 @@ def _format_text(cmd: str, data: Any) -> str:
 
     if cmd == "check":
         status = "OK" if data.get("ok") else "FAILED"
+        if "event_count" not in data and "checks" not in data and "errors" not in data:
+            return f"Integrity check: {status}"
         lines = [f"Integrity check: {status} ({data.get('event_count', 0)} events)"]
         for k, v in (data.get("checks") or {}).items():
             lines.append(f"  - {k}: {'pass' if v else 'FAIL'}")
@@ -630,7 +632,7 @@ def main(argv: list[str] | None = None) -> int:
             elif cmd == "ledger":
                 data = eng.ledger(storyteller=storyteller)
             elif cmd == "check":
-                data = eng.check()
+                data = eng.check(storyteller=storyteller)
             elif cmd == "rebuild":
                 data = eng.rebuild()
             else:

@@ -95,6 +95,7 @@ from methuselah.visibility import (
     validate_live_interaction,
     view_act_list,
     view_brief,
+    view_check,
     view_contracts,
     view_history,
     view_jobs,
@@ -2951,8 +2952,16 @@ class Engine:
                     etype = str(eff.get("type", "")).lower().replace("-", "_")
                     if etype == "person_dies":
                         who = player["id"] if eff.get("who") == "$player" else str(eff.get("who"))
+                        official_cause = eff.get("official_cause")
+                        if official_cause is None and eff.get("cause_official"):
+                            official_cause = eff.get("cause")
                         death_result = process_person_death(
-                            self.conn, self.log, sim_time=now, person_id=who, cause=str(eff.get("cause", "died"))
+                            self.conn,
+                            self.log,
+                            sim_time=now,
+                            person_id=who,
+                            cause=str(eff.get("cause", "died")),
+                            official_cause=str(official_cause).strip() if official_cause else None,
                         )
                     else:
                         execute_effect(
@@ -3040,7 +3049,7 @@ class Engine:
             self._ensure_loaded()
             return view_ledger(self.conn, self._player_id(), storyteller=storyteller)
 
-    def check(self) -> dict[str, Any]:
+    def check(self, *, storyteller: bool = False) -> dict[str, Any]:
         """Verify event hash chain, double-entry ledger, knowledge provenance, and exact rebuild equality."""
         with self._read_tx():
             self._ensure_loaded()
@@ -3069,7 +3078,7 @@ class Engine:
                     )
 
             all_errors = chain_errors + ledger_errors + knowledge_errors + rebuild_errors
-            return {
+            full_result = {
                 "ok": len(all_errors) == 0,
                 "event_count": self.log.last_seq(),
                 "checks": {
@@ -3080,6 +3089,7 @@ class Engine:
                 },
                 "errors": all_errors,
             }
+            return view_check(full_result, storyteller=storyteller)
 
     def rebuild(self) -> dict[str, Any]:
         """Wipe all derived tables and reconstruct state strictly from the append-only event log."""
@@ -3087,7 +3097,7 @@ class Engine:
             self._ensure_loaded()
             reset_derived_tables(self.conn)
             count = self.log.replay_all()
-        chk = self.check()
+        chk = self.check(storyteller=True)
         return {
             "replayed_events": count,
             "ok": chk["ok"],

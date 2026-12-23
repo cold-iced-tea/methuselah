@@ -1394,6 +1394,7 @@ def _kill_aboard_player_if_any(
                 sim_time=sim_time,
                 person_id=p["id"],
                 cause=f"lost aboard {ship_name}",
+                official_cause=f"lost aboard {ship_name}",
             )
 
 
@@ -1659,7 +1660,12 @@ def execute_effect(
     if etype == "person_dies":
         pid = resolve_ref(effect.get("who") or effect.get("person"), bindings, player_id)
         cause = render_prose(effect.get("cause") or effect.get("reason") or "died", bindings, conn, player_id)
-        process_person_death(conn, event_log, sim_time=sim_time, person_id=pid, cause=cause)
+        official_cause = effect.get("official_cause")
+        if official_cause is not None:
+            official_cause = render_prose(str(official_cause), bindings, conn, player_id)
+        elif effect.get("cause_official"):
+            official_cause = cause
+        process_person_death(conn, event_log, sim_time=sim_time, person_id=pid, cause=cause, official_cause=official_cause)
         return
 
     if etype == "person_status":

@@ -1325,10 +1325,18 @@ def _project_event_for_viewer(
         safe_payload = payload
 
     elif etype == "person_died":
+        pid = payload.get("person_id")
+        name = payload.get("name")
+        if not name and pid:
+            p_row = conn.execute("SELECT name FROM people WHERE id = ?", (pid,)).fetchone()
+            name = p_row["name"] if p_row else pid
         safe_payload = {
-            "person_id": payload.get("person_id"),
-            "cause": payload.get("cause", "died"),
+            "person_id": pid,
+            "name": name,
+            "date": payload.get("date") or str(row["sim_time"])[:10],
         }
+        if payload.get("official_cause"):
+            safe_payload["cause"] = payload["official_cause"]
 
     elif etype == "person_moved":
         if actor != viewer_id:
@@ -1638,3 +1646,10 @@ def filter_talk_response(resp: dict[str, Any], *, storyteller: bool = False) -> 
     if "storyteller_only" in resp:
         return {k: v for k, v in resp.items() if k != "storyteller_only"}
     return resp
+
+
+def view_check(full_result: dict[str, Any], *, storyteller: bool = False) -> dict[str, Any]:
+    """Give players only `ok`; counts and diagnostic details require --storyteller."""
+    if storyteller:
+        return full_result
+    return {"ok": bool(full_result.get("ok"))}

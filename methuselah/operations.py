@@ -942,6 +942,7 @@ def process_person_death(
     sim_time: str,
     person_id: str,
     cause: str = "died",
+    official_cause: str | None = None,
 ) -> dict[str, Any]:
     """Handle death: fix time of death, end jobs and unsigned offers, settle debts, pass estate to heir or auction."""
     person = conn.execute("SELECT * FROM people WHERE id = ?", (person_id,)).fetchone()
@@ -953,15 +954,56 @@ def process_person_death(
     was_player = bool(person["is_player"])
     heir_id = person["heir_id"]
     loc_id, _ = effective_person_location(conn, person, sim_time)
+    death_date = sim_time[:10]
+    stated_cause = (official_cause or "").strip() or None
 
-    # 1. Fix time of death
+    # 1. Fix time of death and post a public death notice (name, date, and cause ONLY if officially stated)
+    died_payload: dict[str, Any] = {
+        "person_id": person_id,
+        "name": person["name"],
+        "date": death_date,
+        "cause": cause,
+    }
+    if stated_cause:
+        died_payload["official_cause"] = stated_cause
+
     event_log.append(
         sim_time=sim_time,
         event_type="person_died",
         actor_id=person_id,
         location_id=loc_id,
         visibility="public",
-        payload={"person_id": person_id, "cause": cause},
+        payload=died_payload,
+    )
+
+    notice_place = (
+        "civic-registry"
+        if conn.execute("SELECT 1 FROM places WHERE id = 'civic-registry'").fetchone()
+        else loc_id
+    )
+    notice_summary = (
+        f"{person['name']} died on {death_date} (cause: {stated_cause})."
+        if stated_cause
+        else f"{person['name']} died on {death_date}."
+    )
+    event_log.append(
+        sim_time=sim_time,
+        event_type="trace_added",
+        actor_id="system",
+        location_id=notice_place,
+        visibility="public",
+        payload={
+            "trace_id": f"death-notice-{person_id}",
+            "situation_id": None,
+            "place_id": notice_place,
+            "person_id": person_id,
+            "channel": "death_notice",
+            "visibility": "public",
+            "title": f"Death notice: {person['name']}",
+            "summary": notice_summary,
+            "reveals_fact_id": None,
+            "min_trust": 0,
+        },
     )
 
     cancel_pending_by_prefix(
