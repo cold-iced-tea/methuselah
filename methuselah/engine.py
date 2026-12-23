@@ -43,7 +43,7 @@ from methuselah.obligations import (
     assert_valid_payee,
     book_ship_berth,
     cancel_player_contract_offer,
-    complete_shift_wage,
+    check_berth_conflict,
     handle_carrier_arrive,
     handle_carrier_depart,
     handle_contract_expiry,
@@ -102,14 +102,21 @@ from methuselah.situations import (
     trigger_default_outcome,
 )
 from methuselah.conversation import execute_talk, resolve_person_query
+from methuselah.lodging import (
+    execute_payment,
+    resolve_lodging_purchase,
+    schedule_initial_bunk_tick,
+)
 from methuselah.time_flow import (
     check_job_slot_and_window,
     clear_contract_decision_stops,
     complete_shift,
+    ensure_shift_completion_scheduled,
     forfeit_unattended_shifts,
     handle_due_event_bunk_night_tick,
     handle_due_event_job_expire,
     next_morning_0600,
+    shift_attended_minutes,
     spend_time,
 )
 from methuselah.visibility import (
@@ -661,15 +668,11 @@ class Engine:
                     },
                 )
                 if is_player_flag and bunk_nights_left > 0:
-                    first_tick = next_morning_0600(start_time)
-                    schedule_due_event(
+                    schedule_initial_bunk_tick(
                         self.log,
+                        person_id=pid,
+                        nights_left=bunk_nights_left,
                         sim_time=start_time,
-                        due_id=f"bunk:{pid}:{first_tick}",
-                        due_time=first_tick,
-                        priority=PRIORITY_OBLIGATION,
-                        kind="bunk_night_tick",
-                        payload={"person_id": pid},
                     )
                 self.log.append(
                     sim_time=start_time,
@@ -1748,7 +1751,15 @@ class Engine:
             out["notice"] = notice
         return out
 
-    def propose_pay(self, recipient_query: str, amount: int, *, reason: str) -> dict[str, Any]:
+    def propose_pay(
+        self,
+        recipient_query: str,
+        amount: int,
+        *,
+        reason: str,
+        product: str | None = None,
+        nights: int | None = None,
+    ) -> dict[str, Any]:
         if amount <= 0:
             raise RefusalError("Payment amount must be positive")
         with self._write_tx():
@@ -1762,13 +1773,34 @@ class Engine:
                 sim_time=self._current_time(),
                 at_confirm=False,
             )
+            lodging_plan = resolve_lodging_purchase(
+                self.conn,
+                player_row=player,
+                to_account=acc_id,
+                amount=amount,
+                reason=reason,
+                product=product,
+                nights=nights,
+            )
             bal = account_balance(self.conn, player["id"])
             if bal < amount:
                 raise RefusalError(f"Insufficient funds: have {bal} scrip, need {amount}")
+            pay_params: dict[str, Any] = {
+                "to_account": acc_id,
+                "amount": amount,
+                "reason": reason,
+                "require_present": require_present,
+            }
+            if product is not None:
+                pay_params["product"] = product
+            elif lodging_plan is not None:
+                pay_params["product"] = "lodging"
+            if nights is not None:
+                pay_params["nights"] = nights
             return self._create_proposal(
                 action_type="pay",
                 summary=f"Pay {amount} scrip to {target_label} for: {reason}",
-                params={"to_account": acc_id, "amount": amount, "reason": reason, "require_present": require_present},
+                params=pay_params,
                 cost={"money": amount, "minutes": 0},
             )
 
@@ -1923,6 +1955,7 @@ class Engine:
                 ship = self.conn.execute("SELECT status, name FROM ships WHERE id = ?", (job["subject_id"],)).fetchone()
                 if ship is not None and ship["status"] not in ("berthed", "docked"):
                     raise RefusalError(f"{ship['name']} is not berthed and cannot take new hands (status: {ship['status']})")
+                check_berth_conflict(self.conn, job["subject_id"], self._player_id())
             notice = None
             if int(job["duration_hours"]) >= 2 and not self._has_seen_hint("job_commitment"):
                 notice = (
@@ -2137,14 +2170,21 @@ class Engine:
             start_now = self._current_time()
             hours = int(row["duration_hours"])
             total_min = max(1, hours * 60)
-            worked_before = int(row["minutes_worked"] or 0)
-            remaining_min = max(1, total_min - worked_before)
-            check_job_slot_and_window(self.conn, row, start_now, remaining_minutes=remaining_min)
+            worked_before = shift_attended_minutes(self.conn, row, player["id"], start_now)
+            remaining_min = max(0, total_min - worked_before)
+            check_job_slot_and_window(self.conn, row, start_now, remaining_minutes=max(1, remaining_min))
 
-            cancel_pending_by_prefix(
-                self.conn, self.log, sim_time=start_now, prefix=f"job:{row['id']}:shift:", reason="worked_explicitly"
+            # Preserve the single shift-completion due event across pauses so resuming via either
+            # `job work` or `wait` completes and pays through the exact same scheduled path.
+            target_time = ensure_shift_completion_scheduled(
+                self.conn,
+                self.log,
+                job_id=row["id"],
+                person_id=player["id"],
+                sim_time=start_now,
+                remaining_minutes=remaining_min,
             )
-            target_time = add_duration(start_now, minutes=remaining_min)
+            before_seq = self.log.last_seq()
             adv = self._advance_to(
                 target_time,
                 through=False,
@@ -2215,21 +2255,47 @@ class Engine:
                         f"Paused {row['title']} after {worked_after}m ({rem_left}m left): "
                         f"{adv.get('stop_reason') or 'something caught your attention'}."
                     ),
-                    "next_step": f"Run `job work {row['id']}` to finish the remaining {rem_left} minutes of your shift.",
+                    "next_step": f"Run `job work {row['id']}` (or wait {rem_left}m here) to finish the remaining {rem_left} minutes of your shift.",
                     "time": now,
                 }
 
-            comp = complete_shift(self.conn, self.log, job_id=row["id"], person_id=player["id"], sim_time=now)
-            if comp is None:
-                return {
-                    "job_id": row["id"],
-                    "title": row["title"],
-                    "paused": False,
-                    "completed": False,
-                    "pay": 0,
-                    "summary": "Shift could not be completed.",
-                    "time": now,
+            # Check if the single scheduled completion due event already completed & paid the shift during `_advance_to`.
+            worked_ev = self.conn.execute(
+                """
+                SELECT payload_json FROM events
+                WHERE seq > ? AND event_type = 'job_worked' AND actor_id = ?
+                  AND json_extract(payload_json, '$.job_id') = ?
+                ORDER BY seq DESC LIMIT 1
+                """,
+                (before_seq, player["id"], row["id"]),
+            ).fetchone()
+            if worked_ev is not None:
+                wp = json.loads(worked_ev["payload_json"])
+                pay_amt = int(wp.get("pay", row["pay"]))
+                meal_inc = bool(wp.get("meal_included", row["meal_included"]))
+                bal = account_balance(self.conn, player["id"])
+                meal_part = " and got a hot meal" if meal_inc else ""
+                comp = {
+                    "pay": pay_amt,
+                    "meal_included": meal_inc,
+                    "balance": bal,
+                    "summary": (
+                        f"Finished {row['title']} ({hours}h). "
+                        f"You were paid {pay_amt} scrip{meal_part} (balance: {bal} scrip)."
+                    ),
                 }
+            else:
+                comp = complete_shift(self.conn, self.log, job_id=row["id"], person_id=player["id"], sim_time=now)
+                if comp is None:
+                    return {
+                        "job_id": row["id"],
+                        "title": row["title"],
+                        "paused": False,
+                        "completed": False,
+                        "pay": 0,
+                        "summary": "Shift could not be completed.",
+                        "time": now,
+                    }
             return {
                 "job_id": row["id"],
                 "title": row["title"],
@@ -2554,112 +2620,19 @@ class Engine:
             )
 
             if atype == "pay":
-                to_acc = str(params["to_account"])
-                amt = int(params["amount"])
-                to_acc, p_row, to_label, _ = resolve_and_validate_payee(
-                    self.conn,
-                    to_acc,
-                    player_row=player,
-                    sim_time=now,
-                    at_confirm=True,
-                    require_present_override=bool(params.get("require_present")),
-                )
-                if account_balance(self.conn, player["id"]) < amt:
-                    raise RefusalError(f"Insufficient funds: have {account_balance(self.conn, player['id'])} scrip, need {amt}")
-                transfer_money(
+                result = execute_payment(
                     self.conn,
                     self.log,
                     sim_time=now,
-                    from_account=player["id"],
-                    to_account=to_acc,
-                    amount=amt,
-                    description=params["reason"],
-                    entry_type="payment",
-                    actor_id=player["id"],
-                    location_id=player["location_id"],
+                    player_row=player,
+                    to_account=str(params["to_account"]),
+                    amount=int(params["amount"]),
+                    reason=str(params["reason"]),
+                    product=params.get("product"),
+                    nights=params.get("nights"),
+                    require_present=bool(params.get("require_present")),
+                    met_ids=met_person_ids(self.conn, player["id"]),
                 )
-                reason_str = str(params["reason"])
-                reason_low = reason_str.lower()
-                new_bal = account_balance(self.conn, player["id"])
-                extras: list[str] = []
-                bunk_added = 0
-                rate = int(player["bunk_nightly_rate"] or 18)
-                is_bunk_pay = (
-                    "bunk" in reason_low
-                    or "night" in reason_low
-                    or (to_acc == "jorgen-maki" and amt >= rate and amt % rate == 0)
-                )
-                if is_bunk_pay and rate > 0 and amt >= rate:
-                    bunk_added = amt // rate
-                    cur_nights = int(player["bunk_nights_left"] or 0)
-                    nights_after = cur_nights + bunk_added
-                    new_until = add_duration(now, days=nights_after)
-                    self.log.append(
-                        sim_time=now,
-                        event_type="bunk_nights_added",
-                        actor_id=player["id"],
-                        location_id=player["location_id"],
-                        visibility="public",
-                        payload={
-                            "person_id": player["id"],
-                            "nights_added": bunk_added,
-                            "nights_after": nights_after,
-                            "bunk_paid_until": new_until,
-                        },
-                    )
-                    self.log.append(
-                        sim_time=now,
-                        event_type="attribute_set",
-                        actor_id="system",
-                        visibility="system",
-                        payload={"subject_id": player["id"], "key": "bunk_locked", "value": False},
-                    )
-                    cancel_pending_by_prefix(
-                        self.conn, self.log, sim_time=now, prefix=f"bunk:{player['id']}:", reason="rescheduled"
-                    )
-                    next_tick = next_morning_0600(now)
-                    schedule_due_event(
-                        self.log,
-                        sim_time=now,
-                        due_id=f"bunk:{player['id']}:{next_tick}",
-                        due_time=next_tick,
-                        priority=PRIORITY_OBLIGATION,
-                        kind="bunk_night_tick",
-                        payload={"person_id": player["id"]},
-                    )
-                    night_word = "night" if bunk_added == 1 else "nights"
-                    extras.append(f"added {bunk_added} bunk {night_word} ({nights_after} paid)")
-                if any(
-                    w in reason_low
-                    for w in ("food", "meal", "soup", "stew", "broth", "noodle", "bowl", "bread", "coffee", "tea", "eat")
-                ):
-                    self.log.append(
-                        sim_time=now,
-                        event_type="meal_received",
-                        actor_id=player["id"],
-                        location_id=player["location_id"],
-                        visibility="public",
-                        payload={
-                            "description": reason_str,
-                            "paid": amt,
-                            "vendor_id": to_acc,
-                        },
-                    )
-                    extras.append("meal recorded")
-                extra_txt = f" — {'; '.join(extras)}" if extras else ""
-                summary = (
-                    f"Paid {amt} scrip to {to_label} for {reason_str}{extra_txt} "
-                    f"(balance: {new_bal} scrip)."
-                )
-                result = {
-                    "paid": amt,
-                    "to": to_acc,
-                    "reason": reason_str,
-                    "balance": new_bal,
-                    "summary": summary,
-                }
-                if bunk_added > 0:
-                    result["bunk_nights_added"] = bunk_added
 
             elif atype == "tell":
                 npc_id = params["to_person_id"]
@@ -2756,14 +2729,13 @@ class Engine:
                         payload={"job_id": jid, "person_id": player["id"]},
                     )
                     if job["job_kind"] == "shift" and int(job["duration_hours"]) > 0:
-                        schedule_due_event(
+                        ensure_shift_completion_scheduled(
+                            self.conn,
                             self.log,
+                            job_id=jid,
+                            person_id=player["id"],
                             sim_time=now,
-                            due_id=f"job:{jid}:shift:{now}",
-                            due_time=add_duration(now, hours=int(job["duration_hours"])),
-                            priority=PRIORITY_OBLIGATION,
-                            kind="job_shift_complete",
-                            payload={"job_id": jid, "person_id": player["id"]},
+                            remaining_minutes=int(job["duration_hours"]) * 60,
                         )
                     self.log.append(
                         sim_time=now,
@@ -3250,7 +3222,11 @@ class Engine:
             due_items: list[dict[str, Any]] = []
             for j in active_jobs_rows:
                 total_m = int(j["duration_hours"]) * 60
-                worked_m = int(j["minutes_worked"] or 0)
+                worked_m = (
+                    shift_attended_minutes(self.conn, j, pid, now)
+                    if j["job_kind"] == "shift"
+                    else int(j["minutes_worked"] or 0)
+                )
                 rem_m = max(0, total_m - worked_m) if j["job_kind"] == "shift" else 0
                 jobs_out.append(
                     {

@@ -23,6 +23,7 @@ from methuselah.clock import (
 )
 from methuselah.events import EventLog
 from methuselah.ledger import account_balance
+from methuselah.lodging import next_morning_0600
 from methuselah.obligations import create_obligation, pay_obligation
 from methuselah.operations import RefusalError
 from methuselah.queue import (
@@ -39,13 +40,62 @@ from methuselah.world import effective_person_location, format_open_hours, get_m
 WagePayoutHook = Callable[..., None]
 
 
-def next_morning_0600(sim_time: str) -> str:
-    """Return the next 06:00:00Z strictly after sim_time."""
-    dt = parse_sim_time(sim_time)
-    cand = dt.replace(hour=6, minute=0, second=0, microsecond=0)
-    if cand <= dt:
-        cand = parse_sim_time(add_duration(format_sim_time(cand), days=1))
-    return format_sim_time(cand)
+def shift_attended_minutes(
+    conn: sqlite3.Connection,
+    job: sqlite3.Row,
+    person_id: str,
+    sim_time: str,
+) -> int:
+    """Derive attended minutes on an active shift from continuous presence since `job_taken`."""
+    total_min = max(1, int(job["duration_hours"]) * 60)
+    recorded = int(job["minutes_worked"] or 0)
+    taken_row = conn.execute(
+        """
+        SELECT sim_time FROM events
+        WHERE event_type = 'job_taken' AND actor_id = ?
+          AND json_extract(payload_json, '$.job_id') = ?
+        ORDER BY seq DESC LIMIT 1
+        """,
+        (person_id, job["id"]),
+    ).fetchone()
+    if taken_row is None:
+        return min(total_min, max(0, recorded))
+    elapsed = max(0, seconds_between(taken_row["sim_time"], sim_time) // 60)
+    return min(total_min, max(recorded, elapsed))
+
+
+def ensure_shift_completion_scheduled(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    job_id: str,
+    person_id: str,
+    sim_time: str,
+    remaining_minutes: int,
+) -> str:
+    """Ensure exactly one pending shift-completion due event exists for an active shift."""
+    pending = conn.execute(
+        """
+        SELECT id, due_time FROM due_events
+        WHERE id LIKE ? AND status = 'pending'
+        ORDER BY due_time ASC, id ASC LIMIT 1
+        """,
+        (f"job:{job_id}:shift:%",),
+    ).fetchone()
+    if pending is not None:
+        return str(pending["due_time"])
+    target_time = add_duration(sim_time, minutes=max(0, int(remaining_minutes)))
+    due_id = f"job:{job_id}:shift:{sim_time}"
+    schedule_due_event(
+        event_log,
+        sim_time=sim_time,
+        due_id=due_id,
+        due_time=target_time,
+        priority=PRIORITY_OBLIGATION,
+        kind="job_shift_complete",
+        payload={"job_id": job_id, "person_id": person_id},
+    )
+    return target_time
 
 
 def check_place_open_for_span(
@@ -79,9 +129,15 @@ def check_job_slot_and_window(
     *,
     remaining_minutes: int | None = None,
 ) -> None:
-    """Enforce job expiry, daily slot limits, and open-hours windows."""
+    """Enforce job expiry, employer liveness, daily slot limits, and open-hours windows."""
     if job["status"] == "expired" or (job["due_at"] and sim_time > job["due_at"]):
         raise RefusalError(f"Offer '{job['title']}' has expired")
+    emp_row = conn.execute(
+        "SELECT status, name FROM people WHERE id = ?",
+        (job["employer_id"],),
+    ).fetchone()
+    if emp_row is not None and emp_row["status"] != "alive":
+        raise RefusalError(f"Offer '{job['title']}' is closed because {emp_row['name']} is no longer alive")
     if job["job_kind"] == "shift":
         today = sim_time[:10]
         max_day = int(job["max_per_day"] or 1)
@@ -209,6 +265,9 @@ def complete_shift(
         or holder["ship_id"] is not None
     ):
         return None
+    emp_row = conn.execute("SELECT status FROM people WHERE id = ?", (job["employer_id"],)).fetchone()
+    if emp_row is not None and emp_row["status"] != "alive":
+        return None
     workplace = str(job["location_id"])
     cur_loc, _ = effective_person_location(conn, holder, sim_time)
     if cur_loc != workplace:
@@ -327,6 +386,9 @@ def complete_shift(
             "key": f"job_outcome:{job_id}",
             "value": {"status": "completed", "at": sim_time, "by": person_id},
         },
+    )
+    cancel_pending_by_prefix(
+        conn, event_log, sim_time=sim_time, prefix=f"job:{job_id}:shift:", reason="shift_completed"
     )
     bal = account_balance(conn, person_id)
     meal_part = " and got a hot meal" if meal_included else ""

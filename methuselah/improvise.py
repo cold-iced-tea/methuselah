@@ -29,6 +29,7 @@ from methuselah.clock import add_duration, add_duration_spec, parse_duration_sec
 from methuselah.events import EventLog
 from methuselah.knowledge import get_attribute, person_knows
 from methuselah.ledger import account_balance
+from methuselah.lodging import execute_payment, resolve_lodging_purchase
 from methuselah.operations import RefusalError, grant_claim, process_person_death, transfer_money
 from methuselah.queue import PRIORITY_SCHEDULE, schedule_due_event
 from methuselah.situations import evaluate_all_situations_resolutions
@@ -176,8 +177,8 @@ ALLOWED_ACTS = {
 }
 
 _ACT_ALLOWED_KEYS: dict[str, set[str]] = {
-    "pay": {"act", "to", "amount", "for", "reason"},
-    "give": {"act", "to", "object", "amount", "for", "reason"},
+    "pay": {"act", "to", "amount", "for", "reason", "product", "nights"},
+    "give": {"act", "to", "object", "amount", "for", "reason", "product", "nights"},
     "tell": {"act", "to", "fact", "reveal_source"},
     "walk": {"act", "to"},
     "ask": {"act", "who", "request", "to", "meet_place", "meet_in"},
@@ -659,20 +660,42 @@ def validate_and_plan_acts(
                 at_confirm=False,
             )
 
+            product_raw = raw_act.get("product")
+            nights_raw = raw_act.get("nights")
+            if product_raw is not None and not isinstance(product_raw, str):
+                raise RefusalError("pay 'product' must be a string")
+            if nights_raw is not None and not _is_positive_int(nights_raw):
+                raise RefusalError("pay 'nights' must be a positive integer")
+            player_row_cur = engine._player_row()
+            lodging_plan = resolve_lodging_purchase(
+                engine.conn,
+                player_row=player_row_cur,
+                to_account=acc_id,
+                amount=amt,
+                reason=reason,
+                product=product_raw,
+                nights=nights_raw,
+            )
+
             if ctx.player_balance < amt:
                 raise RefusalError(f"Insufficient funds: have {ctx.player_balance} scrip, need {amt}")
             ctx.player_balance -= amt
             ctx.total_money += amt
-            plan.append(
-                {
-                    "act": "pay",
-                    "to_account": acc_id,
-                    "to_query": to_q.strip(),
-                    "amount": amt,
-                    "reason": reason,
-                    "require_present": require_present,
-                }
-            )
+            plan_item: dict[str, Any] = {
+                "act": "pay",
+                "to_account": acc_id,
+                "to_query": to_q.strip(),
+                "amount": amt,
+                "reason": reason,
+                "require_present": require_present,
+            }
+            if product_raw is not None:
+                plan_item["product"] = product_raw
+            elif lodging_plan is not None:
+                plan_item["product"] = "lodging"
+            if nights_raw is not None:
+                plan_item["nights"] = nights_raw
+            plan.append(plan_item)
 
         elif verb == "give":
             to_q = raw_act.get("to")
@@ -1299,28 +1322,30 @@ def confirm_attempt(
             to_acc = item["to_account"]
             amt = int(item["amount"])
             p_row = engine.conn.execute("SELECT * FROM people WHERE id = ?", (to_acc,)).fetchone()
-            if p_row is not None:
-                if p_row["status"] != "alive":
-                    raise RefusalError("Recipient cannot receive payment")
-                if item.get("require_present") and effective_person_location(engine.conn, p_row, cur_time)[0] != cur_player["location_id"]:
-                    raise RefusalError("Recipient is no longer here")
-            bal = account_balance(engine.conn, cur_player["id"])
-            if bal < amt:
-                raise RefusalError(f"Insufficient funds: have {bal} scrip, need {amt}")
-            transfer_money(
+            pay_res = execute_payment(
                 engine.conn,
                 engine.log,
                 sim_time=cur_time,
-                from_account=cur_player["id"],
+                player_row=cur_player,
                 to_account=to_acc,
                 amount=amt,
-                description=item["reason"],
-                entry_type="payment",
-                actor_id=cur_player["id"],
-                location_id=cur_player["location_id"],
+                reason=item["reason"],
+                product=item.get("product"),
+                nights=item.get("nights"),
+                require_present=bool(item.get("require_present")),
+                met_ids=met_ids,
             )
             to_ref = _person_safe_ref(p_row, met_ids) if p_row is not None else to_acc
-            outcomes.append({"act": "pay", "to": to_ref, "amount": amt, "reason": item["reason"]})
+            out_entry: dict[str, Any] = {
+                "act": "pay",
+                "to": to_ref,
+                "amount": amt,
+                "reason": item["reason"],
+            }
+            if pay_res.get("bunk_nights_added"):
+                out_entry["product"] = "lodging"
+                out_entry["bunk_nights_added"] = pay_res["bunk_nights_added"]
+            outcomes.append(out_entry)
 
         elif verb == "give":
             npc = engine.conn.execute("SELECT * FROM people WHERE id = ?", (item["to_person_id"],)).fetchone()

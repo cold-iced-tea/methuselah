@@ -14,9 +14,16 @@ import re
 import sqlite3
 from typing import Any
 
-from methuselah.clock import add_duration, add_duration_spec, deterministic_float, parse_duration_seconds
+from methuselah.clock import (
+    add_duration,
+    add_duration_spec,
+    deterministic_float,
+    parse_duration_seconds,
+    seconds_between,
+)
 from methuselah.events import EventLog, canonical_json
 from methuselah.ledger import account_balance
+from methuselah.lodging import default_opening_lodging, schedule_initial_bunk_tick
 from methuselah.operations import RefusalError, ensure_account, transfer_money
 from methuselah.queue import (
     PRIORITY_CONTRACT,
@@ -332,7 +339,54 @@ def settle_estate_receivable(
     remaining_to_distribute = int(amount)
     last_seq = event_log.last_seq()
 
-    # Pay any open debts still owed by the deceased's estate first.
+    # Pay any open obligations owed by the deceased's estate first (keeps debt, obligation, and contract in sync).
+    open_estate_obls = conn.execute(
+        "SELECT * FROM obligations WHERE payer_id = ? AND status = 'open' ORDER BY created_event_seq ASC",
+        (original_payee_id,),
+    ).fetchall()
+    for eo in open_estate_obls:
+        if remaining_to_distribute <= 0:
+            break
+        need = int(eo["amount"]) - int(eo["paid_amount"])
+        if need <= 0:
+            continue
+        pay_part = min(remaining_to_distribute, need)
+        cred_dest, _ = resolve_receivable_destination(
+            conn, event_log, sim_time=sim_time, original_payee_id=eo["payee_id"]
+        )
+        transfer_money(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            from_account=from_account,
+            to_account=cred_dest,
+            amount=pay_part,
+            description=f"Estate settlement from {p_row['name']} receivable: {eo['reason']}",
+            entry_type="estate_settlement",
+            actor_id=actor_id or "system",
+            location_id=location_id,
+            allow_default=allow_default,
+            debt_id=eo["debt_id"],
+        )
+        last_seq = event_log.last_seq()
+        event_log.append(
+            sim_time=sim_time,
+            event_type="obligation_paid",
+            actor_id="system",
+            location_id=location_id,
+            visibility="system",
+            payload={
+                "obligation_id": eo["id"],
+                "amount": pay_part,
+                "ledger_event_seq": last_seq,
+                "actual_payee_id": cred_dest,
+            },
+        )
+        if eo["contract_id"]:
+            maybe_derive_contract_fulfilled(conn, event_log, sim_time=sim_time, contract_id=eo["contract_id"])
+        remaining_to_distribute -= pay_part
+
+    # Pay any remaining unlinked open debts still owed by the deceased's estate.
     open_estate_debts = conn.execute(
         "SELECT * FROM debts WHERE debtor_account_id = ? AND status = 'open' ORDER BY created_event_seq ASC",
         (original_payee_id,),
@@ -1783,6 +1837,52 @@ def cancel_offered_ship_contracts(
 # ---------- Single-Slot Ship Berths ----------
 
 
+def check_berth_conflict(
+    conn: sqlite3.Connection,
+    ship_id: str,
+    person_id: str,
+) -> None:
+    """Refuse booking person_id onto ship_id if they already hold an active berth or crew slot on another ship."""
+    person = conn.execute("SELECT name, status, ship_id FROM people WHERE id = ?", (person_id,)).fetchone()
+    if person is None or person["status"] != "alive":
+        raise RefusalError(f"{person_id} is not alive and cannot book a berth")
+    if person["ship_id"] is not None and person["ship_id"] != ship_id:
+        other = conn.execute("SELECT name FROM ships WHERE id = ?", (person["ship_id"],)).fetchone()
+        other_name = other["name"] if other else person["ship_id"]
+        raise RefusalError(f"{person['name']} is currently underway aboard {other_name} and cannot take another berth")
+
+    other_berth = conn.execute(
+        """
+        SELECT id, title, subject_id
+        FROM jobs
+        WHERE job_kind = 'berth' AND status = 'active' AND holder_id = ?
+          AND COALESCE(subject_id, '') != ?
+        LIMIT 1
+        """,
+        (person_id, ship_id),
+    ).fetchone()
+    if other_berth is not None:
+        other_ship = (
+            conn.execute("SELECT name FROM ships WHERE id = ?", (other_berth["subject_id"],)).fetchone()
+            if other_berth["subject_id"]
+            else None
+        )
+        other_label = other_ship["name"] if other_ship else (other_berth["subject_id"] or other_berth["title"])
+        raise RefusalError(
+            f"{person['name']} already holds an active berth on {other_label} ({other_berth['id']}); quit that berth first"
+        )
+
+    for sh in conn.execute(
+        "SELECT id, name, crew_ids_json FROM ships WHERE id != ? AND status != 'lost'",
+        (ship_id,),
+    ).fetchall():
+        crew_ids = json.loads(sh["crew_ids_json"] or "[]")
+        if person_id in crew_ids:
+            raise RefusalError(
+                f"{person['name']} is already assigned to the crew of {sh['name']} and cannot serve on two ships at once"
+            )
+
+
 def book_ship_berth(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -1805,6 +1905,7 @@ def book_ship_berth(
         raise RefusalError(f"Unknown ship: {ship_id}")
     if ship["status"] not in ("berthed", "docked"):
         raise RefusalError(f"{ship['name']} is not berthed and cannot take new hands (status: {ship['status']})")
+    check_berth_conflict(conn, ship_id, person_id)
 
     berth_job: sqlite3.Row | None = None
     if job_id is not None:
@@ -1987,100 +2088,6 @@ def release_ship_berth(
     )
 
 
-def complete_shift_wage(
-    conn: sqlite3.Connection,
-    event_log: EventLog,
-    *,
-    sim_time: str,
-    job_id: str,
-    person_id: str,
-    started_seq: int | None = None,
-) -> dict[str, Any]:
-    """Single shift completion path: verifies live holder, active job, and continuous attendance."""
-    job = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
-    holder = conn.execute("SELECT * FROM people WHERE id = ?", (person_id,)).fetchone()
-    if (
-        job is None
-        or holder is None
-        or job["status"] != "active"
-        or job["holder_id"] != person_id
-        or holder["status"] != "alive"
-    ):
-        return {"job_id": job_id, "hours": 0, "pay": 0, "paid": False, "time": sim_time}
-
-    workplace = str(job["location_id"])
-    cur_loc, _ = effective_person_location(conn, holder, sim_time)
-    if cur_loc != workplace:
-        return {"job_id": job_id, "hours": 0, "pay": 0, "paid": False, "time": sim_time}
-
-    # Verify continuous attendance since the shift began (never left the workplace during the shift).
-    since_seq = started_seq
-    if since_seq is None:
-        row_seq = conn.execute(
-            """
-            SELECT MAX(seq) AS s FROM events
-            WHERE event_type IN ('job_taken', 'job_worked') AND actor_id = ?
-              AND json_extract(payload_json, '$.job_id') = ?
-            """,
-            (person_id, job_id),
-        ).fetchone()
-        since_seq = int(row_seq["s"]) if (row_seq is not None and row_seq["s"] is not None) else 0
-
-    left_row = conn.execute(
-        """
-        SELECT 1 FROM events
-        WHERE seq > ? AND event_type = 'person_moved' AND actor_id = ?
-          AND COALESCE(location_id, '') != ?
-        LIMIT 1
-        """,
-        (since_seq, person_id, workplace),
-    ).fetchone()
-    if left_row is not None:
-        return {"job_id": job_id, "hours": 0, "pay": 0, "paid": False, "time": sim_time}
-
-    pay = int(job["pay"])
-    hours = int(job["duration_hours"])
-    if pay > 0:
-        obl_id = create_obligation(
-            conn,
-            event_log,
-            sim_time=sim_time,
-            obligation_id=f"obl:shift:{job_id}:{person_id}:{sim_time}",
-            kind="shift_wage",
-            payer_id=job["employer_id"],
-            payee_id=person_id,
-            amount=pay,
-            due_kind="on_shift_complete",
-            job_id=job_id,
-            reason=f"Wages for {job['title']}",
-        )
-        pay_obligation(
-            conn,
-            event_log,
-            sim_time=sim_time,
-            obligation_id=obl_id,
-            description=f"Wages for {job['title']}",
-            entry_type="wages",
-            actor_id=job["employer_id"],
-            location_id=workplace,
-            allow_default=True,
-        )
-    event_log.append(
-        sim_time=sim_time,
-        event_type="job_worked",
-        actor_id=person_id,
-        location_id=workplace,
-        visibility="public",
-        payload={
-            "job_id": job_id,
-            "hours": hours,
-            "pay": pay,
-            "complete_job": not bool(job["repeatable"]),
-        },
-    )
-    return {"job_id": job_id, "hours": hours, "pay": pay, "paid": True, "time": sim_time}
-
-
 # ---------- Unified Voyage Path (Haulers, Scheduled Carriers, and Loss) ----------
 
 
@@ -2194,10 +2201,52 @@ def depart_ship(
     if ship["status"] in ("departed", "in_transit", "underway"):
         return False
 
+    # Build the actual outbound manifest: never board dead crew or anyone already underway on another ship.
+    raw_crew = json.loads(ship["crew_ids_json"] or "[]")
+    manifest: list[str] = []
+    for pid in raw_crew:
+        p_row = conn.execute("SELECT status, ship_id FROM people WHERE id = ?", (pid,)).fetchone()
+        if p_row is None or p_row["status"] != "alive":
+            continue
+        if p_row["ship_id"] is not None and p_row["ship_id"] != ship_id:
+            # Already underway aboard another vessel — drop from this ship's roster and cancel unboarded berth obligations.
+            event_log.append(
+                sim_time=sim_time,
+                event_type="ship_crew_removed",
+                actor_id="system",
+                visibility="public",
+                payload={"ship_id": ship_id, "person_id": pid},
+            )
+            for bj in conn.execute(
+                "SELECT id FROM jobs WHERE job_kind = 'berth' AND subject_id = ? AND holder_id = ? AND status = 'active'",
+                (ship_id, pid),
+            ).fetchall():
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="job_ended",
+                    actor_id="system",
+                    visibility="public",
+                    payload={"job_id": bj["id"], "status": "closed", "reason": "missed_departure"},
+                )
+            for ob in conn.execute(
+                "SELECT id FROM obligations WHERE kind = 'berth_wage' AND due_ship_id = ? AND payee_id = ? AND status = 'open'",
+                (ship_id, pid),
+            ).fetchall():
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="obligation_status_changed",
+                    actor_id="system",
+                    visibility="system",
+                    payload={"obligation_id": ob["id"], "status": "cancelled", "reason": "missed_departure"},
+                )
+            continue
+        manifest.append(pid)
+
     payload: dict[str, Any] = {
         "ship_id": ship_id,
         "destination": destination or ship["destination"],
         "expected_return_at": expected_return_at,
+        "manifest": manifest,
     }
     if note is not None:
         payload["note"] = note
@@ -2236,6 +2285,14 @@ def arrive_ship(
     if ship["status"] not in ("departed", "in_transit", "underway") or not ship["departed_at"]:
         raise RefusalError(f"Ship '{ship_id}' cannot arrive without having departed")
 
+    # Capture actual outbound manifest and currently aboard crew BEFORE ship_arrived clears them.
+    manifest_ids = set(json.loads(ship["outbound_manifest_json"] or "[]"))
+    aboard_ids = {
+        str(r["id"])
+        for r in conn.execute("SELECT id FROM people WHERE ship_id = ?", (ship_id,)).fetchall()
+    }
+    eligible_crew = (manifest_ids & aboard_ids) if manifest_ids else aboard_ids
+
     berth = berth_place_id or ship["berth_place_id"]
     payload: dict[str, Any] = {
         "ship_id": ship_id,
@@ -2262,6 +2319,7 @@ def arrive_ship(
             sim_time=sim_time,
             ship_id=ship_id,
             condition=condition,
+            eligible_crew=eligible_crew,
         )
     return True
 
@@ -2569,6 +2627,7 @@ def settle_voyage_arrival(
     sim_time: str,
     ship_id: str,
     condition: str = "nominal",
+    eligible_crew: set[str] | None = None,
 ) -> None:
     """Settle ship_return obligations, ship debts, and completed berth jobs on a real arrival."""
     ship_row = conn.execute("SELECT status FROM ships WHERE id = ?", (ship_id,)).fetchone()
@@ -2585,8 +2644,8 @@ def settle_voyage_arrival(
         name=ship_id,
     )
 
-    # 1. Gather all open voyage-contingent obligations for this ship
-    due_obligations = conn.execute(
+    # 1. Gather all open voyage-contingent obligations for this ship, checking outbound manifest for berth wages!
+    raw_due_obligations = conn.execute(
         """
         SELECT * FROM obligations
         WHERE status = 'open' AND payer_id = ? AND due_kind = 'ship_return' AND due_ship_id = ?
@@ -2594,6 +2653,28 @@ def settle_voyage_arrival(
         """,
         (ship_id, ship_id),
     ).fetchall()
+    due_obligations: list[sqlite3.Row] = []
+    for o in raw_due_obligations:
+        if o["kind"] == "berth_wage" and eligible_crew is not None and o["payee_id"] not in eligible_crew:
+            event_log.append(
+                sim_time=sim_time,
+                event_type="obligation_status_changed",
+                actor_id="system",
+                visibility="system",
+                payload={"obligation_id": o["id"], "status": "cancelled", "reason": "not_on_outbound_manifest"},
+            )
+            if o["contract_id"]:
+                c_unb = conn.execute("SELECT status FROM contracts WHERE id = ?", (o["contract_id"],)).fetchone()
+                if c_unb is not None and c_unb["status"] in ("offered", "signed", "active"):
+                    event_log.append(
+                        sim_time=sim_time,
+                        event_type="contract_ended",
+                        actor_id="system",
+                        visibility="public",
+                        payload={"contract_id": o["contract_id"], "status": "cancelled", "reason": "not_on_outbound_manifest"},
+                    )
+            continue
+        due_obligations.append(o)
     covered_debt_ids = {o["debt_id"] for o in due_obligations if o["debt_id"]}
     covered_berth_jobs = {o["job_id"] for o in due_obligations if o["job_id"]}
     covered_berth_holders = {o["payee_id"] for o in due_obligations if o["kind"] == "berth_wage"}
@@ -2608,7 +2689,7 @@ def settle_voyage_arrival(
         if d["id"] not in covered_debt_ids
     ]
 
-    # 3. Active berth jobs on this ship
+    # 3. Active berth jobs on this ship (verify outbound manifest before paying wages!)
     active_berth_jobs = conn.execute(
         """
         SELECT * FROM jobs
@@ -2620,7 +2701,9 @@ def settle_voyage_arrival(
     uncovered_berth_jobs = [
         j
         for j in active_berth_jobs
-        if j["id"] not in covered_berth_jobs and j["holder_id"] not in covered_berth_holders
+        if j["id"] not in covered_berth_jobs
+        and j["holder_id"] not in covered_berth_holders
+        and (eligible_crew is None or j["holder_id"] in eligible_crew)
     ]
 
     # 4. Bring in cargo proceeds covering actual voyage obligations & ship debts when nominal
@@ -2723,7 +2806,8 @@ def settle_voyage_arrival(
     # 8. Complete active berth jobs and remove temporary berth crew from the ship so they aren't carried out again!
     for bj in active_berth_jobs:
         holder_id = bj["holder_id"]
-        wage = int(bj["pay"]) if condition == "nominal" else 0
+        was_manifested = eligible_crew is None or holder_id in eligible_crew
+        wage = int(bj["pay"]) if (condition == "nominal" and was_manifested) else 0
         event_log.append(
             sim_time=sim_time,
             event_type="job_worked",
@@ -2731,7 +2815,7 @@ def settle_voyage_arrival(
             visibility="public",
             payload={
                 "job_id": bj["id"],
-                "hours": int(bj["duration_hours"]),
+                "hours": int(bj["duration_hours"]) if was_manifested else 0,
                 "pay": wage,
                 "complete_job": True,
             },
@@ -2981,6 +3065,123 @@ def process_person_death(
             payload={"job_id": j["id"], "status": new_j_status, "reason": "holder_died"},
         )
 
+    # 2b. Close open/active jobs offered by the deceased employer and post earned shift wages BEFORE estate distribution.
+    employer_jobs = conn.execute(
+        "SELECT * FROM jobs WHERE employer_id = ? AND status IN ('open', 'active') ORDER BY created_event_seq ASC",
+        (person_id,),
+    ).fetchall()
+    for ej in employer_jobs:
+        jid = ej["id"]
+        if ej["job_kind"] == "berth" and ej["status"] == "active" and ej["subject_id"]:
+            sh_row = conn.execute("SELECT status FROM ships WHERE id = ?", (ej["subject_id"],)).fetchone()
+            if sh_row is not None and sh_row["status"] in ("departed", "in_transit", "underway"):
+                # Ship is already underway; berth wages are settled from ship cargo proceeds on return.
+                continue
+        cancel_pending_by_prefix(
+            conn, event_log, sim_time=sim_time, prefix=f"job:{jid}:shift:", reason="employer_died"
+        )
+        # Cancel any pending proposals to take this employer's job.
+        for jprop in conn.execute(
+            "SELECT id, params_json FROM proposals WHERE action_type = 'job_take' AND status = 'pending' ORDER BY created_event_seq ASC"
+        ).fetchall():
+            try:
+                jp = json.loads(jprop["params_json"] or "{}")
+            except json.JSONDecodeError:
+                jp = {}
+            if jp.get("job_id") == jid:
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="proposal_cancelled",
+                    actor_id="system",
+                    visibility="system",
+                    payload={"proposal_id": jprop["id"], "reason": "employer_died"},
+                )
+
+        if ej["status"] == "active" and ej["holder_id"]:
+            worker_id = str(ej["holder_id"])
+            if ej["job_kind"] == "berth" and ej["subject_id"]:
+                release_ship_berth(
+                    conn,
+                    event_log,
+                    sim_time=sim_time,
+                    job_id=jid,
+                    person_id=worker_id,
+                    reason="employer_died",
+                    location_id=ej["location_id"],
+                )
+            else:
+                worker = conn.execute("SELECT * FROM people WHERE id = ?", (worker_id,)).fetchone()
+                if (
+                    worker is not None
+                    and worker["status"] == "alive"
+                    and ej["job_kind"] == "shift"
+                    and int(ej["pay"]) > 0
+                    and int(ej["duration_hours"]) > 0
+                ):
+                    taken_row = conn.execute(
+                        """
+                        SELECT seq, sim_time FROM events
+                        WHERE event_type = 'job_taken' AND actor_id = ?
+                          AND json_extract(payload_json, '$.job_id') = ?
+                        ORDER BY seq DESC LIMIT 1
+                        """,
+                        (worker_id, jid),
+                    ).fetchone()
+                    elapsed_min = 0
+                    if taken_row is not None:
+                        w_loc, _ = effective_person_location(conn, worker, sim_time)
+                        left_row = conn.execute(
+                            """
+                            SELECT 1 FROM events
+                            WHERE seq > ? AND event_type = 'person_moved' AND actor_id = ?
+                              AND COALESCE(location_id, '') != ?
+                            LIMIT 1
+                            """,
+                            (int(taken_row["seq"]), worker_id, str(ej["location_id"])),
+                        ).fetchone()
+                        if left_row is None and w_loc == str(ej["location_id"]):
+                            elapsed_min = max(0, int(seconds_between(str(taken_row["sim_time"]), sim_time) // 60))
+                    total_min = int(ej["duration_hours"]) * 60
+                    earned_min = min(total_min, max(int(ej["minutes_worked"] or 0), elapsed_min))
+                    if earned_min > 0:
+                        earned_pay = int(round(int(ej["pay"]) * earned_min / total_min))
+                        if earned_pay > 0:
+                            create_obligation(
+                                conn,
+                                event_log,
+                                sim_time=sim_time,
+                                obligation_id=f"obl:shift-earned:{jid}:{worker_id}:{sim_time}",
+                                kind="shift_wage",
+                                payer_id=person_id,
+                                payee_id=worker_id,
+                                amount=earned_pay,
+                                due_kind="immediate",
+                                job_id=jid,
+                                reason=f"Earned wages ({earned_min}m) for {ej['title']} before employer's death",
+                            )
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="person_job_changed",
+                    actor_id=worker_id,
+                    location_id=ej["location_id"],
+                    visibility="public",
+                    payload={"person_id": worker_id, "title": None, "place_id": None, "pay": 0},
+                )
+
+        event_log.append(
+            sim_time=sim_time,
+            event_type="job_ended",
+            actor_id="system",
+            location_id=ej["location_id"],
+            visibility="public",
+            payload={
+                "job_id": jid,
+                "status": "closed",
+                "reason": "employer_died",
+                "outcome_note": f"Closed after {person['name']} died.",
+            },
+        )
+
     # 3. Cancel pending proposals and unsigned contract offers (refunding deceased's share to their estate account first)
     pending_props = conn.execute(
         "SELECT id FROM proposals WHERE proposer_id = ? AND status = 'pending' ORDER BY created_event_seq ASC",
@@ -3031,7 +3232,8 @@ def process_person_death(
             payload={"obligation_id": o["id"], "estate_owner_id": person_id},
         )
 
-    # 5. Settle open debts from the estate
+    # 5. Settle open estate obligations (routing through pay_obligation so debt, obligation, and contract stay in sync),
+    # then settle any remaining unlinked open debts from the estate.
     has_open_receivables = (
         conn.execute(
             "SELECT 1 FROM obligations WHERE status = 'open' AND payee_id = ? LIMIT 1",
@@ -3039,11 +3241,95 @@ def process_person_death(
         ).fetchone()
         is not None
     )
+    debts_paid = 0
+    breached_contract_losses: dict[str, int] = {}
+
+    open_obligations = conn.execute(
+        "SELECT * FROM obligations WHERE payer_id = ? AND status = 'open' ORDER BY created_event_seq ASC",
+        (person_id,),
+    ).fetchall()
+    for o in open_obligations:
+        estate_bal = account_balance(conn, person_id)
+        remaining = int(o["amount"]) - int(o["paid_amount"])
+        if remaining <= 0:
+            continue
+        if estate_bal <= 0:
+            if not has_open_receivables:
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="obligation_status_changed",
+                    actor_id="system",
+                    visibility="system",
+                    payload={"obligation_id": o["id"], "status": "defaulted", "reason": "estate_exhausted"},
+                )
+                if o["debt_id"]:
+                    event_log.append(
+                        sim_time=sim_time,
+                        event_type="debt_defaulted",
+                        actor_id="system",
+                        visibility="public",
+                        payload={"debt_id": o["debt_id"], "reason": "estate_exhausted"},
+                    )
+                if o["contract_id"]:
+                    cid = str(o["contract_id"])
+                    breached_contract_losses[cid] = breached_contract_losses.get(cid, 0) + remaining
+            continue
+
+        pay_amt = min(estate_bal, remaining)
+        paid = pay_obligation(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            obligation_id=o["id"],
+            amount=pay_amt,
+            description=f"Estate debt settlement for {person['name']}: {o['reason']}",
+            entry_type="estate_settlement",
+            actor_id="system",
+            allow_default=False,
+        )
+        debts_paid += paid
+        shortfall = remaining - paid
+        if shortfall > 0 and not has_open_receivables:
+            event_log.append(
+                sim_time=sim_time,
+                event_type="obligation_status_changed",
+                actor_id="system",
+                visibility="system",
+                payload={"obligation_id": o["id"], "status": "defaulted", "reason": "estate_shortfall"},
+            )
+            if o["debt_id"]:
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="debt_defaulted",
+                    actor_id="system",
+                    visibility="public",
+                    payload={"debt_id": o["debt_id"], "reason": "estate_shortfall"},
+                )
+            if o["contract_id"]:
+                cid = str(o["contract_id"])
+                breached_contract_losses[cid] = breached_contract_losses.get(cid, 0) + shortfall
+
+    for cid, loss_amt in sorted(breached_contract_losses.items()):
+        c_row = conn.execute("SELECT status FROM contracts WHERE id = ?", (cid,)).fetchone()
+        if c_row is not None and c_row["status"] in ("signed", "active"):
+            event_log.append(
+                sim_time=sim_time,
+                event_type="contract_ended",
+                actor_id="system",
+                visibility="public",
+                payload={
+                    "contract_id": cid,
+                    "status": "breached",
+                    "loss_recorded": int(loss_amt),
+                    "reason": "estate_shortfall",
+                },
+            )
+
+    # Settle any remaining open debts not linked to an obligation (e.g., direct credit lines).
     open_debts = conn.execute(
         "SELECT * FROM debts WHERE debtor_account_id = ? AND status = 'open' ORDER BY created_event_seq ASC",
         (person_id,),
     ).fetchall()
-    debts_paid = 0
     for d in open_debts:
         estate_bal = account_balance(conn, person_id)
         remaining = int(d["remaining"])
@@ -3201,6 +3487,18 @@ def process_person_death(
             if start_place.startswith("ship:"):
                 place_row = conn.execute("SELECT id FROM places ORDER BY id ASC LIMIT 1").fetchone()
                 start_place = place_row["id"] if place_row else start_place
+            lodging = default_opening_lodging(
+                conn,
+                sim_time=sim_time,
+                fallback_place_id=start_place,
+            )
+            cancel_pending_by_prefix(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                prefix=f"bunk:{person_id}:",
+                reason="person_died",
+            )
             event_log.append(
                 sim_time=sim_time,
                 event_type="person_added",
@@ -3211,14 +3509,23 @@ def process_person_death(
                     "id": new_player_id,
                     "name": f"New Arrival {arrival_num}",
                     "age": 24,
-                    "home_place_id": start_place,
+                    "home_place_id": lodging["bunk_place_id"],
                     "location_id": start_place,
                     "activity": "arriving",
                     "is_player": True,
-                    "bunk_place_id": start_place,
-                    "bunk_paid_until": add_duration_spec(sim_time, "6d"),
+                    "bunk_place_id": lodging["bunk_place_id"],
+                    "bunk_paid_until": lodging["bunk_paid_until"],
+                    "bunk_nights_left": lodging["bunk_nights_left"],
+                    "bunk_nightly_rate": lodging["bunk_nightly_rate"],
+                    "bunk_overdue_nights": lodging["bunk_overdue_nights"],
                     "traits": ["new-arrival"],
                 },
+            )
+            schedule_initial_bunk_tick(
+                event_log,
+                person_id=new_player_id,
+                nights_left=lodging["bunk_nights_left"],
+                sim_time=sim_time,
             )
             ensure_account(
                 conn,
@@ -3280,9 +3587,9 @@ def process_person_death(
 
 
 def verify_obligations(conn: sqlite3.Connection) -> list[str]:
-    """Verify obligation, hold, and contract fulfilment invariants."""
+    """Verify obligation, hold, berth, employer, and debt/obligation/contract agreement invariants."""
     errors: list[str] = []
-    # Every hold:* account balance must equal recorded hold_deposits sum (except estate holds which are direct transfers)
+    # 1. Every hold:* account balance must equal recorded hold_deposits sum (except estate holds which are direct transfers)
     for acc in conn.execute("SELECT id, balance FROM accounts WHERE id LIKE 'hold:%'").fetchall():
         aid = str(acc["id"])
         if aid.startswith("hold:estate-"):
@@ -3296,11 +3603,79 @@ def verify_obligations(conn: sqlite3.Connection) -> list[str]:
         if int(acc["balance"]) != dep_sum:
             errors.append(f"Hold account {aid} balance ({acc['balance']}) != recorded deposits ({dep_sum})")
 
-    # No paid obligation may have paid_amount < amount
+    # 2. No paid obligation may have paid_amount < amount
     for obl in conn.execute("SELECT id, amount, paid_amount FROM obligations WHERE status = 'paid' AND paid_amount < amount").fetchall():
         errors.append(f"Obligation {obl['id']} marked paid with paid_amount={obl['paid_amount']} < amount={obl['amount']}")
 
-    # No dead person may hold an active berth job
+    # 3. Debt <-> Obligation agreement
+    for obl in conn.execute("SELECT * FROM obligations WHERE debt_id IS NOT NULL").fetchall():
+        debt = conn.execute("SELECT * FROM debts WHERE id = ?", (obl["debt_id"],)).fetchone()
+        if debt is None:
+            errors.append(f"Obligation {obl['id']} references missing debt {obl['debt_id']}")
+            continue
+        expected_rem = max(0, int(obl["amount"]) - int(obl["paid_amount"]))
+        if int(debt["remaining"]) != expected_rem:
+            errors.append(
+                f"Obligation {obl['id']} remaining ({expected_rem}) disagrees with debt {debt['id']} remaining ({debt['remaining']})"
+            )
+        if obl["status"] in ("open", "paid", "defaulted") and debt["status"] != obl["status"]:
+            errors.append(
+                f"Obligation {obl['id']} status ({obl['status']}) disagrees with debt {debt['id']} status ({debt['status']})"
+            )
+        if obl["status"] == "cancelled" and debt["status"] == "open":
+            errors.append(f"Cancelled obligation {obl['id']} still has open debt {debt['id']}")
+
+    # 4. Obligation / Debt <-> Contract agreement
+    for c in conn.execute("SELECT * FROM contracts ORDER BY id ASC").fetchall():
+        cid = str(c["id"])
+        c_status = str(c["status"])
+        c_amt = int(c["amount"] or 0)
+        obls = conn.execute(
+            "SELECT * FROM obligations WHERE contract_id = ? AND status != 'cancelled'",
+            (cid,),
+        ).fetchall()
+        debts = conn.execute(
+            "SELECT * FROM debts WHERE contract_id = ?",
+            (cid,),
+        ).fetchall()
+        if obls:
+            all_paid = all(o["status"] == "paid" for o in obls)
+            any_defaulted = any(o["status"] == "defaulted" for o in obls)
+            any_open = any(o["status"] == "open" for o in obls)
+            total_paid = sum(int(o["paid_amount"]) for o in obls)
+            open_debts = [d for d in debts if d["status"] == "open"]
+            if all_paid and not open_debts and total_paid >= c_amt and c_status in ("signed", "active"):
+                errors.append(
+                    f"Contract {cid} is still '{c_status}' although all obligations ({len(obls)}) are paid"
+                )
+            if c_status == "fulfilled" and c_amt > 0:
+                if any_open or any_defaulted or open_debts or total_paid < c_amt:
+                    errors.append(
+                        f"Contract {cid} is 'fulfilled' but obligations/debts are not fully paid "
+                        f"(paid={total_paid}/{c_amt}, open_obls={any_open}, defaulted={any_defaulted}, open_debts={len(open_debts)})"
+                    )
+            if any_defaulted and c_status in ("signed", "active", "fulfilled"):
+                errors.append(
+                    f"Contract {cid} is '{c_status}' despite defaulted obligation(s)"
+                )
+        elif debts:
+            all_debts_paid = all(d["status"] == "paid" for d in debts)
+            any_debt_defaulted = any(d["status"] == "defaulted" for d in debts)
+            any_debt_open = any(d["status"] == "open" for d in debts)
+            if all_debts_paid and c_amt > 0 and c_status in ("signed", "active"):
+                errors.append(
+                    f"Contract {cid} is still '{c_status}' although all linked debts are paid"
+                )
+            if c_status == "fulfilled" and (any_debt_open or any_debt_defaulted):
+                errors.append(
+                    f"Contract {cid} is 'fulfilled' despite open or defaulted linked debts"
+                )
+            if any_debt_defaulted and c_status in ("signed", "active", "fulfilled"):
+                errors.append(
+                    f"Contract {cid} is '{c_status}' despite defaulted linked debt(s)"
+                )
+
+    # 5. No dead person may hold an active berth job, and no person may hold >1 active berth simultaneously
     for j in conn.execute(
         """
         SELECT j.id, j.holder_id
@@ -3310,5 +3685,44 @@ def verify_obligations(conn: sqlite3.Connection) -> list[str]:
         """
     ).fetchall():
         errors.append(f"Non-living person {j['holder_id']} still holds active berth job {j['id']}")
+
+    for dup_holder in conn.execute(
+        """
+        SELECT holder_id, COUNT(*) AS n
+        FROM jobs
+        WHERE status = 'active' AND job_kind = 'berth' AND holder_id IS NOT NULL
+        GROUP BY holder_id
+        HAVING COUNT(*) > 1
+        """
+    ).fetchall():
+        errors.append(f"Person {dup_holder['holder_id']} holds {dup_holder['n']} simultaneous active berth jobs")
+
+    seen_crew_ship: dict[str, str] = {}
+    for sh in conn.execute("SELECT id, crew_ids_json FROM ships WHERE status != 'lost' ORDER BY id ASC").fetchall():
+        for pid in json.loads(sh["crew_ids_json"] or "[]"):
+            p_row = conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone()
+            if p_row is None or p_row["status"] != "alive":
+                continue
+            if pid in seen_crew_ship and seen_crew_ship[pid] != sh["id"]:
+                errors.append(
+                    f"Person {pid} is listed on crew of both {seen_crew_ship[pid]} and {sh['id']}"
+                )
+            else:
+                seen_crew_ship[pid] = str(sh["id"])
+
+    # 6. No open or active job may belong to a deceased employer (except an active berth on an already-underway ship)
+    for ej in conn.execute(
+        """
+        SELECT j.id, j.employer_id, j.job_kind, j.status, j.subject_id
+        FROM jobs j
+        JOIN people p ON p.id = j.employer_id
+        WHERE j.status IN ('open', 'active') AND p.status != 'alive'
+        """
+    ).fetchall():
+        if ej["job_kind"] == "berth" and ej["status"] == "active" and ej["subject_id"]:
+            sh = conn.execute("SELECT status FROM ships WHERE id = ?", (ej["subject_id"],)).fetchone()
+            if sh is not None and sh["status"] in ("departed", "in_transit", "underway"):
+                continue
+        errors.append(f"Job {ej['id']} remains {ej['status']} for deceased employer {ej['employer_id']}")
 
     return errors

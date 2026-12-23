@@ -8,6 +8,7 @@ from typing import Any
 from methuselah.clock import DEFAULT_START_TIME, format_human_time
 from methuselah.knowledge import get_attribute
 from methuselah.ledger import account_balance
+from methuselah.time_flow import shift_attended_minutes
 from methuselah.visibility import (
     met_person_ids,
     view_contracts,
@@ -151,7 +152,7 @@ def build_recap(
     for j in active_jobs:
         if j["job_kind"] == "shift":
             total_m = int(j["duration_hours"]) * 60
-            worked_m = int(j["minutes_worked"] or 0)
+            worked_m = shift_attended_minutes(conn, j, viewer_id, now)
             doing.append(
                 f"Active shift: {j['title']} at {_name_for_entity(conn, j['location_id'])} "
                 f"({worked_m}m worked, {max(0, total_m - worked_m)}m left)."
