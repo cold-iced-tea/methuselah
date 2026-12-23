@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 import sqlite3
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 # Derived tables that are wiped and rebuilt solely from the append-only `events` table.
 DERIVED_TABLES = [
@@ -16,14 +16,17 @@ DERIVED_TABLES = [
     "ledger_entries",
     "ledger_lines",
     "people",
+    "met_people",
     "schedules",
     "relationships",
     "ships",
     "ship_timetable",
     "facts",
     "knowledge_claims",
+    "attributes",
     "debts",
     "contracts",
+    "hold_deposits",
     "jobs",
     "promises",
     "proposals",
@@ -114,7 +117,7 @@ CREATE TABLE IF NOT EXISTS people (
     age INTEGER NOT NULL,
     remembered_age INTEGER,
     role TEXT NOT NULL DEFAULT '',
-    job_title TEXT NOT NULL DEFAULT '',
+    job_title TEXT,
     job_place_id TEXT,
     job_pay INTEGER NOT NULL DEFAULT 0,
     district TEXT NOT NULL DEFAULT '',
@@ -129,6 +132,7 @@ CREATE TABLE IF NOT EXISTS people (
     bunk_paid_until TEXT,
     heir_id TEXT,
     public_bio TEXT NOT NULL DEFAULT '',
+    appearance TEXT NOT NULL DEFAULT '',
     private_notes TEXT NOT NULL DEFAULT '',
     traits_json TEXT NOT NULL DEFAULT '[]',
     wants_json TEXT NOT NULL DEFAULT '[]',
@@ -137,6 +141,13 @@ CREATE TABLE IF NOT EXISTS people (
     override_location_id TEXT,
     override_activity TEXT,
     override_until TEXT
+);
+
+CREATE TABLE IF NOT EXISTS met_people (
+    player_id TEXT NOT NULL,
+    person_id TEXT NOT NULL,
+    met_at TEXT NOT NULL,
+    PRIMARY KEY (player_id, person_id)
 );
 
 CREATE TABLE IF NOT EXISTS schedules (
@@ -168,6 +179,7 @@ CREATE TABLE IF NOT EXISTS ships (
     status TEXT NOT NULL,
     captain_id TEXT,
     berths INTEGER NOT NULL DEFAULT 0,
+    berths_json TEXT NOT NULL DEFAULT '[]',
     required_crew INTEGER NOT NULL DEFAULT 0,
     crew_ids_json TEXT NOT NULL DEFAULT '[]',
     route_json TEXT NOT NULL DEFAULT '{}',
@@ -213,9 +225,11 @@ CREATE TABLE IF NOT EXISTS knowledge_claims (
     person_id TEXT NOT NULL,
     fact_id TEXT NOT NULL,
     belief TEXT NOT NULL,
+    belief_bool INTEGER,
     confidence TEXT NOT NULL DEFAULT 'certain',
     is_accurate INTEGER NOT NULL DEFAULT 1,
     source_type TEXT NOT NULL,
+    source_detail TEXT NOT NULL DEFAULT '',
     source_person_id TEXT,
     keep_source_private INTEGER NOT NULL DEFAULT 0,
     willing_when_json TEXT,
@@ -226,6 +240,14 @@ CREATE TABLE IF NOT EXISTS knowledge_claims (
 CREATE INDEX IF NOT EXISTS idx_claims_person ON knowledge_claims(person_id);
 CREATE INDEX IF NOT EXISTS idx_claims_fact ON knowledge_claims(fact_id);
 CREATE INDEX IF NOT EXISTS idx_claims_person_fact ON knowledge_claims(person_id, fact_id);
+
+CREATE TABLE IF NOT EXISTS attributes (
+    subject_id TEXT NOT NULL,
+    key TEXT NOT NULL,
+    value_json TEXT NOT NULL,
+    updated_event_seq INTEGER NOT NULL,
+    PRIMARY KEY (subject_id, key)
+);
 
 CREATE TABLE IF NOT EXISTS debts (
     id TEXT PRIMARY KEY,
@@ -248,6 +270,7 @@ CREATE TABLE IF NOT EXISTS contracts (
     title TEXT NOT NULL,
     proposer_id TEXT NOT NULL,
     counterparty_id TEXT NOT NULL,
+    parties_json TEXT NOT NULL DEFAULT '[]',
     payee_account_id TEXT,
     hold_account_id TEXT,
     subject_id TEXT,
@@ -267,6 +290,16 @@ CREATE TABLE IF NOT EXISTS contracts (
     ended_at TEXT,
     created_event_seq INTEGER NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS hold_deposits (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    hold_account_id TEXT NOT NULL,
+    depositor_account_id TEXT NOT NULL,
+    amount INTEGER NOT NULL,
+    event_seq INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_hold_deposits_acc ON hold_deposits(hold_account_id);
 
 CREATE TABLE IF NOT EXISTS jobs (
     id TEXT PRIMARY KEY,
@@ -307,6 +340,7 @@ CREATE TABLE IF NOT EXISTS proposals (
     proposer_id TEXT NOT NULL,
     summary TEXT NOT NULL,
     params_json TEXT NOT NULL,
+    improvised INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'pending',
     by_player_text TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL,
@@ -322,6 +356,7 @@ CREATE TABLE IF NOT EXISTS situations (
     status TEXT NOT NULL DEFAULT 'active',
     resolved INTEGER NOT NULL DEFAULT 0,
     resolved_outcome TEXT,
+    resolved_summary TEXT NOT NULL DEFAULT '',
     seed INTEGER NOT NULL,
     started_at TEXT NOT NULL,
     bindings_json TEXT NOT NULL DEFAULT '{}',

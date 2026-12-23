@@ -14,10 +14,11 @@ class KnowledgeError(ValueError):
 
 
 def register_knowledge_handlers(event_log: EventLog) -> None:
-    """Register event projectors for world facts and immutable per-person claims."""
+    """Register event projectors for world facts, tracked attributes, and immutable per-person claims."""
     event_log.register("fact_recorded", _apply_fact_recorded)
     event_log.register("fact_updated", _apply_fact_updated)
     event_log.register("physical_value_changed", _apply_physical_value_changed)
+    event_log.register("attribute_set", _apply_attribute_set)
     event_log.register("knowledge_claimed", _apply_knowledge_claimed)
 
 
@@ -93,29 +94,83 @@ def _apply_fact_updated(conn: sqlite3.Connection, event: dict[str, Any]) -> None
 def _apply_physical_value_changed(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
     fact_id = p.get("fact_id")
-    if not fact_id:
-        return
-    row = conn.execute("SELECT * FROM facts WHERE id = ?", (fact_id,)).fetchone()
-    if row is None:
-        return
-    details = json.loads(row["details_json"])
-    details[p["field"]] = p["new_value"]
-    summary = p.get("summary", row["summary"])
+    if fact_id:
+        row = conn.execute("SELECT * FROM facts WHERE id = ?", (fact_id,)).fetchone()
+        if row is not None:
+            details = json.loads(row["details_json"])
+            details[p["field"]] = p["new_value"]
+            summary = p.get("summary", row["summary"])
+            conn.execute(
+                """
+                UPDATE facts
+                SET details_json = ?, summary = ?, updated_event_seq = ?
+                WHERE id = ?
+                """,
+                (canonical_json(details), summary, event["seq"], fact_id),
+            )
+    subject_id = p.get("subject_id") or fact_id
+    if subject_id:
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO attributes (subject_id, key, value_json, updated_event_seq)
+            VALUES (?, ?, ?, ?)
+            """,
+            (subject_id, p["field"], canonical_json(p["new_value"]), event["seq"]),
+        )
+
+
+def _apply_attribute_set(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
     conn.execute(
         """
-        UPDATE facts
-        SET details_json = ?, summary = ?, updated_event_seq = ?
-        WHERE id = ?
+        INSERT OR REPLACE INTO attributes (subject_id, key, value_json, updated_event_seq)
+        VALUES (?, ?, ?, ?)
         """,
-        (canonical_json(details), summary, event["seq"], fact_id),
+        (p["subject_id"], p["key"], canonical_json(p["value"]), event["seq"]),
     )
+
+
+def get_attribute(conn: sqlite3.Connection, subject_id: str, key: str, default: Any = None) -> Any:
+    row = conn.execute(
+        "SELECT value_json FROM attributes WHERE subject_id = ? AND key = ?",
+        (subject_id, key),
+    ).fetchone()
+    if row is not None:
+        return json.loads(row["value_json"])
+    fact_row = conn.execute("SELECT details_json FROM facts WHERE id = ?", (subject_id,)).fetchone()
+    if fact_row is not None:
+        details = json.loads(fact_row["details_json"])
+        if key in details:
+            return details[key]
+    return default
+
+
+def parse_source_spec(source: str, source_person_id: str | None = None) -> tuple[str, str, str | None]:
+    """Parse structured VOCABULARY.md source strings like 'told_by:petra-solis' or 'witnessed:patient-margin'."""
+    text = (source or "").strip()
+    if not text:
+        return "", "", source_person_id
+    if ":" in text:
+        prefix, rest = text.split(":", 1)
+        stype = prefix.strip().lower()
+        if stype == "told_by":
+            return "told_by", text, source_person_id or rest.strip()
+        return stype, text, source_person_id
+    return text.lower(), text, source_person_id
 
 
 def _apply_knowledge_claimed(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     """Append an immutable knowledge claim for a person."""
     p = event["payload"]
-    if not p.get("source_type"):
+    raw_source = p.get("source_type") or p.get("source") or ""
+    source_type, source_detail, inferred_person = parse_source_spec(
+        raw_source, p.get("source_person_id")
+    )
+    if not source_type:
         raise KnowledgeError("knowledge_claimed event requires source_type")
+    if p.get("source_detail"):
+        source_detail = p["source_detail"]
+
     fact_row = conn.execute(
         "SELECT id, summary, is_true FROM facts WHERE id = ?",
         (p["fact_id"],),
@@ -123,10 +178,25 @@ def _apply_knowledge_claimed(conn: sqlite3.Connection, event: dict[str, Any]) ->
     if fact_row is None:
         raise KnowledgeError(f"Unknown fact for knowledge_claimed: {p['fact_id']}")
 
-    belief = p.get("belief") or fact_row["summary"]
+    raw_belief = p.get("belief")
+    belief_bool: int | None = None
+    if isinstance(raw_belief, bool):
+        belief_bool = 1 if raw_belief else 0
+        belief_text = fact_row["summary"] if raw_belief else f"Believes false: {fact_row['summary']}"
+    elif raw_belief is None:
+        belief_bool = 1
+        belief_text = fact_row["summary"]
+    else:
+        belief_text = str(raw_belief)
+        if "belief_bool" in p and p["belief_bool"] is not None:
+            belief_bool = 1 if p["belief_bool"] else 0
+
     is_accurate = p.get("is_accurate")
     if is_accurate is None:
-        is_accurate = bool(fact_row["is_true"]) and (belief == fact_row["summary"])
+        if belief_bool is not None:
+            is_accurate = bool(belief_bool) == bool(fact_row["is_true"])
+        else:
+            is_accurate = bool(fact_row["is_true"]) and (belief_text == fact_row["summary"])
 
     willing_when_json = (
         canonical_json(p["willing_when"])
@@ -137,23 +207,25 @@ def _apply_knowledge_claimed(conn: sqlite3.Connection, event: dict[str, Any]) ->
     conn.execute(
         """
         INSERT INTO knowledge_claims (
-            person_id, fact_id, belief, confidence, is_accurate,
-            source_type, source_person_id, keep_source_private,
+            person_id, fact_id, belief, belief_bool, confidence, is_accurate,
+            source_type, source_detail, source_person_id, keep_source_private,
             willing_when_json, source_event_seq, learned_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             p["person_id"],
             p["fact_id"],
-            belief,
+            belief_text,
+            belief_bool,
             p.get("confidence", "certain"),
             1 if is_accurate else 0,
-            p["source_type"],
-            p.get("source_person_id"),
+            source_type,
+            source_detail,
+            inferred_person,
             1 if p.get("keep_source_private", False) else 0,
             willing_when_json,
             event["seq"],
-            event["sim_time"],
+            p.get("learned_at") or event["sim_time"],
         ),
     )
 
@@ -167,8 +239,8 @@ def person_claims(
     if fact_id is not None:
         rows = conn.execute(
             """
-            SELECT c.id, c.person_id, c.fact_id, c.belief, c.confidence, c.is_accurate,
-                   c.source_type, c.source_person_id, c.keep_source_private,
+            SELECT c.id, c.person_id, c.fact_id, c.belief, c.belief_bool, c.confidence, c.is_accurate,
+                   c.source_type, c.source_detail, c.source_person_id, c.keep_source_private,
                    c.willing_when_json, c.source_event_seq, c.learned_at,
                    f.category, f.visibility, f.subject_id, f.situation_id, f.about_json
             FROM knowledge_claims c
@@ -181,8 +253,8 @@ def person_claims(
     else:
         rows = conn.execute(
             """
-            SELECT c.id, c.person_id, c.fact_id, c.belief, c.confidence, c.is_accurate,
-                   c.source_type, c.source_person_id, c.keep_source_private,
+            SELECT c.id, c.person_id, c.fact_id, c.belief, c.belief_bool, c.confidence, c.is_accurate,
+                   c.source_type, c.source_detail, c.source_person_id, c.keep_source_private,
                    c.willing_when_json, c.source_event_seq, c.learned_at,
                    f.category, f.visibility, f.subject_id, f.situation_id, f.about_json
             FROM knowledge_claims c
@@ -201,6 +273,8 @@ def person_claims(
         item["willing_when"] = json.loads(ww) if ww is not None else None
         item["keep_source_private"] = bool(item["keep_source_private"])
         item["is_accurate"] = bool(item["is_accurate"])
+        if item["belief_bool"] is not None:
+            item["belief_bool"] = bool(item["belief_bool"])
         result.append(item)
     return result
 
@@ -283,89 +357,19 @@ def player_visible_fact_ids(conn: sqlite3.Connection, player_id: str) -> set[str
     return {r["id"] for r in rows}
 
 
-def evaluate_willing_when(
-    willing_when: Any,
-    *,
-    conn: sqlite3.Connection,
-    npc_id: str,
-    player_id: str,
-    asked_topic: str | None = None,
-) -> bool:
-    """Determine whether an NPC is willing to share a claim with the player."""
-    if willing_when is None or willing_when is True:
-        return True
-    if willing_when is False:
+def topic_matches(cond_topic: str, asked_topic: str | None) -> bool:
+    """Case-insensitive substring matching for asked_about topics."""
+    if not asked_topic:
         return False
-
-    rel = conn.execute(
-        "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
-        (npc_id, player_id),
-    ).fetchone()
-    trust = int(rel["trust"]) if rel else 0
-
-    if isinstance(willing_when, dict):
-        if "any" in willing_when:
-            return any(
-                evaluate_willing_when(
-                    sub, conn=conn, npc_id=npc_id, player_id=player_id, asked_topic=asked_topic
-                )
-                for sub in willing_when["any"]
-            )
-        if "all" in willing_when:
-            return all(
-                evaluate_willing_when(
-                    sub, conn=conn, npc_id=npc_id, player_id=player_id, asked_topic=asked_topic
-                )
-                for sub in willing_when["all"]
-            )
-        if any(k in willing_when for k in ("min_trust", "trust_min", "trust_gte")):
-            threshold = int(
-                willing_when.get(
-                    "min_trust",
-                    willing_when.get("trust_min", willing_when.get("trust_gte", 1)),
-                )
-            )
-            if trust < threshold:
-                return False
-        if "player_knows" in willing_when:
-            req = willing_when["player_knows"]
-            reqs = req if isinstance(req, list) else [req]
-            if not all(person_knows(conn, player_id, fid) for fid in reqs):
-                return False
-        if "topic" in willing_when:
-            if not asked_topic or str(willing_when["topic"]).lower() not in asked_topic.lower():
-                return False
-        if willing_when.get("asked"):
-            if not asked_topic:
-                return False
+    want = cond_topic.strip().lower()
+    asked = asked_topic.strip().lower()
+    if not want:
         return True
-
-    text = str(willing_when).strip().lower()
-    if text in ("always", "public", "open", "anytime", "yes", "true"):
+    if want in asked:
         return True
-    if text in ("never", "secret", "no", "false", "refuse"):
-        return False
-    if text in ("asked", "if asked", "when asked", "on request"):
-        return bool(asked_topic)
-    if text in ("trusted", "likes", "liked", "friend", "friendly"):
-        return trust >= 1
-    if text in ("asked_or_trusted", "asked or trusted", "asked_or_likes", "asked or likes"):
-        return bool(asked_topic) or trust >= 1
-    if text.startswith("trust>=") or text.startswith("trust >="):
-        threshold = int(text.split(">=", 1)[1].strip())
-        return trust >= threshold
-    if text.startswith("knows:") or text.startswith("player_knows:"):
-        fid = text.split(":", 1)[1].strip()
-        return person_knows(conn, player_id, fid)
-    if "never" in text:
-        return False
-    if "trust" in text or "like" in text:
-        if "or" in text and "ask" in text:
-            return trust >= 1 or bool(asked_topic)
-        return trust >= 1
-    if "ask" in text:
-        return bool(asked_topic)
-    return True
+    want_norm = want.replace("-", " ").replace("_", " ")
+    asked_norm = asked.replace("-", " ").replace("_", " ")
+    return want_norm in asked_norm
 
 
 def verify_knowledge(conn: sqlite3.Connection) -> list[str]:

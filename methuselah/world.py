@@ -9,7 +9,6 @@ import sqlite3
 from typing import Any
 
 from methuselah.clock import (
-    add_duration,
     format_sim_time,
     is_minute_in_range,
     parse_days_spec,
@@ -24,9 +23,12 @@ def register_world_handlers(event_log: EventLog) -> None:
     """Register all world-entity event projectors."""
     event_log.register("campaign_created", _apply_campaign_created)
     event_log.register("time_advanced", _apply_time_advanced)
+    event_log.register("hint_shown", _apply_hint_shown)
+    event_log.register("lead_pointed", _apply_lead_pointed)
     event_log.register("place_added", _apply_place_added)
     event_log.register("route_added", _apply_route_added)
     event_log.register("person_added", _apply_person_added)
+    event_log.register("person_met", _apply_person_met)
     event_log.register("person_moved", _apply_person_moved)
     event_log.register("person_override_set", _apply_person_override_set)
     event_log.register("person_override_cleared", _apply_person_override_cleared)
@@ -50,9 +52,12 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("promise_created", _apply_promise_created)
     event_log.register("promise_resolved", _apply_promise_resolved)
     event_log.register("contract_offered", _apply_contract_offered)
+    event_log.register("contract_upserted", _apply_contract_upserted)
     event_log.register("contract_signed", _apply_contract_signed)
     event_log.register("contract_activated", _apply_contract_activated)
     event_log.register("contract_ended", _apply_contract_ended)
+    event_log.register("hold_deposit_recorded", _apply_hold_deposit_recorded)
+    event_log.register("hold_deposits_cleared", _apply_hold_deposits_cleared)
     event_log.register("proposal_created", _apply_proposal_created)
     event_log.register("proposal_confirmed", _apply_proposal_confirmed)
     event_log.register("proposal_declined", _apply_proposal_declined)
@@ -61,6 +66,9 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("transcript_recorded", _apply_noop)
     event_log.register("dialogue_talked", _apply_noop)
     event_log.register("dialogue_told", _apply_noop)
+    event_log.register("improvised_attempt_applied", _apply_noop)
+    event_log.register("action_executed", _apply_noop)
+    event_log.register("chance_rolled", _apply_noop)
 
 
 def _apply_noop(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -90,6 +98,8 @@ def _apply_campaign_created(conn: sqlite3.Connection, event: dict[str, Any]) -> 
     _set_meta(conn, "start_place", str(p["start_place"]))
     _set_meta(conn, "currency", str(p.get("currency", "scrip")))
     _set_meta(conn, "content_bundle_json", canonical_json(p["content_bundle"]))
+    _set_meta(conn, "seen_hints_json", "[]")
+    _set_meta(conn, "pointed_leads_json", "[]")
     _set_meta(conn, "next_proposal_num", "1")
     _set_meta(conn, "next_contract_num", "1")
     _set_meta(conn, "next_promise_num", "1")
@@ -102,6 +112,23 @@ def _apply_campaign_created(conn: sqlite3.Connection, event: dict[str, Any]) -> 
 def _apply_time_advanced(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
     _set_meta(conn, "current_time", str(p["to_time"]))
+
+
+def _apply_hint_shown(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    hints = json.loads(get_meta(conn, "seen_hints_json", "[]") or "[]")
+    if p["hint"] not in hints:
+        hints.append(p["hint"])
+    _set_meta(conn, "seen_hints_json", canonical_json(hints))
+
+
+def _apply_lead_pointed(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    leads = json.loads(get_meta(conn, "pointed_leads_json", "[]") or "[]")
+    key = p["lead_key"]
+    if key not in leads:
+        leads.append(key)
+    _set_meta(conn, "pointed_leads_json", canonical_json(leads))
 
 
 def _apply_place_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -143,8 +170,8 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
             id, name, age, remembered_age, role, job_title, job_place_id, job_pay,
             district, home_place_id, location_id, activity, status, died_at, ship_id,
             is_player, bunk_place_id, bunk_paid_until, heir_id,
-            public_bio, private_notes, traits_json, wants_json, skills_json, tags_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            public_bio, appearance, private_notes, traits_json, wants_json, skills_json, tags_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             p["id"],
@@ -152,9 +179,9 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
             int(p.get("age", 25)),
             p.get("remembered_age"),
             p.get("role", ""),
-            p.get("job_title", ""),
+            p.get("job_title"),
             p.get("job_place_id"),
-            int(p.get("job_pay", 0)),
+            int(p.get("job_pay", 0) or 0),
             p.get("district", ""),
             p["home_place_id"],
             p["location_id"],
@@ -166,6 +193,7 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
             p.get("bunk_paid_until"),
             p.get("heir_id"),
             p.get("public_bio", ""),
+            p.get("appearance", ""),
             p.get("private_notes", ""),
             canonical_json(p.get("traits", [])),
             canonical_json(p.get("wants", [])),
@@ -197,11 +225,19 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
             (
                 p["id"],
                 rel["to"],
-                int(rel.get("trust", 0)),
+                max(-100, min(100, int(rel.get("trust", 0)))),
                 rel.get("kind", "acquaintance"),
                 rel.get("note", ""),
             ),
         )
+
+
+def _apply_person_met(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    conn.execute(
+        "INSERT OR IGNORE INTO met_people (player_id, person_id, met_at) VALUES (?, ?, ?)",
+        (p["player_id"], p["person_id"], event["sim_time"]),
+    )
 
 
 def _apply_person_moved(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -253,9 +289,9 @@ def _apply_person_job_changed(conn: sqlite3.Connection, event: dict[str, Any]) -
         WHERE id = ?
         """,
         (
-            p.get("title", ""),
+            p.get("title"),
             p.get("place_id"),
-            int(p.get("pay", 0)),
+            int(p.get("pay", 0) or 0),
             p.get("role"),
             p["person_id"],
         ),
@@ -314,6 +350,7 @@ def _apply_relationship_updated(conn: sqlite3.Connection, event: dict[str, Any])
         trust = int(p["trust"]) if "trust" in p else int(row["trust"]) + int(p.get("trust_delta", 0))
         kind = p.get("kind", row["kind"])
         note = p.get("note", row["note"])
+    trust = max(-100, min(100, trust))
     conn.execute(
         """
         INSERT OR REPLACE INTO relationships (person_id, target_id, trust, kind, note)
@@ -326,23 +363,25 @@ def _apply_relationship_updated(conn: sqlite3.Connection, event: dict[str, Any])
 def _apply_ship_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
     crew = list(p.get("crew_ids", []))
+    berths_list = p.get("berths_list", [])
     conn.execute(
         """
         INSERT OR REPLACE INTO ships (
             id, name, ship_kind, berth_place_id, status, captain_id,
-            berths, required_crew, crew_ids_json, route_json,
+            berths, berths_json, required_crew, crew_ids_json, route_json,
             departure_conditions_json, destination, voyage_hours,
             departed_at, expected_return_at, condition, notes
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             p["id"],
             p["name"],
             p["ship_kind"],
             p.get("berth_place_id"),
-            p.get("status", "docked"),
+            p.get("status", "berthed"),
             p.get("captain_id"),
-            int(p.get("berths", 0)),
+            int(p.get("berths", len(berths_list))),
+            canonical_json(berths_list),
             int(p.get("required_crew", len(crew))),
             canonical_json(crew),
             canonical_json(p.get("route", {})),
@@ -406,16 +445,60 @@ def _apply_ship_crew_removed(conn: sqlite3.Connection, event: dict[str, Any]) ->
 
 def _apply_ship_status_changed(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
+    ship_id = p["ship_id"]
+    status = p["status"]
+    note = p.get("note")
     if "condition" in p:
         conn.execute(
-            "UPDATE ships SET status = ?, condition = ? WHERE id = ?",
-            (p["status"], p["condition"], p["ship_id"]),
+            "UPDATE ships SET status = ?, condition = ?, notes = COALESCE(?, notes) WHERE id = ?",
+            (status, p["condition"], note, ship_id),
         )
     else:
         conn.execute(
-            "UPDATE ships SET status = ? WHERE id = ?",
-            (p["status"], p["ship_id"]),
+            "UPDATE ships SET status = ?, notes = COALESCE(?, notes) WHERE id = ?",
+            (status, note, ship_id),
         )
+
+    row = conn.execute(
+        "SELECT berth_place_id, crew_ids_json FROM ships WHERE id = ?",
+        (ship_id,),
+    ).fetchone()
+    if row is None:
+        return
+    crew = json.loads(row["crew_ids_json"])
+    if status in ("departed", "in_transit", "underway"):
+        conn.execute("UPDATE ships SET departed_at = COALESCE(departed_at, ?) WHERE id = ?", (event["sim_time"], ship_id))
+        for person_id in crew:
+            conn.execute(
+                """
+                UPDATE people
+                SET ship_id = ?, location_id = ?, activity = 'aboard_ship',
+                    override_location_id = NULL, override_activity = NULL, override_until = NULL
+                WHERE id = ? AND status = 'alive'
+                """,
+                (ship_id, f"ship:{ship_id}", person_id),
+            )
+    elif status in ("arrived", "berthed", "returned"):
+        berth = p.get("berth_place_id") or row["berth_place_id"]
+        for person_id in crew:
+            conn.execute(
+                """
+                UPDATE people
+                SET ship_id = NULL, location_id = COALESCE(?, home_place_id), activity = 'disembarked'
+                WHERE id = ? AND ship_id = ? AND status = 'alive'
+                """,
+                (berth, person_id, ship_id),
+            )
+    elif status == "lost":
+        for person_id in crew:
+            conn.execute(
+                """
+                UPDATE people
+                SET status = 'missing', activity = 'missing_in_transit'
+                WHERE id = ? AND ship_id = ? AND status = 'alive'
+                """,
+                (person_id, ship_id),
+            )
 
 
 def _apply_ship_departed(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -424,7 +507,7 @@ def _apply_ship_departed(conn: sqlite3.Connection, event: dict[str, Any]) -> Non
     conn.execute(
         """
         UPDATE ships
-        SET status = 'underway', departed_at = ?, expected_return_at = ?,
+        SET status = 'departed', departed_at = ?, expected_return_at = ?,
             destination = COALESCE(?, destination)
         WHERE id = ?
         """,
@@ -455,7 +538,7 @@ def _apply_ship_arrived(conn: sqlite3.Connection, event: dict[str, Any]) -> None
         return
     berth = p.get("berth_place_id") or row["berth_place_id"]
     condition = p.get("condition", "nominal")
-    status = p.get("status", "docked")
+    status = p.get("status", "arrived")
     conn.execute(
         """
         UPDATE ships
@@ -588,15 +671,16 @@ def _apply_promise_resolved(conn: sqlite3.Connection, event: dict[str, Any]) -> 
 
 def _apply_contract_offered(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
+    parties = p.get("parties") or [p["proposer_id"], p["counterparty_id"]]
     conn.execute(
         """
-        INSERT INTO contracts (
-            id, contract_type, title, proposer_id, counterparty_id,
+        INSERT OR REPLACE INTO contracts (
+            id, contract_type, title, proposer_id, counterparty_id, parties_json,
             payee_account_id, hold_account_id, subject_id, situation_id,
             contingent_on_ship_id, amount, interest_pct, contributors_json,
             due_at, expires_at, condition_text, terms_text, status,
             signed_by_json, created_at, signed_at, ended_at, created_event_seq
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'offered', ?, ?, NULL, NULL, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)
         """,
         (
             p["contract_id"],
@@ -604,6 +688,7 @@ def _apply_contract_offered(conn: sqlite3.Connection, event: dict[str, Any]) -> 
             p["title"],
             p["proposer_id"],
             p["counterparty_id"],
+            canonical_json(parties),
             p.get("payee_account_id"),
             p.get("hold_account_id"),
             p.get("subject_id"),
@@ -616,6 +701,7 @@ def _apply_contract_offered(conn: sqlite3.Connection, event: dict[str, Any]) -> 
             p.get("expires_at"),
             p.get("condition_text", ""),
             p.get("terms_text", ""),
+            p.get("status", "offered"),
             canonical_json(p.get("signed_by", [p["proposer_id"]])),
             event["sim_time"],
             event["seq"],
@@ -624,6 +710,71 @@ def _apply_contract_offered(conn: sqlite3.Connection, event: dict[str, Any]) -> 
     if p.get("increment_counter", True):
         cur = int(get_meta(conn, "next_contract_num", "1") or "1")
         _set_meta(conn, "next_contract_num", str(cur + 1))
+
+
+def _apply_contract_upserted(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    cid = p["contract_id"]
+    existing = conn.execute("SELECT * FROM contracts WHERE id = ?", (cid,)).fetchone()
+    status = p["status"]
+    if existing is None:
+        parties = p.get("parties") or []
+        proposer = parties[0] if len(parties) >= 1 else (p.get("proposer_id") or "system")
+        counterparty = parties[1] if len(parties) >= 2 else (p.get("counterparty_id") or proposer)
+        signed_at = event["sim_time"] if status in ("signed", "active") else None
+        ended_at = event["sim_time"] if status in ("fulfilled", "breached", "cancelled") else None
+        conn.execute(
+            """
+            INSERT INTO contracts (
+                id, contract_type, title, proposer_id, counterparty_id, parties_json,
+                payee_account_id, hold_account_id, subject_id, situation_id,
+                contingent_on_ship_id, amount, interest_pct, contributors_json,
+                due_at, expires_at, condition_text, terms_text, status,
+                signed_by_json, created_at, signed_at, ended_at, created_event_seq
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                cid,
+                p.get("contract_type", "custom"),
+                p.get("title") or cid,
+                proposer,
+                counterparty,
+                canonical_json(parties),
+                p.get("payee_account_id"),
+                p.get("hold_account_id") or f"hold:{cid}",
+                p.get("subject_id"),
+                p.get("situation_id"),
+                p.get("contingent_on_ship_id"),
+                int(p.get("amount", 0)),
+                float(p.get("interest_pct", 0.0)),
+                canonical_json(p.get("contributors", [])),
+                p.get("due_at"),
+                p.get("expires_at"),
+                p.get("condition_text", ""),
+                p.get("terms_text", ""),
+                status,
+                canonical_json(parties if status in ("signed", "active", "fulfilled") else []),
+                event["sim_time"],
+                signed_at,
+                ended_at,
+                event["seq"],
+            ),
+        )
+    else:
+        parties_json = canonical_json(p["parties"]) if "parties" in p and p["parties"] is not None else existing["parties_json"]
+        amount = int(p["amount"]) if "amount" in p and p["amount"] is not None else int(existing["amount"])
+        terms_text = p["terms_text"] if "terms_text" in p and p["terms_text"] is not None else existing["terms_text"]
+        signed_at = event["sim_time"] if status == "signed" and not existing["signed_at"] else existing["signed_at"]
+        ended_at = event["sim_time"] if status in ("fulfilled", "breached", "cancelled") else existing["ended_at"]
+        conn.execute(
+            """
+            UPDATE contracts
+            SET status = ?, parties_json = ?, amount = ?, terms_text = ?,
+                signed_at = ?, ended_at = ?
+            WHERE id = ?
+            """,
+            (status, parties_json, amount, terms_text, signed_at, ended_at, cid),
+        )
 
 
 def _apply_contract_signed(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -664,14 +815,33 @@ def _apply_contract_ended(conn: sqlite3.Connection, event: dict[str, Any]) -> No
     )
 
 
+def _apply_hold_deposit_recorded(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    conn.execute(
+        """
+        INSERT INTO hold_deposits (hold_account_id, depositor_account_id, amount, event_seq)
+        VALUES (?, ?, ?, ?)
+        """,
+        (p["hold_account_id"], p["depositor_account_id"], int(p["amount"]), event["seq"]),
+    )
+
+
+def _apply_hold_deposits_cleared(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    conn.execute(
+        "DELETE FROM hold_deposits WHERE hold_account_id = ?",
+        (p["hold_account_id"],),
+    )
+
+
 def _apply_proposal_created(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
     conn.execute(
         """
         INSERT INTO proposals (
-            id, action_type, proposer_id, summary, params_json,
+            id, action_type, proposer_id, summary, params_json, improvised,
             status, by_player_text, created_at, resolved_at, created_event_seq
-        ) VALUES (?, ?, ?, ?, ?, 'pending', '', ?, NULL, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, 'pending', '', ?, NULL, ?)
         """,
         (
             p["proposal_id"],
@@ -679,6 +849,7 @@ def _apply_proposal_created(conn: sqlite3.Connection, event: dict[str, Any]) -> 
             p["proposer_id"],
             p["summary"],
             canonical_json(p["params"]),
+            1 if p.get("improvised", False) else 0,
             event["sim_time"],
             event["seq"],
         ),
@@ -785,6 +956,27 @@ def shortest_path(
     return None
 
 
+def format_open_hours(open_hours_json: str | None) -> str:
+    """Format open_hours_json into a concise human-readable string."""
+    if not open_hours_json:
+        return "24h"
+    oh = json.loads(open_hours_json) if isinstance(open_hours_json, str) else open_hours_json
+    if oh is None:
+        return "24h"
+    if isinstance(oh, str):
+        return oh
+    if isinstance(oh, dict):
+        frm = oh.get("from", oh.get("open", "00:00"))
+        to = oh.get("to", oh.get("close", "24:00"))
+        days = oh.get("days")
+        if days and isinstance(days, list) and len(days) < 7:
+            return f"{','.join(days)} {frm}-{to}"
+        return f"{frm}-{to}"
+    if isinstance(oh, list) and len(oh) == 2:
+        return f"{oh[0]}-{oh[1]}"
+    return "24h"
+
+
 def is_place_open(place_row: sqlite3.Row | dict[str, Any], sim_time: str) -> tuple[bool, str]:
     """Evaluate place open_hours against sim_time."""
     raw = place_row["open_hours_json"]
@@ -818,7 +1010,7 @@ def is_place_open(place_row: sqlite3.Row | dict[str, Any], sim_time: str) -> tup
             end_m = parse_time_of_day_minutes(end_val)
             _, cur_m = weekday_and_minutes(sim_time)
             if not is_minute_in_range(cur_m, start_m, end_m):
-                return False, f"{place_row['name']} is closed at this hour"
+                return False, f"{place_row['name']} is closed at this hour (open {start_val}-{end_val})"
         return True, ""
     if isinstance(oh, list) and len(oh) == 2:
         start_m = parse_time_of_day_minutes(oh[0])
@@ -864,10 +1056,7 @@ def next_schedule_transition(
     person_id: str,
     after_time: str,
 ) -> tuple[str, str, str] | None:
-    """Compute the earliest timestamp > after_time where person's scheduled (location, activity) changes.
-
-    Returns (transition_time, new_location_id, new_activity) or None if no schedule changes exist.
-    """
+    """Compute the earliest timestamp > after_time where person's scheduled (location, activity) changes."""
     person = conn.execute(
         "SELECT status, ship_id, is_player, home_place_id, override_location_id, override_until FROM people WHERE id = ?",
         (person_id,),
@@ -880,7 +1069,6 @@ def next_schedule_transition(
         (person_id,),
     ).fetchall()
 
-    # Collect candidate boundary timestamps over the next 8 days (covers full weekly cycle).
     dt_after = parse_sim_time(after_time)
     day0 = dt_after.replace(hour=0, minute=0, second=0, microsecond=0)
     candidates: set[str] = set()

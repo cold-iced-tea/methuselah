@@ -1,4 +1,4 @@
-"""Content directory loader and validator conforming to docs/work-split.md."""
+"""Content directory loader and validator conforming to docs/work-split.md and content/VOCABULARY.md."""
 
 from __future__ import annotations
 
@@ -57,6 +57,14 @@ def load_content_bundle(content_dir: str | Path) -> dict[str, Any]:
             world_cfg = json.loads(world_path.read_text(encoding="utf-8"))
         except json.JSONDecodeError as exc:
             raise ContentValidationError(f"Invalid JSON in {world_path}: {exc}") from exc
+
+    opening_cfg: dict[str, Any] | None = None
+    opening_path = root / "opening.json"
+    if opening_path.exists():
+        try:
+            opening_cfg = json.loads(opening_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise ContentValidationError(f"Invalid JSON in {opening_path}: {exc}") from exc
 
     places = _load_json_dir(root / "places")
     people = _load_json_dir(root / "people")
@@ -137,15 +145,36 @@ def load_content_bundle(content_dir: str | Path) -> dict[str, Any]:
         ways_in = sit.get("ways_in", [])
         if not isinstance(ways_in, list) or len(ways_in) < 3:
             raise ContentValidationError(
-                f"Situation {sid} must define at least 3 ways_in (found {len(ways_in) if isinstance(ways_in, list) else 0})"
+                f"Situation {sid} must define at least 3 ways_in "
+                f"(found {len(ways_in) if isinstance(ways_in, list) else 0})"
             )
         situation_ids.add(sid)
 
+    start_time = world_cfg.get("start_time")
+    if not start_time and opening_cfg and opening_cfg.get("start_time"):
+        start_time = opening_cfg["start_time"]
+    if not start_time and situations and situations[0].get("starts_at"):
+        start_time = situations[0]["starts_at"]
+    if not start_time:
+        start_time = DEFAULT_START_TIME
+
+    start_place = world_cfg.get("start_place")
+    if not start_place and opening_cfg:
+        start_place = opening_cfg.get("start_place") or opening_cfg.get("place")
+    if not start_place:
+        for preferred in ("wanjiru-counter", "wanjirus-counter", "docks-concourse"):
+            if preferred in place_ids:
+                start_place = preferred
+                break
+    if not start_place:
+        start_place = places[0]["id"]
+
     return {
-        "start_time": world_cfg.get("start_time", DEFAULT_START_TIME),
+        "start_time": start_time,
         "player_id": world_cfg.get("player_id"),
-        "start_place": world_cfg.get("start_place"),
+        "start_place": start_place,
         "currency": world_cfg.get("currency", "scrip"),
+        "opening": opening_cfg,
         "places": places,
         "people": people,
         "facts": facts,
