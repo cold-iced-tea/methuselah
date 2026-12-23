@@ -1,0 +1,7 @@
+{
+  "id": "margin-crew-tab",
+  "statement": "The Patient Margin crew owes Wanjiru Lindqvist 640 scrip on an unpaid counter tab.",
+  "truth": true,
+  "hidden": false,
+  "about": ["patient-margin", "wanjiru-lindqvist", "ines-barrow"]
+}

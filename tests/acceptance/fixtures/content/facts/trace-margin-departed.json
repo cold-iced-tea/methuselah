@@ -1,0 +1,7 @@
+{
+  "id": "trace-margin-departed",
+  "statement": "Berth 14 manifest logs the Patient Margin departing on schedule with a full crew.",
+  "truth": true,
+  "hidden": false,
+  "about": ["patient-margin", "berth-14", "tunde-bhatt"]
+}

@@ -1,0 +1,15 @@
+{
+  "id": "ceres-pallas-liner",
+  "name": "Ceres-Pallas Scheduled Carrier",
+  "kind": "scheduled",
+  "route": ["ceres", "pallas", "ceres"],
+  "timetable": {
+    "every": "2w",
+    "weekday": "mon",
+    "time": "08:00",
+    "voyage_duration": "4w"
+  },
+  "crew": [],
+  "berths": [],
+  "contracts": []
+}

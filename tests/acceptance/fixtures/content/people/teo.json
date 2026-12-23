@@ -1,0 +1,27 @@
+{
+  "id": "teo",
+  "name": "Teo",
+  "age": 22,
+  "home": "berth-14",
+  "job": {
+    "title": "Junior deckhand",
+    "place": "berth-14",
+    "pay": 0
+  },
+  "money": 95,
+  "traits": ["nervous", "honest-when-pressed", "observant"],
+  "skills": ["gauge-monitoring", "general-hand"],
+  "wants": ["survive-next-voyage", "keep-berth"],
+  "relationships": [
+    {"to": "oyelaran", "kind": "captain", "note": "Serves under Oyelaran on Patient Margin"},
+    {"to": "ines-barrow", "kind": "first-mate", "note": "Takes watch orders from Ines"}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:00", "to": "10:00", "place": "docks-counter", "activity": "eating-with-crew"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "10:00", "to": "08:00", "place": "berth-14", "activity": "watching-gauges"}
+  ],
+  "knows": [
+    {"fact": "margin-sails-in-three-days", "source": "ship-orders", "willing_when": "always"},
+    {"fact": "seal-leak-hidden", "source": "watched-pressure-gauge", "willing_when": "topic:readings,gauge,confirm,door,seal"}
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "id": "dock-fitter",
+  "name": "Bram Osei",
+  "age": 48,
+  "home": "berth-14",
+  "job": {
+    "title": "Pressure-seal fitter",
+    "place": "berth-14",
+    "pay": 0
+  },
+  "money": 600,
+  "traits": ["methodical", "cash-up-front"],
+  "skills": ["pressure-seals", "hull-welding"],
+  "wants": ["paid-work-orders"],
+  "relationships": [],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:00", "to": "20:00", "place": "berth-14", "activity": "fitting-seals"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "20:00", "to": "06:00", "place": "old-company-decks", "activity": "sleeping"}
+  ],
+  "knows": [
+    {"fact": "seal-fit-price", "source": "shop-rate", "willing_when": "always"}
+  ]
+}

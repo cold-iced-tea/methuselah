@@ -1,0 +1,7 @@
+{
+  "id": "false-rumor-engine-fine",
+  "statement": "The Patient Margin cargo bay seal was replaced last month at Occator.",
+  "truth": false,
+  "hidden": false,
+  "about": ["patient-margin"]
+}

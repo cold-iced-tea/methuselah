@@ -1,0 +1,29 @@
+{
+  "id": "ines-barrow",
+  "name": "Ines Barrow",
+  "age": 39,
+  "home": "berth-14",
+  "job": {
+    "title": "First mate",
+    "place": "berth-14",
+    "pay": 0
+  },
+  "money": 400,
+  "traits": ["defensive", "practical", "loyal-to-ship"],
+  "skills": ["navigation", "crew-management", "cargo-manifests"],
+  "wants": ["sail-on-schedule", "keep-crew-quiet"],
+  "relationships": [
+    {"to": "oyelaran", "kind": "captain", "note": "First mate under Oyelaran"},
+    {"to": "wanjiru-lindqvist", "kind": "creditor", "note": "Owes 640 scrip on crew tab"}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:00", "to": "10:00", "place": "docks-counter", "activity": "breakfast-on-tab"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "10:00", "to": "08:00", "place": "berth-14", "activity": "prepping-ship"}
+  ],
+  "knows": [
+    {"fact": "margin-sails-in-three-days", "source": "ship-orders", "willing_when": "always"},
+    {"fact": "inspection-on-file", "source": "ship-log", "willing_when": "always"},
+    {"fact": "false-rumor-engine-fine", "source": "cover-story", "willing_when": "topic:door,seal,inspection"},
+    {"fact": "seal-leak-hidden", "source": "ship-log", "willing_when": "never"}
+  ]
+}

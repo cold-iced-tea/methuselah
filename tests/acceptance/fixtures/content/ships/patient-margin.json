@@ -1,0 +1,37 @@
+{
+  "id": "patient-margin",
+  "name": "Patient Margin",
+  "kind": "independent",
+  "route": ["ceres", "hygiea-belt", "ceres"],
+  "departure_conditions": {
+    "min_crew": 4,
+    "scheduled_after": "3d",
+    "voyage_duration": "9w",
+    "overdue_after": "12w"
+  },
+  "crew": ["oyelaran", "ines-barrow", "teo"],
+  "berths": [
+    {"id": "margin-general-hand", "role": "general-hand", "pay": 1400, "filled_by": null}
+  ],
+  "contracts": [
+    {
+      "id": "margin-seal-loan",
+      "kind": "escrow-loan",
+      "amount": 1900,
+      "player_share": 200,
+      "lender_share": 1700,
+      "lender": "wanjiru-lindqvist",
+      "payee": "dock-fitter",
+      "signer": "oyelaran",
+      "repayment_rate": 1.08,
+      "deadline": "3d"
+    },
+    {
+      "id": "margin-berth-contract",
+      "kind": "crew-berth",
+      "amount": 1400,
+      "signer": "oyelaran",
+      "deadline": "3d"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "id": "margin-berth-open",
+  "statement": "The Patient Margin is one general hand short before departure.",
+  "truth": true,
+  "hidden": false,
+  "about": ["patient-margin", "tunde-bhatt"]
+}

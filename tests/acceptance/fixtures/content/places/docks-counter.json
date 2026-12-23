@@ -1,0 +1,11 @@
+{
+  "id": "docks-counter",
+  "name": "Wanjiru's Noodle Counter",
+  "description": "A warm, narrow counter at the Ceres Docks where haulers, loaders, and new arrivals eat noodles and trade rumours in 0.03 g.",
+  "exits": [
+    {"to": "berth-14", "minutes": 8},
+    {"to": "old-company-decks", "minutes": 12},
+    {"to": "port-office", "minutes": 10}
+  ],
+  "open_hours": {"from": "05:00", "to": "23:00"}
+}

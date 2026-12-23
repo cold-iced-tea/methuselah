@@ -1,0 +1,7 @@
+{
+  "id": "clinic-centrifuge-fact",
+  "statement": "Off-world long-life treatment requires months in a 1 g centrifuge ward.",
+  "truth": true,
+  "hidden": false,
+  "about": ["rings-clinic", "sunniva-achebe"]
+}

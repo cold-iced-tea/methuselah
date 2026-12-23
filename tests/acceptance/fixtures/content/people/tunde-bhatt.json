@@ -1,0 +1,28 @@
+{
+  "id": "tunde-bhatt",
+  "name": "Tunde Bhatt",
+  "description": "young dock loader",
+  "age": 19,
+  "home": "old-company-decks",
+  "job": {
+    "title": "Dock loader",
+    "place": "berth-14",
+    "pay": 32
+  },
+  "money": 120,
+  "traits": ["ambitious", "impatient", "quiet"],
+  "skills": ["cargo-handling", "zero-g-rigging"],
+  "wants": ["sign-onto-patient-margin", "leave-ceres"],
+  "relationships": [
+    {"to": "wanjiru-lindqvist", "kind": "patron", "note": "Eats at Wanjiru's counter"}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:00", "to": "10:00", "place": "docks-counter", "activity": "eating-off-shift"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "10:00", "to": "18:00", "place": "berth-14", "activity": "loading-cargo"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:00", "to": "06:00", "place": "old-company-decks", "activity": "sleeping"}
+  ],
+  "knows": [
+    {"fact": "margin-sails-in-three-days", "source": "hiring-board", "willing_when": "always"},
+    {"fact": "margin-berth-open", "source": "hiring-board", "willing_when": "topic:berth,margin,work"}
+  ]
+}

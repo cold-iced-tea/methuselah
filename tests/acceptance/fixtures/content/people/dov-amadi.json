@@ -1,0 +1,26 @@
+{
+  "id": "dov-amadi",
+  "name": "Dov Amadi",
+  "age": 50,
+  "home": "old-company-decks",
+  "job": {
+    "title": "Unemployed spacer",
+    "place": "old-company-decks",
+    "pay": 0
+  },
+  "money": 85,
+  "traits": ["cautious", "experienced", "worried"],
+  "skills": ["pressure-seals", "life-support", "general-hand"],
+  "wants": ["collect-owed-wages", "keep-name-out-of-port-report"],
+  "relationships": [
+    {"to": "oyelaran", "kind": "former-captain", "note": "Owed 1400 scrip from last voyage"}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "24:00", "place": "old-company-decks", "activity": "waiting-for-pay"}
+  ],
+  "knows": [
+    {"fact": "seal-leak-hidden", "source": "pressure-gauge-recording", "willing_when": "topic:door,seal,readings,leak", "keep_source_private": true},
+    {"fact": "inspection-predates-voyage", "source": "witnessed-dock-check", "willing_when": "topic:inspection,door,seal", "keep_source_private": true},
+    {"fact": "dov-silence-clause", "source": "signed-contract", "willing_when": "topic:silence,report,wages,contract", "keep_source_private": true}
+  ]
+}

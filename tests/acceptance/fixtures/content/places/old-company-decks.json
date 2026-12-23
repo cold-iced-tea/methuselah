@@ -1,0 +1,10 @@
+{
+  "id": "old-company-decks",
+  "name": "Old Company Decks, Deck 3",
+  "description": "First-generation company housing with stacked bunks, low ceilings, and damp air-scrubber grates.",
+  "exits": [
+    {"to": "docks-counter", "minutes": 12},
+    {"to": "rings-clinic", "minutes": 25}
+  ],
+  "open_hours": {"from": "00:00", "to": "24:00"}
+}
