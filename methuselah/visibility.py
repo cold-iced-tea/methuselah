@@ -11,6 +11,7 @@ Every player-facing read, lookup, projection, and refusal passes through this mo
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from typing import Any
@@ -328,12 +329,20 @@ def visible_ships_at(conn: sqlite3.Connection, place_id: str) -> list[dict[str, 
     return [dict(s) for s in rows]
 
 
-def _public_trace_id(raw_id: Any, situation_id: Any, seq: int) -> str:
-    """Mask auto-generated trace IDs that embed internal situation IDs."""
-    tid = str(raw_id or f"notice-{seq}")
+def _public_trace_id(
+    raw_id: Any,
+    situation_id: Any,
+    *,
+    sim_time: Any = "",
+    place_id: Any = "",
+    summary: Any = "",
+) -> str:
+    """Mask auto-generated trace IDs that embed internal situation IDs using a seq-independent hash."""
+    tid = str(raw_id or "")
     sit = str(situation_id or "")
-    if (sit and sit in tid) or "-sit:" in tid or ":sit:" in tid:
-        return f"notice-{seq}"
+    if not tid or (sit and sit in tid) or "-sit:" in tid or ":sit:" in tid:
+        digest = hashlib.sha256(f"{sim_time}|{place_id}|{summary}".encode("utf-8")).hexdigest()[:12]
+        return f"notice-{digest}"
     return tid
 
 
@@ -386,7 +395,13 @@ def visible_traces(
             continue
         out.append(
             {
-                "id": _public_trace_id(r["id"], r["situation_id"], int(r["created_event_seq"])),
+                "id": _public_trace_id(
+                    r["id"],
+                    r["situation_id"],
+                    sim_time=r["created_at"],
+                    place_id=r["place_id"],
+                    summary=r["summary"],
+                ),
                 "place": r["place_id"],
                 "channel": r["channel"],
                 "title": r["title"],
@@ -1242,7 +1257,11 @@ def _project_event_for_viewer(
         }
         if "trace_id" in safe_payload:
             safe_payload["trace_id"] = _public_trace_id(
-                safe_payload["trace_id"], payload.get("situation_id"), int(row["seq"])
+                safe_payload["trace_id"],
+                payload.get("situation_id"),
+                sim_time=row["sim_time"],
+                place_id=payload.get("place_id"),
+                summary=payload.get("summary"),
             )
 
     elif etype == "action_executed":
