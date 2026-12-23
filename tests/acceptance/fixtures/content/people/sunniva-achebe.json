@@ -1,6 +1,7 @@
 {
   "id": "sunniva-achebe",
   "name": "Sunniva Achebe",
+  "description": "clinic technician",
   "age": 23,
   "home": "rings-clinic",
   "job": {

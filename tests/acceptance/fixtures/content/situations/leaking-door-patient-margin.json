@@ -39,13 +39,104 @@
   ],
   "resolutions": [
     {
-      "if": [{"op": "contract_state", "contract": "margin-seal-loan", "state": "signed"}],
+      "id": "repair-loan-source-protected",
+      "if": [
+        {"op": "contract_state", "contract": "margin-seal-loan", "state": "signed"},
+        {"op": "value_eq", "subject": "$ship", "key": "source_named", "value": false}
+      ],
       "effects": [
         {"op": "physical_value_changes", "target": "$ship", "field": "seal_integrity", "value": "repaired"},
         {"op": "trace_appears", "where_or_who": "$berth", "fact": "trace-margin-repaired"},
         {"op": "ship_arrives", "ship": "$ship", "after": "9w"},
         {"op": "contract_fulfill", "contract": "margin-seal-loan", "repayment_rate": 1.08}
       ]
+    },
+    {
+      "id": "repair-loan-source-exposed",
+      "if": [
+        {"op": "contract_state", "contract": "margin-seal-loan", "state": "signed"},
+        {"op": "value_eq", "subject": "$ship", "key": "source_named", "value": true}
+      ],
+      "effects": [
+        {"op": "physical_value_changes", "target": "$ship", "field": "seal_integrity", "value": "repaired"},
+        {"op": "trace_appears", "where_or_who": "$berth", "fact": "trace-margin-repaired"}
+      ]
+    },
+    {
+      "id": "reported-and-grounded",
+      "if": [
+        {"op": "value_eq", "subject": "$ship", "key": "audit_filed", "value": true}
+      ],
+      "effects": [
+        {"op": "ship_grounded", "ship": "$ship"},
+        {"op": "trace_appears", "where_or_who": "$port_office", "fact": "inspection-predates-voyage"}
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "offer-seal-loan",
+      "label": "Join Wanjiru in holding 1,900 scrip for the Patient Margin seal loan (your share: 200)",
+      "at": "$counter",
+      "with": "$lender",
+      "requires_facts": ["seal-leak-hidden"],
+      "if": [
+        {"type": "person_knows", "person": "$player", "fact": "seal-leak-hidden"},
+        {"type": "not", "cond": {"type": "contract_status", "contract": "margin-seal-loan", "status": "offered"}},
+        {"type": "not", "cond": {"type": "contract_status", "contract": "margin-seal-loan", "status": "active"}}
+      ],
+      "cost": {"money": 200, "minutes": 20},
+      "effects": [
+        {"type": "money_transfer", "from": "$player", "to": "hold:margin-seal-loan", "amount": 200, "memo": "Player 200 scrip share held for seal loan"},
+        {"type": "money_transfer", "from": "$lender", "to": "hold:margin-seal-loan", "amount": 1700, "memo": "Lender 1,700 scrip share held for seal loan"},
+        {"type": "contract_set", "contract": "margin-seal-loan", "status": "offered"}
+      ],
+      "refusal": "You need 200 scrip and knowledge of the failing seal before offering the repair loan."
+    },
+    {
+      "id": "name-leak-source-to-captain",
+      "label": "Name the former hand as source of the pressure readings",
+      "at": "$berth",
+      "with": "$captain",
+      "requires_facts": ["seal-leak-hidden", "dov-silence-clause"],
+      "if": [{"type": "person_knows", "person": "$player", "fact": "seal-leak-hidden"}, {"type": "person_knows", "person": "$player", "fact": "dov-silence-clause"}],
+      "cost": {"money": 0, "minutes": 5},
+      "effects": [{"type": "set_value", "subject": "$ship", "key": "source_named", "value": true}],
+      "refusal": "Captain Oyelaran has no reason to listen to accusations about a door he says passed inspection."
+    },
+    {
+      "id": "file-port-vacuum-audit",
+      "label": "File the vacuum leak readings with the Port Office",
+      "at": "$port_office",
+      "requires_facts": ["seal-leak-hidden", "inspection-predates-voyage"],
+      "if": [{"type": "person_knows", "person": "$player", "fact": "seal-leak-hidden"}, {"type": "person_knows", "person": "$player", "fact": "inspection-predates-voyage"}],
+      "cost": {"money": 0, "minutes": 15},
+      "effects": [{"type": "set_value", "subject": "$ship", "key": "audit_filed", "value": true}],
+      "refusal": "The port clerk needs documented readings before grounding a ship."
+    },
+    {
+      "id": "inspect-public-filing",
+      "label": "Read the Patient Margin inspection docket on file",
+      "at": "$port_office",
+      "requires_facts": [],
+      "lead_pointed_by": ["margin-sails-in-three-days", "margin-crew-tab", "dov-former-hand"],
+      "if": [
+        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "inspection-on-file"}}
+      ],
+      "cost": {"money": 0, "minutes": 10},
+      "effects": [{"type": "learn_fact", "who": "$player", "fact": "inspection-on-file", "source": "document:port-office:docket"}],
+      "refusal": "You already checked the Patient Margin inspection docket."
+    },
+    {
+      "id": "buy-noodles",
+      "label": "Order a bowl of noodles at the counter",
+      "at": "$counter",
+      "with": "$lender",
+      "requires_facts": [],
+      "if": [],
+      "cost": {"money": 6, "minutes": 10},
+      "effects": [{"type": "money_transfer", "from": "$player", "to": "$lender", "amount": 6, "memo": "bowl of noodles"}],
+      "refusal": "Not enough scrip for a bowl of noodles."
     }
   ],
   "default_outcomes": [

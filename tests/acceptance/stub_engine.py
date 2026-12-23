@@ -27,6 +27,21 @@ INITIAL_PLAYER_NAME = "Kash"
 INITIAL_PLAYER_PLACE = "docks-counter"
 INITIAL_PLAYER_MONEY = 212
 GENERIC_UNKNOWN_REFUSAL = "No knowledge record found."
+GENERIC_ACTION_REFUSAL = "No such action is available here."
+ALLOWED_VOCAB_EFFECTS = {
+    "money_transfer",
+    "contract_set",
+    "person_job",
+    "set_fact",
+    "learn_fact",
+    "set_value",
+    "add_value",
+    "ship_status",
+    "emit_trace",
+    "adjust_trust",
+    "schedule",
+}
+SYSTEM_MONEY_SOURCES = {"world-treasury", "cargo-revenue", "civic:treasury", "public-auction"}
 
 DURATION_RE = re.compile(r"^(\d+)([mhdw])$")
 UNIT_MINUTES = {"m": 1, "h": 60, "d": 1440, "w": 10080}
@@ -100,17 +115,18 @@ def deterministic_roll(seed: int, label: str) -> float:
     return rng.random()
 
 
-def load_content_dir(content_dir: Path) -> dict[str, dict[str, Any]]:
+def load_content_dir(content_dir: Path) -> dict[str, Any]:
     if not content_dir.is_dir():
         raise Fault(f"Content directory not found: {content_dir}")
-    bundle: dict[str, dict[str, Any]] = {
+    bundle: dict[str, Any] = {
         "places": {},
         "people": {},
         "facts": {},
         "ships": {},
         "situations": {},
+        "opening": None,
     }
-    for kind in bundle:
+    for kind in ("places", "people", "facts", "ships", "situations"):
         subdir = content_dir / kind
         if not subdir.is_dir():
             continue
@@ -120,6 +136,9 @@ def load_content_dir(content_dir: Path) -> dict[str, dict[str, Any]]:
             if not obj_id:
                 raise Fault(f"Missing id in {fp}")
             bundle[kind][obj_id] = obj
+    opening_fp = content_dir / "opening.json"
+    if opening_fp.is_file():
+        bundle["opening"] = json.loads(opening_fp.read_text(encoding="utf-8"))
     if not bundle["places"]:
         raise Fault("Content bundle has no places.")
     return bundle
@@ -211,10 +230,12 @@ def build_initial_state(content: dict[str, Any], seed: int, clock_mode: str) -> 
         people_state[pid] = {
             "id": pid,
             "name": pdata["name"],
+            "description": pdata.get("description") or pdata.get("job", {}).get("title") or pdata["name"],
             "place": person_scheduled_place(pdata, 0),
             "job": dict(pdata.get("job", {})),
             "alive": True,
             "on_ship": None,
+            "trust": {},
         }
         claims: list[dict[str, Any]] = []
         for item in pdata.get("knows", []):
@@ -334,6 +355,16 @@ def build_initial_state(content: dict[str, Any], seed: int, clock_mode: str) -> 
             "heir": None,
             "alive": True,
             "dead_predecessors": [],
+            "known_names": ["wanjiru-lindqvist"],
+            "seen_job_notice": False,
+            "seen_heir_notice": False,
+        },
+        "values": {
+            "patient-margin": {
+                "source_named": False,
+                "audit_filed": False,
+                "seal_repaired": False,
+            }
         },
         "people": people_state,
         "knowledge": knowledge,
@@ -421,6 +452,287 @@ def refresh_npc_schedules(state: dict[str, Any], content: dict[str, Any]) -> Non
             pstate["place"] = person_scheduled_place(pdef, minute)
 
 
+def resolve_place_ref(content: dict[str, Any], raw: str) -> str | None:
+    if raw in content["places"]:
+        return raw
+    needle = raw.strip().lower()
+    for pid, p in content["places"].items():
+        if p["name"].lower() == needle:
+            return pid
+    matches = [pid for pid, p in content["places"].items() if needle and needle in p["name"].lower()]
+    return matches[0] if len(matches) == 1 else None
+
+
+def resolve_person_ref(state: dict[str, Any], raw: str) -> str | None:
+    if raw == state["player"]["id"]:
+        return raw
+    if raw in state["people"]:
+        return raw
+    needle = raw.strip().lower()
+    # Exact match on full name or description
+    for pid, p in state["people"].items():
+        if p["name"].lower() == needle or p.get("description", "").lower() == needle:
+            return pid
+    # Match on first name or substring among people present first, then globally
+    cur_place = state["player"]["place"]
+    here = [pid for pid, p in state["people"].items() if p["alive"] and p["place"] == cur_place]
+    for pool in (here, list(state["people"].keys())):
+        hits = [
+            pid
+            for pid in pool
+            if needle
+            and (
+                state["people"][pid]["name"].lower().startswith(needle)
+                or needle in state["people"][pid].get("description", "").lower()
+            )
+        ]
+        if len(hits) == 1:
+            return hits[0]
+    return None
+
+
+def role_bindings_for_situation(sit: dict[str, Any], state: dict[str, Any]) -> dict[str, str]:
+    bindings: dict[str, str] = {"$player": state["player"]["id"]}
+    for r in sit.get("roles", []):
+        if r.get("cast"):
+            bindings[f"${r['role']}"] = r["cast"]
+    return bindings
+
+
+def resolve_var(val: Any, bindings: dict[str, str]) -> Any:
+    if isinstance(val, str) and val in bindings:
+        return bindings[val]
+    return val
+
+
+def _is_not_knows_cond(cond: dict[str, Any]) -> bool:
+    if cond.get("type") != "not":
+        return False
+    inner = cond.get("cond")
+    return isinstance(inner, dict) and inner.get("type") == "person_knows"
+
+
+def _is_lead_action(act: dict[str, Any]) -> bool:
+    conds = act.get("if", [])
+    return bool(conds) and all(_is_not_knows_cond(c) for c in conds)
+
+
+def _eval_action_cond(cond: dict[str, Any], state: dict[str, Any], bindings: dict[str, str], known: set[str]) -> bool:
+    ctype = cond.get("type") or cond.get("op")
+    if ctype == "not":
+        return not _eval_action_cond(cond["cond"], state, bindings, known)
+    if ctype in {"person_knows", "player_knows"}:
+        fact = resolve_var(cond.get("fact"), bindings)
+        who = resolve_var(cond.get("person", "$player"), bindings)
+        if who == state["player"]["id"]:
+            return fact in known
+        return any(c["fact"] == fact for c in state["knowledge"].get(who, []))
+    if ctype == "contract_status":
+        cid = cond.get("contract")
+        c = state["contracts"].get(cid, {})
+        return c.get("state") == cond.get("status")
+    return True
+
+
+def list_available_actions(state: dict[str, Any], content: dict[str, Any], *, include_unpointed_leads: bool = False) -> list[dict[str, Any]]:
+    """Return actions available at player's current place.
+
+    - Actions depending on unlearned facts are NEVER included.
+    - Lead actions (whose only condition is `not person_knows`) are omitted from
+      `act` listings until something (a conversation, trace, or pointer fact)
+      has pointed the player there, unless `include_unpointed_leads=True` (when
+      the player explicitly asks in their own words).
+    """
+    known = player_known_fact_ids(state)
+    cur_place = state["player"]["place"]
+    out: list[dict[str, Any]] = []
+    for sit in sorted(content["situations"].values(), key=lambda x: x["id"]):
+        if state["situations"].get(sit["id"], {}).get("state") == "resolved":
+            continue
+        bindings = role_bindings_for_situation(sit, state)
+        for act in sit.get("actions", []):
+            at_place = resolve_var(act.get("at"), bindings)
+            if at_place and at_place != cur_place:
+                continue
+            with_person = resolve_var(act.get("with"), bindings)
+            if with_person and with_person in state["people"]:
+                pstate = state["people"][with_person]
+                if not pstate["alive"] or pstate["place"] != cur_place:
+                    continue
+            req_facts = list(act.get("requires_facts", []))
+            if any(f not in known for f in req_facts):
+                continue
+            if not all(_eval_action_cond(c, state, bindings, known) for c in act.get("if", [])):
+                continue
+            is_lead = _is_lead_action(act)
+            if is_lead and not include_unpointed_leads:
+                pointers = set(act.get("lead_pointed_by", []))
+                if not (pointers & known):
+                    continue
+            out.append(
+                {
+                    "id": act["id"],
+                    "label": act["label"],
+                    "situation": sit["id"],
+                    "at": at_place,
+                    "with": with_person,
+                    "cost": act.get("cost", {"money": 0, "minutes": 0}),
+                    "effects": act.get("effects", []),
+                    "bindings": bindings,
+                    "is_lead": is_lead,
+                }
+            )
+    return out
+
+
+def evaluate_situation_resolutions(state: dict[str, Any], content: dict[str, Any], minute: int, seq: int) -> None:
+    """Evaluate exclusive situation resolutions after state-changing effects."""
+    sit_state = state["situations"].get("leaking-door-patient-margin")
+    if not sit_state or sit_state["state"] == "resolved":
+        return
+    vals = state["values"].setdefault("patient-margin", {})
+    loan = state["contracts"].get("margin-seal-loan", {})
+    ship = state["ships"].get("patient-margin")
+    if not ship:
+        return
+    if loan.get("state") in {"signed", "active"} and vals.get("source_named"):
+        sit_state["state"] = "resolved"
+        sit_state["outcome"] = "repair-loan-source-exposed"
+        ship["seal_repaired"] = True
+        state["traces"].append({"fact": "trace-margin-repaired", "where_or_who": "berth-14", "time": minute, "event_seq": seq})
+    elif loan.get("state") in {"signed", "active"} and not vals.get("source_named"):
+        sit_state["state"] = "resolved"
+        sit_state["outcome"] = "repair-loan-source-protected"
+        ship["seal_repaired"] = True
+    elif vals.get("audit_filed") and not ship.get("seal_repaired"):
+        sit_state["state"] = "resolved"
+        sit_state["outcome"] = "reported-and-grounded"
+        ship["status"] = "grounded"
+        ship["outcome"] = "grounded"
+        state["due_queue"] = [q for q in state["due_queue"] if q.get("kind") not in {"margin_departs", "margin_resolve"}]
+        state["traces"].append({"fact": "inspection-predates-voyage", "where_or_who": "port-office", "time": minute, "event_seq": seq})
+
+
+def apply_vocab_effect(
+    state: dict[str, Any],
+    content: dict[str, Any],
+    eff: dict[str, Any],
+    bindings: dict[str, str],
+    minute: int,
+    seq: int,
+) -> None:
+    etype = eff.get("type")
+    if etype == "money_transfer":
+        src = resolve_var(eff["from"], bindings)
+        dst = resolve_var(eff["to"], bindings)
+        ledger_transfer(state, src, dst, int(eff["amount"]), str(eff.get("memo", "effect")), minute)
+    elif etype == "set_value":
+        subj = resolve_var(eff["subject"], bindings)
+        state["values"].setdefault(subj, {})[eff["key"]] = eff["value"]
+    elif etype == "add_value":
+        subj = resolve_var(eff["subject"], bindings)
+        cur = state["values"].setdefault(subj, {}).get(eff["key"], 0)
+        state["values"][subj][eff["key"]] = cur + eff["delta"]
+    elif etype == "learn_fact":
+        who = resolve_var(eff["who"], bindings)
+        fact = resolve_var(eff["fact"], bindings)
+        add_claim(state, content, who, fact, str(eff.get("source", "observed")), minute, seq)
+    elif etype == "adjust_trust":
+        who = resolve_var(eff["person"], bindings)
+        other = resolve_var(eff["other"], bindings)
+        if who in state["people"]:
+            cur = state["people"][who].setdefault("trust", {}).get(other, 0)
+            state["people"][who]["trust"][other] = max(-100, min(100, cur + int(eff["delta"])))
+    elif etype == "emit_trace":
+        where = resolve_var(eff["where"], bindings)
+        fact = resolve_var(eff["fact"], bindings)
+        state["traces"].append({"fact": fact, "where_or_who": where, "time": minute, "event_seq": seq})
+    elif etype == "set_fact":
+        fid = resolve_var(eff["fact"], bindings)
+        if fid in content["facts"] and "hidden" in eff:
+            content["facts"][fid]["hidden"] = bool(eff["hidden"])
+    elif etype == "contract_set":
+        cid = eff["contract"]
+        if cid in state["contracts"]:
+            state["contracts"][cid]["state"] = eff["status"]
+            if eff["status"] == "offered":
+                state["contracts"][cid]["offered_by"] = bindings.get("$player", state["player"]["id"])
+
+
+def validate_attempt_effects(state: dict[str, Any], content: dict[str, Any], effects: Any) -> list[dict[str, Any]]:
+    if not isinstance(effects, list) or not effects:
+        raise Refusal("attempt requires a non-empty JSON list of vocabulary effects.")
+    pid = state["player"]["id"]
+    cur_place = state["player"]["place"]
+    known = player_known_fact_ids(state)
+    present_ids = {p["id"] for p in state["people"].values() if p["alive"] and p["place"] == cur_place}
+    present_ids.add(pid)
+    # Track cumulative player spend across effects in one attempt so money cannot be created/overdrawn
+    planned_spend = 0
+    validated: list[dict[str, Any]] = []
+
+    for eff in effects:
+        if not isinstance(eff, dict) or not isinstance(eff.get("type"), str):
+            raise Refusal("Each effect must be a JSON object with a 'type' field.")
+        etype = eff["type"]
+        if etype == "resolve_situation":
+            raise Refusal("Improvised attempts cannot resolve a situation directly.")
+        if etype not in ALLOWED_VOCAB_EFFECTS:
+            raise Refusal(f"Effect type {etype!r} is outside the allowed vocabulary.")
+
+        if etype == "money_transfer":
+            src = pid if eff.get("from") == "$player" else eff.get("from")
+            dst = pid if eff.get("to") == "$player" else eff.get("to")
+            amt = eff.get("amount")
+            if eff.get("allow_debt"):
+                raise Refusal("Improvised attempts cannot create money via allow_debt.")
+            if not isinstance(amt, int) or isinstance(amt, bool) or amt <= 0:
+                raise Refusal("Money transfer amount must be a positive integer.")
+            if src in SYSTEM_MONEY_SOURCES or src not in state["balances"]:
+                raise Refusal("Improvised attempts cannot create money from system or unknown accounts.")
+            if dst not in state["balances"] or dst == src:
+                raise Refusal("Invalid transfer recipient.")
+            if src not in present_ids or dst not in present_ids:
+                raise Refusal("Both parties to an improvised payment must be present.")
+            if src == pid:
+                planned_spend += amt
+                if state["balances"].get(pid, 0) < planned_spend:
+                    raise Refusal("Insufficient funds for improvised transfer.")
+            elif state["balances"].get(src, 0) < amt:
+                raise Refusal("Source lacks funds for improvised transfer.")
+
+        elif etype in {"set_fact", "learn_fact"}:
+            fid = eff.get("fact")
+            fobj = content["facts"].get(fid)
+            if fobj is None:
+                raise Refusal("Unknown fact in attempt effect.")
+            if fobj.get("hidden") and fid not in known:
+                raise Refusal("Improvised attempts cannot reveal an unlearned hidden fact.")
+            if etype == "learn_fact":
+                who = pid if eff.get("who") == "$player" else eff.get("who")
+                if who not in present_ids:
+                    raise Refusal("Target person is not present.")
+
+        elif etype == "adjust_trust":
+            who = eff.get("person")
+            if who not in present_ids:
+                raise Refusal("Target person is not present.")
+
+        elif etype == "emit_trace":
+            fid = eff.get("fact")
+            fobj = content["facts"].get(fid)
+            if fobj and fobj.get("hidden") and fid not in known:
+                raise Refusal("Improvised attempts cannot emit a trace for an unlearned hidden fact.")
+
+        elif etype == "person_job":
+            who = pid if eff.get("person") == "$player" else eff.get("person")
+            if who not in present_ids:
+                raise Refusal("Target person is not present.")
+
+        validated.append(eff)
+    return validated
+
+
 def apply_event(state: dict[str, Any], content: dict[str, Any], seq: int, minute: int, kind: str, payload: dict[str, Any]) -> None:
     """Pure deterministic reducer: applies a resolved event from the log."""
     state["game_minute"] = max(state["game_minute"], minute)
@@ -441,6 +753,9 @@ def apply_event(state: dict[str, Any], content: dict[str, Any], seq: int, minute
         return
 
     if kind == "talk_learned":
+        speaker = payload.get("with")
+        if speaker and speaker not in state["player"].setdefault("known_names", []):
+            state["player"]["known_names"].append(speaker)
         for item in payload.get("learned", []):
             add_claim(
                 state,
@@ -521,8 +836,24 @@ def apply_event(state: dict[str, Any], content: dict[str, Any], seq: int, minute
         elif action == "job_take":
             job = state["jobs_catalog"][params["job_id"]]
             state["player"]["job"] = dict(job)
+            state["player"]["seen_job_notice"] = True
         elif action == "heir_name":
             state["player"]["heir"] = params["person"]
+            state["player"]["seen_heir_notice"] = True
+        elif action == "act":
+            cost_min = int(params.get("cost_minutes", 0))
+            if cost_min > 0:
+                state["game_minute"] = max(state["game_minute"], minute + cost_min)
+                refresh_npc_schedules(state, content)
+            bindings = params.get("bindings", {"$player": actor})
+            for eff in params.get("effects", []):
+                apply_vocab_effect(state, content, eff, bindings, state["game_minute"], seq)
+            evaluate_situation_resolutions(state, content, state["game_minute"], seq)
+        elif action == "attempt":
+            bindings = {"$player": actor}
+            for eff in params.get("effects", []):
+                apply_vocab_effect(state, content, eff, bindings, minute, seq)
+            evaluate_situation_resolutions(state, content, minute, seq)
         elif action == "contract_offer":
             cid = params["contract_id"]
             c = state["contracts"][cid]
@@ -576,6 +907,7 @@ def apply_event(state: dict[str, Any], content: dict[str, Any], seq: int, minute
         if cid == "margin-seal-loan":
             ship = state["ships"][c["ship"]]
             ship["seal_repaired"] = True
+            state["values"].setdefault("patient-margin", {})["seal_repaired"] = True
             state["traces"].append(
                 {"fact": "trace-margin-repaired", "where_or_who": "berth-14", "time": minute, "event_seq": seq}
             )
@@ -583,6 +915,7 @@ def apply_event(state: dict[str, Any], content: dict[str, Any], seq: int, minute
             state["due_queue"] = [
                 q for q in state["due_queue"] if q.get("stable_id") != f"decision:contract-expiring:{cid}"
             ]
+            evaluate_situation_resolutions(state, content, minute, seq)
         return
 
     if kind == "contract_cancelled":
@@ -1107,7 +1440,18 @@ def execute(argv: list[str]) -> tuple[int, dict[str, Any], bool]:
             append_and_apply(conn, state, content, 0, "game_init", {"seed": seed})
             save_cached_state(conn, state)
             conn.execute("COMMIT;")
-            return 0, {"ok": True, "data": {"seed": seed, "clock": clock_mode, "time": format_game_time(0), "place": state["player"]["place"], "money": state["balances"][state["player"]["id"]]}}, json_mode
+            opening_text = (content.get("opening") or {}).get("text", "")
+            return 0, {
+                "ok": True,
+                "data": {
+                    "seed": seed,
+                    "clock": clock_mode,
+                    "time": format_game_time(0),
+                    "place": state["player"]["place"],
+                    "money": state["balances"][state["player"]["id"]],
+                    "opening": opening_text,
+                },
+            }, json_mode
         except Exception:
             if conn.in_transaction:
                 conn.execute("ROLLBACK;")
@@ -1149,14 +1493,49 @@ def dispatch_command(
     minute = state["game_minute"]
     pid = state["player"]["id"]
 
+    if cmd == "help":
+        return {
+            "summary": "You can look around, talk to people here, walk to nearby places, wait for time to pass, check available actions, take work, pay scrip, make promises, or name an heir.",
+            "suggestions": [
+                "look — see where you are, who is here, and nearby places with walking times and hours",
+                "talk PERSON --topic TEXT — speak with someone present using their name or description",
+                "move PLACE — walk to a connected place using its name",
+                "act — see specific actions you can take here right now",
+                "wait DURATION — let minutes, hours, days, or weeks pass (e.g. 2h, 1d)",
+                "pay PERSON AMOUNT --for TEXT — propose paying someone scrip",
+                "job list — check open work",
+                "heir name PERSON — register a living resident as your heir",
+            ],
+        }
+
     if cmd == "look":
         place_id = state["player"]["place"]
         place = content["places"][place_id]
-        present = [
-            {"id": p["id"], "name": p["name"], "job": p["job"].get("title", "")}
-            for p in sorted(state["people"].values(), key=lambda x: x["id"])
-            if p["alive"] and p["place"] == place_id and p["id"] != pid
-        ]
+        known_names = set(state["player"].get("known_names", []))
+        present = []
+        for p in sorted(state["people"].values(), key=lambda x: x["id"]):
+            if p["alive"] and p["place"] == place_id and p["id"] != pid:
+                is_known = p["id"] in known_names or storyteller
+                present.append(
+                    {
+                        "id": p["id"],
+                        "display": p["name"] if is_known else p.get("description", p["name"]),
+                        "name": p["name"] if is_known else None,
+                        "description": p.get("description", p["job"].get("title", "")),
+                        "job": p["job"].get("title", ""),
+                    }
+                )
+        exits_info = []
+        for ex in place.get("exits", []):
+            dest = content["places"].get(ex["to"], {})
+            exits_info.append(
+                {
+                    "to": ex["to"],
+                    "name": dest.get("name", ex["to"]),
+                    "minutes": ex["minutes"],
+                    "open_hours": dest.get("open_hours"),
+                }
+            )
         return {
             "time": format_game_time(minute),
             "game_minute": minute,
@@ -1164,12 +1543,76 @@ def dispatch_command(
                 "id": place_id,
                 "name": place["name"],
                 "description": place["description"],
-                "exits": place.get("exits", []),
+                "exits": exits_info,
+                "open_hours": place.get("open_hours"),
                 "open": is_place_open(place, minute),
             },
             "people": present,
             "traces": public_traces_at(state, content, place_id),
         }
+
+    if cmd == "act":
+        if not args:
+            avail = list_available_actions(state, content, include_unpointed_leads=False)
+            return {
+                "place": state["player"]["place"],
+                "actions": [
+                    {"id": a["id"], "label": a["label"], "cost": a["cost"]}
+                    for a in avail
+                ],
+            }
+        # Asking by ID or in plain words also accepts unpointed leads (but NEVER unlearned-fact-gated actions!).
+        query = " ".join(args).strip()
+        qlow = query.lower()
+        qwords = set(re.findall(r"[a-z0-9]+", qlow))
+        avail_all = list_available_actions(state, content, include_unpointed_leads=True)
+        match = next((a for a in avail_all if a["id"] == query or a["label"].lower() == qlow), None)
+        if match is None and qwords:
+            # Match plain-word ask against action label tokens
+            best: tuple[int, dict[str, Any]] | None = None
+            for a in avail_all:
+                lwords = set(re.findall(r"[a-z0-9]+", a["label"].lower()))
+                overlap = len(qwords & lwords)
+                if overlap >= 2 and (best is None or overlap > best[0]):
+                    best = (overlap, a)
+            if best is not None:
+                match = best[1]
+        if match is None:
+            # Player-safe filter BEFORE lookup: unknown action and unlearned-fact-gated action give identical refusal!
+            raise Refusal(GENERIC_ACTION_REFUSAL)
+        cost_money = int(match.get("cost", {}).get("money", 0))
+        if cost_money > 0 and state["balances"].get(pid, 0) < cost_money:
+            raise Refusal("Insufficient funds for this action.")
+        return create_proposal(
+            conn,
+            state,
+            content,
+            "act",
+            {
+                "action_id": match["id"],
+                "situation": match["situation"],
+                "cost_money": cost_money,
+                "cost_minutes": int(match.get("cost", {}).get("minutes", 0)),
+                "effects": match["effects"],
+                "bindings": match["bindings"],
+            },
+        )
+
+    if cmd == "attempt":
+        text, args = parse_flag(args, "--text", required=True)
+        effects_raw, args = parse_flag(args, "--effects", required=True)
+        try:
+            effects = json.loads(effects_raw)  # type: ignore[arg-type]
+        except json.JSONDecodeError as exc:
+            raise Refusal(f"Invalid JSON for --effects: {exc}") from exc
+        validated = validate_attempt_effects(state, content, effects)
+        return create_proposal(
+            conn,
+            state,
+            content,
+            "attempt",
+            {"text": text, "effects": validated, "improvised": True},
+        )
 
     if cmd == "people":
         place_id = state["player"]["place"]
@@ -1193,9 +1636,10 @@ def dispatch_command(
     if cmd == "move":
         if not args:
             raise Fault("move requires PLACE")
-        dest_id = args[0]
-        if dest_id not in content["places"]:
-            raise Refusal(f"Unknown place: {dest_id}")
+        raw_dest = " ".join(args)
+        dest_id = resolve_place_ref(content, raw_dest)
+        if dest_id is None:
+            raise Refusal(f"Unknown place: {raw_dest}")
         cur_id = state["player"]["place"]
         if dest_id == cur_id:
             raise Refusal(f"Already at {dest_id}.")
@@ -1209,7 +1653,7 @@ def dispatch_command(
             raise Refusal(f"{dest_place['name']} is closed at {format_game_time(minute + travel)}.")
         advance_clock_to(conn, state, content, minute + travel, through=True)
         append_and_apply(conn, state, content, minute + travel, "move", {"from_place": cur_id, "to_place": dest_id, "to_minute": minute + travel})
-        return {"place": dest_id, "time": format_game_time(state["game_minute"]), "game_minute": state["game_minute"]}
+        return {"place": dest_id, "name": dest_place["name"], "time": format_game_time(state["game_minute"]), "game_minute": state["game_minute"]}
 
     if cmd == "wait":
         through, args = parse_bool_flag(args, "--through")
@@ -1222,9 +1666,10 @@ def dispatch_command(
         topic, args = parse_flag(args, "--topic", required=True)
         if not args:
             raise Fault("talk requires PERSON")
-        target_id = args[0]
-        if target_id not in state["people"]:
-            raise Refusal(f"Unknown person: {target_id}")
+        raw_target = " ".join(args)
+        target_id = resolve_person_ref(state, raw_target)
+        if target_id is None or target_id not in state["people"]:
+            raise Refusal(f"Unknown person: {raw_target}")
         target = state["people"][target_id]
         if not target["alive"] or target["place"] != state["player"]["place"]:
             raise Refusal(f"{target['name']} is not here.")
@@ -1250,21 +1695,22 @@ def dispatch_command(
                     "keep_source_private": bool(claim.get("keep_source_private", False)),
                 }
             )
-        if learned_events:
-            append_and_apply(conn, state, content, minute, "talk_learned", {"with": target_id, "topic": topic, "learned": learned_events})
-        return {"person": target_id, "topic": topic, "shared": shared}
+        # Always record meeting the person so their name becomes known
+        append_and_apply(conn, state, content, minute, "talk_learned", {"with": target_id, "topic": topic, "learned": learned_events})
+        return {"person": target_id, "name": target["name"], "topic": topic, "shared": shared}
 
     if cmd == "tell":
         fact_id, args = parse_flag(args, "--fact", required=True)
         if not args:
             raise Fault("tell requires PERSON")
-        target_id = args[0]
+        raw_target = " ".join(args)
         # Filter against player knowledge BEFORE looking up fact_id in content!
         known = player_known_fact_ids(state)
         if fact_id not in known:
             raise Refusal(GENERIC_UNKNOWN_REFUSAL)
-        if target_id not in state["people"]:
-            raise Refusal(f"Unknown person: {target_id}")
+        target_id = resolve_person_ref(state, raw_target)
+        if target_id is None or target_id not in state["people"]:
+            raise Refusal(f"Unknown person: {raw_target}")
         if state["people"][target_id]["place"] != state["player"]["place"]:
             raise Refusal(f"{state['people'][target_id]['name']} is not here.")
         return create_proposal(conn, state, content, "tell", {"to": target_id, "fact": fact_id})
@@ -1279,11 +1725,13 @@ def dispatch_command(
         memo, args = parse_flag(args, "--for", required=True)
         if len(args) < 2:
             raise Fault("pay requires PERSON AMOUNT")
-        target_id, amt_str = args[0], args[1]
+        amt_str = args[-1]
+        raw_target = " ".join(args[:-1])
+        target_id = resolve_person_ref(state, raw_target)
         if target_id == pid:
             raise Refusal("Cannot pay yourself.")
-        if target_id not in state["people"]:
-            raise Refusal(f"Unknown recipient: {target_id}")
+        if target_id is None or target_id not in state["people"]:
+            raise Refusal(f"Unknown recipient: {raw_target}")
         try:
             amount = int(amt_str)
         except ValueError as exc:
@@ -1378,7 +1826,10 @@ def dispatch_command(
                 raise Refusal(f"Unknown job: {jid}")
             if state["player"]["job"] is not None:
                 raise Refusal("Already hold a job; quit first.")
-            return create_proposal(conn, state, content, "job_take", {"job_id": jid})
+            prop = create_proposal(conn, state, content, "job_take", {"job_id": jid})
+            if not state["player"].get("seen_job_notice"):
+                prop["notice"] = "Taking this shift commits several hours of your day; others will keep acting on their own schedules meanwhile."
+            return prop
         if sub == "quit":
             if state["player"]["job"] is None:
                 raise Refusal("No active job to quit.")
@@ -1396,9 +1847,10 @@ def dispatch_command(
         if sub == "add":
             to_person, sub_args = parse_flag(sub_args, "--to", required=True)
             text, sub_args = parse_flag(sub_args, "--text", required=True)
-            if to_person not in state["people"]:
+            resolved = resolve_person_ref(state, to_person or "")
+            if resolved is None or resolved not in state["people"]:
                 raise Refusal(f"Unknown person: {to_person}")
-            return create_proposal(conn, state, content, "promise_add", {"to": to_person, "text": text})
+            return create_proposal(conn, state, content, "promise_add", {"to": resolved, "text": text})
         if sub in {"keep", "break"}:
             if not sub_args:
                 raise Fault(f"promise {sub} requires PROMISE_ID")
@@ -1415,12 +1867,16 @@ def dispatch_command(
     if cmd == "heir":
         if len(args) < 2 or args[0] != "name":
             raise Fault("heir requires: heir name PERSON")
-        person = args[1]
+        raw_person = " ".join(args[1:])
+        person = resolve_person_ref(state, raw_person)
         if person == pid:
             raise Refusal("Cannot name yourself as your own heir.")
-        if person not in state["people"] or not state["people"][person]["alive"]:
-            raise Refusal(f"Unknown or ineligible heir: {person}")
-        return create_proposal(conn, state, content, "heir_name", {"person": person})
+        if person is None or person not in state["people"] or not state["people"][person]["alive"]:
+            raise Refusal(f"Unknown or ineligible heir: {raw_person}")
+        prop = create_proposal(conn, state, content, "heir_name", {"person": person})
+        if not state["player"].get("seen_heir_notice"):
+            prop["notice"] = "Under Ceres law, a named heir inherits what remains of your estate after debts if you die, and keeps only their own knowledge."
+        return prop
 
     if cmd == "confirm":
         by_player, args = parse_flag(args, "--by-player")
@@ -1460,8 +1916,23 @@ def dispatch_command(
             non_priv = [c["source"] for c in vis if c["source"] != "private-source"]
             extra["effective_source"] = non_priv[0] if non_priv else f"told-by:{pid}"
 
+        elif action == "attempt":
+            validate_attempt_effects(state, content, params.get("effects", []))
+            extra["improvised"] = True
+            extra["text"] = params.get("text", "")
+        elif action == "act":
+            cost_money = int(params.get("cost_money", 0))
+            if cost_money > 0 and state["balances"].get(pid, 0) < cost_money:
+                raise Refusal("Insufficient funds for this action.")
+
         append_and_apply(conn, state, content, minute, "proposal_confirmed", extra)
-        return {"confirmed": True, "proposal_id": prop_id, "action": action, "by_player": by_player or ""}
+        return {
+            "confirmed": True,
+            "proposal_id": prop_id,
+            "action": action,
+            "by_player": by_player or "",
+            "improvised": bool(extra.get("improvised", False)),
+        }
 
     if cmd == "decline":
         if not args:
