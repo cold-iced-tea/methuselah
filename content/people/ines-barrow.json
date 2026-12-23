@@ -65,7 +65,8 @@
       "from": "00:00",
       "to": "06:30",
       "place": "berth-14",
-      "activity": "Sleeping aboard the Patient Margin"
+      "activity": "Sleeping aboard the Patient Margin",
+      "seen_as": "Off watch behind the airlock collar"
     },
     {
       "days": [
@@ -110,7 +111,8 @@
       "from": "08:10",
       "to": "09:10",
       "place": "wanjiru-counter",
-      "activity": "Breakfast with crew on the tab"
+      "activity": "Breakfast with crew on the tab",
+      "seen_as": "Eating breakfast with two crewmates"
     },
     {
       "days": [
@@ -170,7 +172,8 @@
       "from": "18:10",
       "to": "19:00",
       "place": "repair-yard",
-      "activity": "Checking spares and manifold prices"
+      "activity": "Checking spares and manifold prices",
+      "seen_as": "Looking over parts along the yard wall"
     },
     {
       "days": [

@@ -83,7 +83,8 @@
       "from": "07:00",
       "to": "16:00",
       "place": "tram-gate-occator",
-      "activity": "Supervising Occator refinery dispatch and shift boards"
+      "activity": "Supervising Occator refinery dispatch and shift boards",
+      "seen_as": "Reading the shift board by the tram platform"
     },
     {
       "days": [

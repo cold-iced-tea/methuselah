@@ -127,7 +127,8 @@
       "from": "18:30",
       "to": "24:00",
       "place": "old-company-decks-1",
-      "activity": "Checking payment ledger and resting"
+      "activity": "Checking payment ledger and resting",
+      "seen_as": "Sitting behind the kiosk counter with a slate"
     }
   ],
   "knows": [

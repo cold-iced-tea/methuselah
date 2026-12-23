@@ -87,7 +87,8 @@
       "from": "06:50",
       "to": "15:00",
       "place": "clinic-spinning-ward",
-      "activity": "Tending the 1 g centrifuge ward and intake logs"
+      "activity": "Tending the 1 g centrifuge ward and intake logs",
+      "seen_as": "Working behind the clinic intake desk"
     },
     {
       "days": [

@@ -88,7 +88,8 @@
       "from": "07:20",
       "to": "16:30",
       "place": "port-office",
-      "activity": "Indexing ship manifests, inspection filings, and telemetry gaps"
+      "activity": "Indexing ship manifests, inspection filings, and telemetry gaps",
+      "seen_as": "Sorting stamped dockets behind the glass counter"
     },
     {
       "days": [

@@ -149,7 +149,8 @@
       "from": "12:15",
       "to": "14:00",
       "place": "berth-14",
-      "activity": "Hanging around the Patient Margin gangway"
+      "activity": "Hanging around the Patient Margin gangway",
+      "seen_as": "Waiting near the south berth gangway"
     },
     {
       "days": [

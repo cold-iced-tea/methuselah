@@ -86,7 +86,8 @@
       "from": "08:15",
       "to": "16:30",
       "place": "civic-registry",
-      "activity": "Recording deaths, heirs, and estate filings"
+      "activity": "Recording deaths, heirs, and estate filings",
+      "seen_as": "Writing in a bound volume behind the registry desk"
     },
     {
       "days": [

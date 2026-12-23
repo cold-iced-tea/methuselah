@@ -82,7 +82,8 @@
       "from": "07:30",
       "to": "17:00",
       "place": "port-office",
-      "activity": "Reviewing safety inspections and berth clearances"
+      "activity": "Reviewing safety inspections and berth clearances",
+      "seen_as": "Flipping through carbon dockets behind the glass"
     },
     {
       "days": [

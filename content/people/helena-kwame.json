@@ -67,7 +67,8 @@
       "from": "07:30",
       "to": "11:00",
       "place": "berths-north",
-      "activity": "Checking Earth passenger cabins and sealed mail pouches"
+      "activity": "Checking Earth passenger cabins and sealed mail pouches",
+      "seen_as": "Checking tagged pouches beside the north berth lock"
     },
     {
       "days": [
@@ -97,7 +98,8 @@
       "from": "11:10",
       "to": "12:30",
       "place": "port-office",
-      "activity": "Filing outbound Earth manifests and light-delay headers"
+      "activity": "Filing outbound Earth manifests and light-delay headers",
+      "seen_as": "Turning in stamped folders at the filing counter"
     },
     {
       "days": [

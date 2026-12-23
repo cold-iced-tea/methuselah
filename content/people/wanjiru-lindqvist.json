@@ -96,7 +96,8 @@
       "from": "06:00",
       "to": "15:00",
       "place": "wanjiru-counter",
-      "activity": "Running the noodle counter and credit slate"
+      "activity": "Running the noodle counter and credit slate",
+      "seen_as": "Serving bowls behind the kettle"
     },
     {
       "days": [
@@ -111,7 +112,8 @@
       "from": "15:00",
       "to": "19:30",
       "place": "wanjiru-counter",
-      "activity": "Evening counter service and bookkeeping"
+      "activity": "Evening counter service and bookkeeping",
+      "seen_as": "Wiping the counter and totaling a small slate"
     },
     {
       "days": [
