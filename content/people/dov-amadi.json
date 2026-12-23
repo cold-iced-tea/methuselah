@@ -1,0 +1,89 @@
+{
+  "id": "dov-amadi",
+  "name": "Dov Amadi",
+  "age": 50,
+  "tier": "named",
+  "home": "old-company-decks-3",
+  "job": {"title": null, "place": null, "pay": 0},
+  "money": 80,
+  "traits": ["cautious", "experienced", "quiet"],
+  "skills": ["deck-work", "maintenance", "dock-loading"],
+  "wants": [
+    "Collect his unpaid 1,400 scrip final voyage pay",
+    "Keep his name off any complaint under the silence clause",
+    "Make sure nobody sleeps behind a leaking door blind"
+  ],
+  "relationships": [
+    {"to": "captain-oyelaran", "kind": "former-captain", "trust": -25, "note": "Owed 1,400 scrip and bound by silence clause."},
+    {"to": "teo", "kind": "former-crew", "trust": 50, "note": "Good kid who actually reads the gauges."},
+    {"to": "wanjiru-lindqvist", "kind": "acquaintance", "trust": 40, "note": "Knows she keeps a quiet ear."},
+    {"to": "jorgen-maki", "kind": "neighbor", "trust": 35, "note": "Bunks on the same corridor of Deck 3."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "08:00", "place": "old-company-decks-3", "activity": "Sleeping in bunk pod"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:00", "to": "15:00", "place": "old-company-decks-3", "activity": "Keeping low on Deck 3, mending straps"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:00", "to": "15:15", "place": "old-company-decks-3", "activity": "Transit to Wanjiru's Counter"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:15", "to": "16:30", "place": "wanjiru-counter", "activity": "Late afternoon noodles away from dock crews"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "16:30", "to": "16:45", "place": "wanjiru-counter", "activity": "Transit to Old Company Decks, Deck 3"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "16:45", "to": "24:00", "place": "old-company-decks-3", "activity": "Quiet evening on Deck 3"}
+  ],
+  "knows": [
+    {
+      "fact": "pm-seal-leaking-vacuum",
+      "belief": true,
+      "source": "witnessed:patient-margin",
+      "learned_at": "2260-08-05T14:00",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "any", "conds": [
+          {"type": "asked_about", "topic": "door"},
+          {"type": "asked_about", "topic": "seal"},
+          {"type": "asked_about", "topic": "patient-margin"}
+        ]}
+      ]
+    },
+    {
+      "fact": "pm-dov-holds-readings",
+      "belief": true,
+      "source": "personal:recorded-gauges",
+      "learned_at": "2260-08-05T15:00",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "asked_about", "topic": "readings"}
+      ]
+    },
+    {
+      "fact": "pm-dov-silence-clause",
+      "belief": true,
+      "source": "personal:signed-contract",
+      "learned_at": "2260-08-11T16:00",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "any", "conds": [
+          {"type": "asked_about", "topic": "clause"},
+          {"type": "asked_about", "topic": "pay"}
+        ]}
+      ]
+    },
+    {
+      "fact": "pm-inspection-pressurized",
+      "belief": true,
+      "source": "document:port-office:inspection-pm-2260",
+      "learned_at": "2260-08-12T10:30",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "asked_about", "topic": "inspection"}
+      ]
+    },
+    {
+      "fact": "pm-seal-quote-deferred",
+      "belief": true,
+      "source": "told_by:petra-solis",
+      "learned_at": "2260-08-11T18:00",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "asked_about", "topic": "seal"}
+      ]
+    }
+  ]
+}

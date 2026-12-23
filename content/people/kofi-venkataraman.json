@@ -1,0 +1,43 @@
+{
+  "id": "kofi-venkataraman",
+  "name": "Kofi Venkataraman",
+  "age": 52,
+  "tier": "named",
+  "home": "outer-rings-terrace",
+  "job": {"title": "Council member", "place": "outer-rings-terrace", "pay": 160},
+  "money": 4200,
+  "traits": ["measured", "political", "guarded"],
+  "skills": ["politics", "negotiation", "civic-law", "records"],
+  "wants": [
+    "Fund Ceres's air-right subsidy without losing the next election",
+    "Close the Earth-company dock concession quietly"
+  ],
+  "relationships": [
+    {"to": "mirembe-castellanos", "kind": "official", "trust": 20, "note": "Chairs the ethics review panel overseeing the Civic Registry."},
+    {"to": "chidi-okonkwo", "kind": "liaison", "trust": 35, "note": "Uses Chidi to sound out berth holders and shipping agents."},
+    {"to": "adaeze-rao", "kind": "constituent", "trust": 10, "note": "Respects her output numbers at Occator."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "08:00", "place": "outer-rings-terrace", "activity": "Sleeping at home"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:00", "to": "13:00", "place": "outer-rings-terrace", "activity": "Council hearings and concession drafts"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "13:00", "to": "13:15", "place": "outer-rings-terrace", "activity": "Transit to Middle Rings Plaza"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "13:15", "to": "14:45", "place": "middle-rings-plaza", "activity": "Lunch meetings with clerks and ward representatives"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "14:45", "to": "15:00", "place": "middle-rings-plaza", "activity": "Transit to Outer Rings Terrace"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:00", "to": "24:00", "place": "outer-rings-terrace", "activity": "Evening correspondence and home"}
+  ],
+  "knows": [
+    {
+      "fact": "dock-sale-proposal",
+      "belief": true,
+      "source": "personal:draft-negotiation",
+      "learned_at": "2260-07-28T16:00",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "any", "conds": [
+          {"type": "asked_about", "topic": "concession"},
+          {"type": "trust_at_least", "person": "kofi-venkataraman", "other": "$player", "min": 35}
+        ]}
+      ]
+    }
+  ]
+}

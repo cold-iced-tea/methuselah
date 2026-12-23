@@ -1,0 +1,39 @@
+{
+  "id": "harun-taleb",
+  "name": "Harun Taleb",
+  "age": 39,
+  "tier": "minor",
+  "home": "berths-north",
+  "job": {"title": "Captain, Iron Lantern", "place": "berths-north", "pay": 0},
+  "money": 230,
+  "traits": ["proud", "strapped", "tired"],
+  "skills": ["piloting", "cargo-ops", "negotiation"],
+  "wants": [
+    "Clear 320 scrip in deferred dock fees before departure",
+    "Fill the open deckhand berth on the Iron Lantern"
+  ],
+  "relationships": [
+    {"to": "sanaa-haddad", "kind": "neighbor", "trust": 35, "note": "Tied up two collars over at North Berths."},
+    {"to": "chidi-okonkwo", "kind": "broker", "trust": 15, "note": "Relies on him for short Belt cargo runs."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "07:00", "place": "berths-north", "activity": "Sleeping aboard the Iron Lantern"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "12:00", "place": "berths-north", "activity": "Deck maintenance and cargo prep"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "12:00", "to": "12:15", "place": "berths-north", "activity": "Transit to Wanjiru's Counter"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "12:15", "to": "13:15", "place": "wanjiru-counter", "activity": "Midday bowl and hearing out hands"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "13:15", "to": "13:30", "place": "wanjiru-counter", "activity": "Transit to Berths North"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "13:30", "to": "24:00", "place": "berths-north", "activity": "Evening watch aboard the Iron Lantern"}
+  ],
+  "knows": [
+    {
+      "fact": "iron-lantern-thin-margin",
+      "belief": true,
+      "source": "personal:signed-contract",
+      "learned_at": "2260-08-01T10:00",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "asked_about", "topic": "fees"}
+      ]
+    }
+  ]
+}

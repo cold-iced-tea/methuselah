@@ -1,0 +1,7 @@
+{
+  "id": "pm-seal-leaking-vacuum",
+  "statement": "The Patient Margin's inner cargo-bay pressure door seal leaks in vacuum: 0.2 kPa an hour in week one, worsening to 1.1 kPa an hour by week nine.",
+  "truth": true,
+  "hidden": true,
+  "about": ["patient-margin", "berth-14", "dov-amadi", "captain-oyelaran"]
+}

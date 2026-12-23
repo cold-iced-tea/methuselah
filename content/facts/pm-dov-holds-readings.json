@@ -1,0 +1,7 @@
+{
+  "id": "pm-dov-holds-readings",
+  "statement": "Dov Amadi kept a recording of the Patient Margin's cargo-bay pressure readings from the last voyage.",
+  "truth": true,
+  "hidden": true,
+  "about": ["dov-amadi", "patient-margin", "old-company-decks-3"]
+}

@@ -1,0 +1,7 @@
+{
+  "id": "occator-machine-overrun",
+  "statement": "One of the forty ice-refinery machines Adaeze Rao supervises at Occator is being run past its rated limits, and she has not reported it.",
+  "truth": true,
+  "hidden": true,
+  "about": ["adaeze-rao", "tram-gate-occator"]
+}

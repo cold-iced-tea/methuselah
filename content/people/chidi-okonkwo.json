@@ -1,0 +1,51 @@
+{
+  "id": "chidi-okonkwo",
+  "name": "Chidi Okonkwo",
+  "age": 56,
+  "tier": "minor",
+  "home": "middle-rings-plaza",
+  "job": {"title": "Hiring agent and freight broker", "place": "hiring-hall", "pay": 0},
+  "money": 2150,
+  "traits": ["observant", "broker", "lender", "pragmatic"],
+  "skills": ["brokerage", "negotiation", "accounting", "claims-law"],
+  "wants": [
+    "Fill open independent berths without certificate headaches",
+    "Stay on good terms with Council negotiators over berth leases"
+  ],
+  "relationships": [
+    {"to": "kofi-venkataraman", "kind": "liaison", "trust": 35, "note": "Sounds out dock operators for Kofi's concession talks."},
+    {"to": "farid-mensah", "kind": "associate", "trust": 20, "note": "Trades market gossip across the Docks corridor."},
+    {"to": "harun-taleb", "kind": "client", "trust": 15, "note": "Posts berths and cargo notes for the Iron Lantern."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:30", "place": "middle-rings-plaza", "activity": "Sleeping at home"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:30", "to": "07:00", "place": "middle-rings-plaza", "activity": "Transit to Hiring Hall"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "17:30", "place": "hiring-hall", "activity": "Posting berths, checking certificates, and brokering freight"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "17:30", "to": "18:00", "place": "hiring-hall", "activity": "Transit to Middle Rings Plaza"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:00", "to": "24:00", "place": "middle-rings-plaza", "activity": "Evening at home"}
+  ],
+  "knows": [
+    {
+      "fact": "dock-sale-proposal",
+      "belief": true,
+      "source": "told_by:kofi-venkataraman",
+      "learned_at": "2260-08-06T13:30",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "any", "conds": [
+          {"type": "asked_about", "topic": "concession"},
+          {"type": "asked_about", "topic": "earth"},
+          {"type": "asked_about", "topic": "berth"}
+        ]}
+      ]
+    },
+    {
+      "fact": "kestrel4-prospectus-vague",
+      "belief": true,
+      "source": "public:claims-exchange",
+      "learned_at": "2260-08-03T11:00",
+      "keep_source_private": false,
+      "willing_when": [{"type": "asked_about", "topic": "kestrel"}]
+    }
+  ]
+}

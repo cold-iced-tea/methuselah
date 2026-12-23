@@ -1,0 +1,7 @@
+{
+  "id": "tunde-wants-pm-berth",
+  "statement": "Tunde Bhatt plans to sign onto the Patient Margin's open berth today to leave Ceres, and his mother Meera does not know.",
+  "truth": true,
+  "hidden": true,
+  "about": ["tunde-bhatt", "meera-bhatt", "patient-margin"]
+}

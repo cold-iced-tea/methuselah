@@ -1,0 +1,66 @@
+{
+  "id": "tunde-bhatt",
+  "name": "Tunde Bhatt",
+  "age": 19,
+  "tier": "named",
+  "home": "old-company-decks-3",
+  "job": {"title": "Dock loader", "place": "docks-concourse", "pay": 32},
+  "money": 145,
+  "traits": ["eager", "guarded", "ambitious"],
+  "skills": ["dock-loading", "deck-work", "errands"],
+  "wants": [
+    "Get off Ceres on any ship that will take him",
+    "Raise the safety certificate fee before the berth closes",
+    "Keep his mother from stopping him"
+  ],
+  "relationships": [
+    {"to": "meera-bhatt", "kind": "mother", "trust": 50, "note": "Loves her, has not told her he is trying to leave Ceres."},
+    {"to": "wanjiru-lindqvist", "kind": "patron", "trust": 35, "note": "Takes parcel runs from her counter when off shift."},
+    {"to": "dov-amadi", "kind": "neighbor", "trust": 20, "note": "Bunks down the corridor on Deck 3."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:15", "place": "old-company-decks-3", "activity": "Sleeping in bunk pod"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:15", "to": "06:30", "place": "old-company-decks-3", "activity": "Transit to Wanjiru's Counter"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:30", "to": "07:20", "place": "wanjiru-counter", "activity": "Morning tea off shift, watching the hiring board talk"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:20", "to": "07:35", "place": "wanjiru-counter", "activity": "Transit to Docks Concourse"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:35", "to": "12:00", "place": "docks-concourse", "activity": "Unloading cargo pods and checking berth notices"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "12:00", "to": "12:15", "place": "docks-concourse", "activity": "Transit to Berth 14"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "12:15", "to": "14:00", "place": "berth-14", "activity": "Hanging around the Patient Margin gangway"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "14:00", "to": "14:15", "place": "berth-14", "activity": "Transit to Docks Concourse"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "14:15", "to": "18:00", "place": "docks-concourse", "activity": "Afternoon loading shift"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:00", "to": "18:15", "place": "docks-concourse", "activity": "Transit to Wanjiru's Counter"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:15", "to": "19:30", "place": "wanjiru-counter", "activity": "Noodles after shift"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "19:30", "to": "19:45", "place": "wanjiru-counter", "activity": "Transit to Old Company Decks, Deck 3"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "19:45", "to": "24:00", "place": "old-company-decks-3", "activity": "Off shift in bunk pod"}
+  ],
+  "knows": [
+    {
+      "fact": "tunde-wants-pm-berth",
+      "belief": true,
+      "source": "personal:own-plan",
+      "learned_at": "2260-08-12T20:00",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "asked_about", "topic": "patient-margin"}
+      ]
+    },
+    {
+      "fact": "pm-door-inspected-clean",
+      "belief": true,
+      "source": "public:port-office",
+      "learned_at": "2260-08-13T11:30",
+      "keep_source_private": false,
+      "willing_when": [{"type": "always"}]
+    },
+    {
+      "fact": "pm-seal-leaking-vacuum",
+      "belief": false,
+      "source": "told_by:dov-amadi",
+      "learned_at": "2260-08-13T21:15",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "asked_about", "topic": "dov"}
+      ]
+    }
+  ]
+}

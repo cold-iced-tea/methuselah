@@ -1,0 +1,7 @@
+{
+  "id": "pm-door-inspected-clean",
+  "statement": "The Patient Margin's cargo-bay pressure door passed a current vacuum safety inspection.",
+  "truth": false,
+  "hidden": false,
+  "about": ["patient-margin", "port-office"]
+}
