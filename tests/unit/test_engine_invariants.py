@@ -12,25 +12,22 @@ from methuselah.engine import Engine
 from methuselah.ledger import account_balance
 from methuselah.operations import RefusalError
 from methuselah.situations import evaluate_situation_resolutions, execute_effect, trigger_default_outcome
+from tests.scratch import cleanup_scratch, make_test_scratch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REAL_CONTENT_DIR = REPO_ROOT / "content"
-SCRATCH_ROOT = Path.home() / ".cache" / "agent-targets" / "methuselah-unit-invariants"
 
 
 class EngineInvariantsTests(unittest.TestCase):
     def setUp(self) -> None:
-        if SCRATCH_ROOT.exists():
-            shutil.rmtree(SCRATCH_ROOT)
-        SCRATCH_ROOT.mkdir(parents=True, exist_ok=True)
+        self.scratch = make_test_scratch(self.id(), "unit-invariants")
 
     def tearDown(self) -> None:
-        if SCRATCH_ROOT.exists():
-            shutil.rmtree(SCRATCH_ROOT)
+        cleanup_scratch(self.scratch)
 
     def test_real_clock_writes_explicit_time_advance_and_rebuilds_cleanly(self) -> None:
         now = [1000.0]
-        save = SCRATCH_ROOT / "real-clock.db"
+        save = self.scratch / "real-clock.db"
         with Engine(save, wall_clock=lambda: now[0]) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT_DIR, clock_mode="real")
             t0 = eng.load()["time"]
@@ -46,7 +43,7 @@ class EngineInvariantsTests(unittest.TestCase):
 
     def test_attempt_person_dies_registered_heir_vs_10day_delay_vs_auction(self) -> None:
         # Case 1: Declared outside civic office -> 10-day delayed estate inheritance
-        save_delay = SCRATCH_ROOT / "death-delay.db"
+        save_delay = self.scratch / "death-delay.db"
         with Engine(save_delay) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT_DIR, clock_mode="test")
             p_heir = eng.propose_heir_name("Sunniva Achebe")
@@ -75,7 +72,7 @@ class EngineInvariantsTests(unittest.TestCase):
             self.assertTrue(eng.check()["ok"])
 
         # Case 2: Registered at port-office -> immediate inheritance
-        save_reg = SCRATCH_ROOT / "death-reg.db"
+        save_reg = self.scratch / "death-reg.db"
         with Engine(save_reg) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT_DIR, clock_mode="test")
             eng.wait("15m")
@@ -95,7 +92,7 @@ class EngineInvariantsTests(unittest.TestCase):
             self.assertTrue(eng.check()["ok"])
 
         # Case 3: No heir -> estate goes to public-auction, fresh arrival takes over
-        save_auc = SCRATCH_ROOT / "death-auction.db"
+        save_auc = self.scratch / "death-auction.db"
         with Engine(save_auc) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT_DIR, clock_mode="test")
             p_die = eng.propose_attempt(
@@ -113,7 +110,7 @@ class EngineInvariantsTests(unittest.TestCase):
         """Verify Finding #3 against v4 templated contract IDs in content/."""
         seen: set[str] = set()
         for seed in range(1, 30):
-            save = SCRATCH_ROOT / f"claim-{seed}.db"
+            save = self.scratch / f"claim-{seed}.db"
             with Engine(save) as eng:
                 eng.new_campaign(seed=seed, content_dir=REAL_CONTENT_DIR, clock_mode="test")
                 with eng._write_tx():
@@ -133,7 +130,7 @@ class EngineInvariantsTests(unittest.TestCase):
         self.assertEqual(seen, {"sale-closes-before-audit", "sale-collapses-default"})
 
         # Protected-source repair resolution with v4 templated contract IDs
-        save_rep = SCRATCH_ROOT / "repair-v4.db"
+        save_rep = self.scratch / "repair-v4.db"
         with Engine(save_rep) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT_DIR, clock_mode="test")
             # Walk full real content path: Deck 3 (Dov) -> Repair Yard (Petra) -> Counter (offer) -> Berth 14 (sign)

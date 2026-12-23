@@ -16,10 +16,10 @@ from methuselah.engine import Engine
 from methuselah.knowledge import person_claims, player_visible_fact_lookup
 from methuselah.operations import RefusalError, grant_claim
 from tests.acceptance.harness import CLIResult, extract_balances, find_proposal_id
+from tests.scratch import cleanup_scratch, make_test_scratch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REAL_CONTENT_DIR = REPO_ROOT / "content"
-SCRATCH_ROOT = Path.home() / ".cache" / "agent-targets" / "methuselah-unit-visibility"
 
 
 def _cli(save: Path, *args: str, json_mode: bool = True, storyteller: bool = False) -> CLIResult:
@@ -101,19 +101,16 @@ HIDDEN_FACT_NEEDLES: dict[str, list[str]] = {
 
 class VisibilityTests(unittest.TestCase):
     def setUp(self) -> None:
-        if SCRATCH_ROOT.exists():
-            shutil.rmtree(SCRATCH_ROOT)
-        SCRATCH_ROOT.mkdir(parents=True, exist_ok=True)
+        self.scratch = make_test_scratch(self.id(), "unit-visibility")
         self.hidden_facts = _load_hidden_fact_catalog()
         self.private_contracts = _load_private_ship_contracts()
         self.situation_ids, self.action_ids = _load_all_situation_action_ids()
 
     def tearDown(self) -> None:
-        if SCRATCH_ROOT.exists():
-            shutil.rmtree(SCRATCH_ROOT)
+        cleanup_scratch(self.scratch)
 
     def _new_save(self, name: str, *, seed: int = 1) -> Path:
-        save = SCRATCH_ROOT / name
+        save = self.scratch / name
         res = _cli(save, "new", "--seed", str(seed), "--clock", "test", "--content", str(REAL_CONTENT_DIR))
         self.assertEqual(res.returncode, 0, f"new failed: {res}")
         return save

@@ -28,17 +28,14 @@ from methuselah.world import (
     scheduled_location_at,
     shortest_path,
 )
+from tests.scratch import cleanup_scratch, make_test_scratch
 from tests.unit.fixtures import write_fixture_content
-
-SCRATCH_ROOT = Path(__file__).resolve().parents[2] / ".unit-scratch" / "world-schedules"
 
 
 class WorldSchedulesTests(unittest.TestCase):
     def setUp(self) -> None:
-        if SCRATCH_ROOT.exists():
-            shutil.rmtree(SCRATCH_ROOT)
-        SCRATCH_ROOT.mkdir(parents=True, exist_ok=True)
-        self.content_dir = write_fixture_content(SCRATCH_ROOT / "content")
+        self.scratch = make_test_scratch(self.id(), "unit-schedules")
+        self.content_dir = write_fixture_content(self.scratch / "content")
         self.conn = connect(":memory:")
         init_schema(self.conn)
         self.log = EventLog(self.conn)
@@ -49,8 +46,7 @@ class WorldSchedulesTests(unittest.TestCase):
 
     def tearDown(self) -> None:
         self.conn.close()
-        if SCRATCH_ROOT.exists():
-            shutil.rmtree(SCRATCH_ROOT)
+        cleanup_scratch(self.scratch)
 
     def test_content_loader_validates_bundle(self) -> None:
         bundle = load_content_bundle(self.content_dir)
