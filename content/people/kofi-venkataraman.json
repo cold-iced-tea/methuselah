@@ -316,6 +316,12 @@
   "refusal_reply": "Of course. No one is obligated to accept a committee assignment or a dock contract.",
   "repeat_reply": "As I stated a moment ago, my position on that point has not shifted.",
   "wake_reply": "He sits up smoothing a crease that isn't there, voice crisp despite the hour. 'Leave any petition with my clerk when the office opens.'",
+  "stage_directions": {
+    "voice": "Measured, courteous, careful with institutional wording.",
+    "mood": "Composed and civic-minded.",
+    "open_want": "Keep committee calendars orderly and dock business running smoothly.",
+    "manner": "Clasps his hands behind his back and speaks as if chairing a small meeting."
+  },
   "reactions": {
     "threat": {
       "kind": "call_port_office",

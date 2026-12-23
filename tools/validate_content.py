@@ -1174,6 +1174,29 @@ def validate_person_topics(
         else:
             wake_seen[norm_wake] = pid
 
+    stage_dirs = pe.get("stage_directions")
+    if not isinstance(stage_dirs, dict):
+        errors.append(f"person '{pid}': missing stage_directions object")
+    else:
+        sd_required = ("voice", "mood", "open_want", "manner")
+        sd_forbidden_meta = ("secret", "hiding", "hidden", "conceal", "avoiding", "holding back", "withholding")
+        ship_names = [sh.get("name", "").lower() for sh in ships.values() if sh.get("name")]
+        for sdk in sd_required:
+            sdv = stage_dirs.get(sdk)
+            if not isinstance(sdv, str) or not sdv.strip():
+                errors.append(f"person '{pid}': missing non-empty stage_directions.{sdk}")
+                continue
+            sdv_low = sdv.lower()
+            for sn in ship_names:
+                if sn in sdv_low:
+                    errors.append(f"person '{pid}': stage_directions.{sdk} leaks ship name '{sn}'")
+            for bad_term in SENSITIVE_ACTIVITY_TERMS:
+                if bad_term in sdv_low:
+                    errors.append(f"person '{pid}': stage_directions.{sdk} leaks sensitive term '{bad_term}'")
+            for meta_term in sd_forbidden_meta:
+                if meta_term in sdv_low:
+                    errors.append(f"person '{pid}': stage_directions.{sdk} hints at secrecy ('{meta_term}')")
+
     reactions = pe.get("reactions")
     if not isinstance(reactions, dict):
         errors.append(f"person '{pid}': missing reactions object")

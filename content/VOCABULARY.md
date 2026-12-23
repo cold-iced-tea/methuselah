@@ -1,6 +1,6 @@
 # Methuselah Content Vocabulary
 
-Version: 8 (2026-12-23, aligned with Ninth and Tenth additions)
+Version: 9 (2026-12-23, aligned with Eleventh additions)
 
 This file defines the exact JSON conventions, condition predicates, and effect
 verbs used under `content/`. The engine implements this vocabulary; content
@@ -164,6 +164,12 @@ berths auto-exposed from `content/ships/*.json`):
   "refusal_reply": "Fair enough. I won't push it—ask again if you change your mind.",
   "repeat_reply": "Already gave you what I have on that.",
   "wake_reply": "If you're knocking before five-thirty, it better be water or a fire.",
+  "stage_directions": {
+    "voice": "Dry, grounded, plain about prices and fair dealing.",
+    "mood": "Watchful and steady.",
+    "open_want": "Keep the kettle hot, the counter solvent, and bowls moving.",
+    "manner": "Wipes the counter with an unhurried sweep and meets your eye directly."
+  },
   "reactions": {
     "threat": {"kind": "stand_firm", "trust_delta": -25, "says": "..."},
     "lie": {"kind": "spread_word", "trust_delta": -15, "says": "..."},
@@ -213,6 +219,15 @@ berths auto-exposed from `content/ships/*.json`):
   this person already answered in the same conversation.
 - `wake_reply`: non-empty, **unique per resident** in-voice reaction when
   woken during sleep hours.
+- `stage_directions`: required object on **every** resident (including those
+  with no secrets, so its presence gives nothing away) holding openly visible
+  performance notes for the narrator's `scene` view:
+  - `voice`: cadence and phrasing style.
+  - `mood`: openly visible bearing or temperament.
+  - `open_want`: what they visibly want right now (never a private or secret goal).
+  - `manner`: a brief physical habit while interacting.
+  Must never mention secrets, hidden facts, ship names, or that anything is
+  being concealed or avoided.
 - `reactions`: required object describing how the person handles hostility,
   dishonesty, and being named as someone's heir (threats never unlock guarded
   topics):

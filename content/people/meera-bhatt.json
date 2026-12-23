@@ -484,6 +484,12 @@
   "refusal_reply": "Good. Not every offer on these docks deserves a signature.",
   "repeat_reply": "I already answered that clearly. The filing hasn't sprouted extra lines since.",
   "wake_reply": "She pulls her spectacles off the bedside hook and peers sharply over the top rim. 'Archive hours are posted on the door. Read them in daylight.'",
+  "stage_directions": {
+    "voice": "Brisk, exact, used to answering filing queries in order.",
+    "mood": "Busy and orderly.",
+    "open_want": "Work through the day's manifest stack without misfiling a page.",
+    "manner": "Keeps one finger on her docket line so she does not lose her place."
+  },
   "reactions": {
     "threat": {
       "kind": "call_port_office",

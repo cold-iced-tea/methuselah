@@ -2001,6 +2001,51 @@ def filter_talk_response(resp: dict[str, Any], *, storyteller: bool = False) -> 
     return out
 
 
+def _authored_stage_directions_map(conn: sqlite3.Connection) -> dict[str, dict[str, str]]:
+    """Read authored visible `stage_directions` from the save's frozen content bundle."""
+    raw = get_meta(conn, "content_bundle_json", "{}") or "{}"
+    try:
+        bundle = json.loads(raw)
+    except (ValueError, TypeError):
+        return {}
+    out: dict[str, dict[str, str]] = {}
+    for p in bundle.get("people") or []:
+        if not isinstance(p, dict) or not p.get("id"):
+            continue
+        sd = p.get("stage_directions")
+        if isinstance(sd, dict):
+            out[str(p["id"])] = {
+                "voice": str(sd.get("voice") or "").strip(),
+                "mood": str(sd.get("mood") or "").strip(),
+                "open_want": str(sd.get("open_want") or "").strip(),
+                "manner": str(sd.get("manner") or "").strip(),
+            }
+    return out
+
+
+def _directions_for_person(
+    person_row: sqlite3.Row,
+    authored_map: dict[str, dict[str, str]],
+) -> dict[str, str]:
+    """Build uniform 6-key stage directions for a resident in `scene`.
+
+    Every resident—whether holding a secret or not—receives the exact same keys
+    sourced only from authored public fields, never from private `wants` or `knows`.
+    """
+    pid = str(person_row["id"])
+    sd = authored_map.get(pid) or {}
+    greeting = str(person_row["greeting"] or "").strip() if "greeting" in person_row.keys() else ""
+    refusal = str(person_row["refusal_reply"] or "").strip() if "refusal_reply" in person_row.keys() else ""
+    return {
+        "voice": sd.get("voice") or "Plain-spoken and practical.",
+        "mood": sd.get("mood") or "Steady and occupied with the day.",
+        "open_want": sd.get("open_want") or "Get through the shift without trouble.",
+        "manner": sd.get("manner") or "Keeps an eye on the room while listening.",
+        "greeting": greeting or "A brief nod and a quiet hello.",
+        "refusal": refusal or "Fair enough. Ask again if you change your mind.",
+    }
+
+
 def view_scene(
     conn: sqlite3.Connection,
     player_row: sqlite3.Row,
@@ -2021,6 +2066,24 @@ def view_scene(
     look_data, trace_fact_ids = view_look(
         conn, viewer_id, place_id, sim_time, game_minute, storyteller=False
     )
+    authored_sd = _authored_stage_directions_map(conn)
+    present_rows = {
+        str(r["id"]): r
+        for r, _, _ in people_at_place(conn, place_id, sim_time, exclude_id=viewer_id)
+    }
+    present_by_ref = {
+        str(r["opaque_ref"]): r
+        for r in present_rows.values()
+        if r["opaque_ref"]
+    }
+    people_with_dirs: list[dict[str, Any]] = []
+    for p_entry in look_data["people"]:
+        prow = present_rows.get(str(p_entry.get("id") or "")) or present_by_ref.get(str(p_entry.get("ref") or ""))
+        enriched = dict(p_entry)
+        if prow is not None:
+            enriched["directions"] = _directions_for_person(prow, authored_sd)
+        people_with_dirs.append(enriched)
+    look_data["people"] = people_with_dirs
     jobs_data = view_jobs(conn, viewer_id, storyteller=False)
     promises_data = view_promises(conn, viewer_id, open_only=False, storyteller=False)
     contracts_data = view_contracts(conn, viewer_id, contract_id=None, storyteller=False)

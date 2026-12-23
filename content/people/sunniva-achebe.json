@@ -340,6 +340,12 @@
   "refusal_reply": "That's completely fine. Nobody has to rush a shift or a delivery here.",
   "repeat_reply": "I gave you what I'm allowed to share already. I'm sorry if it wasn't much.",
   "wake_reply": "She blinks awake touching the soft band at her forehead, voice immediately careful. 'Is someone dizzy off the centrifuge? Oh—no. Let me rest until shift.'",
+  "stage_directions": {
+    "voice": "Gentle, low, unhurried around patients and visitors.",
+    "mood": "Calm and attentive.",
+    "open_want": "Keep the intake desk orderly and supplies stocked.",
+    "manner": "Speaks softly and gestures with an open palm toward the counter."
+  },
   "reactions": {
     "threat": {
       "kind": "call_port_office",

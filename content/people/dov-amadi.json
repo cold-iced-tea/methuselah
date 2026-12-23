@@ -1057,6 +1057,12 @@
   "refusal_reply": "Smart. Nobody gets hurt turning down a bad contract.",
   "repeat_reply": "Said what I meant already. Don't make me repeat it in a hallway.",
   "wake_reply": "He opens one eye fast, hand already gripping the folded strap under his blanket, then exhales when he sees a stranger. 'You've got the wrong curtain.'",
+  "stage_directions": {
+    "voice": "Low, unhurried, economical with every word.",
+    "mood": "Quiet and self-contained.",
+    "open_want": "Keep to his bunk corridor and mend his kit in peace.",
+    "manner": "Keeps his eyes on his stitching unless someone gives him a reason to look up."
+  },
   "reactions": {
     "threat": {
       "kind": "stand_firm",

@@ -345,6 +345,12 @@
   "refusal_reply": "Good. No use carrying a reluctant hand past the outer beacon.",
   "repeat_reply": "Same rate, same departure. Asking twice won't add scrip to the pot.",
   "wake_reply": "He boots up on one elbow, squinting as if trying to read a manifest in the dark. 'If the dock master wants fees at this hour, he can send a clerk.'",
+  "stage_directions": {
+    "voice": "Gruff, loud enough to clear deck fans, blunt on wages.",
+    "mood": "Stretched thin and practical.",
+    "open_want": "Fill his open deck spot and get underway before port charges climb.",
+    "manner": "Rubs the back of his neck and squints when weighing a stranger."
+  },
   "reactions": {
     "threat": {
       "kind": "stand_firm",

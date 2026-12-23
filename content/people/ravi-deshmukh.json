@@ -691,6 +691,12 @@
   "refusal_reply": "Yeah, okay, I get it. Everyone's careful with their scrip right now.",
   "repeat_reply": "Right, I already read that part off the sheet. Did I skip a line?",
   "wake_reply": "He shoots straight up clutching a loose stack of folded receipts off his chest. 'Who—did the exchange move the closing? No? God, don't do that.'",
+  "stage_directions": {
+    "voice": "Quick, earnest, occasionally trips over figures when rushed.",
+    "mood": "Restless and keyed up.",
+    "open_want": "Move his stake cleanly and settle his expenses.",
+    "manner": "Taps the edges of his folded receipts into an even stack while speaking."
+  },
   "reactions": {
     "threat": {
       "kind": "yield_once",

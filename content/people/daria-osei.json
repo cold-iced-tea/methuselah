@@ -331,6 +331,12 @@
   "refusal_reply": "Fine by me. I'd rather fill a berth from someone who actually wants the turn.",
   "repeat_reply": "Already stamped that answer once today. Nothing new on my sheet.",
   "wake_reply": "She props herself up with her watch-strap coiled round two fingers. 'Customs doesn't open till daylight, and neither do I.'",
+  "stage_directions": {
+    "voice": "Direct, brisk, numbers first and small talk second.",
+    "mood": "Organized and impatient with dawdling.",
+    "open_want": "Keep cargo turnarounds tight and rosters filled on time.",
+    "manner": "Checks the gangway list while answering without breaking stride."
+  },
   "reactions": {
     "threat": {
       "kind": "call_port_office",

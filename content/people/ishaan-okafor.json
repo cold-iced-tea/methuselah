@@ -275,6 +275,12 @@
   "refusal_reply": "No problem at all. Plenty of lint waiting whenever you feel like scrubbing.",
   "repeat_reply": "Pretty sure I already covered that. My brain's running on stale coffee, though.",
   "wake_reply": "He slips his headphones off one ear and blinks slowly at the bulkhead light. 'Filter pressure drop? No? Cool—going back under then.'",
+  "stage_directions": {
+    "voice": "Soft, unhurried, attentive to small sounds.",
+    "mood": "Calm and slightly weary from fan hum.",
+    "open_want": "Keep the air scrubbers running clean and enjoy quiet off-shift hours.",
+    "manner": "Tilts his left ear toward the speaker when the room is noisy."
+  },
   "reactions": {
     "threat": {
       "kind": "yield_once",

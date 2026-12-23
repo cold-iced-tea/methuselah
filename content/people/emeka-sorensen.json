@@ -390,6 +390,12 @@
   "refusal_reply": "Suit yourself. Saves me charging another slip on this slate.",
   "repeat_reply": "Rates haven't moved since you last asked—I'm looking right at the board.",
   "wake_reply": "He gropes blindly toward the dead chime of a battery rack before finding your shadow instead. 'Shift bell isn't for hours. Put the pack on the return rail.'",
+  "stage_directions": {
+    "voice": "Flat, tired, matter-of-fact about gear and rates.",
+    "mood": "Worn thin from long rack shifts.",
+    "open_want": "Keep the charging racks turning and earn through the week.",
+    "manner": "Wipes grease from his knuckles onto a rag as he talks."
+  },
   "reactions": {
     "threat": {
       "kind": "yield_once",

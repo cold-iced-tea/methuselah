@@ -327,6 +327,12 @@
   "refusal_reply": "Sure, no worry. Saves me erasing a line later.",
   "repeat_reply": "Uh—same thing I told you just now, I think.",
   "wake_reply": "He jerks awake dropping his grease pencil behind the frame and mutters a quick apology. 'Wait—is it watch already? No? Oh, good.'",
+  "stage_directions": {
+    "voice": "Quiet, practical, helpful on dock logistics.",
+    "mood": "Observant and unhurried.",
+    "open_want": "Keep deck tallies straight and stay ahead of loading shifts.",
+    "manner": "Glances toward the loading bay between short, clear answers."
+  },
   "reactions": {
     "threat": {
       "kind": "yield_once",

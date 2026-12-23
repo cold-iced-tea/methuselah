@@ -319,6 +319,12 @@
   "refusal_reply": "Fair call. Better than dragging dead weight on a three-week charter.",
   "repeat_reply": "Already gave it to you straight. I don't keep a softer version hidden in my locker.",
   "wake_reply": "She swings both bare feet to the deck, brass wrench clinking against the bed rail as she checks the hatch. 'No salvage call? Then turn out the strip.'",
+  "stage_directions": {
+    "voice": "Direct, steady, speaks plain about charter terms and risk.",
+    "mood": "Grounded and pragmatic.",
+    "open_want": "Book paying short-haul charters with reliable hands.",
+    "manner": "Keeps her boots planted wide and answers straight without hedging."
+  },
   "reactions": {
     "threat": {
       "kind": "stand_firm",

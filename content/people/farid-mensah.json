@@ -480,6 +480,12 @@
   "refusal_reply": "Quite alright. A claim left unsigned carries no obligation.",
   "repeat_reply": "My answer stands as recorded. I don't embellish a sheet on the second reading.",
   "wake_reply": "He tightens the collar of his sleeping shirt with irritating neatness. 'The exchange opens at eight, and I do not quote charts from a bed.'",
+  "stage_directions": {
+    "voice": "Smooth, polite, precise with figures and dates.",
+    "mood": "Composed and transactional.",
+    "open_want": "Close clean deals on the exchange floor without fuss.",
+    "manner": "Folds his hands neatly over his tablet and listens before naming a number."
+  },
   "reactions": {
     "threat": {
       "kind": "call_port_office",

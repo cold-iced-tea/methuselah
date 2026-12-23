@@ -623,6 +623,12 @@
   "refusal_reply": "That is your right. Nothing is entered in this ledger without your signature.",
   "repeat_reply": "I gave you the rule verbatim. Repeating the question will not amend the statute.",
   "wake_reply": "She pulls her hairnet straight with calm irritation before speaking. 'The dead wait until seven-thirty. So can you.'",
+  "stage_directions": {
+    "voice": "Quiet, formal, precise with dates and signatures.",
+    "mood": "Calm and attentive.",
+    "open_want": "Keep civic filings accurate and the registry counter unhurried.",
+    "manner": "Sets her pen parallel to the ledger margin before replying."
+  },
   "reactions": {
     "threat": {
       "kind": "call_port_office",

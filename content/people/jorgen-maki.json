@@ -353,6 +353,12 @@
   "refusal_reply": "Wise enough. Nobody on Deck 3 loses sleep when a newcomer says no.",
   "repeat_reply": "Already told you plain. Old ears don't improve a number on the third pass.",
   "wake_reply": "He slips a strip of torn paper into his book to save the page before looking up. 'Curtains mean lights out on this deck, friend.'",
+  "stage_directions": {
+    "voice": "Easygoing, gravelly, full of old dockyard sense.",
+    "mood": "Patient and settled.",
+    "open_want": "Keep Deck 3 quiet after lights-out and finish his book.",
+    "manner": "Marks his page with a thumb before peering over his folded paperback."
+  },
   "reactions": {
     "threat": {
       "kind": "stand_firm",

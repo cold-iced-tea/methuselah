@@ -514,6 +514,12 @@
   "refusal_reply": "Okay. Honestly, I don't blame you for thinking it over.",
   "repeat_reply": "I told you everything I know about that already.",
   "wake_reply": "He pulls his thin blanket up to his chin and glances nervously toward the passage. 'Don't wake the captain—what time is it?'",
+  "stage_directions": {
+    "voice": "Quiet, earnest, a little hesitant around strangers.",
+    "mood": "Careful and conscientious.",
+    "open_want": "Do his deck watch properly and stay out of trouble.",
+    "manner": "Keeps his eyes near the deck plates before looking up to answer."
+  },
   "reactions": {
     "threat": {
       "kind": "yield_once",

@@ -417,6 +417,12 @@
   "refusal_reply": "All right, fair answer. I'll cross your name off without grumbling.",
   "repeat_reply": "Still the same answer from five minutes ago. My memory's sharper than my kettle.",
   "wake_reply": "She blinks awake instantly, thumb finding the tin of spiced tea clipped beside her bunk rail. 'If Harun didn't send you with valve readings, go back to your own deck.'",
+  "stage_directions": {
+    "voice": "Dry-humored, practical, candid about machinery.",
+    "mood": "Relaxed and steady.",
+    "open_want": "Keep valves tight, tea warm, and her run free of breakdowns.",
+    "manner": "Turns a wrench slowly in her fingers while talking."
+  },
   "reactions": {
     "threat": {
       "kind": "stand_firm",

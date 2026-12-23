@@ -527,6 +527,12 @@
   "refusal_reply": "I understand completely. Please don't feel pressed on my account.",
   "repeat_reply": "I already gave you what I know on that. It's a habit from keeping books—I don't pad a blank column.",
   "wake_reply": "She wakes gently, fingers brushing automatically inside her coat sleeve where she keeps her photograph. 'Oh—sorry, I didn't hear the door. What's happened?'",
+  "stage_directions": {
+    "voice": "Clear, polite, deliberate with legal and ledger terms.",
+    "mood": "Patient and reflective.",
+    "open_want": "Find steady clerical work and get settled on Ceres.",
+    "manner": "Rests her hands lightly on her knee and listens without interrupting."
+  },
   "reactions": {
     "threat": {
       "kind": "stand_firm",

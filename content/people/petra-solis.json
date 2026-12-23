@@ -575,6 +575,12 @@
   "refusal_reply": "No sweat. I've got more bolts than hours anyway.",
   "repeat_reply": "Already told you once. Metal doesn't bend faster when you repeat yourself.",
   "wake_reply": "She folds one scarred forearm over her eyes and groans without opening them. 'Unless a hull bay just popped a weld, come back after six.'",
+  "stage_directions": {
+    "voice": "Blunt, clipped, speaks in hours, parts, and scrip.",
+    "mood": "Pragmatic and busy.",
+    "open_want": "Finish paid yard jobs cleanly and keep her bays booked.",
+    "manner": "Talks without putting down her caliper or wiping the grease off her sleeve."
+  },
   "reactions": {
     "threat": {
       "kind": "stand_firm",

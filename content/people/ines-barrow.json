@@ -553,6 +553,12 @@
   "refusal_reply": "Fine. Walk away clean and I won't put your name in the book.",
   "repeat_reply": "Told you already. Go check the hull yourself if you don't like my wording.",
   "wake_reply": "She comes halfway out of her bunk already reaching for her boots before registering the dark. 'What broke? Nothing? Then let me catch two more hours.'",
+  "stage_directions": {
+    "voice": "Crisp, practical, zero patience for idle chatter.",
+    "mood": "Focused and brisk.",
+    "open_want": "Get cargo strapped and berth work finished before departure.",
+    "manner": "Tests a tie-down or checks a clip while answering over her shoulder."
+  },
   "reactions": {
     "threat": {
       "kind": "stand_firm",

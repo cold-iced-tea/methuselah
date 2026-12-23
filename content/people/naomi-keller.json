@@ -617,6 +617,12 @@
   "refusal_reply": "Fine. I'll leave the packet open in the tray until closing.",
   "repeat_reply": "You already asked me that. The answer isn't going to soften the second time.",
   "wake_reply": "She pulls the blanket up to her collarbone and stares straight past you. 'Leave it at the escrow counter in the morning. Please.'",
+  "stage_directions": {
+    "voice": "Cool, concise, strictly procedural.",
+    "mood": "Reserved and methodical.",
+    "open_want": "Clear her escrow tray cleanly before the window closes.",
+    "manner": "Squares the edge of a folder against the counter and avoids small talk."
+  },
   "reactions": {
     "threat": {
       "kind": "call_port_office",

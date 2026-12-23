@@ -893,6 +893,12 @@
   "refusal_reply": "Fair. Better a man says no on the dock than regrets it three weeks out.",
   "repeat_reply": "You heard my answer the first time. My mind's not a ledger you flip back and forth.",
   "wake_reply": "He sits upright slowly to spare his knees and steadies a hand on the doorframe. 'If the mooring clamps aren't slipping, let an old man sleep.'",
+  "stage_directions": {
+    "voice": "Measured, dry, plain-spoken with dockyard idioms.",
+    "mood": "Weathered and unhurried.",
+    "open_want": "Get his vessel loaded, staffed, and cleared on schedule.",
+    "manner": "Stands square on his heels and speaks only after pausing a beat."
+  },
   "reactions": {
     "threat": {
       "kind": "stand_firm",

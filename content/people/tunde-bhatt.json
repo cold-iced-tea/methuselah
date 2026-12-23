@@ -665,6 +665,12 @@
   "refusal_reply": "Your call. Leaves more room on the concourse line for me.",
   "repeat_reply": "Told you already—nothing changed since you sat down.",
   "wake_reply": "He snaps awake grinning sheepishly, one heel tangled in his transit strap. 'Thought you were my mum checking if I left early. What's up?'",
+  "stage_directions": {
+    "voice": "Eager, informal, quick to quote shift pay and dock gossip.",
+    "mood": "Restless and ambitious.",
+    "open_want": "Work concourse shifts and save up for a proper safety cert.",
+    "manner": "Thumbs the edge of his transit strap and glances toward the boards."
+  },
   "reactions": {
     "threat": {
       "kind": "stand_firm",

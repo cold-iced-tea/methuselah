@@ -1202,6 +1202,12 @@
   "refusal_reply": "Fair enough. I won't push it—ask again if you change your mind.",
   "repeat_reply": "Already gave you what I have on that. Ask something new or order a bowl.",
   "wake_reply": "She cracks the door an inch, apron folded over one arm, voice flat as cold broth. 'If you're knocking before five-thirty, it better be water or a fire.'",
+  "stage_directions": {
+    "voice": "Dry, grounded, plain about prices and fair dealing.",
+    "mood": "Watchful and steady.",
+    "open_want": "Keep the kettle hot, the counter solvent, and bowls moving.",
+    "manner": "Wipes the counter with an unhurried sweep and meets your eye directly."
+  },
   "reactions": {
     "threat": {
       "kind": "stand_firm",

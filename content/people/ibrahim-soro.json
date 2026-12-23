@@ -350,6 +350,12 @@
   "refusal_reply": "Fair enough. Better you step clear before I ink the roster.",
   "repeat_reply": "Same timetable, same terms as before. Mars doesn't move closer if you ask again.",
   "wake_reply": "He eases upright without a flicker of rush and folds his hands over his knees. 'We sail on the nineteenth, not tonight. Let the cabin stay quiet.'",
+  "stage_directions": {
+    "voice": "Plain-spoken, steady, dry around long-haul timetables.",
+    "mood": "Patient and seasoned.",
+    "open_want": "Keep outbound sacks balanced and crew rosters tidy.",
+    "manner": "Nods once to confirm he heard and answers in short declarative lines."
+  },
   "reactions": {
     "threat": {
       "kind": "stand_firm",

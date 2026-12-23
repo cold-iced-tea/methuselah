@@ -314,6 +314,12 @@
   "refusal_reply": "Noted. I will return the slot to the queue without comment.",
   "repeat_reply": "I do not revise a quoted schedule because the question came around twice.",
   "wake_reply": "The steel chain on her wrist clinks softly as she draws her sleeve back from the pillow. 'Unless a pouch seal broke, wait for morning call.'",
+  "stage_directions": {
+    "voice": "Crisp, formal, punctual to the minute.",
+    "mood": "Calm and methodical.",
+    "open_want": "Keep scheduled packets weighed, logged, and closed on time.",
+    "manner": "Aligns slips to the edge of the counter before answering."
+  },
   "reactions": {
     "threat": {
       "kind": "call_port_office",

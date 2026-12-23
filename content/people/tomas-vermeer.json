@@ -400,6 +400,12 @@
   "refusal_reply": "Fine by me. One fewer signature to chase before Friday.",
   "repeat_reply": "I read straight off the docket the first time. Nothing changed between then and now.",
   "wake_reply": "He fumbles blindly for his spectacles, squinting until the doorframe comes back into focus. 'Inspectorate opens at seven. Put it in the red tray.'",
+  "stage_directions": {
+    "voice": "Fast, clipped, distracted by the next form in the tray.",
+    "mood": "Overworked and brisk.",
+    "open_want": "Clear his desk tray before the end-of-day cutoff.",
+    "manner": "Shuffles carbon slips while talking and glances at the wall clock."
+  },
   "reactions": {
     "threat": {
       "kind": "yield_once",
