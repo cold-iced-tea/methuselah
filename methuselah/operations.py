@@ -8,7 +8,7 @@ from typing import Any
 
 from methuselah.clock import add_duration_spec
 from methuselah.events import EventLog
-from methuselah.knowledge import has_identical_claim, parse_source_spec
+from methuselah.knowledge import has_identical_claim, parse_source_spec, person_knows
 from methuselah.ledger import account_balance
 from methuselah.queue import (
     PRIORITY_CONTRACT,
@@ -948,13 +948,11 @@ def process_person_death(
     for c in offered_rows:
         parties = json.loads(c["parties_json"] or "[]")
         hold_acc = c["hold_account_id"] or f"hold:{c['id']}"
-        is_depositor = (
-            conn.execute(
-                "SELECT 1 FROM hold_deposits WHERE hold_account_id = ? AND depositor_account_id = ? HAVING COALESCE(SUM(amount), 0) > 0",
-                (hold_acc, person_id),
-            ).fetchone()
-            is not None
-        )
+        dep_sum_row = conn.execute(
+            "SELECT COALESCE(SUM(amount), 0) AS s FROM hold_deposits WHERE hold_account_id = ? AND depositor_account_id = ?",
+            (hold_acc, person_id),
+        ).fetchone()
+        is_depositor = dep_sum_row is not None and int(dep_sum_row["s"]) > 0
         if person_id in (c["proposer_id"], c["counterparty_id"]) or person_id in parties or is_depositor:
             cancel_contract_now(
                 conn,

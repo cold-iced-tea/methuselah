@@ -1218,6 +1218,8 @@ class Engine:
                     visibility="public",
                     payload={"ship_id": sid, "reason": "Failed to return from voyage", "outcome": "overdue"},
                 )
+                from methuselah.situations import _kill_aboard_player_if_any
+                _kill_aboard_player_if_any(self.conn, self.log, sim_time=due_time, ship_id=sid)
                 breach_ship_loss_contracts(self.conn, self.log, sim_time=due_time, ship_id=sid)
                 if self.conn.execute("SELECT 1 FROM facts WHERE id = 'trace-margin-overdue'").fetchone():
                     self.log.append(

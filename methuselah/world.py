@@ -322,7 +322,7 @@ def _apply_heir_named(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
     conn.execute(
         "UPDATE people SET heir_id = ?, heir_registered = ? WHERE id = ?",
-        (p.get("heir_id"), 1 if p.get("registered", False) else 0, p["person_id"]),
+        (p.get("heir_id"), 1 if p.get("registered", True) else 0, p["person_id"]),
     )
 
 
@@ -498,7 +498,7 @@ def _apply_ship_status_changed(conn: sqlite3.Connection, event: dict[str, Any]) 
                 """
                 UPDATE people
                 SET status = 'missing', activity = 'missing_in_transit'
-                WHERE id = ? AND ship_id = ? AND status = 'alive'
+                WHERE id = ? AND ship_id = ? AND status = 'alive' AND is_player = 0
                 """,
                 (person_id, ship_id),
             )
@@ -576,7 +576,7 @@ def _apply_ship_lost(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
                 """
                 UPDATE people
                 SET status = 'missing', activity = 'missing_in_transit'
-                WHERE id = ? AND ship_id = ? AND status = 'alive'
+                WHERE id = ? AND ship_id = ? AND status = 'alive' AND is_player = 0
                 """,
                 (person_id, ship_id),
             )

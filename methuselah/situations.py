@@ -230,6 +230,65 @@ def _matches_fact_requires(fact_row: sqlite3.Row, req: dict[str, Any]) -> bool:
     return True
 
 
+def _ship_meta_from_bundle(conn: sqlite3.Connection, ship_id: str) -> dict[str, Any]:
+    raw = get_meta(conn, "content_bundle_json")
+    if raw:
+        try:
+            bundle = json.loads(raw)
+            for s in bundle.get("ships", []):
+                if s.get("id") == ship_id:
+                    return s
+        except json.JSONDecodeError:
+            pass
+    return {}
+
+
+def _resolve_grouped_from(
+    conn: sqlite3.Connection,
+    from_expr: str,
+    bindings: dict[str, dict[str, str]],
+) -> str | None:
+    """Resolve VOCABULARY.md v4 `from` selectors like `$ship.berth`, `$ship.yard`, `$ship.crew.captain`."""
+    if not from_expr.startswith("$"):
+        return None
+    parts = from_expr[1:].split(".")
+    if len(parts) < 2:
+        return None
+    root_role = parts[0]
+    if root_role not in bindings:
+        return None
+    root_id = bindings[root_role]["id"]
+    root_type = bindings[root_role]["type"]
+    if root_type == "ship":
+        ship_row = conn.execute("SELECT * FROM ships WHERE id = ?", (root_id,)).fetchone()
+        ship_meta = _ship_meta_from_bundle(conn, root_id)
+        if parts[1] == "berth":
+            return (ship_row["berth_place_id"] if ship_row else None) or ship_meta.get("berth")
+        if parts[1] == "yard":
+            return ship_meta.get("yard") or (ship_row["berth_place_id"] if ship_row else None)
+        if parts[1] == "crew" and len(parts) == 3:
+            want_role = parts[2]
+            for entry in ship_meta.get("crew", []):
+                if isinstance(entry, dict) and entry.get("role") == want_role:
+                    return entry.get("person")
+            # Fallback to captain_id column if bundle lacked crew dicts
+            if want_role == "captain" and ship_row and ship_row["captain_id"]:
+                return ship_row["captain_id"]
+            return None
+        return ship_meta.get(parts[1])
+    return None
+
+
+def _render_id_template(template_str: str, bindings: dict[str, dict[str, str]]) -> str:
+    """Substitute $role with bound entity IDs (never display names) for contract id_template."""
+    def _repl(m: re.Match[str]) -> str:
+        role = m.group(1)
+        if role in bindings:
+            return bindings[role]["id"]
+        return m.group(0)
+    return _PROSE_VAR_RE.sub(_repl, template_str)
+
+
 def bind_situation_roles(
     conn: sqlite3.Connection,
     template: dict[str, Any],
@@ -237,19 +296,19 @@ def bind_situation_roles(
     seed: int,
     situation_id: str,
     recast: bool = False,
+    defer_fact_writes: bool = False,
 ) -> dict[str, dict[str, str]]:
-    """Bind typed variables (person, place, ship, object, fact) deterministically."""
-    bindings: dict[str, dict[str, str]] = {}
-    used_by_type: dict[str, set[str]] = {
-        "person": set(),
-        "place": set(),
-        "ship": set(),
-        "object": set(),
-        "fact": set(),
-    }
+    """Bind typed variables (person, place, ship, object, contract, fact) deterministically.
 
+    Follows content/VOCABULARY.md v4:
+    - Grouped `from` selectors (`$ship.berth`, `$ship.yard`, `$ship.crew.<role>`) bind directly
+      from the bound entity and fail if missing or not matching `requires`.
+    - Contract roles expand `id_template` using bound entity IDs.
+    - Fact roles with `fact_templates` render recast-specific facts with substituted names.
+    - Never falls back to unqualified candidates when `requires` cannot be satisfied.
+    """
     role_specs = list(template.get("roles", []))
-    for extra_type, key in (("place", "places"), ("ship", "ships"), ("object", "objects"), ("fact", "facts")):
+    for extra_type, key in (("place", "places"), ("ship", "ships"), ("object", "objects"), ("fact", "facts"), ("contract", "contracts")):
         extra = template.get(key)
         if isinstance(extra, list):
             for entry in extra:
@@ -266,11 +325,65 @@ def bind_situation_roles(
                     spec.setdefault("type", extra_type)
                     role_specs.append(spec)
 
+    # Identify grouped roles that depend on a ship role so recast only picks ships with valid grouped bindings.
+    ship_dependents: dict[str, list[dict[str, Any]]] = {}
     for spec in role_specs:
+        frm = spec.get("from")
+        if isinstance(frm, str) and frm.startswith("$"):
+            root = frm[1:].split(".", 1)[0]
+            ship_dependents.setdefault(root, []).append(spec)
+
+    bindings: dict[str, dict[str, str]] = {}
+    used_by_type: dict[str, set[str]] = {
+        "person": set(),
+        "place": set(),
+        "ship": set(),
+        "object": set(),
+        "contract": set(),
+        "fact": set(),
+    }
+
+    # Bind non-fact, non-contract roles first; then contract; then fact (so fact_templates see all bindings).
+    ordered_specs = (
+        [s for s in role_specs if s.get("type", "person") not in ("contract", "fact")]
+        + [s for s in role_specs if s.get("type") == "contract"]
+        + [s for s in role_specs if s.get("type") == "fact"]
+    )
+
+    def _ship_satisfies_dependents(ship_role: str, ship_id: str) -> bool:
+        deps = ship_dependents.get(ship_role, [])
+        if not deps:
+            return True
+        tmp_bindings = {ship_role: {"type": "ship", "id": ship_id}}
+        seen_people: set[str] = set()
+        for dep in deps:
+            cand_id = _resolve_grouped_from(conn, dep["from"], tmp_bindings)
+            if not cand_id:
+                return False
+            dtype = dep.get("type", "person")
+            dreq = dep.get("requires", {}) or {}
+            if dtype == "person":
+                if cand_id in seen_people:
+                    return False
+                prow = conn.execute("SELECT * FROM people WHERE id = ? AND is_player = 0", (cand_id,)).fetchone()
+                if prow is None or not _matches_person_requires(prow, dreq, conn):
+                    return False
+                seen_people.add(cand_id)
+            elif dtype == "place":
+                plrow = conn.execute("SELECT * FROM places WHERE id = ?", (cand_id,)).fetchone()
+                if plrow is None or not _matches_place_requires(plrow, dreq):
+                    return False
+        return True
+
+    fact_templates = template.get("fact_templates") or {}
+    rendered_facts_meta: list[dict[str, Any]] = []
+
+    for spec in ordered_specs:
         role_name = spec["role"]
         rtype = spec.get("type", "person")
         preferred = spec.get("cast") or spec.get("preferred")
         req = spec.get("requires", {}) or {}
+        from_expr = spec.get("from")
         rng = deterministic_rng(seed, situation_id, "bind", role_name)
 
         if rtype == "object":
@@ -283,22 +396,100 @@ def bind_situation_roles(
             used_by_type["object"].add(obj_id)
             continue
 
+        if rtype == "contract":
+            id_tpl = spec.get("id_template")
+            if preferred and not recast:
+                cid = str(preferred)
+            elif id_tpl:
+                cid = _render_id_template(str(id_tpl), bindings)
+            else:
+                cid = str(preferred or f"contract-{situation_id}-{role_name.replace('_', '-')}")
+            bindings[role_name] = {"type": "contract", "id": cid}
+            used_by_type["contract"].add(cid)
+            continue
+
         if rtype == "fact":
-            rows = conn.execute("SELECT * FROM facts ORDER BY id ASC").fetchall()
-            # Keep fact bindings consistent with preferred unless absent
-            if preferred:
-                match = [r for r in rows if r["id"] == preferred]
+            if preferred and not recast:
+                match = conn.execute("SELECT id FROM facts WHERE id = ?", (preferred,)).fetchone()
                 if match:
-                    bindings[role_name] = {"type": "fact", "id": match[0]["id"]}
-                    used_by_type["fact"].add(match[0]["id"])
+                    bindings[role_name] = {"type": "fact", "id": match["id"]}
+                    used_by_type["fact"].add(match["id"])
                     continue
+            if role_name in fact_templates:
+                ft = fact_templates[role_name]
+                # Derive deterministic recast-unique kebab-case fact id
+                anchor = next((b["id"] for b in bindings.values() if b["type"] in ("ship", "person")), f"s{seed}")
+                new_fid = f"{situation_id}-{anchor}-{role_name.replace('_', '-')}"
+                stmt = render_prose(ft["statement"], bindings, conn)
+                about = [resolve_ref(a, bindings) for a in ft.get("about", [])]
+                fmeta = {
+                    "fact_id": new_fid,
+                    "summary": stmt,
+                    "is_true": bool(ft.get("truth", True)),
+                    "hidden": bool(ft.get("hidden", True)),
+                    "about": about,
+                    "situation_id": situation_id,
+                }
+                rendered_facts_meta.append(fmeta)
+                if not defer_fact_writes:
+                    conn.execute(
+                        """
+                        INSERT OR REPLACE INTO facts (
+                            id, category, visibility, subject_id, situation_id, about_json, summary,
+                            is_true, details_json, created_event_seq, updated_event_seq
+                        ) VALUES (?, 'situation', ?, ?, ?, ?, ?, ?, '{}', 0, 0)
+                        """,
+                        (
+                            new_fid,
+                            "hidden" if fmeta["hidden"] else "public",
+                            about[0] if about else None,
+                            situation_id,
+                            canonical_json(about),
+                            stmt,
+                            1 if fmeta["is_true"] else 0,
+                        ),
+                    )
+                bindings[role_name] = {"type": "fact", "id": new_fid}
+                used_by_type["fact"].add(new_fid)
+                continue
+            if preferred:
+                match = conn.execute("SELECT id FROM facts WHERE id = ?", (preferred,)).fetchone()
+                if match:
+                    bindings[role_name] = {"type": "fact", "id": match["id"]}
+                    used_by_type["fact"].add(match["id"])
+                    continue
+            rows = conn.execute("SELECT * FROM facts ORDER BY id ASC").fetchall()
             pool = [r for r in rows if r["id"] not in used_by_type["fact"] and _matches_fact_requires(r, req)]
             if not pool:
-                pool = [r for r in rows if r["id"] not in used_by_type["fact"]] or list(rows)
-            if pool:
-                chosen = rng.choice(pool)
-                bindings[role_name] = {"type": "fact", "id": chosen["id"]}
-                used_by_type["fact"].add(chosen["id"])
+                raise ValueError(f"No eligible fact found for role '{role_name}' matching {req}")
+            chosen = rng.choice(pool)
+            bindings[role_name] = {"type": "fact", "id": chosen["id"]}
+            used_by_type["fact"].add(chosen["id"])
+            continue
+
+        # Handle grouped `from` binding first (no fallback on failure!)
+        if isinstance(from_expr, str) and from_expr.startswith("$"):
+            cand_id = _resolve_grouped_from(conn, from_expr, bindings)
+            if not cand_id:
+                raise ValueError(f"Grouped binding '{from_expr}' for role '{role_name}' could not be resolved")
+            if rtype == "person":
+                prow = conn.execute("SELECT * FROM people WHERE id = ? AND is_player = 0", (cand_id,)).fetchone()
+                if prow is None or not _matches_person_requires(prow, req, conn):
+                    raise ValueError(
+                        f"Grouped person '{cand_id}' from '{from_expr}' does not satisfy requirements for '{role_name}'"
+                    )
+                if cand_id in used_by_type["person"]:
+                    raise ValueError(f"Grouped person '{cand_id}' already bound in '{situation_id}'")
+                bindings[role_name] = {"type": "person", "id": cand_id}
+                used_by_type["person"].add(cand_id)
+            elif rtype == "place":
+                plrow = conn.execute("SELECT * FROM places WHERE id = ?", (cand_id,)).fetchone()
+                if plrow is None or not _matches_place_requires(plrow, req):
+                    raise ValueError(
+                        f"Grouped place '{cand_id}' from '{from_expr}' does not satisfy requirements for '{role_name}'"
+                    )
+                bindings[role_name] = {"type": "place", "id": cand_id}
+                used_by_type["place"].add(cand_id)
             continue
 
         if rtype == "person":
@@ -307,7 +498,7 @@ def bind_situation_roles(
             ).fetchall()
             if preferred and not recast:
                 match = [r for r in rows if r["id"] == preferred]
-                if match:
+                if match and _matches_person_requires(match[0], req, conn):
                     bindings[role_name] = {"type": "person", "id": match[0]["id"]}
                     used_by_type["person"].add(match[0]["id"])
                     continue
@@ -317,18 +508,17 @@ def bind_situation_roles(
                 if r["id"] not in used_by_type["person"] and _matches_person_requires(r, req, conn)
             ]
             if not pool:
-                pool = [r for r in rows if r["id"] not in used_by_type["person"]] or list(rows)
-            if pool:
-                chosen = rng.choice(pool)
-                bindings[role_name] = {"type": "person", "id": chosen["id"]}
-                used_by_type["person"].add(chosen["id"])
+                raise ValueError(f"No eligible person found for role '{role_name}' matching {req}")
+            chosen = rng.choice(pool)
+            bindings[role_name] = {"type": "person", "id": chosen["id"]}
+            used_by_type["person"].add(chosen["id"])
             continue
 
         if rtype == "place":
             rows = conn.execute("SELECT * FROM places ORDER BY id ASC").fetchall()
             if preferred and not recast:
                 match = [r for r in rows if r["id"] == preferred]
-                if match:
+                if match and _matches_place_requires(match[0], req):
                     bindings[role_name] = {"type": "place", "id": match[0]["id"]}
                     used_by_type["place"].add(match[0]["id"])
                     continue
@@ -338,34 +528,36 @@ def bind_situation_roles(
                 if r["id"] not in used_by_type["place"] and _matches_place_requires(r, req)
             ]
             if not pool:
-                pool = [r for r in rows if r["id"] not in used_by_type["place"]] or list(rows)
-            if pool:
-                chosen = rng.choice(pool)
-                bindings[role_name] = {"type": "place", "id": chosen["id"]}
-                used_by_type["place"].add(chosen["id"])
+                raise ValueError(f"No eligible place found for role '{role_name}' matching {req}")
+            chosen = rng.choice(pool)
+            bindings[role_name] = {"type": "place", "id": chosen["id"]}
+            used_by_type["place"].add(chosen["id"])
             continue
 
         if rtype == "ship":
             rows = conn.execute("SELECT * FROM ships ORDER BY id ASC").fetchall()
             if preferred and not recast:
                 match = [r for r in rows if r["id"] == preferred]
-                if match:
+                if match and _matches_ship_requires(match[0], req):
                     bindings[role_name] = {"type": "ship", "id": match[0]["id"]}
                     used_by_type["ship"].add(match[0]["id"])
                     continue
             pool = [
                 r
                 for r in rows
-                if r["id"] not in used_by_type["ship"] and _matches_ship_requires(r, req)
+                if r["id"] not in used_by_type["ship"]
+                and _matches_ship_requires(r, req)
+                and _ship_satisfies_dependents(role_name, r["id"])
             ]
             if not pool:
-                pool = [r for r in rows if r["id"] not in used_by_type["ship"]] or list(rows)
-            if pool:
-                chosen = rng.choice(pool)
-                bindings[role_name] = {"type": "ship", "id": chosen["id"]}
-                used_by_type["ship"].add(chosen["id"])
+                raise ValueError(f"No eligible ship found for role '{role_name}' matching {req}")
+            chosen = rng.choice(pool)
+            bindings[role_name] = {"type": "ship", "id": chosen["id"]}
+            used_by_type["ship"].add(chosen["id"])
             continue
 
+    if defer_fact_writes:
+        bindings["_rendered_facts"] = rendered_facts_meta  # type: ignore[assignment]
     return bindings
 
 
@@ -454,8 +646,21 @@ def instantiate_situation(
     """Instantiate a situation template into live world state and schedule its pressures & NPC actions."""
     situation_id = template["id"]
     player_id = get_meta(conn, "player_id", "kash") or "kash"
-    bindings = bind_situation_roles(conn, template, seed=seed, situation_id=situation_id, recast=recast)
+    bindings = bind_situation_roles(
+        conn, template, seed=seed, situation_id=situation_id, recast=recast, defer_fact_writes=True
+    )
+    rendered_facts_meta = bindings.pop("_rendered_facts", [])  # type: ignore[arg-type]
     initial_vars = dict(template.get("variables", {}))
+
+    # Record any rendered recast facts through the event log BEFORE situation_instantiated links them
+    for fmeta in rendered_facts_meta:
+        event_log.append(
+            sim_time=sim_time,
+            event_type="fact_recorded",
+            actor_id="system",
+            visibility="system" if fmeta["hidden"] else "public",
+            payload=fmeta,
+        )
 
     linked_fact_ids: list[str] = []
     for hf in template.get("hidden_facts", []):
@@ -957,6 +1162,29 @@ def evaluate_willing_when_conditions(
 
 # ---------- Effect execution ----------
 
+def _kill_aboard_player_if_any(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    ship_id: str,
+) -> None:
+    """If an alive player is aboard a lost ship (via ship_id or crew list), kill them and settle their estate."""
+    ship_row = conn.execute("SELECT name, crew_ids_json FROM ships WHERE id = ?", (ship_id,)).fetchone()
+    ship_name = ship_row["name"] if ship_row else ship_id
+    crew = set(json.loads(ship_row["crew_ids_json"])) if ship_row else set()
+    players = conn.execute("SELECT id, ship_id FROM people WHERE is_player = 1 AND status = 'alive'").fetchall()
+    for p in players:
+        if p["ship_id"] == ship_id or p["id"] in crew:
+            process_person_death(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                person_id=p["id"],
+                cause=f"lost aboard {ship_name}",
+            )
+
+
 def _emit_trace(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -1394,6 +1622,7 @@ def execute_effect(
             payload=payload,
         )
         if status == "lost":
+            _kill_aboard_player_if_any(conn, event_log, sim_time=sim_time, ship_id=sid)
             breach_ship_loss_contracts(conn, event_log, sim_time=sim_time, ship_id=sid)
         elif status == "arrived":
             settle_ship_return_contracts(conn, event_log, sim_time=sim_time, ship_id=sid, condition=effect.get("condition", "nominal"))
@@ -1471,6 +1700,7 @@ def execute_effect(
             visibility="public",
             payload={"ship_id": sid, "reason": reason, "outcome": "overdue"},
         )
+        _kill_aboard_player_if_any(conn, event_log, sim_time=sim_time, ship_id=sid)
         if effect.get("default_contracts", True):
             breach_ship_loss_contracts(conn, event_log, sim_time=sim_time, ship_id=sid)
         return

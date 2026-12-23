@@ -431,11 +431,13 @@ def init_schema(conn: sqlite3.Connection) -> None:
 
 
 def reset_derived_tables(conn: sqlite3.Connection) -> None:
-    """Clear all derived tables in reverse FK dependency order inside the active transaction.
+    """Clear all derived tables in reverse FK dependency order inside a transaction.
 
     Never uses executescript() (which implicitly commits), so a failed rebuild
     rolls back cleanly without leaving half-rebuilt state.
     """
+    if not conn.in_transaction:
+        conn.execute("BEGIN IMMEDIATE")
     # Child tables first so deletion succeeds with PRAGMA foreign_keys = ON.
     delete_order = [
         "due_events",

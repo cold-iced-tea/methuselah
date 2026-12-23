@@ -281,22 +281,54 @@ def bootstrap_from_content(
             },
         )
 
-    # Seed initial NPC claims
+    # Seed initial NPC claims in topological order (direct sources before told_by chains)
+    pending_told: list[tuple[str, dict[str, Any]]] = []
     for person in bundle["people"]:
         pid = person["id"]
         for k in person.get("knows", []):
+            src = str(k["source"])
+            if src.startswith("told_by:"):
+                pending_told.append((pid, k))
+                continue
             grant_claim(
                 conn,
                 log,
                 sim_time=sim_time,
                 person_id=pid,
                 fact_id=k["fact"],
-                source_type=k["source"],
+                source_type=src,
                 belief=k.get("belief", True),
                 keep_source_private=bool(k.get("keep_source_private", False)),
                 willing_when=k.get("willing_when"),
                 learned_at=k.get("learned_at") or sim_time,
             )
+    for _ in range(max(1, len(pending_told) + 1)):
+        if not pending_told:
+            break
+        nxt_pending: list[tuple[str, dict[str, Any]]] = []
+        for pid, k in pending_told:
+            src = str(k["source"])
+            speaker = src.split(":", 1)[1].strip()
+            has_sp = conn.execute(
+                "SELECT 1 FROM knowledge_claims WHERE person_id = ? AND fact_id = ? LIMIT 1",
+                (speaker, k["fact"]),
+            ).fetchone()
+            if has_sp is not None:
+                grant_claim(
+                    conn,
+                    log,
+                    sim_time=sim_time,
+                    person_id=pid,
+                    fact_id=k["fact"],
+                    source_type=src,
+                    belief=k.get("belief", True),
+                    keep_source_private=bool(k.get("keep_source_private", False)),
+                    willing_when=k.get("willing_when"),
+                    learned_at=k.get("learned_at") or sim_time,
+                )
+            else:
+                nxt_pending.append((pid, k))
+        pending_told = nxt_pending
 
     if instantiate_situations:
         for sit in bundle["situations"]:
