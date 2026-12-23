@@ -2424,7 +2424,7 @@ class Engine:
         )
 
     def _format_contract(self, row: sqlite3.Row) -> dict[str, Any]:
-        return format_contract(self.conn, row)
+        return format_contract(self.conn, row, viewer_id=self._player_id())
 
     def contract_show(self, contract_id: str | None = None, *, storyteller: bool = False) -> dict[str, Any]:
         with self._read_tx():

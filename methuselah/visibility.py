@@ -755,13 +755,44 @@ def lookup_visible_contract(
     return row
 
 
-def format_contract(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
+def _viewer_share_for_contract(
+    conn: sqlite3.Connection,
+    row: sqlite3.Row,
+    viewer_id: str,
+) -> int:
+    """Compute viewer_id's own contributed share on a contract without exposing other lenders."""
+    contributors = json.loads(row["contributors_json"] or "[]")
+    for c in contributors:
+        if c.get("account_id") == viewer_id:
+            return int(c.get("amount", 0))
+    hold_acc = row["hold_account_id"] or f"hold:{row['id']}"
+    dep = conn.execute(
+        """
+        SELECT COALESCE(SUM(l1.delta), 0) AS s
+        FROM ledger_lines l1
+        JOIN ledger_lines l2 ON l1.entry_id = l2.entry_id
+        WHERE l1.account_id = ? AND l2.account_id = ? AND l1.delta < 0 AND l2.delta > 0
+        """,
+        (viewer_id, hold_acc),
+    ).fetchone()
+    if dep is not None and int(dep["s"]) < 0:
+        return -int(dep["s"])
+    return 0
+
+
+def format_contract(
+    conn: sqlite3.Connection,
+    row: sqlite3.Row,
+    *,
+    viewer_id: str | None = None,
+    storyteller: bool = False,
+) -> dict[str, Any]:
     hold_acc = row["hold_account_id"] or f"hold:{row['id']}"
     hold_row = conn.execute("SELECT balance FROM accounts WHERE id = ?", (hold_acc,)).fetchone()
     hold_bal = int(hold_row["balance"]) if hold_row else 0
     signed_by_list = json.loads(row["signed_by_json"])
     signed_by = signed_by_list[-1] if signed_by_list else None
-    return {
+    out: dict[str, Any] = {
         "id": row["id"],
         "title": row["title"],
         "type": row["contract_type"],
@@ -777,6 +808,13 @@ def format_contract(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any
         "terms": row["terms_text"],
         "expires_at": row["expires_at"],
     }
+    if viewer_id is not None and not storyteller:
+        share = _viewer_share_for_contract(conn, row, viewer_id)
+        if share > 0:
+            out["your_share"] = share
+    if storyteller:
+        out["contributors"] = json.loads(row["contributors_json"] or "[]")
+    return out
 
 
 def view_contracts(
@@ -789,11 +827,11 @@ def view_contracts(
     """Return viewer-filtered contract(s), or all contracts in storyteller mode."""
     if contract_id:
         row = lookup_visible_contract(conn, viewer_id, contract_id, storyteller=storyteller)
-        return {"contract": format_contract(conn, row)}
+        return {"contract": format_contract(conn, row, viewer_id=viewer_id, storyteller=storyteller)}
     rows = conn.execute("SELECT * FROM contracts ORDER BY id ASC").fetchall()
     if not storyteller:
         rows = [r for r in rows if viewer_can_see_contract(conn, r, viewer_id)]
-    return {"contracts": [format_contract(conn, r) for r in rows]}
+    return {"contracts": [format_contract(conn, r, viewer_id=viewer_id, storyteller=storyteller) for r in rows]}
 
 
 # ---------- Money & Ledger ----------
@@ -831,6 +869,68 @@ def visible_account_ids_for_viewer(conn: sqlite3.Connection, viewer_id: str) -> 
             visible.add(estate_acc)
 
     return visible
+
+
+def _project_ledger_entry_for_viewer(
+    entry_type: str,
+    description: str,
+    raw_lines: list[tuple[str, int]],
+    *,
+    viewer_id: str,
+    vis_accounts: set[str],
+) -> tuple[list[tuple[str, int]], int, str] | None:
+    """Project a ledger entry for viewer_id, hiding other residents' balances and co-lender amounts.
+
+    Returns (projected_lines, amount, projected_description) or None if not visible.
+    """
+    touched = {acc for acc, _ in raw_lines}
+    if not (touched & vis_accounts):
+        return None
+
+    if entry_type == "opening":
+        viewer_delta = sum(d for acc, d in raw_lines if acc == viewer_id)
+        if viewer_delta == 0:
+            return None
+        return (
+            [("system:opening-equity", -viewer_delta), (viewer_id, viewer_delta)],
+            abs(viewer_delta),
+            "Opening balance",
+        )
+
+    hold_accs = [acc for acc, _ in raw_lines if acc.startswith(("hold:", "escrow:"))]
+    if hold_accs:
+        if viewer_id in touched:
+            other_non_hold = [
+                (acc, d)
+                for acc, d in raw_lines
+                if acc != viewer_id and not acc.startswith(("hold:", "escrow:"))
+            ]
+            if other_non_hold:
+                # Joint multi-lender hold deposit or refund: expose ONLY viewer's own share!
+                viewer_delta = sum(d for acc, d in raw_lines if acc == viewer_id)
+                if viewer_delta == 0:
+                    return None
+                hold_acc = hold_accs[0]
+                return (
+                    [(viewer_id, viewer_delta), (hold_acc, -viewer_delta)],
+                    abs(viewer_delta),
+                    description,
+                )
+        else:
+            # Touches a visible hold account WITHOUT touching viewer_id directly.
+            # Hide co-lender deposits into hold and co-lender refunds out of hold;
+            # keep total hold release to payee and estate_hold/estate_release for heir.
+            is_deposit_into_hold = any(
+                acc in vis_accounts and acc.startswith(("hold:", "escrow:")) and d > 0
+                for acc, d in raw_lines
+            )
+            if is_deposit_into_hold and entry_type != "estate_hold":
+                return None
+            if entry_type == "contract_refund" or "refund" in description.lower():
+                return None
+
+    credits = sum(d for _, d in raw_lines if d > 0)
+    return raw_lines, credits, description
 
 
 def view_ledger(
@@ -899,48 +999,32 @@ def view_ledger(
             "SELECT account_id, delta FROM ledger_lines WHERE entry_id = ? ORDER BY id ASC",
             (er["id"],),
         ).fetchall()
-        touched = {l["account_id"] for l in lines}
-        if not (touched & vis_accounts):
+        raw_lines = [(str(l["account_id"]), int(l["delta"])) for l in lines]
+        projected = _project_ledger_entry_for_viewer(
+            str(er["entry_type"]),
+            str(er["description"]),
+            raw_lines,
+            viewer_id=viewer_id,
+            vis_accounts=vis_accounts,
+        )
+        if projected is None:
             continue
-
-        if er["entry_type"] == "opening":
-            viewer_delta = sum(int(l["delta"]) for l in lines if l["account_id"] == viewer_id)
-            if viewer_delta == 0:
-                continue
-            amt = abs(viewer_delta)
-            proj_lines = [
-                {"account": "system:opening-equity", "delta": -viewer_delta},
-                {"account": viewer_id, "delta": viewer_delta},
-            ]
-            total_debits += amt
-            total_credits += amt
-            entries.append(
-                {
-                    "id": int(er["id"]),
-                    "seq": int(er["event_seq"]),
-                    "time": er["sim_time"],
-                    "type": er["entry_type"],
-                    "description": "Opening balance",
-                    "amount": amt,
-                    "lines": proj_lines,
-                }
-            )
-        else:
-            debits = sum(-int(l["delta"]) for l in lines if int(l["delta"]) < 0)
-            credits = sum(int(l["delta"]) for l in lines if int(l["delta"]) > 0)
-            total_debits += debits
-            total_credits += credits
-            entries.append(
-                {
-                    "id": int(er["id"]),
-                    "seq": int(er["event_seq"]),
-                    "time": er["sim_time"],
-                    "type": er["entry_type"],
-                    "description": er["description"],
-                    "amount": credits,
-                    "lines": [{"account": l["account_id"], "delta": int(l["delta"])} for l in lines],
-                }
-            )
+        proj_lines, amt, proj_desc = projected
+        debits = sum(-d for _, d in proj_lines if d < 0)
+        credits = sum(d for _, d in proj_lines if d > 0)
+        total_debits += debits
+        total_credits += credits
+        entries.append(
+            {
+                "id": int(er["id"]),
+                "seq": int(er["event_seq"]),
+                "time": er["sim_time"],
+                "type": er["entry_type"],
+                "description": proj_desc,
+                "amount": amt,
+                "lines": [{"account": acc, "delta": d} for acc, d in proj_lines],
+            }
+        )
 
     debts = []
     for d in conn.execute(
@@ -1178,24 +1262,25 @@ def _project_event_for_viewer(
         safe_payload = payload
 
     elif etype == "ledger_posted":
-        lines = payload.get("lines") or []
-        touched = {l.get("account_id") for l in lines}
-        if not (touched & vis_accounts):
+        raw_lines = [
+            (str(l.get("account_id", "")), int(l.get("delta", 0)))
+            for l in (payload.get("lines") or [])
+        ]
+        projected = _project_ledger_entry_for_viewer(
+            str(payload.get("entry_type", "")),
+            str(payload.get("description", "")),
+            raw_lines,
+            viewer_id=viewer_id,
+            vis_accounts=vis_accounts,
+        )
+        if projected is None:
             return None
-        if payload.get("entry_type") == "opening":
-            viewer_delta = sum(int(l.get("delta", 0)) for l in lines if l.get("account_id") == viewer_id)
-            if viewer_delta == 0:
-                return None
-            safe_payload = {
-                "entry_type": "opening",
-                "description": "Opening balance",
-                "lines": [
-                    {"account_id": "system:opening-equity", "delta": -viewer_delta},
-                    {"account_id": viewer_id, "delta": viewer_delta},
-                ],
-            }
-        else:
-            safe_payload = payload
+        proj_lines, _, proj_desc = projected
+        safe_payload = {
+            "entry_type": payload.get("entry_type"),
+            "description": proj_desc,
+            "lines": [{"account_id": acc, "delta": d} for acc, d in proj_lines],
+        }
 
     elif etype == "promise_created":
         if payload.get("promiser_id") != viewer_id and payload.get("promisee_id") != viewer_id:
