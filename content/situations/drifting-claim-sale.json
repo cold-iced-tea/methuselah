@@ -35,6 +35,135 @@
     {"subject": "$claim", "key": "sale_closed", "value": false},
     {"subject": "$claim", "key": "years_protected", "value": 12}
   ],
+  "actions": [
+    {
+      "id": "inspect-prospectus",
+      "label": "Press $broker at $exchange on the orbital drift chart for $claim",
+      "at": "$exchange",
+      "with": "$broker",
+      "if": [
+        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$drift_fact"}}
+      ],
+      "cost": {"money": 0, "minutes": 20},
+      "effects": [
+        {"type": "learn_fact", "who": "$player", "fact": "$prospectus_fact", "source": "document:$exchange:prospectus"},
+        {"type": "learn_fact", "who": "$player", "fact": "$drift_fact", "source": "told_by:$broker"}
+      ],
+      "refusal": "You already checked the orbital drift date with $broker."
+    },
+    {
+      "id": "pull-telemetry-docket",
+      "label": "Ask $port_clerk at $port_office for the telemetry log on $claim",
+      "at": "$port_office",
+      "with": "$port_clerk",
+      "if": [
+        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$lapse_fact"}}
+      ],
+      "cost": {"money": 0, "minutes": 20},
+      "effects": [
+        {"type": "learn_fact", "who": "$player", "fact": "$lapse_fact", "source": "document:$port_office:telemetry-gap"}
+      ],
+      "refusal": "You already read the telemetry gap on $rig."
+    },
+    {
+      "id": "talk-holder-debt",
+      "label": "Ask $holder at $bunks why the $claim stake is up for quick sale",
+      "at": "$bunks",
+      "with": "$holder",
+      "if": [
+        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$debt_fact"}}
+      ],
+      "cost": {"money": 0, "minutes": 20},
+      "effects": [
+        {"type": "learn_fact", "who": "$player", "fact": "$debt_fact", "source": "told_by:$holder", "keep_source_private": true}
+      ],
+      "refusal": "$holder already told you about the note coming due."
+    },
+    {
+      "id": "ask-berth-concession",
+      "label": "Ask $liaison at $hiring_hall about off-world berth concession talks",
+      "at": "$hiring_hall",
+      "with": "$liaison",
+      "if": [
+        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$concession_fact"}}
+      ],
+      "cost": {"money": 0, "minutes": 20},
+      "effects": [
+        {"type": "learn_fact", "who": "$player", "fact": "$concession_fact", "source": "told_by:$liaison", "keep_source_private": true}
+      ],
+      "refusal": "$liaison has nothing further to add about the concession talks."
+    },
+    {
+      "id": "arrange-rig-charter",
+      "label": "Broker a deferred charter with $charter_ship to restart the $rig on $claim",
+      "at": "$hiring_hall",
+      "if": [
+        {"type": "person_knows", "person": "$player", "fact": "$lapse_fact"},
+        {"type": "person_knows", "person": "$player", "fact": "$debt_fact"},
+        {"type": "value_compare", "subject": "$claim", "key": "rig_online", "op": "==", "value": false}
+      ],
+      "cost": {"money": 0, "minutes": 45},
+      "effects": [
+        {"type": "contract_set", "contract": "contract-rig-charter", "status": "signed", "parties": ["$holder", "$charter_pilot"], "amount": 600, "terms": "Short run on $charter_ship to restart the $rig on $claim, settled against ore proceeds."},
+        {"type": "set_value", "subject": "$claim", "key": "rig_online", "value": true}
+      ],
+      "refusal": "You need to know both that the $rig is silent and why $holder is forced to sell before brokering the charter."
+    },
+    {
+      "id": "file-claim-disclosure",
+      "label": "File the drift cutoff and silent $rig notice with $escrow_clerk at $exchange",
+      "at": "$exchange",
+      "with": "$escrow_clerk",
+      "if": [
+        {"type": "person_knows", "person": "$player", "fact": "$drift_fact"},
+        {"type": "person_knows", "person": "$player", "fact": "$lapse_fact"},
+        {"type": "value_compare", "subject": "$claim", "key": "disclosed", "op": "==", "value": false}
+      ],
+      "cost": {"money": 0, "minutes": 30},
+      "effects": [
+        {"type": "set_fact", "fact": "$drift_fact", "hidden": false},
+        {"type": "set_fact", "fact": "$lapse_fact", "hidden": false}
+      ],
+      "refusal": "You need both the drift cutoff and the telemetry outage before $escrow_clerk will amend the notice."
+    },
+    {
+      "id": "publish-concession-inquiry",
+      "label": "Post a public inquiry about the berth concession talk at $hiring_hall",
+      "at": "$hiring_hall",
+      "with": "$liaison",
+      "if": [
+        {"type": "person_knows", "person": "$player", "fact": "$concession_fact"}
+      ],
+      "cost": {"money": 0, "minutes": 20},
+      "effects": [
+        {"type": "set_fact", "fact": "$concession_fact", "hidden": false}
+      ],
+      "refusal": "You have not heard anything specific about a berth concession yet."
+    },
+    {
+      "id": "broker-cuts-asking-price",
+      "label": "$broker lowers the asking price on $claim ahead of audit",
+      "at": "$exchange",
+      "with": "$broker",
+      "npc": {
+        "who": "$broker",
+        "after": "3d",
+        "if": [
+          {"type": "value_compare", "subject": "$claim", "key": "sale_closed", "op": "==", "value": false},
+          {"type": "value_compare", "subject": "$claim", "key": "disclosed", "op": "==", "value": false}
+        ]
+      },
+      "if": [
+        {"type": "value_compare", "subject": "$claim", "key": "sale_closed", "op": "==", "value": false},
+        {"type": "value_compare", "subject": "$claim", "key": "disclosed", "op": "==", "value": false}
+      ],
+      "cost": {"money": 0, "minutes": 10},
+      "effects": [
+        {"type": "emit_trace", "where": "$exchange", "fact": "$prospectus_fact", "text": "$broker lowered the asking price on shares of $claim at $exchange to attract a quick closing.", "visibility": "public"}
+      ],
+      "refusal": "Shares of $claim are already disclosed or closed."
+    }
+  ],
   "pressures": [
     {
       "id": "discounted-share-posting",
@@ -71,6 +200,14 @@
         {"type": "contract_set", "contract": "contract-rig-charter", "status": "fulfilled", "parties": ["$holder", "$charter_pilot"], "amount": 600, "terms": "Short run on $charter_ship to restart the $rig on $claim."},
         {"type": "adjust_trust", "person": "$holder", "other": "$player", "delta": 30, "note": "Saved $holder's occupation layer ahead of the audit."},
         {"type": "emit_trace", "where": "$port_office", "fact": "$lapse_fact", "text": "Telemetry resumed from the $rig on $claim after a service visit by $charter_ship.", "visibility": "public"},
+        {
+          "type": "schedule",
+          "after": "14d",
+          "effects": [
+            {"type": "money_transfer", "from": "$holder", "to": "$charter_pilot", "amount": 600, "memo": "Charter fee settled from resumed ore output on $claim.", "allow_debt": true},
+            {"type": "emit_trace", "where": "$port_office", "fact": "$lapse_fact", "text": "Quarterly audit at $port_office cleared $claim with the $rig transmitting.", "visibility": "public"}
+          ]
+        },
         {"type": "resolve_situation", "situation": "drifting-claim-sale", "outcome": "rig-restarted-occupation-saved", "summary": "The $rig on $claim is back online and the stake keeps its occupation layer."}
       ]
     },
@@ -87,6 +224,13 @@
         {"type": "adjust_trust", "person": "$broker", "other": "$player", "delta": -10, "note": "Forced early disclosure before closing."},
         {"type": "adjust_trust", "person": "$escrow_clerk", "other": "$player", "delta": 20, "note": "Kept a clean closing packet."},
         {"type": "emit_trace", "where": "$exchange", "fact": "$drift_fact", "text": "Amended notice at $exchange posts the twelve-year drift window and $rig outage on $claim.", "visibility": "public"},
+        {
+          "type": "schedule",
+          "after": "14d",
+          "effects": [
+            {"type": "emit_trace", "where": "$exchange", "fact": "$drift_fact", "text": "Quarterly audit posted $claim at its repriced twelve-year window with no buyer dispute.", "visibility": "public"}
+          ]
+        },
         {"type": "resolve_situation", "situation": "drifting-claim-sale", "outcome": "disclosed-before-close", "summary": "$claim was repriced openly after the drift date and silent $rig were disclosed."}
       ]
     },
@@ -99,6 +243,13 @@
       "effects": [
         {"type": "adjust_trust", "person": "$official", "other": "$player", "delta": -25, "note": "Brought private dock concession talks into public view."},
         {"type": "emit_trace", "where": "$hiring_hall", "fact": "$concession_fact", "text": "Noticeboard talk at $hiring_hall questions how a berth sale would affect outer claim patrols.", "visibility": "public"},
+        {
+          "type": "schedule",
+          "after": "7d",
+          "effects": [
+            {"type": "emit_trace", "where": "$hiring_hall", "fact": "$concession_fact", "text": "Council minutes posted at $hiring_hall table the berth concession until the next budget hearing.", "visibility": "public"}
+          ]
+        },
         {"type": "resolve_situation", "situation": "drifting-claim-sale", "outcome": "concession-challenged", "summary": "$official paused the berth concession talks after the proposal went public."}
       ]
     }

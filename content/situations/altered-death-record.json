@@ -33,6 +33,136 @@
     {"subject": "$registry", "key": "meeting_held", "value": false},
     {"subject": "$registry", "key": "audit_filed", "value": false}
   ],
+  "actions": [
+    {
+      "id": "talk-petitioner-bench",
+      "label": "Talk with $petitioner at $plaza about the estate closing deadline",
+      "at": "$plaza",
+      "with": "$petitioner",
+      "if": [
+        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$estate_fact"}}
+      ],
+      "cost": {"money": 0, "minutes": 20},
+      "effects": [
+        {"type": "learn_fact", "who": "$player", "fact": "$estate_fact", "source": "told_by:$petitioner"}
+      ],
+      "refusal": "$petitioner already explained the ten-day estate deadline."
+    },
+    {
+      "id": "inspect-registry-note",
+      "label": "Question $registrar at $registry about the $note and $ledger",
+      "at": "$registry",
+      "with": "$registrar",
+      "if": [
+        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$note_fact"}}
+      ],
+      "cost": {"money": 0, "minutes": 25},
+      "effects": [
+        {"type": "learn_fact", "who": "$player", "fact": "$note_fact", "source": "document:$registry:drop-box-note", "keep_source_private": true},
+        {"type": "learn_fact", "who": "$player", "fact": "$altered_fact", "source": "told_by:$registrar", "keep_source_private": true}
+      ],
+      "refusal": "$registrar already told you about the altered entry in $ledger."
+    },
+    {
+      "id": "ask-intake-witness",
+      "label": "Ask $witness at $clinic about the day $petitioner woke",
+      "at": "$clinic",
+      "with": "$witness",
+      "if": [
+        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$witness_fact"}}
+      ],
+      "cost": {"money": 0, "minutes": 20},
+      "effects": [
+        {"type": "learn_fact", "who": "$player", "fact": "$witness_fact", "source": "told_by:$witness", "keep_source_private": true}
+      ],
+      "refusal": "$witness already shared the waking-day intake memory."
+    },
+    {
+      "id": "talk-heir-mail",
+      "label": "Ask $heir at $heir_desk why mail from $petitioner is redirected",
+      "at": "$heir_desk",
+      "with": "$heir",
+      "if": [
+        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$grief_fact"}}
+      ],
+      "cost": {"money": 0, "minutes": 20},
+      "effects": [
+        {"type": "learn_fact", "who": "$player", "fact": "$grief_fact", "source": "told_by:$heir", "keep_source_private": true}
+      ],
+      "refusal": "$heir already told you why the letters go unopened."
+    },
+    {
+      "id": "counsel-voluntary-correction",
+      "label": "Help $registrar file a formal correction to $ledger with $oversight",
+      "at": "$registry",
+      "with": "$registrar",
+      "if": [
+        {"type": "person_knows", "person": "$player", "fact": "$altered_fact"},
+        {"type": "person_knows", "person": "$player", "fact": "$note_fact"},
+        {"type": "value_compare", "subject": "$registry", "key": "self_disclosed", "op": "==", "value": false}
+      ],
+      "cost": {"money": 0, "minutes": 30},
+      "effects": [
+        {"type": "set_value", "subject": "$registry", "key": "self_disclosed", "value": true}
+      ],
+      "refusal": "You need to know about both the altered date and the $note before $registrar will file a voluntary correction."
+    },
+    {
+      "id": "mediate-heir-meeting",
+      "label": "Arrange a quiet meeting between $heir and $petitioner before closing",
+      "at": "$heir_desk",
+      "with": "$heir",
+      "if": [
+        {"type": "person_knows", "person": "$player", "fact": "$grief_fact"},
+        {"type": "person_knows", "person": "$player", "fact": "$witness_fact"},
+        {"type": "person_knows", "person": "$player", "fact": "$estate_fact"},
+        {"type": "value_compare", "subject": "$registry", "key": "meeting_held", "op": "==", "value": false}
+      ],
+      "cost": {"money": 0, "minutes": 60},
+      "effects": [
+        {"type": "set_value", "subject": "$registry", "key": "meeting_held", "value": true}
+      ],
+      "refusal": "You need to understand the estate deadline, the intake memory, and $heir's grief before mediating a meeting."
+    },
+    {
+      "id": "file-ethics-audit",
+      "label": "Submit the altered entry in $ledger to the ethics review box at $registry",
+      "at": "$registry",
+      "if": [
+        {"type": "person_knows", "person": "$player", "fact": "$altered_fact"},
+        {"type": "person_knows", "person": "$player", "fact": "$note_fact"},
+        {"type": "value_compare", "subject": "$registry", "key": "audit_filed", "op": "==", "value": false}
+      ],
+      "cost": {"money": 0, "minutes": 25},
+      "effects": [
+        {"type": "set_value", "subject": "$registry", "key": "audit_filed", "value": true}
+      ],
+      "refusal": "You need both the altered entry and the $note before filing an ethics audit."
+    },
+    {
+      "id": "registrar-pulls-archive-box",
+      "label": "$registrar pulls the twelve-year-old $ledger after hours",
+      "at": "$registry",
+      "with": "$registrar",
+      "npc": {
+        "who": "$registrar",
+        "after": "4d",
+        "if": [
+          {"type": "value_compare", "subject": "$registry", "key": "audit_filed", "op": "==", "value": false},
+          {"type": "value_compare", "subject": "$registry", "key": "self_disclosed", "op": "==", "value": false}
+        ]
+      },
+      "if": [
+        {"type": "value_compare", "subject": "$registry", "key": "audit_filed", "op": "==", "value": false},
+        {"type": "value_compare", "subject": "$registry", "key": "self_disclosed", "op": "==", "value": false}
+      ],
+      "cost": {"money": 0, "minutes": 15},
+      "effects": [
+        {"type": "emit_trace", "where": "$registry", "fact": "$note_fact", "text": "$registrar pulled the twelve-year-old $ledger after hours at $registry following a routine cross-check notice.", "visibility": "public"}
+      ],
+      "refusal": "The discrepancy in $ledger is already disclosed or under audit."
+    }
+  ],
   "pressures": [
     {
       "id": "archive-box-pulled",
@@ -68,6 +198,13 @@
         {"type": "money_transfer", "from": "$registrar", "to": "civic:treasury", "amount": 200, "memo": "Administrative fine for late amendment to $ledger.", "allow_debt": true},
         {"type": "adjust_trust", "person": "$registrar", "other": "$player", "delta": 30, "note": "Helped $registrar put the entry right without ruin."},
         {"type": "emit_trace", "where": "$registry", "fact": "$altered_fact", "text": "An administrative correction filed by $registrar closes the mismatch in $ledger.", "visibility": "public"},
+        {
+          "type": "schedule",
+          "after": "10d",
+          "effects": [
+            {"type": "emit_trace", "where": "$registry", "fact": "$estate_fact", "text": "With the correction to $ledger logged, the probate queue at $registry cleared on schedule.", "visibility": "public"}
+          ]
+        },
         {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "voluntary-disclosure-and-settlement", "summary": "$registrar corrected $ledger voluntarily under $oversight's review."}
       ]
     },
@@ -83,6 +220,14 @@
         {"type": "adjust_trust", "person": "$petitioner", "other": "$player", "delta": 35, "note": "Made the meeting with $heir possible."},
         {"type": "adjust_trust", "person": "$heir", "other": "$player", "delta": 20, "note": "Respected the Mourner's boundary during mediation."},
         {"type": "emit_trace", "where": "$plaza", "fact": "$estate_fact", "text": "$heir and $petitioner met quietly at $plaza before the settlement closed.", "visibility": "public"},
+        {
+          "type": "schedule",
+          "after": "10d",
+          "effects": [
+            {"type": "contract_set", "contract": "contract-estate-release", "status": "fulfilled", "parties": ["$heir", "$registry"], "amount": 3800, "terms": "Final probate release with voluntary stipend paid."},
+            {"type": "emit_trace", "where": "$registry", "fact": "$estate_fact", "text": "Probate notice at $registry closed the estate with $petitioner's voluntary stipend recorded.", "visibility": "public"}
+          ]
+        },
         {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "heir-and-petitioner-meet", "summary": "$heir met $petitioner and provided a voluntary stipend before closing."}
       ]
     },
@@ -101,6 +246,13 @@
         {"type": "set_fact", "fact": "$note_fact", "hidden": false},
         {"type": "adjust_trust", "person": "$registrar", "other": "$player", "delta": -45, "note": "Reported the altered entry to $oversight."},
         {"type": "emit_trace", "where": "$registry", "fact": "$altered_fact", "text": "$oversight suspended $registrar and froze pending settlements at $registry pending audit of $ledger.", "visibility": "public"},
+        {
+          "type": "schedule",
+          "after": "14d",
+          "effects": [
+            {"type": "emit_trace", "where": "$registry", "fact": "$altered_fact", "text": "Ethics review posted a hearing date at $registry covering the altered date in $ledger.", "visibility": "public"}
+          ]
+        },
         {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "record-exposed-audit-frozen", "summary": "$registrar was suspended pending an audit of $ledger, freezing the settlement."}
       ]
     }
@@ -126,7 +278,7 @@
         {"type": "set_fact", "fact": "$altered_fact", "hidden": false},
         {"type": "set_fact", "fact": "$note_fact", "hidden": false},
         {"type": "emit_trace", "where": "$registry", "fact": "$note_fact", "text": "Notice at $registry announces an ethics review into a twelve-year-old timestamp in $ledger.", "visibility": "public"},
-        {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "anonymous-note-triggers-audit", "summary": "The unsigned note forced an audit of $ledger and suspended $registrar."}
+        {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "anonymous-note-triggers-audit", "summary": "The $note forced an audit of $ledger and suspended $registrar."}
       ]
     }
   ],
