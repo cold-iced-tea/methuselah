@@ -1,0 +1,62 @@
+{
+  "id": "ines-barrow",
+  "name": "Ines Barrow",
+  "age": 36,
+  "tier": "named",
+  "home": "berth-14",
+  "job": {"title": "First mate, Patient Margin", "place": "berth-14", "pay": 0},
+  "money": 290,
+  "traits": ["pragmatic", "protective", "tight-lipped"],
+  "skills": ["cargo-ops", "piloting", "negotiation"],
+  "wants": [
+    "Get the Patient Margin loaded and out on time",
+    "Keep the crew fed and paid",
+    "Avoid grounding the ship before the next freight payout"
+  ],
+  "relationships": [
+    {"to": "captain-oyelaran", "kind": "captain", "trust": 60, "note": "Loyal to him even when his pride slows hard calls."},
+    {"to": "teo", "kind": "crewmate", "trust": 55, "note": "Watches out for the youngest hand aboard."},
+    {"to": "wanjiru-lindqvist", "kind": "creditor", "trust": 15, "note": "Keeps the crew tab open at her counter."},
+    {"to": "dov-amadi", "kind": "former-crew", "trust": -10, "note": "Resents that he walked before sailing, though she understands why."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:30", "place": "berth-14", "activity": "Sleeping aboard the Patient Margin"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:30", "to": "08:00", "place": "berth-14", "activity": "Cargo manifest check at airlock"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:00", "to": "08:10", "place": "berth-14", "activity": "Transit to Wanjiru's Counter"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:10", "to": "09:10", "place": "wanjiru-counter", "activity": "Breakfast with crew on the tab"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "09:10", "to": "09:20", "place": "wanjiru-counter", "activity": "Transit to Berth 14"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "09:20", "to": "18:00", "place": "berth-14", "activity": "Supervising loading and departure prep"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:00", "to": "18:10", "place": "berth-14", "activity": "Transit to Repair Yard"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:10", "to": "19:00", "place": "repair-yard", "activity": "Checking spares and manifold prices"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "19:00", "to": "19:10", "place": "repair-yard", "activity": "Transit to Berth 14"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "19:10", "to": "24:00", "place": "berth-14", "activity": "Evening watch and bunk aboard"}
+  ],
+  "knows": [
+    {
+      "fact": "pm-seal-leaking-vacuum",
+      "belief": true,
+      "source": "witnessed:patient-margin",
+      "learned_at": "2260-08-05T14:20",
+      "keep_source_private": false,
+      "willing_when": [
+        {"type": "person_knows", "person": "$player", "fact": "pm-dov-holds-readings"}
+      ]
+    },
+    {
+      "fact": "pm-door-inspected-clean",
+      "belief": false,
+      "source": "document:port-office:inspection-pm-2260",
+      "learned_at": "2260-08-09T10:00",
+      "keep_source_private": false,
+      "willing_when": [{"type": "asked_about", "topic": "door"}]
+    },
+    {
+      "fact": "pm-crew-tab-unpaid",
+      "belief": true,
+      "source": "document:wanjiru-counter:crew-tab-slate",
+      "learned_at": "2260-08-12T19:00",
+      "keep_source_private": false,
+      "willing_when": [{"type": "asked_about", "topic": "tab"}]
+    }
+  ]
+}

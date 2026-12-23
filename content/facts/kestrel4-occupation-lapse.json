@@ -1,0 +1,7 @@
+{
+  "id": "kestrel4-occupation-lapse",
+  "statement": "The automated extraction rig on Kestrel-4 stopped transmitting nineteen days ago, leaving the claim's occupation layer broken.",
+  "truth": true,
+  "hidden": true,
+  "about": ["ravi-deshmukh", "farid-mensah", "port-office", "claims-exchange"]
+}

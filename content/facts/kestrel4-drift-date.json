@@ -1,0 +1,7 @@
+{
+  "id": "kestrel4-drift-date",
+  "statement": "Asteroid claim Kestrel-4 drifts outside Ceres's defence envelope in twelve years, cutting its bankable value once protection drops.",
+  "truth": true,
+  "hidden": true,
+  "about": ["farid-mensah", "ravi-deshmukh", "claims-exchange"]
+}

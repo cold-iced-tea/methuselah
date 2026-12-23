@@ -1,0 +1,15 @@
+{
+  "id": "outer-rings-terrace",
+  "name": "Outer Rings Terrace",
+  "district": "outer-rings",
+  "gravity_g": 0.85,
+  "description": "Nearly full Earth weight and the highest rents on Ceres. Quiet stone-composite walkways border council chambers, planters watered beyond basic ration, and wide apartments facing bright strip-light.",
+  "exits": [
+    {"to": "middle-rings-plaza", "minutes": 12}
+  ],
+  "open_hours": {
+    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    "from": "00:00",
+    "to": "24:00"
+  }
+}

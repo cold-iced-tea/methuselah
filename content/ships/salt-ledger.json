@@ -1,0 +1,28 @@
+{
+  "id": "salt-ledger",
+  "name": "Salt Ledger",
+  "kind": "scheduled",
+  "berth": "berths-north",
+  "status": "berthed",
+  "route": "Ceres - Mars legal courier and water-ice run",
+  "timetable": {
+    "cycle_days": 224,
+    "next_departure": "2260-08-19T10:00",
+    "outbound_duration": "14w",
+    "dock_stay_days": 28
+  },
+  "departure_conditions": null,
+  "crew": [],
+  "berths": [
+    {"role": "cargo-clerk", "pay": 1600, "voyage_duration": "14w", "status": "closed", "note": "Filled through corporate dispatch"}
+  ],
+  "contracts": [
+    {
+      "id": "contract-sl-court-packets",
+      "parties": ["salt-ledger", "civic-registry"],
+      "status": "active",
+      "amount": 0,
+      "terms": "Sealed probate and copy-hearing transcripts bound for Mars courts."
+    }
+  ]
+}

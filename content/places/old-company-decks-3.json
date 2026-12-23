@@ -1,0 +1,16 @@
+{
+  "id": "old-company-decks-3",
+  "name": "Old Company Decks, Deck 3",
+  "district": "company-decks",
+  "gravity_g": 0.03,
+  "description": "Rows of stacked sleep pods with canvas curtains and numbered footlockers. Bunks are 18 scrip a night. Every footstep rings softly through the deck plate, and curtains do little to hold back a low voice.",
+  "exits": [
+    {"to": "old-company-decks-1", "minutes": 6},
+    {"to": "wanjiru-counter", "minutes": 12}
+  ],
+  "open_hours": {
+    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    "from": "00:00",
+    "to": "24:00"
+  }
+}

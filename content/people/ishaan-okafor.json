@@ -1,0 +1,37 @@
+{
+  "id": "ishaan-okafor",
+  "name": "Ishaan Okafor",
+  "age": 27,
+  "tier": "named",
+  "home": "inner-rings-commons",
+  "job": {"title": "Air-system mechanic", "place": "air-plant-annex", "pay": 58},
+  "money": 640,
+  "traits": ["calm", "light-boned", "attentive"],
+  "skills": ["maintenance", "hull-repair", "deck-work"],
+  "wants": [
+    "Keep the inner-deck scrubber trunks balanced",
+    "Find rare pre-2150 recordings of rain"
+  ],
+  "relationships": [
+    {"to": "sunniva-achebe", "kind": "neighbor", "trust": 45, "note": "Both live on Inner Rings Commons and swap old music and rain tapes."},
+    {"to": "adaeze-rao", "kind": "colleague", "trust": 35, "note": "Coordinates scrubber load during refinery peak shifts."},
+    {"to": "meera-bhatt", "kind": "neighbor", "trust": 30, "note": "Drops off spare tea when her shifts run late."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:45", "place": "inner-rings-commons", "activity": "Sleeping in light-spin flat"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:45", "to": "07:00", "place": "inner-rings-commons", "activity": "Transit to Air Plant Annex"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "15:30", "place": "air-plant-annex", "activity": "Checking scrubber valves and pressure trunks"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:30", "to": "15:45", "place": "air-plant-annex", "activity": "Transit to Inner Rings Commons"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:45", "to": "24:00", "place": "inner-rings-commons", "activity": "Evening at home listening to rain recordings"}
+  ],
+  "knows": [
+    {
+      "fact": "ishaan-rain-recordings",
+      "belief": true,
+      "source": "personal:collection",
+      "learned_at": "2258-03-01T12:00",
+      "keep_source_private": false,
+      "willing_when": [{"type": "always"}]
+    }
+  ]
+}

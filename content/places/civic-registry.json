@@ -1,0 +1,15 @@
+{
+  "id": "civic-registry",
+  "name": "Civic Registry",
+  "district": "middle-rings",
+  "gravity_g": 0.4,
+  "description": "Quiet counters backed by bound backup ledgers and cold archive drawers. Deaths, heirs, wills, and copy notices are recorded here under Ceres law, where a copy begins as a new person.",
+  "exits": [
+    {"to": "middle-rings-plaza", "minutes": 4}
+  ],
+  "open_hours": {
+    "days": ["mon", "tue", "wed", "thu", "fri", "sat"],
+    "from": "08:00",
+    "to": "17:00"
+  }
+}

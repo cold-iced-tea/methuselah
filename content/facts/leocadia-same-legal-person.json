@@ -1,0 +1,7 @@
+{
+  "id": "leocadia-same-legal-person",
+  "statement": "Under Ceres law, a copy automatically keeps the original person's estate and debts.",
+  "truth": false,
+  "hidden": false,
+  "about": ["leocadia-nwosu", "civic-registry"]
+}

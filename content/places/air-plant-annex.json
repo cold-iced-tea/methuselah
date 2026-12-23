@@ -1,0 +1,15 @@
+{
+  "id": "air-plant-annex",
+  "name": "Air Plant Annex",
+  "district": "inner-rings",
+  "gravity_g": 0.15,
+  "description": "A warm, loud maintenance bay built around scrubbers and pressure trunks. Since the Air Strike, breathable air is a public right; the gauges here are watched more closely than any ballot.",
+  "exits": [
+    {"to": "inner-rings-commons", "minutes": 5}
+  ],
+  "open_hours": {
+    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    "from": "00:00",
+    "to": "24:00"
+  }
+}

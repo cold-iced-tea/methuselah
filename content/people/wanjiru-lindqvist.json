@@ -1,0 +1,67 @@
+{
+  "id": "wanjiru-lindqvist",
+  "name": "Wanjiru Lindqvist",
+  "age": 45,
+  "tier": "named",
+  "home": "middle-rings-plaza",
+  "job": {"title": "Noodle counter owner", "place": "wanjiru-counter", "pay": 0},
+  "money": 1700,
+  "traits": ["fair-lender", "observant", "lender", "pragmatic"],
+  "skills": ["accounting", "cooking", "negotiation"],
+  "wants": [
+    "Keep the noodle counter solvent",
+    "Collect the 640 scrip tab owed by the Patient Margin crew",
+    "See crews sail with gear that will bring them home"
+  ],
+  "relationships": [
+    {"to": "ines-barrow", "kind": "creditor", "trust": 15, "note": "Carries the Patient Margin crew tab on her slate."},
+    {"to": "tunde-bhatt", "kind": "regular", "trust": 35, "note": "Sends him on errands and worries he is rushing onto a bad berth."},
+    {"to": "dov-amadi", "kind": "regular", "trust": 40, "note": "Remembers every shift he worked and suspects why he walked off."},
+    {"to": "amara-ndiaye", "kind": "regular", "trust": 30, "note": "Trades hot broth for dockside news."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "05:30", "place": "middle-rings-plaza", "activity": "Sleeping at home"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "05:30", "to": "06:00", "place": "middle-rings-plaza", "activity": "Transit to Wanjiru's Counter"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:00", "to": "15:00", "place": "wanjiru-counter", "activity": "Running the noodle counter and credit slate"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:00", "to": "19:30", "place": "wanjiru-counter", "activity": "Evening counter service and bookkeeping"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "19:30", "to": "20:00", "place": "wanjiru-counter", "activity": "Transit to Middle Rings Plaza"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "20:00", "to": "24:00", "place": "middle-rings-plaza", "activity": "Off shift at home"}
+  ],
+  "knows": [
+    {
+      "fact": "pm-crew-tab-unpaid",
+      "belief": true,
+      "source": "document:wanjiru-counter:crew-tab-slate",
+      "learned_at": "2260-08-12T19:00",
+      "keep_source_private": false,
+      "willing_when": [
+        {"type": "any", "conds": [
+          {"type": "asked_about", "topic": "patient-margin"},
+          {"type": "asked_about", "topic": "tab"},
+          {"type": "trust_at_least", "person": "wanjiru-lindqvist", "other": "$player", "min": 20}
+        ]}
+      ]
+    },
+    {
+      "fact": "pm-dov-holds-readings",
+      "belief": true,
+      "source": "overheard:wanjiru-counter",
+      "learned_at": "2260-08-13T18:10",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "any", "conds": [
+          {"type": "asked_about", "topic": "dov"},
+          {"type": "asked_about", "topic": "door"}
+        ]}
+      ]
+    },
+    {
+      "fact": "tunde-wants-pm-berth",
+      "belief": true,
+      "source": "witnessed:wanjiru-counter",
+      "learned_at": "2260-08-13T07:45",
+      "keep_source_private": false,
+      "willing_when": [{"type": "asked_about", "topic": "tunde"}]
+    }
+  ]
+}

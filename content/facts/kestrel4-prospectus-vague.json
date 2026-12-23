@@ -1,0 +1,7 @@
+{
+  "id": "kestrel4-prospectus-vague",
+  "statement": "The public Kestrel-4 prospectus pinned at the Claims Exchange lists beacon and filing layers without stating the twelve-year drift cutoff or recent rig uptime.",
+  "truth": true,
+  "hidden": false,
+  "about": ["claims-exchange", "farid-mensah"]
+}

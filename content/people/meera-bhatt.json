@@ -1,0 +1,53 @@
+{
+  "id": "meera-bhatt",
+  "name": "Meera Bhatt",
+  "age": 47,
+  "tier": "minor",
+  "home": "inner-rings-commons",
+  "job": {"title": "Cargo manifest clerk", "place": "port-office", "pay": 64},
+  "money": 820,
+  "traits": ["careful", "protective", "respected"],
+  "skills": ["records", "inspection", "civic-law"],
+  "wants": [
+    "Keep Tunde safe on Ceres until he has a proper certificate",
+    "Keep public inspection and telemetry filings orderly"
+  ],
+  "relationships": [
+    {"to": "tunde-bhatt", "kind": "son", "trust": 60, "note": "Does not know he plans to take a berth off Ceres."},
+    {"to": "tomas-vermeer", "kind": "colleague", "trust": 35, "note": "Works the filing desk beside him."},
+    {"to": "ishaan-okafor", "kind": "neighbor", "trust": 30, "note": "Lives near him on Inner Rings Commons."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "07:00", "place": "inner-rings-commons", "activity": "Sleeping at home"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "07:20", "place": "inner-rings-commons", "activity": "Transit to Port Office"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:20", "to": "16:30", "place": "port-office", "activity": "Indexing ship manifests, inspection filings, and telemetry gaps"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "16:30", "to": "16:50", "place": "port-office", "activity": "Transit to Inner Rings Commons"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "16:50", "to": "24:00", "place": "inner-rings-commons", "activity": "Evening at home"}
+  ],
+  "knows": [
+    {
+      "fact": "kestrel4-occupation-lapse",
+      "belief": true,
+      "source": "document:port-office:telemetry-gap-kestrel4",
+      "learned_at": "2260-07-26T10:15",
+      "keep_source_private": false,
+      "willing_when": [
+        {"type": "any", "conds": [
+          {"type": "asked_about", "topic": "kestrel"},
+          {"type": "asked_about", "topic": "telemetry"},
+          {"type": "asked_about", "topic": "claim"}
+        ]}
+      ]
+    },
+    {
+      "fact": "iron-lantern-thin-margin",
+      "belief": true,
+      "source": "document:port-office:dock-arrears-il",
+      "learned_at": "2260-08-11T14:00",
+      "keep_source_private": false,
+      "willing_when": [
+        {"type": "asked_about", "topic": "iron-lantern"}
+      ]
+    }
+  ]
+}
