@@ -17,6 +17,7 @@ from typing import Any
 from methuselah.clock import add_duration, add_duration_spec, deterministic_float, parse_duration_seconds
 from methuselah.events import EventLog, canonical_json
 from methuselah.ledger import account_balance
+from methuselah.lodging import default_opening_lodging, schedule_initial_bunk_tick
 from methuselah.operations import RefusalError, ensure_account, transfer_money
 from methuselah.queue import (
     PRIORITY_CONTRACT,
@@ -3201,6 +3202,18 @@ def process_person_death(
             if start_place.startswith("ship:"):
                 place_row = conn.execute("SELECT id FROM places ORDER BY id ASC LIMIT 1").fetchone()
                 start_place = place_row["id"] if place_row else start_place
+            lodging = default_opening_lodging(
+                conn,
+                sim_time=sim_time,
+                fallback_place_id=start_place,
+            )
+            cancel_pending_by_prefix(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                prefix=f"bunk:{person_id}:",
+                reason="person_died",
+            )
             event_log.append(
                 sim_time=sim_time,
                 event_type="person_added",
@@ -3211,14 +3224,23 @@ def process_person_death(
                     "id": new_player_id,
                     "name": f"New Arrival {arrival_num}",
                     "age": 24,
-                    "home_place_id": start_place,
+                    "home_place_id": lodging["bunk_place_id"],
                     "location_id": start_place,
                     "activity": "arriving",
                     "is_player": True,
-                    "bunk_place_id": start_place,
-                    "bunk_paid_until": add_duration_spec(sim_time, "6d"),
+                    "bunk_place_id": lodging["bunk_place_id"],
+                    "bunk_paid_until": lodging["bunk_paid_until"],
+                    "bunk_nights_left": lodging["bunk_nights_left"],
+                    "bunk_nightly_rate": lodging["bunk_nightly_rate"],
+                    "bunk_overdue_nights": lodging["bunk_overdue_nights"],
                     "traits": ["new-arrival"],
                 },
+            )
+            schedule_initial_bunk_tick(
+                event_log,
+                person_id=new_player_id,
+                nights_left=lodging["bunk_nights_left"],
+                sim_time=sim_time,
             )
             ensure_account(
                 conn,

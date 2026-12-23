@@ -813,6 +813,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p_pay.add_argument("person")
     p_pay.add_argument("amount", type=int)
     p_pay.add_argument("--for", dest="reason", required=True)
+    p_pay.add_argument("--product", default=None)
+    p_pay.add_argument("--nights", type=int, default=None)
 
     p_contract = sub.add_parser("contract")
     c_sub = p_contract.add_subparsers(dest="contract_cmd")
@@ -979,7 +981,13 @@ def main(argv: list[str] | None = None) -> int:
             elif cmd == "record":
                 data = eng.record(with_person=args.with_person, text=args.text)
             elif cmd == "pay":
-                data = eng.propose_pay(args.person, args.amount, reason=args.reason)
+                data = eng.propose_pay(
+                    args.person,
+                    args.amount,
+                    reason=args.reason,
+                    product=args.product,
+                    nights=args.nights,
+                )
             elif cmd == "contract":
                 if args.contract_cmd == "offer":
                     data = eng.propose_contract_offer(
