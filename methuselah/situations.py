@@ -19,15 +19,22 @@ from methuselah.clock import (
 from methuselah.events import EventLog, canonical_json
 from methuselah.knowledge import get_attribute, person_knows, topic_matches
 from methuselah.ledger import account_balance
+from methuselah.obligations import (
+    apply_contract_set,
+    arrive_ship,
+    book_ship_berth,
+    depart_ship,
+    ground_ship,
+    lose_ship,
+    reconcile_transfer_with_obligations,
+    schedule_voyage_return,
+    settle_estate_receivable,
+    sign_contract_now,
+)
 from methuselah.operations import (
     RefusalError,
-    breach_ship_loss_contracts,
-    cancel_offered_ship_contracts,
     grant_claim,
     process_person_death,
-    refund_hold_account,
-    settle_ship_return_contracts,
-    sign_contract_now,
     transfer_money,
 )
 from methuselah.queue import (
@@ -1358,73 +1365,6 @@ def evaluate_willing_when_conditions(
 
 # ---------- Effect execution ----------
 
-def _cancel_pending_ship_returns(
-    conn: sqlite3.Connection,
-    event_log: EventLog,
-    *,
-    sim_time: str,
-    ship_id: str,
-) -> None:
-    """Cancel pending voyage_outcome or scheduled_effects that would arrive/repay a lost ship."""
-    rows = conn.execute(
-        "SELECT id, kind, payload_json FROM due_events WHERE status = 'pending' AND kind IN ('voyage_outcome', 'scheduled_effects')"
-    ).fetchall()
-    for row in rows:
-        try:
-            payload = json.loads(row["payload_json"])
-        except json.JSONDecodeError:
-            continue
-        if row["kind"] == "voyage_outcome":
-            if payload.get("ship_id") == ship_id:
-                event_log.append(
-                    sim_time=sim_time,
-                    event_type="due_event_cancelled",
-                    actor_id="system",
-                    visibility="system",
-                    payload={"due_id": row["id"], "reason": "ship_lost"},
-                )
-        else:
-            bindings = payload.get("bindings") or {}
-            should_cancel = False
-            for eff in payload.get("effects", []):
-                if eff.get("type") in ("ship_status", "ship_arrives", "arrive_ship"):
-                    target_ship = resolve_ref(eff.get("ship"), bindings)
-                    if target_ship == ship_id and eff.get("status", "arrived") == "arrived":
-                        should_cancel = True
-                        break
-            if should_cancel:
-                event_log.append(
-                    sim_time=sim_time,
-                    event_type="due_event_cancelled",
-                    actor_id="system",
-                    visibility="system",
-                    payload={"due_id": row["id"], "reason": "ship_lost"},
-                )
-
-
-def _kill_aboard_player_if_any(
-    conn: sqlite3.Connection,
-    event_log: EventLog,
-    *,
-    sim_time: str,
-    ship_id: str,
-) -> None:
-    """If an alive player is aboard a lost ship (via ship_id or crew list), kill them and settle their estate."""
-    ship_row = conn.execute("SELECT name, crew_ids_json FROM ships WHERE id = ?", (ship_id,)).fetchone()
-    ship_name = ship_row["name"] if ship_row else ship_id
-    crew = set(json.loads(ship_row["crew_ids_json"])) if ship_row else set()
-    players = conn.execute("SELECT id, ship_id FROM people WHERE is_player = 1 AND status = 'alive'").fetchall()
-    for p in players:
-        if p["ship_id"] == ship_id or p["id"] in crew:
-            process_person_death(
-                conn,
-                event_log,
-                sim_time=sim_time,
-                person_id=p["id"],
-                cause=f"lost aboard {ship_name}",
-                official_cause=f"lost aboard {ship_name}",
-            )
-
 
 def _emit_trace(
     conn: sqlite3.Connection,
@@ -1494,60 +1434,53 @@ def execute_effect(
         amt = int(effect["amount"])
         memo = render_prose(effect.get("memo") or effect.get("reason") or "Transfer", bindings, conn, player_id)
         allow_debt = bool(effect.get("allow_debt", effect.get("allow_default", False)))
-        transfer_money(
+        actual_to, ledger_seq = settle_estate_receivable(
             conn,
             event_log,
             sim_time=sim_time,
             from_account=from_acc,
-            to_account=to_acc,
+            original_payee_id=to_acc,
             amount=amt,
             description=memo,
             entry_type="situation_transfer",
             actor_id=from_acc,
             allow_default=allow_debt,
         )
+        reconcile_transfer_with_obligations(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            from_account=from_acc,
+            to_account=to_acc,
+            amount=amt,
+            ledger_event_seq=ledger_seq,
+        )
         return
 
     if etype == "contract_set":
         cid = resolve_ref(effect["contract"], bindings, player_id)
         status = str(effect["status"])
-
-        # If cancelling a contract that still has funds in its hold account, refund depositors automatically.
-        if status == "cancelled":
-            refund_hold_account(
-                conn,
-                event_log,
-                sim_time=sim_time,
-                hold_account_id=f"hold:{cid}",
-                actor_id="system",
-                reason="contract_cancelled",
-            )
-
-        payload_cs: dict[str, Any] = {
-            "contract_id": cid,
-            "status": status,
-        }
-        if situation_id is not None:
-            payload_cs["situation_id"] = situation_id
-        if "parties" in effect and effect["parties"] is not None:
-            payload_cs["parties"] = [resolve_ref(p, bindings, player_id) for p in effect["parties"]]
-            # Link ship if any party is a ship
-            for party_id in payload_cs["parties"]:
-                if conn.execute("SELECT 1 FROM ships WHERE id = ?", (party_id,)).fetchone():
-                    payload_cs["subject_id"] = party_id
-                    payload_cs["contingent_on_ship_id"] = party_id
-                    break
-        if "amount" in effect and effect["amount"] is not None:
-            payload_cs["amount"] = int(effect["amount"])
-        if "terms" in effect and effect["terms"] is not None:
-            payload_cs["terms_text"] = render_prose(effect["terms"], bindings, conn, player_id)
-
-        event_log.append(
+        parties_arg = (
+            [resolve_ref(p, bindings, player_id) for p in effect["parties"]]
+            if "parties" in effect and effect["parties"] is not None
+            else None
+        )
+        amount_arg = int(effect["amount"]) if "amount" in effect and effect["amount"] is not None else None
+        terms_arg = (
+            render_prose(effect["terms"], bindings, conn, player_id)
+            if "terms" in effect and effect["terms"] is not None
+            else None
+        )
+        apply_contract_set(
+            conn,
+            event_log,
             sim_time=sim_time,
-            event_type="contract_upserted",
-            actor_id="system",
-            visibility="public",
-            payload=payload_cs,
+            contract_id=cid,
+            status=status,
+            parties=parties_arg,
+            amount=amount_arg,
+            terms_text=terms_arg,
+            situation_id=situation_id,
         )
         if status in ("signed", "active", "fulfilled", "breached", "cancelled"):
             cancel_due_event(
@@ -1567,8 +1500,20 @@ def execute_effect(
     if etype == "contract_sign":
         cid = resolve_ref(effect["contract"], bindings, player_id)
         by = resolve_ref(effect.get("by") or effect.get("person") or "system", bindings, player_id)
-        row = conn.execute("SELECT status FROM contracts WHERE id = ?", (cid,)).fetchone()
-        if row is not None and row["status"] in ("available", "offered"):
+        row = conn.execute("SELECT * FROM contracts WHERE id = ?", (cid,)).fetchone()
+        if row is not None and row["status"] == "available":
+            ship_ref = row["contingent_on_ship_id"] or row["subject_id"]
+            if ship_ref and "berth" in (row["contract_type"] or ""):
+                book_ship_berth(
+                    conn,
+                    event_log,
+                    sim_time=sim_time,
+                    ship_id=ship_ref,
+                    person_id=by,
+                    contract_id=cid,
+                    pay=int(row["amount"] or 0),
+                    update_person_job=False,
+                )
             event_log.append(
                 sim_time=sim_time,
                 event_type="contract_signed",
@@ -1576,17 +1521,6 @@ def execute_effect(
                 visibility="public",
                 payload={"contract_id": cid, "signer_id": by},
             )
-            # If this is a berth contract for a ship, add signer to crew
-            c_row = conn.execute("SELECT contingent_on_ship_id, subject_id, contract_type FROM contracts WHERE id = ?", (cid,)).fetchone()
-            ship_ref = c_row["contingent_on_ship_id"] or c_row["subject_id"] if c_row else None
-            if ship_ref and c_row and "berth" in (c_row["contract_type"] or ""):
-                event_log.append(
-                    sim_time=sim_time,
-                    event_type="ship_crew_added",
-                    actor_id=by,
-                    visibility="public",
-                    payload={"ship_id": ship_ref, "person_id": by},
-                )
         else:
             sign_contract_now(conn, event_log, sim_time=sim_time, contract_id=cid, signer_id=by)
         return
@@ -1594,23 +1528,19 @@ def execute_effect(
     if etype == "contract_fulfill":
         cid = resolve_ref(effect["contract"], bindings, player_id)
         rate = float(effect.get("repayment_rate", 1.08))
-        # Record target repayment rate on the contract; settled when ship arrives (or now if already arrived)
         conn.execute("UPDATE contracts SET repayment_rate = ? WHERE id = ?", (rate, cid))
         return
 
     if etype == "contract_end":
         cid = resolve_ref(effect["contract"], bindings, player_id)
         status = effect.get("status", "fulfilled")
-        if status == "cancelled":
-            refund_hold_account(
-                conn, event_log, sim_time=sim_time, hold_account_id=f"hold:{cid}", reason="contract_cancelled"
-            )
-        event_log.append(
+        apply_contract_set(
+            conn,
+            event_log,
             sim_time=sim_time,
-            event_type="contract_ended",
-            actor_id="system",
-            visibility="public",
-            payload={"contract_id": cid, "status": status, "reason": effect.get("reason", "situation")},
+            contract_id=cid,
+            status=str(status),
+            situation_id=situation_id,
         )
         return
 
@@ -1678,15 +1608,13 @@ def execute_effect(
     if etype in ("person_joins_crew", "sign_crew"):
         pid = resolve_ref(effect["person"], bindings, player_id)
         sid = resolve_ref(effect["ship"], bindings, player_id)
-        p_row = conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone()
-        if p_row is None or p_row["status"] != "alive":
-            return
-        event_log.append(
+        book_ship_berth(
+            conn,
+            event_log,
             sim_time=sim_time,
-            event_type="ship_crew_added",
-            actor_id=pid,
-            visibility="public",
-            payload={"ship_id": sid, "person_id": pid},
+            ship_id=sid,
+            person_id=pid,
+            update_person_job=False,
         )
         return
 
@@ -1861,140 +1789,113 @@ def execute_effect(
 
     if etype == "ship_grounded":
         sid = resolve_ref(effect["ship"], bindings, player_id)
-        event_log.append(
-            sim_time=sim_time,
-            event_type="ship_status_changed",
-            actor_id="system",
-            visibility="public",
-            payload={"ship_id": sid, "status": "grounded", "note": "Grounded by port authority"},
-        )
-        # Cancel any offered contracts on this grounded ship and refund holds
-        offered = conn.execute(
-            "SELECT id FROM contracts WHERE status = 'offered' AND (subject_id = ? OR contingent_on_ship_id = ?)",
-            (sid, sid),
-        ).fetchall()
-        for r in offered:
-            refund_hold_account(conn, event_log, sim_time=sim_time, hold_account_id=f"hold:{r['id']}", reason="ship_grounded")
-            event_log.append(
-                sim_time=sim_time,
-                event_type="contract_ended",
-                actor_id="system",
-                visibility="public",
-                payload={"contract_id": r["id"], "status": "cancelled", "reason": "ship_grounded"},
-            )
+        ground_ship(conn, event_log, sim_time=sim_time, ship_id=sid)
         return
 
     if etype == "ship_status":
         sid = resolve_ref(effect["ship"], bindings, player_id)
         status = str(effect["status"])
-        cur_ship = conn.execute("SELECT status FROM ships WHERE id = ?", (sid,)).fetchone()
-        if cur_ship is not None and cur_ship["status"] == "lost" and status != "lost":
-            raise RefusalError(f"Cannot transition lost ship '{sid}' to '{status}'")
         note = render_prose(effect["note"], bindings, conn, player_id) if effect.get("note") else None
-        payload = {"ship_id": sid, "status": status}
-        if note is not None:
-            payload["note"] = note
-        if "condition" in effect:
-            payload["condition"] = effect["condition"]
-        event_log.append(
-            sim_time=sim_time,
-            event_type="ship_status_changed",
-            actor_id="system",
-            visibility="public",
-            payload=payload,
-        )
         if status == "lost":
-            _cancel_pending_ship_returns(conn, event_log, sim_time=sim_time, ship_id=sid)
-            _kill_aboard_player_if_any(conn, event_log, sim_time=sim_time, ship_id=sid)
-            breach_ship_loss_contracts(conn, event_log, sim_time=sim_time, ship_id=sid)
-        elif status in ("departed", "in_transit", "underway", "grounded"):
-            cancel_offered_ship_contracts(conn, event_log, sim_time=sim_time, ship_id=sid, reason=f"ship_{status}")
+            lose_ship(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                ship_id=sid,
+                reason=note or "Lost in transit",
+                outcome="overdue",
+                default_contracts=True,
+            )
+        elif status == "grounded":
+            ground_ship(conn, event_log, sim_time=sim_time, ship_id=sid, note=note or "Grounded by port authority")
+        elif status in ("departed", "in_transit", "underway"):
+            depart_ship(conn, event_log, sim_time=sim_time, ship_id=sid, note=note)
         elif status == "arrived":
-            settle_ship_return_contracts(conn, event_log, sim_time=sim_time, ship_id=sid, condition=effect.get("condition", "nominal"))
+            arrive_ship(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                ship_id=sid,
+                condition=str(effect.get("condition", "nominal")),
+                status="arrived",
+                outcome="returned",
+                note=note,
+                settle_obligations=True,
+            )
+        else:
+            cur_ship = conn.execute("SELECT status FROM ships WHERE id = ?", (sid,)).fetchone()
+            if cur_ship is not None and cur_ship["status"] == "lost":
+                raise RefusalError(f"Cannot transition lost ship '{sid}' to '{status}'")
+            payload: dict[str, Any] = {"ship_id": sid, "status": status}
+            if note is not None:
+                payload["note"] = note
+            if "condition" in effect:
+                payload["condition"] = effect["condition"]
+            event_log.append(
+                sim_time=sim_time,
+                event_type="ship_status_changed",
+                actor_id="system",
+                visibility="public",
+                payload=payload,
+            )
         return
 
     if etype in ("ship_departs", "depart_ship"):
         sid = resolve_ref(effect["ship"], bindings, player_id)
-        ship = conn.execute("SELECT * FROM ships WHERE id = ?", (sid,)).fetchone()
-        if ship is None:
-            return
-        if ship["status"] == "lost":
-            raise RefusalError(f"Lost ship '{sid}' cannot depart")
         dur = effect.get("voyage_duration")
         expected_return = add_duration_spec(sim_time, dur) if dur else None
-        event_log.append(
+        depart_ship(
+            conn,
+            event_log,
             sim_time=sim_time,
-            event_type="ship_departed",
-            actor_id="system",
-            location_id=ship["berth_place_id"],
-            visibility="public",
-            payload={
-                "ship_id": sid,
-                "destination": effect.get("destination") or ship["destination"],
-                "expected_return_at": expected_return,
-            },
+            ship_id=sid,
+            expected_return_at=expected_return,
+            destination=effect.get("destination"),
         )
-        cancel_offered_ship_contracts(conn, event_log, sim_time=sim_time, ship_id=sid, reason="ship_departed")
         return
 
     if etype in ("ship_arrives", "arrive_ship"):
         sid = resolve_ref(effect["ship"], bindings, player_id)
-        cur_ship = conn.execute("SELECT status FROM ships WHERE id = ?", (sid,)).fetchone()
-        if cur_ship is not None and cur_ship["status"] == "lost":
-            raise RefusalError(f"Lost ship '{sid}' cannot arrive")
         berth = resolve_ref(effect.get("berth"), bindings, player_id)
         if effect.get("after") and not effect.get("_scheduled_now"):
-            due_time = add_duration_spec(sim_time, effect["after"])
-            schedule_due_event(
+            schedule_voyage_return(
+                conn,
                 event_log,
                 sim_time=sim_time,
-                due_id=f"voyage:{sid}:return:{due_time}",
-                due_time=due_time,
-                priority=PRIORITY_PRESSURE,
-                kind="voyage_outcome",
-                payload={
-                    "ship_id": sid,
-                    "berth_place_id": berth,
-                    "situation_id": situation_id,
-                    "bindings": bindings,
-                    "repaired": bool(get_attribute(conn, sid, "seal_repaired", False)),
-                },
-                situation_id=None,
+                ship_id=sid,
+                after=effect["after"],
+                berth_place_id=berth,
+                situation_id=situation_id,
+                bindings=bindings,
+                repaired=bool(get_attribute(conn, sid, "seal_repaired", False)),
             )
             return
         condition = effect.get("condition", "nominal")
-        event_log.append(
+        arrive_ship(
+            conn,
+            event_log,
             sim_time=sim_time,
-            event_type="ship_arrived",
-            actor_id="system",
-            location_id=berth,
-            visibility="public",
-            payload={
-                "ship_id": sid,
-                "berth_place_id": berth,
-                "condition": condition,
-                "status": "arrived",
-                "outcome": "returned",
-            },
+            ship_id=sid,
+            berth_place_id=berth,
+            condition=condition,
+            status="arrived",
+            outcome="returned",
+            settle_obligations=bool(effect.get("settle_contracts", True)),
         )
-        if effect.get("settle_contracts", True):
-            settle_ship_return_contracts(conn, event_log, sim_time=sim_time, ship_id=sid, condition=condition)
         return
 
     if etype in ("ship_lost", "lose_ship"):
         sid = resolve_ref(effect["ship"], bindings, player_id)
         reason = render_prose(effect.get("reason", "Lost in transit"), bindings, conn, player_id)
-        event_log.append(
+        lose_ship(
+            conn,
+            event_log,
             sim_time=sim_time,
-            event_type="ship_lost",
-            actor_id="system",
-            visibility="public",
-            payload={"ship_id": sid, "reason": reason, "outcome": "overdue"},
+            ship_id=sid,
+            reason=reason,
+            outcome="overdue",
+            default_contracts=bool(effect.get("default_contracts", True)),
         )
-        _cancel_pending_ship_returns(conn, event_log, sim_time=sim_time, ship_id=sid)
-        _kill_aboard_player_if_any(conn, event_log, sim_time=sim_time, ship_id=sid)
-        if effect.get("default_contracts", True):
-            breach_ship_loss_contracts(conn, event_log, sim_time=sim_time, ship_id=sid)
         return
 
     if etype in ("emit_trace", "trace_appears", "add_trace"):
@@ -2027,7 +1928,16 @@ def execute_effect(
 
     if etype == "schedule":
         due_time = add_duration_spec(sim_time, effect["after"])
-        sched_id = effect.get("id") or f"sched:{origin}:{sim_time}:{effect_ordinal:04d}"
+        explicit_id = effect.get("id")
+        if explicit_id:
+            sched_id = str(explicit_id)
+        else:
+            base = f"sched:{origin}:{sim_time}"
+            ordinal = int(effect_ordinal)
+            sched_id = f"{base}:{ordinal:04d}"
+            while conn.execute("SELECT 1 FROM due_events WHERE id = ?", (sched_id,)).fetchone() is not None:
+                ordinal += 1
+                sched_id = f"{base}:{ordinal:04d}"
         # Bind $player at schedule time so later player succession/death cannot redirect scheduled payouts!
         pinned_bindings = dict(bindings)
         pinned_bindings["_scheduled_player"] = {"type": "person", "id": player_id}
@@ -2652,311 +2562,6 @@ def fire_situation_npc_action(
     return True
 
 
-ALLOWED_IMPROVISED_EFFECTS = {
-    "money_transfer",
-    "contract_set",
-    "person_job",
-    "person_move",
-    "person_moves",
-    "learn_fact",
-    "set_fact",
-    "set_value",
-    "add_value",
-    "ship_status",
-    "emit_trace",
-    "adjust_trust",
-    "schedule",
-    "person_dies",
-}
-
-ALLOWED_IMPROVISED_CONDITIONS = {
-    "always",
-    "not",
-    "any",
-    "all",
-    "trust_at_least",
-    "fact_visible",
-    "fact_is",
-    "fact_set",
-    "fact_true",
-    "person_knows",
-    "fact_learned",
-    "knows",
-    "value_compare",
-    "physical_value",
-    "value_eq",
-    "contract_status",
-    "contract_state",
-    "contract_signed",
-    "contract_active",
-    "contract_not_signed",
-    "balance",
-    "money_at_least",
-    "debt_status",
-    "person_at",
-    "person_location",
-    "person_status",
-    "person_alive",
-    "person_job",
-    "ship_status",
-    "ship_in_dock",
-    "ship_crew_full",
-    "ship_crew_count",
-    "ship_has_crew",
-    "trace_exists",
-}
-
-
-def _validate_improvised_conditions(
-    conn: sqlite3.Connection,
-    conds: Any,
-    *,
-    player_id: str,
-    depth: int = 0,
-) -> None:
-    if depth > 4:
-        raise RefusalError("Improvised condition nesting too deep")
-    if conds is None:
-        return
-    if not isinstance(conds, list):
-        raise RefusalError("Scheduled conditions must be a list")
-    for cond in conds:
-        if not isinstance(cond, dict):
-            raise RefusalError("Each condition must be a JSON object")
-        ctype = _verb(cond)
-        if ctype not in ALLOWED_IMPROVISED_CONDITIONS:
-            raise RefusalError(f"Unsupported condition in improvised attempt: {ctype!r}")
-        if ctype == "not":
-            inner = cond.get("cond") or cond.get("condition") or cond.get("if")
-            if not isinstance(inner, dict):
-                raise RefusalError("Invalid 'not' condition")
-            _validate_improvised_conditions(conn, [inner], player_id=player_id, depth=depth + 1)
-        elif ctype in ("any", "all"):
-            subs = cond.get("conds") or cond.get("conditions")
-            _validate_improvised_conditions(conn, subs, player_id=player_id, depth=depth + 1)
-        elif ctype in ("fact_visible", "fact_is", "fact_set", "fact_true", "person_knows", "fact_learned", "knows"):
-            fid = str(cond.get("fact", ""))
-            f_row = conn.execute("SELECT visibility FROM facts WHERE id = ?", (fid,)).fetchone()
-            if f_row is None or (f_row["visibility"] == "hidden" and not person_knows(conn, player_id, fid)):
-                raise RefusalError("Unknown fact")
-
-
-def _subject_exists(conn: sqlite3.Connection, subject_id: str) -> bool:
-    for table in ("ships", "people", "places", "contracts", "facts", "situations"):
-        if conn.execute(f"SELECT 1 FROM {table} WHERE id = ?", (subject_id,)).fetchone() is not None:
-            return True
-    return False
-
-
-def validate_improvised_effects(
-    conn: sqlite3.Connection,
-    effects: Any,
-    *,
-    player_id: str,
-    place_id: str,
-    at_time: str,
-    depth: int = 0,
-    is_deferred: bool = False,
-    sim_balances: dict[str, int] | None = None,
-) -> list[dict[str, Any]]:
-    """Recursively validate improvised attempt effects (both at proposal/confirm time and when scheduled effects fire)."""
-    if depth > 4:
-        raise RefusalError("Improvised schedule nesting too deep")
-    if not isinstance(effects, list) or not effects:
-        raise RefusalError("Attempt effects must be a non-empty JSON list")
-
-    present_ids = {r["id"] for r, _, _ in people_at_place(conn, place_id, at_time)}
-    if sim_balances is None:
-        sim_balances = {}
-
-    def _bal(acc: str) -> int:
-        if acc not in sim_balances:
-            row = conn.execute("SELECT balance FROM accounts WHERE id = ?", (acc,)).fetchone()
-            if row is None:
-                raise RefusalError(f"Unknown account: {acc}")
-            sim_balances[acc] = int(row["balance"])
-        return sim_balances[acc]
-
-    for eff in effects:
-        if not isinstance(eff, dict):
-            raise RefusalError("Each attempt effect must be a JSON object")
-        etype = str(eff.get("type") or eff.get("op") or "").strip().lower().replace("-", "_")
-        if etype in ("resolve_situation", "resolve_default", "roll_default_outcome"):
-            raise RefusalError("attempt cannot resolve a situation directly; change conditions instead")
-        if etype not in ALLOWED_IMPROVISED_EFFECTS:
-            raise RefusalError(f"Unsupported vocabulary effect in attempt: {etype!r}")
-
-        if etype == "schedule":
-            after = eff.get("after")
-            if after is None:
-                raise RefusalError("schedule effect requires 'after' duration")
-            try:
-                secs = parse_duration_seconds(after)
-            except ValueError as exc:
-                raise RefusalError(f"Invalid schedule duration: {exc}") from exc
-            if secs <= 0:
-                raise RefusalError("schedule duration must be positive")
-            _validate_improvised_conditions(conn, eff.get("if", []), player_id=player_id, depth=depth + 1)
-            validate_improvised_effects(
-                conn,
-                eff.get("effects"),
-                player_id=player_id,
-                place_id=place_id,
-                at_time=at_time,
-                depth=depth + 1,
-                is_deferred=True,
-                sim_balances=sim_balances,
-            )
-
-        elif etype == "money_transfer":
-            if eff.get("allow_debt") or eff.get("allow_default"):
-                raise RefusalError("attempt cannot create money via allow_debt")
-            amt = eff.get("amount")
-            if not isinstance(amt, int) or isinstance(amt, bool) or amt <= 0:
-                raise RefusalError("money_transfer amount must be a positive integer")
-            src = player_id if eff.get("from") == "$player" else str(eff.get("from", ""))
-            dst = player_id if eff.get("to") == "$player" else str(eff.get("to", ""))
-            if src == dst:
-                raise RefusalError("Cannot transfer money to the same account")
-            # Only contract operations may touch hold or escrow accounts!
-            if src.startswith(("hold:", "escrow:")) or dst.startswith(("hold:", "escrow:")):
-                raise RefusalError("Only contract operations may touch hold or escrow accounts")
-            # Cannot mint from system/world/external/civic accounts
-            if src.startswith(("system:", "external:", "civic:", "world-")) or src in ("world-treasury", "treasury"):
-                raise RefusalError("attempt cannot pull money from system or world accounts")
-            src_row = conn.execute("SELECT id, allow_negative FROM accounts WHERE id = ?", (src,)).fetchone()
-            if src_row is None or src_row["allow_negative"]:
-                raise RefusalError(f"Cannot transfer from unauthorized or unknown account: {src}")
-            if not conn.execute("SELECT 1 FROM accounts WHERE id = ?", (dst,)).fetchone():
-                raise RefusalError(f"Unknown recipient account: {dst}")
-            # Reject transfers involving dead people
-            src_person = conn.execute("SELECT id, status FROM people WHERE id = ?", (src,)).fetchone()
-            if src_person is not None and src_person["status"] != "alive":
-                raise RefusalError(f"{src} is not alive")
-            dst_person = conn.execute("SELECT id, status FROM people WHERE id = ?", (dst,)).fetchone()
-            if dst_person is not None and dst_person["status"] != "alive":
-                raise RefusalError(f"{dst} cannot receive payment")
-            if src != player_id and src_person is not None and not is_deferred:
-                if src not in present_ids:
-                    raise RefusalError(f"{src} is not present here")
-            if _bal(src) < amt:
-                raise RefusalError(f"Insufficient funds in {src}: have {_bal(src)}, need {amt}")
-            sim_balances[src] -= amt
-            if dst in sim_balances:
-                sim_balances[dst] += amt
-
-        elif etype == "contract_set":
-            cid = str(eff.get("contract", ""))
-            if not cid:
-                raise RefusalError("contract_set requires a contract id")
-            status = str(eff.get("status", ""))
-            if status not in ("offered", "signed", "active", "fulfilled", "breached", "cancelled"):
-                raise RefusalError(f"Invalid contract status: {status!r}")
-            existing = conn.execute("SELECT status, hold_account_id FROM contracts WHERE id = ?", (cid,)).fetchone()
-            if existing is not None and existing["hold_account_id"]:
-                raise RefusalError("Contracts with held funds must use contract offer/sign/cancel commands")
-
-        elif etype in ("person_move", "person_moves"):
-            who = player_id if eff.get("person") == "$player" else str(eff.get("person", ""))
-            dest = str(eff.get("to") or eff.get("place") or "")
-            p_row = conn.execute("SELECT id, status FROM people WHERE id = ?", (who,)).fetchone()
-            if p_row is None:
-                raise RefusalError(f"Unknown person: {who}")
-            if p_row["status"] != "alive":
-                raise RefusalError(f"{who} is not alive and cannot move")
-            pl_row = conn.execute("SELECT id FROM places WHERE id = ?", (dest,)).fetchone()
-            if pl_row is None:
-                raise RefusalError(f"Unknown place: {dest}")
-            if who != player_id and not is_deferred and who not in present_ids:
-                raise RefusalError(f"{who} is not present here")
-
-        elif etype == "person_job":
-            who = player_id if eff.get("person") == "$player" else str(eff.get("person", ""))
-            p_row = conn.execute("SELECT id, status FROM people WHERE id = ?", (who,)).fetchone()
-            if p_row is None:
-                raise RefusalError(f"Unknown person: {who}")
-            if p_row["status"] != "alive":
-                raise RefusalError(f"{who} is not alive")
-            if eff.get("place") is not None:
-                pl_row = conn.execute("SELECT id FROM places WHERE id = ?", (str(eff["place"]),)).fetchone()
-                if pl_row is None:
-                    raise RefusalError(f"Unknown place: {eff['place']}")
-
-        elif etype == "set_fact":
-            fid = str(eff.get("fact", ""))
-            f_row = conn.execute("SELECT visibility FROM facts WHERE id = ?", (fid,)).fetchone()
-            if f_row is None or (f_row["visibility"] == "hidden" and not person_knows(conn, player_id, fid)):
-                raise RefusalError("Unknown fact")
-
-        elif etype == "learn_fact":
-            who = player_id if eff.get("who") == "$player" else str(eff.get("who", ""))
-            fid = str(eff.get("fact", ""))
-            f_row = conn.execute("SELECT visibility FROM facts WHERE id = ?", (fid,)).fetchone()
-            if f_row is None or (f_row["visibility"] == "hidden" and not person_knows(conn, player_id, fid)):
-                raise RefusalError("Unknown fact")
-            if who != player_id and not is_deferred and who not in present_ids:
-                raise RefusalError(f"{who} is not present here")
-
-        elif etype == "emit_trace":
-            fid = str(eff.get("fact", ""))
-            if fid:
-                f_row = conn.execute("SELECT visibility FROM facts WHERE id = ?", (fid,)).fetchone()
-                if f_row is None or (f_row["visibility"] == "hidden" and not person_knows(conn, player_id, fid)):
-                    raise RefusalError("Unknown fact")
-
-        elif etype == "adjust_trust":
-            person = player_id if eff.get("person") == "$player" else str(eff.get("person", ""))
-            if person != player_id and not is_deferred and person not in present_ids:
-                raise RefusalError(f"{person} is not present here")
-
-        elif etype == "person_dies":
-            who = player_id if eff.get("who") == "$player" else str(eff.get("who", ""))
-            p_row = conn.execute("SELECT * FROM people WHERE id = ?", (who,)).fetchone()
-            if p_row is None:
-                raise RefusalError(f"Unknown person: {who}")
-            if p_row["status"] == "dead":
-                raise RefusalError(f"{who} is already dead")
-            if who != player_id and not is_deferred and effective_person_location(conn, p_row, at_time)[0] != place_id:
-                raise RefusalError(f"{who} is not present here")
-            if not str(eff.get("cause", "")).strip():
-                raise RefusalError("person_dies requires a cause")
-
-        elif etype == "set_value":
-            subj = player_id if eff.get("subject") == "$player" else str(eff.get("subject", ""))
-            if not subj or not _subject_exists(conn, subj):
-                raise RefusalError(f"Unknown subject: {subj}")
-            key = str(eff.get("key", ""))
-            val = eff.get("value")
-            if ("leak" in key or key.endswith("_kpa_hr") or key.endswith("_rate")) and isinstance(val, (int, float)) and not isinstance(val, bool) and val < 0:
-                raise RefusalError("Physical leak rate cannot be negative")
-
-        elif etype == "add_value":
-            subj = player_id if eff.get("subject") == "$player" else str(eff.get("subject", ""))
-            if not subj or not _subject_exists(conn, subj):
-                raise RefusalError(f"Unknown subject: {subj}")
-            key = str(eff.get("key", ""))
-            delta = eff.get("delta")
-            if not isinstance(delta, (int, float)) or isinstance(delta, bool):
-                raise RefusalError("add_value requires a numeric delta")
-            cur = get_attribute(conn, subj, key, 0)
-            new_val = (cur or 0) + delta
-            if ("leak" in key or key.endswith("_kpa_hr") or key.endswith("_rate")) and new_val < 0:
-                raise RefusalError("Physical leak rate cannot be negative")
-
-        elif etype == "ship_status":
-            sid = str(eff.get("ship", ""))
-            s_row = conn.execute("SELECT status FROM ships WHERE id = ?", (sid,)).fetchone()
-            if s_row is None:
-                raise RefusalError(f"Unknown ship: {sid}")
-            new_status = str(eff.get("status", ""))
-            if new_status not in ("berthed", "departed", "in_transit", "arrived", "grounded", "lost"):
-                raise RefusalError(f"Invalid ship status: {new_status!r}")
-            if s_row["status"] == "lost" and new_status != "lost":
-                raise RefusalError("Cannot restore a lost ship by fiat")
-
-    return effects
-
-
 def fire_scheduled_effects(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -2964,40 +2569,28 @@ def fire_scheduled_effects(
     sim_time: str,
     payload: dict[str, Any],
 ) -> bool:
-    """Execute follow-on effects enqueued by a `schedule` effect (even after resolution)."""
+    """Execute follow-on effects enqueued by a content `schedule` effect (even after resolution)."""
+    if bool(payload.get("improvised", False)):
+        raise RefusalError("Improvised scheduled effects are no longer supported")
     bindings = payload.get("bindings", {})
     origin_sit = payload.get("origin_situation_id")
     origin_id = payload.get("origin_id", f"sched:{origin_sit or 'world'}")
     # Use the player pinned at schedule time (never redirected to a later heir/arrival).
     player_id = payload.get("scheduled_player_id") or get_meta(conn, "player_id", "kash") or "kash"
-    is_improvised = bool(payload.get("improvised", False))
     sit_row = (
         conn.execute("SELECT * FROM situations WHERE id = ?", (origin_sit,)).fetchone()
         if origin_sit
         else None
     )
     conds = payload.get("if", [])
-    if is_improvised:
-        _validate_improvised_conditions(conn, conds, player_id=player_id)
     if conds and not evaluate_all_conditions(conn, conds, bindings=bindings, sit_row=sit_row, player_id=player_id):
         return False
     effects = payload.get("effects", [])
-    if is_improvised:
-        p_row = conn.execute("SELECT location_id FROM people WHERE id = ?", (player_id,)).fetchone()
-        place_id = p_row["location_id"] if p_row else ""
-        validate_improvised_effects(
-            conn,
-            effects,
-            player_id=player_id,
-            place_id=place_id,
-            at_time=sim_time,
-            is_deferred=True,
-        )
     for eff_idx, eff in enumerate(effects):
         execute_effect(
             conn, event_log, eff,
             sim_time=sim_time, situation_id=origin_sit, bindings=bindings, player_id=player_id,
-            origin=f"{origin_id}:{eff_idx:04d}", effect_ordinal=eff_idx, improvised=is_improvised,
+            origin=f"{origin_id}:{eff_idx:04d}", effect_ordinal=eff_idx, improvised=False,
         )
     evaluate_all_situations_resolutions(conn, event_log, sim_time=sim_time)
     return True

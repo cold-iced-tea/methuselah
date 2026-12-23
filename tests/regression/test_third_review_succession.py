@@ -72,8 +72,8 @@ class TestSuccession(ReviewCase):
 
     def test_16_heir_keeps_real_location_on_switch_and_replay(self):
         self.start(death("570m"))
-        self.wait("9h")  # Dov is eating at the counter, away from his home on Deck 3.
-        person = self.ok("talk", "dov", "--topic", "hello")["person"]
+        self.wait("9h")  # Wanjiru is at her counter, away from her home. Dov declines to be an heir.
+        person = self.ok("talk", "wanjiru", "--topic", "hello")["person"]
         self.register(person["id"])
         self.wait(f"{569 - self.public()['game_minute']}m")
         here = self.public()["place"]["id"]

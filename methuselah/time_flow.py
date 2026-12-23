@@ -23,7 +23,8 @@ from methuselah.clock import (
 )
 from methuselah.events import EventLog
 from methuselah.ledger import account_balance
-from methuselah.operations import RefusalError, transfer_money
+from methuselah.obligations import create_obligation, pay_obligation
+from methuselah.operations import RefusalError
 from methuselah.queue import (
     PRIORITY_OBLIGATION,
     cancel_due_event,
@@ -31,7 +32,7 @@ from methuselah.queue import (
     next_due_event,
     schedule_due_event,
 )
-from methuselah.world import format_open_hours, get_meta, is_place_open
+from methuselah.world import effective_person_location, format_open_hours, get_meta, is_place_open
 
 # Optional wage payout hook type for obligations.py integration:
 #   hook(conn, event_log, *, job, person_id, sim_time) -> None
@@ -190,9 +191,10 @@ def complete_shift(
     job_id: str,
     person_id: str,
     sim_time: str,
+    started_seq: int | None = None,
     pay_wages_hook: WagePayoutHook | None = None,
 ) -> dict[str, Any] | None:
-    """Single shift-completion hook shared by `job work`, queued shift timers, and `obligations.py`.
+    """Single shift-completion hook: enforces attendance/liveness/slots and pays via obligations.py.
 
     Returns completion metadata dict on success, or None if attendance/life/slot checks fail.
     """
@@ -207,7 +209,34 @@ def complete_shift(
         or holder["ship_id"] is not None
     ):
         return None
-    if holder["location_id"] != job["location_id"]:
+    workplace = str(job["location_id"])
+    cur_loc, _ = effective_person_location(conn, holder, sim_time)
+    if cur_loc != workplace:
+        return None
+
+    # Verify continuous attendance since the shift began (never left the workplace during the shift).
+    since_seq = started_seq
+    if since_seq is None:
+        row_seq = conn.execute(
+            """
+            SELECT MAX(seq) AS s FROM events
+            WHERE event_type IN ('job_taken', 'job_worked') AND actor_id = ?
+              AND json_extract(payload_json, '$.job_id') = ?
+            """,
+            (person_id, job_id),
+        ).fetchone()
+        since_seq = int(row_seq["s"]) if (row_seq is not None and row_seq["s"] is not None) else 0
+
+    left_row = conn.execute(
+        """
+        SELECT 1 FROM events
+        WHERE seq > ? AND event_type = 'person_moved' AND actor_id = ?
+          AND COALESCE(location_id, '') != ?
+        LIMIT 1
+        """,
+        (since_seq, person_id, workplace),
+    ).fetchone()
+    if left_row is not None:
         return None
 
     today = sim_time[:10]
@@ -225,17 +254,28 @@ def complete_shift(
     if pay_wages_hook is not None:
         pay_wages_hook(conn, event_log, job=job, person_id=person_id, sim_time=sim_time)
     elif pay > 0:
-        transfer_money(
+        obl_id = create_obligation(
             conn,
             event_log,
             sim_time=sim_time,
-            from_account=job["employer_id"],
-            to_account=person_id,
+            obligation_id=f"obl:shift:{job_id}:{person_id}:{sim_time}",
+            kind="shift_wage",
+            payer_id=job["employer_id"],
+            payee_id=person_id,
             amount=pay,
+            due_kind="on_shift_complete",
+            job_id=job_id,
+            reason=f"Wages for {job['title']}",
+        )
+        pay_obligation(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            obligation_id=obl_id,
             description=f"Wages for {job['title']}",
             entry_type="wages",
             actor_id=job["employer_id"],
-            location_id=job["location_id"],
+            location_id=workplace,
             allow_default=True,
         )
 

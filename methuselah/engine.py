@@ -39,17 +39,28 @@ from methuselah.knowledge import (
     verify_knowledge,
 )
 from methuselah.ledger import account_balance, register_ledger_handlers, verify_ledger
-from methuselah.operations import (
-    RefusalError,
-    breach_ship_loss_contracts,
-    cancel_contract_now,
-    ensure_account,
-    grant_claim,
+from methuselah.obligations import (
+    assert_valid_payee,
+    book_ship_berth,
+    cancel_player_contract_offer,
+    complete_shift_wage,
+    handle_carrier_arrive,
+    handle_carrier_depart,
+    handle_contract_expiry,
+    handle_estate_release,
+    handle_voyage_depart,
+    handle_voyage_outcome,
     offer_contract_now,
     process_person_death,
-    refund_hold_account,
-    settle_ship_return_contracts,
+    register_ship_contract_obligations,
+    release_ship_berth,
     sign_contract_now,
+    verify_obligations,
+)
+from methuselah.operations import (
+    RefusalError,
+    ensure_account,
+    grant_claim,
     transfer_money,
 )
 from methuselah.queue import (
@@ -67,6 +78,7 @@ from methuselah.queue import (
     register_queue_handlers,
     schedule_due_event,
 )
+from methuselah import improvise, saves
 from methuselah.recap import build_recap
 from methuselah.situations import (
     _normalize_action_tokens,
@@ -88,7 +100,6 @@ from methuselah.situations import (
     render_prose,
     resolve_ref,
     trigger_default_outcome,
-    validate_improvised_effects,
 )
 from methuselah.time_flow import (
     check_job_slot_and_window,
@@ -1044,6 +1055,18 @@ class Engine:
                             "increment_counter": False,
                         },
                     )
+                    register_ship_contract_obligations(
+                        self.conn,
+                        self.log,
+                        sim_time=start_time,
+                        ship_id=sid,
+                        contract_id=cid,
+                        parties=c.get("parties") or [proposer, counterparty],
+                        amount=int(c.get("amount", 0)),
+                        terms_text=c.get("terms", ""),
+                        contract_type=c_kind,
+                        status=c_status,
+                    )
 
             # 5. Seed Jobs (explicit content jobs + standard dock counter shift / open ship berths)
             seeded_job_ids: set[str] = set()
@@ -1227,10 +1250,23 @@ class Engine:
         sp_name = "sp_due_event"
         self.conn.execute(f"SAVEPOINT {sp_name}")
         try:
+            if not isinstance(p, dict):
+                raise ValueError("Malformed queued event payload (expected object)")
+            if "_malformed_payload_error" in p:
+                raise ValueError(str(p["_malformed_payload_error"]))
             mark_due_event_fired(self.log, sim_time=due_time, due_id=ev["id"])
             self._execute_due_event_body(ev, due_time, kind, p, notices_out=notices_out)
             self.conn.execute(f"RELEASE SAVEPOINT {sp_name}")
-        except (RefusalError, ValueError) as exc:
+        except (
+            RefusalError,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+            LookupError,
+            ArithmeticError,
+            sqlite3.IntegrityError,
+        ) as exc:
             self.conn.execute(f"ROLLBACK TO SAVEPOINT {sp_name}")
             self.conn.execute(f"RELEASE SAVEPOINT {sp_name}")
             mark_due_event_failed(
@@ -1279,177 +1315,27 @@ class Engine:
             return
 
         if kind == "ship_carrier_depart":
-            sid = p["ship_id"]
-            cycle_hours = int(p["cycle_hours"])
-            in_dock_hours = int(p["in_dock_hours"])
-            voyage_h = max(24, cycle_hours - in_dock_hours)
-            arrive_time = add_duration(due_time, hours=voyage_h)
-            self.log.append(
-                sim_time=due_time,
-                event_type="ship_departed",
-                actor_id="system",
-                visibility="public",
-                payload={"ship_id": sid, "expected_return_at": arrive_time},
-            )
-            schedule_due_event(
-                self.log,
-                sim_time=due_time,
-                due_id=f"ship:{sid}:arrive:{p['cycle_index']}",
-                due_time=arrive_time,
-                priority=PRIORITY_SHIP,
-                kind="ship_carrier_arrive",
-                payload=p,
-            )
+            handle_carrier_depart(self.conn, self.log, due_time=due_time, payload=p)
             return
 
         if kind == "ship_carrier_arrive":
-            sid = p["ship_id"]
-            next_idx = int(p["cycle_index"]) + 1
-            next_dep = add_duration(due_time, hours=int(p["in_dock_hours"]))
-            self.log.append(
-                sim_time=due_time,
-                event_type="ship_arrived",
-                actor_id="system",
-                visibility="public",
-                payload={"ship_id": sid, "status": "berthed", "condition": "nominal"},
-            )
-            schedule_due_event(
-                self.log,
-                sim_time=due_time,
-                due_id=f"ship:{sid}:depart:{next_idx}",
-                due_time=next_dep,
-                priority=PRIORITY_SHIP,
-                kind="ship_carrier_depart",
-                payload={
-                    "ship_id": sid,
-                    "cycle_index": next_idx,
-                    "cycle_hours": int(p["cycle_hours"]),
-                    "in_dock_hours": int(p["in_dock_hours"]),
-                },
-            )
+            handle_carrier_arrive(self.conn, self.log, due_time=due_time, payload=p)
+            return
+
+        if kind == "ship_voyage_depart":
+            handle_voyage_depart(self.conn, self.log, due_time=due_time, payload=p)
             return
 
         if kind == "contract_expiry":
-            cid = p["contract_id"]
-            row = self.conn.execute("SELECT status FROM contracts WHERE id = ?", (cid,)).fetchone()
-            if row and row["status"] == "offered":
-                cancel_contract_now(
-                    self.conn,
-                    self.log,
-                    sim_time=due_time,
-                    contract_id=cid,
-                    actor_id="system",
-                    reason="offer_expired",
-                )
+            handle_contract_expiry(self.conn, self.log, due_time=due_time, contract_id=p["contract_id"])
             return
 
         if kind == "estate_release":
-            hold_acc = p["hold_account_id"]
-            heir_id = p["heir_id"]
-            bal = account_balance(self.conn, hold_acc)
-            if bal > 0:
-                heir_row = self.conn.execute(
-                    "SELECT status FROM people WHERE id = ?",
-                    (heir_id,),
-                ).fetchone()
-                dest = heir_id if (heir_row and heir_row["status"] == "alive") else "public-auction"
-                transfer_money(
-                    self.conn,
-                    self.log,
-                    sim_time=due_time,
-                    from_account=hold_acc,
-                    to_account=dest,
-                    amount=bal,
-                    description=f"Delayed 10-day probate estate release from {p['deceased_name']}",
-                    entry_type="inheritance",
-                    actor_id="system",
-                )
+            handle_estate_release(self.conn, self.log, due_time=due_time, payload=p)
             return
 
         if kind == "voyage_outcome":
-            sid = p["ship_id"]
-            ship = self.conn.execute("SELECT * FROM ships WHERE id = ?", (sid,)).fetchone()
-            if ship is None or ship["status"] in ("grounded", "lost"):
-                return
-            seed = int(get_meta(self.conn, "seed", "1") or "1")
-            repaired = bool(p.get("repaired"))
-            roll = deterministic_float(seed, sid, "voyage_outcome", "repaired" if repaired else "unrepaired")
-            threshold = 0.80 if repaired else 0.50
-            returned = roll < threshold
-            outcome = "returned" if returned else "overdue"
-            self.log.append(
-                sim_time=due_time,
-                event_type="chance_rolled",
-                actor_id="system",
-                visibility="system",
-                payload={
-                    "domain": "voyage_outcome",
-                    "ship_id": sid,
-                    "seed": seed,
-                    "roll": roll,
-                    "repaired": repaired,
-                    "selected_outcome": outcome,
-                },
-            )
-            berth = p.get("berth_place_id") or ship["berth_place_id"]
-            port_place = "port-office" if self.conn.execute("SELECT 1 FROM places WHERE id = 'port-office'").fetchone() else berth
-            if returned:
-                self.log.append(
-                    sim_time=due_time,
-                    event_type="ship_arrived",
-                    actor_id="system",
-                    location_id=berth,
-                    visibility="public",
-                    payload={"ship_id": sid, "berth_place_id": berth, "condition": "nominal", "status": "arrived", "outcome": "returned"},
-                )
-                settle_ship_return_contracts(self.conn, self.log, sim_time=due_time, ship_id=sid, condition="nominal")
-                if self.conn.execute("SELECT 1 FROM facts WHERE id = 'trace-margin-returned'").fetchone():
-                    self.log.append(
-                        sim_time=due_time,
-                        event_type="trace_added",
-                        actor_id="system",
-                        location_id=port_place,
-                        visibility="public",
-                        payload={
-                            "trace_id": f"trace-{sid}-returned",
-                            "situation_id": p.get("situation_id"),
-                            "place_id": port_place,
-                            "channel": "filing",
-                            "visibility": "public",
-                            "title": f"Arrival logged: {ship['name']}",
-                            "summary": f"{ship['name']} returned to Ceres after its nine-week run.",
-                            "reveals_fact_id": "trace-margin-returned",
-                        },
-                    )
-            else:
-                self.log.append(
-                    sim_time=due_time,
-                    event_type="ship_lost",
-                    actor_id="system",
-                    visibility="public",
-                    payload={"ship_id": sid, "reason": "Failed to return from voyage", "outcome": "overdue"},
-                )
-                from methuselah.situations import _kill_aboard_player_if_any
-                _kill_aboard_player_if_any(self.conn, self.log, sim_time=due_time, ship_id=sid)
-                breach_ship_loss_contracts(self.conn, self.log, sim_time=due_time, ship_id=sid)
-                if self.conn.execute("SELECT 1 FROM facts WHERE id = 'trace-margin-overdue'").fetchone():
-                    self.log.append(
-                        sim_time=due_time,
-                        event_type="trace_added",
-                        actor_id="system",
-                        location_id=port_place,
-                        visibility="public",
-                        payload={
-                            "trace_id": f"trace-{sid}-overdue",
-                            "situation_id": p.get("situation_id"),
-                            "place_id": port_place,
-                            "channel": "filing",
-                            "visibility": "public",
-                            "title": f"Overdue notice: {ship['name']}",
-                            "summary": f"{ship['name']} is overdue and presumed lost in transit.",
-                            "reveals_fact_id": "trace-margin-overdue",
-                        },
-                    )
+            handle_voyage_outcome(self.conn, self.log, due_time=due_time, payload=p)
             return
 
         if kind == "situation_pressure":
@@ -1648,7 +1534,7 @@ class Engine:
                 {"command": "talk <person> --topic <text>", "description": "Ask someone present about a topic in your own words."},
                 {"command": "tell <person> --fact <id>", "description": "Share a fact you know with someone present (creates a proposal)."},
                 {"command": "act [action]", "description": "List actions you can take here now, or propose one by ID or plain words."},
-                {"command": "attempt --text <text> --effects <json>", "description": "Propose an improvised action using world rules."},
+                {"command": "attempt --text <text> --acts <json>", "description": "Propose an improvised action from ordinary acts: pay, give, tell, walk, ask, take, steal, leave, spend_time, change_trust, damage, repair, hurt, or die."},
                 {"command": "pay <person> <amount> --for <reason>", "description": "Propose paying scrip to someone."},
                 {"command": "job list|take|work|quit", "description": "Inspect, accept, work, or leave jobs."},
                 {"command": "contract show|offer|sign", "description": "Inspect, offer, or sign contracts."},
@@ -1656,7 +1542,9 @@ class Engine:
                 {"command": "heir name <person>", "description": "Declare your heir (takes legal effect at the civic registry or port office)."},
                 {"command": "confirm <id> / decline <id>", "description": "Approve or drop a pending proposal."},
                 {"command": "history / why <fact> / ledger", "description": "Review what happened, how you learned a fact, and your accounts."},
+                {"command": "backup <dest>", "description": "Make a safe SQLite backup copy of this save file."},
             ],
+            "can_attempt": improvise.PLAIN_ATTEMPT_GUIDE,
         }
 
     def look(self, *, target: str | None = None, storyteller: bool = False) -> dict[str, Any]:
@@ -2085,6 +1973,11 @@ class Engine:
 
             matched_topics.sort(key=lambda item: item["_priority"], reverse=True)
             matched_topics_out = [{"says": item["says"], "reveals": item["reveals"]} for item in matched_topics]
+            heir_reply = improvise.heir_talk_reaction(
+                self, player_id=player["id"], npc_id=npc["id"], topic=topic, now=now
+            )
+            if heir_reply is not None:
+                matched_topics_out.insert(0, heir_reply)
 
             # Auto-complete an active delivery job when talking to the recipient at the destination about the delivery
             delivery_completed: dict[str, Any] | None = None
@@ -2472,52 +2365,41 @@ class Engine:
                 ).fetchone()
             if row is None:
                 raise RefusalError("You have no active job to quit")
-            if row["job_kind"] == "berth" and row["subject_id"] and player["ship_id"] == row["subject_id"]:
-                raise RefusalError("You cannot quit a berth while already underway aboard ship")
             now = self._current_time()
             cancel_pending_by_prefix(
                 self.conn, self.log, sim_time=now, prefix=f"job:{row['id']}:shift:", reason="job_quit"
             )
-            quit_status = "open"
-            quit_note = f"Quit at {format_human_time(now)}."
-            if row["due_at"] and now > row["due_at"]:
-                quit_status = "expired"
-                quit_note = f"Quit after deadline ({format_human_time(row['due_at'])})."
-            elif row["job_kind"] == "berth" and row["subject_id"]:
-                ship_chk = self.conn.execute("SELECT status FROM ships WHERE id = ?", (row["subject_id"],)).fetchone()
-                if ship_chk is not None and ship_chk["status"] not in ("berthed", "docked"):
-                    quit_status = "closed"
-                    quit_note = f"Quit while ship status is {ship_chk['status']}."
-            self.log.append(
-                sim_time=now,
-                event_type="job_ended",
-                actor_id=player["id"],
-                location_id=player["location_id"],
-                visibility="public",
-                payload={"job_id": row["id"], "status": quit_status, "reason": "quit", "outcome_note": quit_note},
-            )
-            if row["job_kind"] == "berth" and row["subject_id"]:
+            if row["job_kind"] == "berth":
+                release_ship_berth(
+                    self.conn,
+                    self.log,
+                    sim_time=now,
+                    job_id=row["id"],
+                    person_id=player["id"],
+                    reason="quit",
+                    location_id=player["location_id"],
+                )
+            else:
+                quit_status = "open"
+                quit_note = f"Quit at {format_human_time(now)}."
+                if row["due_at"] and now > row["due_at"]:
+                    quit_status = "expired"
+                    quit_note = f"Quit after deadline ({format_human_time(row['due_at'])})."
                 self.log.append(
                     sim_time=now,
-                    event_type="ship_crew_removed",
+                    event_type="job_ended",
+                    actor_id=player["id"],
+                    location_id=player["location_id"],
+                    visibility="public",
+                    payload={"job_id": row["id"], "status": quit_status, "reason": "quit", "outcome_note": quit_note},
+                )
+                self.log.append(
+                    sim_time=now,
+                    event_type="person_job_changed",
                     actor_id=player["id"],
                     visibility="public",
-                    payload={"ship_id": row["subject_id"], "person_id": player["id"]},
+                    payload={"person_id": player["id"], "title": None, "place_id": None, "pay": 0},
                 )
-                self.log.append(
-                    sim_time=now,
-                    event_type="attribute_set",
-                    actor_id="system",
-                    visibility="system",
-                    payload={"subject_id": row["subject_id"], "key": "applicant_signed", "value": False},
-                )
-            self.log.append(
-                sim_time=now,
-                event_type="person_job_changed",
-                actor_id=player["id"],
-                visibility="public",
-                payload={"person_id": player["id"], "title": None, "place_id": None, "pay": 0},
-            )
             return {"job_id": row["id"], "status": "quit", "time": now}
 
     def job_work(self, job_id: str | None = None) -> dict[str, Any]:
@@ -2796,12 +2678,20 @@ class Engine:
             at_office = player["location_id"] in CIVIC_HEIR_OFFICES
             notice = None
             if not self._has_seen_hint("heir_explanation"):
-                notice = (
-                    "Under Ceres law, naming an heir here records your intent; registering at the "
-                    "Civic Registry or Port Office gives it immediate legal effect. If you die before "
-                    "registering, your declared heir inherits after a ten-day probate delay. Without an heir, "
-                    "your remaining estate goes to public auction."
-                )
+                if at_office:
+                    notice = (
+                        "Filing an heir at this office registers it with immediate legal effect once they accept. "
+                        "They will hear about it and may accept or decline. Without an accepted heir, "
+                        "your remaining estate goes to public auction."
+                    )
+                else:
+                    notice = (
+                        "Under Ceres law, naming an heir here records your intent; registering at the "
+                        "Civic Registry or Port Office gives it immediate legal effect. They will hear about it "
+                        "and may accept or decline. If you die with an accepted declared heir before registering, "
+                        "they inherit after a ten-day probate delay; without an accepted heir, your remaining "
+                        "estate goes to public auction."
+                    )
                 self._mark_hint_shown("heir_explanation")
             return self._create_proposal(
                 action_type="heir_name",
@@ -2857,6 +2747,8 @@ class Engine:
             if not counterparty or not title:
                 raise RefusalError("Specify an existing contract ID or --with and --title")
             cp = self._resolve_person(counterparty, prefer_here=True)
+            if payee is not None:
+                assert_valid_payee(self.conn, payee)
             if amount > 0 and account_balance(self.conn, player["id"]) < amount:
                 raise RefusalError(f"Insufficient funds: have {account_balance(self.conn, player['id'])}, need {amount}")
             due_at = add_duration_spec(now, due) if due else None
@@ -2927,6 +2819,27 @@ class Engine:
 
     def _format_contract(self, row: sqlite3.Row) -> dict[str, Any]:
         return format_contract(self.conn, row, viewer_id=self._player_id())
+
+    def contract_cancel(self, contract_id: str) -> dict[str, Any]:
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            lookup_visible_contract(self.conn, player["id"], contract_id)
+            now = self._current_time()
+            cancel_player_contract_offer(
+                self.conn,
+                self.log,
+                sim_time=now,
+                contract_id=contract_id,
+                player_id=player["id"],
+                location_id=player["location_id"],
+            )
+            return {
+                "contract": self._format_contract(
+                    self.conn.execute("SELECT * FROM contracts WHERE id = ?", (contract_id,)).fetchone()
+                )
+            }
 
     def contract_show(self, contract_id: str | None = None, *, storyteller: bool = False) -> dict[str, Any]:
         self._sync_real_clock_for_read()
@@ -3003,38 +2916,8 @@ class Engine:
                 cost={"money": cost_money, "minutes": cost_minutes},
             )
 
-    def _validate_attempt_effects(self, effects: Any, player: sqlite3.Row) -> list[dict[str, Any]]:
-        return validate_improvised_effects(
-            self.conn,
-            effects,
-            player_id=player["id"],
-            place_id=player["location_id"],
-            at_time=self._current_time(),
-            depth=0,
-            is_deferred=False,
-        )
-
-    def propose_attempt(self, *, text: str, effects: list[dict[str, Any]]) -> dict[str, Any]:
-        if not text.strip():
-            raise RefusalError("Attempt text cannot be empty")
-        with self._write_tx():
-            self._ensure_loaded()
-            self._sync_real_clock_if_needed()
-            player = self._player_row()
-            validated = self._validate_attempt_effects(effects, player)
-            player_outflow = sum(
-                int(e["amount"])
-                for e in validated
-                if str(e.get("type", "")).lower() == "money_transfer"
-                and (e.get("from") == "$player" or e.get("from") == player["id"])
-            )
-            return self._create_proposal(
-                action_type="attempt",
-                summary=f"Improvised attempt: {text}",
-                params={"text": text, "effects": validated},
-                cost={"money": player_outflow, "minutes": 0},
-                improvised=True,
-            )
+    def propose_attempt(self, *, text: str, acts: list[dict[str, Any]]) -> dict[str, Any]:
+        return improvise.propose_attempt(self, text=text, acts=acts)
 
     def confirm(self, proposal_id: str, *, by_player: str = "") -> dict[str, Any]:
         with self._write_tx():
@@ -3250,55 +3133,47 @@ class Engine:
                     raise RefusalError(f"Job '{jid}' is no longer open")
                 check_job_slot_and_window(self.conn, job, now)
                 if job["job_kind"] == "berth" and job["subject_id"]:
-                    ship = self.conn.execute("SELECT status, name FROM ships WHERE id = ?", (job["subject_id"],)).fetchone()
-                    if ship is not None and ship["status"] not in ("berthed", "docked"):
-                        raise RefusalError(f"{ship['name']} is no longer berthed")
-                self.log.append(
-                    sim_time=now,
-                    event_type="job_taken",
-                    actor_id=player["id"],
-                    location_id=player["location_id"],
-                    visibility="public",
-                    payload={"job_id": jid, "person_id": player["id"]},
-                )
-                if job["job_kind"] == "shift" and int(job["duration_hours"]) > 0:
-                    schedule_due_event(
+                    book_ship_berth(
+                        self.conn,
                         self.log,
                         sim_time=now,
-                        due_id=f"job:{jid}:shift:{now}",
-                        due_time=add_duration(now, hours=int(job["duration_hours"])),
-                        priority=PRIORITY_OBLIGATION,
-                        kind="job_shift_complete",
+                        ship_id=job["subject_id"],
+                        person_id=player["id"],
+                        job_id=jid,
+                        location_id=job["location_id"],
+                    )
+                else:
+                    self.log.append(
+                        sim_time=now,
+                        event_type="job_taken",
+                        actor_id=player["id"],
+                        location_id=player["location_id"],
+                        visibility="public",
                         payload={"job_id": jid, "person_id": player["id"]},
                     )
-                if job["job_kind"] == "berth" and job["subject_id"]:
+                    if job["job_kind"] == "shift" and int(job["duration_hours"]) > 0:
+                        schedule_due_event(
+                            self.log,
+                            sim_time=now,
+                            due_id=f"job:{jid}:shift:{now}",
+                            due_time=add_duration(now, hours=int(job["duration_hours"])),
+                            priority=PRIORITY_OBLIGATION,
+                            kind="job_shift_complete",
+                            payload={"job_id": jid, "person_id": player["id"]},
+                        )
                     self.log.append(
                         sim_time=now,
-                        event_type="ship_crew_added",
+                        event_type="person_job_changed",
                         actor_id=player["id"],
+                        location_id=job["location_id"],
                         visibility="public",
-                        payload={"ship_id": job["subject_id"], "person_id": player["id"]},
+                        payload={
+                            "person_id": player["id"],
+                            "title": job["title"],
+                            "place_id": job["location_id"],
+                            "pay": int(job["pay"]),
+                        },
                     )
-                    self.log.append(
-                        sim_time=now,
-                        event_type="attribute_set",
-                        actor_id="system",
-                        visibility="system",
-                        payload={"subject_id": job["subject_id"], "key": "applicant_signed", "value": True},
-                    )
-                self.log.append(
-                    sim_time=now,
-                    event_type="person_job_changed",
-                    actor_id=player["id"],
-                    location_id=job["location_id"],
-                    visibility="public",
-                    payload={
-                        "person_id": player["id"],
-                        "title": job["title"],
-                        "place_id": job["location_id"],
-                        "pay": int(job["pay"]),
-                    },
-                )
                 loc_row = self.conn.execute("SELECT name FROM places WHERE id = ?", (job["location_id"],)).fetchone()
                 loc_name = loc_row["name"] if loc_row else job["location_id"]
                 if job["job_kind"] == "shift":
@@ -3346,20 +3221,13 @@ class Engine:
                 if heir is None or heir["status"] != "alive":
                     raise RefusalError("Named heir is no longer alive")
                 registered = player["location_id"] in CIVIC_HEIR_OFFICES
-                self.log.append(
-                    sim_time=now,
-                    event_type="heir_named",
-                    actor_id=player["id"],
-                    location_id=player["location_id"],
-                    visibility="public",
-                    payload={"person_id": player["id"], "heir_id": heir_id, "registered": registered},
+                result = improvise.confirm_heir_name(
+                    self,
+                    player=player,
+                    heir=heir,
+                    registered=registered,
+                    now=now,
                 )
-                reg_txt = "registered at the office" if registered else "declared (takes effect after 10 days unless registered at Civic Registry or Port Office)"
-                result = {
-                    "heir": heir_id,
-                    "registered": registered,
-                    "summary": f"Named {heir['name']} as your heir — {reg_txt}.",
-                }
 
             elif atype == "contract_offer":
                 cid = params.get("contract_id")
@@ -3479,6 +3347,17 @@ class Engine:
                 if row is None or row["status"] not in ("offered", "available"):
                     raise RefusalError(f"Contract '{cid}' cannot be signed")
                 if row["status"] == "available":
+                    if row["contract_type"] == "crew-berth" and row["subject_id"]:
+                        book_ship_berth(
+                            self.conn,
+                            self.log,
+                            sim_time=now,
+                            ship_id=row["subject_id"],
+                            person_id=player["id"],
+                            contract_id=cid,
+                            pay=int(row["amount"] or 0),
+                            location_id=player["location_id"],
+                        )
                     self.log.append(
                         sim_time=now,
                         event_type="contract_signed",
@@ -3487,14 +3366,6 @@ class Engine:
                         visibility="public",
                         payload={"contract_id": cid, "signer_id": player["id"]},
                     )
-                    if row["contract_type"] == "crew-berth" and row["subject_id"]:
-                        self.log.append(
-                            sim_time=now,
-                            event_type="ship_crew_added",
-                            actor_id=player["id"],
-                            visibility="public",
-                            payload={"ship_id": row["subject_id"], "person_id": player["id"]},
-                        )
                 else:
                     sign_contract_now(
                         self.conn,
@@ -3676,40 +3547,13 @@ class Engine:
                     }
 
             elif atype == "attempt":
-                effects = self._validate_attempt_effects(params["effects"], player)
-                self.log.append(
-                    sim_time=now,
-                    event_type="improvised_attempt_applied",
-                    actor_id=player["id"],
-                    location_id=player["location_id"],
-                    visibility="public",
-                    payload={"text": params["text"], "improvised": True, "effects_count": len(effects)},
+                result = improvise.confirm_attempt(
+                    self,
+                    proposal_id=proposal_id,
+                    params=params,
+                    player=player,
+                    now=now,
                 )
-                death_result = None
-                for eff_idx, eff in enumerate(effects):
-                    etype = str(eff.get("type", "")).lower().replace("-", "_")
-                    if etype == "person_dies":
-                        who = player["id"] if eff.get("who") == "$player" else str(eff.get("who"))
-                        official_cause = eff.get("official_cause")
-                        if official_cause is None and eff.get("cause_official"):
-                            official_cause = eff.get("cause")
-                        death_result = process_person_death(
-                            self.conn,
-                            self.log,
-                            sim_time=now,
-                            person_id=who,
-                            cause=str(eff.get("cause", "died")),
-                            official_cause=str(official_cause).strip() if official_cause else None,
-                        )
-                    else:
-                        execute_effect(
-                            self.conn, self.log, eff,
-                            sim_time=now, situation_id=None, bindings={}, player_id=player["id"],
-                            origin=f"attempt:{proposal_id}", effect_ordinal=eff_idx, improvised=True,
-                        )
-                result = {"improvised": True, "text": params["text"], "summary": f"Done: {params['text']}"}
-                if death_result:
-                    result["death"] = death_result
 
             # Cancel contract decision pause if contract was just signed
             if atype == "contract_sign":
@@ -3955,6 +3799,7 @@ class Engine:
             chain_errors = self.log.verify_chain()
             ledger_errors = verify_ledger(self.conn)
             knowledge_errors = verify_knowledge(self.conn)
+            obligation_errors = verify_obligations(self.conn)
 
             # Rebuild into a fresh in-memory SQLite DB and compare every derived table row-for-row!
             live_snap = snapshot_derived_state(self.conn)
@@ -3976,7 +3821,7 @@ class Engine:
                         f"(live={len(live_rows)} rows, rebuilt={len(rebuilt_snap.get(table, []))} rows)"
                     )
 
-            all_errors = chain_errors + ledger_errors + knowledge_errors + rebuild_errors
+            all_errors = chain_errors + ledger_errors + knowledge_errors + obligation_errors + rebuild_errors
             full_result = {
                 "ok": len(all_errors) == 0,
                 "event_count": self.log.last_seq(),
@@ -3984,32 +3829,17 @@ class Engine:
                     "event_chain": len(chain_errors) == 0,
                     "ledger": len(ledger_errors) == 0,
                     "knowledge": len(knowledge_errors) == 0,
+                    "obligations": len(obligation_errors) == 0,
                     "rebuild_matches_live": len(rebuild_errors) == 0,
                 },
                 "errors": all_errors,
             }
             return view_check(full_result, storyteller=storyteller)
 
-    def rebuild(self) -> dict[str, Any]:
-        """Wipe all derived tables and reconstruct state strictly from the append-only event log."""
-        ev_tbl = self.conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='events'"
-        ).fetchone()
-        if ev_tbl is None:
-            raise RefusalError("Save file has no events table; cannot rebuild")
-        has_campaign = self.conn.execute(
-            "SELECT 1 FROM events WHERE event_type = 'campaign_created' LIMIT 1"
-        ).fetchone()
-        if has_campaign is None:
-            raise RefusalError("Event log has no campaign_created event; cannot rebuild")
+    def backup(self, destination: str | Path) -> dict[str, Any]:
+        """Create a complete SQLite backup copy of the save file."""
+        return saves.backup_save(self.conn, self.save_path, destination)
 
-        init_schema(self.conn)
-        with self._write_tx():
-            reset_derived_tables(self.conn)
-            count = self.log.replay_all()
-        chk = self.check(storyteller=True)
-        return {
-            "replayed_events": count,
-            "ok": chk["ok"],
-            "errors": chk["errors"],
-        }
+    def rebuild(self) -> dict[str, Any]:
+        """Verify chain first, rebuild on a copy, validate, and replace the save only if valid."""
+        return saves.safe_rebuild(self.conn, self.save_path, build_event_log_fn=build_event_log)
