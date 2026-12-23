@@ -202,7 +202,7 @@ class FifthAdditionsTests(unittest.TestCase):
         self.assertNotIn("T06:50:00Z", look_txt)
 
     def test_ambiguous_woman_refusal_and_waking_sleeping_npc(self) -> None:
-        db = SCRATCH_ROOT / "liveplay.db"
+        db = self._scratch / "liveplay.db"
         with Engine(db) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
             # Wait 90m -> 08:20 when both Wanjiru and Ines Barrow are at wanjiru-counter
@@ -228,6 +228,28 @@ class FifthAdditionsTests(unittest.TestCase):
             ).fetchone()["n"]
             self.assertEqual(woke_evs, 1)
             self.assertTrue(eng.check()["ok"])
+
+    def test_readable_history_job_next_step_and_single_file_wal_copy(self) -> None:
+        db = self._scratch / "journal.db"
+        self.assertEqual(self._cli(db, "new", "--seed", "42", "--content", "content", "--clock", "test").returncode, 0)
+        self.assertEqual(self._cli(db, "job", "take", "counter-shift").returncode, 0)
+        conf_out = self._cli(db, "confirm", "prop-0001").stdout
+        self.assertIn("Next:", conf_out)
+        self.assertIn("job work counter-shift", conf_out)
+
+        hist_out = self._cli(db, "history").stdout
+        self.assertIn("Tuesday 14 August", hist_out)
+        self.assertNotIn("[trace_added]", hist_out)
+        self.assertNotIn("claims-exchange", hist_out)
+        self.assertNotIn("#", hist_out)
+
+        # Copying ONLY the .db file (without -wal/-shm) must produce a complete, valid save!
+        copy_db = self._scratch / "journal-copy.db"
+        shutil.copyfile(db, copy_db)
+        with Engine(copy_db) as copied:
+            chk = copied.check()
+            self.assertTrue(chk["ok"], chk["errors"])
+            self.assertGreater(chk["event_count"], 50)
 
 
 if __name__ == "__main__":

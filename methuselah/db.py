@@ -413,22 +413,70 @@ CREATE INDEX IF NOT EXISTS idx_due_events_order ON due_events(status, due_time, 
 
 
 def connect(db_path: str | Path) -> sqlite3.Connection:
-    """Open a SQLite connection configured for deterministic single-file concurrent storage."""
+    """Open a SQLite connection configured for deterministic, crash-safe single-file storage."""
     path_str = str(db_path)
-    if path_str != ":memory:":
+    is_memory = path_str == ":memory:"
+    if not is_memory:
         Path(path_str).parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path_str, timeout=30.0, isolation_level=None)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA busy_timeout = 30000")
     conn.execute("PRAGMA foreign_keys = ON")
-    conn.execute("PRAGMA synchronous = NORMAL")
+    if not is_memory:
+        # WAL + FULL guarantees every confirmed command survives power/OS crashes without silent loss,
+        # while avoiding redundant journal rewrites. Checkpoint on close keeps single-file copies complete.
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("PRAGMA synchronous = FULL")
     return conn
 
 
+def close_connection(conn: sqlite3.Connection) -> None:
+    """Checkpoint WAL into the main save file before closing so copying the .db file is always complete."""
+    try:
+        db_list = conn.execute("PRAGMA database_list").fetchall()
+        has_file = any(row["file"] for row in db_list)
+        if has_file and not conn.in_transaction:
+            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+    except sqlite3.Error:
+        pass
+    finally:
+        conn.close()
+
+
+def _ddl_statements(sql_script: str) -> list[str]:
+    """Split a DDL script into individual statements to run inside a single transaction."""
+    stmts: list[str] = []
+    buf: list[str] = []
+    for line in sql_script.splitlines():
+        buf.append(line)
+        joined = "\n".join(buf)
+        if sqlite3.complete_statement(joined):
+            cleaned = joined.strip()
+            if cleaned:
+                stmts.append(cleaned)
+            buf = []
+    tail = "\n".join(buf).strip()
+    if tail:
+        stmts.append(tail)
+    return stmts
+
+
 def init_schema(conn: sqlite3.Connection) -> None:
-    """Create both event log tables and derived state tables if missing."""
-    conn.executescript(EVENT_LOG_SCHEMA)
-    conn.executescript(DERIVED_SCHEMA)
+    """Create both event log tables and derived state tables inside a single transaction (1 disk sync)."""
+    all_stmts = _ddl_statements(EVENT_LOG_SCHEMA) + _ddl_statements(DERIVED_SCHEMA)
+    if conn.in_transaction:
+        for stmt in all_stmts:
+            conn.execute(stmt)
+        return
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        for stmt in all_stmts:
+            conn.execute(stmt)
+        conn.execute("COMMIT")
+    except BaseException:
+        if conn.in_transaction:
+            conn.execute("ROLLBACK")
+        raise
 
 
 def reset_derived_tables(conn: sqlite3.Connection) -> None:

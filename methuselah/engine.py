@@ -16,6 +16,7 @@ from methuselah.clock import (
     add_duration,
     add_duration_spec,
     deterministic_float,
+    format_human_time,
     format_sim_time,
     parse_days_spec,
     parse_duration_seconds,
@@ -24,7 +25,7 @@ from methuselah.clock import (
     seconds_between,
 )
 from methuselah.content_loader import ContentValidationError, load_content_bundle
-from methuselah.db import connect, init_schema, reset_derived_tables, snapshot_derived_state
+from methuselah.db import close_connection, connect, init_schema, reset_derived_tables, snapshot_derived_state
 from methuselah.events import EventLog
 from methuselah.knowledge import (
     get_attribute,
@@ -164,7 +165,7 @@ class Engine:
         self._wall_clock = wall_clock or time.time
 
     def close(self) -> None:
-        self.conn.close()
+        close_connection(self.conn)
 
     def __enter__(self) -> Engine:
         return self
@@ -2847,7 +2848,40 @@ class Engine:
                         "pay": int(job["pay"]),
                     },
                 )
-                result = {"job_id": jid, "title": job["title"], "kind": job["job_kind"]}
+                loc_row = self.conn.execute("SELECT name FROM places WHERE id = ?", (job["location_id"],)).fetchone()
+                loc_name = loc_row["name"] if loc_row else job["location_id"]
+                if job["job_kind"] == "shift":
+                    next_step = (
+                        f"You are on shift at {loc_name}. Stay here and run `job work {jid}` "
+                        f"(or wait {int(job['duration_hours'])}h) to finish the shift and earn {int(job['pay'])} scrip."
+                    )
+                elif job["job_kind"] == "delivery":
+                    dest_id = job["destination_place_id"] or job["location_id"]
+                    dest_row = self.conn.execute("SELECT name FROM places WHERE id = ?", (dest_id,)).fetchone()
+                    dest_name = dest_row["name"] if dest_row else dest_id
+                    rec_name = "the recipient"
+                    if job["recipient_id"]:
+                        rec_row = self.conn.execute("SELECT name FROM people WHERE id = ?", (job["recipient_id"],)).fetchone()
+                        if rec_row:
+                            rec_name = rec_row["name"]
+                    due_note = f" before {format_human_time(job['due_at'])}" if job["due_at"] else ""
+                    next_step = (
+                        f"Walk to {dest_name} and talk to {rec_name} about the parcel (or run `job work {jid}`)"
+                        f"{due_note} to complete delivery and earn {int(job['pay'])} scrip."
+                    )
+                elif job["job_kind"] == "berth":
+                    ship_name = job["subject_id"] or "the ship"
+                    if job["subject_id"]:
+                        s_row = self.conn.execute("SELECT name FROM ships WHERE id = ?", (job["subject_id"],)).fetchone()
+                        if s_row:
+                            ship_name = s_row["name"]
+                    next_step = (
+                        f"You are signed onto {ship_name}'s crew at {loc_name}. "
+                        f"Be ready before departure; {int(job['pay'])} scrip is paid automatically on return."
+                    )
+                else:
+                    next_step = f"Go to {loc_name} and run `job work {jid}` to work this job."
+                result = {"job_id": jid, "title": job["title"], "kind": job["job_kind"], "next_step": next_step}
 
             elif atype == "heir_name":
                 heir_id = params["heir_id"]

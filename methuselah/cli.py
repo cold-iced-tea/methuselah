@@ -7,7 +7,7 @@ import json
 import sys
 from typing import Any
 
-from methuselah.clock import format_human_time
+from methuselah.clock import format_human_time, parse_sim_time
 from methuselah.engine import Engine
 from methuselah.operations import RefusalError
 
@@ -69,6 +69,94 @@ def _format_prose_fallback(data: Any, indent: int = 0) -> str:
                 lines.append(f"{pad}- {item}")
         return "\n".join(lines)
     return f"{pad}{data}"
+
+
+def _pretty_id(raw: Any) -> str:
+    if not raw:
+        return ""
+    return str(raw).replace("-", " ").replace("_", " ").strip()
+
+
+def _format_history_sentence(ev: dict[str, Any]) -> str | None:
+    """Turn one history event into a plain English sentence for players (no internal ids or event names)."""
+    etype = ev.get("type", "")
+    p = ev.get("payload") or {}
+    actor = ev.get("actor") or ""
+    place = ev.get("place") or ""
+
+    if etype == "proposal_confirmed":
+        # The actual resulting event (ledger_posted, job_taken, promise_created, etc.) carries the story.
+        return None
+    if etype == "person_moved":
+        dest = _pretty_id(p.get("to_place_id") or place)
+        mins = p.get("minutes")
+        return f"You walked to {dest} ({mins}m)." if mins else f"You walked to {dest}."
+    if etype == "dialogue_talked":
+        who = _pretty_id(p.get("person_id"))
+        topic = (p.get("topic") or "").strip()
+        return f"You spoke with {who} about {topic}." if topic else f"You spoke with {who}."
+    if etype == "dialogue_told":
+        who = _pretty_id(p.get("to_person_id"))
+        fact = _pretty_id(p.get("fact_id"))
+        return f"You told {who} about {fact}."
+    if etype == "transcript_recorded":
+        who = _pretty_id(p.get("with_person_id"))
+        text = p.get("text", "")
+        return f"Conversation with {who}: {text}"
+    if etype == "person_woken":
+        who = _pretty_id(p.get("person_id"))
+        return f"You woke {who}."
+    if etype == "ledger_posted":
+        entry_type = p.get("entry_type", "")
+        desc = p.get("description", "")
+        lines = p.get("lines") or []
+        if entry_type == "opening":
+            pos = [int(l["delta"]) for l in lines if int(l.get("delta", 0)) > 0]
+            if pos:
+                return f"You arrived with {pos[0]} scrip."
+        if len(lines) == 2:
+            out_l = next((l for l in lines if int(l.get("delta", 0)) < 0), None)
+            in_l = next((l for l in lines if int(l.get("delta", 0)) > 0), None)
+            if out_l and in_l:
+                amt = int(in_l["delta"])
+                if out_l["account_id"] == actor:
+                    return f"You paid {amt} scrip to {_pretty_id(in_l['account_id'])} ({desc})."
+                return f"{amt} scrip moved from {_pretty_id(out_l['account_id'])} to {_pretty_id(in_l['account_id'])} ({desc})."
+        return f"{desc}." if desc else "Scrip changed hands."
+    if etype == "job_taken":
+        return f"You took the job {_pretty_id(p.get('job_id'))}."
+    if etype == "job_worked":
+        pay = int(p.get("pay", 0))
+        return f"You completed work on {_pretty_id(p.get('job_id'))} and earned {pay} scrip."
+    if etype == "job_ended":
+        return f"You left the job {_pretty_id(p.get('job_id'))}."
+    if etype == "promise_created":
+        return f"You promised {_pretty_id(p.get('promisee_id'))}: {p.get('summary', '')}"
+    if etype == "promise_resolved":
+        return f"Your promise ({p.get('promise_id', '')}) was marked {p.get('status', '')}."
+    if etype in ("contract_offered", "contract_signed", "contract_activated", "contract_ended", "contract_upserted"):
+        cid = _pretty_id(p.get("contract_id"))
+        st = p.get("status") or etype.replace("contract_", "")
+        return f"Contract {cid} was {st}."
+    if etype == "heir_named":
+        reg = "registered at the office" if p.get("registered") else "declared as intent"
+        return f"You named {_pretty_id(p.get('heir_id'))} as your heir ({reg})."
+    if etype == "person_died":
+        return f"{_pretty_id(p.get('person_id'))} died ({p.get('cause', 'unknown cause')})."
+    if etype == "player_switched":
+        return f"Control passed to {_pretty_id(p.get('new_player_id'))}."
+    if etype in ("ship_departed", "ship_arrived", "ship_lost", "ship_status_changed"):
+        ship = _pretty_id(p.get("ship_id"))
+        st = p.get("status") or etype.replace("ship_", "")
+        return f"Ship {ship} {st}."
+    if etype == "trace_added":
+        summary = p.get("summary") or p.get("title") or "a notice"
+        return f"You noticed: {summary}"
+    if etype == "action_executed":
+        return f"You carried out {_pretty_id(p.get('action_id'))}."
+    if etype == "improvised_attempt_applied":
+        return f"You tried: {p.get('text', '')}"
+    return None
 
 
 def _format_text(cmd: str, data: Any) -> str:
@@ -221,8 +309,15 @@ def _format_text(cmd: str, data: Any) -> str:
     if cmd == "confirm":
         lines = [f"Confirmed {data['proposal_id']} at {format_human_time(data['time'])}."]
         res = data.get("result") or {}
-        if res:
+        next_step = res.get("next_step") if isinstance(res, dict) else None
+        if isinstance(res, dict):
+            shown = {k: v for k, v in res.items() if k != "next_step"}
+            if shown:
+                lines.append(_format_prose_fallback(shown, indent=1))
+        elif res:
             lines.append(_format_prose_fallback(res, indent=1))
+        if next_step:
+            lines.append(f"Next: {next_step}")
         return "\n".join(lines)
 
     if cmd == "decline":
@@ -327,12 +422,34 @@ def _format_text(cmd: str, data: Any) -> str:
     if cmd == "history":
         evs = data.get("events") or []
         if not evs:
-            return "No matching history entries."
-        lines = [f"History ({len(evs)} events):"]
+            return "Nothing recorded yet."
+        by_day: list[tuple[str, list[str]]] = []
+        day_index: dict[str, int] = {}
         for ev in evs:
-            actor = ev.get("actor") or "system"
-            place = f" @ {ev['place']}" if ev.get("place") else ""
-            lines.append(f"  #{ev['seq']} {format_human_time(ev['time'])} [{ev['type']}] {actor}{place}")
+            sentence = _format_history_sentence(ev)
+            if not sentence:
+                continue
+            ts = ev.get("time", "")
+            try:
+                dt = parse_sim_time(ts)
+                day_hdr = f"{dt.strftime('%A')} {dt.day} {dt.strftime('%B')}"
+                hm = dt.strftime("%H:%M")
+            except ValueError:
+                day_hdr = "Undated"
+                hm = ""
+            if day_hdr not in day_index:
+                day_index[day_hdr] = len(by_day)
+                by_day.append((day_hdr, []))
+            prefix = f"  {hm}  " if hm else "  "
+            by_day[day_index[day_hdr]][1].append(f"{prefix}{sentence}")
+        if not by_day:
+            return "Nothing recorded yet."
+        lines: list[str] = []
+        for idx, (day_hdr, entries) in enumerate(by_day):
+            if idx > 0:
+                lines.append("")
+            lines.append(day_hdr)
+            lines.extend(entries)
         return "\n".join(lines)
 
     if cmd == "why":
