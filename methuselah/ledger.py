@@ -110,6 +110,13 @@ def _apply_debt_created(conn: sqlite3.Connection, event: dict[str, Any]) -> None
             event["seq"],
         ),
     )
+    if p.get("increment_counter"):
+        row = conn.execute("SELECT value FROM state_meta WHERE key = 'next_debt_num'").fetchone()
+        cur = int(row["value"]) if row else 1
+        conn.execute(
+            "INSERT OR REPLACE INTO state_meta (key, value) VALUES ('next_debt_num', ?)",
+            (str(cur + 1),),
+        )
 
 
 def _apply_debt_reduced(conn: sqlite3.Connection, event: dict[str, Any]) -> None:

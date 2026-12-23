@@ -723,24 +723,26 @@ def _apply_contract_upserted(conn: sqlite3.Connection, event: dict[str, Any]) ->
     existing = conn.execute("SELECT * FROM contracts WHERE id = ?", (cid,)).fetchone()
     status = p["status"]
     if existing is None:
-        parties = p.get("parties") or []
+        parties = p.get("parties") if isinstance(p.get("parties"), list) else []
         proposer = parties[0] if len(parties) >= 1 else (p.get("proposer_id") or "system")
         counterparty = parties[1] if len(parties) >= 2 else (p.get("counterparty_id") or proposer)
         signed_at = event["sim_time"] if status in ("signed", "active") else None
         ended_at = event["sim_time"] if status in ("fulfilled", "breached", "cancelled") else None
+        amount = int(p["amount"]) if p.get("amount") is not None else 0
+        terms_text = str(p["terms_text"]) if p.get("terms_text") is not None else ""
         conn.execute(
             """
             INSERT INTO contracts (
                 id, contract_type, title, proposer_id, counterparty_id, parties_json,
                 payee_account_id, hold_account_id, subject_id, situation_id,
-                contingent_on_ship_id, amount, interest_pct, contributors_json,
-                due_at, expires_at, condition_text, terms_text, status,
+                contingent_on_ship_id, amount, interest_pct, repayment_rate, loss_recorded,
+                contributors_json, due_at, expires_at, condition_text, terms_text, status,
                 signed_by_json, created_at, signed_at, ended_at, created_event_seq
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 cid,
-                p.get("contract_type", "custom"),
+                p.get("contract_type") or "custom",
                 p.get("title") or cid,
                 proposer,
                 counterparty,
@@ -750,13 +752,14 @@ def _apply_contract_upserted(conn: sqlite3.Connection, event: dict[str, Any]) ->
                 p.get("subject_id"),
                 p.get("situation_id"),
                 p.get("contingent_on_ship_id"),
-                int(p.get("amount", 0)),
-                float(p.get("interest_pct", 0.0)),
-                canonical_json(p.get("contributors", [])),
+                amount,
+                float(p["interest_pct"]) if p.get("interest_pct") is not None else 0.0,
+                float(p["repayment_rate"]) if p.get("repayment_rate") is not None else 1.0,
+                canonical_json(p.get("contributors") or []),
                 p.get("due_at"),
                 p.get("expires_at"),
-                p.get("condition_text", ""),
-                p.get("terms_text", ""),
+                str(p["condition_text"]) if p.get("condition_text") is not None else "",
+                terms_text,
                 status,
                 canonical_json(parties if status in ("signed", "active", "fulfilled") else []),
                 event["sim_time"],
@@ -766,19 +769,41 @@ def _apply_contract_upserted(conn: sqlite3.Connection, event: dict[str, Any]) ->
             ),
         )
     else:
-        parties_json = canonical_json(p["parties"]) if "parties" in p and p["parties"] is not None else existing["parties_json"]
-        amount = int(p["amount"]) if "amount" in p and p["amount"] is not None else int(existing["amount"])
-        terms_text = p["terms_text"] if "terms_text" in p and p["terms_text"] is not None else existing["terms_text"]
+        parties_json = (
+            canonical_json(p["parties"])
+            if "parties" in p and p["parties"] is not None
+            else existing["parties_json"]
+        )
+        amount = (
+            int(p["amount"])
+            if "amount" in p and p["amount"] is not None
+            else int(existing["amount"])
+        )
+        terms_text = (
+            str(p["terms_text"])
+            if "terms_text" in p and p["terms_text"] is not None
+            else existing["terms_text"]
+        )
+        subject_id = (
+            p["subject_id"]
+            if "subject_id" in p and p["subject_id"] is not None
+            else existing["subject_id"]
+        )
+        ship_id = (
+            p["contingent_on_ship_id"]
+            if "contingent_on_ship_id" in p and p["contingent_on_ship_id"] is not None
+            else existing["contingent_on_ship_id"]
+        )
         signed_at = event["sim_time"] if status == "signed" and not existing["signed_at"] else existing["signed_at"]
         ended_at = event["sim_time"] if status in ("fulfilled", "breached", "cancelled") else existing["ended_at"]
         conn.execute(
             """
             UPDATE contracts
             SET status = ?, parties_json = ?, amount = ?, terms_text = ?,
-                signed_at = ?, ended_at = ?
+                subject_id = ?, contingent_on_ship_id = ?, signed_at = ?, ended_at = ?
             WHERE id = ?
             """,
-            (status, parties_json, amount, terms_text, signed_at, ended_at, cid),
+            (status, parties_json, amount, terms_text, subject_id, ship_id, signed_at, ended_at, cid),
         )
 
 

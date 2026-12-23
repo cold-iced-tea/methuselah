@@ -75,44 +75,52 @@ class EventLog:
         visibility: str = "public",
         apply: bool = True,
     ) -> dict[str, Any]:
-        """Append an event to the log and optionally project it into derived tables."""
+        """Atomically append an event and project it into derived tables using a savepoint."""
         payload_json = canonical_json(payload)
-        prev_hash = self.last_hash()
-        event_hash = compute_event_hash(
-            prev_hash, sim_time, event_type, actor_id, location_id, visibility, payload_json
-        )
-        cur = self.conn.execute(
-            """
-            INSERT INTO events (
-                sim_time, event_type, actor_id, location_id, visibility,
-                payload_json, prev_hash, event_hash
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                sim_time,
-                event_type,
-                actor_id,
-                location_id,
-                visibility,
-                payload_json,
-                prev_hash,
-                event_hash,
-            ),
-        )
-        event = {
-            "seq": int(cur.lastrowid),
-            "sim_time": sim_time,
-            "event_type": event_type,
-            "actor_id": actor_id,
-            "location_id": location_id,
-            "visibility": visibility,
-            "payload": json.loads(payload_json),
-            "prev_hash": prev_hash,
-            "event_hash": event_hash,
-        }
-        if apply:
-            self.apply_event(event)
-        return event
+        sp_name = f"ev_append_{id(self)}"
+        self.conn.execute(f"SAVEPOINT {sp_name}")
+        try:
+            prev_hash = self.last_hash()
+            event_hash = compute_event_hash(
+                prev_hash, sim_time, event_type, actor_id, location_id, visibility, payload_json
+            )
+            cur = self.conn.execute(
+                """
+                INSERT INTO events (
+                    sim_time, event_type, actor_id, location_id, visibility,
+                    payload_json, prev_hash, event_hash
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    sim_time,
+                    event_type,
+                    actor_id,
+                    location_id,
+                    visibility,
+                    payload_json,
+                    prev_hash,
+                    event_hash,
+                ),
+            )
+            event = {
+                "seq": int(cur.lastrowid),
+                "sim_time": sim_time,
+                "event_type": event_type,
+                "actor_id": actor_id,
+                "location_id": location_id,
+                "visibility": visibility,
+                "payload": json.loads(payload_json),
+                "prev_hash": prev_hash,
+                "event_hash": event_hash,
+            }
+            if apply:
+                self.apply_event(event)
+            self.conn.execute(f"RELEASE SAVEPOINT {sp_name}")
+            return event
+        except BaseException:
+            self.conn.execute(f"ROLLBACK TO SAVEPOINT {sp_name}")
+            self.conn.execute(f"RELEASE SAVEPOINT {sp_name}")
+            raise
 
     def apply_event(self, event: dict[str, Any]) -> None:
         """Apply a single event to all registered handlers."""

@@ -2687,11 +2687,11 @@ class Engine:
                     self._advance_to(add_duration(now, minutes=cost_minutes), through=True, reason=f"act:{act_id}")
                     now = self._current_time()
 
-                # Optional chance roll (resolved and recorded in log)
+                # Optional chance roll (resolved and recorded in log, independent of log seq)
                 succeeded = True
                 if act.get("chance") is not None:
                     seed = int(get_meta(self.conn, "seed", "1") or "1")
-                    roll = deterministic_float(seed, sit_id, act_id, self.log.last_seq())
+                    roll = deterministic_float(seed, sit_id, act_id, now)
                     succeeded = roll < float(act["chance"])
                     self.log.append(
                         sim_time=now,
@@ -2710,10 +2710,11 @@ class Engine:
                     payload={"situation_id": sit_id, "action_id": act_id, "succeeded": succeeded},
                 )
                 if succeeded:
-                    for eff in act.get("effects", []):
+                    for eff_idx, eff in enumerate(act.get("effects", [])):
                         execute_effect(
                             self.conn, self.log, eff,
                             sim_time=now, situation_id=sit_id, bindings=bindings, player_id=player["id"],
+                            origin=f"act:{sit_id}:{act_id}", effect_ordinal=eff_idx,
                         )
                 result = {"action_id": act_id, "succeeded": succeeded, "minutes": cost_minutes}
 

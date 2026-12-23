@@ -62,6 +62,11 @@ def _apply_situation_instantiated(conn: sqlite3.Connection, event: dict[str, Any
             canonical_json(p["template"]),
         ),
     )
+    for fid in p.get("linked_fact_ids", []):
+        conn.execute(
+            "UPDATE facts SET situation_id = ? WHERE id = ? AND (situation_id IS NULL OR situation_id = '')",
+            (p["situation_id"], fid),
+        )
 
 
 def _apply_situation_var_set(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -452,6 +457,13 @@ def instantiate_situation(
     bindings = bind_situation_roles(conn, template, seed=seed, situation_id=situation_id, recast=recast)
     initial_vars = dict(template.get("variables", {}))
 
+    linked_fact_ids: list[str] = []
+    for hf in template.get("hidden_facts", []):
+        if isinstance(hf, str):
+            fid = resolve_ref(hf, bindings, player_id)
+            if conn.execute("SELECT 1 FROM facts WHERE id = ?", (fid,)).fetchone() is not None:
+                linked_fact_ids.append(fid)
+
     event_log.append(
         sim_time=sim_time,
         event_type="situation_instantiated",
@@ -465,6 +477,7 @@ def instantiate_situation(
             "seed": seed,
             "bindings": bindings,
             "vars": initial_vars,
+            "linked_fact_ids": linked_fact_ids,
             "template": template,
         },
     )
@@ -480,7 +493,7 @@ def instantiate_situation(
             payload={"subject_id": subj, "key": iv["key"], "value": iv["value"]},
         )
 
-    # Ensure hidden facts exist and link to situation
+    # Ensure inline hidden facts exist
     for hf in template.get("hidden_facts", []):
         if isinstance(hf, dict):
             fid = hf["id"]
@@ -500,23 +513,30 @@ def instantiate_situation(
                         "details": hf.get("details", {}),
                     },
                 )
-        elif isinstance(hf, str):
-            fid = resolve_ref(hf, bindings, player_id)
-            row = conn.execute("SELECT id, situation_id FROM facts WHERE id = ?", (fid,)).fetchone()
-            if row is not None and not row["situation_id"]:
-                conn.execute("UPDATE facts SET situation_id = ? WHERE id = ?", (situation_id, fid))
 
-    # Materialize initial traces and schedule timed traces
+    # Materialize initial traces and schedule timed traces (ignore symbolic event labels like 'departed'/'resolved'/'lost')
     for idx, trace in enumerate(template.get("traces", [])):
         when = trace.get("when", "start")
         if when in ("start", "initial", "0m", "0s", None):
-            _emit_trace(conn, event_log, sim_time=sim_time, situation_id=situation_id, bindings=bindings, trace=trace, suffix=f"init-{idx}")
+            _emit_trace(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                situation_id=situation_id,
+                bindings=bindings,
+                trace=trace,
+                suffix=f"init-{idx:04d}",
+                player_id=player_id,
+            )
         elif isinstance(when, str):
-            due_time = add_duration_spec(sim_time, when)
+            try:
+                due_time = add_duration_spec(sim_time, when)
+            except ValueError:
+                continue
             schedule_due_event(
                 event_log,
                 sim_time=sim_time,
-                due_id=f"sit:{situation_id}:trace:{idx}",
+                due_id=f"sit:{situation_id}:trace:{idx:04d}",
                 due_time=due_time,
                 priority=PRIORITY_PRESSURE,
                 kind="situation_trace",
@@ -992,6 +1012,8 @@ def execute_effect(
     situation_id: str | None,
     bindings: dict[str, dict[str, str]],
     player_id: str,
+    origin: str = "world",
+    effect_ordinal: int = 0,
 ) -> None:
     """Execute one vocabulary effect through the append-only event log."""
     etype = _verb(effect)
@@ -1019,9 +1041,6 @@ def execute_effect(
     if etype == "contract_set":
         cid = resolve_ref(effect["contract"], bindings, player_id)
         status = str(effect["status"])
-        parties = [resolve_ref(p, bindings, player_id) for p in effect["parties"]] if "parties" in effect and effect["parties"] is not None else None
-        terms = render_prose(effect["terms"], bindings, conn, player_id) if "terms" in effect and effect["terms"] is not None else None
-        amount = int(effect["amount"]) if "amount" in effect and effect["amount"] is not None else None
 
         # If cancelling a contract that still has funds in its hold account, refund depositors automatically.
         if status == "cancelled":
@@ -1034,19 +1053,31 @@ def execute_effect(
                 reason="contract_cancelled",
             )
 
+        payload_cs: dict[str, Any] = {
+            "contract_id": cid,
+            "status": status,
+        }
+        if situation_id is not None:
+            payload_cs["situation_id"] = situation_id
+        if "parties" in effect and effect["parties"] is not None:
+            payload_cs["parties"] = [resolve_ref(p, bindings, player_id) for p in effect["parties"]]
+            # Link ship if any party is a ship
+            for party_id in payload_cs["parties"]:
+                if conn.execute("SELECT 1 FROM ships WHERE id = ?", (party_id,)).fetchone():
+                    payload_cs["subject_id"] = party_id
+                    payload_cs["contingent_on_ship_id"] = party_id
+                    break
+        if "amount" in effect and effect["amount"] is not None:
+            payload_cs["amount"] = int(effect["amount"])
+        if "terms" in effect and effect["terms"] is not None:
+            payload_cs["terms_text"] = render_prose(effect["terms"], bindings, conn, player_id)
+
         event_log.append(
             sim_time=sim_time,
             event_type="contract_upserted",
             actor_id="system",
             visibility="public",
-            payload={
-                "contract_id": cid,
-                "status": status,
-                "parties": parties,
-                "amount": amount,
-                "terms_text": terms,
-                "situation_id": situation_id,
-            },
+            payload=payload_cs,
         )
         return
 
@@ -1445,7 +1476,7 @@ def execute_effect(
         return
 
     if etype in ("emit_trace", "trace_appears", "add_trace"):
-        seq_suffix = f"ev-{event_log.last_seq() + 1}"
+        det_suffix = f"{origin}:{sim_time}:{effect_ordinal:04d}"
         _emit_trace(
             conn,
             event_log,
@@ -1453,7 +1484,7 @@ def execute_effect(
             situation_id=situation_id,
             bindings=bindings,
             trace=effect,
-            suffix=seq_suffix,
+            suffix=det_suffix,
             player_id=player_id,
         )
         return
@@ -1474,8 +1505,10 @@ def execute_effect(
 
     if etype == "schedule":
         due_time = add_duration_spec(sim_time, effect["after"])
-        sched_id = effect.get("id") or f"sched-eff-{situation_id or 'world'}-{event_log.last_seq() + 1}"
-        # Deliberately pass situation_id=None so post-resolution scheduled consequences survive resolve_situation!
+        sched_id = effect.get("id") or f"sched:{origin}:{sim_time}:{effect_ordinal:04d}"
+        # Bind $player at schedule time so later player succession/death cannot redirect scheduled payouts!
+        pinned_bindings = dict(bindings)
+        pinned_bindings["_scheduled_player"] = {"type": "person", "id": player_id}
         schedule_due_event(
             event_log,
             sim_time=sim_time,
@@ -1485,7 +1518,9 @@ def execute_effect(
             kind="scheduled_effects",
             payload={
                 "origin_situation_id": situation_id,
-                "bindings": bindings,
+                "origin_id": sched_id,
+                "scheduled_player_id": player_id,
+                "bindings": pinned_bindings,
                 "if": effect.get("if", []),
                 "effects": effect.get("effects", []),
             },
@@ -1606,13 +1641,14 @@ def fire_situation_pressure(
         visibility="system",
         payload={"situation_id": situation_id, "rule_id": rule_id},
     )
-    for eff in pressure.get("effects", []):
+    for eff_idx, eff in enumerate(pressure.get("effects", [])):
         cur_sit = conn.execute("SELECT resolved FROM situations WHERE id = ?", (situation_id,)).fetchone()
         if cur_sit and cur_sit["resolved"]:
             break
         execute_effect(
             conn, event_log, eff,
             sim_time=sim_time, situation_id=situation_id, bindings=bindings, player_id=player_id,
+            origin=f"sit:{situation_id}:p:{pressure_index:04d}", effect_ordinal=eff_idx,
         )
 
     evaluate_all_situations_resolutions(conn, event_log, sim_time=sim_time)
@@ -1658,10 +1694,11 @@ def fire_situation_npc_action(
         visibility="system",
         payload={"situation_id": situation_id, "rule_id": rule_id},
     )
-    for eff in act.get("effects", []):
+    for eff_idx, eff in enumerate(act.get("effects", [])):
         execute_effect(
             conn, event_log, eff,
             sim_time=sim_time, situation_id=situation_id, bindings=bindings, player_id=player_id,
+            origin=f"sit:{situation_id}:npc:{action_index:04d}", effect_ordinal=eff_idx,
         )
 
     evaluate_all_situations_resolutions(conn, event_log, sim_time=sim_time)
@@ -1678,7 +1715,9 @@ def fire_scheduled_effects(
     """Execute follow-on effects enqueued by a `schedule` effect (even after resolution)."""
     bindings = payload.get("bindings", {})
     origin_sit = payload.get("origin_situation_id")
-    player_id = get_meta(conn, "player_id", "kash") or "kash"
+    origin_id = payload.get("origin_id", f"sched:{origin_sit or 'world'}")
+    # Use the player pinned at schedule time (never redirected to a later heir/arrival).
+    player_id = payload.get("scheduled_player_id") or get_meta(conn, "player_id", "kash") or "kash"
     sit_row = (
         conn.execute("SELECT * FROM situations WHERE id = ?", (origin_sit,)).fetchone()
         if origin_sit
@@ -1687,10 +1726,11 @@ def fire_scheduled_effects(
     conds = payload.get("if", [])
     if conds and not evaluate_all_conditions(conn, conds, bindings=bindings, sit_row=sit_row, player_id=player_id):
         return False
-    for eff in payload.get("effects", []):
+    for eff_idx, eff in enumerate(payload.get("effects", [])):
         execute_effect(
             conn, event_log, eff,
             sim_time=sim_time, situation_id=origin_sit, bindings=bindings, player_id=player_id,
+            origin=origin_id, effect_ordinal=eff_idx,
         )
     evaluate_all_situations_resolutions(conn, event_log, sim_time=sim_time)
     return True
@@ -1778,10 +1818,11 @@ def trigger_default_outcome(
     )
 
     # Execute effects first (note: VOCABULARY.md outcomes may include schedule + resolve_situation!)
-    for eff in chosen.get("effects", []):
+    for eff_idx, eff in enumerate(chosen.get("effects", [])):
         execute_effect(
             conn, event_log, eff,
             sim_time=sim_time, situation_id=situation_id, bindings=bindings, player_id=player_id,
+            origin=f"sit:{situation_id}:def:{outcome_id}", effect_ordinal=eff_idx,
         )
 
     # Ensure resolved even if outcome effects omitted explicit resolve_situation
@@ -1851,10 +1892,11 @@ def evaluate_situation_resolutions(
 
         summary = render_prose(res.get("summary", ""), bindings, conn, player_id)
         # Execute resolution effects (including any post-resolution `schedule` effects!)
-        for eff in res.get("effects", []):
+        for eff_idx, eff in enumerate(res.get("effects", [])):
             execute_effect(
                 conn, event_log, eff,
                 sim_time=sim_time, situation_id=situation_id, bindings=bindings, player_id=player_id,
+                origin=f"sit:{situation_id}:res:{res_id}", effect_ordinal=eff_idx,
             )
         after_row = conn.execute("SELECT resolved FROM situations WHERE id = ?", (situation_id,)).fetchone()
         if after_row and not after_row["resolved"]:

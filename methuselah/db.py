@@ -424,14 +424,46 @@ def init_schema(conn: sqlite3.Connection) -> None:
 
 
 def reset_derived_tables(conn: sqlite3.Connection) -> None:
-    """Drop and recreate all derived tables while preserving the append-only event log."""
-    conn.execute("PRAGMA foreign_keys = OFF")
-    try:
-        for table in reversed(DERIVED_TABLES):
-            conn.execute(f"DROP TABLE IF EXISTS {table}")
-        conn.executescript(DERIVED_SCHEMA)
-    finally:
-        conn.execute("PRAGMA foreign_keys = ON")
+    """Clear all derived tables in reverse FK dependency order inside the active transaction.
+
+    Never uses executescript() (which implicitly commits), so a failed rebuild
+    rolls back cleanly without leaving half-rebuilt state.
+    """
+    # Child tables first so deletion succeeds with PRAGMA foreign_keys = ON.
+    delete_order = [
+        "due_events",
+        "traces",
+        "situations",
+        "proposals",
+        "promises",
+        "jobs",
+        "hold_deposits",
+        "contracts",
+        "debts",
+        "attributes",
+        "knowledge_claims",
+        "facts",
+        "ship_timetable",
+        "ships",
+        "relationships",
+        "schedules",
+        "met_people",
+        "people",
+        "ledger_lines",
+        "ledger_entries",
+        "accounts",
+        "routes",
+        "places",
+        "state_meta",
+    ]
+    for table in delete_order:
+        conn.execute(f"DELETE FROM {table}")
+    # Reset AUTOINCREMENT sequences for derived tables only (keep events sequence intact).
+    has_seq = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='sqlite_sequence'"
+    ).fetchone()
+    if has_seq is not None:
+        conn.execute("DELETE FROM sqlite_sequence WHERE name != 'events'")
 
 
 def snapshot_derived_state(conn: sqlite3.Connection) -> dict[str, list[dict]]:

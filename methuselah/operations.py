@@ -144,7 +144,8 @@ def transfer_money(
         lines.append({"account_id": credit_acc, "delta": -shortfall})
         lines.append({"account_id": to_account, "delta": amount})
 
-        did = debt_id or f"debt-credit-{event_log.last_seq() + 1}"
+        next_debt = int(get_meta(conn, "next_debt_num", "1") or "1")
+        did = debt_id or f"debt-credit-{next_debt:06d}"
         event_log.append(
             sim_time=sim_time,
             event_type="ledger_posted",
@@ -169,6 +170,7 @@ def transfer_money(
                 "creditor_account_id": credit_acc,
                 "amount": shortfall,
                 "reason": f"Credit shortfall: {description}",
+                "increment_counter": debt_id is None,
             },
         )
     else:
