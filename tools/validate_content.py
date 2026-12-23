@@ -1126,6 +1126,11 @@ def validate_person_topics(
                 errors.append(
                     f"person '{pid}': topics[{tidx}].reveals fact '{reveals}' that speaker does not know"
                 )
+            elif facts[reveals].get("hidden") is True:
+                if not when or all(isinstance(c, dict) and c.get("type") == "always" for c in when):
+                    errors.append(
+                        f"person '{pid}': topics[{tidx}] reveals hidden fact '{reveals}' unconditionally (when: always)"
+                    )
 
 
 def validate_ship_crews(
