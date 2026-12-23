@@ -142,6 +142,20 @@ ALLOWED_ATTEMPT_EFFECTS = {
 CIVIC_HEIR_OFFICES = {"civic-registry", "port-office"}
 
 
+def _slugify_player_id(name: str) -> str:
+    slug = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
+    return slug or "player"
+
+
+def _next_morning_0600(sim_time: str) -> str:
+    """Return the next 06:00:00Z strictly after sim_time."""
+    dt = parse_sim_time(sim_time)
+    cand = dt.replace(hour=6, minute=0, second=0, microsecond=0)
+    if cand <= dt:
+        cand = parse_sim_time(add_duration(format_sim_time(cand), days=1))
+    return format_sim_time(cand)
+
+
 def build_event_log(conn: sqlite3.Connection) -> EventLog:
     """Create an EventLog with all engine projectors registered."""
     log = EventLog(conn)
@@ -249,7 +263,7 @@ class Engine:
         if elapsed > 0:
             target = add_duration(self._current_time(), seconds=elapsed)
             # Respect pending player decision gates during real-clock catch-up (Finding #15)
-            self._advance_to(target, through=False, reason="real_clock")
+            self._advance_to(target, through=False, reason="real_clock", stop_on_notices=False)
             self.conn.execute(
                 "INSERT OR REPLACE INTO runtime_meta (key, value) VALUES ('last_real_epoch', ?)",
                 (f"{now_epoch:.6f}",),
@@ -447,7 +461,7 @@ class Engine:
         seed: int = 1,
         content_dir: str | Path = "content",
         clock_mode: str = "real",
-        player_name: str = "Kash",
+        player_name: str | None = None,
         recast: bool = False,
         force: bool = False,
     ) -> dict[str, Any]:
@@ -484,12 +498,26 @@ class Engine:
             if opening.get("epoch"):
                 start_time = format_sim_time(parse_sim_time(opening["epoch"]))
 
-            # Determine player id and start place
+            # Determine player id, display name, and start place
             player_def = next(
                 (p for p in bundle["people"] if p.get("is_player") or p["id"] == bundle.get("player_id")),
                 None,
             )
-            player_id = player_def["id"] if player_def else (bundle.get("player_id") or "kash")
+            npc_ids = {p["id"] for p in bundle["people"] if not p.get("is_player")}
+            if player_name is not None and player_name.strip():
+                display_name = player_name.strip()
+                slug = _slugify_player_id(display_name)
+                if player_def and player_def["id"] == slug:
+                    player_id = player_def["id"]
+                elif slug in npc_ids:
+                    player_id = f"player-{slug}"
+                else:
+                    player_id = slug
+                if player_def and player_def["id"] != player_id:
+                    player_def = None
+            else:
+                player_id = player_def["id"] if player_def else (bundle.get("player_id") or "kash")
+                display_name = player_def["name"] if player_def else "Kash"
             start_place = opening.get("start_place") or bundle["start_place"]
             if player_def and player_def.get("start_place"):
                 start_place = player_def["start_place"]
@@ -644,7 +672,9 @@ class Engine:
 
                 bunk_place = p.get("bunk_place")
                 bunk_days = p.get("bunk_paid_days")
-                bunk_until = add_duration(start_time, days=int(bunk_days)) if bunk_days else None
+                bunk_nights_left = int(bunk_days) if bunk_days is not None else 0
+                bunk_nightly_rate = int(p.get("bunk_nightly_rate", 18) or 18)
+                bunk_until = add_duration(start_time, days=bunk_nights_left) if bunk_nights_left > 0 else None
 
                 self.log.append(
                     sim_time=start_time,
@@ -669,6 +699,9 @@ class Engine:
                         "is_player": is_player_flag,
                         "bunk_place_id": bunk_place,
                         "bunk_paid_until": bunk_until,
+                        "bunk_nights_left": bunk_nights_left,
+                        "bunk_nightly_rate": bunk_nightly_rate,
+                        "bunk_overdue_nights": 0,
                         "appearance": appearance,
                         "traits": p.get("traits", []),
                         "wants": p.get("wants", []),
@@ -679,6 +712,17 @@ class Engine:
                         "relationships": p.get("relationships", []),
                     },
                 )
+                if is_player_flag and bunk_nights_left > 0:
+                    first_tick = _next_morning_0600(start_time)
+                    schedule_due_event(
+                        self.log,
+                        sim_time=start_time,
+                        due_id=f"bunk:{pid}:{first_tick}",
+                        due_time=first_tick,
+                        priority=PRIORITY_OBLIGATION,
+                        kind="bunk_night_tick",
+                        payload={"person_id": pid},
+                    )
                 self.log.append(
                     sim_time=start_time,
                     event_type="account_created",
@@ -711,7 +755,7 @@ class Engine:
                 _seed_person(
                     {
                         "id": player_id,
-                        "name": player_name,
+                        "name": display_name,
                         "age": 28,
                         "home": bunk_place or start_place,
                         "start_place": start_place,
@@ -719,6 +763,7 @@ class Engine:
                         "money": int(op_player.get("money", 212)),
                         "bunk_place": bunk_place or start_place,
                         "bunk_paid_days": int(op_player.get("bunk_nights_paid", 6)),
+                        "bunk_nightly_rate": int(op_player.get("bunk_nightly_rate", 18)),
                         "traits": ["new-arrival"],
                         "skills": ["general-hand"],
                         "wants": ["stay-solvent"],
@@ -1000,7 +1045,7 @@ class Engine:
             for j in bundle.get("jobs", []):
                 jid = j["id"]
                 seeded_job_ids.add(jid)
-                due_at = j.get("due_at")
+                due_at = j.get("due_at") or j.get("expires_at")
                 if due_at:
                     due_at = format_sim_time(parse_sim_time(due_at))
                 elif j.get("job_kind") == "delivery":
@@ -1024,12 +1069,27 @@ class Engine:
                         "duration_hours": int(j.get("duration_hours", 4)),
                         "job_kind": j.get("job_kind", "shift"),
                         "repeatable": bool(j.get("repeatable", False)),
+                        "includes_meal": bool(j["includes_meal"]) if "includes_meal" in j else ("meal" in str(j.get("notes", "")).lower()),
+                        "slot": j.get("slot"),
+                        "max_per_day": int(j.get("max_per_day", 1) or 1),
+                        "open_hours_required": bool(j["open_hours_required"]) if "open_hours_required" in j else (j.get("job_kind", "shift") == "shift"),
+                        "events": j.get("events", []),
                         "due_at": due_at,
                         "destination_place_id": j.get("destination_place_id"),
                         "recipient_id": j.get("recipient_id"),
                         "notes": j.get("notes", ""),
                     },
                 )
+                if due_at:
+                    schedule_due_event(
+                        self.log,
+                        sim_time=start_time,
+                        due_id=f"job:{jid}:expire",
+                        due_time=due_at,
+                        priority=PRIORITY_OBLIGATION,
+                        kind="job_expire",
+                        payload={"job_id": jid},
+                    )
 
             if "counter-shift" not in seeded_job_ids:
                 counter_place = None
@@ -1058,6 +1118,10 @@ class Engine:
                             "duration_hours": 4,
                             "job_kind": "shift",
                             "repeatable": True,
+                            "includes_meal": True,
+                            "slot": "morning",
+                            "max_per_day": 1,
+                            "open_hours_required": True,
                             "notes": "4-hour counter shift, 38 scrip plus a meal.",
                         },
                     )
@@ -1126,6 +1190,7 @@ class Engine:
             "time": start_time,
             "game_minute": 0,
             "player": player_id,
+            "player_name": display_name,
             "place": start_place,
             "opening": opening.get("text", ""),
         }
@@ -1147,7 +1212,139 @@ class Engine:
             payload={"person_id": person_id, "to_place_id": new_loc, "activity": new_act},
         )
 
-    def _process_due_event(self, ev: dict[str, Any]) -> None:
+    def _check_place_open_for_span(
+        self, place_row: sqlite3.Row | None, start_time: str, minutes: int
+    ) -> tuple[bool, str]:
+        if place_row is None or minutes <= 0:
+            return True, ""
+        step = 0
+        end_check = max(0, minutes - 1)
+        while True:
+            check_ts = add_duration(start_time, minutes=min(step, end_check))
+            ok, reason = is_place_open(place_row, check_ts)
+            if not ok:
+                return False, (
+                    f"{place_row['name']} is closed during that shift "
+                    f"(open {format_open_hours(place_row['open_hours_json'])})"
+                )
+            if step >= end_check:
+                break
+            step = min(step + 30, end_check)
+        return True, ""
+
+    def _check_job_slot_and_window(
+        self, job: sqlite3.Row, sim_time: str, *, remaining_minutes: int | None = None
+    ) -> None:
+        if job["status"] == "expired" or (job["due_at"] and sim_time > job["due_at"]):
+            raise RefusalError(f"Offer '{job['title']}' has expired")
+        if job["job_kind"] == "shift":
+            today = sim_time[:10]
+            max_day = int(job["max_per_day"] or 1)
+            done_today = (
+                int(job["completed_today_count"] or 0)
+                if job["last_completed_day"] == today
+                else 0
+            )
+            if done_today >= max_day:
+                slot_label = f"{job['slot']} " if job["slot"] else ""
+                raise RefusalError(
+                    f"You have already worked today's {slot_label}shift ({done_today}/{max_day}); "
+                    f"the next slot opens tomorrow"
+                )
+            if int(job["open_hours_required"] or 0):
+                place_row = self.conn.execute(
+                    "SELECT * FROM places WHERE id = ?", (job["location_id"],)
+                ).fetchone()
+                span = remaining_minutes if remaining_minutes is not None else int(job["duration_hours"]) * 60
+                ok, reason = self._check_place_open_for_span(place_row, sim_time, span)
+                if not ok:
+                    raise RefusalError(reason)
+
+    def _complete_shift_job(
+        self, job: sqlite3.Row, person_id: str, sim_time: str
+    ) -> dict[str, Any]:
+        jid = job["id"]
+        pay = int(job["pay"])
+        meal_included = bool(job["meal_included"])
+        if pay > 0:
+            transfer_money(
+                self.conn,
+                self.log,
+                sim_time=sim_time,
+                from_account=job["employer_id"],
+                to_account=person_id,
+                amount=pay,
+                description=f"Wages for {job['title']}",
+                entry_type="wages",
+                actor_id=job["employer_id"],
+                location_id=job["location_id"],
+                allow_default=True,
+            )
+        if meal_included:
+            self.log.append(
+                sim_time=sim_time,
+                event_type="meal_received",
+                actor_id=person_id,
+                location_id=job["location_id"],
+                visibility="public",
+                payload={
+                    "job_id": jid,
+                    "employer_id": job["employer_id"],
+                    "description": f"Hot meal included with {job['title']}",
+                },
+            )
+        self.log.append(
+            sim_time=sim_time,
+            event_type="job_worked",
+            actor_id=person_id,
+            location_id=job["location_id"],
+            visibility="public",
+            payload={
+                "job_id": jid,
+                "hours": int(job["duration_hours"]),
+                "pay": pay,
+                "meal_included": meal_included,
+                "completed_day": sim_time[:10],
+                "reset_to_open": bool(job["repeatable"]),
+                "complete_job": not bool(job["repeatable"]),
+                "outcome_note": f"Completed at {format_human_time(sim_time)}.",
+            },
+        )
+        self.log.append(
+            sim_time=sim_time,
+            event_type="person_job_changed",
+            actor_id=person_id,
+            location_id=job["location_id"],
+            visibility="public",
+            payload={"person_id": person_id, "title": None, "place_id": None, "pay": 0},
+        )
+        self.log.append(
+            sim_time=sim_time,
+            event_type="attribute_set",
+            actor_id="system",
+            visibility="system",
+            payload={
+                "subject_id": job["employer_id"],
+                "key": f"job_outcome:{jid}",
+                "value": {"status": "completed", "at": sim_time, "by": person_id},
+            },
+        )
+        bal = account_balance(self.conn, person_id)
+        meal_part = " and got a hot meal" if meal_included else ""
+        summary = (
+            f"Finished {job['title']} ({int(job['duration_hours'])}h). "
+            f"You were paid {pay} scrip{meal_part} (balance: {bal} scrip)."
+        )
+        return {
+            "pay": pay,
+            "meal_included": meal_included,
+            "balance": bal,
+            "summary": summary,
+        }
+
+    def _process_due_event(
+        self, ev: dict[str, Any], *, notices_out: list[dict[str, Any]] | None = None
+    ) -> None:
         due_time = ev["due_time"]
         kind = ev["kind"]
         p = ev["payload"]
@@ -1156,7 +1353,7 @@ class Engine:
         self.conn.execute(f"SAVEPOINT {sp_name}")
         try:
             mark_due_event_fired(self.log, sim_time=due_time, due_id=ev["id"])
-            self._execute_due_event_body(ev, due_time, kind, p)
+            self._execute_due_event_body(ev, due_time, kind, p, notices_out=notices_out)
             self.conn.execute(f"RELEASE SAVEPOINT {sp_name}")
         except (RefusalError, ValueError) as exc:
             self.conn.execute(f"ROLLBACK TO SAVEPOINT {sp_name}")
@@ -1169,7 +1366,15 @@ class Engine:
                 reason=str(exc),
             )
 
-    def _execute_due_event_body(self, ev: dict[str, Any], due_time: str, kind: str, p: dict[str, Any]) -> None:
+    def _execute_due_event_body(
+        self,
+        ev: dict[str, Any],
+        due_time: str,
+        kind: str,
+        p: dict[str, Any],
+        *,
+        notices_out: list[dict[str, Any]] | None = None,
+    ) -> None:
         if kind == "schedule":
             pid = p["person_id"]
             person = self.conn.execute(
@@ -1393,6 +1598,7 @@ class Engine:
             return
 
         if kind == "situation_trace":
+            before_seq = self.log.last_seq()
             fire_situation_trace(
                 self.conn,
                 self.log,
@@ -1400,6 +1606,45 @@ class Engine:
                 situation_id=p["situation_id"],
                 trace_index=int(p["trace_index"]),
             )
+            player = self._player_row()
+            if player["status"] == "alive" and player["ship_id"] is None:
+                new_traces = self.conn.execute(
+                    """
+                    SELECT payload_json, location_id FROM events
+                    WHERE seq > ? AND event_type = 'trace_added'
+                    ORDER BY seq ASC
+                    """,
+                    (before_seq,),
+                ).fetchall()
+                for tr_ev in new_traces:
+                    tp = json.loads(tr_ev["payload_json"])
+                    if tp.get("visibility", "public") != "public":
+                        continue
+                    tr_place = tp.get("place_id") or tr_ev["location_id"]
+                    if tr_place != player["location_id"]:
+                        continue
+                    summary_text = str(tp.get("summary") or tp.get("title") or "").strip()
+                    if not summary_text:
+                        continue
+                    self.log.append(
+                        sim_time=due_time,
+                        event_type="notice_observed",
+                        actor_id=player["id"],
+                        location_id=tr_place,
+                        visibility="public",
+                        payload={
+                            "place_id": tr_place,
+                            "title": tp.get("title") or "",
+                            "text": summary_text,
+                        },
+                    )
+                    rfid = tp.get("reveals_fact_id")
+                    if rfid:
+                        self._mark_lead_pointed(f"fact:{rfid}")
+                    if notices_out is not None:
+                        notices_out.append(
+                            {"time": due_time, "place": tr_place, "text": summary_text}
+                        )
             return
 
         if kind == "situation_default":
@@ -1409,6 +1654,118 @@ class Engine:
                 sim_time=due_time,
                 situation_id=p["situation_id"],
             )
+            return
+
+        if kind == "job_expire":
+            jid = p["job_id"]
+            job = self.conn.execute("SELECT * FROM jobs WHERE id = ?", (jid,)).fetchone()
+            if job is None or job["status"] not in ("open", "active"):
+                return
+            prev_holder = job["holder_id"]
+            self.log.append(
+                sim_time=due_time,
+                event_type="job_ended",
+                actor_id=prev_holder or "system",
+                location_id=job["location_id"],
+                visibility="public",
+                payload={
+                    "job_id": jid,
+                    "status": "expired",
+                    "reason": "deadline_passed",
+                    "outcome_note": f"Offer expired at {format_human_time(due_time)}.",
+                },
+            )
+            if prev_holder:
+                self.log.append(
+                    sim_time=due_time,
+                    event_type="person_job_changed",
+                    actor_id=prev_holder,
+                    visibility="public",
+                    payload={"person_id": prev_holder, "title": None, "place_id": None, "pay": 0},
+                )
+            self.log.append(
+                sim_time=due_time,
+                event_type="attribute_set",
+                actor_id="system",
+                visibility="system",
+                payload={
+                    "subject_id": job["employer_id"],
+                    "key": f"job_outcome:{jid}",
+                    "value": {"status": "expired", "at": due_time, "by": prev_holder},
+                },
+            )
+            if prev_holder == self._player_id() and notices_out is not None:
+                notices_out.append(
+                    {
+                        "time": due_time,
+                        "place": self._player_row()["location_id"],
+                        "text": f"The deadline for {job['title']} passed; the offer has expired.",
+                    }
+                )
+            return
+
+        if kind == "bunk_night_tick":
+            pid = p["person_id"]
+            person = self.conn.execute("SELECT * FROM people WHERE id = ?", (pid,)).fetchone()
+            if person is None or person["status"] != "alive" or person["ship_id"] is not None:
+                return
+            nights = int(person["bunk_nights_left"] or 0)
+            if nights <= 0:
+                return
+            nights_after = nights - 1
+            overdue_after = 1 if nights_after == 0 else 0
+            new_until = add_duration(due_time, days=nights_after) if nights_after > 0 else due_time
+            bunk_place = person["bunk_place_id"] or person["location_id"]
+            self.log.append(
+                sim_time=due_time,
+                event_type="bunk_night_charged",
+                actor_id=pid,
+                location_id=bunk_place,
+                visibility="public",
+                payload={
+                    "person_id": pid,
+                    "nights_after": nights_after,
+                    "overdue_nights": overdue_after,
+                    "bunk_paid_until": new_until,
+                    "place_id": bunk_place,
+                },
+            )
+            if nights_after == 0:
+                self.log.append(
+                    sim_time=due_time,
+                    event_type="attribute_set",
+                    actor_id="system",
+                    visibility="system",
+                    payload={"subject_id": pid, "key": "bunk_locked", "value": True},
+                )
+            else:
+                next_tick = add_duration(due_time, hours=24)
+                schedule_due_event(
+                    self.log,
+                    sim_time=due_time,
+                    due_id=f"bunk:{pid}:{next_tick}",
+                    due_time=next_tick,
+                    priority=PRIORITY_OBLIGATION,
+                    kind="bunk_night_tick",
+                    payload={"person_id": pid},
+                )
+            if pid == self._player_id() and notices_out is not None:
+                if nights_after == 1:
+                    notices_out.append(
+                        {
+                            "time": due_time,
+                            "place": bunk_place,
+                            "text": "Warning: only 1 paid night remains on your bunk.",
+                        }
+                    )
+                elif nights_after == 0:
+                    notices_out.append(
+                        {
+                            "time": due_time,
+                            "place": bunk_place,
+                            "text": "Your paid bunk nights have run out; your bunk is locked until you pay.",
+                        }
+                    )
             return
 
         if kind == "job_shift_complete":
@@ -1426,34 +1783,16 @@ class Engine:
                 return
             if holder["location_id"] != job["location_id"]:
                 return
-            pay = int(job["pay"])
-            if pay > 0:
-                transfer_money(
-                    self.conn,
-                    self.log,
-                    sim_time=due_time,
-                    from_account=job["employer_id"],
-                    to_account=pid,
-                    amount=pay,
-                    description=f"Wages for {job['title']}",
-                    entry_type="wages",
-                    actor_id=job["employer_id"],
-                    location_id=job["location_id"],
-                    allow_default=True,
-                )
-            self.log.append(
-                sim_time=due_time,
-                event_type="job_worked",
-                actor_id=pid,
-                location_id=job["location_id"],
-                visibility="public",
-                payload={
-                    "job_id": jid,
-                    "hours": int(job["duration_hours"]),
-                    "pay": pay,
-                    "complete_job": not bool(job["repeatable"]),
-                },
+            today = due_time[:10]
+            max_day = int(job["max_per_day"] or 1)
+            done_today = (
+                int(job["completed_today_count"] or 0)
+                if job["last_completed_day"] == today
+                else 0
             )
+            if done_today >= max_day:
+                return
+            self._complete_shift_job(job, pid, due_time)
             return
 
         if kind == "scheduled_effects":
@@ -1471,12 +1810,15 @@ class Engine:
         *,
         through: bool = False,
         reason: str = "wait",
+        stop_on_notices: bool = True,
     ) -> dict[str, Any]:
         """Advance clock to target_time by draining due_events in (due_time, priority, id) order."""
         start = self._current_time()
         processed = 0
         stopped_for_decision = False
+        stopped_for_notice = False
         stop_reason: str | None = None
+        notices: list[dict[str, Any]] = []
 
         while True:
             nxt = next_due_event(self.conn, up_to_time=target_time)
@@ -1494,10 +1836,23 @@ class Engine:
                         payload={"from_time": self._current_time(), "to_time": nxt["due_time"], "reason": "decision_pause"},
                     )
                 break
-            self._process_due_event(nxt)
+            before_notices = len(notices)
+            self._process_due_event(nxt, notices_out=notices)
             processed += 1
+            if not through and stop_on_notices and len(notices) > before_notices:
+                stopped_for_notice = True
+                stop_reason = notices[-1]["text"]
+                if nxt["due_time"] > self._current_time():
+                    self.log.append(
+                        sim_time=nxt["due_time"],
+                        event_type="time_advanced",
+                        actor_id="system",
+                        visibility="system",
+                        payload={"from_time": self._current_time(), "to_time": nxt["due_time"], "reason": "notice_pause"},
+                    )
+                break
 
-        if not stopped_for_decision and target_time > self._current_time():
+        if not stopped_for_decision and not stopped_for_notice and target_time > self._current_time():
             self.log.append(
                 sim_time=target_time,
                 event_type="time_advanced",
@@ -1506,14 +1861,18 @@ class Engine:
                 payload={"from_time": self._current_time(), "to_time": target_time, "reason": reason},
             )
 
-        return {
+        out: dict[str, Any] = {
             "from_time": start,
             "time": self._current_time(),
             "game_minute": self._game_minute(),
             "events_processed": processed,
             "stopped_for_decision": stopped_for_decision,
+            "stopped_for_notice": stopped_for_notice,
             "stop_reason": stop_reason,
         }
+        if notices:
+            out["notices"] = notices
+        return out
 
     # ---------- Commands ----------
 
@@ -1537,6 +1896,8 @@ class Engine:
         return {
             "summary": "You can look around, walk to nearby places, talk to people, take jobs, trade scrip, make promises, check your records, or try your own ideas.",
             "commands": [
+                {"command": "status", "description": "See time, place, scrip, bunk nights, jobs, promises, debts, and what is due next."},
+                {"command": "next / what can I do", "description": "See your status along with three plain things you can try right now."},
                 {"command": "look", "description": "See where you are, who is here, open hours, and walking times."},
                 {"command": "people", "description": "See who is here or who you know on Ceres."},
                 {"command": "move <place>", "description": "Walk to a neighboring place by name or ID."},
@@ -2304,6 +2665,8 @@ class Engine:
             self._sync_real_clock_if_needed()
             job = self._resolve_job(job_id, status="open")
             actual_id = job["id"]
+            now = self._current_time()
+            self._check_job_slot_and_window(job, now)
             if job["job_kind"] == "berth" and job["subject_id"]:
                 ship = self.conn.execute("SELECT status, name FROM ships WHERE id = ?", (job["subject_id"],)).fetchone()
                 if ship is not None and ship["status"] not in ("berthed", "docked"):
@@ -2428,6 +2791,9 @@ class Engine:
                     self._mark_person_met(rec["id"])
                 self._advance_to(add_duration(now, minutes=5), through=True, reason=f"job_deliver:{row['id']}")
                 now = self._current_time()
+                cancel_due_event(
+                    self.log, sim_time=now, due_id=f"job:{row['id']}:expire", reason="delivered"
+                )
                 pay = int(row["pay"])
                 if pay > 0:
                     transfer_money(
@@ -2449,7 +2815,15 @@ class Engine:
                     actor_id=player["id"],
                     location_id=player["location_id"],
                     visibility="public",
-                    payload={"job_id": row["id"], "hours": 0, "minutes": 5, "pay": pay, "complete_job": True},
+                    payload={
+                        "job_id": row["id"],
+                        "hours": 0,
+                        "minutes": 5,
+                        "pay": pay,
+                        "completed_day": now[:10],
+                        "complete_job": True,
+                        "outcome_note": f"Delivered at {format_human_time(now)}.",
+                    },
                 )
                 self.log.append(
                     sim_time=now,
@@ -2458,41 +2832,130 @@ class Engine:
                     visibility="public",
                     payload={"person_id": player["id"], "title": None, "place_id": None, "pay": 0},
                 )
-                return {"job_id": row["id"], "delivered_to": recipient_id, "minutes": 5, "pay": pay, "completed": True, "time": now}
+                self.log.append(
+                    sim_time=now,
+                    event_type="attribute_set",
+                    actor_id="system",
+                    visibility="system",
+                    payload={
+                        "subject_id": row["employer_id"],
+                        "key": f"job_outcome:{row['id']}",
+                        "value": {
+                            "status": "delivered",
+                            "at": now,
+                            "by": player["id"],
+                            "recipient": recipient_id,
+                        },
+                    },
+                )
+                rec_name = recipient_id or "the recipient"
+                if recipient_id:
+                    r_row = self.conn.execute("SELECT name FROM people WHERE id = ?", (recipient_id,)).fetchone()
+                    if r_row:
+                        rec_name = r_row["name"]
+                bal = account_balance(self.conn, player["id"])
+                return {
+                    "job_id": row["id"],
+                    "title": row["title"],
+                    "delivered_to": recipient_id,
+                    "recipient_name": rec_name,
+                    "minutes": 5,
+                    "pay": pay,
+                    "balance": bal,
+                    "completed": True,
+                    "summary": f"Delivered {row['title']} to {rec_name}. You were paid {pay} scrip (balance: {bal} scrip).",
+                    "time": now,
+                }
 
             if row["location_id"] != player["location_id"]:
                 raise RefusalError(f"You must be at {row['location_id']} to work this shift")
-            cancel_pending_by_prefix(
-                self.conn, self.log, sim_time=self._current_time(), prefix=f"job:{row['id']}:shift:", reason="worked_explicitly"
-            )
+            start_now = self._current_time()
             hours = int(row["duration_hours"])
-            target_time = add_duration(self._current_time(), hours=hours)
-            self._advance_to(target_time, through=True, reason=f"job_work:{row['id']}")
-            now = self._current_time()
-            pay = int(row["pay"])
-            if pay > 0:
-                transfer_money(
-                    self.conn,
-                    self.log,
-                    sim_time=now,
-                    from_account=row["employer_id"],
-                    to_account=player["id"],
-                    amount=pay,
-                    description=f"Wages for {row['title']}",
-                    entry_type="wages",
-                    actor_id=row["employer_id"],
-                    location_id=player["location_id"],
-                    allow_default=True,
-                )
-            self.log.append(
-                sim_time=now,
-                event_type="job_worked",
-                actor_id=player["id"],
-                location_id=player["location_id"],
-                visibility="public",
-                payload={"job_id": row["id"], "hours": hours, "pay": pay, "complete_job": not bool(row["repeatable"])},
+            total_min = max(1, hours * 60)
+            worked_before = int(row["minutes_worked"] or 0)
+            remaining_min = max(1, total_min - worked_before)
+            self._check_job_slot_and_window(row, start_now, remaining_minutes=remaining_min)
+
+            cancel_pending_by_prefix(
+                self.conn, self.log, sim_time=start_now, prefix=f"job:{row['id']}:shift:", reason="worked_explicitly"
             )
-            return {"job_id": row["id"], "hours": hours, "pay": pay, "time": now}
+            target_time = add_duration(start_now, minutes=remaining_min)
+            adv = self._advance_to(target_time, through=False, reason=f"job_work:{row['id']}")
+            now = adv["time"]
+            elapsed_min = max(0, seconds_between(start_now, now) // 60)
+            worked_after = min(total_min, worked_before + elapsed_min)
+
+            # Collect any playable in-shift beats crossed during this interval
+            raw_events = json.loads(row["events_json"] or "[]")
+            beats: list[dict[str, Any]] = []
+            for bev in raw_events:
+                at_m = int(bev.get("at_minute", 0))
+                if worked_before < at_m <= worked_after:
+                    beats.append({"at_minute": at_m, "text": bev.get("text", "")})
+                    bfact = bev.get("fact")
+                    if bfact and self.conn.execute("SELECT 1 FROM facts WHERE id = ?", (bfact,)).fetchone():
+                        grant_claim(
+                            self.conn,
+                            self.log,
+                            sim_time=now,
+                            person_id=player["id"],
+                            fact_id=bfact,
+                            source_type=f"witnessed:{row['location_id']}",
+                            visibility="private",
+                            location_id=row["location_id"],
+                        )
+
+            if (adv.get("stopped_for_notice") or adv.get("stopped_for_decision")) and worked_after < total_min:
+                rem_left = total_min - worked_after
+                self.log.append(
+                    sim_time=now,
+                    event_type="job_progress",
+                    actor_id=player["id"],
+                    location_id=player["location_id"],
+                    visibility="public",
+                    payload={
+                        "job_id": row["id"],
+                        "minutes_worked": worked_after,
+                        "elapsed_minutes": elapsed_min,
+                        "remaining_minutes": rem_left,
+                    },
+                )
+                return {
+                    "job_id": row["id"],
+                    "title": row["title"],
+                    "paused": True,
+                    "completed": False,
+                    "minutes_worked": worked_after,
+                    "minutes_remaining": rem_left,
+                    "beats": beats,
+                    "notices": adv.get("notices", []),
+                    "stop_reason": adv.get("stop_reason"),
+                    "summary": (
+                        f"Paused {row['title']} after {worked_after}m ({rem_left}m left): "
+                        f"{adv.get('stop_reason') or 'something caught your attention'}."
+                    ),
+                    "next_step": f"Run `job work {row['id']}` to finish the remaining {rem_left} minutes of your shift.",
+                    "time": now,
+                }
+
+            comp = self._complete_shift_job(row, player["id"], now)
+            return {
+                "job_id": row["id"],
+                "title": row["title"],
+                "hours": hours,
+                "minutes_worked": total_min,
+                "minutes_remaining": 0,
+                "pay": comp["pay"],
+                "meal_included": comp["meal_included"],
+                "meal": f"Hot meal included with {row['title']}" if comp["meal_included"] else None,
+                "balance": comp["balance"],
+                "completed": True,
+                "paused": False,
+                "beats": beats,
+                "notices": adv.get("notices", []),
+                "summary": comp["summary"],
+                "time": now,
+            }
 
     def job_list(self, *, storyteller: bool = False) -> dict[str, Any]:
         self._sync_real_clock_for_read()
@@ -2776,7 +3239,93 @@ class Engine:
                     actor_id=player["id"],
                     location_id=player["location_id"],
                 )
-                result = {"paid": amt, "to": to_acc, "reason": params["reason"]}
+                reason_str = str(params["reason"])
+                reason_low = reason_str.lower()
+                new_bal = account_balance(self.conn, player["id"])
+                met_ids = met_person_ids(self.conn, player["id"])
+                if p_row is not None:
+                    to_label = p_row["name"] if p_row["id"] in met_ids else (p_row["opaque_ref"] or p_row["name"])
+                else:
+                    to_label = to_acc
+                extras: list[str] = []
+                bunk_added = 0
+                rate = int(player["bunk_nightly_rate"] or 18)
+                is_bunk_pay = (
+                    "bunk" in reason_low
+                    or "night" in reason_low
+                    or (to_acc == "jorgen-maki" and amt >= rate and amt % rate == 0)
+                )
+                if is_bunk_pay and rate > 0 and amt >= rate:
+                    bunk_added = amt // rate
+                    cur_nights = int(player["bunk_nights_left"] or 0)
+                    nights_after = cur_nights + bunk_added
+                    new_until = add_duration(now, days=nights_after)
+                    self.log.append(
+                        sim_time=now,
+                        event_type="bunk_nights_added",
+                        actor_id=player["id"],
+                        location_id=player["location_id"],
+                        visibility="public",
+                        payload={
+                            "person_id": player["id"],
+                            "nights_added": bunk_added,
+                            "nights_after": nights_after,
+                            "bunk_paid_until": new_until,
+                        },
+                    )
+                    self.log.append(
+                        sim_time=now,
+                        event_type="attribute_set",
+                        actor_id="system",
+                        visibility="system",
+                        payload={"subject_id": player["id"], "key": "bunk_locked", "value": False},
+                    )
+                    cancel_pending_by_prefix(
+                        self.conn, self.log, sim_time=now, prefix=f"bunk:{player['id']}:", reason="rescheduled"
+                    )
+                    next_tick = _next_morning_0600(now)
+                    schedule_due_event(
+                        self.log,
+                        sim_time=now,
+                        due_id=f"bunk:{player['id']}:{next_tick}",
+                        due_time=next_tick,
+                        priority=PRIORITY_OBLIGATION,
+                        kind="bunk_night_tick",
+                        payload={"person_id": player["id"]},
+                    )
+                    night_word = "night" if bunk_added == 1 else "nights"
+                    extras.append(f"added {bunk_added} bunk {night_word} ({nights_after} paid)")
+                if any(
+                    w in reason_low
+                    for w in ("food", "meal", "soup", "stew", "broth", "noodle", "bowl", "bread", "coffee", "tea", "eat")
+                ):
+                    self.log.append(
+                        sim_time=now,
+                        event_type="meal_received",
+                        actor_id=player["id"],
+                        location_id=player["location_id"],
+                        visibility="public",
+                        payload={
+                            "description": reason_str,
+                            "paid": amt,
+                            "vendor_id": to_acc,
+                        },
+                    )
+                    extras.append("meal recorded")
+                extra_txt = f" — {'; '.join(extras)}" if extras else ""
+                summary = (
+                    f"Paid {amt} scrip to {to_label} for {reason_str}{extra_txt} "
+                    f"(balance: {new_bal} scrip)."
+                )
+                result = {
+                    "paid": amt,
+                    "to": to_acc,
+                    "reason": reason_str,
+                    "balance": new_bal,
+                    "summary": summary,
+                }
+                if bunk_added > 0:
+                    result["bunk_nights_added"] = bunk_added
 
             elif atype == "tell":
                 npc_id = params["to_person_id"]
@@ -2812,7 +3361,11 @@ class Engine:
                     visibility="private",
                     location_id=player["location_id"],
                 )
-                result = {"told": npc_id, "fact": fid}
+                result = {
+                    "told": npc_id,
+                    "fact": fid,
+                    "summary": f"You told {npc['name']}: {relayed[1]}",
+                }
 
             elif atype == "promise_add":
                 promisee = self.conn.execute("SELECT * FROM people WHERE id = ?", (params["to_person_id"],)).fetchone()
@@ -2834,13 +3387,19 @@ class Engine:
                         "due_at": params.get("due_at"),
                     },
                 )
-                result = {"promise_id": prom_id, "to": params["to_person_id"], "text": params["text"]}
+                result = {
+                    "promise_id": prom_id,
+                    "to": params["to_person_id"],
+                    "text": params["text"],
+                    "summary": f"Recorded promise ({prom_id}) to {promisee['name']}: {params['text']}",
+                }
 
             elif atype == "job_take":
                 jid = params["job_id"]
                 job = self.conn.execute("SELECT * FROM jobs WHERE id = ?", (jid,)).fetchone()
                 if job is None or job["status"] != "open":
                     raise RefusalError(f"Job '{jid}' is no longer open")
+                self._check_job_slot_and_window(job, now)
                 if job["job_kind"] == "berth" and job["subject_id"]:
                     ship = self.conn.execute("SELECT status, name FROM ships WHERE id = ?", (job["subject_id"],)).fetchone()
                     if ship is not None and ship["status"] not in ("berthed", "docked"):
@@ -2924,7 +3483,13 @@ class Engine:
                     )
                 else:
                     next_step = f"Go to {loc_name} and run `job work {jid}` to work this job."
-                result = {"job_id": jid, "title": job["title"], "kind": job["job_kind"], "next_step": next_step}
+                result = {
+                    "job_id": jid,
+                    "title": job["title"],
+                    "kind": job["job_kind"],
+                    "summary": f"Took {job['title']} ({int(job['pay'])} scrip).",
+                    "next_step": next_step,
+                }
 
             elif atype == "heir_name":
                 heir_id = params["heir_id"]
@@ -2940,7 +3505,12 @@ class Engine:
                     visibility="public",
                     payload={"person_id": player["id"], "heir_id": heir_id, "registered": registered},
                 )
-                result = {"heir": heir_id, "registered": registered}
+                reg_txt = "registered at the office" if registered else "declared (takes effect after 10 days unless registered at Civic Registry or Port Office)"
+                result = {
+                    "heir": heir_id,
+                    "registered": registered,
+                    "summary": f"Named {heir['name']} as your heir — {reg_txt}.",
+                }
 
             elif atype == "contract_offer":
                 cid = params.get("contract_id")
@@ -3117,6 +3687,10 @@ class Engine:
                         payload={"domain": f"act:{act_id}", "seed": seed, "roll": roll, "succeeded": succeeded},
                     )
 
+                known_before = {c["fact_id"] for c in person_claims(self.conn, player["id"])}
+                bal_before = account_balance(self.conn, player["id"])
+                rendered_label = render_prose(act.get("label", act_id), bindings, self.conn, player["id"])
+
                 self.log.append(
                     sim_time=now,
                     event_type="action_executed",
@@ -3132,7 +3706,37 @@ class Engine:
                             sim_time=now, situation_id=sit_id, bindings=bindings, player_id=player["id"],
                             origin=f"act:{sit_id}:{act_id}", effect_ordinal=eff_idx,
                         )
-                result = {"action_id": act_id, "succeeded": succeeded, "minutes": cost_minutes}
+                facts_learned: list[dict[str, str]] = []
+                if succeeded:
+                    seen_new: set[str] = set()
+                    for cl in person_claims(self.conn, player["id"]):
+                        fid = cl["fact_id"]
+                        if fid not in known_before and fid not in seen_new:
+                            seen_new.add(fid)
+                            facts_learned.append({"fact": fid, "statement": str(cl["belief"])})
+                bal_after = account_balance(self.conn, player["id"])
+                bal_delta = bal_after - bal_before
+                time_bit = f" ({cost_minutes}m)" if cost_minutes > 0 else ""
+                if not succeeded:
+                    summary = f"Tried to {rendered_label[0].lower() + rendered_label[1:] if rendered_label else act_id}{time_bit}, but it did not succeed."
+                else:
+                    parts = [f"{rendered_label}{time_bit}."]
+                    if bal_delta < 0:
+                        parts.append(f"Spent {-bal_delta} scrip (balance: {bal_after} scrip).")
+                    elif bal_delta > 0:
+                        parts.append(f"Received {bal_delta} scrip (balance: {bal_after} scrip).")
+                    if facts_learned:
+                        learned_txt = " ".join(fl["statement"] for fl in facts_learned)
+                        parts.append(f"Learned: {learned_txt}")
+                    summary = " ".join(parts)
+                result = {
+                    "action_id": act_id,
+                    "label": rendered_label,
+                    "succeeded": succeeded,
+                    "minutes": cost_minutes,
+                    "facts_learned": facts_learned,
+                    "summary": summary,
+                }
 
             elif atype == "attempt":
                 effects = self._validate_attempt_effects(params["effects"], player)
@@ -3166,7 +3770,7 @@ class Engine:
                             sim_time=now, situation_id=None, bindings={}, player_id=player["id"],
                             origin=f"attempt:{proposal_id}", effect_ordinal=eff_idx, improvised=True,
                         )
-                result = {"improvised": True, "text": params["text"]}
+                result = {"improvised": True, "text": params["text"], "summary": f"Done: {params['text']}"}
                 if death_result:
                     result["death"] = death_result
 
@@ -3204,6 +3808,161 @@ class Engine:
             return {"proposal_id": proposal_id, "status": "declined", "time": now}
 
     # ---------- Brief, History, Why, Ledger, Check, Rebuild ----------
+
+    def status(self, *, include_suggestions: bool = False) -> dict[str, Any]:
+        """Return one-screen player status (and optional three plain verb suggestions for `next`/`what can I do`)."""
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            pid = player["id"]
+            now = self._current_time()
+            place_id = player["location_id"]
+            place = self.conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
+            place_name = place["name"] if place else place_id
+            money = account_balance(self.conn, pid)
+
+            bunk_place_id = player["bunk_place_id"]
+            bunk_place_name = bunk_place_id
+            if bunk_place_id:
+                bp = self.conn.execute("SELECT name FROM places WHERE id = ?", (bunk_place_id,)).fetchone()
+                if bp:
+                    bunk_place_name = bp["name"]
+            nights_left = int(player["bunk_nights_left"] or 0)
+            nightly_rate = int(player["bunk_nightly_rate"] or 18)
+            overdue_nights = int(player["bunk_overdue_nights"] or 0)
+            bunk_locked = bool(get_attribute(self.conn, pid, "bunk_locked", False)) or nights_left <= 0
+            bunk_warning: str | None = None
+            if nights_left <= 0:
+                bunk_warning = "No paid bunk nights left; your bunk is locked until you pay."
+            elif nights_left == 1:
+                bunk_warning = "Only 1 paid night left on your bunk."
+
+            active_jobs_rows = self.conn.execute(
+                "SELECT * FROM jobs WHERE status = 'active' AND holder_id = ? ORDER BY created_event_seq ASC",
+                (pid,),
+            ).fetchall()
+            jobs_out: list[dict[str, Any]] = []
+            due_items: list[dict[str, Any]] = []
+            for j in active_jobs_rows:
+                total_m = int(j["duration_hours"]) * 60
+                worked_m = int(j["minutes_worked"] or 0)
+                rem_m = max(0, total_m - worked_m) if j["job_kind"] == "shift" else 0
+                jobs_out.append(
+                    {
+                        "id": j["id"],
+                        "title": j["title"],
+                        "kind": j["job_kind"],
+                        "place": j["location_id"],
+                        "destination": j["destination_place_id"],
+                        "pay": int(j["pay"]),
+                        "minutes_worked": worked_m,
+                        "minutes_remaining": rem_m,
+                        "due_at": j["due_at"],
+                    }
+                )
+                if j["due_at"]:
+                    due_items.append({"at": j["due_at"], "label": f"Job deadline: {j['title']}"})
+
+            promises_out = view_promises(self.conn, pid, open_only=True, storyteller=False)["promises"]
+            for pr in promises_out:
+                if pr.get("due_at"):
+                    due_items.append({"at": pr["due_at"], "label": f"Promise: {pr['text']}"})
+
+            ledger_data = view_ledger(self.conn, pid, storyteller=False)
+            debts_out = [d for d in ledger_data.get("debts", []) if d.get("status") == "open"]
+            for d in debts_out:
+                if d.get("due_at"):
+                    due_items.append({"at": d["due_at"], "label": f"Debt: {d['remaining']} scrip ({d['reason']})"})
+
+            contracts_data = view_contracts(self.conn, pid, storyteller=False)["contracts"]
+            for c in contracts_data:
+                if c.get("status") in ("offered", "active") and c.get("expires_at"):
+                    due_items.append({"at": c["expires_at"], "label": f"Contract {c['title']} ({c['status']})"})
+
+            if nights_left > 0 and player["bunk_paid_until"]:
+                due_items.append(
+                    {"at": player["bunk_paid_until"], "label": f"Bunk paid nights run out ({nights_left} left)"}
+                )
+            due_items.sort(key=lambda item: item["at"])
+
+            out: dict[str, Any] = {
+                "time": now,
+                "game_minute": self._game_minute(),
+                "place": {
+                    "id": place_id,
+                    "name": place_name,
+                    "open_hours": format_open_hours(place["open_hours_json"]) if place else "24h",
+                },
+                "player": {
+                    "id": pid,
+                    "name": player["name"],
+                    "money": money,
+                    "heir": player["heir_id"],
+                    "heir_registered": bool(player["heir_registered"]),
+                },
+                "bunk": {
+                    "place_id": bunk_place_id,
+                    "place_name": bunk_place_name,
+                    "nights_left": nights_left,
+                    "nightly_rate": nightly_rate,
+                    "overdue_nights": overdue_nights,
+                    "locked": bunk_locked,
+                    "warning": bunk_warning,
+                },
+                "jobs": jobs_out,
+                "promises": promises_out,
+                "debts": debts_out,
+                "due_next": due_items[:5],
+            }
+
+            if include_suggestions:
+                suggestions: list[str] = []
+                # Purely verb/room-grounded suggestions, never plot hints
+                for j in jobs_out:
+                    if j["kind"] == "shift":
+                        suggestions.append(f"job work {j['id']}  — work on your active shift")
+                    elif j["kind"] == "delivery":
+                        if j.get("destination") and j["destination"] != place_id:
+                            sp = shortest_path(self.conn, place_id, j["destination"])
+                            if sp and len(sp[1]) > 1:
+                                suggestions.append(f"move {sp[1][1]}  — walk toward your delivery")
+                        else:
+                            suggestions.append(f"job work {j['id']}  — hand over your delivery")
+                if nights_left <= 1:
+                    suggestions.append(f"pay <bunk keeper> {nightly_rate} --for 'bunk night'  — pay for another bunk night")
+                present = people_at_place(self.conn, place_id, now, exclude_id=pid)
+                if present:
+                    met_ids = met_person_ids(self.conn, pid)
+                    first_p = present[0][0]
+                    p_target = first_p["name"] if first_p["id"] in met_ids else (first_p["opaque_ref"] or "someone here")
+                    suggestions.append(f"talk \"{p_target}\" --topic \"hello\"  — speak with someone here")
+                if not jobs_out:
+                    suggestions.append("job list  — see open shifts and deliveries")
+                exits = self.conn.execute(
+                    """
+                    SELECT r.to_place_id, r.travel_minutes, p.name
+                    FROM routes r JOIN places p ON p.id = r.to_place_id
+                    WHERE r.from_place_id = ?
+                    ORDER BY r.travel_minutes ASC, p.id ASC
+                    LIMIT 1
+                    """,
+                    (place_id,),
+                ).fetchall()
+                if exits:
+                    ex = exits[0]
+                    suggestions.append(f"move {ex['to_place_id']}  — walk to {ex['name']} ({int(ex['travel_minutes'])}m)")
+                suggestions.append("look  — check who is here, open hours, and exits")
+                suggestions.append("ledger  — review your scrip and paid bunk nights")
+                # Deduplicate while keeping order, take exactly 3
+                deduped: list[str] = []
+                for s in suggestions:
+                    if s not in deduped:
+                        deduped.append(s)
+                    if len(deduped) == 3:
+                        break
+                out["suggestions"] = deduped
+            return out
 
     def brief(self, *, storyteller: bool = False) -> dict[str, Any]:
         with self._write_tx():

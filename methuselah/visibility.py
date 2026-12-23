@@ -521,6 +521,28 @@ def view_look(
         "traces": traces_here,
     }
 
+    viewer_row = conn.execute(
+        "SELECT bunk_place_id, bunk_nights_left, bunk_nightly_rate, bunk_overdue_nights FROM people WHERE id = ?",
+        (viewer_id,),
+    ).fetchone()
+    if viewer_row is not None and viewer_row["bunk_place_id"] == place_id:
+        nights_left = int(viewer_row["bunk_nights_left"] or 0)
+        rate = int(viewer_row["bunk_nightly_rate"] or 18)
+        overdue = int(viewer_row["bunk_overdue_nights"] or 0)
+        locked = bool(get_attribute(conn, viewer_id, "bunk_locked", False)) or nights_left <= 0
+        warning: str | None = None
+        if nights_left <= 0:
+            warning = "No paid bunk nights left; your bunk is locked until you pay."
+        elif nights_left == 1:
+            warning = "Only 1 paid night left on your bunk."
+        result["bunk"] = {
+            "nights_left": nights_left,
+            "nightly_rate": rate,
+            "overdue_nights": overdue,
+            "locked": locked,
+            "warning": warning,
+        }
+
     if game_minute <= 60:
         bundle = json.loads(get_meta(conn, "content_bundle_json", "{}") or "{}")
         opening = bundle.get("opening") or {}
@@ -985,8 +1007,9 @@ def view_ledger(
         }
 
     vis_accounts = visible_account_ids_for_viewer(conn, viewer_id)
-    accounts = conn.execute("SELECT id, balance FROM accounts ORDER BY id ASC").fetchall()
+    accounts = conn.execute("SELECT id, name, balance FROM accounts ORDER BY id ASC").fetchall()
     balances = {a["id"]: int(a["balance"]) for a in accounts if a["id"] in vis_accounts}
+    account_names = {a["id"]: a["name"] for a in accounts if a["id"] in vis_accounts}
 
     entries_rows = conn.execute(
         "SELECT id, event_seq, sim_time, entry_type, description FROM ledger_entries ORDER BY id ASC"
@@ -1039,14 +1062,42 @@ def view_ledger(
         item.pop("situation_id", None)
         debts.append(item)
 
-    return {
+    viewer_bunk = conn.execute(
+        "SELECT bunk_place_id, bunk_nights_left, bunk_nightly_rate, bunk_overdue_nights FROM people WHERE id = ?",
+        (viewer_id,),
+    ).fetchone()
+    bunk_info: dict[str, Any] | None = None
+    if viewer_bunk is not None and viewer_bunk["bunk_place_id"]:
+        nights_left = int(viewer_bunk["bunk_nights_left"] or 0)
+        rate = int(viewer_bunk["bunk_nightly_rate"] or 18)
+        overdue = int(viewer_bunk["bunk_overdue_nights"] or 0)
+        locked = bool(get_attribute(conn, viewer_id, "bunk_locked", False)) or nights_left <= 0
+        warning = None
+        if nights_left <= 0:
+            warning = "No paid bunk nights left; your bunk is locked until you pay."
+        elif nights_left == 1:
+            warning = "Only 1 paid night left on your bunk."
+        bunk_info = {
+            "place_id": viewer_bunk["bunk_place_id"],
+            "nights_left": nights_left,
+            "nightly_rate": rate,
+            "overdue_nights": overdue,
+            "locked": locked,
+            "warning": warning,
+        }
+
+    out_ledger: dict[str, Any] = {
         "balanced": len(errs) == 0 and total_debits == total_credits,
         "total_debits": total_debits,
         "total_credits": total_credits,
         "balances": balances,
+        "account_names": account_names,
         "entries": entries,
         "debts": debts,
     }
+    if bunk_info is not None:
+        out_ledger["bunk"] = bunk_info
+    return out_ledger
 
 
 # ---------- Promises & Proposals ----------
@@ -1175,6 +1226,12 @@ def view_jobs(
             "kind": r["job_kind"],
             "status": r["status"],
         }
+        if int(r["minutes_worked"] or 0) > 0:
+            item["minutes_worked"] = int(r["minutes_worked"])
+        if int(r["meal_included"] or 0):
+            item["includes_meal"] = True
+        if r["slot"]:
+            item["slot"] = r["slot"]
         if r["destination_place_id"]:
             item["destination"] = r["destination_place_id"]
         if r["recipient_id"]:
@@ -1206,8 +1263,13 @@ PLAYER_VISIBLE_EVENT_TYPES = frozenset(
         "promise_created",
         "promise_resolved",
         "job_taken",
+        "job_progress",
         "job_ended",
         "job_worked",
+        "meal_received",
+        "notice_observed",
+        "bunk_night_charged",
+        "bunk_nights_added",
         "contract_offered",
         "contract_signed",
         "contract_activated",
@@ -1306,7 +1368,12 @@ def _project_event_for_viewer(
             return None
         safe_payload = payload
 
-    elif etype in ("job_taken", "job_worked"):
+    elif etype in ("job_taken", "job_worked", "job_progress", "meal_received", "notice_observed"):
+        if actor != viewer_id and payload.get("person_id") != viewer_id:
+            return None
+        safe_payload = payload
+
+    elif etype in ("bunk_night_charged", "bunk_nights_added"):
         if actor != viewer_id and payload.get("person_id") != viewer_id:
             return None
         safe_payload = payload

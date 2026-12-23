@@ -47,8 +47,13 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("ship_lost", _apply_ship_lost)
     event_log.register("job_created", _apply_job_created)
     event_log.register("job_taken", _apply_job_taken)
+    event_log.register("job_progress", _apply_job_progress)
     event_log.register("job_ended", _apply_job_ended)
     event_log.register("job_worked", _apply_job_worked)
+    event_log.register("meal_received", _apply_noop)
+    event_log.register("notice_observed", _apply_noop)
+    event_log.register("bunk_night_charged", _apply_bunk_night_charged)
+    event_log.register("bunk_nights_added", _apply_bunk_nights_added)
     event_log.register("promise_created", _apply_promise_created)
     event_log.register("promise_resolved", _apply_promise_resolved)
     event_log.register("contract_offered", _apply_contract_offered)
@@ -181,9 +186,9 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
         INSERT OR REPLACE INTO people (
             id, opaque_ref, name, age, remembered_age, role, job_title, job_place_id, job_pay,
             district, home_place_id, location_id, activity, status, died_at, ship_id,
-            is_player, bunk_place_id, bunk_paid_until, heir_id,
+            is_player, bunk_place_id, bunk_paid_until, bunk_nights_left, bunk_nightly_rate, bunk_overdue_nights, heir_id,
             public_bio, appearance, private_notes, traits_json, wants_json, skills_json, tags_json, topics_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             p["id"],
@@ -204,6 +209,9 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
             1 if p.get("is_player", False) else 0,
             p.get("bunk_place_id"),
             p.get("bunk_paid_until"),
+            int(p.get("bunk_nights_left", 0) or 0),
+            int(p.get("bunk_nightly_rate", 18) or 18),
+            int(p.get("bunk_overdue_nights", 0) or 0),
             p.get("heir_id"),
             p.get("public_bio", ""),
             p.get("appearance", ""),
@@ -601,13 +609,25 @@ def _apply_ship_lost(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
 
 def _apply_job_created(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
+    notes = str(p.get("notes", ""))
+    meal_inc = (
+        bool(p["includes_meal"])
+        if "includes_meal" in p
+        else (bool(p["meal_included"]) if "meal_included" in p else ("meal" in notes.lower()))
+    )
+    open_req = (
+        bool(p["open_hours_required"])
+        if "open_hours_required" in p
+        else (p.get("job_kind", "shift") == "shift")
+    )
     conn.execute(
         """
         INSERT OR REPLACE INTO jobs (
-            id, title, employer_id, location_id, pay, duration_hours, job_kind,
-            repeatable, due_at, destination_place_id, recipient_id, subject_id,
-            situation_id, status, holder_id, notes, created_event_seq
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            id, title, employer_id, location_id, pay, duration_hours, minutes_worked, job_kind,
+            repeatable, meal_included, slot, max_per_day, completed_today_count, open_hours_required,
+            events_json, last_completed_day, due_at, destination_place_id, recipient_id, subject_id,
+            situation_id, status, holder_id, notes, outcome_note, created_event_seq
+        ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 0, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
         """,
         (
             p["job_id"],
@@ -618,6 +638,11 @@ def _apply_job_created(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
             int(p.get("duration_hours", 4)),
             p.get("job_kind", "shift"),
             1 if p.get("repeatable", False) else 0,
+            1 if meal_inc else 0,
+            p.get("slot"),
+            int(p.get("max_per_day", 1) or 1),
+            1 if open_req else 0,
+            canonical_json(p.get("events", [])),
             p.get("due_at"),
             p.get("destination_place_id"),
             p.get("recipient_id"),
@@ -625,7 +650,7 @@ def _apply_job_created(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
             p.get("situation_id"),
             p.get("status", "open"),
             p.get("holder_id"),
-            p.get("notes", ""),
+            notes,
             event["seq"],
         ),
     )
@@ -637,26 +662,84 @@ def _apply_job_created(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
 def _apply_job_taken(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
     conn.execute(
-        "UPDATE jobs SET status = 'active', holder_id = ? WHERE id = ?",
+        "UPDATE jobs SET status = 'active', holder_id = ?, minutes_worked = 0 WHERE id = ?",
         (p["person_id"], p["job_id"]),
+    )
+
+
+def _apply_job_progress(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    conn.execute(
+        "UPDATE jobs SET minutes_worked = ? WHERE id = ?",
+        (int(p["minutes_worked"]), p["job_id"]),
     )
 
 
 def _apply_job_ended(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
     conn.execute(
-        "UPDATE jobs SET status = ?, holder_id = NULL WHERE id = ?",
-        (p.get("status", "ended"), p["job_id"]),
+        "UPDATE jobs SET status = ?, holder_id = NULL, minutes_worked = 0, outcome_note = COALESCE(?, outcome_note) WHERE id = ?",
+        (p.get("status", "ended"), p.get("outcome_note"), p["job_id"]),
     )
 
 
 def _apply_job_worked(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
+    completed_day = p.get("completed_day") or str(event["sim_time"])[:10]
+    row = conn.execute(
+        "SELECT last_completed_day, completed_today_count FROM jobs WHERE id = ?",
+        (p["job_id"],),
+    ).fetchone()
+    if row is not None and row["last_completed_day"] == completed_day:
+        new_count = int(row["completed_today_count"] or 0) + 1
+    else:
+        new_count = 1
     if p.get("complete_job"):
         conn.execute(
-            "UPDATE jobs SET status = 'completed' WHERE id = ?",
-            (p["job_id"],),
+            """
+            UPDATE jobs
+            SET status = 'completed', holder_id = NULL, minutes_worked = 0,
+                last_completed_day = ?, completed_today_count = ?, outcome_note = COALESCE(?, outcome_note)
+            WHERE id = ?
+            """,
+            (completed_day, new_count, p.get("outcome_note"), p["job_id"]),
         )
+    elif p.get("reset_to_open"):
+        conn.execute(
+            """
+            UPDATE jobs
+            SET status = 'open', holder_id = NULL, minutes_worked = 0,
+                last_completed_day = ?, completed_today_count = ?, outcome_note = COALESCE(?, outcome_note)
+            WHERE id = ?
+            """,
+            (completed_day, new_count, p.get("outcome_note"), p["job_id"]),
+        )
+    else:
+        conn.execute(
+            "UPDATE jobs SET minutes_worked = 0, last_completed_day = ?, completed_today_count = ? WHERE id = ?",
+            (completed_day, new_count, p["job_id"]),
+        )
+
+
+def _apply_bunk_night_charged(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    pid = p["person_id"]
+    nights_after = int(p["nights_after"])
+    overdue_after = int(p.get("overdue_nights", 0))
+    conn.execute(
+        "UPDATE people SET bunk_nights_left = ?, bunk_overdue_nights = ?, bunk_paid_until = COALESCE(?, bunk_paid_until) WHERE id = ?",
+        (nights_after, overdue_after, p.get("bunk_paid_until"), pid),
+    )
+
+
+def _apply_bunk_nights_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    pid = p["person_id"]
+    nights_after = int(p["nights_after"])
+    conn.execute(
+        "UPDATE people SET bunk_nights_left = ?, bunk_overdue_nights = 0, bunk_paid_until = COALESCE(?, bunk_paid_until) WHERE id = ?",
+        (nights_after, p.get("bunk_paid_until"), pid),
+    )
 
 
 def _apply_promise_created(conn: sqlite3.Connection, event: dict[str, Any]) -> None:

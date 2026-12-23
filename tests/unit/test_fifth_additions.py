@@ -41,7 +41,7 @@ class FifthAdditionsTests(unittest.TestCase):
             self.assertIn("wanjiru-lindqvist", am_ids)
 
             # Wait 14h -> 20:50: Wanjiru is off shift at middle-rings-plaza (computed, no routine move event logged)
-            eng.wait("14h")
+            eng.wait("14h", through=True)
             look_pm = eng.look(storyteller=True)
             pm_ids = {p["id"] for p in look_pm["people"]}
             self.assertNotIn("wanjiru-lindqvist", pm_ids)
@@ -51,7 +51,7 @@ class FifthAdditionsTests(unittest.TestCase):
             self.assertEqual(routine_moves, 0)
 
             # Wait 12w total -> hundreds of events at most, never tens of thousands
-            eng.wait("12w")
+            eng.wait("12w", through=True)
             chk = eng.check(storyteller=True)
             self.assertTrue(chk["ok"], chk["errors"])
             self.assertLess(chk["event_count"], 600)
@@ -107,9 +107,13 @@ class FifthAdditionsTests(unittest.TestCase):
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
             p = eng.propose_job_take("counter-shift")
             eng.confirm(p["proposal_id"])
+            res1 = eng.job_work("counter-shift")
+            # Shift pauses at 08:20 when the mutter happens at Wanjiru's Counter, then resumes to completion
+            self.assertTrue(res1["paused"])
             res = eng.job_work("counter-shift")
             self.assertEqual(res["pay"], 38)
             self.assertEqual(res["hours"], 4)
+            self.assertTrue(res["meal_included"])
             self.assertEqual(eng.brief()["public"]["player"]["money"], 250)
             self.assertTrue(eng.check()["ok"])
 
@@ -156,7 +160,7 @@ class FifthAdditionsTests(unittest.TestCase):
             eng.move("berth-14")
             p = eng.propose_act("sign-loan-protect-source")
             eng.confirm(p["proposal_id"])
-            eng.wait("12w")
+            eng.wait("12w", through=True)
             # Player started with 212, lent 200, repaid 216 (+16 net -> 228), plus 1,400 berth wage = 1,628!
             self.assertEqual(eng.brief()["public"]["player"]["money"], 1628)
             job_row = eng.conn.execute("SELECT status FROM jobs WHERE id = 'patient-margin-general-hand'").fetchone()

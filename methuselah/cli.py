@@ -127,9 +127,29 @@ def _format_history_sentence(ev: dict[str, Any]) -> str | None:
         return f"You took the job {_pretty_id(p.get('job_id'))}."
     if etype == "job_worked":
         pay = int(p.get("pay", 0))
-        return f"You completed work on {_pretty_id(p.get('job_id'))} and earned {pay} scrip."
+        meal = " and a hot meal" if p.get("meal_included") else ""
+        return f"You completed work on {_pretty_id(p.get('job_id'))} and earned {pay} scrip{meal}."
+    if etype == "job_progress":
+        worked = int(p.get("minutes_worked", 0))
+        rem = int(p.get("remaining_minutes", 0))
+        return f"You paused {_pretty_id(p.get('job_id'))} ({worked}m worked, {rem}m remaining)."
     if etype == "job_ended":
+        if p.get("status") == "expired":
+            return f"The offer {_pretty_id(p.get('job_id'))} expired."
         return f"You left the job {_pretty_id(p.get('job_id'))}."
+    if etype == "meal_received":
+        return f"Meal: {p.get('description') or 'You had a hot meal.'}"
+    if etype == "notice_observed":
+        return f"You noticed: {p.get('text', '')}"
+    if etype == "bunk_night_charged":
+        left = int(p.get("nights_after", 0))
+        if left == 0:
+            return "Your paid bunk nights ran out; your bunk is locked until you pay."
+        return f"One bunk night charged ({left} paid {'night' if left == 1 else 'nights'} left)."
+    if etype == "bunk_nights_added":
+        added = int(p.get("nights_added", 0))
+        left = int(p.get("nights_after", 0))
+        return f"Paid for {added} bunk {'night' if added == 1 else 'nights'} ({left} paid)."
     if etype == "promise_created":
         return f"You promised {_pretty_id(p.get('promisee_id'))}: {p.get('summary', '')}"
     if etype == "promise_resolved":
@@ -171,14 +191,63 @@ def _format_text(cmd: str, data: Any) -> str:
         if data.get("opening"):
             lines.append(data["opening"])
             lines.append("")
-        lines.append(f"Campaign started (seed={data['seed']}, clock={data['clock']}, {format_human_time(data['time'])}).")
+        pname = data.get("player_name") or data.get("player", "")
+        lines.append(
+            f"Campaign started for {pname} (seed={data['seed']}, clock={data['clock']}, {format_human_time(data['time'])})."
+        )
         return "\n".join(lines)
 
     if cmd == "load":
         return (
             f"Loaded campaign (seed={data['seed']}, clock={data['clock']}).\n"
-            f"Time: {format_human_time(data['time'])} | Place: {data['place']} | Player: {data['player']} ({data['money']} scrip)"
+            f"Time: {format_human_time(data['time'])} | Place: {data['place']} | Money: {data['money']} scrip"
         )
+
+    if cmd in ("status", "next", "what"):
+        pl = data["place"]
+        pr = data["player"]
+        bk = data.get("bunk") or {}
+        lines = [
+            f"Time: {format_human_time(data['time'])} | Place: {pl['name']} (open {pl.get('open_hours', '24h')})",
+            f"Player: {pr['name']} | Money: {pr['money']} scrip",
+        ]
+        if bk.get("place_id"):
+            nights = int(bk.get("nights_left", 0))
+            n_word = "night" if nights == 1 else "nights"
+            b_line = f"Bunk: {nights} paid {n_word} at {bk.get('place_name') or bk['place_id']} ({bk.get('nightly_rate', 18)} scrip/night)"
+            if bk.get("warning"):
+                b_line += f" — {bk['warning']}"
+            lines.append(b_line)
+        jobs = data.get("jobs") or []
+        if jobs:
+            j_bits = []
+            for j in jobs:
+                prog = f" ({j['minutes_worked']}m worked, {j['minutes_remaining']}m left)" if j.get("minutes_worked") else ""
+                due = f", due {format_human_time(j['due_at'])}" if j.get("due_at") else ""
+                j_bits.append(f"{j['title']}{prog}{due}")
+            lines.append("Jobs: " + "; ".join(j_bits))
+        else:
+            lines.append("Jobs: none")
+        promises = data.get("promises") or []
+        if promises:
+            lines.append("Promises: " + "; ".join(f"{p['id']}: {p['text']}" for p in promises))
+        else:
+            lines.append("Promises: none")
+        debts = data.get("debts") or []
+        if debts:
+            lines.append("Debts: " + "; ".join(f"{d['remaining']} scrip ({d['reason']})" for d in debts))
+        else:
+            lines.append("Debts: none")
+        due_next = data.get("due_next") or []
+        if due_next:
+            lines.append("Due next:")
+            for item in due_next:
+                lines.append(f"  - {format_human_time(item['at'])}: {item['label']}")
+        if data.get("suggestions"):
+            lines.append("You could:")
+            for sug in data["suggestions"]:
+                lines.append(f"  - {sug}")
+        return "\n".join(lines)
 
     if cmd == "help":
         lines = [data.get("summary", ""), ""]
@@ -210,6 +279,14 @@ def _format_text(cmd: str, data: Any) -> str:
             for kp in data["known_places"]:
                 mins = f"{kp['minutes']}m" if kp.get("minutes") is not None else "?"
                 lines.append(f"  - {kp['name']} ({mins}, open {kp['open_hours']})")
+        if data.get("bunk"):
+            bk = data["bunk"]
+            nights = int(bk.get("nights_left", 0))
+            n_word = "night" if nights == 1 else "nights"
+            b_line = f"Bunk: {nights} paid {n_word} remaining ({bk.get('nightly_rate', 18)} scrip/night)."
+            if bk.get("warning"):
+                b_line += f" {bk['warning']}"
+            lines.append(b_line)
         if data.get("traces"):
             lines.append("Notices:")
             for tr in data["traces"]:
@@ -235,10 +312,16 @@ def _format_text(cmd: str, data: Any) -> str:
         return f"Walked to {data['name']} ({data['minutes']}m). Time is now {format_human_time(data['time'])}."
 
     if cmd in ("wait", "advance"):
-        msg = f"Time advanced from {format_human_time(data['from_time'])} to {format_human_time(data['time'])} ({data.get('events_processed', 0)} world events)."
+        lines = [
+            f"Time advanced from {format_human_time(data['from_time'])} to {format_human_time(data['time'])} ({data.get('events_processed', 0)} world events)."
+        ]
+        for n in data.get("notices") or []:
+            lines.append(f"Noticed ({format_human_time(n['time'])}): {n['text']}")
         if data.get("stopped_for_decision"):
-            msg += f"\nPaused for decision: {data.get('stop_reason', 'player decision required')}"
-        return msg
+            lines.append(f"Paused for decision: {data.get('stop_reason', 'player decision required')}")
+        elif data.get("stopped_for_notice"):
+            lines.append(f"Stopped at {format_human_time(data['time'])} because something happened here.")
+        return "\n".join(lines)
 
     if cmd == "talk":
         who = data["person"]["name"]
@@ -313,11 +396,16 @@ def _format_text(cmd: str, data: Any) -> str:
         return "\n".join(lines)
 
     if cmd == "confirm":
-        lines = [f"Confirmed {data['proposal_id']} at {format_human_time(data['time'])}."]
         res = data.get("result") or {}
+        if isinstance(res, dict) and res.get("summary"):
+            lines = [str(res["summary"])]
+            if res.get("next_step"):
+                lines.append(f"Next: {res['next_step']}")
+            return "\n".join(lines)
+        lines = [f"Confirmed {data['proposal_id']} at {format_human_time(data['time'])}."]
         next_step = res.get("next_step") if isinstance(res, dict) else None
         if isinstance(res, dict):
-            shown = {k: v for k, v in res.items() if k != "next_step"}
+            shown = {k: v for k, v in res.items() if k not in ("next_step", "action_id", "succeeded")}
             if shown:
                 lines.append(_format_prose_fallback(shown, indent=1))
         elif res:
@@ -365,6 +453,21 @@ def _format_text(cmd: str, data: Any) -> str:
             return "\n".join(lines) if lines else "No open or active jobs."
         if data.get("status") == "quit":
             return f"Quit job {data['job_id']} at {format_human_time(data['time'])}."
+        if data.get("paused"):
+            lines = [f"Paused {data.get('title', data['job_id'])} at {format_human_time(data['time'])} ({data.get('minutes_worked', 0)}m worked, {data.get('minutes_remaining', 0)}m left)."]
+            for b in data.get("beats") or []:
+                lines.append(f"  {b['text']}")
+            for n in data.get("notices") or []:
+                lines.append(f"Noticed: {n['text']}")
+            if data.get("next_step"):
+                lines.append(f"Next: {data['next_step']}")
+            return "\n".join(lines)
+        if data.get("summary"):
+            lines = []
+            for b in data.get("beats") or []:
+                lines.append(f"  {b['text']}")
+            lines.append(str(data["summary"]))
+            return "\n".join(lines)
         if data.get("delivered_to"):
             return f"Delivered {data['job_id']} to {data['delivered_to']} (+{data['pay']} scrip). Time is now {format_human_time(data['time'])}."
         if "hours" in data:
@@ -472,8 +575,18 @@ def _format_text(cmd: str, data: Any) -> str:
 
     if cmd == "ledger":
         lines = [f"Ledger balanced={data['balanced']} (debits={data['total_debits']}, credits={data['total_credits']})"]
+        acc_names = data.get("account_names") or {}
         for acc, bal in sorted(data.get("balances", {}).items()):
-            lines.append(f"  {acc:<34} {bal:>8} scrip")
+            label = acc_names.get(acc, acc)
+            lines.append(f"  {label:<34} {bal:>8} scrip")
+        if data.get("bunk"):
+            bk = data["bunk"]
+            nights = int(bk.get("nights_left", 0))
+            n_word = "night" if nights == 1 else "nights"
+            b_line = f"  Bunk nights paid: {nights} {n_word} ({bk.get('nightly_rate', 18)} scrip/night)"
+            if bk.get("warning"):
+                b_line += f" — {bk['warning']}"
+            lines.append(b_line)
         return "\n".join(lines)
 
     if cmd == "check":
@@ -516,12 +629,16 @@ def _build_parser() -> argparse.ArgumentParser:
     p_new.add_argument("--seed", type=int, default=1)
     p_new.add_argument("--content", default="content")
     p_new.add_argument("--clock", choices=["test", "real"], default="real")
-    p_new.add_argument("--player", default="Kash")
+    p_new.add_argument("--player", default=None)
     p_new.add_argument("--recast", action="store_true")
     p_new.add_argument("--force", action="store_true")
 
     sub.add_parser("load")
     sub.add_parser("help")
+    sub.add_parser("status")
+    sub.add_parser("next")
+    p_what = sub.add_parser("what")
+    p_what.add_argument("rest", nargs="*")
 
     p_look = sub.add_parser("look")
     p_look.add_argument("target", nargs="?")
@@ -640,6 +757,13 @@ def main(argv: list[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     cleaned, save_path, json_mode, storyteller = _extract_global_flags(raw_argv)
 
+    if any(tok in ("-h", "--help") for tok in cleaned):
+        with Engine(":memory:") as eng:
+            return _emit(True, eng.help_info(), json_mode=json_mode, cmd="help", exit_code=0)
+
+    if len(cleaned) == 1 and cleaned[0].strip().lower() in ("what can i do", "what can i do?"):
+        cleaned = ["what", "can", "i", "do"]
+
     parser = _build_parser()
     try:
         args = parser.parse_args(cleaned)
@@ -663,16 +787,28 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with Engine(save_path) as eng:
             if cmd == "new":
+                chosen_player = args.player
+                if chosen_player is None and not json_mode and sys.stdin.isatty() and sys.stdout.isatty():
+                    try:
+                        entered = input("Your name (leave blank for default): ").strip()
+                        if entered:
+                            chosen_player = entered
+                    except EOFError:
+                        chosen_player = None
                 data = eng.new_campaign(
                     seed=args.seed,
                     content_dir=args.content,
                     clock_mode=args.clock,
-                    player_name=args.player,
+                    player_name=chosen_player,
                     recast=args.recast,
                     force=args.force,
                 )
             elif cmd == "load":
                 data = eng.load()
+            elif cmd == "status":
+                data = eng.status(include_suggestions=False)
+            elif cmd in ("next", "what"):
+                data = eng.status(include_suggestions=True)
             elif cmd == "look":
                 data = eng.look(target=args.target, storyteller=storyteller)
             elif cmd == "people":
