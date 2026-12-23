@@ -139,8 +139,11 @@ def _format_history_sentence(ev: dict[str, Any]) -> str | None:
         st = p.get("status") or etype.replace("contract_", "")
         return f"Contract {cid} was {st}."
     if etype == "heir_named":
+        who = _pretty_id(p.get("named_person_id") or p.get("heir_id"))
+        if p.get("accepted") is False:
+            return f"You named {who} as your heir, and they declined."
         reg = "registered at the office" if p.get("registered") else "declared as intent"
-        return f"You named {_pretty_id(p.get('heir_id'))} as your heir ({reg})."
+        return f"You named {who} as your heir ({reg})."
     if etype == "person_died":
         name = p.get("name") or _pretty_id(p.get("person_id"))
         cause = p.get("cause")
@@ -184,6 +187,9 @@ def _format_text(cmd: str, data: Any) -> str:
         lines = [data.get("summary", ""), ""]
         for c in data.get("commands", []):
             lines.append(f"  {c['command']:<38} {c['description']}")
+        if data.get("can_attempt"):
+            lines.append("")
+            lines.append(data["can_attempt"])
         return "\n".join(lines)
 
     if cmd == "look":
@@ -491,6 +497,12 @@ def _format_text(cmd: str, data: Any) -> str:
         status = "OK" if data.get("ok") else "FAILED"
         return f"Rebuild: {status} (replayed {data.get('replayed_events', 0)} events, errors={len(data.get('errors') or [])})"
 
+    if cmd == "backup":
+        line = f"Backup saved to {data['destination']} ({data.get('event_count', 0)} events)."
+        if data.get("checkpoint_busy"):
+            line += f"\nNote: {data.get('warning', 'WAL checkpoint was busy because another reader is open.')}"
+        return line
+
     return _format_prose_fallback(data)
 
 
@@ -612,7 +624,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_att = sub.add_parser("attempt")
     p_att.add_argument("--text", required=True)
-    p_att.add_argument("--effects", required=True)
+    p_att.add_argument("--acts", default=None)
+    p_att.add_argument("--effects", default=None)
 
     p_conf = sub.add_parser("confirm")
     p_conf.add_argument("proposal_id")
@@ -635,6 +648,11 @@ def _build_parser() -> argparse.ArgumentParser:
     sub.add_parser("ledger")
     sub.add_parser("check")
     sub.add_parser("rebuild")
+
+    p_bak = sub.add_parser("backup")
+    p_bak.add_argument("dest", nargs="?")
+    p_bak.add_argument("--to", dest="dest_flag", default=None)
+    p_bak.add_argument("--force", action="store_true")
 
     return parser
 
@@ -745,11 +763,21 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     data = eng.act_list(storyteller=storyteller)
             elif cmd == "attempt":
+                from methuselah.improvise import PLAIN_ATTEMPT_GUIDE
+
+                if args.effects is not None:
+                    raise RefusalError(
+                        f"attempt no longer takes raw --effects. {PLAIN_ATTEMPT_GUIDE}"
+                    )
+                if args.acts is None:
+                    raise RefusalError(
+                        f"attempt requires --acts with a JSON list of ordinary acts. {PLAIN_ATTEMPT_GUIDE}"
+                    )
                 try:
-                    effects = json.loads(args.effects)
+                    acts = json.loads(args.acts)
                 except json.JSONDecodeError as exc:
-                    raise RefusalError(f"Invalid --effects JSON: {exc}") from exc
-                data = eng.propose_attempt(text=args.text, effects=effects)
+                    raise RefusalError(f"Invalid --acts JSON: {exc}. {PLAIN_ATTEMPT_GUIDE}") from exc
+                data = eng.propose_attempt(text=args.text, acts=acts)
             elif cmd == "confirm":
                 data = eng.confirm(args.proposal_id, by_player=args.by_player)
             elif cmd == "decline":
@@ -766,6 +794,11 @@ def main(argv: list[str] | None = None) -> int:
                 data = eng.check(storyteller=storyteller)
             elif cmd == "rebuild":
                 data = eng.rebuild()
+            elif cmd == "backup":
+                dest = args.dest_flag or args.dest
+                if not dest:
+                    return _emit(False, "Usage: backup <destination>", json_mode=json_mode, exit_code=1)
+                data = eng.backup(dest)
             else:
                 return _emit(False, f"Unknown command: {cmd}", json_mode=json_mode, exit_code=1)
 

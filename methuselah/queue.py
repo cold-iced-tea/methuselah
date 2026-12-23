@@ -27,6 +27,13 @@ def register_queue_handlers(event_log: EventLog) -> None:
 
 def _apply_due_event_scheduled(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
+    due_id = p["due_id"]
+    existing = conn.execute(
+        "SELECT status FROM due_events WHERE id = ?",
+        (due_id,),
+    ).fetchone()
+    if existing is not None and existing["status"] == "pending":
+        raise ValueError(f"Duplicate pending due event id: {due_id}")
     conn.execute(
         """
         INSERT OR REPLACE INTO due_events (
@@ -35,7 +42,7 @@ def _apply_due_event_scheduled(conn: sqlite3.Connection, event: dict[str, Any]) 
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending')
         """,
         (
-            p["due_id"],
+            due_id,
             p["due_time"],
             int(p["priority"]),
             p["kind"],
@@ -85,6 +92,12 @@ def schedule_due_event(
     situation_id: str | None = None,
 ) -> dict[str, Any]:
     """Append a due_event_scheduled event to enqueue work at due_time."""
+    existing = event_log.conn.execute(
+        "SELECT status FROM due_events WHERE id = ?",
+        (due_id,),
+    ).fetchone()
+    if existing is not None and existing["status"] == "pending":
+        raise ValueError(f"Due event id '{due_id}' is already pending on the queue")
     return event_log.append(
         sim_time=sim_time,
         event_type="due_event_scheduled",
@@ -225,6 +238,14 @@ def next_due_event(
     if row is None:
         return None
     item = dict(row)
-    item["payload"] = json.loads(item.pop("payload_json"))
+    raw_payload = item.pop("payload_json")
+    try:
+        parsed = json.loads(raw_payload)
+        if not isinstance(parsed, dict):
+            item["payload"] = {"_malformed_payload_error": "Queued payload must be a JSON object"}
+        else:
+            item["payload"] = parsed
+    except (ValueError, TypeError) as exc:
+        item["payload"] = {"_malformed_payload_error": f"Malformed queued payload JSON: {exc}"}
     item["needs_player_decision"] = bool(item["needs_player_decision"])
     return item

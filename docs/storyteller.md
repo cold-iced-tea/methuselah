@@ -30,17 +30,67 @@ Start a brand-new campaign by printing `content/opening.json`'s `text` verbatim 
 
 ## Ideas Nobody Planned: `attempt`
 
-When the player tries something not listed in `act`, translate it into vocabulary effects (`content/VOCABULARY.md`) and propose it:
+When the player tries something not listed in `act`, translate it into a short list of ordinary acts with `--acts` (never raw effects):
 
+- `pay` (`to`, `amount`, `for`) or `give` (`to`, `object`)
+- `tell` (`to`, `fact`, optional `reveal_source`)
+- `walk` (`to`)
+- `ask` (`who`, `request`, optional `to` to walk somewhere, or `meet_place` + `meet_in` to arrange a meeting — they may refuse)
+- `take` (`object`), `steal` (`object`), or `leave` (`object`) — works on objects that exist here; stealing owned property is noticed by anyone awake in the room
+- `spend_time` (`duration` or `minutes`)
+- `change_trust` (`who`, `delta` within `-10` to `+10`, optional `note`)
+- `damage` or `repair` (`target`, optional `key`, `amount` — only declared physical values within their range, where you stand)
+- `hurt` (`who`, `severity` or `amount`, `cause`) or `die` (`who`, `cause`, optional `official_cause`)
+
+`attempt` calls the same checks, costs, and clock rules as the normal commands. It cannot set contracts, ships, situations, or facts, cannot schedule deferred effects, and cannot supply internal IDs. Later consequences come from promises, appointments, and the world reacting. Always wait for player approval, then `confirm ID --by-player "<words>"`.
+
+### Examples a Storyteller Really Needs
+
+**Bribing** (slipping scrip to someone present to soften their stance):
 ```sh
 python3 -m methuselah --save game.db attempt \
-  --text "Buy two bowls and wait beside the gangway to watch who checks the gauge" \
-  --effects '[{"type":"money_transfer","from":"$player","to":"wanjiru-lindqvist","amount":12,"memo":"Two bowls"}]'
+  --text "Slide 25 scrip across the counter to Tunde to keep quiet about seeing you" \
+  --acts '[{"act":"pay","to":"Tunde Bhatt","amount":25,"for":"keep quiet"},{"act":"change_trust","who":"Tunde Bhatt","delta":4,"note":"paid for silence"}]'
 ```
 
-- Use only effects from `content/VOCABULARY.md`. Let the engine reject impossible moves (absent person, missing money, physical limit, hidden fact exposed as a side effect).
-- `attempt` can change conditions, money, trust, or knowledge claims—never resolve a situation directly. Let the situation react to the new state on the queue.
-- Always wait for player approval, then `confirm ID --by-player "<words>"`.
+**Sneaking a look** (walking to an open berth and spending time inspecting the bay):
+```sh
+python3 -m methuselah --save game.db attempt \
+  --text "Walk down to Berth 14 and spend fifteen minutes studying the outer seal housing" \
+  --acts '[{"act":"walk","to":"Berth 14"},{"act":"spend_time","duration":"15m"}]'
+```
+
+**Breaking something** (damaging a physical fixture or ship seal where you stand, within its declared range):
+```sh
+python3 -m methuselah --save game.db attempt \
+  --text "Pry at the cargo-bay seal housing with a heavy bar" \
+  --acts '[{"act":"damage","target":"Patient Margin","key":"seal_leak_kpa_hr","amount":0.2},{"act":"spend_time","duration":"10m"}]'
+```
+
+**Helping someone move** (carrying crates from one place to a connected open place and earning rapport):
+```sh
+python3 -m methuselah --save game.db attempt \
+  --text "Pick up Wanjiru's broth crates, carry them to Docks Concourse, and set them down" \
+  --acts '[{"act":"take","object":"broth crates"},{"act":"walk","to":"Docks Concourse"},{"act":"leave","object":"broth crates"},{"act":"spend_time","duration":"15m"}]'
+```
+(If the person is standing beside you and willing, you can also add `{"act":"ask","who":"Tunde Bhatt","request":"help haul crates to Docks Concourse","to":"Docks Concourse"}` or a small `change_trust` where they stand.)
+
+**Arranging to meet later** (asking a present person to meet at an open place later; creates an open appointment if they agree, or records their refusal):
+```sh
+python3 -m methuselah --save game.db attempt \
+  --text "Ask Wanjiru to meet at Docks Concourse in two hours to talk privately" \
+  --acts '[{"act":"ask","who":"Wanjiru Lindqvist","request":"talk away from the counter","meet_place":"Docks Concourse","meet_in":"2h"}]'
+```
+
+## Backing Up a Save Safely
+
+Always use the built-in `backup` command to copy a save file, especially if another tool or reader might have the database open:
+
+```sh
+python3 -m methuselah --save game.db backup game-backup.db
+```
+
+`backup` uses SQLite's online backup API and reports if another reader held WAL frames busy. Copy a `.db` file directly with shell tools only after every process reading or writing the save has closed.
 
 ## Resuming After Weeks With No Chat Memory
 

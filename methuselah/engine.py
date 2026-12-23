@@ -78,6 +78,7 @@ from methuselah.queue import (
     register_queue_handlers,
     schedule_due_event,
 )
+from methuselah import improvise, saves
 from methuselah.situations import (
     _required_facts_for_action,
     evaluate_all_conditions,
@@ -96,7 +97,6 @@ from methuselah.situations import (
     render_prose,
     resolve_ref,
     trigger_default_outcome,
-    validate_improvised_effects,
 )
 from methuselah.visibility import (
     filter_talk_response,
@@ -1179,10 +1179,23 @@ class Engine:
         sp_name = "sp_due_event"
         self.conn.execute(f"SAVEPOINT {sp_name}")
         try:
+            if not isinstance(p, dict):
+                raise ValueError("Malformed queued event payload (expected object)")
+            if "_malformed_payload_error" in p:
+                raise ValueError(str(p["_malformed_payload_error"]))
             mark_due_event_fired(self.log, sim_time=due_time, due_id=ev["id"])
             self._execute_due_event_body(ev, due_time, kind, p)
             self.conn.execute(f"RELEASE SAVEPOINT {sp_name}")
-        except (RefusalError, ValueError) as exc:
+        except (
+            RefusalError,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+            LookupError,
+            ArithmeticError,
+            sqlite3.IntegrityError,
+        ) as exc:
             self.conn.execute(f"ROLLBACK TO SAVEPOINT {sp_name}")
             self.conn.execute(f"RELEASE SAVEPOINT {sp_name}")
             mark_due_event_failed(
@@ -1391,7 +1404,7 @@ class Engine:
                 {"command": "talk <person> --topic <text>", "description": "Ask someone present about a topic in your own words."},
                 {"command": "tell <person> --fact <id>", "description": "Share a fact you know with someone present (creates a proposal)."},
                 {"command": "act [action]", "description": "List actions you can take here now, or propose one by ID or plain words."},
-                {"command": "attempt --text <text> --effects <json>", "description": "Propose an improvised action using world rules."},
+                {"command": "attempt --text <text> --acts <json>", "description": "Propose an improvised action from ordinary acts: pay, give, tell, walk, ask, take, steal, leave, spend_time, change_trust, damage, repair, hurt, or die."},
                 {"command": "pay <person> <amount> --for <reason>", "description": "Propose paying scrip to someone."},
                 {"command": "job list|take|work|quit", "description": "Inspect, accept, work, or leave jobs."},
                 {"command": "contract show|offer|sign", "description": "Inspect, offer, or sign contracts."},
@@ -1399,7 +1412,9 @@ class Engine:
                 {"command": "heir name <person>", "description": "Declare your heir (takes legal effect at the civic registry or port office)."},
                 {"command": "confirm <id> / decline <id>", "description": "Approve or drop a pending proposal."},
                 {"command": "history / why <fact> / ledger", "description": "Review what happened, how you learned a fact, and your accounts."},
+                {"command": "backup <dest>", "description": "Make a safe SQLite backup copy of this save file."},
             ],
+            "can_attempt": improvise.PLAIN_ATTEMPT_GUIDE,
         }
 
     def look(self, *, target: str | None = None, storyteller: bool = False) -> dict[str, Any]:
@@ -1799,6 +1814,11 @@ class Engine:
 
             matched_topics.sort(key=lambda item: item["_priority"], reverse=True)
             matched_topics_out = [{"says": item["says"], "reveals": item["reveals"]} for item in matched_topics]
+            heir_reply = improvise.heir_talk_reaction(
+                self, player_id=player["id"], npc_id=npc["id"], topic=topic, now=now
+            )
+            if heir_reply is not None:
+                matched_topics_out.insert(0, heir_reply)
 
             # Auto-complete an active delivery job when talking to the recipient at the destination about the delivery
             delivery_completed: dict[str, Any] | None = None
@@ -2339,12 +2359,20 @@ class Engine:
             at_office = player["location_id"] in CIVIC_HEIR_OFFICES
             notice = None
             if not self._has_seen_hint("heir_explanation"):
-                notice = (
-                    "Under Ceres law, naming an heir here records your intent; registering at the "
-                    "Civic Registry or Port Office gives it immediate legal effect. If you die before "
-                    "registering, your declared heir inherits after a ten-day probate delay. Without an heir, "
-                    "your remaining estate goes to public auction."
-                )
+                if at_office:
+                    notice = (
+                        "Filing an heir at this office registers it with immediate legal effect once they accept. "
+                        "They will hear about it and may accept or decline. Without an accepted heir, "
+                        "your remaining estate goes to public auction."
+                    )
+                else:
+                    notice = (
+                        "Under Ceres law, naming an heir here records your intent; registering at the "
+                        "Civic Registry or Port Office gives it immediate legal effect. They will hear about it "
+                        "and may accept or decline. If you die with an accepted declared heir before registering, "
+                        "they inherit after a ten-day probate delay; without an accepted heir, your remaining "
+                        "estate goes to public auction."
+                    )
                 self._mark_hint_shown("heir_explanation")
             return self._create_proposal(
                 action_type="heir_name",
@@ -2540,38 +2568,8 @@ class Engine:
                 cost={"money": cost_money, "minutes": cost_minutes},
             )
 
-    def _validate_attempt_effects(self, effects: Any, player: sqlite3.Row) -> list[dict[str, Any]]:
-        return validate_improvised_effects(
-            self.conn,
-            effects,
-            player_id=player["id"],
-            place_id=player["location_id"],
-            at_time=self._current_time(),
-            depth=0,
-            is_deferred=False,
-        )
-
-    def propose_attempt(self, *, text: str, effects: list[dict[str, Any]]) -> dict[str, Any]:
-        if not text.strip():
-            raise RefusalError("Attempt text cannot be empty")
-        with self._write_tx():
-            self._ensure_loaded()
-            self._sync_real_clock_if_needed()
-            player = self._player_row()
-            validated = self._validate_attempt_effects(effects, player)
-            player_outflow = sum(
-                int(e["amount"])
-                for e in validated
-                if str(e.get("type", "")).lower() == "money_transfer"
-                and (e.get("from") == "$player" or e.get("from") == player["id"])
-            )
-            return self._create_proposal(
-                action_type="attempt",
-                summary=f"Improvised attempt: {text}",
-                params={"text": text, "effects": validated},
-                cost={"money": player_outflow, "minutes": 0},
-                improvised=True,
-            )
+    def propose_attempt(self, *, text: str, acts: list[dict[str, Any]]) -> dict[str, Any]:
+        return improvise.propose_attempt(self, text=text, acts=acts)
 
     def confirm(self, proposal_id: str, *, by_player: str = "") -> dict[str, Any]:
         with self._write_tx():
@@ -2773,15 +2771,13 @@ class Engine:
                 if heir is None or heir["status"] != "alive":
                     raise RefusalError("Named heir is no longer alive")
                 registered = player["location_id"] in CIVIC_HEIR_OFFICES
-                self.log.append(
-                    sim_time=now,
-                    event_type="heir_named",
-                    actor_id=player["id"],
-                    location_id=player["location_id"],
-                    visibility="public",
-                    payload={"person_id": player["id"], "heir_id": heir_id, "registered": registered},
+                result = improvise.confirm_heir_name(
+                    self,
+                    player=player,
+                    heir=heir,
+                    registered=registered,
+                    now=now,
                 )
-                result = {"heir": heir_id, "registered": registered}
 
             elif atype == "contract_offer":
                 cid = params.get("contract_id")
@@ -2979,40 +2975,13 @@ class Engine:
                 result = {"action_id": act_id, "succeeded": succeeded, "minutes": cost_minutes}
 
             elif atype == "attempt":
-                effects = self._validate_attempt_effects(params["effects"], player)
-                self.log.append(
-                    sim_time=now,
-                    event_type="improvised_attempt_applied",
-                    actor_id=player["id"],
-                    location_id=player["location_id"],
-                    visibility="public",
-                    payload={"text": params["text"], "improvised": True, "effects_count": len(effects)},
+                result = improvise.confirm_attempt(
+                    self,
+                    proposal_id=proposal_id,
+                    params=params,
+                    player=player,
+                    now=now,
                 )
-                death_result = None
-                for eff_idx, eff in enumerate(effects):
-                    etype = str(eff.get("type", "")).lower().replace("-", "_")
-                    if etype == "person_dies":
-                        who = player["id"] if eff.get("who") == "$player" else str(eff.get("who"))
-                        official_cause = eff.get("official_cause")
-                        if official_cause is None and eff.get("cause_official"):
-                            official_cause = eff.get("cause")
-                        death_result = process_person_death(
-                            self.conn,
-                            self.log,
-                            sim_time=now,
-                            person_id=who,
-                            cause=str(eff.get("cause", "died")),
-                            official_cause=str(official_cause).strip() if official_cause else None,
-                        )
-                    else:
-                        execute_effect(
-                            self.conn, self.log, eff,
-                            sim_time=now, situation_id=None, bindings={}, player_id=player["id"],
-                            origin=f"attempt:{proposal_id}", effect_ordinal=eff_idx, improvised=True,
-                        )
-                result = {"improvised": True, "text": params["text"]}
-                if death_result:
-                    result["death"] = death_result
 
             # Cancel contract decision pause if contract was just signed
             if atype == "contract_sign":
@@ -3138,26 +3107,10 @@ class Engine:
             }
             return view_check(full_result, storyteller=storyteller)
 
-    def rebuild(self) -> dict[str, Any]:
-        """Wipe all derived tables and reconstruct state strictly from the append-only event log."""
-        ev_tbl = self.conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='events'"
-        ).fetchone()
-        if ev_tbl is None:
-            raise RefusalError("Save file has no events table; cannot rebuild")
-        has_campaign = self.conn.execute(
-            "SELECT 1 FROM events WHERE event_type = 'campaign_created' LIMIT 1"
-        ).fetchone()
-        if has_campaign is None:
-            raise RefusalError("Event log has no campaign_created event; cannot rebuild")
+    def backup(self, destination: str | Path) -> dict[str, Any]:
+        """Create a complete SQLite backup copy of the save file."""
+        return saves.backup_save(self.conn, self.save_path, destination)
 
-        init_schema(self.conn)
-        with self._write_tx():
-            reset_derived_tables(self.conn)
-            count = self.log.replay_all()
-        chk = self.check(storyteller=True)
-        return {
-            "replayed_events": count,
-            "ok": chk["ok"],
-            "errors": chk["errors"],
-        }
+    def rebuild(self) -> dict[str, Any]:
+        """Verify chain first, rebuild on a copy, validate, and replace the save only if valid."""
+        return saves.safe_rebuild(self.conn, self.save_path, build_event_log_fn=build_event_log)

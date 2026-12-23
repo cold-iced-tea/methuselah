@@ -52,7 +52,7 @@ class EngineInvariantsTests(unittest.TestCase):
             sun_before = eng.ledger(storyteller=True)["balances"]["sunniva-achebe"]
             p_die = eng.propose_attempt(
                 text="Airlock failure kills Kash",
-                effects=[{"type": "person_dies", "who": "$player", "cause": "airlock failure"}],
+                acts=[{"act": "die", "who": "$player", "cause": "airlock failure"}],
             )
             eng.confirm(p_die["proposal_id"], by_player="Accept death")
 
@@ -83,7 +83,7 @@ class EngineInvariantsTests(unittest.TestCase):
             sun_before = eng.ledger(storyteller=True)["balances"]["sunniva-achebe"]
             p_die = eng.propose_attempt(
                 text="Decompression kills Kash",
-                effects=[{"type": "person_dies", "who": "$player", "cause": "decompression"}],
+                acts=[{"act": "die", "who": "$player", "cause": "decompression"}],
             )
             eng.confirm(p_die["proposal_id"], by_player="Accept death")
             bals = eng.ledger(storyteller=True)["balances"]
@@ -97,7 +97,7 @@ class EngineInvariantsTests(unittest.TestCase):
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT_DIR, clock_mode="test")
             p_die = eng.propose_attempt(
                 text="Decompression kills Kash",
-                effects=[{"type": "person_dies", "who": "$player", "cause": "decompression"}],
+                acts=[{"act": "die", "who": "$player", "cause": "decompression"}],
             )
             eng.confirm(p_die["proposal_id"], by_player="Accept death")
             bals = eng.ledger(storyteller=True)["balances"]

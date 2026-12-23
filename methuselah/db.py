@@ -461,12 +461,16 @@ def connect(db_path: str | Path) -> sqlite3.Connection:
 
 
 def close_connection(conn: sqlite3.Connection) -> None:
-    """Checkpoint WAL into the main save file before closing so copying the .db file is always complete."""
+    """Checkpoint WAL into the main save file before closing when no external reader holds it busy."""
     try:
         db_list = conn.execute("PRAGMA database_list").fetchall()
         has_file = any(row["file"] for row in db_list)
         if has_file and not conn.in_transaction:
-            conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            row = conn.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()
+            busy = int(row[0]) if row is not None else 1
+            if not busy:
+                conn.execute("PRAGMA busy_timeout = 200")
+                conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
     except sqlite3.Error:
         pass
     finally:

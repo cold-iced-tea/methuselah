@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import sqlite3
 import time
 import unittest
@@ -114,41 +115,52 @@ class TestFullEngineAttemptsAndTime(RegressionTestCase):
         )
         self.assertEqual(extract_balances(_cli(save, "ledger").data)["kash"], 212)
 
-    def test_full_02b_two_schedules_in_one_attempt_must_both_fire(self) -> None:
-        """Full Finding #2 (CRITICAL): Two schedule effects in one attempt must get distinct due IDs so both fire."""
-        save = self._new_save("full-02b.db")
-        effects = [
+    def test_full_02b_two_schedules_in_one_pressure_must_both_fire(self) -> None:
+        """Full Finding #2 (CRITICAL): Two sibling schedule effects in one pressure must get distinct due IDs so both fire."""
+        custom_content = self._scratch / "full-02b-content"
+        shutil.copytree(CONTENT_DIR, custom_content)
+        sit_path = custom_content / "situations" / "leaking-cargo-seal.json"
+        tpl = json.loads(sit_path.read_text(encoding="utf-8"))
+        tpl["pressures"].append(
             {
-                "type": "schedule",
+                "id": "full-02b-two-schedules",
                 "after": "1m",
+                "if": [],
                 "effects": [
                     {
-                        "type": "money_transfer",
-                        "from": "$player",
-                        "to": "wanjiru-lindqvist",
-                        "amount": 5,
-                        "memo": "sched-one",
-                    }
-                ],
-            },
-            {
-                "type": "schedule",
-                "after": "1m",
-                "effects": [
+                        "type": "schedule",
+                        "after": "1m",
+                        "effects": [
+                            {
+                                "type": "money_transfer",
+                                "from": "$player",
+                                "to": "wanjiru-lindqvist",
+                                "amount": 5,
+                                "memo": "sched-one",
+                            }
+                        ],
+                    },
                     {
-                        "type": "money_transfer",
-                        "from": "$player",
-                        "to": "wanjiru-lindqvist",
-                        "amount": 7,
-                        "memo": "sched-two",
-                    }
+                        "type": "schedule",
+                        "after": "1m",
+                        "effects": [
+                            {
+                                "type": "money_transfer",
+                                "from": "$player",
+                                "to": "wanjiru-lindqvist",
+                                "amount": 7,
+                                "memo": "sched-two",
+                            }
+                        ],
+                    },
                 ],
-            },
-        ]
-        r_prop, r_conf = self._attempt_and_confirm(save, effects)
-        self.assertEqual(r_prop.returncode, 0, r_prop)
-        self.assertIsNotNone(r_conf)
-        self.assertEqual(r_conf.returncode, 0, r_conf)  # type: ignore[union-attr]
+            }
+        )
+        sit_path.write_text(json.dumps(tpl), encoding="utf-8")
+
+        save = self._scratch / "full-02b.db"
+        r_new = _cli(save, "new", "--seed", "1", "--clock", "test", "--content", str(custom_content))
+        self.assertEqual(r_new.returncode, 0, r_new)
         r_wait = _cli(save, "wait", "5m", "--through")
         self.assertEqual(r_wait.returncode, 0, r_wait)
 
@@ -156,7 +168,7 @@ class TestFullEngineAttemptsAndTime(RegressionTestCase):
         self.assertEqual(
             bal,
             212 - 12,
-            f"Only one of two schedules in the same attempt fired (expected 200, got {bal})!",
+            f"Only one of two sibling schedules fired (expected 200, got {bal})!",
         )
 
     def test_full_06a_attempt_cannot_move_person_to_nonexistent_place(self) -> None:
