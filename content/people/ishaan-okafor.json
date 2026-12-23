@@ -88,7 +88,8 @@
       "from": "07:00",
       "to": "15:30",
       "place": "air-plant-annex",
-      "activity": "Checking scrubber valves and pressure trunks"
+      "activity": "Checking scrubber valves and pressure trunks",
+      "seen_as": "Reading dials along the main air duct"
     },
     {
       "days": [

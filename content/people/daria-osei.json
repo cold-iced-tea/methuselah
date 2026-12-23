@@ -67,7 +67,8 @@
       "from": "07:15",
       "to": "15:00",
       "place": "berths-north",
-      "activity": "Checking refinery spares manifests and berth certs on the Veridian Loop"
+      "activity": "Checking refinery spares manifests and berth certs on the Veridian Loop",
+      "seen_as": "Checking clipboards beside the north berth collar"
     },
     {
       "days": [

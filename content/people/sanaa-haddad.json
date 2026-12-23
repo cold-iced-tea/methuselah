@@ -104,7 +104,8 @@
       "from": "13:10",
       "to": "15:00",
       "place": "repair-yard",
-      "activity": "Servicing vacuum manifold seals"
+      "activity": "Servicing vacuum manifold seals",
+      "seen_as": "Working beside a bench at the yard"
     },
     {
       "days": [

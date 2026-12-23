@@ -1157,6 +1157,75 @@ def validate_person_topics(
                     )
 
 
+SENSITIVE_ACTIVITY_TERMS = [
+    "telemetry gap",
+    "concession",
+    "keeping low",
+    "away from dock",
+    "on the tab",
+    "credit slate",
+    "payment ledger",
+    "checking his balance",
+    "claim receipt",
+    "rig log",
+    "seal",
+    "gasket",
+    "gauge",
+    "inspection",
+    "pressure test",
+    "pressure trunk",
+    "vacuum manifold",
+    "kestrel-4",
+    "patient margin",
+    "dock fee",
+    "silence clause",
+    "blackmail",
+    "altered",
+    "bookkeeping",
+    "clearance",
+    "court packet",
+    "light-delay",
+    "estate filing",
+    "escrow packet",
+    "refinery dispatch",
+    "bunk payment",
+]
+
+
+def validate_schedule_seen_as(
+    pid: str,
+    idx: int,
+    entry: dict[str, Any],
+    ships: dict[str, dict[str, Any]],
+    errors: list[str],
+) -> None:
+    act = entry.get("activity", "")
+    act_low = act.lower()
+    seen_as = entry.get("seen_as")
+    matched = [t for t in SENSITIVE_ACTIVITY_TERMS if t in act_low]
+    ship_names = [sh.get("name", "").lower() for sh in ships.values() if sh.get("name")]
+    if any(sn in act_low for sn in ship_names if sn in {"patient margin"}):
+        matched.append("ship-name")
+
+    if matched and (not isinstance(seen_as, str) or not seen_as.strip()):
+        errors.append(
+            f"person '{pid}': schedule[{idx}] activity mentions hidden/sensitive term(s) {matched} without seen_as"
+        )
+    if seen_as is not None:
+        if not isinstance(seen_as, str) or not seen_as.strip():
+            errors.append(f"person '{pid}': schedule[{idx}].seen_as must be a non-empty string")
+        else:
+            seen_low = seen_as.lower()
+            leaked = [t for t in SENSITIVE_ACTIVITY_TERMS if t in seen_low]
+            for sn in ship_names:
+                if sn in seen_low:
+                    leaked.append(sn)
+            if leaked:
+                errors.append(
+                    f"person '{pid}': schedule[{idx}].seen_as leaks sensitive term(s) {leaked}: '{seen_as}'"
+                )
+
+
 def validate_ship_crews(
     ships: dict[str, dict[str, Any]],
     people: dict[str, dict[str, Any]],
@@ -1350,6 +1419,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
 
         day_slots: dict[int, list[tuple[int, int, str, str]]] = {i: [] for i in range(7)}
         for idx, entry in enumerate(pe.get("schedule", [])):
+            validate_schedule_seen_as(pid, idx, entry, ships, errors)
             pl = entry.get("place")
             if pl not in places:
                 errors.append(f"person '{pid}': schedule[{idx}] unknown place '{pl}'")

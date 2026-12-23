@@ -88,7 +88,8 @@
       "from": "08:15",
       "to": "09:15",
       "place": "wanjiru-counter",
-      "activity": "Counting claim receipts over cheap tea"
+      "activity": "Counting claim receipts over cheap tea",
+      "seen_as": "Drinking tea over folded papers"
     },
     {
       "days": [
@@ -118,7 +119,8 @@
       "from": "09:30",
       "to": "15:00",
       "place": "claims-exchange",
-      "activity": "Waiting on offers for Kestrel-4"
+      "activity": "Waiting on offers for Kestrel-4",
+      "seen_as": "Standing near the exchange floor boards"
     },
     {
       "days": [
@@ -148,7 +150,8 @@
       "from": "15:20",
       "to": "24:00",
       "place": "old-company-decks-3",
-      "activity": "Reviewing rig logs and resting on Deck 3"
+      "activity": "Reviewing rig logs and resting on Deck 3",
+      "seen_as": "Sitting on Deck 3 reading a pocket slate"
     }
   ],
   "knows": [

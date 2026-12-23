@@ -65,7 +65,8 @@
       "from": "00:00",
       "to": "07:00",
       "place": "berth-14",
-      "activity": "Sleeping aboard the Patient Margin"
+      "activity": "Sleeping aboard the Patient Margin",
+      "seen_as": "Off watch behind the airlock collar"
     },
     {
       "days": [
@@ -80,7 +81,8 @@
       "from": "07:00",
       "to": "10:00",
       "place": "berth-14",
-      "activity": "Bridge logs and cargo bay checks"
+      "activity": "Bridge logs and cargo bay checks",
+      "seen_as": "Checking clipboards near the airlock"
     },
     {
       "days": [
@@ -110,7 +112,8 @@
       "from": "10:15",
       "to": "11:45",
       "place": "port-office",
-      "activity": "Filing clearance papers and dock fees"
+      "activity": "Filing clearance papers and dock fees",
+      "seen_as": "Standing at the filing desk with a folder"
     },
     {
       "days": [

@@ -542,9 +542,9 @@ def main(argv: list[str] | None = None) -> int:
             elif cmd == "load":
                 data = eng.load()
             elif cmd == "look":
-                data = eng.look(target=args.target)
+                data = eng.look(target=args.target, storyteller=storyteller)
             elif cmd == "people":
-                data = eng.people(show_all=args.all)
+                data = eng.people(show_all=args.all, storyteller=storyteller)
             elif cmd == "move":
                 data = eng.move(" ".join(args.place))
             elif cmd in ("wait", "advance"):
@@ -572,12 +572,12 @@ def main(argv: list[str] | None = None) -> int:
                 elif args.contract_cmd == "sign":
                     data = eng.contract_sign(args.contract_id, by=args.by)
                 elif args.contract_cmd == "show":
-                    data = eng.contract_show(args.contract_id)
+                    data = eng.contract_show(args.contract_id, storyteller=storyteller)
                 else:
                     return _emit(False, "Usage: contract offer|sign|show", json_mode=json_mode, exit_code=1)
             elif cmd == "job":
                 if args.job_cmd == "list":
-                    data = eng.job_list()
+                    data = eng.job_list(storyteller=storyteller)
                 elif args.job_cmd == "take":
                     data = eng.propose_job_take(args.job_id)
                 elif args.job_cmd == "quit":
@@ -594,7 +594,7 @@ def main(argv: list[str] | None = None) -> int:
                 elif args.promise_cmd == "break":
                     data = eng.resolve_promise(args.promise_id, status="broken", note=args.note)
                 elif args.promise_cmd == "list":
-                    data = eng.promise_list(open_only=args.open)
+                    data = eng.promise_list(open_only=args.open, storyteller=storyteller)
                 else:
                     return _emit(False, "Usage: promise add|keep|break|list", json_mode=json_mode, exit_code=1)
             elif cmd == "heir":
@@ -606,7 +606,7 @@ def main(argv: list[str] | None = None) -> int:
                 if args.action:
                     data = eng.propose_act(" ".join(args.action))
                 else:
-                    data = eng.act_list()
+                    data = eng.act_list(storyteller=storyteller)
             elif cmd == "attempt":
                 try:
                     effects = json.loads(args.effects)

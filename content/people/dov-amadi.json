@@ -80,7 +80,8 @@
       "from": "08:00",
       "to": "15:00",
       "place": "old-company-decks-3",
-      "activity": "Keeping low on Deck 3, mending straps"
+      "activity": "Keeping low on Deck 3, mending straps",
+      "seen_as": "Mending a cargo strap near a bunk curtain"
     },
     {
       "days": [
@@ -110,7 +111,8 @@
       "from": "15:15",
       "to": "16:30",
       "place": "wanjiru-counter",
-      "activity": "Late afternoon noodles away from dock crews"
+      "activity": "Late afternoon noodles away from dock crews",
+      "seen_as": "Eating a bowl of noodles at the end seat"
     },
     {
       "days": [

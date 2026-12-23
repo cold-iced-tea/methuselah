@@ -102,7 +102,8 @@
       "from": "12:45",
       "to": "13:45",
       "place": "old-company-decks-1",
-      "activity": "Swapping suit batteries and checking his balance with Emeka"
+      "activity": "Swapping suit batteries and checking his balance with Emeka",
+      "seen_as": "Trading a battery pack at the kiosk"
     },
     {
       "days": [

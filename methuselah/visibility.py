@@ -1,0 +1,1511 @@
+"""Centralized viewer-filtering and secrecy boundary for all player-facing Methuselah commands.
+
+Every player-facing read, lookup, projection, and refusal passes through this module so that:
+- A player sees only their own money, contracts, promises, proposals, and conversations,
+  public notices/movements, and facts they have personally learned (never unlearned hidden
+  facts, private contract terms, other residents' accounts, or storyteller-only notes).
+- Pre-lookup filtering ensures hidden/private IDs and unknown IDs yield identical refusals.
+- Switching characters after death cleanly scopes all memory, promises, conversations,
+  contracts, and money to the new viewer.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+from typing import Any
+
+from methuselah.knowledge import (
+    get_attribute,
+    person_claims,
+    person_knows,
+    player_visible_fact_ids,
+    player_visible_fact_lookup,
+)
+from methuselah.ledger import account_balance, verify_ledger
+from methuselah.operations import RefusalError
+from methuselah.situations import (
+    _required_facts_for_action,
+    evaluate_all_conditions,
+    find_situation_action,
+    list_available_actions,
+    resolve_ref,
+)
+from methuselah.world import (
+    effective_person_location,
+    format_open_hours,
+    get_meta,
+    people_at_place,
+    shortest_path,
+)
+
+# ---------- Claims, Knowledge & Privacy ----------
+
+
+def safe_source_label(claim: dict[str, Any]) -> str:
+    """Return a player-safe source label that never exposes a private source."""
+    if claim.get("keep_source_private"):
+        return "private source"
+    if claim.get("source_type") == "told_by" and claim.get("source_person_id"):
+        return f"told_by:{claim['source_person_id']}"
+    return str(claim.get("source_detail") or claim.get("source_type") or "unknown")
+
+
+def effective_claims_for_viewer(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    fact_id: str | None = None,
+) -> list[dict[str, Any]]:
+    """Collapse per-source updates so privacy and belief changes take effect on the latest claim per source.
+
+    Preserves chronological order of each distinct source's latest claim.
+    """
+    raw = person_claims(conn, viewer_id, fact_id)
+    latest_by_source: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+    for cl in raw:
+        src_key = (
+            str(cl["fact_id"]),
+            str(cl.get("source_type") or ""),
+            str(cl.get("source_detail") or ""),
+            str(cl.get("source_person_id") or ""),
+        )
+        latest_by_source[src_key] = cl
+    return sorted(latest_by_source.values(), key=lambda c: int(c["id"]))
+
+
+def latest_belief_for_relay(
+    conn: sqlite3.Connection,
+    teller_id: str,
+    fact_id: str,
+) -> tuple[Any, str] | None:
+    """Return (belief_arg_for_grant_claim, belief_text) from teller's latest claim on fact_id."""
+    claims = person_claims(conn, teller_id, fact_id)
+    if not claims:
+        return None
+    latest = claims[-1]
+    belief_arg = latest["belief_bool"] if latest["belief_bool"] is not None else latest["belief"]
+    return belief_arg, str(latest["belief"])
+
+
+def known_facts_for_viewer(conn: sqlite3.Connection, viewer_id: str) -> list[dict[str, Any]]:
+    """Build player-safe known_facts list for `brief`, respecting per-source privacy changes."""
+    all_raw = person_claims(conn, viewer_id)
+    raw_by_fact: dict[str, list[dict[str, Any]]] = {}
+    for cl in all_raw:
+        raw_by_fact.setdefault(cl["fact_id"], []).append(cl)
+
+    effective = effective_claims_for_viewer(conn, viewer_id)
+    eff_by_fact: dict[str, list[dict[str, Any]]] = {}
+    for cl in effective:
+        eff_by_fact.setdefault(cl["fact_id"], []).append(cl)
+
+    known_facts: list[dict[str, Any]] = []
+    for fid, eff_list in eff_by_fact.items():
+        non_priv = [c for c in eff_list if not c["keep_source_private"]]
+        chosen_src = non_priv[-1] if non_priv else eff_list[-1]
+        latest_belief = raw_by_fact[fid][-1]["belief"]
+        known_facts.append(
+            {
+                "fact": fid,
+                "belief": latest_belief,
+                "source": safe_source_label(chosen_src),
+                "time": chosen_src["learned_at"],
+            }
+        )
+    return known_facts
+
+
+def view_why(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    fact_id: str,
+    *,
+    storyteller: bool = False,
+) -> dict[str, Any]:
+    """Return viewer-filtered provenance chain for a fact (or full storyteller view)."""
+    if not storyteller:
+        fact = player_visible_fact_lookup(conn, viewer_id, fact_id)
+        if fact is None:
+            raise RefusalError("Unknown fact")
+        raw_claims = person_claims(conn, viewer_id, fact_id)
+        eff_claims = effective_claims_for_viewer(conn, viewer_id, fact_id)
+        non_priv = [c for c in eff_claims if not c["keep_source_private"]]
+        visible_claims = non_priv if non_priv else eff_claims
+        chain = [
+            {
+                "belief": c["belief"],
+                "source": safe_source_label(c),
+                "time": c["learned_at"],
+                "event_seq": c["source_event_seq"],
+            }
+            for c in visible_claims
+        ]
+        statement = raw_claims[-1]["belief"] if raw_claims else fact["belief"]
+        return {
+            "fact": fact_id,
+            "statement": statement,
+            "chain": chain,
+        }
+
+    f_row = conn.execute("SELECT * FROM facts WHERE id = ?", (fact_id,)).fetchone()
+    if f_row is None:
+        raise RefusalError("Unknown fact")
+    all_claims = conn.execute(
+        "SELECT * FROM knowledge_claims WHERE fact_id = ? ORDER BY id ASC",
+        (fact_id,),
+    ).fetchall()
+    claims_by_person: dict[str, list[dict[str, Any]]] = {}
+    for c in all_claims:
+        claims_by_person.setdefault(c["person_id"], []).append(
+            {
+                "belief": c["belief"],
+                "source": c["source_detail"] or c["source_type"],
+                "source_person": c["source_person_id"],
+                "keep_source_private": bool(c["keep_source_private"]),
+                "time": c["learned_at"],
+                "event_seq": c["source_event_seq"],
+            }
+        )
+    return {
+        "fact": fact_id,
+        "statement": f_row["summary"],
+        "truth": bool(f_row["is_true"]),
+        "hidden": f_row["visibility"] == "hidden",
+        "created_event_seq": f_row["created_event_seq"],
+        "updated_event_seq": f_row["updated_event_seq"],
+        "claims_by_person": claims_by_person,
+    }
+
+
+# ---------- People, Presence & Live Interaction Checks ----------
+
+
+def met_person_ids(conn: sqlite3.Connection, viewer_id: str) -> set[str]:
+    """Return the set of person IDs viewer_id has personally met."""
+    return {
+        r["person_id"]
+        for r in conn.execute(
+            "SELECT person_id FROM met_people WHERE player_id = ?",
+            (viewer_id,),
+        ).fetchall()
+    }
+
+
+def format_person_for_viewer(
+    person_row: sqlite3.Row,
+    met_ids: set[str],
+    *,
+    activity: str | None = None,
+    include_live_activity: bool = True,
+    show_status: bool = False,
+    is_here: bool = False,
+    storyteller: bool = False,
+) -> dict[str, Any]:
+    """Format a person row for the viewer, hiding unmet names and absent live activities."""
+    pid = person_row["id"]
+    is_met = storyteller or (pid in met_ids)
+    desc = person_row["appearance"] or f"a resident in their {(int(person_row['age']) // 10) * 10}s"
+    if include_live_activity or storyteller:
+        act_str = activity if activity is not None else person_row["activity"]
+    else:
+        act_str = person_row["status"] if person_row["status"] != "alive" else "elsewhere"
+
+    view: dict[str, Any] = {
+        "id": pid,
+        "display": person_row["name"] if is_met else desc,
+        "name": person_row["name"] if is_met else None,
+        "description": desc,
+        "met": pid in met_ids,
+        "activity": act_str,
+    }
+    if show_status:
+        view["status"] = person_row["status"]
+        if is_here:
+            view["here"] = True
+    return view
+
+
+def validate_live_interaction(
+    conn: sqlite3.Connection,
+    player_row: sqlite3.Row,
+    npc_row: sqlite3.Row | None,
+    *,
+    sim_time: str,
+    verb: str = "talk",
+) -> tuple[str, str]:
+    """Enforce living & same-place presence for live face-to-face commands (talk, tell, record).
+
+    Returns (npc_location_id, npc_activity) on success; raises RefusalError otherwise.
+    """
+    if player_row["status"] != "alive":
+        raise RefusalError("Cannot act while deceased")
+    if npc_row is None:
+        raise RefusalError("Unknown person")
+    if npc_row["id"] == player_row["id"]:
+        if verb == "talk":
+            raise RefusalError("You cannot hold a conversation with yourself")
+        if verb == "tell":
+            raise RefusalError("Cannot tell yourself")
+        raise RefusalError("Cannot record a conversation with yourself")
+
+    met_ids = met_person_ids(conn, player_row["id"])
+    npc_loc, npc_act = effective_person_location(conn, npc_row, sim_time)
+    is_here = npc_loc == player_row["location_id"]
+    label = npc_row["name"] if (npc_row["id"] in met_ids or is_here) else "That person"
+
+    if npc_row["status"] != "alive":
+        raise RefusalError(f"{label} is not available")
+    if not is_here:
+        raise RefusalError(f"{label} is not here")
+    return npc_loc, npc_act
+
+
+def view_people(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    place_id: str,
+    sim_time: str,
+    *,
+    show_all: bool = False,
+    storyteller: bool = False,
+) -> dict[str, Any]:
+    """Return people visible to viewer_id (present only, or present + met with --all)."""
+    met_ids = met_person_ids(conn, viewer_id)
+    people_list: list[dict[str, Any]] = []
+    if show_all:
+        rows = conn.execute(
+            "SELECT * FROM people WHERE id != ? ORDER BY id ASC",
+            (viewer_id,),
+        ).fetchall()
+        for r in rows:
+            loc, act = effective_person_location(conn, r, sim_time)
+            here = r["status"] == "alive" and loc == place_id
+            if not storyteller and not here and r["id"] not in met_ids:
+                continue
+            people_list.append(
+                format_person_for_viewer(
+                    r,
+                    met_ids,
+                    activity=act,
+                    include_live_activity=here or storyteller,
+                    show_status=True,
+                    is_here=here,
+                    storyteller=storyteller,
+                )
+            )
+    else:
+        for r, _, act in people_at_place(conn, place_id, sim_time, exclude_id=viewer_id):
+            people_list.append(
+                format_person_for_viewer(
+                    r,
+                    met_ids,
+                    activity=act,
+                    include_live_activity=True,
+                    storyteller=storyteller,
+                )
+            )
+    return {
+        "time": sim_time,
+        "place": place_id,
+        "people": people_list,
+    }
+
+
+# ---------- Places, Ships & Public Notices ----------
+
+
+def visible_ships_at(conn: sqlite3.Connection, place_id: str) -> list[dict[str, Any]]:
+    """Return public berth information for ships docked at place_id (never private notes)."""
+    rows = conn.execute(
+        """
+        SELECT id, name, ship_kind, status, destination
+        FROM ships
+        WHERE berth_place_id = ? AND status IN ('berthed', 'arrived', 'grounded', 'docked')
+        ORDER BY id ASC
+        """,
+        (place_id,),
+    ).fetchall()
+    return [dict(s) for s in rows]
+
+
+def _public_trace_id(
+    raw_id: Any,
+    situation_id: Any,
+    *,
+    sim_time: Any = "",
+    place_id: Any = "",
+    summary: Any = "",
+) -> str:
+    """Mask auto-generated trace IDs that embed internal situation IDs using a seq-independent hash."""
+    tid = str(raw_id or "")
+    sit = str(situation_id or "")
+    if not tid or (sit and sit in tid) or "-sit:" in tid or ":sit:" in tid:
+        digest = hashlib.sha256(f"{sim_time}|{place_id}|{summary}".encode("utf-8")).hexdigest()[:12]
+        return f"notice-{digest}"
+    return tid
+
+
+def visible_traces(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    *,
+    place_id: str | None = None,
+    storyteller: bool = False,
+) -> list[dict[str, Any]]:
+    """Return traces visible to viewer_id (public notices or facts already known by viewer)."""
+    if storyteller:
+        if place_id is not None:
+            rows = conn.execute(
+                "SELECT * FROM traces WHERE place_id = ? ORDER BY created_event_seq ASC",
+                (place_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM traces ORDER BY created_event_seq ASC").fetchall()
+        return [
+            {
+                "id": r["id"],
+                "situation_id": r["situation_id"],
+                "place": r["place_id"],
+                "person": r["person_id"],
+                "visibility": r["visibility"],
+                "title": r["title"],
+                "text": r["summary"],
+                "fact": r["reveals_fact_id"],
+                "time": r["created_at"],
+            }
+            for r in rows
+        ]
+
+    vis_facts = player_visible_fact_ids(conn, viewer_id)
+    if place_id is not None:
+        rows = conn.execute(
+            "SELECT * FROM traces WHERE place_id = ? AND visibility = 'public' ORDER BY created_event_seq ASC",
+            (place_id,),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT * FROM traces WHERE visibility = 'public' ORDER BY created_event_seq ASC"
+        ).fetchall()
+
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        fid = r["reveals_fact_id"]
+        if fid and fid not in vis_facts:
+            continue
+        out.append(
+            {
+                "id": _public_trace_id(
+                    r["id"],
+                    r["situation_id"],
+                    sim_time=r["created_at"],
+                    place_id=r["place_id"],
+                    summary=r["summary"],
+                ),
+                "place": r["place_id"],
+                "channel": r["channel"],
+                "title": r["title"],
+                "text": r["summary"],
+                "fact": fid,
+                "time": r["created_at"],
+            }
+        )
+    return out
+
+
+def view_look(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    place_id: str,
+    sim_time: str,
+    game_minute: int,
+    *,
+    storyteller: bool = False,
+) -> tuple[dict[str, Any], list[str]]:
+    """Build viewer-filtered `look` payload and list of trace fact IDs observed here."""
+    place = conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
+    if place is None:
+        return (
+            {
+                "time": sim_time,
+                "game_minute": game_minute,
+                "place": {
+                    "id": place_id,
+                    "name": place_id,
+                    "description": "Aboard ship in transit.",
+                    "open_hours": "24h",
+                    "exits": [],
+                },
+                "people": [],
+                "ships": [],
+                "traces": [],
+            },
+            [],
+        )
+
+    exit_rows = conn.execute(
+        """
+        SELECT r.to_place_id, r.travel_minutes, p.name, p.open_hours_json
+        FROM routes r
+        JOIN places p ON p.id = r.to_place_id
+        WHERE r.from_place_id = ?
+        ORDER BY r.travel_minutes ASC, p.id ASC
+        """,
+        (place_id,),
+    ).fetchall()
+    exits = [
+        {
+            "to": er["to_place_id"],
+            "name": er["name"],
+            "minutes": int(er["travel_minutes"]),
+            "open_hours": format_open_hours(er["open_hours_json"]),
+        }
+        for er in exit_rows
+    ]
+
+    met_ids = met_person_ids(conn, viewer_id)
+    present = people_at_place(conn, place_id, sim_time, exclude_id=viewer_id)
+    people_here = [
+        format_person_for_viewer(r, met_ids, activity=act, storyteller=storyteller)
+        for r, _, act in present
+    ]
+    ships_here = visible_ships_at(conn, place_id)
+    traces_here = visible_traces(conn, viewer_id, place_id=place_id, storyteller=storyteller)
+    trace_fact_ids = [str(tr["fact"]) for tr in traces_here if tr.get("fact")]
+
+    result: dict[str, Any] = {
+        "time": sim_time,
+        "game_minute": game_minute,
+        "place": {
+            "id": place["id"],
+            "name": place["name"],
+            "district": place["district"],
+            "gravity_g": place["gravity_g"],
+            "description": place["description"],
+            "open_hours": format_open_hours(place["open_hours_json"]),
+            "exits": exits,
+        },
+        "people": people_here,
+        "ships": ships_here,
+        "traces": traces_here,
+    }
+
+    if game_minute <= 60:
+        bundle = json.loads(get_meta(conn, "content_bundle_json", "{}") or "{}")
+        opening = bundle.get("opening") or {}
+        known_place_ids = opening.get("known_places") or []
+        if known_place_ids:
+            known_places = []
+            for kpid in known_place_ids:
+                kp = conn.execute("SELECT * FROM places WHERE id = ?", (kpid,)).fetchone()
+                if kp is None:
+                    continue
+                sp = shortest_path(conn, place_id, kpid)
+                known_places.append(
+                    {
+                        "id": kp["id"],
+                        "name": kp["name"],
+                        "minutes": sp[0] if sp else None,
+                        "open_hours": format_open_hours(kp["open_hours_json"]),
+                    }
+                )
+            result["known_places"] = known_places
+
+    return result, trace_fact_ids
+
+
+# ---------- Actions (`act`) ----------
+
+
+def view_act_list(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    place_id: str,
+    sim_time: str,
+    *,
+    storyteller: bool = False,
+) -> dict[str, Any]:
+    """Return player-safe listed actions at place_id (never leaking internal situation_id)."""
+    raw_acts = list_available_actions(
+        conn,
+        player_id=viewer_id,
+        place_id=place_id,
+        include_unpointed_leads=False,
+    )
+    if storyteller:
+        acts = raw_acts
+    else:
+        acts = [
+            {
+                "id": a["id"],
+                "label": a["label"],
+                "at": a["at"],
+                "with": a["with"],
+                "cost": a["cost"],
+            }
+            for a in raw_acts
+        ]
+    return {
+        "place": place_id,
+        "time": sim_time,
+        "actions": acts,
+    }
+
+
+def _check_action_visibility_and_preconditions(
+    conn: sqlite3.Connection,
+    sit: sqlite3.Row,
+    act: dict[str, Any],
+    bindings: dict[str, dict[str, str]],
+    *,
+    viewer_id: str,
+    place_id: str,
+    sim_time: str,
+    at_confirm: bool = False,
+) -> tuple[int, int]:
+    """Verify action visibility, presence, conditions, and affordability without leaking hidden prose.
+
+    Returns (cost_money, cost_minutes).
+    """
+    if act.get("npc") and not act.get("player_allowed", False):
+        raise RefusalError("Unknown action")
+
+    req_facts = _required_facts_for_action(act, bindings, viewer_id)
+    if any(not person_knows(conn, viewer_id, fid) for fid in req_facts):
+        raise RefusalError("Unknown action")
+
+    at_id = resolve_ref(act.get("at"), bindings, viewer_id) if act.get("at") else None
+    if at_id and at_id != place_id:
+        raise RefusalError("You are no longer in the right place for that action" if at_confirm else "Unknown action")
+
+    with_id = resolve_ref(act.get("with"), bindings, viewer_id) if act.get("with") else None
+    if with_id:
+        w_row = conn.execute("SELECT * FROM people WHERE id = ?", (with_id,)).fetchone()
+        w_loc = effective_person_location(conn, w_row, sim_time)[0] if w_row is not None else None
+        if w_row is None or w_row["status"] != "alive" or w_loc != place_id:
+            raise RefusalError("The required person is no longer present" if at_confirm else "Unknown action")
+
+    if not evaluate_all_conditions(conn, act.get("if", []), bindings=bindings, sit_row=sit, player_id=viewer_id):
+        raise RefusalError("Conditions for that action are no longer met" if at_confirm else "Unknown action")
+
+    cost = act.get("cost") or {}
+    cost_money = int(cost.get("money", 0))
+    cost_minutes = int(cost.get("minutes", 0))
+    if cost_money > 0 and account_balance(conn, viewer_id) < cost_money:
+        raise RefusalError(f"Insufficient funds: need {cost_money} scrip")
+
+    return cost_money, cost_minutes
+
+
+def resolve_visible_action(
+    conn: sqlite3.Connection,
+    query: str,
+    *,
+    viewer_id: str,
+    place_id: str,
+    sim_time: str,
+) -> tuple[sqlite3.Row, dict[str, Any], dict[str, dict[str, str]], int, int]:
+    """Pre-lookup filter for `act <query>`: unseen or out-of-place actions give one generic refusal."""
+    found = find_situation_action(conn, query, player_id=viewer_id, place_id=place_id)
+    if found is None:
+        raise RefusalError("Unknown action")
+    sit, act, bindings = found
+    cost_money, cost_minutes = _check_action_visibility_and_preconditions(
+        conn,
+        sit,
+        act,
+        bindings,
+        viewer_id=viewer_id,
+        place_id=place_id,
+        sim_time=sim_time,
+        at_confirm=False,
+    )
+    return sit, act, bindings, cost_money, cost_minutes
+
+
+def validate_action_at_confirm(
+    conn: sqlite3.Connection,
+    *,
+    situation_id: str,
+    action_id: str,
+    viewer_id: str,
+    place_id: str,
+    sim_time: str,
+) -> tuple[sqlite3.Row, dict[str, Any], dict[str, dict[str, str]], int, int]:
+    """Re-verify every visibility, presence, condition, and affordability check at `confirm(act)`."""
+    sit = conn.execute("SELECT * FROM situations WHERE id = ?", (situation_id,)).fetchone()
+    if sit is None or sit["resolved"]:
+        raise RefusalError("That situation is already resolved")
+    template = json.loads(sit["template_json"])
+    bindings = json.loads(sit["bindings_json"])
+    act = next((a for a in template.get("actions", []) if a.get("id") == action_id), None)
+    if act is None:
+        raise RefusalError("Unknown action")
+    cost_money, cost_minutes = _check_action_visibility_and_preconditions(
+        conn,
+        sit,
+        act,
+        bindings,
+        viewer_id=viewer_id,
+        place_id=place_id,
+        sim_time=sim_time,
+        at_confirm=True,
+    )
+    return sit, act, bindings, cost_money, cost_minutes
+
+
+# ---------- Contracts ----------
+
+
+def _viewer_participated_in_hold(conn: sqlite3.Connection, viewer_id: str, hold_account_id: str) -> bool:
+    dep = conn.execute(
+        "SELECT 1 FROM hold_deposits WHERE hold_account_id = ? AND depositor_account_id = ? LIMIT 1",
+        (hold_account_id, viewer_id),
+    ).fetchone()
+    if dep is not None:
+        return True
+    linked = conn.execute(
+        """
+        SELECT 1
+        FROM ledger_lines l1
+        JOIN ledger_lines l2 ON l1.entry_id = l2.entry_id
+        WHERE l1.account_id = ? AND l2.account_id = ?
+        LIMIT 1
+        """,
+        (viewer_id, hold_account_id),
+    ).fetchone()
+    return linked is not None
+
+
+def viewer_can_see_contract(
+    conn: sqlite3.Connection,
+    row: sqlite3.Row,
+    viewer_id: str,
+) -> bool:
+    """Return True iff viewer_id is a party/contributor/depositor or the contract is a public open berth offer."""
+    if viewer_id in (row["proposer_id"], row["counterparty_id"], row["payee_account_id"]):
+        return True
+    parties = json.loads(row["parties_json"] or "[]")
+    if viewer_id in parties:
+        return True
+    signed_by = json.loads(row["signed_by_json"] or "[]")
+    if viewer_id in signed_by:
+        return True
+    contributors = json.loads(row["contributors_json"] or "[]")
+    if any(c.get("account_id") == viewer_id for c in contributors):
+        return True
+    hold_acc = row["hold_account_id"] or f"hold:{row['id']}"
+    if _viewer_participated_in_hold(conn, viewer_id, hold_acc):
+        return True
+    if row["status"] == "available" and row["contract_type"] == "crew-berth":
+        return True
+    return False
+
+
+def visible_contract_ids_for_viewer(conn: sqlite3.Connection, viewer_id: str) -> set[str]:
+    rows = conn.execute("SELECT * FROM contracts ORDER BY id ASC").fetchall()
+    return {r["id"] for r in rows if viewer_can_see_contract(conn, r, viewer_id)}
+
+
+def lookup_visible_contract(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    contract_id: str,
+    *,
+    storyteller: bool = False,
+) -> sqlite3.Row:
+    """Pre-lookup filtered contract fetch: hidden private contracts and unknown IDs raise identical refusal."""
+    row = conn.execute("SELECT * FROM contracts WHERE id = ?", (contract_id,)).fetchone()
+    if row is None:
+        raise RefusalError("Unknown contract")
+    if not storyteller and not viewer_can_see_contract(conn, row, viewer_id):
+        raise RefusalError("Unknown contract")
+    return row
+
+
+def format_contract(conn: sqlite3.Connection, row: sqlite3.Row) -> dict[str, Any]:
+    hold_acc = row["hold_account_id"] or f"hold:{row['id']}"
+    hold_row = conn.execute("SELECT balance FROM accounts WHERE id = ?", (hold_acc,)).fetchone()
+    hold_bal = int(hold_row["balance"]) if hold_row else 0
+    signed_by_list = json.loads(row["signed_by_json"])
+    signed_by = signed_by_list[-1] if signed_by_list else None
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "type": row["contract_type"],
+        "state": row["status"],
+        "status": row["status"],
+        "amount": int(row["amount"]),
+        "hold_balance": hold_bal,
+        "repayment_rate": float(row["repayment_rate"]),
+        "loss_recorded": int(row["loss_recorded"]),
+        "parties": json.loads(row["parties_json"]),
+        "signed_by": signed_by,
+        "signed_by_list": signed_by_list,
+        "terms": row["terms_text"],
+        "expires_at": row["expires_at"],
+    }
+
+
+def view_contracts(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    contract_id: str | None = None,
+    *,
+    storyteller: bool = False,
+) -> dict[str, Any]:
+    """Return viewer-filtered contract(s), or all contracts in storyteller mode."""
+    if contract_id:
+        row = lookup_visible_contract(conn, viewer_id, contract_id, storyteller=storyteller)
+        return {"contract": format_contract(conn, row)}
+    rows = conn.execute("SELECT * FROM contracts ORDER BY id ASC").fetchall()
+    if not storyteller:
+        rows = [r for r in rows if viewer_can_see_contract(conn, r, viewer_id)]
+    return {"contracts": [format_contract(conn, r) for r in rows]}
+
+
+# ---------- Money & Ledger ----------
+
+
+def visible_account_ids_for_viewer(conn: sqlite3.Connection, viewer_id: str) -> set[str]:
+    """Return accounts viewer_id is entitled to inspect: own account + own holds + heir estate holds."""
+    visible: set[str] = {viewer_id}
+
+    # Any hold account linked via hold_deposits or ledger entries with viewer_id
+    for r in conn.execute(
+        "SELECT DISTINCT hold_account_id FROM hold_deposits WHERE depositor_account_id = ?",
+        (viewer_id,),
+    ).fetchall():
+        visible.add(r["hold_account_id"])
+
+    for r in conn.execute(
+        """
+        SELECT DISTINCT l2.account_id AS hold_acc
+        FROM ledger_lines l1
+        JOIN ledger_lines l2 ON l1.entry_id = l2.entry_id
+        WHERE l1.account_id = ? AND (l2.account_id LIKE 'hold:%' OR l2.account_id LIKE 'escrow:%')
+        """,
+        (viewer_id,),
+    ).fetchall():
+        visible.add(r["hold_acc"])
+
+    # Any estate hold for a deceased person whose named heir is viewer_id
+    for r in conn.execute(
+        "SELECT id FROM people WHERE status = 'dead' AND heir_id = ?",
+        (viewer_id,),
+    ).fetchall():
+        estate_acc = f"hold:estate-{r['id']}"
+        if conn.execute("SELECT 1 FROM accounts WHERE id = ?", (estate_acc,)).fetchone():
+            visible.add(estate_acc)
+
+    return visible
+
+
+def view_ledger(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    *,
+    storyteller: bool = False,
+) -> dict[str, Any]:
+    """Return player-scoped ledger (own accounts, entries, debts) or full world ledger for storyteller."""
+    errs = verify_ledger(conn)
+
+    if storyteller:
+        accounts = conn.execute("SELECT id, name, owner_type, balance FROM accounts ORDER BY id ASC").fetchall()
+        balances = {a["id"]: int(a["balance"]) for a in accounts}
+        entries_rows = conn.execute(
+            "SELECT id, event_seq, sim_time, entry_type, description FROM ledger_entries ORDER BY id ASC"
+        ).fetchall()
+        entries: list[dict[str, Any]] = []
+        total_debits = 0
+        total_credits = 0
+        for er in entries_rows:
+            lines = conn.execute(
+                "SELECT account_id, delta FROM ledger_lines WHERE entry_id = ? ORDER BY id ASC",
+                (er["id"],),
+            ).fetchall()
+            debits = sum(-int(l["delta"]) for l in lines if int(l["delta"]) < 0)
+            credits = sum(int(l["delta"]) for l in lines if int(l["delta"]) > 0)
+            total_debits += debits
+            total_credits += credits
+            entries.append(
+                {
+                    "id": int(er["id"]),
+                    "seq": int(er["event_seq"]),
+                    "time": er["sim_time"],
+                    "type": er["entry_type"],
+                    "description": er["description"],
+                    "amount": credits,
+                    "lines": [{"account": l["account_id"], "delta": int(l["delta"])} for l in lines],
+                }
+            )
+        debts = [
+            dict(d)
+            for d in conn.execute("SELECT * FROM debts ORDER BY created_event_seq ASC").fetchall()
+        ]
+        return {
+            "balanced": len(errs) == 0 and total_debits == total_credits,
+            "total_debits": total_debits,
+            "total_credits": total_credits,
+            "balances": balances,
+            "entries": entries,
+            "debts": debts,
+        }
+
+    vis_accounts = visible_account_ids_for_viewer(conn, viewer_id)
+    accounts = conn.execute("SELECT id, balance FROM accounts ORDER BY id ASC").fetchall()
+    balances = {a["id"]: int(a["balance"]) for a in accounts if a["id"] in vis_accounts}
+
+    entries_rows = conn.execute(
+        "SELECT id, event_seq, sim_time, entry_type, description FROM ledger_entries ORDER BY id ASC"
+    ).fetchall()
+    entries = []
+    total_debits = 0
+    total_credits = 0
+    for er in entries_rows:
+        lines = conn.execute(
+            "SELECT account_id, delta FROM ledger_lines WHERE entry_id = ? ORDER BY id ASC",
+            (er["id"],),
+        ).fetchall()
+        touched = {l["account_id"] for l in lines}
+        if not (touched & vis_accounts):
+            continue
+
+        if er["entry_type"] == "opening":
+            viewer_delta = sum(int(l["delta"]) for l in lines if l["account_id"] == viewer_id)
+            if viewer_delta == 0:
+                continue
+            amt = abs(viewer_delta)
+            proj_lines = [
+                {"account": "system:opening-equity", "delta": -viewer_delta},
+                {"account": viewer_id, "delta": viewer_delta},
+            ]
+            total_debits += amt
+            total_credits += amt
+            entries.append(
+                {
+                    "id": int(er["id"]),
+                    "seq": int(er["event_seq"]),
+                    "time": er["sim_time"],
+                    "type": er["entry_type"],
+                    "description": "Opening balance",
+                    "amount": amt,
+                    "lines": proj_lines,
+                }
+            )
+        else:
+            debits = sum(-int(l["delta"]) for l in lines if int(l["delta"]) < 0)
+            credits = sum(int(l["delta"]) for l in lines if int(l["delta"]) > 0)
+            total_debits += debits
+            total_credits += credits
+            entries.append(
+                {
+                    "id": int(er["id"]),
+                    "seq": int(er["event_seq"]),
+                    "time": er["sim_time"],
+                    "type": er["entry_type"],
+                    "description": er["description"],
+                    "amount": credits,
+                    "lines": [{"account": l["account_id"], "delta": int(l["delta"])} for l in lines],
+                }
+            )
+
+    debts = []
+    for d in conn.execute(
+        """
+        SELECT * FROM debts
+        WHERE debtor_account_id = ? OR creditor_account_id = ?
+        ORDER BY created_event_seq ASC
+        """,
+        (viewer_id, viewer_id),
+    ).fetchall():
+        item = dict(d)
+        item.pop("situation_id", None)
+        debts.append(item)
+
+    return {
+        "balanced": len(errs) == 0 and total_debits == total_credits,
+        "total_debits": total_debits,
+        "total_credits": total_credits,
+        "balances": balances,
+        "entries": entries,
+        "debts": debts,
+    }
+
+
+# ---------- Promises & Proposals ----------
+
+
+def view_promises(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    *,
+    open_only: bool = False,
+    storyteller: bool = False,
+) -> dict[str, Any]:
+    """Return promises involving viewer_id (promiser or promisee), or all promises for storyteller."""
+    if storyteller:
+        if open_only:
+            rows = conn.execute(
+                "SELECT * FROM promises WHERE status = 'open' ORDER BY created_event_seq ASC"
+            ).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM promises ORDER BY created_event_seq ASC").fetchall()
+    else:
+        if open_only:
+            rows = conn.execute(
+                """
+                SELECT * FROM promises
+                WHERE status = 'open' AND (promiser_id = ? OR promisee_id = ?)
+                ORDER BY created_event_seq ASC
+                """,
+                (viewer_id, viewer_id),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                """
+                SELECT * FROM promises
+                WHERE promiser_id = ? OR promisee_id = ?
+                ORDER BY created_event_seq ASC
+                """,
+                (viewer_id, viewer_id),
+            ).fetchall()
+
+    return {
+        "promises": [
+            {
+                "id": r["id"],
+                "by": r["promiser_id"],
+                "to": r["promisee_id"],
+                "text": r["summary"],
+                "status": r["status"],
+                "due_at": r["due_at"],
+                "created_at": r["created_at"],
+            }
+            for r in rows
+        ]
+    }
+
+
+def lookup_resolvable_promise(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    promise_id: str,
+) -> sqlite3.Row:
+    """Pre-lookup filter: only the promiser can keep/break their own promise."""
+    row = conn.execute(
+        "SELECT * FROM promises WHERE id = ? AND promiser_id = ?",
+        (promise_id, viewer_id),
+    ).fetchone()
+    if row is None:
+        raise RefusalError("Unknown promise")
+    return row
+
+
+def lookup_viewer_proposal(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    proposal_id: str,
+) -> sqlite3.Row:
+    """Pre-lookup filter: only the proposer can confirm/decline their own proposal."""
+    row = conn.execute(
+        "SELECT * FROM proposals WHERE id = ? AND proposer_id = ?",
+        (proposal_id, viewer_id),
+    ).fetchone()
+    if row is None:
+        raise RefusalError("Unknown proposal")
+    return row
+
+
+# ---------- Jobs ----------
+
+
+def view_jobs(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    *,
+    storyteller: bool = False,
+) -> dict[str, Any]:
+    """Return open public jobs and viewer's own active jobs."""
+    avail = conn.execute("SELECT * FROM jobs WHERE status = 'open' ORDER BY id ASC").fetchall()
+    if storyteller:
+        active = conn.execute("SELECT * FROM jobs WHERE status = 'active' ORDER BY id ASC").fetchall()
+    else:
+        active = conn.execute(
+            "SELECT * FROM jobs WHERE status = 'active' AND holder_id = ? ORDER BY id ASC",
+            (viewer_id,),
+        ).fetchall()
+
+    def _fmt(r: sqlite3.Row) -> dict[str, Any]:
+        item: dict[str, Any] = {
+            "id": r["id"],
+            "title": r["title"],
+            "employer": r["employer_id"],
+            "place": r["location_id"],
+            "pay": int(r["pay"]),
+            "duration_hours": int(r["duration_hours"]),
+            "kind": r["job_kind"],
+            "status": r["status"],
+        }
+        if r["destination_place_id"]:
+            item["destination"] = r["destination_place_id"]
+        if r["recipient_id"]:
+            item["recipient"] = r["recipient_id"]
+        if r["due_at"]:
+            item["due_at"] = r["due_at"]
+        if r["notes"]:
+            item["notes"] = r["notes"]
+        if storyteller and r["holder_id"]:
+            item["holder"] = r["holder_id"]
+        return item
+
+    return {
+        "available": [_fmt(r) for r in avail],
+        "active": [_fmt(r) for r in active],
+    }
+
+
+# ---------- History ----------
+
+
+PLAYER_VISIBLE_EVENT_TYPES = frozenset(
+    {
+        "transcript_recorded",
+        "dialogue_talked",
+        "dialogue_told",
+        "proposal_confirmed",
+        "ledger_posted",
+        "promise_created",
+        "promise_resolved",
+        "job_taken",
+        "job_ended",
+        "job_worked",
+        "contract_offered",
+        "contract_signed",
+        "contract_activated",
+        "contract_ended",
+        "contract_upserted",
+        "heir_named",
+        "person_died",
+        "player_switched",
+        "ship_departed",
+        "ship_arrived",
+        "ship_lost",
+        "ship_status_changed",
+        "trace_added",
+        "action_executed",
+        "improvised_attempt_applied",
+        "person_moved",
+    }
+)
+
+
+def _project_event_for_viewer(
+    conn: sqlite3.Connection,
+    row: sqlite3.Row,
+    *,
+    viewer_id: str,
+    vis_facts: set[str],
+    vis_accounts: set[str],
+    vis_contracts: set[str],
+    vis_promise_ids: set[str],
+) -> dict[str, Any] | None:
+    """Filter one event row and strip private/storyteller fields BEFORE search or about matching."""
+    etype = row["event_type"]
+    if row["visibility"] != "public" or etype not in PLAYER_VISIBLE_EVENT_TYPES:
+        return None
+
+    actor = row["actor_id"]
+    payload = json.loads(row["payload_json"])
+    safe_payload: dict[str, Any]
+
+    if etype == "transcript_recorded":
+        if actor != viewer_id and payload.get("with_person_id") != viewer_id:
+            return None
+        safe_payload = payload
+
+    elif etype == "dialogue_talked":
+        if actor != viewer_id and payload.get("person_id") != viewer_id:
+            return None
+        safe_payload = payload
+
+    elif etype == "dialogue_told":
+        if actor != viewer_id and payload.get("to_person_id") != viewer_id:
+            return None
+        if payload.get("fact_id") not in vis_facts:
+            return None
+        safe_payload = payload
+
+    elif etype == "proposal_confirmed":
+        if actor != viewer_id:
+            return None
+        safe_payload = payload
+
+    elif etype == "ledger_posted":
+        lines = payload.get("lines") or []
+        touched = {l.get("account_id") for l in lines}
+        if not (touched & vis_accounts):
+            return None
+        if payload.get("entry_type") == "opening":
+            viewer_delta = sum(int(l.get("delta", 0)) for l in lines if l.get("account_id") == viewer_id)
+            if viewer_delta == 0:
+                return None
+            safe_payload = {
+                "entry_type": "opening",
+                "description": "Opening balance",
+                "lines": [
+                    {"account_id": "system:opening-equity", "delta": -viewer_delta},
+                    {"account_id": viewer_id, "delta": viewer_delta},
+                ],
+            }
+        else:
+            safe_payload = payload
+
+    elif etype == "promise_created":
+        if payload.get("promiser_id") != viewer_id and payload.get("promisee_id") != viewer_id:
+            return None
+        safe_payload = payload
+
+    elif etype == "promise_resolved":
+        if payload.get("promise_id") not in vis_promise_ids:
+            return None
+        safe_payload = payload
+
+    elif etype in ("job_taken", "job_worked"):
+        if actor != viewer_id and payload.get("person_id") != viewer_id:
+            return None
+        safe_payload = payload
+
+    elif etype == "job_ended":
+        if actor != viewer_id:
+            return None
+        safe_payload = payload
+
+    elif etype in (
+        "contract_offered",
+        "contract_signed",
+        "contract_activated",
+        "contract_ended",
+        "contract_upserted",
+    ):
+        cid = payload.get("contract_id")
+        if not cid or cid not in vis_contracts:
+            return None
+        safe_payload = {k: v for k, v in payload.items() if k != "situation_id"}
+
+    elif etype == "heir_named":
+        if payload.get("person_id") != viewer_id and payload.get("heir_id") != viewer_id:
+            return None
+        safe_payload = payload
+
+    elif etype == "player_switched":
+        if payload.get("new_player_id") != viewer_id and payload.get("previous_player_id") != viewer_id:
+            return None
+        safe_payload = payload
+
+    elif etype == "person_died":
+        safe_payload = {
+            "person_id": payload.get("person_id"),
+            "cause": payload.get("cause", "died"),
+        }
+
+    elif etype == "person_moved":
+        if actor != viewer_id:
+            return None
+        safe_payload = payload
+
+    elif etype == "ship_departed":
+        safe_payload = {
+            k: payload[k]
+            for k in ("ship_id", "destination", "expected_return_at")
+            if k in payload
+        }
+
+    elif etype == "ship_arrived":
+        safe_payload = {
+            k: payload[k]
+            for k in ("ship_id", "berth_place_id", "status", "condition", "outcome")
+            if k in payload
+        }
+
+    elif etype == "ship_lost":
+        safe_payload = {
+            k: payload[k]
+            for k in ("ship_id", "outcome")
+            if k in payload
+        }
+
+    elif etype == "ship_status_changed":
+        # Public ship movement only — strip private/storyteller `note`!
+        safe_payload = {
+            "ship_id": payload.get("ship_id"),
+            "status": payload.get("status"),
+        }
+        if "condition" in payload:
+            safe_payload["condition"] = payload["condition"]
+
+    elif etype == "trace_added":
+        if payload.get("visibility", "public") != "public":
+            return None
+        rfid = payload.get("reveals_fact_id")
+        if rfid and rfid not in vis_facts:
+            return None
+        safe_payload = {
+            k: payload[k]
+            for k in ("trace_id", "place_id", "channel", "title", "summary", "reveals_fact_id")
+            if k in payload
+        }
+        if "trace_id" in safe_payload:
+            safe_payload["trace_id"] = _public_trace_id(
+                safe_payload["trace_id"],
+                payload.get("situation_id"),
+                sim_time=row["sim_time"],
+                place_id=payload.get("place_id"),
+                summary=payload.get("summary"),
+            )
+
+    elif etype == "action_executed":
+        if actor != viewer_id:
+            return None
+        safe_payload = {
+            "action_id": payload.get("action_id"),
+            "succeeded": payload.get("succeeded"),
+        }
+
+    elif etype == "improvised_attempt_applied":
+        if actor != viewer_id:
+            return None
+        safe_payload = payload
+
+    else:
+        return None
+
+    return {
+        "seq": int(row["seq"]),
+        "time": row["sim_time"],
+        "type": etype,
+        "actor": actor,
+        "place": row["location_id"],
+        "payload": safe_payload,
+    }
+
+
+def view_history(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    *,
+    about: str | None = None,
+    search: str | None = None,
+    storyteller: bool = False,
+    limit: int = 200,
+) -> dict[str, Any]:
+    """Return viewer-filtered event history (or complete storyteller history)."""
+    rows = conn.execute("SELECT * FROM events ORDER BY seq ASC").fetchall()
+    matched: list[dict[str, Any]] = []
+
+    if storyteller:
+        for r in rows:
+            entry = {
+                "seq": int(r["seq"]),
+                "time": r["sim_time"],
+                "type": r["event_type"],
+                "actor": r["actor_id"],
+                "place": r["location_id"],
+                "payload": json.loads(r["payload_json"]),
+            }
+            blob = json.dumps(entry).lower()
+            if about and about.lower() not in blob:
+                continue
+            if search and search.lower() not in blob:
+                continue
+            matched.append(entry)
+    else:
+        vis_facts = player_visible_fact_ids(conn, viewer_id)
+        if about:
+            hidden_check = conn.execute(
+                "SELECT id FROM facts WHERE id = ? AND visibility = 'hidden'",
+                (about,),
+            ).fetchone()
+            if hidden_check is not None and about not in vis_facts:
+                return {"events": [], "total": 0}
+
+        vis_accounts = visible_account_ids_for_viewer(conn, viewer_id)
+        vis_contracts = visible_contract_ids_for_viewer(conn, viewer_id)
+        vis_promise_ids = {
+            r["id"]
+            for r in conn.execute(
+                "SELECT id FROM promises WHERE promiser_id = ? OR promisee_id = ?",
+                (viewer_id, viewer_id),
+            ).fetchall()
+        }
+
+        for r in rows:
+            entry = _project_event_for_viewer(
+                conn,
+                r,
+                viewer_id=viewer_id,
+                vis_facts=vis_facts,
+                vis_accounts=vis_accounts,
+                vis_contracts=vis_contracts,
+                vis_promise_ids=vis_promise_ids,
+            )
+            if entry is None:
+                continue
+            blob = json.dumps(entry).lower()
+            if about and about.lower() not in blob:
+                continue
+            if search and search.lower() not in blob:
+                continue
+            matched.append(entry)
+
+    if limit and len(matched) > limit:
+        matched = matched[-limit:]
+    return {"events": matched, "total": len(matched)}
+
+
+# ---------- Brief ----------
+
+
+def view_brief(
+    conn: sqlite3.Connection,
+    player_row: sqlite3.Row,
+    sim_time: str,
+    game_minute: int,
+    *,
+    storyteller: bool = False,
+) -> dict[str, Any]:
+    """Return bounded public scene brief (and optional storyteller_only section)."""
+    viewer_id = player_row["id"]
+    place_id = player_row["location_id"]
+    place = conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
+    met_ids = met_person_ids(conn, viewer_id)
+    present = people_at_place(conn, place_id, sim_time, exclude_id=viewer_id)
+
+    active_job = conn.execute(
+        "SELECT id, title FROM jobs WHERE holder_id = ? AND status = 'active' ORDER BY created_event_seq ASC LIMIT 1",
+        (viewer_id,),
+    ).fetchone()
+
+    open_promises = [
+        {
+            "id": p["id"],
+            "to": p["to"],
+            "text": p["text"],
+            "due_at": p["due_at"],
+        }
+        for p in view_promises(conn, viewer_id, open_only=True, storyteller=False)["promises"]
+    ]
+    pending_proposals = [
+        {"id": r["id"], "action": r["action_type"], "summary": r["summary"]}
+        for r in conn.execute(
+            "SELECT * FROM proposals WHERE status = 'pending' AND proposer_id = ? ORDER BY created_event_seq ASC",
+            (viewer_id,),
+        ).fetchall()
+    ]
+
+    public_section = {
+        "time": sim_time,
+        "game_minute": game_minute,
+        "place": {
+            "id": place["id"] if place else place_id,
+            "name": place["name"] if place else place_id,
+            "open_hours": format_open_hours(place["open_hours_json"]) if place else "24h",
+        },
+        "player": {
+            "id": viewer_id,
+            "name": player_row["name"],
+            "money": account_balance(conn, viewer_id),
+            "place": place_id,
+            "job": active_job["id"] if active_job else None,
+            "heir": player_row["heir_id"],
+            "heir_registered": bool(player_row["heir_registered"]),
+            "bunk_paid_until": player_row["bunk_paid_until"],
+        },
+        "people": [
+            format_person_for_viewer(r, met_ids, activity=act)
+            for r, _, act in present
+        ],
+        "known_facts": known_facts_for_viewer(conn, viewer_id),
+        "promises": open_promises,
+        "traces": visible_traces(conn, viewer_id, storyteller=False),
+        "pending_proposals": pending_proposals,
+    }
+
+    if not storyteller:
+        return {"public": public_section}
+
+    all_knowledge: dict[str, list[dict[str, Any]]] = {}
+    for pr in conn.execute("SELECT id FROM people ORDER BY id ASC").fetchall():
+        pid = pr["id"]
+        all_knowledge[pid] = [
+            {
+                "fact": c["fact_id"],
+                "belief": c["belief"],
+                "source": c["source_detail"] or c["source_type"],
+                "source_person": c["source_person_id"],
+                "time": c["learned_at"],
+                "keep_source_private": c["keep_source_private"],
+                "accurate": c["is_accurate"],
+            }
+            for c in person_claims(conn, pid)
+        ]
+
+    hidden_facts = [
+        {
+            "id": r["id"],
+            "summary": r["summary"],
+            "truth": bool(r["is_true"]),
+            "about": json.loads(r["about_json"]),
+            "details": json.loads(r["details_json"]),
+        }
+        for r in conn.execute("SELECT * FROM facts WHERE visibility = 'hidden' ORDER BY id ASC").fetchall()
+    ]
+
+    ships_map: dict[str, Any] = {}
+    for s in conn.execute("SELECT * FROM ships ORDER BY id ASC").fetchall():
+        sid = s["id"]
+        ships_map[sid] = {
+            "id": sid,
+            "name": s["name"],
+            "kind": s["ship_kind"],
+            "status": s["status"],
+            "outcome": s["outcome"],
+            "condition": s["condition"],
+            "berth": s["berth_place_id"],
+            "crew": json.loads(s["crew_ids_json"]),
+            "seal_repaired": bool(get_attribute(conn, sid, "seal_repaired", False)),
+        }
+
+    situations_map: dict[str, Any] = {}
+    for sit in conn.execute("SELECT * FROM situations ORDER BY id ASC").fetchall():
+        situations_map[sit["id"]] = {
+            "id": sit["id"],
+            "name": sit["name"],
+            "status": sit["status"],
+            "resolved": bool(sit["resolved"]),
+            "outcome": sit["resolved_outcome"],
+            "summary": sit["resolved_summary"],
+            "bindings": json.loads(sit["bindings_json"]),
+        }
+
+    all_traces = visible_traces(conn, viewer_id, storyteller=True)
+
+    return {
+        "public": public_section,
+        "storyteller_only": {
+            "all_knowledge": all_knowledge,
+            "hidden_facts": hidden_facts,
+            "ships": ships_map,
+            "situations": situations_map,
+            "traces": all_traces,
+        },
+    }
+
+
+def filter_talk_response(resp: dict[str, Any], *, storyteller: bool = False) -> dict[str, Any]:
+    """Ensure talk responses never carry storyteller-only fields when storyteller=False."""
+    if storyteller:
+        return resp
+    if "storyteller_only" in resp:
+        return {k: v for k, v in resp.items() if k != "storyteller_only"}
+    return resp

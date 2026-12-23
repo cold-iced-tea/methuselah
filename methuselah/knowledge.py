@@ -312,18 +312,40 @@ def has_identical_claim(
     source_type: str,
     source_detail: str = "",
     source_person_id: str | None = None,
+    keep_source_private: bool | None = None,
 ) -> bool:
-    """Check whether this exact claim (including exact source_detail) already exists."""
-    row = conn.execute(
-        """
-        SELECT 1 FROM knowledge_claims
-        WHERE person_id = ? AND fact_id = ? AND belief = ? AND source_type = ?
-          AND source_detail = ?
-          AND COALESCE(source_person_id, '') = COALESCE(?, '')
-        LIMIT 1
-        """,
-        (person_id, fact_id, belief, source_type, source_detail, source_person_id),
-    ).fetchone()
+    """Check whether this exact claim (including source_detail and privacy flag) already exists."""
+    if keep_source_private is None:
+        row = conn.execute(
+            """
+            SELECT 1 FROM knowledge_claims
+            WHERE person_id = ? AND fact_id = ? AND belief = ? AND source_type = ?
+              AND source_detail = ?
+              AND COALESCE(source_person_id, '') = COALESCE(?, '')
+            LIMIT 1
+            """,
+            (person_id, fact_id, belief, source_type, source_detail, source_person_id),
+        ).fetchone()
+    else:
+        row = conn.execute(
+            """
+            SELECT 1 FROM knowledge_claims
+            WHERE person_id = ? AND fact_id = ? AND belief = ? AND source_type = ?
+              AND source_detail = ?
+              AND COALESCE(source_person_id, '') = COALESCE(?, '')
+              AND keep_source_private = ?
+            LIMIT 1
+            """,
+            (
+                person_id,
+                fact_id,
+                belief,
+                source_type,
+                source_detail,
+                source_person_id,
+                1 if keep_source_private else 0,
+            ),
+        ).fetchone()
     return row is not None
 
 
@@ -335,13 +357,22 @@ def player_visible_fact_lookup(
     """Pre-lookup filtered fact lookup for player-safe commands.
 
     Returns ONLY the viewer's own belief and disclosed source (never global about,
-    details, live truth, or private sources). Returns None for BOTH unknown IDs
-    and unlearned hidden IDs.
+    details, live truth, or private sources). Respects per-source privacy updates.
+    Returns None for BOTH unknown IDs and unlearned hidden IDs.
     """
     claims = person_claims(conn, player_id, fact_id)
     if claims:
-        non_priv = [c for c in claims if not c["keep_source_private"]]
-        chosen = non_priv[-1] if non_priv else claims[-1]
+        latest_by_source: dict[tuple[str, str, str], dict[str, Any]] = {}
+        for c in claims:
+            key = (
+                str(c.get("source_type") or ""),
+                str(c.get("source_detail") or ""),
+                str(c.get("source_person_id") or ""),
+            )
+            latest_by_source[key] = c
+        eff_claims = sorted(latest_by_source.values(), key=lambda c: int(c["id"]))
+        non_priv = [c for c in eff_claims if not c["keep_source_private"]]
+        chosen = non_priv[-1] if non_priv else eff_claims[-1]
         if chosen["keep_source_private"]:
             src = "private source"
         elif chosen["source_type"] == "told_by" and chosen.get("source_person_id"):
@@ -350,7 +381,7 @@ def player_visible_fact_lookup(
             src = chosen.get("source_detail") or chosen["source_type"]
         return {
             "id": fact_id,
-            "belief": chosen["belief"],
+            "belief": claims[-1]["belief"],
             "source": src,
             "learned_at": chosen["learned_at"],
         }

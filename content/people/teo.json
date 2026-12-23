@@ -57,7 +57,8 @@
       "from": "00:00",
       "to": "06:30",
       "place": "berth-14",
-      "activity": "Sleeping aboard the Patient Margin"
+      "activity": "Sleeping aboard the Patient Margin",
+      "seen_as": "Off watch behind the airlock collar"
     },
     {
       "days": [
@@ -72,7 +73,8 @@
       "from": "06:30",
       "to": "08:00",
       "place": "berth-14",
-      "activity": "Checking seals and cargo straps"
+      "activity": "Checking seals and cargo straps",
+      "seen_as": "Checking straps beside the airlock collar"
     },
     {
       "days": [
@@ -102,7 +104,8 @@
       "from": "08:10",
       "to": "09:10",
       "place": "wanjiru-counter",
-      "activity": "Breakfast with Ines on the tab"
+      "activity": "Breakfast with Ines on the tab",
+      "seen_as": "Eating breakfast with two crewmates"
     },
     {
       "days": [
@@ -132,7 +135,8 @@
       "from": "09:20",
       "to": "17:30",
       "place": "berth-14",
-      "activity": "Hauling nets and reading bay gauges"
+      "activity": "Hauling nets and reading bay gauges",
+      "seen_as": "Hauling cargo nets near the bay lock"
     },
     {
       "days": [

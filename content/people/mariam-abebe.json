@@ -164,7 +164,8 @@
       "from": "17:40",
       "to": "18:30",
       "place": "repair-yard",
-      "activity": "Pricing spare valve gaskets and trade-in seals"
+      "activity": "Pricing spare valve gaskets and trade-in seals",
+      "seen_as": "Looking over hardware bins at the yard"
     },
     {
       "days": [

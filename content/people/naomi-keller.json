@@ -87,7 +87,8 @@
       "from": "08:30",
       "to": "17:00",
       "place": "claims-exchange",
-      "activity": "Handling escrow packets and claim closings"
+      "activity": "Handling escrow packets and claim closings",
+      "seen_as": "Sorting folded folders at the side desk"
     },
     {
       "days": [

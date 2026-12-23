@@ -67,7 +67,8 @@
       "from": "07:00",
       "to": "14:00",
       "place": "berths-north",
-      "activity": "Overseeing water-ice loading and sealed court packets on the Salt Ledger"
+      "activity": "Overseeing water-ice loading and sealed court packets on the Salt Ledger",
+      "seen_as": "Watching cargo loading beside the north berth lock"
     },
     {
       "days": [
@@ -97,7 +98,8 @@
       "from": "14:10",
       "to": "15:10",
       "place": "repair-yard",
-      "activity": "Checking fitted latches and settling parts invoices"
+      "activity": "Checking fitted latches and settling parts invoices",
+      "seen_as": "Talking over parts hardware at the yard bench"
     },
     {
       "days": [

@@ -88,7 +88,8 @@
       "from": "07:00",
       "to": "18:00",
       "place": "repair-yard",
-      "activity": "Fitting gaskets, welding locks, and running pressure tests"
+      "activity": "Fitting gaskets, welding locks, and running pressure tests",
+      "seen_as": "Working with a weld rig along the yard bay"
     },
     {
       "days": [
