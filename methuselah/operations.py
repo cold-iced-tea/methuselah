@@ -961,6 +961,9 @@ def process_person_death(
         (person_id,),
     ).fetchall()
     for j in held_jobs:
+        cancel_pending_by_prefix(
+            conn, event_log, sim_time=sim_time, prefix=f"job:{j['id']}:shift:", reason="holder_died"
+        )
         event_log.append(
             sim_time=sim_time,
             event_type="job_ended",

@@ -7,6 +7,7 @@ import json
 import sys
 from typing import Any
 
+from methuselah.clock import format_human_time
 from methuselah.engine import Engine
 from methuselah.operations import RefusalError
 
@@ -80,13 +81,13 @@ def _format_text(cmd: str, data: Any) -> str:
         if data.get("opening"):
             lines.append(data["opening"])
             lines.append("")
-        lines.append(f"Campaign started (seed={data['seed']}, clock={data['clock']}, time={data['time']}).")
+        lines.append(f"Campaign started (seed={data['seed']}, clock={data['clock']}, {format_human_time(data['time'])}).")
         return "\n".join(lines)
 
     if cmd == "load":
         return (
             f"Loaded campaign (seed={data['seed']}, clock={data['clock']}).\n"
-            f"Time: {data['time']} | Place: {data['place']} | Player: {data['player']} ({data['money']} scrip)"
+            f"Time: {format_human_time(data['time'])} | Place: {data['place']} | Player: {data['player']} ({data['money']} scrip)"
         )
 
     if cmd == "help":
@@ -98,7 +99,7 @@ def _format_text(cmd: str, data: Any) -> str:
     if cmd == "look":
         pl = data["place"]
         lines = [
-            f"{pl['name']} ({data['time']}, open {pl.get('open_hours', '24h')})",
+            f"{pl['name']} ({format_human_time(data['time'])}, open {pl.get('open_hours', '24h')})",
             pl.get("description", ""),
         ]
         if data.get("people"):
@@ -139,10 +140,10 @@ def _format_text(cmd: str, data: Any) -> str:
         return "\n".join(lines)
 
     if cmd == "move":
-        return f"Walked to {data['name']} ({data['minutes']}m). Time is now {data['time']}."
+        return f"Walked to {data['name']} ({data['minutes']}m). Time is now {format_human_time(data['time'])}."
 
     if cmd in ("wait", "advance"):
-        msg = f"Time advanced from {data['from_time']} to {data['time']} ({data.get('events_processed', 0)} world events)."
+        msg = f"Time advanced from {format_human_time(data['from_time'])} to {format_human_time(data['time'])} ({data.get('events_processed', 0)} world events)."
         if data.get("stopped_for_decision"):
             msg += f"\nPaused for decision: {data.get('stop_reason', 'player decision required')}"
         return msg
@@ -151,6 +152,8 @@ def _format_text(cmd: str, data: Any) -> str:
         who = data["person"]["name"]
         lines = [f"{who} ({data['person'].get('activity', '')}):"]
         spoken = False
+        if data.get("woken"):
+            lines.append(f"  {data['woken']['reaction']}")
         for t in data.get("topics", []):
             if t.get("says"):
                 lines.append(f"  \"{t['says']}\"")
@@ -159,6 +162,10 @@ def _format_text(cmd: str, data: Any) -> str:
             for item in data["shared"]:
                 lines.append(f"  - [{item['fact']}] {item['statement']}")
                 spoken = True
+        if data.get("delivery_completed"):
+            dc = data["delivery_completed"]
+            lines.append(f"  Delivered {dc['title']} to {dc['recipient']} (+{dc['pay']} scrip).")
+            spoken = True
         gen = data.get("general") or {}
         if not spoken:
             gen_parts = []
@@ -194,7 +201,7 @@ def _format_text(cmd: str, data: Any) -> str:
         return "\n".join(lines)
 
     if cmd == "record":
-        return f"Recorded note with {data['with']} at {data['time']} (event #{data['seq']}): {data['text']}"
+        return f"Recorded note with {data['with']} at {format_human_time(data['time'])} (event #{data['seq']}): {data['text']}"
 
     if "proposal_id" in data and data.get("status") == "pending":
         lines = [f"Proposal {data['proposal_id']}: {data['summary']}"]
@@ -212,20 +219,20 @@ def _format_text(cmd: str, data: Any) -> str:
         return "\n".join(lines)
 
     if cmd == "confirm":
-        lines = [f"Confirmed {data['proposal_id']} at {data['time']}."]
+        lines = [f"Confirmed {data['proposal_id']} at {format_human_time(data['time'])}."]
         res = data.get("result") or {}
         if res:
             lines.append(_format_prose_fallback(res, indent=1))
         return "\n".join(lines)
 
     if cmd == "decline":
-        return f"Declined {data['proposal_id']} at {data['time']}."
+        return f"Declined {data['proposal_id']} at {format_human_time(data['time'])}."
 
     if cmd == "act":
         acts = data.get("actions") or []
         if not acts:
-            return f"No listed actions here right now ({data.get('time', '')})."
-        lines = [f"Available actions at {data.get('place', '')} ({data.get('time', '')}):"]
+            return f"No listed actions here right now ({format_human_time(data.get('time', ''))})."
+        lines = [f"Available actions at {data.get('place', '')} ({format_human_time(data.get('time', ''))}):"]
         for a in acts:
             cost = a.get("cost") or {}
             c_bits = []
@@ -246,21 +253,21 @@ def _format_text(cmd: str, data: Any) -> str:
                 lines.append("Active jobs:")
                 for j in active:
                     dest = f" -> {j['destination']}" if j.get("destination") else ""
-                    due = f" (due {j['due_at']})" if j.get("due_at") else ""
+                    due = f" (due {format_human_time(j['due_at'])})" if j.get("due_at") else ""
                     lines.append(f"  - {j['id']}: {j['title']} ({j['pay']} scrip, {j['kind']}{dest}{due})")
             if avail:
                 lines.append("Open jobs:")
                 for j in avail:
                     dest = f" -> {j['destination']}" if j.get("destination") else ""
-                    due = f" (due {j['due_at']})" if j.get("due_at") else ""
+                    due = f" (due {format_human_time(j['due_at'])})" if j.get("due_at") else ""
                     lines.append(f"  - {j['id']}: {j['title']} ({j['pay']} scrip, {j['duration_hours']}h, {j['kind']} at {j['place']}{dest}{due})")
             return "\n".join(lines) if lines else "No open or active jobs."
         if data.get("status") == "quit":
-            return f"Quit job {data['job_id']} at {data['time']}."
+            return f"Quit job {data['job_id']} at {format_human_time(data['time'])}."
         if data.get("delivered_to"):
-            return f"Delivered {data['job_id']} to {data['delivered_to']} (+{data['pay']} scrip). Time is now {data['time']}."
+            return f"Delivered {data['job_id']} to {data['delivered_to']} (+{data['pay']} scrip). Time is now {format_human_time(data['time'])}."
         if "hours" in data:
-            return f"Worked {data['job_id']} for {data['hours']}h (+{data['pay']} scrip). Time is now {data['time']}."
+            return f"Worked {data['job_id']} for {data['hours']}h (+{data['pay']} scrip). Time is now {format_human_time(data['time'])}."
 
     if cmd == "contract":
         if "contract" in data:
@@ -284,15 +291,15 @@ def _format_text(cmd: str, data: Any) -> str:
                 return "No promises recorded."
             lines = ["Promises:"]
             for pr in data["promises"]:
-                due = f" (due {pr['due_at']})" if pr.get("due_at") else ""
+                due = f" (due {format_human_time(pr['due_at'])})" if pr.get("due_at") else ""
                 lines.append(f"  - {pr['id']} [{pr['status']}] to {pr['to']}: {pr['text']}{due}")
             return "\n".join(lines)
-        return f"Promise {data.get('promise_id', '')} marked {data.get('status', '')} at {data.get('time', '')}."
+        return f"Promise {data.get('promise_id', '')} marked {data.get('status', '')} at {format_human_time(data.get('time', ''))}."
 
     if cmd == "brief":
         pub = data["public"]
         lines = [
-            f"Time: {pub['time']} | Place: {pub['place']['name']} | Player: {pub['player']['name']} ({pub['player']['money']} scrip)",
+            f"Time: {format_human_time(pub['time'])} | Place: {pub['place']['name']} | Player: {pub['player']['name']} ({pub['player']['money']} scrip)",
         ]
         if pub["player"].get("job"):
             lines.append(f"Job: {pub['player']['job']}")
@@ -325,19 +332,19 @@ def _format_text(cmd: str, data: Any) -> str:
         for ev in evs:
             actor = ev.get("actor") or "system"
             place = f" @ {ev['place']}" if ev.get("place") else ""
-            lines.append(f"  #{ev['seq']} {ev['time']} [{ev['type']}] {actor}{place}")
+            lines.append(f"  #{ev['seq']} {format_human_time(ev['time'])} [{ev['type']}] {actor}{place}")
         return "\n".join(lines)
 
     if cmd == "why":
         lines = [f"Fact {data['fact']}: {data['statement']}"]
         if "chain" in data:
             for step in data.get("chain", []):
-                lines.append(f"  - {step['time']} via {step['source']}: {step['belief']}")
+                lines.append(f"  - {format_human_time(step['time'])} via {step['source']}: {step['belief']}")
         elif "claims_by_person" in data:
             lines.append(f"Truth={data.get('truth')} | Hidden={data.get('hidden')}")
             for pid, clist in data["claims_by_person"].items():
                 for c in clist:
-                    lines.append(f"  - {pid} ({c['time']} via {c['source']}): {c['belief']}")
+                    lines.append(f"  - {pid} ({format_human_time(c['time'])} via {c['source']}): {c['belief']}")
         return "\n".join(lines)
 
     if cmd == "ledger":

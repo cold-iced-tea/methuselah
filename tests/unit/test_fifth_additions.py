@@ -199,6 +199,38 @@ class FifthAdditionsTests(unittest.TestCase):
             self.assertFalse(out.startswith("{") or out.startswith("["), f"Raw JSON output for {args}: {out[:120]}")
             with self.assertRaises(json.JSONDecodeError, msg=f"Stdout parsed as JSON for {args}"):
                 json.loads(out)
+        # Human-readable time format in prose output (not raw ISO 2260-08-14T06:50:00Z)
+        look_txt = self._cli(db, "look").stdout
+        self.assertIn("Tuesday 14 August,", look_txt)
+        self.assertNotIn("T06:50:00Z", look_txt)
+
+    def test_ambiguous_woman_refusal_and_waking_sleeping_npc(self) -> None:
+        db = SCRATCH_ROOT / "liveplay.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
+            # Wait 90m -> 08:20 when both Wanjiru and Ines Barrow are at wanjiru-counter
+            eng.wait("90m")
+            from methuselah.operations import RefusalError
+            with self.assertRaises(RefusalError) as ctx:
+                eng.talk("the woman", topic="work")
+            msg = str(ctx.exception).lower()
+            self.assertIn("more than one", msg)
+            self.assertIn("watchful woman", msg)
+            self.assertIn("compact woman", msg)
+            # Must NOT leak unmet names
+            self.assertNotIn("ines barrow", msg)
+
+            # Move to old-company-decks-3 at night when Dov is sleeping (00:00-06:00)
+            eng.move("old-company-decks-3")
+            eng.wait("18h")  # 02:20 next morning -> Dov is sleeping
+            woke = eng.talk("dov-amadi", topic="self")
+            self.assertIn("woken", woke)
+            self.assertIn("sleep", woke["woken"]["previous_activity"].lower())
+            woke_evs = eng.conn.execute(
+                "SELECT COUNT(*) AS n FROM events WHERE event_type = 'person_woken'"
+            ).fetchone()["n"]
+            self.assertEqual(woke_evs, 1)
+            self.assertTrue(eng.check()["ok"])
 
 
 if __name__ == "__main__":

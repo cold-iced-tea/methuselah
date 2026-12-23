@@ -66,6 +66,7 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("transcript_recorded", _apply_noop)
     event_log.register("dialogue_talked", _apply_noop)
     event_log.register("dialogue_told", _apply_noop)
+    event_log.register("person_woken", _apply_noop)
     event_log.register("improvised_attempt_applied", _apply_noop)
     event_log.register("action_executed", _apply_noop)
     event_log.register("chance_rolled", _apply_noop)
