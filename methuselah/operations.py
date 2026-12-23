@@ -59,7 +59,11 @@ def _auto_ensure_system_or_hold_account(
     sim_time: str,
     account_id: str,
 ) -> None:
-    """Create standard VOCABULARY.md accounts (hold:*, escrow:*, civic:*, external:*) on demand."""
+    """Create standard VOCABULARY.md accounts on demand.
+
+    Escrow and hold accounts NEVER allow negative balances; overdraft is permitted
+    only for named outside system parties (external:*, civic:*, system:*).
+    """
     if conn.execute("SELECT 1 FROM accounts WHERE id = ?", (account_id,)).fetchone() is not None:
         return
     if account_id.startswith("hold:"):
@@ -70,7 +74,7 @@ def _auto_ensure_system_or_hold_account(
     elif account_id.startswith("escrow:"):
         ensure_account(
             conn, event_log, sim_time=sim_time, account_id=account_id,
-            owner_type="escrow", owner_id=account_id[7:], name=f"Escrow {account_id[7:]}", allow_negative=True,
+            owner_type="escrow", owner_id=account_id[7:], name=f"Escrow {account_id[7:]}", allow_negative=False,
         )
     elif account_id.startswith("civic:") or account_id.startswith("external:") or account_id.startswith("system:"):
         ensure_account(
@@ -122,7 +126,8 @@ def transfer_money(
     from_bal = int(from_row["balance"])
     lines: list[dict[str, Any]]
     if from_bal < amount and not from_row["allow_negative"]:
-        if not allow_default:
+        # Escrow and hold accounts can NEVER overdraw or use credit lines — they hold deposited funds only.
+        if not allow_default or from_account.startswith(("hold:", "escrow:")):
             raise RefusalError(
                 f"Insufficient funds: {from_account} has {from_bal}, needs {amount}"
             )
@@ -212,14 +217,28 @@ def transfer_money(
                 "amount": amount,
             },
         )
-    if from_account.startswith("hold:") and account_balance(conn, from_account) == 0:
-        event_log.append(
-            sim_time=sim_time,
-            event_type="hold_deposits_cleared",
-            actor_id="system",
-            visibility="system",
-            payload={"hold_account_id": from_account},
-        )
+    if from_account.startswith("hold:"):
+        if account_balance(conn, from_account) == 0:
+            event_log.append(
+                sim_time=sim_time,
+                event_type="hold_deposits_cleared",
+                actor_id="system",
+                visibility="system",
+                payload={"hold_account_id": from_account},
+            )
+        else:
+            # Record partial withdrawal against the matching depositor if applicable
+            event_log.append(
+                sim_time=sim_time,
+                event_type="hold_deposit_recorded",
+                actor_id="system",
+                visibility="system",
+                payload={
+                    "hold_account_id": from_account,
+                    "depositor_account_id": to_account,
+                    "amount": -amount,
+                },
+            )
     return True
 
 
@@ -245,6 +264,7 @@ def refund_hold_account(
         FROM hold_deposits
         WHERE hold_account_id = ?
         GROUP BY depositor_account_id
+        HAVING SUM(amount) > 0
         ORDER BY MIN(id) ASC
         """,
         (hold_account_id,),
@@ -259,7 +279,17 @@ def refund_hold_account(
         share = int(dr["total"])
         amt = min(share, remaining) if idx < len(dep_rows) - 1 else remaining
         if amt > 0:
-            lines.append({"account_id": dr["depositor_account_id"], "delta": amt})
+            dest_acc = dr["depositor_account_id"]
+            # If the depositor has died, route their refund to their living heir or public-auction
+            p_row = conn.execute("SELECT status, heir_id FROM people WHERE id = ?", (dest_acc,)).fetchone()
+            if p_row is not None and p_row["status"] == "dead":
+                if p_row["heir_id"]:
+                    h_row = conn.execute("SELECT id FROM people WHERE id = ? AND status = 'alive'", (p_row["heir_id"],)).fetchone()
+                    dest_acc = h_row["id"] if h_row else "public-auction"
+                else:
+                    dest_acc = "public-auction"
+                ensure_account(conn, event_log, sim_time=sim_time, account_id=dest_acc, owner_type="system", name=dest_acc)
+            lines.append({"account_id": dest_acc, "delta": amt})
             remaining -= amt
 
     if remaining != 0:
@@ -385,6 +415,10 @@ def offer_contract_now(
     if contract_id is None:
         next_num = int(get_meta(conn, "next_contract_num", "1") or "1")
         contract_id = f"contract-{next_num:04d}"
+    else:
+        existing_c = conn.execute("SELECT status FROM contracts WHERE id = ?", (contract_id,)).fetchone()
+        if existing_c is not None:
+            raise RefusalError(f"Contract '{contract_id}' already exists (status: {existing_c['status']})")
 
     contrib_list = list(contributors) if contributors else []
     if not contrib_list and amount > 0:
@@ -506,6 +540,12 @@ def sign_contract_now(
         raise RefusalError(f"Unknown contract: {contract_id}")
     if row["status"] != "offered":
         raise RefusalError(f"Contract {contract_id} cannot be signed in state '{row['status']}'")
+
+    # Reject unauthorized strangers trying to sign and release held funds!
+    parties = set(json.loads(row["parties_json"] or "[]"))
+    authorized = {row["counterparty_id"]} | (parties - {row["proposer_id"]})
+    if signer_id != "system" and signer_id not in authorized:
+        raise RefusalError(f"{signer_id} is not authorized to sign contract {contract_id}")
 
     event_log.append(
         sim_time=sim_time,
@@ -759,34 +799,31 @@ def breach_ship_loss_contracts(
     ship_id: str,
 ) -> None:
     """Record losses and breach active contracts contingent on a lost ship; refund unsigned offers."""
-    offered = conn.execute(
-        """
-        SELECT id FROM contracts
-        WHERE status = 'offered'
-          AND (contingent_on_ship_id = ? OR subject_id = ?)
-        ORDER BY created_event_seq ASC
-        """,
-        (ship_id, ship_id),
+    offered_all = conn.execute(
+        "SELECT id, subject_id, contingent_on_ship_id, parties_json FROM contracts WHERE status = 'offered' ORDER BY created_event_seq ASC"
     ).fetchall()
-    for row in offered:
-        cancel_contract_now(
-            conn,
-            event_log,
-            sim_time=sim_time,
-            contract_id=row["id"],
-            actor_id="system",
-            reason="ship_lost",
-        )
+    for row in offered_all:
+        parties = json.loads(row["parties_json"] or "[]")
+        if row["subject_id"] == ship_id or row["contingent_on_ship_id"] == ship_id or ship_id in parties:
+            cancel_contract_now(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                contract_id=row["id"],
+                actor_id="system",
+                reason="ship_lost",
+            )
 
-    active = conn.execute(
-        """
-        SELECT id, amount FROM contracts
-        WHERE status IN ('signed', 'active')
-          AND (contingent_on_ship_id = ? OR subject_id = ?)
-        ORDER BY created_event_seq ASC
-        """,
-        (ship_id, ship_id),
+    active_all = conn.execute(
+        "SELECT id, amount, subject_id, contingent_on_ship_id, parties_json FROM contracts WHERE status IN ('signed', 'active') ORDER BY created_event_seq ASC"
     ).fetchall()
+    active = [
+        r
+        for r in active_all
+        if r["subject_id"] == ship_id
+        or r["contingent_on_ship_id"] == ship_id
+        or ship_id in json.loads(r["parties_json"] or "[]")
+    ]
     for row in active:
         debts = conn.execute(
             "SELECT id FROM debts WHERE contract_id = ? AND status = 'open' ORDER BY created_event_seq ASC",
@@ -889,24 +926,30 @@ def process_person_death(
             payload={"proposal_id": pr["id"], "reason": "proposer_died"},
         )
 
-    unsigned_contracts = conn.execute(
-        """
-        SELECT id FROM contracts
-        WHERE status = 'offered' AND (proposer_id = ? OR counterparty_id = ?)
-        ORDER BY created_event_seq ASC
-        """,
-        (person_id, person_id),
+    # Cancel ALL offered contracts involving the deceased (proposer, counterparty, party, OR hold depositor)
+    offered_rows = conn.execute(
+        "SELECT id, proposer_id, counterparty_id, parties_json, hold_account_id FROM contracts WHERE status = 'offered' ORDER BY created_event_seq ASC"
     ).fetchall()
-    for c in unsigned_contracts:
-        cancel_contract_now(
-            conn,
-            event_log,
-            sim_time=sim_time,
-            contract_id=c["id"],
-            actor_id="system",
-            reason="party_died",
-            location_id=loc_id,
+    for c in offered_rows:
+        parties = json.loads(c["parties_json"] or "[]")
+        hold_acc = c["hold_account_id"] or f"hold:{c['id']}"
+        is_depositor = (
+            conn.execute(
+                "SELECT 1 FROM hold_deposits WHERE hold_account_id = ? AND depositor_account_id = ? HAVING COALESCE(SUM(amount), 0) > 0",
+                (hold_acc, person_id),
+            ).fetchone()
+            is not None
         )
+        if person_id in (c["proposer_id"], c["counterparty_id"]) or person_id in parties or is_depositor:
+            cancel_contract_now(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                contract_id=c["id"],
+                actor_id="system",
+                reason="party_died",
+                location_id=loc_id,
+            )
 
     # 4. Settle open debts from the estate
     open_debts = conn.execute(

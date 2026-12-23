@@ -385,8 +385,8 @@ class Engine:
                     if cnt > 0:
                         raise RefusalError(f"Save file already exists: {self.save_path}")
 
+        init_schema(self.conn)
         with self._write_tx():
-            init_schema(self.conn)
             if force:
                 self.conn.execute("DELETE FROM events")
                 reset_derived_tables(self.conn)

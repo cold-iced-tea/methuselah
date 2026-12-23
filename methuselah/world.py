@@ -675,10 +675,14 @@ def _apply_promise_resolved(conn: sqlite3.Connection, event: dict[str, Any]) -> 
 
 def _apply_contract_offered(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
+    cid = p["contract_id"]
+    existing = conn.execute("SELECT id, status FROM contracts WHERE id = ?", (cid,)).fetchone()
+    if existing is not None:
+        raise ValueError(f"Contract '{cid}' already exists in state '{existing['status']}'")
     parties = p.get("parties") or [p["proposer_id"], p["counterparty_id"]]
     conn.execute(
         """
-        INSERT OR REPLACE INTO contracts (
+        INSERT INTO contracts (
             id, contract_type, title, proposer_id, counterparty_id, parties_json,
             payee_account_id, hold_account_id, subject_id, situation_id,
             contingent_on_ship_id, amount, interest_pct, repayment_rate, loss_recorded,
@@ -687,7 +691,7 @@ def _apply_contract_offered(conn: sqlite3.Connection, event: dict[str, Any]) -> 
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)
         """,
         (
-            p["contract_id"],
+            cid,
             p.get("contract_type", "custom"),
             p["title"],
             p["proposer_id"],
