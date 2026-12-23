@@ -1,0 +1,592 @@
+"""Tests for Eleventh additions: the narrator never holds a secret.
+
+Covers:
+1. Paired saves differing only in one secret: byte-for-byte identical narrator output
+   across every command until the player does something that can reveal the difference.
+2. Sealed campaigns over several seeds, including a death and a recast, auditing every
+   byte the narrator receives (stdout + stderr, JSON + text, including errors).
+3. Uniform stage directions (residents with secrets vs residents without) and
+   identical-shaped refusals across talk, act, why, tell, and contract show.
+4. `new --sealed`, `unseal` (confirmed, logged, permanent, works post-death), and
+   sealed `check`, `rebuild`, and `backup` including problem reporting without leaks.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
+import sys
+import unittest
+from typing import Any
+
+from tests.scratch import cleanup_scratch, make_test_scratch
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+CONTENT_DIR = REPO_ROOT / "content"
+
+
+def _cli(
+    save_path: Path,
+    *args: str,
+    json_mode: bool = False,
+    storyteller: bool = False,
+) -> subprocess.CompletedProcess[str]:
+    cmd = [sys.executable, "-m", "methuselah", "--save", str(save_path)]
+    if json_mode:
+        cmd.append("--json")
+    if storyteller:
+        cmd.append("--storyteller")
+    cmd.extend(args)
+    return subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
+
+
+def _hidden_truth_snapshot(save_path: Path) -> dict[str, Any]:
+    """Read ground-truth hidden facts, unmet living people, and hidden situations directly from SQLite.
+
+    Used ONLY by the test oracle to assert that zero hidden bytes appeared in narrator CLI output.
+    """
+    conn = sqlite3.connect(str(save_path))
+    conn.row_factory = sqlite3.Row
+    try:
+        player_id = conn.execute("SELECT value FROM state_meta WHERE key = 'player_id'").fetchone()["value"]
+        known_fids = {
+            r["fact_id"]
+            for r in conn.execute("SELECT fact_id FROM knowledge_claims WHERE person_id = ?", (player_id,)).fetchall()
+        }
+        met_ids = {
+            r["person_id"]
+            for r in conn.execute("SELECT person_id FROM met_people WHERE player_id = ?", (player_id,)).fetchall()
+        }
+        # Also exclude anyone dead (public death notices may name deceased people)
+        unmet_living = [
+            (r["id"], r["name"])
+            for r in conn.execute(
+                "SELECT id, name, status FROM people WHERE id != ? AND status = 'alive'",
+                (player_id,),
+            ).fetchall()
+            if r["id"] not in met_ids
+        ]
+        unlearned_hidden_facts = [
+            (r["id"], r["summary"])
+            for r in conn.execute("SELECT id, summary FROM facts WHERE visibility = 'hidden'").fetchall()
+            if r["id"] not in known_fids
+        ]
+        situations = [
+            (r["id"], r["status"], r["resolved_outcome"])
+            for r in conn.execute("SELECT id, status, resolved_outcome FROM situations").fetchall()
+        ]
+        event_count = int(conn.execute("SELECT COUNT(*) FROM events").fetchone()[0])
+        return {
+            "player_id": player_id,
+            "unmet_living": unmet_living,
+            "unlearned_hidden_facts": unlearned_hidden_facts,
+            "situations": situations,
+            "event_count": event_count,
+        }
+    finally:
+        conn.close()
+
+
+class SealedNarratorTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.scratch = make_test_scratch("sealed_narrator_")
+
+    def tearDown(self) -> None:
+        cleanup_scratch(self.scratch)
+
+    def _assert_zero_leaks(self, save_path: Path, proc: subprocess.CompletedProcess[str], label: str) -> None:
+        snap = _hidden_truth_snapshot(save_path)
+        combined = (proc.stdout or "") + "\n" + (proc.stderr or "")
+        low = combined.lower()
+
+        self.assertNotIn("storyteller_only", low, f"[{label}] leaked storyteller_only:\n{combined}")
+        self.assertNotIn("believes false", low, f"[{label}] leaked Believes false:\n{combined}")
+        self.assertNotIn("holding_back", low, f"[{label}] leaked holding_back:\n{combined}")
+        self.assertNotIn("gated_topics", low, f"[{label}] leaked gated_topics:\n{combined}")
+        self.assertNotIn("events_processed", low, f"[{label}] leaked events_processed:\n{combined}")
+        self.assertNotIn("event_count", low, f"[{label}] leaked event_count:\n{combined}")
+        self.assertNotIn("replayed_events", low, f"[{label}] leaked replayed_events:\n{combined}")
+
+        for fid, stmt in snap["unlearned_hidden_facts"]:
+            self.assertNotIn(fid.lower(), low, f"[{label}] leaked hidden fact id {fid!r}:\n{combined}")
+            if len(stmt) >= 18:
+                self.assertNotIn(stmt.lower(), low, f"[{label}] leaked hidden fact statement {stmt!r}:\n{combined}")
+
+        for pid, pname in snap["unmet_living"]:
+            self.assertNotIn(pid.lower(), low, f"[{label}] leaked unmet resident id {pid!r}:\n{combined}")
+            # Full names of unmet living people must never appear in narrator output
+            if " " in pname:
+                self.assertNotIn(pname.lower(), low, f"[{label}] leaked unmet resident name {pname!r}:\n{combined}")
+
+        for sid, _st, _out in snap["situations"]:
+            self.assertNotIn(sid.lower(), low, f"[{label}] leaked situation id {sid!r}:\n{combined}")
+
+    # ---------- 1. Paired-Save Indistinguishability Tests ----------
+
+    def test_paired_saves_extra_secret_and_offscreen_events_are_byte_identical(self) -> None:
+        """Two sealed saves differing in a hidden fact + offscreen NPC transfer give byte-identical narrator output."""
+        content_a = self.scratch / "content_a"
+        content_b = self.scratch / "content_b"
+        shutil.copytree(CONTENT_DIR, content_a)
+        shutil.copytree(CONTENT_DIR, content_b)
+
+        # Mutate ONLY content_b: add a secret hidden fact held by Wanjiru (trust >= 60) AND
+        # an extra pressure in leaking-cargo-seal firing at 30m that transfers 5 scrip between two unmet NPCs
+        # and grants that hidden fact to an unmet NPC.
+        extra_fact = {
+            "id": "secret-extra-contraband-manifest",
+            "category": "world",
+            "statement": "A sealed crate of unregistered survey beacons sits behind Bay 9.",
+            "truth": True,
+            "hidden": True,
+            "about": ["berth-14"],
+        }
+        (content_b / "facts" / "secret-extra-contraband-manifest.json").write_text(
+            json.dumps(extra_fact, indent=2), encoding="utf-8"
+        )
+
+        wanjiru_path = content_b / "people" / "wanjiru-lindqvist.json"
+        wanjiru = json.loads(wanjiru_path.read_text(encoding="utf-8"))
+        wanjiru.setdefault("knows", []).append(
+            {
+                "fact": "secret-extra-contraband-manifest",
+                "source": "witnessed",
+                "belief": True,
+                "keep_source_private": True,
+                "willing_when": [
+                    {"type": "trust_at_least", "person": "wanjiru-lindqvist", "other": "$player", "min": 60}
+                ],
+            }
+        )
+        wanjiru_path.write_text(json.dumps(wanjiru, indent=2), encoding="utf-8")
+
+        sit_path = content_b / "situations" / "leaking-cargo-seal.json"
+        sit = json.loads(sit_path.read_text(encoding="utf-8"))
+        sit.setdefault("pressures", []).append(
+            {
+                "after": "30m",
+                "event": "Quiet offscreen transfer between two unrelated residents",
+                "effects": [
+                    {
+                        "type": "money_transfer",
+                        "from": "ravi-deshmukh",
+                        "to": "sanaa-haddad",
+                        "amount": 5,
+                        "reason": "Private tally settlement",
+                    },
+                    {
+                        "type": "learn_fact",
+                        "who": "sanaa-haddad",
+                        "fact": "secret-extra-contraband-manifest",
+                        "source": "witnessed",
+                    },
+                ],
+            }
+        )
+        sit_path.write_text(json.dumps(sit, indent=2), encoding="utf-8")
+
+        save_a = self.scratch / "pair1_a.db"
+        save_b = self.scratch / "pair1_b.db"
+
+        def run_both(*args: str, json_mode: bool = False, storyteller: bool = False) -> tuple[subprocess.CompletedProcess[str], subprocess.CompletedProcess[str]]:
+            ra = _cli(save_a, *args, json_mode=json_mode, storyteller=storyteller)
+            rb = _cli(save_b, *args, json_mode=json_mode, storyteller=storyteller)
+            self.assertEqual(ra.returncode, rb.returncode, f"rc mismatch on {args} (json={json_mode}): {ra.returncode} vs {rb.returncode}")
+            self.assertEqual(ra.stdout, rb.stdout, f"stdout diverged on {args} (json={json_mode}):\n--- A ---\n{ra.stdout}\n--- B ---\n{rb.stdout}")
+            self.assertEqual(ra.stderr, rb.stderr, f"stderr diverged on {args} (json={json_mode})")
+            self._assert_zero_leaks(save_b, rb, f"pair1 {args}")
+            return ra, rb
+
+        # Create both sealed saves
+        ra_new = _cli(save_a, "new", "--sealed", "--seed", "7", "--clock", "test", "--player", "PairTest", "--content", str(content_a), json_mode=True)
+        rb_new = _cli(save_b, "new", "--sealed", "--seed", "7", "--clock", "test", "--player", "PairTest", "--content", str(content_b), json_mode=True)
+        self.assertEqual(ra_new.returncode, 0, ra_new.stdout)
+        self.assertEqual(rb_new.returncode, 0, rb_new.stdout)
+        self.assertEqual(ra_new.stdout, rb_new.stdout)
+
+        # Every narrator command before anything reveals the difference must be byte-for-byte identical
+        for jm in (True, False):
+            run_both("scene", json_mode=jm)
+            run_both("look", json_mode=jm)
+            run_both("people", json_mode=jm)
+            run_both("people", "--all", json_mode=jm)
+            run_both("status", json_mode=jm)
+            run_both("recap", json_mode=jm)
+            run_both("next", json_mode=jm)
+            run_both("brief", json_mode=jm)
+            run_both("job", "list", json_mode=jm)
+            run_both("contract", "show", json_mode=jm)
+            run_both("promise", "list", json_mode=jm)
+            run_both("act", json_mode=jm)
+            run_both("ledger", json_mode=jm)
+            run_both("history", json_mode=jm)
+
+        # Conversations including asking about the secret that exists ONLY in Save B vs an unknown subject
+        for topic in ("hello", "noodles", "contraband manifest", "survey beacons", "purple elephants"):
+            run_both("talk", "watchful", "--topic", topic, json_mode=True)
+            run_both("talk", "Wanjiru", "--topic", topic, json_mode=False)
+
+        # Wait 1h so Save B fires its extra hidden offscreen transfer & hidden fact at 30m!
+        run_both("wait", "1h", "--through", json_mode=True)
+
+        # Pay Wanjiru for noodles (exercises ledger entry IDs, balances, history)
+        ra_p, _ = run_both("pay", "Wanjiru", "6", "--for", "bowl of noodles", json_mode=True)
+        pid = json.loads(ra_p.stdout)["data"]["proposal_id"]
+        run_both("confirm", pid, "--by-player", "bowl of noodles", json_mode=True)
+        run_both("record", "--with", "Wanjiru", "--text", "Ate noodles at the counter.", json_mode=True)
+
+        # Check all views AFTER the offscreen hidden event fired in Save B
+        for jm in (True, False):
+            run_both("scene", json_mode=jm)
+            run_both("status", json_mode=jm)
+            run_both("recap", json_mode=jm)
+            run_both("history", json_mode=jm)
+            run_both("ledger", json_mode=jm)
+            run_both("brief", json_mode=jm)
+            run_both("check", json_mode=jm)
+            run_both("rebuild", json_mode=jm)
+
+        # Probes of the hidden fact ID and storyteller flags must also be byte-for-byte identical
+        for jm in (True, False):
+            run_both("why", "secret-extra-contraband-manifest", json_mode=jm)
+            run_both("tell", "Wanjiru", "--fact", "secret-extra-contraband-manifest", json_mode=jm)
+            run_both("act", "nonexistent-secret-act", json_mode=jm)
+            run_both("brief", json_mode=jm, storyteller=True)
+            run_both("talk", "Wanjiru", "--topic", "contraband", json_mode=jm, storyteller=True)
+
+        # Backup output differs only in source/destination path, never in counts
+        bak_a = _cli(save_a, "backup", str(self.scratch / "bak_a.db"), json_mode=True)
+        bak_b = _cli(save_b, "backup", str(self.scratch / "bak_b.db"), json_mode=True)
+        self.assertEqual(bak_a.returncode, 0)
+        self.assertEqual(bak_b.returncode, 0)
+        da = json.loads(bak_a.stdout)["data"]
+        db = json.loads(bak_b.stdout)["data"]
+        self.assertEqual(sorted(da.keys()), sorted(db.keys()))
+        self.assertNotIn("event_count", da)
+        self.assertNotIn("wal_frames_total", da)
+
+    def test_paired_saves_differing_secret_truth_identical_until_revealed(self) -> None:
+        """Two sealed saves where Dov's hidden reading says leak vs sound are byte-identical until Dov discloses it."""
+        content_leak = self.scratch / "content_leak"
+        content_sound = self.scratch / "content_sound"
+        shutil.copytree(CONTENT_DIR, content_leak)
+        shutil.copytree(CONTENT_DIR, content_sound)
+
+        # In content_sound, alter ONLY the hidden secret fact and Dov's gated reveal topic (when player mentions Wanjiru)
+        fact_path = content_sound / "facts" / "pm-seal-leaking-vacuum.json"
+        fact_data = json.loads(fact_path.read_text(encoding="utf-8"))
+        fact_data["statement"] = "Patient Margin's cargo-bay inner door seal held steady at zero pressure loss in vacuum."
+        fact_path.write_text(json.dumps(fact_data, indent=2), encoding="utf-8")
+
+        dov_path = content_sound / "people" / "dov-amadi.json"
+        dov = json.loads(dov_path.read_text(encoding="utf-8"))
+        for t in dov.get("topics", []):
+            if t.get("reveals") == "pm-seal-leaking-vacuum":
+                t["says"] = "Wanjiru sent you? All right—look at my gauge strip. Zero pressure drop under vacuum; the door is sound."
+        dov_path.write_text(json.dumps(dov, indent=2), encoding="utf-8")
+
+        save_a = self.scratch / "pair2_leak.db"
+        save_b = self.scratch / "pair2_sound.db"
+        self.assertEqual(
+            _cli(save_a, "new", "--sealed", "--seed", "1", "--clock", "test", "--player", "Mira", "--content", str(content_leak)).returncode,
+            0,
+        )
+        self.assertEqual(
+            _cli(save_b, "new", "--sealed", "--seed", "1", "--clock", "test", "--player", "Mira", "--content", str(content_sound)).returncode,
+            0,
+        )
+
+        # Before revealing the secret: walk to Deck 3, talk to Dov cold, try guarded act, inspect every view
+        steps = [
+            ("scene",),
+            ("move", "Old Company Decks, Deck 3"),
+            ("scene",),
+            ("talk", "lean", "--topic", "hello"),
+            ("talk", "Dov", "--topic", "door readings clause"),
+            ("act", "talk-former-hand"),
+            ("why", "pm-seal-leaking-vacuum"),
+            ("history",),
+            ("recap",),
+            ("status",),
+            ("check",),
+        ]
+        for step in steps:
+            for jm in (True, False):
+                ra = _cli(save_a, *step, json_mode=jm)
+                rb = _cli(save_b, *step, json_mode=jm)
+                self.assertEqual(ra.returncode, rb.returncode, f"rc mismatch on {step}")
+                self.assertEqual(ra.stdout, rb.stdout, f"Premature divergence on {step} (json={jm}):\nA={ra.stdout}\nB={rb.stdout}")
+                self._assert_zero_leaks(save_a, ra, f"pair2_a {step}")
+                self._assert_zero_leaks(save_b, rb, f"pair2_b {step}")
+
+        # Now do the action that CAN reveal the secret: mention Wanjiru to Dov!
+        ra_rev = _cli(save_a, "talk", "Dov", "--topic", "Wanjiru sent me about the door", json_mode=True)
+        rb_rev = _cli(save_b, "talk", "Dov", "--topic", "Wanjiru sent me about the door", json_mode=True)
+        self.assertEqual(ra_rev.returncode, 0)
+        self.assertEqual(rb_rev.returncode, 0)
+        self.assertNotEqual(ra_rev.stdout, rb_rev.stdout, "Saves should diverge once the secret is legitimately revealed")
+        self.assertIn("0.2", ra_rev.stdout)
+        self.assertIn("sound", rb_rev.stdout.lower())
+
+    # ---------- 2. Multi-Seed Sealed Campaigns (Standard, Death, Recast) ----------
+
+    def test_sealed_campaigns_across_seeds_death_and_recast_leak_zero_bytes(self) -> None:
+        """Play sealed campaigns over multiple seeds (including a death and a recast), checking every received byte."""
+        # Campaign A: Seed 1 standard play
+        save1 = self.scratch / "camp_seed1.db"
+        r = _cli(save1, "new", "--sealed", "--seed", "1", "--clock", "test", "--player", "Dee", json_mode=True)
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self._assert_zero_leaks(save1, r, "seed1 new")
+
+        for cmd in [
+            ("scene",),
+            ("look",),
+            ("people",),
+            ("people", "--all"),
+            ("status",),
+            ("recap",),
+            ("job", "list"),
+            ("contract", "show"),
+            ("promise", "list"),
+            ("act",),
+            ("talk", "watchful", "--topic", "hello"),
+            ("talk", "Wanjiru", "--topic", "work"),
+            ("talk", "Wanjiru", "--topic", "patient margin"),
+            ("talk", "young", "--topic", "door"),
+            ("move", "Berth 14"),
+            ("scene",),
+            ("act", "inspect"),
+            ("move", "Wanjiru's Counter"),
+            ("wait", "2h", "--through"),
+            ("scene",),
+            ("history",),
+            ("ledger",),
+            ("brief",),
+            ("why", "pm-seal-leaking-vacuum"),
+            ("brief", "--storyteller"),
+            ("check",),
+            ("rebuild",),
+        ]:
+            for jm in (True, False):
+                res = _cli(save1, *cmd, json_mode=jm)
+                self._assert_zero_leaks(save1, res, f"seed1 {cmd} json={jm}")
+
+        # Campaign B: Seed 11 with a death (resident + player death & heir handoff)
+        save_death = self.scratch / "camp_death.db"
+        r_d = _cli(save_death, "new", "--sealed", "--seed", "11", "--clock", "test", "--player", "Nadia", json_mode=True)
+        self.assertEqual(r_d.returncode, 0, r_d.stdout)
+        self._assert_zero_leaks(save_death, r_d, "death new")
+
+        # Meet Wanjiru, wait until Port Office opens (08:00), walk to Port Office, register Wanjiru as heir,
+        # then trigger a fatal accident via attempt
+        r_t = _cli(save_death, "talk", "watchful", "--topic", "hello", json_mode=True)
+        self._assert_zero_leaks(save_death, r_t, "death talk wanjiru")
+        self.assertEqual(_cli(save_death, "wait", "2h", "--through").returncode, 0)
+        self.assertEqual(_cli(save_death, "move", "Docks Concourse").returncode, 0)
+        self.assertEqual(_cli(save_death, "move", "Port Office").returncode, 0)
+        r_h = _cli(save_death, "heir", "name", "Wanjiru Lindqvist", json_mode=True)
+        self._assert_zero_leaks(save_death, r_h, "death heir name")
+        self.assertEqual(r_h.returncode, 0, r_h.stdout)
+        hp = json.loads(r_h.stdout)["data"]["proposal_id"]
+        r_hc = _cli(save_death, "confirm", hp, "--by-player", "register Wanjiru as heir", json_mode=True)
+        self._assert_zero_leaks(save_death, r_hc, "death heir confirm")
+
+        # Fatal accident via ordinary `die` act in `attempt`
+        die_acts = json.dumps([{"act": "die", "who": "Nadia", "cause": "crushed under a shifted cargo strut"}])
+        r_die = _cli(save_death, "attempt", "--text", "Step beneath a failing hoist", "--acts", die_acts, json_mode=True)
+        self._assert_zero_leaks(save_death, r_die, "death attempt")
+        self.assertEqual(r_die.returncode, 0, r_die.stdout)
+        dp = json.loads(r_die.stdout)["data"]["proposal_id"]
+        r_dc = _cli(save_death, "confirm", dp, "--by-player", "yes", json_mode=True)
+        self._assert_zero_leaks(save_death, r_dc, "death confirm")
+
+        for cmd in [("scene",), ("look",), ("status",), ("recap",), ("history",), ("ledger",), ("brief",), ("check",)]:
+            for jm in (True, False):
+                res = _cli(save_death, *cmd, json_mode=jm)
+                self._assert_zero_leaks(save_death, res, f"post-death {cmd} json={jm}")
+
+        # Campaign C: Seed 4 with --recast
+        save_recast = self.scratch / "camp_recast.db"
+        r_rc = _cli(save_recast, "new", "--sealed", "--recast", "--seed", "4", "--clock", "test", "--player", "KofiTest", json_mode=True)
+        self.assertEqual(r_rc.returncode, 0, r_rc.stdout)
+        self._assert_zero_leaks(save_recast, r_rc, "recast new")
+
+        for cmd in [
+            ("scene",),
+            ("look",),
+            ("people",),
+            ("talk", "watchful", "--topic", "hello"),
+            ("talk", "watchful", "--topic", "ships"),
+            ("move", "Docks Concourse"),
+            ("scene",),
+            ("wait", "3h", "--through"),
+            ("scene",),
+            ("recap",),
+            ("history",),
+            ("ledger",),
+            ("brief",),
+            ("check",),
+            ("rebuild",),
+            ("brief", "--storyteller"),
+        ]:
+            for jm in (True, False):
+                res = _cli(save_recast, *cmd, json_mode=jm)
+                self._assert_zero_leaks(save_recast, res, f"recast {cmd} json={jm}")
+
+    # ---------- 3. Uniform Stage Directions & Identical-Shaped Refusals ----------
+
+    def test_stage_directions_uniform_and_refusals_identical_shape(self) -> None:
+        save = self.scratch / "shape.db"
+        self.assertEqual(_cli(save, "new", "--sealed", "--seed", "1", "--clock", "test", "--player", "Dee").returncode, 0)
+
+        # Visit multiple rooms to inspect residents WITH secrets (Wanjiru, Dov) and WITHOUT secrets (Tunde/Amara/Sunniva)
+        seen_key_sets: set[tuple[str, ...]] = set()
+        forbidden_meta = ("secret", "hiding", "hidden", "conceal", "avoiding", "holding back", "withholding")
+
+        for place in (None, "Old Company Decks, Deck 3", "Wanjiru's Counter", "Docks Concourse"):
+            if place:
+                self.assertEqual(_cli(save, "move", place).returncode, 0)
+            r_sc = _cli(save, "scene", json_mode=True)
+            self.assertEqual(r_sc.returncode, 0)
+            sc = json.loads(r_sc.stdout)["data"]
+            for p in sc["people"]:
+                self.assertIn("directions", p)
+                dirs = p["directions"]
+                seen_key_sets.add(tuple(sorted(dirs.keys())))
+                for val in dirs.values():
+                    self.assertTrue(isinstance(val, str) and val.strip())
+                    for bad in forbidden_meta:
+                        self.assertNotIn(bad, val.lower(), f"Meta secrecy word {bad!r} in directions: {dirs}")
+
+        self.assertEqual(
+            seen_key_sets,
+            {("greeting", "manner", "mood", "open_want", "refusal", "voice")},
+        )
+
+        # Walk back to Deck 3 and compare Dov's talk shapes: greeting vs guarded hidden subject vs unknown subject vs repeat
+        self.assertEqual(_cli(save, "move", "Wanjiru's Counter").returncode, 0)
+        self.assertEqual(_cli(save, "move", "Old Company Decks, Deck 3").returncode, 0)
+        talk_shapes: list[tuple[str, set[str]]] = []
+        for label, topic in [
+            ("greeting", "hello"),
+            ("guarded_hidden", "door readings silence clause"),
+            ("unknown_subject", "purple elephants"),
+            ("repeat_unknown", "purple elephants"),
+        ]:
+            rt = _cli(save, "talk", "lean", "--topic", topic, json_mode=True)
+            self.assertEqual(rt.returncode, 0, rt.stdout)
+            td = json.loads(rt.stdout)["data"]
+            keys = set(td.keys()) - {"woken"}
+            talk_shapes.append((label, keys))
+            self.assertNotIn("reply", td)
+            self.assertNotIn("repeated", td)
+            self.assertNotIn("storyteller_only", td)
+            self.assertTrue(td["topics"], f"{label} should carry spoken line in topics")
+            for t_item in td["topics"]:
+                self.assertEqual(set(t_item.keys()), {"says"})
+
+        first_keys = talk_shapes[0][1]
+        for label, keys in talk_shapes[1:]:
+            self.assertEqual(keys, first_keys, f"talk shape differed for {label}: {keys} vs {first_keys}")
+
+        # Refusals for hidden/private/unmet IDs must match nonexistent IDs byte-for-byte
+        pairs = [
+            (("why", "pm-seal-leaking-vacuum"), ("why", "no-such-fact-xyz")),
+            (("tell", "Dov", "--fact", "pm-seal-leaking-vacuum"), ("tell", "Dov", "--fact", "no-such-fact-xyz")),
+            (("act", "talk-former-hand"), ("act", "no-such-action-xyz")),
+            (("contract", "show", "margin-seal-loan"), ("contract", "show", "no-such-contract-xyz")),
+            (("talk", "mirembe-castellanos", "--topic", "hi"), ("talk", "no-such-person-xyz", "--topic", "hi")),
+        ]
+        for hidden_cmd, fake_cmd in pairs:
+            rh = _cli(save, *hidden_cmd, json_mode=True)
+            rf = _cli(save, *fake_cmd, json_mode=True)
+            self.assertEqual(rh.returncode, 2, f"{hidden_cmd}: {rh.stdout}")
+            self.assertEqual(rf.returncode, 2, f"{fake_cmd}: {rf.stdout}")
+            self.assertEqual(rh.stdout, rf.stdout, f"Refusal mismatch: {hidden_cmd} vs {fake_cmd}")
+
+    # ---------- 4. Sealed Lifecycle, Maintenance on Corruption, and Unseal ----------
+
+    def test_sealed_unseal_lifecycle_corrupt_maintenance_and_post_death_unseal(self) -> None:
+        save = self.scratch / "lifecycle.db"
+        self.assertEqual(_cli(save, "new", "--sealed", "--seed", "1", "--clock", "test", "--player", "Dee").returncode, 0)
+
+        # Every --storyteller command refuses with exit 2 and no secret
+        for cmd in (
+            ("brief",),
+            ("look",),
+            ("people",),
+            ("talk", "watchful", "--topic", "hi"),
+            ("history",),
+            ("ledger",),
+            ("check",),
+            ("job", "list"),
+            ("contract", "show"),
+            ("promise", "list"),
+            ("act",),
+            ("scene",),
+        ):
+            r = _cli(save, *cmd, json_mode=True, storyteller=True)
+            self.assertEqual(r.returncode, 2, f"{cmd} --storyteller was not refused: {r.stdout}")
+            self._assert_zero_leaks(save, r, f"sealed storyteller {cmd}")
+
+        # Corrupt a copy and verify `check` and `rebuild` report problems without leaking hidden IDs/names
+        corrupt = self.scratch / "corrupt.db"
+        self.assertEqual(_cli(save, "backup", str(corrupt), json_mode=True).returncode, 0)
+        conn = sqlite3.connect(str(corrupt))
+        conn.execute("UPDATE facts SET summary = 'CORRUPTED' WHERE id = 'pm-seal-leaking-vacuum'")
+        conn.commit()
+        conn.close()
+        r_chk = _cli(corrupt, "check", json_mode=True)
+        self.assertEqual(r_chk.returncode, 0, r_chk.stdout)
+        chk_data = json.loads(r_chk.stdout)["data"]
+        self.assertFalse(chk_data["ok"])
+        self.assertIn("problem", chk_data)
+        self.assertNotIn("pm-seal-leaking-vacuum", r_chk.stdout)
+        self.assertNotIn("CORRUPTED", r_chk.stdout)
+
+        conn = sqlite3.connect(str(corrupt))
+        conn.execute("UPDATE events SET event_hash = 'tampered-hash' WHERE seq = 3")
+        conn.commit()
+        conn.close()
+        r_reb = _cli(corrupt, "rebuild", json_mode=True)
+        self.assertEqual(r_reb.returncode, 2, r_reb.stdout)
+        self.assertNotIn("tampered-hash", r_reb.stdout)
+        self.assertNotIn("pm-seal-leaking-vacuum", r_reb.stdout)
+
+        # `unseal` requires confirmation; `decline` keeps save sealed
+        ru1 = _cli(save, "unseal", json_mode=True)
+        self.assertEqual(ru1.returncode, 0, ru1.stdout)
+        p1 = json.loads(ru1.stdout)["data"]["proposal_id"]
+        self.assertEqual(_cli(save, "decline", p1, json_mode=True).returncode, 0)
+        self.assertEqual(_cli(save, "brief", json_mode=True, storyteller=True).returncode, 2)
+
+        # Even if the player dies with no heir, `unseal` + `confirm` works for post-campaign inspection!
+        die_acts = json.dumps([{"act": "die", "who": "Dee", "cause": "airlock failure"}])
+        r_die = _cli(save, "attempt", "--text", "Cycle the airlock unsuited", "--acts", die_acts, json_mode=True)
+        self.assertEqual(r_die.returncode, 0, r_die.stdout)
+        dp = json.loads(r_die.stdout)["data"]["proposal_id"]
+        self.assertEqual(_cli(save, "confirm", dp, "--by-player", "yes", json_mode=True).returncode, 0)
+
+        ru2 = _cli(save, "unseal", json_mode=True)
+        self.assertEqual(ru2.returncode, 0, ru2.stdout)
+        p2 = json.loads(ru2.stdout)["data"]["proposal_id"]
+        rc2 = _cli(save, "confirm", p2, "--by-player", "campaign finished", json_mode=True)
+        self.assertEqual(rc2.returncode, 0, rc2.stdout)
+        self.assertTrue(json.loads(rc2.stdout)["data"]["result"]["unsealed"])
+
+        # Unsealing is recorded in the event log, survives rebuild, and enables --storyteller
+        self.assertEqual(_cli(save, "rebuild", json_mode=True).returncode, 0)
+        r_st = _cli(save, "brief", json_mode=True, storyteller=True)
+        self.assertEqual(r_st.returncode, 0, r_st.stdout)
+        self.assertIn("storyteller_only", json.loads(r_st.stdout)["data"])
+        r_hist = _cli(save, "history", json_mode=False)
+        self.assertIn("unsealed", r_hist.stdout.lower())
+        # Second unseal refuses cleanly
+        self.assertEqual(_cli(save, "unseal", json_mode=True).returncode, 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
