@@ -1,0 +1,7 @@
+{
+  "id": "veridian-loop-spares-demand",
+  "statement": "Refinery stations on Vesta and Pallas pay a premium for vacuum seals and pump spares hauled on the Veridian Loop.",
+  "truth": true,
+  "hidden": false,
+  "about": ["veridian-loop", "daria-osei", "berths-north"]
+}

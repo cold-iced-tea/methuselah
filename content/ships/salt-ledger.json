@@ -13,7 +13,9 @@
     "dock_stay_days": 28
   },
   "departure_conditions": null,
-  "crew": [],
+  "crew": [
+    {"role": "master", "person": "ibrahim-soro"}
+  ],
   "berths": [
     {"role": "cargo-clerk", "pay": 1600, "voyage_duration": "14w", "status": "closed", "note": "Filled through corporate dispatch"}
   ],

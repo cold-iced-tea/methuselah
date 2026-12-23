@@ -13,8 +13,8 @@
   },
   "crew": [
     {"role": "captain", "person": "harun-taleb"},
-    {"role": "first-mate", "person": "sanaa-haddad"},
-    {"role": "deckhand", "person": "amara-ndiaye"},
+    {"role": "first-mate", "person": "mariam-abebe"},
+    {"role": "deckhand", "person": "noor-rahman"},
     {"role": "general-hand", "person": null}
   ],
   "berths": [
