@@ -1,0 +1,25 @@
+{
+  "id": "sunniva-achebe",
+  "name": "Sunniva Achebe",
+  "age": 23,
+  "home": "rings-clinic",
+  "job": {
+    "title": "Clinic technician",
+    "place": "rings-clinic",
+    "pay": 42
+  },
+  "money": 310,
+  "traits": ["precise", "quiet", "uninvolved-with-docks"],
+  "skills": ["centrifuge-monitoring", "medical-intake"],
+  "wants": ["finish-shift", "save-for-outer-ring-rent"],
+  "relationships": [
+    {"to": "wanjiru-lindqvist", "kind": "acquaintance", "note": "Occasionally receives parcels from the Docks"}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "21:00", "place": "rings-clinic", "activity": "monitoring-ward"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "21:00", "to": "07:00", "place": "old-company-decks", "activity": "off-shift"}
+  ],
+  "knows": [
+    {"fact": "clinic-centrifuge-fact", "source": "clinic-training", "willing_when": "always"}
+  ]
+}

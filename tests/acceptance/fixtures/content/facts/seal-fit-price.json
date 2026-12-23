@@ -1,0 +1,7 @@
+{
+  "id": "seal-fit-price",
+  "statement": "Fitting a new inner cargo-bay pressure door seal costs 1,900 scrip and takes two days.",
+  "truth": true,
+  "hidden": false,
+  "about": ["dock-fitter", "patient-margin"]
+}

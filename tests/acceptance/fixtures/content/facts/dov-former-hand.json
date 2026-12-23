@@ -1,0 +1,7 @@
+{
+  "id": "dov-former-hand",
+  "statement": "Dov Amadi walked off the Patient Margin and bunks on Deck 3 of the Old Company Decks.",
+  "truth": true,
+  "hidden": false,
+  "about": ["dov-amadi", "patient-margin", "old-company-decks"]
+}

@@ -1,0 +1,7 @@
+{
+  "id": "trace-margin-returned",
+  "statement": "Port registry logged the Patient Margin returning after nine weeks with emergency seal patching.",
+  "truth": true,
+  "hidden": false,
+  "about": ["patient-margin", "port-office"]
+}

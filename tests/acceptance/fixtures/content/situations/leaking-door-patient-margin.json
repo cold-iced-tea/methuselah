@@ -1,0 +1,78 @@
+{
+  "id": "leaking-door-patient-margin",
+  "summary": "The inner cargo-bay pressure door seal on $ship leaks in vacuum; $captain plans to sail without fitting a new seal unless funded before departure.",
+  "roles": [
+    {"role": "captain", "type": "person", "requires": ["ship-command"], "cast": "oyelaran"},
+    {"role": "first_mate", "type": "person", "requires": ["navigation"], "cast": "ines-barrow"},
+    {"role": "former_hand", "type": "person", "requires": ["pressure-seals"], "cast": "dov-amadi"},
+    {"role": "witness", "type": "person", "requires": ["gauge-monitoring"], "cast": "teo"},
+    {"role": "recruit", "type": "person", "requires": ["cargo-handling"], "cast": "tunde-bhatt"},
+    {"role": "lender", "type": "person", "requires": ["bookkeeping"], "cast": "wanjiru-lindqvist"},
+    {"role": "fitter", "type": "person", "requires": ["pressure-seals"], "cast": "dock-fitter"},
+    {"role": "ship", "type": "ship", "requires": ["independent"], "cast": "patient-margin"},
+    {"role": "berth", "type": "place", "requires": ["berth"], "cast": "berth-14"},
+    {"role": "counter", "type": "place", "requires": ["counter"], "cast": "docks-counter"},
+    {"role": "port_office", "type": "place", "requires": ["office"], "cast": "port-office"}
+  ],
+  "hidden_facts": [
+    "seal-leak-hidden",
+    "inspection-predates-voyage",
+    "dov-silence-clause"
+  ],
+  "pressures": [
+    {
+      "after": "6h",
+      "if": [{"op": "contract_not_signed", "contract": "margin-berth-contract"}],
+      "effects": [
+        {"op": "contract_sign", "contract": "margin-berth-contract", "person": "$recruit"},
+        {"op": "person_changes_job", "person": "$recruit", "title": "General hand", "place": "$berth"}
+      ]
+    },
+    {
+      "after": "3d",
+      "if": [{"op": "ship_in_dock", "ship": "$ship"}],
+      "effects": [
+        {"op": "ship_departs", "ship": "$ship"},
+        {"op": "trace_appears", "where_or_who": "$berth", "fact": "trace-margin-departed"}
+      ]
+    }
+  ],
+  "resolutions": [
+    {
+      "if": [{"op": "contract_state", "contract": "margin-seal-loan", "state": "signed"}],
+      "effects": [
+        {"op": "physical_value_changes", "target": "$ship", "field": "seal_integrity", "value": "repaired"},
+        {"op": "trace_appears", "where_or_who": "$berth", "fact": "trace-margin-repaired"},
+        {"op": "ship_arrives", "ship": "$ship", "after": "9w"},
+        {"op": "contract_fulfill", "contract": "margin-seal-loan", "repayment_rate": 1.08}
+      ]
+    }
+  ],
+  "default_outcomes": [
+    {
+      "chance": 0.5,
+      "effects": [
+        {"op": "ship_arrives", "ship": "$ship", "after": "12w"},
+        {"op": "trace_appears", "where_or_who": "$port_office", "fact": "trace-margin-returned"}
+      ]
+    },
+    {
+      "chance": 0.5,
+      "effects": [
+        {"op": "ship_lost", "ship": "$ship", "after": "12w"},
+        {"op": "trace_appears", "where_or_who": "$port_office", "fact": "trace-margin-overdue"}
+      ]
+    }
+  ],
+  "traces": [
+    {"when": "start", "where_or_who": "$counter", "fact": "margin-crew-tab"},
+    {"when": "departed", "where_or_who": "$berth", "fact": "trace-margin-departed"},
+    {"when": "resolved", "where_or_who": "$port_office", "fact": "trace-margin-returned"},
+    {"when": "lost", "where_or_who": "$port_office", "fact": "trace-margin-overdue"}
+  ],
+  "ways_in": [
+    "Ask $lender at $counter about work or the crew tab",
+    "Inspect $ship at $berth with $first_mate or $witness",
+    "Track down $former_hand or check the public filing at $port_office"
+  ]
+}

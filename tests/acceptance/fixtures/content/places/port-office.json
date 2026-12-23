@@ -1,0 +1,10 @@
+{
+  "id": "port-office",
+  "name": "Ceres Port Office",
+  "description": "Public berth registry, inspection filings, and overdue-vessel notices posted behind scratched glass.",
+  "exits": [
+    {"to": "docks-counter", "minutes": 10},
+    {"to": "berth-14", "minutes": 15}
+  ],
+  "open_hours": {"from": "08:00", "to": "18:00"}
+}

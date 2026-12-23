@@ -1,0 +1,7 @@
+{
+  "id": "inspection-predates-voyage",
+  "statement": "The filed pressure-door inspection was done pressurized in dock before the last voyage [CANARY-DOCK-INSPECT-882].",
+  "truth": true,
+  "hidden": true,
+  "about": ["patient-margin", "port-office", "oyelaran"]
+}

@@ -1,0 +1,7 @@
+{
+  "id": "trace-margin-repaired",
+  "statement": "Berth 14 repair docket confirms a new cargo-bay seal was fitted before the Patient Margin sailed.",
+  "truth": true,
+  "hidden": false,
+  "about": ["patient-margin", "berth-14", "dock-fitter"]
+}

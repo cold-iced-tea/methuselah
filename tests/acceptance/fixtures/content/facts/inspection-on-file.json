@@ -1,0 +1,7 @@
+{
+  "id": "inspection-on-file",
+  "statement": "Port office records show a passed pressure-door inspection for the Patient Margin.",
+  "truth": true,
+  "hidden": false,
+  "about": ["patient-margin", "port-office"]
+}

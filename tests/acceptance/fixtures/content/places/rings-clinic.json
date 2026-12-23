@@ -1,0 +1,9 @@
+{
+  "id": "rings-clinic",
+  "name": "Rings Centrifuge Clinic",
+  "description": "A quiet 1 g spinning ward where long-life patients wait out months of treatment behind glass.",
+  "exits": [
+    {"to": "old-company-decks", "minutes": 25}
+  ],
+  "open_hours": {"from": "07:00", "to": "21:00"}
+}

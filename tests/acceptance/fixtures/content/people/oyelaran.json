@@ -1,0 +1,29 @@
+{
+  "id": "oyelaran",
+  "name": "Captain Oyelaran",
+  "age": 60,
+  "home": "berth-14",
+  "job": {
+    "title": "Master of Patient Margin",
+    "place": "berth-14",
+    "pay": 0
+  },
+  "money": 900,
+  "traits": ["proud", "tired", "cash-strapped"],
+  "skills": ["astrogation", "ship-command", "contract-law"],
+  "wants": ["complete-hygiea-run", "avoid-port-hold"],
+  "relationships": [
+    {"to": "ines-barrow", "kind": "first-mate", "note": "Relies on Ines to keep the berth staffed"},
+    {"to": "dov-amadi", "kind": "former-crew", "note": "Holds silence clause over Dov's unpaid 1400 scrip"}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "24:00", "place": "berth-14", "activity": "supervising-berth"}
+  ],
+  "knows": [
+    {"fact": "margin-sails-in-three-days", "source": "ship-orders", "willing_when": "always"},
+    {"fact": "inspection-on-file", "source": "port-filing", "willing_when": "always"},
+    {"fact": "seal-leak-hidden", "source": "ship-log", "willing_when": "never"},
+    {"fact": "inspection-predates-voyage", "source": "port-filing", "willing_when": "never"},
+    {"fact": "dov-silence-clause", "source": "signed-contract", "willing_when": "never"}
+  ]
+}

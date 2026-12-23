@@ -1,0 +1,10 @@
+{
+  "id": "berth-14",
+  "name": "Berth 14",
+  "description": "A scarred independent-hauler slip along the Docks rim, smelling of ozone, brine, and grease.",
+  "exits": [
+    {"to": "docks-counter", "minutes": 8},
+    {"to": "port-office", "minutes": 15}
+  ],
+  "open_hours": {"from": "00:00", "to": "24:00"}
+}

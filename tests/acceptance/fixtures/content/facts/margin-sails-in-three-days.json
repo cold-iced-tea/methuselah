@@ -1,0 +1,7 @@
+{
+  "id": "margin-sails-in-three-days",
+  "statement": "The hauler Patient Margin is scheduled to depart Berth 14 in three days for a nine-week run.",
+  "truth": true,
+  "hidden": false,
+  "about": ["patient-margin", "berth-14"]
+}
