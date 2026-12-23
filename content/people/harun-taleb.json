@@ -65,7 +65,7 @@
         "sun"
       ],
       "from": "07:00",
-      "to": "12:00",
+      "to": "10:30",
       "place": "berths-north",
       "activity": "Deck maintenance and cargo prep"
     },
@@ -79,8 +79,8 @@
         "sat",
         "sun"
       ],
-      "from": "12:00",
-      "to": "12:15",
+      "from": "10:30",
+      "to": "10:45",
       "place": "berths-north",
       "activity": "Transit to Wanjiru's Counter"
     },
@@ -94,8 +94,8 @@
         "sat",
         "sun"
       ],
-      "from": "12:15",
-      "to": "13:15",
+      "from": "10:45",
+      "to": "11:45",
       "place": "wanjiru-counter",
       "activity": "Midday bowl and hearing out hands"
     },
@@ -109,8 +109,8 @@
         "sat",
         "sun"
       ],
-      "from": "13:15",
-      "to": "13:30",
+      "from": "11:45",
+      "to": "12:00",
       "place": "wanjiru-counter",
       "activity": "Transit to Berths North"
     },
@@ -124,10 +124,10 @@
         "sat",
         "sun"
       ],
-      "from": "13:30",
+      "from": "12:00",
       "to": "24:00",
       "place": "berths-north",
-      "activity": "Evening watch aboard the Iron Lantern"
+      "activity": "Afternoon and evening watch aboard the Iron Lantern"
     }
   ],
   "knows": [
@@ -262,7 +262,29 @@
       "says": "My open deckhand berth is a signed working bunk, rations included, share on return. Station shifts pay less per month, less risk—your pick, no penalty to walk.",
       "when": [
         {
-          "type": "always"
+          "type": "ship_status",
+          "ship": "iron-lantern",
+          "status": "berthed"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "prices",
+        "pay",
+        "berth",
+        "what is a berth"
+      ],
+      "says": "Berth's filled or we're already under way—check back next docking.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "ship_status",
+            "ship": "iron-lantern",
+            "status": "berthed"
+          }
         }
       ],
       "reveals": null
@@ -322,5 +344,27 @@
   "greeting": "Yeah? Speak up—the deck fan swallows half the words down here.",
   "refusal_reply": "Good. No use carrying a reluctant hand past the outer beacon.",
   "repeat_reply": "Same rate, same departure. Asking twice won't add scrip to the pot.",
-  "wake_reply": "He boots up on one elbow, squinting as if trying to read a manifest in the dark. 'If the dock master wants fees at this hour, he can send a clerk.'"
+  "wake_reply": "He boots up on one elbow, squinting as if trying to read a manifest in the dark. 'If the dock master wants fees at this hour, he can send a clerk.'",
+  "reactions": {
+    "threat": {
+      "kind": "stand_firm",
+      "trust_delta": -30,
+      "says": "You want to shove on my deck? Try it past the rail and see how fast the crew throws your boots down the collar."
+    },
+    "lie": {
+      "kind": "challenge",
+      "trust_delta": -15,
+      "says": "Check your numbers before you spin me a story. I've run lean haulers longer than you've worn mag-boots."
+    },
+    "insult": {
+      "kind": "spread_word",
+      "trust_delta": -15,
+      "says": "Mouth off again and I'll tell every captain on North Berths not to let you near a gangway."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": 5,
+      "says": "Appreciate the nerve, though my sister gets my mess already. Put somebody on shore who won't vanish for months."
+    }
+  }
 }

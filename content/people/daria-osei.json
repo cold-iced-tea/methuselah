@@ -191,7 +191,70 @@
       "says": "One cargo-hand berth open for the 28 August turn. 1,100 scrip, eleven weeks, and bring a valid vacuum safety certificate.",
       "when": [
         {
-          "type": "always"
+          "type": "ship_status",
+          "ship": "veridian-loop",
+          "status": "berthed"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "berth",
+        "hire",
+        "cargo-hand",
+        "hand"
+      ],
+      "says": "We're out on the Belt loop—no open berth till next docking.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "ship_status",
+              "ship": "veridian-loop",
+              "status": "departed"
+            },
+            {
+              "type": "ship_status",
+              "ship": "veridian-loop",
+              "status": "in_transit"
+            }
+          ]
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "berth",
+        "hire",
+        "cargo-hand",
+        "hand"
+      ],
+      "says": "Veridian Loop is off the schedule—no berth open.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "veridian-loop",
+          "status": "lost"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "berth",
+        "hire",
+        "cargo-hand",
+        "hand"
+      ],
+      "says": "We're back in port turning cargo. Check the board when the next turn opens.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "veridian-loop",
+          "status": "arrived"
         }
       ],
       "reveals": null
@@ -255,7 +318,7 @@
         "what is a berth",
         "refuse"
       ],
-      "says": "Our open cargo-hand berth is a signed loop turn: bunk, rations, share on return. You're free to pass—no fee, no grudge.",
+      "says": "A cargo-hand berth on the loop is a signed turn: bunk, rations, share on return. You're always free to pass—no fee, no grudge.",
       "when": [
         {
           "type": "always"
@@ -267,5 +330,27 @@
   "greeting": "Morning. Keep it short—we turn cargo fast on this loop.",
   "refusal_reply": "Fine by me. I'd rather fill a berth from someone who actually wants the turn.",
   "repeat_reply": "Already stamped that answer once today. Nothing new on my sheet.",
-  "wake_reply": "She props herself up with her watch-strap coiled round two fingers. 'Customs doesn't open till daylight, and neither do I.'"
+  "wake_reply": "She props herself up with her watch-strap coiled round two fingers. 'Customs doesn't open till daylight, and neither do I.'",
+  "reactions": {
+    "threat": {
+      "kind": "call_port_office",
+      "trust_delta": -25,
+      "says": "Touch one manifest strap and I log a port hold with North Berths security inside two minutes."
+    },
+    "lie": {
+      "kind": "challenge",
+      "trust_delta": -15,
+      "says": "Your story's off by two stamps. Don't try running fiction past a carrier purser."
+    },
+    "insult": {
+      "kind": "dismiss",
+      "trust_delta": -10,
+      "says": "I hear worse from customs clerks before breakfast. Next."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": 5,
+      "says": "I spend eleven weeks at a time off-rock. You want an heir who'll actually be on Ceres to sign."
+    }
+  }
 }

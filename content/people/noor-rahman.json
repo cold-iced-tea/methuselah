@@ -326,5 +326,27 @@
   "greeting": "Morning. Need a hand spotting something on the manifest?",
   "refusal_reply": "Sure, no worry. Saves me erasing a line later.",
   "repeat_reply": "Uh—same thing I told you just now, I think.",
-  "wake_reply": "He jerks awake dropping his grease pencil behind the frame and mutters a quick apology. 'Wait—is it watch already? No? Oh, good.'"
+  "wake_reply": "He jerks awake dropping his grease pencil behind the frame and mutters a quick apology. 'Wait—is it watch already? No? Oh, good.'",
+  "reactions": {
+    "threat": {
+      "kind": "yield_once",
+      "trust_delta": -25,
+      "says": "He shrinks back clutching his scrap tags and nods fast. 'All right—fine, just stop shouting, okay? I'll do it this once. Don't expect me to speak to you after.'"
+    },
+    "lie": {
+      "kind": "challenge",
+      "trust_delta": -15,
+      "says": "Hey—that isn't what the cargo tag says at all. Don't get me blamed for it."
+    },
+    "insult": {
+      "kind": "dismiss",
+      "trust_delta": -10,
+      "says": "Yeah, sure, I'm used to it. Whatever."
+    },
+    "named_heir": {
+      "accepts": true,
+      "trust_delta": 15,
+      "says": "Me? Really? I don't even own my own harness yet—yeah, okay, I'd keep everything safe for you."
+    }
+  }
 }

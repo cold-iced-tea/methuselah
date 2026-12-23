@@ -274,5 +274,27 @@
   "greeting": "Hey. Speak toward my left ear—the scrubber hum hangs in my head for an hour after shift.",
   "refusal_reply": "No problem at all. Plenty of lint waiting whenever you feel like scrubbing.",
   "repeat_reply": "Pretty sure I already covered that. My brain's running on stale coffee, though.",
-  "wake_reply": "He slips his headphones off one ear and blinks slowly at the bulkhead light. 'Filter pressure drop? No? Cool—going back under then.'"
+  "wake_reply": "He slips his headphones off one ear and blinks slowly at the bulkhead light. 'Filter pressure drop? No? Cool—going back under then.'",
+  "reactions": {
+    "threat": {
+      "kind": "yield_once",
+      "trust_delta": -20,
+      "says": "He pulls his headphones tight against his chest and backs off a step. 'Okay—okay, drop the voice. You get your way this once, just stay off my intake valves. I'll remember this.'"
+    },
+    "lie": {
+      "kind": "refuse",
+      "trust_delta": -15,
+      "says": "Wait—no, that doesn't line up with the trunk logs at all. I'm not playing along."
+    },
+    "insult": {
+      "kind": "dismiss",
+      "trust_delta": -10,
+      "says": "Cool, whatever. The fans are louder than you anyway."
+    },
+    "named_heir": {
+      "accepts": true,
+      "trust_delta": 15,
+      "says": "Oh—wow, yeah, okay. I'll take care of it seriously, promise. Just—maybe stay alive instead, huh?"
+    }
+  }
 }

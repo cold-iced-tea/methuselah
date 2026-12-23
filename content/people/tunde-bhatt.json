@@ -329,10 +329,127 @@
       "says": "Nine weeks out, 1,400 on return. Port office file says she's inspected clean. I'm thinking of putting my name down before somebody else grabs it.",
       "when": [
         {
-          "type": "always"
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "berthed"
+        },
+        {
+          "type": "fact_visible",
+          "fact": "pm-seal-leaking-vacuum",
+          "hidden": true
         }
       ],
       "reveals": "pm-door-inspected-clean"
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "berth",
+        "ship",
+        "hauler",
+        "leave"
+      ],
+      "says": "I heard what that door actually does in vacuum. Not putting my name down on a leaking ship.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "berthed"
+        },
+        {
+          "type": "fact_visible",
+          "fact": "pm-seal-leaking-vacuum",
+          "hidden": false
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "berth",
+        "ship",
+        "hauler",
+        "leave"
+      ],
+      "says": "She's under a port hold—not sailing anywhere. Guess I'm stuck loading crates on Ceres a bit longer.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "grounded"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "berth",
+        "ship",
+        "hauler",
+        "leave"
+      ],
+      "says": "She already cleared berth. Guess whoever signed first got the bunk.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "departed"
+            },
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "in_transit"
+            }
+          ]
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "berth",
+        "ship",
+        "hauler",
+        "leave"
+      ],
+      "says": "Port posted her overdue and presumed lost. Glad I didn't sail on that door.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "lost"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "berth",
+        "ship",
+        "hauler",
+        "leave"
+      ],
+      "says": "She made it back in one piece. Still glad I checked the papers twice.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "arrived"
+        }
+      ],
+      "reveals": null
     },
     {
       "ask": [
@@ -384,6 +501,56 @@
       ],
       "says": "My mum works the filing desks at the port office. She wants me staying on Ceres until I've got a proper card in my pocket. I haven't bothered telling her about Friday.",
       "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "berthed"
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "tunde-bhatt",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "friday"
+            },
+            {
+              "type": "asked_about",
+              "topic": "leave"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "tunde-wants-pm-berth"
+            }
+          ]
+        }
+      ],
+      "reveals": "tunde-wants-pm-berth"
+    },
+    {
+      "ask": [
+        "mother",
+        "family",
+        "meera",
+        "neighbours",
+        "neighbors"
+      ],
+      "says": "My mum works the filing desks at the port office. She wants me staying on Ceres until I've got a proper card in my pocket. Looks like she got her wish for now.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "ship_status",
+            "ship": "patient-margin",
+            "status": "berthed"
+          }
+        },
         {
           "type": "any",
           "conds": [
@@ -497,5 +664,27 @@
   "greeting": "Hey. Off shift right now—you looking at the same boards I am?",
   "refusal_reply": "Your call. Leaves more room on the concourse line for me.",
   "repeat_reply": "Told you already—nothing changed since you sat down.",
-  "wake_reply": "He snaps awake grinning sheepishly, one heel tangled in his transit strap. 'Thought you were my mum checking if I left early. What's up?'"
+  "wake_reply": "He snaps awake grinning sheepishly, one heel tangled in his transit strap. 'Thought you were my mum checking if I left early. What's up?'",
+  "reactions": {
+    "threat": {
+      "kind": "stand_firm",
+      "trust_delta": -25,
+      "says": "He squares up on the balls of his mag-boots. 'You don't scare me—my mum hits harder with a clipboard. Back off.'"
+    },
+    "lie": {
+      "kind": "challenge",
+      "trust_delta": -15,
+      "says": "Nice try, I work these docks every morning. Tell me straight next time."
+    },
+    "insult": {
+      "kind": "spread_word",
+      "trust_delta": -15,
+      "says": "Keep mouthing off and watch how slow your luggage moves on the concourse."
+    },
+    "named_heir": {
+      "accepts": true,
+      "trust_delta": 15,
+      "says": "Ha—seriously? Guess if you trust me with your scrip, I'll finally stop begging for a cert fee. No promises I stay on the rock, though!"
+    }
+  }
 }

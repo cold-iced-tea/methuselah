@@ -315,5 +315,27 @@
   "greeting": "Good morning. I have a few minutes before my next sitting—how may I help?",
   "refusal_reply": "Of course. No one is obligated to accept a committee assignment or a dock contract.",
   "repeat_reply": "As I stated a moment ago, my position on that point has not shifted.",
-  "wake_reply": "He sits up smoothing a crease that isn't there, voice crisp despite the hour. 'Leave any petition with my clerk when the office opens.'"
+  "wake_reply": "He sits up smoothing a crease that isn't there, voice crisp despite the hour. 'Leave any petition with my clerk when the office opens.'",
+  "reactions": {
+    "threat": {
+      "kind": "call_port_office",
+      "trust_delta": -30,
+      "says": "You have just ended this conversation and invited a formal conduct notice from the Council security desk."
+    },
+    "lie": {
+      "kind": "call_port_office",
+      "trust_delta": -20,
+      "says": "False statements to a sitting member are recorded in the minutes. Choose your next sentence carefully."
+    },
+    "insult": {
+      "kind": "dismiss",
+      "trust_delta": -10,
+      "says": "An unsurprising substitute for an argument. Good day."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": -5,
+      "says": "Absolutely not. Conflict-of-interest rules forbid a Council member accepting an unvetted resident's estate."
+    }
+  }
 }

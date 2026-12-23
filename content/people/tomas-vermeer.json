@@ -399,5 +399,27 @@
   "greeting": "Morning. Carbon slip on top, blue copy underneath—what do you need checked?",
   "refusal_reply": "Fine by me. One fewer signature to chase before Friday.",
   "repeat_reply": "I read straight off the docket the first time. Nothing changed between then and now.",
-  "wake_reply": "He fumbles blindly for his spectacles, squinting until the doorframe comes back into focus. 'Inspectorate opens at seven. Put it in the red tray.'"
+  "wake_reply": "He fumbles blindly for his spectacles, squinting until the doorframe comes back into focus. 'Inspectorate opens at seven. Put it in the red tray.'",
+  "reactions": {
+    "threat": {
+      "kind": "yield_once",
+      "trust_delta": -25,
+      "says": "He fumbles his spectacles up his nose, sweating faintly. 'All right, all right—lower your voice. I'll let it slide this once, just keep it off my carbon copy. I won't forget it.'"
+    },
+    "lie": {
+      "kind": "call_port_office",
+      "trust_delta": -20,
+      "says": "I'm flagging that mismatch in the margin. Don't put false claims on my blue sheet."
+    },
+    "insult": {
+      "kind": "dismiss",
+      "trust_delta": -10,
+      "says": "Yes, yes, everyone blames the clerk. Put your complaint in the red tray."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": 0,
+      "says": "Oh—no, please don't. Port inspectors can't be named on random resident estates; it's a paperwork nightmare."
+    }
+  }
 }

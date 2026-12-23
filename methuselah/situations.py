@@ -7,7 +7,15 @@ import re
 import sqlite3
 from typing import Any
 
-from methuselah.clock import add_duration_spec, deterministic_float, deterministic_rng, parse_duration_seconds
+from methuselah.clock import (
+    add_duration,
+    add_duration_spec,
+    deterministic_float,
+    deterministic_rng,
+    parse_duration_seconds,
+    parse_sim_time,
+    format_sim_time,
+)
 from methuselah.events import EventLog, canonical_json
 from methuselah.knowledge import get_attribute, person_knows, topic_matches
 from methuselah.ledger import account_balance
@@ -28,7 +36,13 @@ from methuselah.queue import (
     cancel_pending_by_situation,
     schedule_due_event,
 )
-from methuselah.world import effective_person_location, get_meta, people_at_place, scheduled_location_at
+from methuselah.world import (
+    effective_person_location,
+    get_meta,
+    people_at_place,
+    scheduled_location_at,
+    shortest_path,
+)
 
 _PROSE_VAR_RE = re.compile(r"\$([a-zA-Z0-9_]+)(?:\.(id|name))?")
 
@@ -955,6 +969,17 @@ def instantiate_situation(
             payload={"situation_id": situation_id, "action_index": idx},
             situation_id=situation_id,
         )
+
+    # Part F: validate casting playability and schedule visits for any meetings missing routine slots.
+    ensure_meeting_schedules(
+        conn,
+        event_log,
+        template,
+        bindings,
+        sim_time=sim_time,
+        situation_id=situation_id,
+        player_id=player_id,
+    )
 
     # Schedule default deadline (`default_deadline`, `default_after`, `deadline`, or inferred from default_outcomes)
     default_after = (
@@ -2172,6 +2197,389 @@ def fire_situation_pressure(
     return True
 
 
+# ---------- Part F: Playable casting & scheduled meeting visits ----------
+
+_DAYTIME_VISIT_MINUTES = (10 * 60, 11 * 60, 12 * 60 + 15, 14 * 60, 15 * 60 + 30, 9 * 60)
+
+
+def _is_awake_non_transit(activity: str) -> bool:
+    low = (activity or "").strip().lower()
+    return not low.startswith("transit to ") and "sleeping" not in low
+
+
+def is_person_present_for_meeting(
+    conn: sqlite3.Connection,
+    person_id: str,
+    place_id: str,
+    sim_time: str,
+    *,
+    allow_player: bool = False,
+) -> bool:
+    """Return True iff person_id is alive, not onboard a ship, and effectively at place_id at sim_time."""
+    p_row = conn.execute("SELECT * FROM people WHERE id = ?", (person_id,)).fetchone()
+    if p_row is None or p_row["status"] != "alive" or p_row["ship_id"] is not None:
+        return False
+    if not allow_player and p_row["is_player"]:
+        return False
+    loc, _ = effective_person_location(conn, p_row, sim_time)
+    return loc == place_id
+
+
+def find_scheduled_meeting_overlap(
+    conn: sqlite3.Connection,
+    person_id: str,
+    place_id: str,
+    start_iso: str,
+    deadline_iso: str,
+) -> tuple[str, str] | None:
+    """Return the first awake, non-transit schedule overlap [ov_start, ov_end) in [start_iso, deadline_iso)."""
+    start_dt = parse_sim_time(start_iso)
+    deadline_dt = parse_sim_time(deadline_iso)
+    if deadline_dt <= start_dt:
+        return None
+    slots = conn.execute(
+        "SELECT days_json, from_minute, to_minute, activity FROM schedules "
+        "WHERE person_id = ? AND location_id = ? ORDER BY from_minute ASC, id ASC",
+        (person_id, place_id),
+    ).fetchall()
+    if not slots:
+        return None
+    day_count = min(8, (deadline_dt.date() - start_dt.date()).days + 1)
+    for d_off in range(day_count):
+        base_dt = start_dt.replace(hour=0, minute=0, second=0, microsecond=0)
+        day_dt = parse_sim_time(add_duration(format_sim_time(base_dt), days=d_off))
+        wd = day_dt.weekday()
+        for slot in slots:
+            if not _is_awake_non_transit(slot["activity"]):
+                continue
+            if wd not in set(json.loads(slot["days_json"])):
+                continue
+            slot_start = parse_sim_time(add_duration(format_sim_time(day_dt), minutes=int(slot["from_minute"])))
+            slot_end = parse_sim_time(add_duration(format_sim_time(day_dt), minutes=int(slot["to_minute"])))
+            ov_start = max(slot_start, start_dt)
+            ov_end = min(slot_end, deadline_dt)
+            if ov_end > ov_start:
+                return format_sim_time(ov_start), format_sim_time(ov_end)
+    return None
+
+
+def is_scheduled_at_exact_time(
+    conn: sqlite3.Connection,
+    person_id: str,
+    place_id: str,
+    sim_time: str,
+) -> bool:
+    """Return True iff person_id has an awake, non-transit schedule entry at place_id at sim_time."""
+    dt = parse_sim_time(sim_time)
+    wd = dt.weekday()
+    cur_m = dt.hour * 60 + dt.minute
+    slots = conn.execute(
+        "SELECT days_json, from_minute, to_minute, activity FROM schedules "
+        "WHERE person_id = ? AND location_id = ?",
+        (person_id, place_id),
+    ).fetchall()
+    for slot in slots:
+        if not _is_awake_non_transit(slot["activity"]):
+            continue
+        if wd in set(json.loads(slot["days_json"])) and int(slot["from_minute"]) <= cur_m < int(slot["to_minute"]):
+            return True
+    return False
+
+
+def required_action_meetings(
+    template: dict[str, Any],
+    bindings: dict[str, dict[str, str]],
+    start_iso: str,
+    player_id: str,
+) -> list[dict[str, Any]]:
+    """Collect required (person, place, deadline) meetings from a situation's actions."""
+    default_after = (
+        template.get("default_deadline")
+        or template.get("default_after")
+        or template.get("deadline")
+        or "14d"
+    )
+    default_dl = add_duration_spec(start_iso, default_after)
+
+    # Track earliest NPC deadline per (person_id, place_id) so player `with` actions
+    # sharing that actor and place (e.g. warn-applicant) must be reachable before it fires.
+    npc_deadlines: dict[tuple[str, str], str] = {}
+    for act in template.get("actions", []):
+        npc_cfg = act.get("npc")
+        at_ref = act.get("at")
+        if not (isinstance(npc_cfg, dict) and npc_cfg.get("after") and at_ref):
+            continue
+        place_id = resolve_ref(at_ref, bindings, player_id)
+        fire_iso = add_duration_spec(start_iso, npc_cfg["after"])
+        for ref in (npc_cfg.get("who"), act.get("with")):
+            if not ref:
+                continue
+            pid = resolve_ref(ref, bindings, player_id)
+            if not pid or pid == player_id:
+                continue
+            prev = npc_deadlines.get((pid, place_id))
+            if prev is None or fire_iso < prev:
+                npc_deadlines[(pid, place_id)] = fire_iso
+
+    meetings: list[dict[str, Any]] = []
+    seen_keys: set[tuple[str, str, bool, str]] = set()
+    for act in template.get("actions", []):
+        at_ref = act.get("at")
+        if not at_ref:
+            continue
+        place_id = resolve_ref(at_ref, bindings, player_id)
+        npc_cfg = act.get("npc")
+        if isinstance(npc_cfg, dict) and npc_cfg.get("after"):
+            fire_iso = add_duration_spec(start_iso, npc_cfg["after"])
+            for ref in (npc_cfg.get("who"), act.get("with")):
+                if not ref:
+                    continue
+                pid = resolve_ref(ref, bindings, player_id)
+                if not pid or pid == player_id:
+                    continue
+                key = (pid, place_id, True, fire_iso)
+                if key not in seen_keys:
+                    seen_keys.add(key)
+                    meetings.append({
+                        "action_id": act.get("id", ""),
+                        "person_id": pid,
+                        "place_id": place_id,
+                        "deadline_iso": fire_iso,
+                        "fire_time_iso": fire_iso,
+                        "must_be_at_deadline": True,
+                    })
+        else:
+            with_ref = act.get("with")
+            if not with_ref:
+                continue
+            pid = resolve_ref(with_ref, bindings, player_id)
+            if not pid or pid == player_id:
+                continue
+            dl = npc_deadlines.get((pid, place_id), default_dl)
+            if dl > default_dl:
+                dl = default_dl
+            key = (pid, place_id, False, dl)
+            if key not in seen_keys:
+                seen_keys.add(key)
+                meetings.append({
+                    "action_id": act.get("id", ""),
+                    "person_id": pid,
+                    "place_id": place_id,
+                    "deadline_iso": dl,
+                    "fire_time_iso": None,
+                    "must_be_at_deadline": False,
+                })
+    return meetings
+
+
+def _pick_visit_window(
+    start_iso: str,
+    earliest_iso: str,
+    deadline_iso: str,
+    *,
+    fire_time_iso: str | None,
+    existing_windows: list[tuple[str, str]],
+) -> tuple[str, str] | None:
+    """Pick a conflict-free [visit_start, visit_end] inside [earliest_iso, deadline_iso]."""
+    earliest_dt = parse_sim_time(earliest_iso)
+    deadline_dt = parse_sim_time(deadline_iso)
+
+    def _overlaps(vs: str, ve: str) -> bool:
+        return any(vs < ex_e and ve > ex_s for ex_s, ex_e in existing_windows)
+
+    if fire_time_iso is not None:
+        fire_dt = parse_sim_time(fire_time_iso)
+        if earliest_dt > fire_dt:
+            return None
+        v_start = max(earliest_dt, parse_sim_time(add_duration(fire_time_iso, minutes=-45)))
+        v_end = parse_sim_time(add_duration(fire_time_iso, minutes=15))
+        return format_sim_time(v_start), format_sim_time(v_end)
+
+    if earliest_dt >= deadline_dt:
+        return None
+    start_dt = parse_sim_time(start_iso)
+    day_count = min(8, (deadline_dt.date() - start_dt.date()).days + 1)
+    base_dt = start_dt.replace(hour=0, minute=0, second=0, microsecond=0)
+    for d_off in range(day_count):
+        day_iso = add_duration(format_sim_time(base_dt), days=d_off)
+        for mins in _DAYTIME_VISIT_MINUTES:
+            cand_s = add_duration(day_iso, minutes=mins)
+            cand_e = add_duration(day_iso, minutes=mins + 90)
+            if cand_s < earliest_iso or cand_s >= deadline_iso:
+                continue
+            if cand_e > deadline_iso:
+                cand_e = deadline_iso
+            if cand_e <= cand_s or _overlaps(cand_s, cand_e):
+                continue
+            return cand_s, cand_e
+
+    # Tight deadline fallback: schedule right after travel arrives.
+    fallback_e = add_duration(earliest_iso, minutes=60)
+    if fallback_e > deadline_iso:
+        fallback_e = deadline_iso
+    if fallback_e <= earliest_iso:
+        return None
+    return earliest_iso, fallback_e
+
+
+def ensure_meeting_schedules(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    template: dict[str, Any],
+    bindings: dict[str, dict[str, str]],
+    *,
+    sim_time: str,
+    situation_id: str,
+    player_id: str,
+) -> list[dict[str, str]]:
+    """Verify every cast meeting is travel-feasible before its deadline and schedule visits if missing."""
+    meetings = sorted(
+        required_action_meetings(template, bindings, sim_time, player_id),
+        key=lambda m: (0 if m["must_be_at_deadline"] else 1, m["deadline_iso"], m["action_id"]),
+    )
+    scheduled_visits: list[dict[str, str]] = []
+    person_windows: dict[str, list[tuple[str, str, str]]] = {}
+
+    for idx, m in enumerate(meetings):
+        pid = m["person_id"]
+        place_id = m["place_id"]
+        deadline_iso = m["deadline_iso"]
+        fire_time_iso = m["fire_time_iso"]
+        must_at_dl = bool(m["must_be_at_deadline"])
+
+        p_row = conn.execute("SELECT * FROM people WHERE id = ?", (pid,)).fetchone()
+        if p_row is None or p_row["status"] != "alive" or p_row["is_player"]:
+            raise ValueError(
+                f"Unplayable cast for situation '{situation_id}': "
+                f"actor '{pid}' for action '{m['action_id']}' is unavailable"
+            )
+        cur_loc, _ = effective_person_location(conn, p_row, sim_time)
+        path_info = shortest_path(conn, cur_loc, place_id)
+        if path_info is None:
+            raise ValueError(
+                f"Unplayable cast for situation '{situation_id}': "
+                f"no route from '{cur_loc}' to '{place_id}' for '{pid}' (action '{m['action_id']}')"
+            )
+        travel_min = path_info[0]
+        earliest_iso = add_duration(sim_time, minutes=travel_min)
+        if earliest_iso > deadline_iso:
+            raise ValueError(
+                f"Unplayable cast for situation '{situation_id}': "
+                f"'{pid}' needs {travel_min}m to reach '{place_id}' before deadline {deadline_iso}"
+            )
+
+        if must_at_dl:
+            if is_scheduled_at_exact_time(conn, pid, place_id, fire_time_iso):
+                continue
+        else:
+            if find_scheduled_meeting_overlap(conn, pid, place_id, sim_time, deadline_iso) is not None:
+                continue
+            if any(
+                vp == place_id and vs < deadline_iso and ve > sim_time
+                for vs, ve, vp in person_windows.get(pid, [])
+            ):
+                continue
+
+        window = _pick_visit_window(
+            sim_time,
+            earliest_iso,
+            deadline_iso,
+            fire_time_iso=fire_time_iso,
+            existing_windows=[(vs, ve) for vs, ve, _ in person_windows.get(pid, [])],
+        )
+        if window is None:
+            raise ValueError(
+                f"Unplayable cast for situation '{situation_id}': "
+                f"no visit window for '{pid}' at '{place_id}' before {deadline_iso}"
+            )
+        visit_start, visit_end = window
+        person_windows.setdefault(pid, []).append((visit_start, visit_end, place_id))
+
+        place_row = conn.execute("SELECT name FROM places WHERE id = ?", (place_id,)).fetchone()
+        place_name = place_row["name"] if place_row else place_id
+        activity = f"Waiting near {place_name}"
+        visit_payload = {
+            "situation_id": situation_id,
+            "person_id": pid,
+            "location_id": place_id,
+            "activity": activity,
+            "until": visit_end,
+        }
+        if visit_start <= sim_time:
+            fire_situation_visit(conn, event_log, sim_time=sim_time, payload=visit_payload, is_end=False)
+        else:
+            schedule_due_event(
+                event_log,
+                sim_time=sim_time,
+                due_id=f"sit:{situation_id}:visit:{idx:04d}:start",
+                due_time=visit_start,
+                priority=PRIORITY_PRESSURE - 1,
+                kind="situation_visit_start",
+                payload=visit_payload,
+                needs_player_decision=False,
+                situation_id=situation_id,
+            )
+        schedule_due_event(
+            event_log,
+            sim_time=sim_time,
+            due_id=f"sit:{situation_id}:visit:{idx:04d}:end",
+            due_time=visit_end,
+            priority=PRIORITY_PRESSURE + 1,
+            kind="situation_visit_end",
+            payload=visit_payload,
+            needs_player_decision=False,
+            situation_id=situation_id,
+        )
+        scheduled_visits.append(visit_payload)
+    return scheduled_visits
+
+
+def fire_situation_visit(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    payload: dict[str, Any],
+    is_end: bool = False,
+) -> bool:
+    """Start or end a scheduled cast visit without overriding later moves, crew joins, or death."""
+    pid = payload["person_id"]
+    place_id = payload["location_id"]
+    until = payload["until"]
+    p_row = conn.execute(
+        "SELECT status, is_player, ship_id, override_location_id, override_until FROM people WHERE id = ?",
+        (pid,),
+    ).fetchone()
+    if p_row is None or p_row["status"] != "alive" or p_row["is_player"] or p_row["ship_id"] is not None:
+        return False
+    if is_end:
+        if p_row["override_location_id"] != place_id or p_row["override_until"] != until:
+            return False
+        event_log.append(
+            sim_time=sim_time,
+            event_type="person_override_cleared",
+            actor_id=pid,
+            location_id=place_id,
+            visibility="system",
+            payload={"person_id": pid},
+        )
+        return True
+    event_log.append(
+        sim_time=sim_time,
+        event_type="person_override_set",
+        actor_id=pid,
+        location_id=place_id,
+        visibility="public",
+        payload={
+            "person_id": pid,
+            "location_id": place_id,
+            "activity": payload.get("activity", "Waiting nearby"),
+            "until": until,
+        },
+    )
+    return True
+
+
 def fire_situation_npc_action(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -2180,7 +2588,7 @@ def fire_situation_npc_action(
     situation_id: str,
     action_index: int,
 ) -> bool:
-    """Execute a scheduled NPC action (`actions[].npc`) if its conditions hold."""
+    """Execute a scheduled NPC action (`actions[].npc`) if its conditions and presence hold."""
     sit = conn.execute("SELECT * FROM situations WHERE id = ?", (situation_id,)).fetchone()
     if sit is None or sit["resolved"]:
         return False
@@ -2197,6 +2605,14 @@ def fire_situation_npc_action(
     if who_id:
         p_row = conn.execute("SELECT status, is_player FROM people WHERE id = ?", (who_id,)).fetchone()
         if p_row is None or p_row["status"] != "alive" or p_row["is_player"]:
+            return False
+
+    at_place_id = resolve_ref(act.get("at"), bindings, player_id) if act.get("at") else None
+    with_id = resolve_ref(act.get("with"), bindings, player_id) if act.get("with") else None
+    if at_place_id:
+        if who_id and not is_person_present_for_meeting(conn, who_id, at_place_id, sim_time):
+            return False
+        if with_id and with_id != who_id and not is_person_present_for_meeting(conn, with_id, at_place_id, sim_time):
             return False
 
     conds = npc_cfg.get("if", act.get("if", []))

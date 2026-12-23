@@ -9,8 +9,16 @@ import sys
 import unittest
 from pathlib import Path
 
+from methuselah.clock import add_duration_spec
 from methuselah.engine import Engine
 from methuselah.ledger import account_balance
+from methuselah.situations import (
+    find_scheduled_meeting_overlap,
+    fire_situation_npc_action,
+    instantiate_situation,
+    is_person_present_for_meeting,
+    required_action_meetings,
+)
 from methuselah.world import shortest_path
 from tests.scratch import cleanup_scratch, make_test_scratch
 
@@ -299,6 +307,194 @@ class CastingAndContractsTests(unittest.TestCase):
             ship_after = eng.conn.execute("SELECT status FROM ships WHERE id = 'patient-margin'").fetchone()
             self.assertEqual(ship_after["status"], "lost")
             self.assertEqual(account_balance(eng.conn, "kash"), bal_before_loss)
+
+
+class MeetingSchedulePlayabilityTests(unittest.TestCase):
+    """Part F / Finding 14: casts must have reachable meeting schedules and enforce NPC presence."""
+
+    def setUp(self) -> None:
+        self.scratch = make_test_scratch("casting-meetings")
+
+    def tearDown(self) -> None:
+        cleanup_scratch(self.scratch)
+
+    def test_default_cast_needs_zero_visit_overrides(self) -> None:
+        db = self.scratch / "default_no_visits.db"
+        _run_cli(db, "new", "--seed", "1", "--content", str(CONTENT_DIR), "--clock", "test")
+        with Engine(db) as eng:
+            cnt = eng.conn.execute(
+                "SELECT COUNT(*) FROM due_events WHERE kind IN ('situation_visit_start', 'situation_visit_end')"
+            ).fetchone()[0]
+        self.assertEqual(cnt, 0)
+
+    def test_recast_seeds_1_to_30_all_meetings_reachable_and_npc_present(self) -> None:
+        for seed in range(1, 31):
+            db = self.scratch / f"recast_meet_{seed}.db"
+            _run_cli(db, "new", "--seed", str(seed), "--recast", "--content", str(CONTENT_DIR), "--clock", "test")
+            with Engine(db) as eng:
+                start_iso = eng.conn.execute("SELECT value FROM state_meta WHERE key = 'current_time'").fetchone()[0]
+                rows = eng.conn.execute("SELECT id, bindings_json, template_json FROM situations").fetchall()
+                for row in rows:
+                    sid = row["id"]
+                    bindings = json.loads(row["bindings_json"])
+                    template = json.loads(row["template_json"])
+                    for m in required_action_meetings(template, bindings, start_iso, "kash"):
+                        pid, plid, dl = m["person_id"], m["place_id"], m["deadline_iso"]
+                        if m["must_be_at_deadline"]:
+                            fire_iso = m["fire_time_iso"]
+                            has_nat = eng.conn.execute(
+                                "SELECT 1 FROM due_events WHERE kind = 'situation_visit_start' "
+                                "AND json_extract(payload_json, '$.situation_id') = ? "
+                                "AND json_extract(payload_json, '$.person_id') = ? "
+                                "AND json_extract(payload_json, '$.location_id') = ? "
+                                "AND due_time <= ?",
+                                (sid, pid, plid, fire_iso),
+                            ).fetchone() is not None
+                            nat_sched = find_scheduled_meeting_overlap(
+                                eng.conn, pid, plid, fire_iso, add_duration_spec(fire_iso, "1m")
+                            ) is not None
+                            self.assertTrue(
+                                has_nat or nat_sched,
+                                f"seed={seed} {sid}/{m['action_id']}: {pid} missing at {plid} at {fire_iso}",
+                            )
+                        else:
+                            nat_ov = find_scheduled_meeting_overlap(eng.conn, pid, plid, start_iso, dl) is not None
+                            has_visit = eng.conn.execute(
+                                "SELECT 1 FROM due_events WHERE kind = 'situation_visit_start' "
+                                "AND json_extract(payload_json, '$.situation_id') = ? "
+                                "AND json_extract(payload_json, '$.person_id') = ? "
+                                "AND json_extract(payload_json, '$.location_id') = ? "
+                                "AND due_time < ?",
+                                (sid, pid, plid, dl),
+                            ).fetchone() is not None
+                            self.assertTrue(
+                                nat_ov or has_visit,
+                                f"seed={seed} {sid}/{m['action_id']}: {pid} unreachable at {plid} before {dl}",
+                            )
+            db.unlink()
+
+    def test_seed_2_recast_warn_applicant_playable_before_signing(self) -> None:
+        db = self.scratch / "seed2_warn.db"
+        _run_cli(db, "new", "--seed", "2", "--recast", "--content", str(CONTENT_DIR), "--clock", "test")
+        with Engine(db) as eng:
+            row = eng.conn.execute(
+                "SELECT bindings_json, template_json FROM situations WHERE id = 'leaking-cargo-seal'"
+            ).fetchone()
+            bindings = json.loads(row["bindings_json"])
+            acts = json.loads(row["template_json"])["actions"]
+        for aid in ("talk-former-hand", "ask-repair-quote"):
+            _drive_to_action(db, aid, bindings, acts)
+        _move_via_path(db, bindings["berth"]["id"])
+        # Advance to 12:40 so the scheduled visit for the recast applicant is active before the 13:00 signing.
+        with Engine(db) as eng:
+            now_iso = eng.conn.execute("SELECT value FROM state_meta WHERE key = 'current_time'").fetchone()[0]
+        from methuselah.clock import parse_sim_time
+        gap_min = max(0, int((parse_sim_time("2260-08-14T12:40:00Z") - parse_sim_time(now_iso)).total_seconds() // 60))
+        if gap_min > 0:
+            _run_cli(db, "wait", f"{gap_min}m", "--through")
+        with Engine(db) as eng:
+            now2 = eng.conn.execute("SELECT value FROM state_meta WHERE key = 'current_time'").fetchone()[0]
+            self.assertTrue(
+                is_person_present_for_meeting(eng.conn, bindings["applicant"]["id"], bindings["berth"]["id"], now2),
+                "Recast applicant should be physically present at berth before 13:00",
+            )
+        prop = _run_cli(db, "act", "warn-applicant")
+        res = _run_cli(db, "confirm", prop["proposal_id"], "--by-player", "warned")
+        self.assertTrue(res["result"]["succeeded"])
+
+    def test_npc_action_refuses_when_signer_or_captain_absent(self) -> None:
+        db = self.scratch / "npc_presence.db"
+        _run_cli(db, "new", "--seed", "1", "--content", str(CONTENT_DIR), "--clock", "test")
+        with Engine(db) as eng:
+            row = eng.conn.execute(
+                "SELECT bindings_json, template_json FROM situations WHERE id = 'leaking-cargo-seal'"
+            ).fetchone()
+            bindings = json.loads(row["bindings_json"])
+            acts = json.loads(row["template_json"])["actions"]
+            npc_idx = next(i for i, a in enumerate(acts) if a["id"] == "applicant-takes-berth")
+            app_id = bindings["applicant"]["id"]
+            # Move applicant away from berth at 13:00 via an explicit override.
+            eng.log.append(
+                sim_time="2260-08-14T12:55:00Z",
+                event_type="person_override_set",
+                actor_id=app_id,
+                location_id="claims-exchange",
+                visibility="public",
+                payload={"person_id": app_id, "location_id": "claims-exchange", "activity": "Elsewhere", "until": None},
+            )
+            fired = fire_situation_npc_action(
+                eng.conn,
+                eng.log,
+                sim_time="2260-08-14T13:00:00Z",
+                situation_id="leaking-cargo-seal",
+                action_index=npc_idx,
+            )
+            self.assertFalse(fired)
+            # Now put applicant back at berth, but move captain away.
+            cap_id = bindings["captain"]["id"]
+            eng.log.append(
+                sim_time="2260-08-14T12:56:00Z",
+                event_type="person_override_set",
+                actor_id=app_id,
+                location_id="berth-14",
+                visibility="public",
+                payload={"person_id": app_id, "location_id": "berth-14", "activity": "At berth", "until": None},
+            )
+            eng.log.append(
+                sim_time="2260-08-14T12:56:00Z",
+                event_type="person_override_set",
+                actor_id=cap_id,
+                location_id="port-office",
+                visibility="public",
+                payload={"person_id": cap_id, "location_id": "port-office", "activity": "Away", "until": None},
+            )
+            fired_cap_away = fire_situation_npc_action(
+                eng.conn,
+                eng.log,
+                sim_time="2260-08-14T13:00:00Z",
+                situation_id="leaking-cargo-seal",
+                action_index=npc_idx,
+            )
+            self.assertFalse(fired_cap_away)
+
+    def test_impossible_travel_deadline_fails_casting(self) -> None:
+        db = self.scratch / "unplayable_deadline.db"
+        _run_cli(db, "new", "--seed", "1", "--content", str(CONTENT_DIR), "--clock", "test")
+        bad_template = {
+            "id": "impossible-meeting",
+            "name": "Impossible meeting",
+            "summary": "$who cannot reach $dest in 1m.",
+            "default_deadline": "1m",
+            "roles": [
+                {"role": "who", "type": "person", "requires": {}, "cast": "adaeze-rao"},
+                {"role": "dest", "type": "place", "requires": {}, "cast": "berth-14"},
+            ],
+            "actions": [
+                {
+                    "id": "meet-too-soon",
+                    "label": "Meet $who at $dest",
+                    "at": "$dest",
+                    "with": "$who",
+                    "if": [],
+                    "cost": {"money": 0, "minutes": 5},
+                    "effects": [],
+                }
+            ],
+            "pressures": [],
+            "resolutions": [],
+            "default_outcomes": [],
+            "traces": [],
+        }
+        with Engine(db) as eng:
+            with self.assertRaises(ValueError):
+                instantiate_situation(
+                    eng.conn,
+                    eng.log,
+                    bad_template,
+                    sim_time="2260-08-14T06:50:00Z",
+                    seed=1,
+                    recast=False,
+                )
 
 
 if __name__ == "__main__":
