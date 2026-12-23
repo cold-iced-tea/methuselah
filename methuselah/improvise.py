@@ -25,10 +25,12 @@ import re
 import sqlite3
 from typing import TYPE_CHECKING, Any
 
-from methuselah.clock import add_duration, add_duration_spec, parse_duration_seconds
+from methuselah.clock import add_duration, add_duration_spec, parse_duration_seconds, seconds_between
+from methuselah.events import EventLog
 from methuselah.knowledge import get_attribute, person_knows
 from methuselah.ledger import account_balance
 from methuselah.operations import RefusalError, grant_claim, process_person_death, transfer_money
+from methuselah.queue import PRIORITY_SCHEDULE, schedule_due_event
 from methuselah.situations import evaluate_all_situations_resolutions
 from methuselah.visibility import (
     latest_belief_for_relay,
@@ -41,6 +43,7 @@ from methuselah.world import (
     get_meta,
     is_place_open,
     people_at_place,
+    scheduled_location_at,
 )
 
 if TYPE_CHECKING:
@@ -1151,8 +1154,80 @@ def _deadly_notice(plan: list[dict[str, Any]], player_id: str) -> str | None:
     return None
 
 
+def _bound_step_targets(plan: list[dict[str, Any]]) -> list[str]:
+    """Extract canonical resolved target IDs per step so targets cannot silently shift before confirmation."""
+    targets: list[str] = []
+    for item in plan:
+        verb = item["act"]
+        if verb == "pay":
+            targets.append(f"pay:{item['to_account']}")
+        elif verb in ("give", "tell"):
+            targets.append(f"{verb}:{item['to_person_id']}")
+        elif verb == "walk":
+            targets.append(f"walk:{item['to_place_id']}")
+        elif verb in ("ask", "change_trust", "hurt", "die"):
+            targets.append(f"{verb}:{item['who_person_id']}")
+        elif verb in ("take", "steal", "leave"):
+            targets.append(f"{verb}:{item['object_slug']}")
+        elif verb in ("damage", "repair"):
+            targets.append(f"{verb}:{item['subject_id']}:{item['key']}")
+        elif verb == "spend_time":
+            targets.append(f"spend_time:{item['seconds']}")
+        else:
+            targets.append(verb)
+    return targets
+
+
+def _fatal_targets(plan: list[dict[str, Any]]) -> list[str]:
+    """Return sorted list of person IDs whose death is predicted by plan."""
+    return sorted(
+        {
+            str(item["who_person_id"])
+            for item in plan
+            if item.get("fatal") or item.get("act") == "die"
+        }
+    )
+
+
+def _can_reserve_appointment(
+    conn: sqlite3.Connection,
+    npc: sqlite3.Row,
+    *,
+    place: sqlite3.Row | None,
+    meet_at: str,
+    meet_end: str,
+    npc_label: str,
+) -> tuple[bool, str]:
+    """Check whether npc can reserve a bounded visit at (place, meet_at..meet_end)."""
+    if place is None:
+        return False, f"{npc_label} cannot meet at an unknown place."
+    if npc["status"] != "alive" or npc["ship_id"] is not None:
+        return False, f"{npc_label} cannot commit to that meeting."
+    open_ok, open_reason = is_place_open(place, meet_at)
+    if not open_ok:
+        return False, f"{npc_label} declines: {open_reason}."
+    _sched_loc, sched_act = scheduled_location_at(conn, npc["id"], meet_at)
+    if not _is_person_awake(sched_act):
+        return False, f"{npc_label} declines—they will be asleep at that hour."
+    pending = conn.execute(
+        "SELECT due_time, payload_json FROM due_events WHERE status = 'pending' AND kind = 'appointment_visit_start'"
+    ).fetchall()
+    for row in pending:
+        try:
+            payload = json.loads(row["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        if payload.get("person_id") != npc["id"]:
+            continue
+        other_start = str(row["due_time"])
+        other_end = str(payload.get("until") or add_duration(other_start, minutes=30))
+        if meet_at < other_end and other_start < meet_end:
+            return False, f"{npc_label} already has another commitment at that time."
+    return True, ""
+
+
 def propose_attempt(engine: Engine, *, text: str, acts: Any) -> dict[str, Any]:
-    """Validate ordinary acts and create an improvised proposal with exact quoted cost."""
+    """Validate ordinary acts and create an improvised proposal with exact quoted cost and bound risk."""
     if not isinstance(text, str) or not text.strip():
         raise RefusalError("Attempt text cannot be empty")
     with engine._write_tx():
@@ -1162,10 +1237,17 @@ def propose_attempt(engine: Engine, *, text: str, acts: Any) -> dict[str, Any]:
         at_time = engine._current_time()
         plan, cost = validate_and_plan_acts(engine, acts, player=player, at_time=at_time)
         notice = _deadly_notice(plan, str(player["id"]))
+        fatal_targets = _fatal_targets(plan)
         return engine._create_proposal(
             action_type="attempt",
             summary=f"Improvised attempt: {text.strip()}",
-            params={"text": text.strip(), "acts": acts},
+            params={
+                "text": text.strip(),
+                "acts": acts,
+                "bound_deadly": bool(notice is not None),
+                "bound_fatal_targets": fatal_targets,
+                "bound_targets": _bound_step_targets(plan),
+            },
             cost=cost,
             improvised=True,
             notice=notice,
@@ -1185,6 +1267,22 @@ def confirm_attempt(
         raise RefusalError("Legacy raw-effects attempt proposals are no longer supported")
     acts = params["acts"]
     plan, _cost = validate_and_plan_acts(engine, acts, player=player, at_time=now)
+
+    # Finding 3: enforce bound targets and require fresh deadly consent if risk escalated since proposal.
+    bound_targets = params.get("bound_targets")
+    if isinstance(bound_targets, list) and _bound_step_targets(plan) != bound_targets:
+        raise RefusalError(
+            "Target changed since this attempt was proposed; propose it again so you can confirm the new target"
+        )
+    bound_deadly = bool(params.get("bound_deadly", False))
+    bound_fatal_targets = set(params.get("bound_fatal_targets") or [])
+    live_fatal_targets = _fatal_targets(plan)
+    if live_fatal_targets and (not bound_deadly or not set(live_fatal_targets).issubset(bound_fatal_targets)):
+        raise RefusalError(
+            "This attempt has become deadly since it was proposed without a deadly warning; "
+            "propose it again to review the deadly warning and confirm"
+        )
+
     met_ids = met_person_ids(engine.conn, player["id"])
 
     engine.log.append(
@@ -1199,7 +1297,9 @@ def confirm_attempt(
     outcomes: list[dict[str, Any]] = []
     death_notice: dict[str, Any] | None = None
     stopped_for_decision = False
+    stopped_for_notice = False
     stop_reason: str | None = None
+    step_notices: list[dict[str, Any]] = []
 
     for step_idx, item in enumerate(plan):
         cur_player = engine.conn.execute("SELECT * FROM people WHERE id = ?", (player["id"],)).fetchone()
@@ -1301,55 +1401,11 @@ def confirm_attempt(
             outcomes.append({"act": "tell", "to": _person_safe_ref(npc, met_ids), "fact": fid})
 
         elif verb == "walk":
-            if cur_player["ship_id"] is not None:
-                raise RefusalError("Cannot walk away while aboard an underway ship")
-            dest = engine.conn.execute("SELECT * FROM places WHERE id = ?", (item["to_place_id"],)).fetchone()
-            if dest is None:
-                raise RefusalError("Destination no longer exists")
-            route = engine.conn.execute(
-                "SELECT travel_minutes FROM routes WHERE from_place_id = ? AND to_place_id = ?",
-                (cur_player["location_id"], dest["id"]),
-            ).fetchone()
-            if route is None:
-                raise RefusalError(f"{dest['name']} is not directly reachable from here")
-            minutes = int(route["travel_minutes"])
-            arrival_time = add_duration(cur_time, minutes=minutes)
-            open_ok, open_reason = is_place_open(dest, arrival_time)
-            if not open_ok:
-                raise RefusalError(open_reason)
-            adv = engine._advance_to(arrival_time, through=False, reason=f"attempt:{proposal_id}:walk")
-            if adv.get("stopped_for_decision"):
-                stopped_for_decision = True
-                stop_reason = adv.get("stop_reason")
-                outcomes.append(
-                    {
-                        "act": "walk",
-                        "to": dest["name"],
-                        "stopped_for_decision": True,
-                        "stop_reason": stop_reason,
-                    }
-                )
-                break
-            cur_after = engine.conn.execute("SELECT * FROM people WHERE id = ?", (cur_player["id"],)).fetchone()
-            if cur_after is None or cur_after["status"] != "alive":
-                raise RefusalError("Cannot finish walking while deceased")
-            if cur_after["ship_id"] is not None:
-                raise RefusalError("Cannot walk away while aboard an underway ship")
-            engine.log.append(
-                sim_time=engine._current_time(),
-                event_type="person_moved",
-                actor_id=cur_player["id"],
-                location_id=dest["id"],
-                visibility="public",
-                payload={
-                    "person_id": cur_player["id"],
-                    "from_place_id": cur_player["location_id"],
-                    "to_place_id": dest["id"],
-                    "minutes": minutes,
-                    "activity": "arrived",
-                },
+            moved = engine._execute_move_in_tx(
+                item["to_place_id"],
+                reason_prefix=f"attempt:{proposal_id}:walk",
             )
-            outcomes.append({"act": "walk", "to": dest["name"], "minutes": minutes})
+            outcomes.append({"act": "walk", "to": moved["name"], "minutes": int(moved["minutes"])})
 
         elif verb == "ask":
             npc = engine.conn.execute("SELECT * FROM people WHERE id = ?", (item["who_person_id"],)).fetchone()
@@ -1422,16 +1478,22 @@ def confirm_attempt(
                         }
                     )
             elif item.get("meet_place_id"):
-                # Arranging to meet later records an open promise/appointment (no raw scheduled effects)
+                # Arranging to meet later reserves a bounded visit subject to live checks, or declines!
                 m_place = engine.conn.execute("SELECT * FROM places WHERE id = ?", (item["meet_place_id"],)).fetchone()
                 meet_at = add_duration_spec(cur_time, item["meet_in"])
-                open_ok = False
-                if m_place is not None:
-                    open_ok, _ = is_place_open(m_place, meet_at)
-                if trust >= 0 and m_place is not None and open_ok:
+                meet_end = add_duration(meet_at, minutes=30)
+                can_reserve, reserve_reason = _can_reserve_appointment(
+                    engine.conn,
+                    npc,
+                    place=m_place,
+                    meet_at=meet_at,
+                    meet_end=meet_end,
+                    npc_label=npc_label,
+                )
+                if trust >= 0 and can_reserve and m_place is not None:
                     next_num = int(get_meta(engine.conn, "next_promise_num", "1") or "1")
                     prom_id = f"prom-{next_num:04d}"
-                    summary = f"Meet at {m_place['name']}: {item['request']}"
+                    summary = f"Appointment with {npc['name']} at {m_place['name']}: {item['request']}"
                     engine.log.append(
                         sim_time=cur_time,
                         event_type="promise_created",
@@ -1446,6 +1508,56 @@ def confirm_attempt(
                             "due_at": meet_at,
                         },
                     )
+                    engine.log.append(
+                        sim_time=cur_time,
+                        event_type="attribute_set",
+                        actor_id="system",
+                        visibility="system",
+                        payload={
+                            "subject_id": cur_player["id"],
+                            "key": f"appointment:{prom_id}",
+                            "value": {
+                                "appointment_id": prom_id,
+                                "with_person_id": npc["id"],
+                                "with_name": npc["name"],
+                                "place_id": m_place["id"],
+                                "place_name": m_place["name"],
+                                "meet_at": meet_at,
+                                "until": meet_end,
+                                "request": item["request"],
+                                "status": "scheduled",
+                            },
+                        },
+                    )
+                    visit_payload = {
+                        "appointment_id": prom_id,
+                        "person_id": npc["id"],
+                        "person_name": npc["name"],
+                        "player_id": cur_player["id"],
+                        "player_name": cur_player["name"],
+                        "place_id": m_place["id"],
+                        "place_name": m_place["name"],
+                        "until": meet_end,
+                        "request": item["request"],
+                    }
+                    schedule_due_event(
+                        engine.log,
+                        sim_time=cur_time,
+                        due_id=f"appt:{prom_id}:start",
+                        due_time=meet_at,
+                        priority=PRIORITY_SCHEDULE,
+                        kind="appointment_visit_start",
+                        payload=visit_payload,
+                    )
+                    schedule_due_event(
+                        engine.log,
+                        sim_time=cur_time,
+                        due_id=f"appt:{prom_id}:end",
+                        due_time=meet_end,
+                        priority=PRIORITY_SCHEDULE + 1,
+                        kind="appointment_visit_end",
+                        payload=visit_payload,
+                    )
                     outcomes.append(
                         {
                             "act": "ask",
@@ -1455,17 +1567,23 @@ def confirm_attempt(
                             "appointment_id": prom_id,
                             "meet_place": m_place["name"],
                             "meet_at": meet_at,
+                            "until": meet_end,
                             "response": f"{npc_label} agrees to meet at {m_place['name']}.",
                         }
                     )
                 else:
+                    decline_msg = (
+                        reserve_reason
+                        if trust >= 0 and reserve_reason
+                        else f"{npc_label} declines to make an appointment."
+                    )
                     outcomes.append(
                         {
                             "act": "ask",
                             "who": npc_ref,
                             "request": item["request"],
                             "accepted": False,
-                            "response": f"{npc_label} declines to make an appointment.",
+                            "response": decline_msg,
                         }
                     )
             else:
@@ -1706,17 +1824,34 @@ def confirm_attempt(
 
         elif verb == "spend_time":
             target_time = add_duration(cur_time, seconds=int(item["seconds"]))
-            adv = engine._advance_to(target_time, through=False, reason=f"attempt:{proposal_id}:spend_time")
+            adv = engine._advance_to(
+                target_time,
+                through=False,
+                reason=f"attempt:{proposal_id}:spend_time",
+                actor_id=cur_player["id"],
+                expected_place=cur_player["location_id"],
+            )
+            now_after = engine._current_time()
+            actual_minutes = max(0, seconds_between(cur_time, now_after) // 60)
             entry: dict[str, Any] = {
                 "act": "spend_time",
-                "minutes": int(item["minutes"]),
-                "time": engine._current_time(),
+                "minutes": actual_minutes,
+                "time": now_after,
             }
-            if adv.get("stopped_for_decision"):
-                stopped_for_decision = True
-                stop_reason = adv.get("stop_reason")
-                entry["stopped_for_decision"] = True
-                entry["stop_reason"] = stop_reason
+            if adv.get("notices"):
+                step_notices.extend(adv["notices"])
+                entry["notices"] = adv["notices"]
+            if adv.get("stopped_for_decision") or adv.get("stopped_for_notice") or not adv.get("recheck_ok", True):
+                if adv.get("stopped_for_decision"):
+                    stopped_for_decision = True
+                    entry["stopped_for_decision"] = True
+                if adv.get("stopped_for_notice"):
+                    stopped_for_notice = True
+                    entry["stopped_for_notice"] = True
+                stop_reason = adv.get("stop_reason") or adv.get("recheck_reason")
+                entry["requested_minutes"] = int(item["minutes"])
+                if stop_reason:
+                    entry["stop_reason"] = stop_reason
                 outcomes.append(entry)
                 break
             outcomes.append(entry)
@@ -1779,6 +1914,11 @@ def confirm_attempt(
             cur_hp = int(raw_hp) if isinstance(raw_hp, (int, float)) else 100
             new_hp = cur_hp - int(item["delta"])
             if new_hp <= 0:
+                if not bound_deadly or target["id"] not in bound_fatal_targets:
+                    raise RefusalError(
+                        "This injury has become deadly since it was proposed without a deadly warning; "
+                        "propose it again to review the deadly warning and confirm"
+                    )
                 process_person_death(
                     engine.conn,
                     engine.log,
@@ -1851,9 +1991,148 @@ def confirm_attempt(
         res["death"] = death_notice
     if stopped_for_decision:
         res["stopped_for_decision"] = True
-        if stop_reason:
-            res["stop_reason"] = stop_reason
+    if stopped_for_notice:
+        res["stopped_for_notice"] = True
+    if stop_reason:
+        res["stop_reason"] = stop_reason
+    if step_notices:
+        res["notices"] = step_notices
     return res
+
+
+def fire_appointment_visit(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    payload: dict[str, Any],
+    is_end: bool = False,
+    notices_out: list[dict[str, Any]] | None = None,
+) -> bool:
+    """Start or end a bounded resident visit for an accepted appointment, subject to live checks."""
+    pid = str(payload.get("person_id") or "")
+    place_id = str(payload.get("place_id") or "")
+    place_name = str(payload.get("place_name") or place_id)
+    until = str(payload.get("until") or "")
+    prom_id = str(payload.get("appointment_id") or "")
+    player_id = str(payload.get("player_id") or get_meta(conn, "player_id", "kash") or "kash")
+    player_name = str(payload.get("player_name") or player_id)
+    req_text = str(payload.get("request") or "meeting")
+
+    person = conn.execute("SELECT * FROM people WHERE id = ?", (pid,)).fetchone()
+    if is_end:
+        if person is not None and person["override_until"] == until:
+            event_log.append(
+                sim_time=sim_time,
+                event_type="person_override_cleared",
+                actor_id=pid,
+                location_id=place_id,
+                visibility="system",
+                payload={"person_id": pid},
+            )
+            return True
+        return False
+
+    person_name = str(person["name"]) if person is not None else str(payload.get("person_name") or pid)
+    missed_reason: str | None = None
+    if person is None or person["status"] != "alive":
+        missed_reason = f"{person_name} died before the scheduled meeting at {place_name}."
+    elif person["is_player"]:
+        return False
+    elif person["ship_id"] is not None:
+        missed_reason = f"{person_name} is underway aboard ship and missed the meeting at {place_name}."
+    else:
+        place_row = conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
+        if place_row is None:
+            missed_reason = f"{place_name} was unavailable for the meeting with {person_name}."
+        else:
+            open_ok, _ = is_place_open(place_row, sim_time)
+            if not open_ok:
+                missed_reason = f"{place_name} was closed for the meeting with {person_name}."
+
+    existing_meta = get_attribute(conn, player_id, f"appointment:{prom_id}", None)
+    meta = dict(existing_meta) if isinstance(existing_meta, dict) else {
+        "appointment_id": prom_id,
+        "with_person_id": pid,
+        "with_name": person_name,
+        "place_id": place_id,
+        "place_name": place_name,
+        "meet_at": sim_time,
+        "until": until,
+        "request": req_text,
+    }
+
+    if missed_reason is not None:
+        meta["status"] = "missed"
+        meta["reason"] = missed_reason
+        if prom_id:
+            event_log.append(
+                sim_time=sim_time,
+                event_type="attribute_set",
+                actor_id="system",
+                visibility="system",
+                payload={"subject_id": player_id, "key": f"appointment:{prom_id}", "value": meta},
+            )
+            prom_row = conn.execute("SELECT status FROM promises WHERE id = ?", (prom_id,)).fetchone()
+            if prom_row is not None and prom_row["status"] == "open":
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="promise_resolved",
+                    actor_id="system",
+                    visibility="public",
+                    payload={"promise_id": prom_id, "status": "missed", "note": missed_reason},
+                )
+        event_log.append(
+            sim_time=sim_time,
+            event_type="notice_observed",
+            actor_id=player_id,
+            location_id=place_id,
+            visibility="public",
+            payload={"text": missed_reason, "appointment_id": prom_id},
+        )
+        if notices_out is not None:
+            p_row = conn.execute("SELECT location_id FROM people WHERE id = ?", (player_id,)).fetchone()
+            if p_row is not None and p_row["location_id"] == place_id:
+                notices_out.append({"time": sim_time, "place": place_id, "text": missed_reason})
+        return False
+
+    # Live checks passed: place the resident at the meeting place for the bounded window [sim_time, until].
+    event_log.append(
+        sim_time=sim_time,
+        event_type="person_override_set",
+        actor_id=pid,
+        location_id=place_id,
+        visibility="public",
+        payload={
+            "person_id": pid,
+            "location_id": place_id,
+            "activity": f"Meeting {player_name} ({req_text})",
+            "until": until,
+        },
+    )
+    meta["status"] = "arrived"
+    if prom_id:
+        event_log.append(
+            sim_time=sim_time,
+            event_type="attribute_set",
+            actor_id="system",
+            visibility="system",
+            payload={"subject_id": player_id, "key": f"appointment:{prom_id}", "value": meta},
+        )
+    p_row = conn.execute("SELECT location_id, status FROM people WHERE id = ?", (player_id,)).fetchone()
+    if p_row is not None and p_row["status"] == "alive" and p_row["location_id"] == place_id:
+        arr_text = f"{person_name} arrived at {place_name} for your scheduled meeting."
+        event_log.append(
+            sim_time=sim_time,
+            event_type="notice_observed",
+            actor_id=player_id,
+            location_id=place_id,
+            visibility="public",
+            payload={"text": arr_text, "appointment_id": prom_id},
+        )
+        if notices_out is not None:
+            notices_out.append({"time": sim_time, "place": place_id, "text": arr_text})
+    return True
 
 
 # ---------- Heir Reactions & Acceptance (Tenth additions) ----------
