@@ -1809,6 +1809,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
             _check_reachability_for_binding(
                 f"{sid} default", sit, default_bindings, player_start, people, facts, errors, notes
             )
+            _validate_default_meeting_schedules(sid, sit, default_bindings, people, errors, notes)
 
     validate_vocabulary_doc(content_dir, used_conditions, used_effects, errors)
     notes.extend(validate_recasts(situations, people, places, ships, facts, player_start, errors))
@@ -1826,6 +1827,124 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
         f"Effects used ({len(used_effects)}): {', '.join(sorted(used_effects))}",
     )
     return errors, notes
+
+
+def _dur_to_minutes(spec: str) -> int:
+    m = DUR_RE.match(spec)
+    if not m:
+        return 0
+    val = int(spec[:-1])
+    unit = spec[-1]
+    if unit == "m":
+        return val
+    if unit == "h":
+        return val * 60
+    if unit == "d":
+        return val * 1440
+    if unit == "w":
+        return val * 7 * 1440
+    return 0
+
+
+def _is_awake_slot(entry: dict[str, Any]) -> bool:
+    act = str(entry.get("activity", "")).strip().lower()
+    return not act.startswith("transit to ") and "sleeping" not in act
+
+
+def _validate_default_meeting_schedules(
+    sid: str,
+    sit: dict[str, Any],
+    bindings: dict[str, str],
+    people: dict[str, dict[str, Any]],
+    errors: list[str],
+    notes: list[str],
+) -> None:
+    """Verify every default-cast meeting is scheduled before its deadline and NPC actors are present at fire time."""
+    epoch_day = 1  # Tuesday 2260-08-14
+    epoch_min = 6 * 60 + 50  # 410
+    default_dl_min = _dur_to_minutes(sit.get("default_deadline", "14d")) or 14 * 1440
+
+    def has_overlap(pid: str, place_id: str, horizon_min: int) -> bool:
+        pe = people.get(pid)
+        if not pe:
+            return False
+        max_d = min(8, (epoch_min + horizon_min) // 1440 + 2)
+        for entry in pe.get("schedule", []):
+            if entry.get("place") != place_id or not _is_awake_slot(entry):
+                continue
+            fm = parse_time(entry["from"])
+            tm = parse_time(entry["to"], allow_24=True)
+            days = set(entry.get("days", []))
+            for d_off in range(max_d):
+                if DAYS[(epoch_day + d_off) % 7] not in days:
+                    continue
+                abs_s = d_off * 1440 + fm - epoch_min
+                abs_e = d_off * 1440 + tm - epoch_min
+                if abs_e > 0 and abs_s < horizon_min:
+                    return True
+        return False
+
+    def is_present_at(pid: str, place_id: str, offset_min: int) -> bool:
+        pe = people.get(pid)
+        if not pe:
+            return False
+        t = epoch_min + offset_min
+        dname = DAYS[(epoch_day + t // 1440) % 7]
+        m = t % 1440
+        for entry in pe.get("schedule", []):
+            if entry.get("place") != place_id or not _is_awake_slot(entry):
+                continue
+            if dname in entry.get("days", []):
+                if parse_time(entry["from"]) <= m < parse_time(entry["to"], allow_24=True):
+                    return True
+        return False
+
+    npc_deadlines: dict[tuple[str, str], int] = {}
+    for act in sit.get("actions", []):
+        npc = act.get("npc")
+        at_ref = act.get("at", "")
+        if not (isinstance(npc, dict) and npc.get("after") and at_ref.startswith("$")):
+            continue
+        place_id = bindings[at_ref[1:]]
+        off_min = _dur_to_minutes(npc["after"])
+        for ref in (npc.get("who", ""), act.get("with", "")):
+            if ref and ref.startswith("$") and ref != "$player":
+                pid = bindings[ref[1:]]
+                prev = npc_deadlines.get((pid, place_id))
+                if prev is None or off_min < prev:
+                    npc_deadlines[(pid, place_id)] = off_min
+
+    checked = 0
+    for act in sit.get("actions", []):
+        aid = act.get("id", "?")
+        at_ref = act.get("at", "")
+        if not at_ref.startswith("$"):
+            continue
+        place_id = bindings[at_ref[1:]]
+        npc = act.get("npc")
+        if isinstance(npc, dict) and npc.get("after"):
+            off_min = _dur_to_minutes(npc["after"])
+            for label, ref in (("npc.who", npc.get("who", "")), ("with", act.get("with", ""))):
+                if ref and ref.startswith("$") and ref != "$player":
+                    pid = bindings[ref[1:]]
+                    checked += 1
+                    if not is_present_at(pid, place_id, off_min):
+                        errors.append(
+                            f"situation '{sid}'.action[{aid}]: {label} '{pid}' is not scheduled "
+                            f"(awake, non-transit) at '{place_id}' at +{npc['after']}"
+                        )
+        else:
+            with_ref = act.get("with", "")
+            if with_ref and with_ref.startswith("$") and with_ref != "$player":
+                pid = bindings[with_ref[1:]]
+                horizon = min(default_dl_min, npc_deadlines.get((pid, place_id), default_dl_min))
+                checked += 1
+                if not has_overlap(pid, place_id, horizon):
+                    errors.append(
+                        f"situation '{sid}'.action[{aid}]: '{pid}' has no awake, non-transit slot "
+                        f"at '{place_id}' before +{horizon}m"
+                    )
+    notes.append(f"PASS meetings [{sid} default]: {checked} meeting check(s) scheduled before deadline.")
 
 
 def main() -> int:
