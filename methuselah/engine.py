@@ -43,7 +43,7 @@ from methuselah.obligations import (
     assert_valid_payee,
     book_ship_berth,
     cancel_player_contract_offer,
-    complete_shift_wage,
+    check_berth_conflict,
     handle_carrier_arrive,
     handle_carrier_depart,
     handle_contract_expiry,
@@ -1912,6 +1912,7 @@ class Engine:
                 ship = self.conn.execute("SELECT status, name FROM ships WHERE id = ?", (job["subject_id"],)).fetchone()
                 if ship is not None and ship["status"] not in ("berthed", "docked"):
                     raise RefusalError(f"{ship['name']} is not berthed and cannot take new hands (status: {ship['status']})")
+                check_berth_conflict(self.conn, job["subject_id"], self._player_id())
             notice = None
             if int(job["duration_hours"]) >= 2 and not self._has_seen_hint("job_commitment"):
                 notice = (

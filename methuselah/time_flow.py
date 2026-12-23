@@ -79,9 +79,15 @@ def check_job_slot_and_window(
     *,
     remaining_minutes: int | None = None,
 ) -> None:
-    """Enforce job expiry, daily slot limits, and open-hours windows."""
+    """Enforce job expiry, employer liveness, daily slot limits, and open-hours windows."""
     if job["status"] == "expired" or (job["due_at"] and sim_time > job["due_at"]):
         raise RefusalError(f"Offer '{job['title']}' has expired")
+    emp_row = conn.execute(
+        "SELECT status, name FROM people WHERE id = ?",
+        (job["employer_id"],),
+    ).fetchone()
+    if emp_row is not None and emp_row["status"] != "alive":
+        raise RefusalError(f"Offer '{job['title']}' is closed because {emp_row['name']} is no longer alive")
     if job["job_kind"] == "shift":
         today = sim_time[:10]
         max_day = int(job["max_per_day"] or 1)
@@ -208,6 +214,9 @@ def complete_shift(
         or holder["status"] != "alive"
         or holder["ship_id"] is not None
     ):
+        return None
+    emp_row = conn.execute("SELECT status FROM people WHERE id = ?", (job["employer_id"],)).fetchone()
+    if emp_row is not None and emp_row["status"] != "alive":
         return None
     workplace = str(job["location_id"])
     cur_loc, _ = effective_person_location(conn, holder, sim_time)

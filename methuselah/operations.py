@@ -129,6 +129,12 @@ def transfer_money(
             if from_account == active_player:
                 raise RefusalError(f"Insufficient funds: have {from_bal} scrip, need {amount}")
             raise RefusalError("Insufficient funds")
+        dead_payer = conn.execute(
+            "SELECT status FROM people WHERE id = ? AND status != 'alive'",
+            (from_account,),
+        ).fetchone()
+        if dead_payer is not None:
+            raise RefusalError("Cannot extend credit to a deceased account")
         shortfall = amount - max(0, from_bal)
         credit_acc = f"credit:{from_account}"
         ensure_account(
