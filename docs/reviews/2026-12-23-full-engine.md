@@ -1,0 +1,22 @@
+# Full engine review, GPT-6.3 Astra, 2026-12-23
+Reviewed main 523e01f. Verdict: do not trust a long campaign to this build yet.
+Start each reproduction with `new --seed 1 --clock test --content content`. "A" means `attempt --text test --effects '[...]'` then `confirm`. E = methuselah/engine.py, S = situations.py, O = operations.py, L = content/situations/leaking-cargo-seal.json. Line numbers are for 523e01f.
+
+Earlier findings: 1-8, 10, 12, 13, 15 fixed. 9 partial (privacy changes dropped). 11 partial (proximity and held totals unchecked). 14 partial (full recasts broken).
+Held up: 12 weeks at once against 84 daily waits, rebuild and continue, 500 extra records over ten sessions.
+
+**1. CRITICAL. A scheduled effect skips every check** (E:2310-2425, S:1736-1758, 1938-1965). A schedule after 1m that transfers 9,999 from system:opening-equity, teaches the leak, and resolves the situation all succeeds. Fix: check effects and conditions recursively, when proposed and when fired; carry the improvised origin; forbid internal verbs at every depth.
+**2. CRITICAL. One bad scheduled payment blocks time for good** (E:1040, 1283-1322, 2779-2791, S:1738, queue.py:31). Schedule 300 from a player with 212: every wait rolls back. Two schedules in one attempt share an id, so only the last fires. Fix: reserve or check funds, record failed due work as a final event, ids from proposal plus ordinal.
+**3. CRITICAL. Ordinary commands show secrets** (E:2218-2227, 2268-2279, 3123-3149, 3161-3206, L:135, 318). `contract show` prints Dov's silence clause and the 640 tab, `ledger` prints every account, `act talk-former-hand` names Dov and the seal from the wrong place, and after 4 days `history --search unrepaired` finds the seal. Fix: filter rows and fields before lookup; separate public movement from private notes; one generic refusal for unseen actions.
+**4. HIGH. Confirm does not re-check** (E:2475-2497, 2712-2765). Propose near someone, walk away, confirm: it works. Paying a dead person works. Fix: repeat every check at confirm.
+**5. HIGH. Hold money can be drained before signing, and a distant captain can sign** (E:2158-2178, 2341-2365, O:559-605). Fix: only contract operations touch holds; exact deposits; living signers present.
+**6. HIGH. `attempt` can move people to places that do not exist and set a leak rate below zero** (E:2332-2425, S:1269-1309, 1382-1404, 1529-1539). Fix: check references, physical ranges and legal transitions; use the normal move and contract paths.
+**7. HIGH. Repeating what you were told passes on the truth instead** (E:2507-2519, O:361-365, knowledge.py:306-327). Fix: relay the teller's own belief; keep privacy changes.
+**8. HIGH. After death the next character can read and keep the dead one's conversations and promises** (E:1865-1905, 2883-2893, 3123-3149). Fix: scope by participant.
+**9. HIGH. Tunde signs the berth while the player controls him, or while dead** (S:1861-1882, 1909-1932, L:256-296). Fix: one signing path that checks the actor; stop for controlled characters.
+**10. CRITICAL. Loan endings are wrong** (L:184-186, 342-350, 373-382, 413-449, S:1608-1628, O:750-805). Left unsigned for 64 days, the 1,900 stays trapped. If the ship is lost after signing, it still arrives and repays. Fix: expire and refund by departure; cancel returns on loss; settle once from real cargo on arrival.
+**11. HIGH. Crew and wages** (L:276-278, 311-320, E:1042-1049, O:794-805, world.py:468-493). Tunde signs but stays at the counter. After 12 weeks nobody is paid though the contracts say fulfilled, and the crew stay off schedule. Fix: join the crew on signing; one contract per obligation; fulfilment needs a posted payment; restart schedules.
+**12. HIGH. New casts fail for 18 of 30 seeds** (S:31, 282-289, 381-481, 655-663, E:642-656, 995-1004, tools/validate_content.py:801-855). Duplicate people, missing claims, and a contract literally named contract-$ship-applicant-berth. Fix: reserve grouped roles first or backtrack; create claims from rendered facts; prove it through real engine actions.
+**13. HIGH. Rebuild needs a table that is not in the log** (E:177-182, 3249-3255). Fix: rebuild from the campaign_created event alone.
+**14. MEDIUM. `new --force` leaves a broken event sequence** (E:394-396, db.py:433-475).
+**15. MEDIUM. Real clock: reads can be stale, and catching up ignores decision stops** (E:202-228, 2218-2227, 3011-3014, 3077, 3162).

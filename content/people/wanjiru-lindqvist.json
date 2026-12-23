@@ -4,28 +4,145 @@
   "age": 45,
   "tier": "named",
   "home": "middle-rings-plaza",
-  "job": {"title": "Noodle counter owner", "place": "wanjiru-counter", "pay": 0},
+  "job": {
+    "title": "Noodle counter owner",
+    "place": "wanjiru-counter",
+    "pay": 0
+  },
   "money": 1700,
-  "traits": ["fair-lender", "observant", "lender", "pragmatic"],
-  "skills": ["accounting", "cooking", "negotiation"],
+  "traits": [
+    "fair-lender",
+    "observant",
+    "lender",
+    "pragmatic"
+  ],
+  "skills": [
+    "accounting",
+    "cooking",
+    "negotiation"
+  ],
   "wants": [
     "Keep the noodle counter solvent",
     "Collect the 640 scrip tab owed by the Patient Margin crew",
     "See crews sail with gear that will bring them home"
   ],
   "relationships": [
-    {"to": "ines-barrow", "kind": "creditor", "trust": 15, "note": "Carries the Patient Margin crew tab on her slate."},
-    {"to": "tunde-bhatt", "kind": "regular", "trust": 35, "note": "Sends him on errands and worries he is rushing onto a bad berth."},
-    {"to": "dov-amadi", "kind": "regular", "trust": 40, "note": "Remembers every shift he worked and suspects why he walked off."},
-    {"to": "amara-ndiaye", "kind": "regular", "trust": 30, "note": "Trades hot broth for dockside news."}
+    {
+      "to": "ines-barrow",
+      "kind": "creditor",
+      "trust": 15,
+      "note": "Carries the Patient Margin crew tab on her slate."
+    },
+    {
+      "to": "tunde-bhatt",
+      "kind": "regular",
+      "trust": 35,
+      "note": "Sends him on errands and worries he is rushing onto a bad berth."
+    },
+    {
+      "to": "dov-amadi",
+      "kind": "regular",
+      "trust": 40,
+      "note": "Remembers every shift he worked and suspects why he walked off."
+    },
+    {
+      "to": "amara-ndiaye",
+      "kind": "regular",
+      "trust": 30,
+      "note": "Trades hot broth for dockside news."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "05:30", "place": "middle-rings-plaza", "activity": "Sleeping at home"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "05:30", "to": "06:00", "place": "middle-rings-plaza", "activity": "Transit to Wanjiru's Counter"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:00", "to": "15:00", "place": "wanjiru-counter", "activity": "Running the noodle counter and credit slate"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:00", "to": "19:30", "place": "wanjiru-counter", "activity": "Evening counter service and bookkeeping"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "19:30", "to": "20:00", "place": "wanjiru-counter", "activity": "Transit to Middle Rings Plaza"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "20:00", "to": "24:00", "place": "middle-rings-plaza", "activity": "Off shift at home"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "05:30",
+      "place": "middle-rings-plaza",
+      "activity": "Sleeping at home"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "05:30",
+      "to": "06:00",
+      "place": "middle-rings-plaza",
+      "activity": "Transit to Wanjiru's Counter"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "06:00",
+      "to": "15:00",
+      "place": "wanjiru-counter",
+      "activity": "Running the noodle counter and credit slate"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "15:00",
+      "to": "19:30",
+      "place": "wanjiru-counter",
+      "activity": "Evening counter service and bookkeeping"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "19:30",
+      "to": "20:00",
+      "place": "wanjiru-counter",
+      "activity": "Transit to Middle Rings Plaza"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "20:00",
+      "to": "24:00",
+      "place": "middle-rings-plaza",
+      "activity": "Off shift at home"
+    }
   ],
   "knows": [
     {
@@ -35,11 +152,25 @@
       "learned_at": "2260-08-12T19:00",
       "keep_source_private": false,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "patient-margin"},
-          {"type": "asked_about", "topic": "tab"},
-          {"type": "trust_at_least", "person": "wanjiru-lindqvist", "other": "$player", "min": 20}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "patient-margin"
+            },
+            {
+              "type": "asked_about",
+              "topic": "tab"
+            },
+            {
+              "type": "trust_at_least",
+              "person": "wanjiru-lindqvist",
+              "other": "$player",
+              "min": 20
+            }
+          ]
+        }
       ]
     },
     {
@@ -49,10 +180,19 @@
       "learned_at": "2260-08-13T18:10",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "dov"},
-          {"type": "asked_about", "topic": "door"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "dov"
+            },
+            {
+              "type": "asked_about",
+              "topic": "door"
+            }
+          ]
+        }
       ]
     },
     {
@@ -61,7 +201,369 @@
       "source": "witnessed:wanjiru-counter",
       "learned_at": "2260-08-13T07:45",
       "keep_source_private": false,
-      "willing_when": [{"type": "asked_about", "topic": "tunde"}]
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "tunde"
+        }
+      ]
+    }
+  ],
+  "appearance": "A watchful woman in her forties behind the kettle, apron wiped clean, a stylus tucked beside her ear.",
+  "topics": [
+    {
+      "ask": [
+        "work",
+        "job",
+        "jobs",
+        "offers",
+        "shift",
+        "parcel",
+        "berth"
+      ],
+      "says": "Three clocks open this morning. Four hours here for 38 and a meal, starting now. A parcel for the spinning-ward clinic in the Rings by 09:00, pays 15. Or a general hand's berth on a hauler leaving Friday—nine weeks out, 1,400 on return.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "price",
+        "prices",
+        "noodles",
+        "bowl",
+        "bunk",
+        "rent",
+        "scrip",
+        "cost"
+      ],
+      "says": "Noodles are 6 scrip, tea's 2 if you're polite. A bunk on Deck 3 is 18 a night, paid ahead. Keep an eye on what a week of sleep costs before you call 1,400 rich.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "place",
+        "places",
+        "port office",
+        "deck 3",
+        "clinic",
+        "berth 14",
+        "rings",
+        "map",
+        "directions"
+      ],
+      "says": "Berth 14 is eight minutes down the south arm. Deck 3 is twelve minutes the other way. Port office opens at seven, five minutes off the concourse. Clinic's up in the Middle Rings—figure half an hour by the lift.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "self",
+        "wanjiru",
+        "name",
+        "you",
+        "counter"
+      ],
+      "says": "Wanjiru. I keep the kettle hot, lend what I can afford to lose, and remember who pays a bowl back.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "hauler",
+        "ship",
+        "tab",
+        "credit",
+        "slate"
+      ],
+      "says": "She's tied up at Berth 14, leaves Friday if she fills her last spot. Go look her over yourself before signing anything.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "wanjiru-lindqvist",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "tab"
+              },
+              {
+                "type": "asked_about",
+                "topic": "credit"
+              },
+              {
+                "type": "asked_about",
+                "topic": "slate"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-crew-tab-unpaid"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "hauler",
+        "ship",
+        "tab",
+        "credit",
+        "slate"
+      ],
+      "says": "She's tied up at Berth 14, leaves Friday if she fills her last spot. I carry their crew tab on my slate—640 unpaid—so take my advice knowing I only see that money if the ship sails.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "wanjiru-lindqvist",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "tab"
+            },
+            {
+              "type": "asked_about",
+              "topic": "credit"
+            },
+            {
+              "type": "asked_about",
+              "topic": "slate"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-crew-tab-unpaid"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-crew-tab-unpaid"
+    },
+    {
+      "ask": [
+        "last hand",
+        "dov",
+        "quit",
+        "walked",
+        "door"
+      ],
+      "says": "Hands come and go on the docks. Try the hiring hall if you're hunting gossip.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "wanjiru-lindqvist",
+                "other": "$player",
+                "min": 20
+              },
+              {
+                "type": "asked_about",
+                "topic": "dov"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-leaking-vacuum"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-inspection-pressurized"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "last hand",
+        "dov",
+        "quit",
+        "walked",
+        "door"
+      ],
+      "says": "Their last hand walked off—name's Dov Amadi, been bunking on Deck 3 since. He's not a man who quits a berth for nothing. Tell him I sent you if he tries to shut the curtain.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "wanjiru-lindqvist",
+              "other": "$player",
+              "min": 20
+            },
+            {
+              "type": "asked_about",
+              "topic": "dov"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-dov-holds-readings"
+    },
+    {
+      "ask": [
+        "tunde",
+        "loader",
+        "boy",
+        "kid",
+        "parcel"
+      ],
+      "says": "Tunde Bhatt. Good legs, thin wallet, runs parcels for me off shift.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "wanjiru-lindqvist",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "meera"
+              },
+              {
+                "type": "asked_about",
+                "topic": "leave"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "tunde-wants-pm-berth"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "tunde",
+        "loader",
+        "boy",
+        "kid",
+        "parcel"
+      ],
+      "says": "Tunde Bhatt. Good legs, thin wallet, runs parcels for me off shift. He goes quiet every time someone names an outgoing berth—and I doubt his mother knows.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "wanjiru-lindqvist",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "meera"
+            },
+            {
+              "type": "asked_about",
+              "topic": "leave"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "tunde-wants-pm-berth"
+            }
+          ]
+        }
+      ],
+      "reveals": "tunde-wants-pm-berth"
+    },
+    {
+      "ask": [
+        "earth",
+        "long life",
+        "long-life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs"
+      ],
+      "says": "Earth keeps the good medicine and the old money. Up here you work, you save, or you rent your bones to the centrifuge. Name an heir at the Civic Registry if you plan on leaving more than a tab.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "ships",
+        "dock",
+        "north berths",
+        "carriers",
+        "mars",
+        "vesta",
+        "pallas"
+      ],
+      "says": "Three scheduled carriers over at North Berths—Earth, Mars, and the Vesta-Pallas loop—plus the small haulers scrambling for cargo. Ask their pursers if you want timetables in weeks.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

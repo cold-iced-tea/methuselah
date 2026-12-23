@@ -1,6 +1,6 @@
 # Methuselah Content Vocabulary
 
-Version: 4 (2026-12-23, aligned with Fourth additions and review finding 14)
+Version: 5 (2026-12-23, aligned with Fifth additions)
 
 This file defines the exact JSON conventions, condition predicates, and effect
 verbs used under `content/`. The engine implements this vocabulary; content
@@ -105,6 +105,28 @@ hidden facts, ending on a moment where the player acts.
 ```
 Exits are symmetric (every edge `A -> B` of `m` minutes has `B -> A` of `m` minutes).
 
+### `content/jobs/<id>.json`
+Explicit work offers available from world start (in addition to open ship
+berths auto-exposed from `content/ships/*.json`):
+```json
+{
+  "id": "clinic-parcel",
+  "title": "Parcel delivery to Spinning Ward Clinic",
+  "employer_id": "wanjiru-lindqvist",
+  "location_id": "wanjiru-counter",
+  "destination_place_id": "clinic-spinning-ward",
+  "recipient_id": "sunniva-achebe",
+  "pay": 15,
+  "duration_hours": 2,
+  "job_kind": "delivery",
+  "repeatable": false,
+  "notes": "Parcel due at the spinning-ward clinic in the Rings by 09:00 for 15 scrip on delivery."
+}
+```
+- `job_kind`: `"shift"`, `"delivery"`, or `"berth"`.
+- `destination_place_id` / `recipient_id`: optional (used for `"delivery"`).
+- `repeatable`: boolean (default `false`).
+
 ### `content/people/<id>.json`
 ```json
 {
@@ -112,6 +134,7 @@ Exits are symmetric (every edge `A -> B` of `m` minutes has `B -> A` of `m` minu
   "name": "Wanjiru Lindqvist",
   "age": 45,
   "tier": "named",
+  "appearance": "A watchful woman in her forties behind the kettle, apron wiped clean, a stylus tucked beside her ear.",
   "home": "middle-rings-plaza",
   "job": {"title": "Counter owner", "place": "wanjiru-counter", "pay": 0},
   "money": 1700,
@@ -133,9 +156,29 @@ Exits are symmetric (every edge `A -> B` of `m` minutes has `B -> A` of `m` minu
       "keep_source_private": false,
       "willing_when": [{"type": "asked_about", "topic": "patient-margin"}]
     }
+  ],
+  "topics": [
+    {
+      "ask": ["work", "job", "jobs", "shift", "parcel", "berth"],
+      "says": "...",
+      "when": [{"type": "always"}],
+      "reveals": null
+    }
   ]
 }
 ```
+- `appearance`: how a stranger describes the person before learning their name
+  or role — must **never** include their job title, ship name, or any secret.
+- `topics`: list of conversational topic entries (`>= 6` for main/`named`
+  residents, `>= 3` for minor residents):
+  - `ask`: non-empty list of lowercase trigger words/phrases matched against
+    `talk --topic`.
+  - `says`: what the person tells a stranger in their own voice. Deflections
+    must sound ordinary and must not announce a secret.
+  - `when`: list of condition objects (implicit AND; same vocabulary as
+    `willing_when`).
+  - `reveals`: optional `fact_id` or `null`. When non-null, must reference a
+    fact that the speaker already knows in `knows`.
 - `job.title`: string or `null` (unemployed); `job.place`: place id or `null`;
   `job.pay`: integer scrip per shift/day (0 for self-employed or unemployed).
 - `traits` / `skills`: lowercase kebab-case tags used for role matching.
@@ -344,7 +387,7 @@ Effects execute sequentially in list order:
 | `money_transfer` | `from`, `to`, `amount`, `memo`, optional `allow_debt` | Double-entry ledger transfer of `amount` scrip from `from` to `to`. Use `hold:<contract_id>` to hold unsigned-contract funds, release to payee on sign, or refund on cancel. Refuses if balance insufficient unless `allow_debt: true` (escrow accounts never go negative; overdraft applies only to named outside parties). |
 | `contract_set` | `contract`, `status`, optional `parties`, optional `amount`, optional `terms` | Creates or updates a contract (`offered`, `signed`, `active`, `fulfilled`, `breached`, `cancelled`). Omitted optional keys default only on insert and preserve existing values on update. |
 | `person_job` | `person`, `title`, `place`, `pay` | Updates `person`'s job (`title: null`, `place: null`, `pay: 0` sets unemployed). |
-| `person_dies` | `who`, `cause` | Engine/attempt death effect (reserved; not emitted by starter situations). Ends jobs and unsigned offers, settles debts from estate, transfers residue to named heir (or auction), and requires confirmation when `who` is the player. |
+| `person_dies` | `who`, `cause` | Fixes the time of death for `who`, ends jobs and unsigned offers, settles debts from the estate, and transfers the remainder to the named heir (immediately if registered, after 10 days if only declared) or to `public-auction`. Requires player confirmation via `attempt` when `who` is `$player`. |
 | `learn_fact` | `who`, `fact`, `source`, optional `belief`, optional `keep_source_private` | Records an immutable knowledge claim for `who` learned from `source` (`belief` defaults to the fact's current `truth`, `keep_source_private` defaults to `false`). Does not make the fact public. |
 | `set_fact` | `fact`, optional `truth`, optional `hidden` | Sets `fact`'s `truth` and/or `hidden` flag in world truth. `hidden: false` means genuine public knowledge and must only be used for real publicity. |
 | `set_value` | `subject`, `key`, `value` | Sets a tracked numeric, string, or boolean attribute on `subject`. |
@@ -354,4 +397,3 @@ Effects execute sequentially in list order:
 | `schedule` | `after`, `effects` | Enqueues follow-on `effects` on the simulation time queue to fire `after` the given duration (e.g., 108% loan repayment when a ship returns, or loss write-off). |
 | `resolve_situation` | `situation`, `outcome`, `summary` | Marks `situation` resolved with outcome `outcome`, preventing further resolutions or default outcomes. |
 | `adjust_trust` | `person`, `other`, `delta`, optional `note` | Adjusts `person`'s trust toward `other` by `delta`, clamped to `[-100, 100]`. |
-| `person_dies` | `who`, `cause` | Fixes the time of death for `who`, ends jobs and unsigned offers, settles debts from the estate, and transfers the remainder to the named heir (immediately if registered, after 10 days if only declared) or to `public-auction`. Requires player confirmation via `attempt` when `who` is `$player`. |

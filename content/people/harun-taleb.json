@@ -4,25 +4,131 @@
   "age": 39,
   "tier": "minor",
   "home": "berths-north",
-  "job": {"title": "Captain, Iron Lantern", "place": "berths-north", "pay": 0},
+  "job": {
+    "title": "Captain, Iron Lantern",
+    "place": "berths-north",
+    "pay": 0
+  },
   "money": 230,
-  "traits": ["proud", "strapped", "tired"],
-  "skills": ["piloting", "cargo-ops", "negotiation"],
+  "traits": [
+    "proud",
+    "strapped",
+    "tired"
+  ],
+  "skills": [
+    "piloting",
+    "cargo-ops",
+    "negotiation"
+  ],
   "wants": [
     "Clear 320 scrip in deferred dock fees before departure",
     "Fill the open deckhand berth on the Iron Lantern"
   ],
   "relationships": [
-    {"to": "sanaa-haddad", "kind": "neighbor", "trust": 35, "note": "Tied up two collars over at North Berths."},
-    {"to": "chidi-okonkwo", "kind": "broker", "trust": 15, "note": "Relies on him for short Belt cargo runs."}
+    {
+      "to": "sanaa-haddad",
+      "kind": "neighbor",
+      "trust": 35,
+      "note": "Tied up two collars over at North Berths."
+    },
+    {
+      "to": "chidi-okonkwo",
+      "kind": "broker",
+      "trust": 15,
+      "note": "Relies on him for short Belt cargo runs."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "07:00", "place": "berths-north", "activity": "Sleeping aboard the Iron Lantern"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "12:00", "place": "berths-north", "activity": "Deck maintenance and cargo prep"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "12:00", "to": "12:15", "place": "berths-north", "activity": "Transit to Wanjiru's Counter"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "12:15", "to": "13:15", "place": "wanjiru-counter", "activity": "Midday bowl and hearing out hands"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "13:15", "to": "13:30", "place": "wanjiru-counter", "activity": "Transit to Berths North"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "13:30", "to": "24:00", "place": "berths-north", "activity": "Evening watch aboard the Iron Lantern"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "07:00",
+      "place": "berths-north",
+      "activity": "Sleeping aboard the Iron Lantern"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:00",
+      "to": "12:00",
+      "place": "berths-north",
+      "activity": "Deck maintenance and cargo prep"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "12:00",
+      "to": "12:15",
+      "place": "berths-north",
+      "activity": "Transit to Wanjiru's Counter"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "12:15",
+      "to": "13:15",
+      "place": "wanjiru-counter",
+      "activity": "Midday bowl and hearing out hands"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "13:15",
+      "to": "13:30",
+      "place": "wanjiru-counter",
+      "activity": "Transit to Berths North"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "13:30",
+      "to": "24:00",
+      "place": "berths-north",
+      "activity": "Evening watch aboard the Iron Lantern"
+    }
   ],
   "knows": [
     {
@@ -32,8 +138,137 @@
       "learned_at": "2260-08-01T10:00",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "asked_about", "topic": "fees"}
+        {
+          "type": "asked_about",
+          "topic": "fees"
+        }
       ]
+    }
+  ],
+  "appearance": "A weathered man near forty in a faded blue utility vest, eyes squinting slightly over a handheld dock-fee printout.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "harun",
+        "name",
+        "you",
+        "work",
+        "iron lantern",
+        "ship"
+      ],
+      "says": "Harun Taleb. Six-week water-ice runs out to Main Belt stations. Small hull, honest work, always a little short before clearance.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "fees",
+        "dock",
+        "margin",
+        "money",
+        "debt",
+        "arrears"
+      ],
+      "says": "Every hauler carries port balances between runs. We clear our own ledger.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "harun-taleb",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "port office"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "iron-lantern-thin-margin"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "fees",
+        "dock",
+        "margin",
+        "money",
+        "debt",
+        "arrears"
+      ],
+      "says": "Port office holds 320 in deferred berth fees against us. Nothing we can't clear once cargo hits the dock.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "harun-taleb",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "port office"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "iron-lantern-thin-margin"
+            }
+          ]
+        }
+      ],
+      "reveals": "iron-lantern-thin-margin"
+    },
+    {
+      "ask": [
+        "mariam",
+        "noor",
+        "crew",
+        "sanaa",
+        "berth"
+      ],
+      "says": "Mariam keeps us honest; Noor keeps every strap taut. Open general-hand slot pays 950 on a six-week turn if you don't mind tight bunks.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth",
+        "long life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs",
+        "prices"
+      ],
+      "says": "Keep my money in spare gaskets and berth fees, not centuries of clinic spin.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

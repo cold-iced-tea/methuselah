@@ -4,25 +4,131 @@
   "age": 54,
   "tier": "minor",
   "home": "berths-north",
-  "job": {"title": "Purser, Cinnabar Express", "place": "berths-north", "pay": 110},
+  "job": {
+    "title": "Purser, Cinnabar Express",
+    "place": "berths-north",
+    "pay": 110
+  },
   "money": 1940,
-  "traits": ["calm", "clipped", "methodical"],
-  "skills": ["accounting", "records", "negotiation"],
+  "traits": [
+    "calm",
+    "clipped",
+    "methodical"
+  ],
+  "skills": [
+    "accounting",
+    "records",
+    "negotiation"
+  ],
   "wants": [
     "Close Earth mail manifests cleanly before the 24 August transfer window",
     "Keep corporate-scrip passenger tips separate from port-duty cash"
   ],
   "relationships": [
-    {"to": "meera-bhatt", "kind": "clerk", "trust": 30, "note": "Clears diplomatic and clinical courier packets through her desk."},
-    {"to": "ibrahim-soro", "kind": "colleague", "trust": 35, "note": "Swaps schedule notes between scheduled berth windows."}
+    {
+      "to": "meera-bhatt",
+      "kind": "clerk",
+      "trust": 30,
+      "note": "Clears diplomatic and clinical courier packets through her desk."
+    },
+    {
+      "to": "ibrahim-soro",
+      "kind": "colleague",
+      "trust": 35,
+      "note": "Swaps schedule notes between scheduled berth windows."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "07:30", "place": "berths-north", "activity": "Sleeping aboard the Cinnabar Express"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:30", "to": "11:00", "place": "berths-north", "activity": "Checking Earth passenger cabins and sealed mail pouches"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "11:00", "to": "11:10", "place": "berths-north", "activity": "Transit to Port Office"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "11:10", "to": "12:30", "place": "port-office", "activity": "Filing outbound Earth manifests and light-delay headers"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "12:30", "to": "12:40", "place": "port-office", "activity": "Transit to Berths North"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "12:40", "to": "24:00", "place": "berths-north", "activity": "Afternoon cargo reconciliation and bunk aboard the Cinnabar Express"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "07:30",
+      "place": "berths-north",
+      "activity": "Sleeping aboard the Cinnabar Express"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:30",
+      "to": "11:00",
+      "place": "berths-north",
+      "activity": "Checking Earth passenger cabins and sealed mail pouches"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "11:00",
+      "to": "11:10",
+      "place": "berths-north",
+      "activity": "Transit to Port Office"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "11:10",
+      "to": "12:30",
+      "place": "port-office",
+      "activity": "Filing outbound Earth manifests and light-delay headers"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "12:30",
+      "to": "12:40",
+      "place": "port-office",
+      "activity": "Transit to Berths North"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "12:40",
+      "to": "24:00",
+      "place": "berths-north",
+      "activity": "Afternoon cargo reconciliation and bunk aboard the Cinnabar Express"
+    }
   ],
   "knows": [
     {
@@ -31,7 +137,81 @@
       "source": "personal:voyage-manifests",
       "learned_at": "2260-08-04T09:00",
       "keep_source_private": false,
-      "willing_when": [{"type": "always"}]
+      "willing_when": [
+        {
+          "type": "always"
+        }
+      ]
+    }
+  ],
+  "appearance": "An immaculate woman in her fifties in a dark pressed coat, leather pouch locked to her wrist by a steel chain.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "helena",
+        "name",
+        "you",
+        "work",
+        "cinnabar express",
+        "ship"
+      ],
+      "says": "Helena Kwame. Earth run leaves 24 August—eighteen weeks each way, four weeks docked here to turn mail and cabins.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth",
+        "delay",
+        "light",
+        "mail",
+        "tariff"
+      ],
+      "says": "Light lag between Ceres and Earth runs thirteen to thirty-three minutes one way. You cannot negotiate a contract in real time over that gap, so sealed pouches still pay the fuel.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "cinnabar-earth-delay"
+    },
+    {
+      "ask": [
+        "long life",
+        "long-life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs"
+      ],
+      "says": "On Earth the treatment is clean and estates stay put. Most of our paying passengers never quite adjust to how fast Ceres forgets a name.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "places",
+        "prices",
+        "meera",
+        "ibrahim",
+        "north berths"
+      ],
+      "says": "Port office clears our packets through Meera Bhatt. If you're paying a cabin fare in corporate scrip, expect a sharper rate.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

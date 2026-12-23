@@ -4,31 +4,163 @@
   "age": 61,
   "tier": "named",
   "home": "middle-rings-plaza",
-  "job": {"title": "Death registrar", "place": "civic-registry", "pay": 95},
+  "job": {
+    "title": "Death registrar",
+    "place": "civic-registry",
+    "pay": 95
+  },
   "money": 1620,
-  "traits": ["careful", "guarded", "respected"],
-  "skills": ["records", "civic-law", "accounting"],
+  "traits": [
+    "careful",
+    "guarded",
+    "respected"
+  ],
+  "skills": [
+    "records",
+    "civic-law",
+    "accounting"
+  ],
   "wants": [
     "Keep thirty years of quiet service intact",
     "Learn who left the unsigned inquiry in the drop-box",
     "Settle Leocadia Nwosu's probate file cleanly before closing"
   ],
   "relationships": [
-    {"to": "kofi-venkataraman", "kind": "official", "trust": 20, "note": "Deals with council oversight once a quarter."},
-    {"to": "naomi-keller", "kind": "applicant", "trust": 15, "note": "Waiting on her final signature on the Nwosu estate packet."},
-    {"to": "leocadia-nwosu", "kind": "petitioner", "trust": 25, "note": "Feels quietly sorry for the copy under Ceres law."}
+    {
+      "to": "kofi-venkataraman",
+      "kind": "official",
+      "trust": 20,
+      "note": "Deals with council oversight once a quarter."
+    },
+    {
+      "to": "naomi-keller",
+      "kind": "applicant",
+      "trust": 15,
+      "note": "Waiting on her final signature on the Nwosu estate packet."
+    },
+    {
+      "to": "leocadia-nwosu",
+      "kind": "petitioner",
+      "trust": 25,
+      "note": "Feels quietly sorry for the copy under Ceres law."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat"], "from": "00:00", "to": "08:00", "place": "middle-rings-plaza", "activity": "Sleeping and morning tea at home"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat"], "from": "08:00", "to": "08:15", "place": "middle-rings-plaza", "activity": "Transit to Civic Registry"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat"], "from": "08:15", "to": "16:30", "place": "civic-registry", "activity": "Recording deaths, heirs, and estate filings"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat"], "from": "16:30", "to": "16:45", "place": "civic-registry", "activity": "Transit to Middle Rings Plaza"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat"], "from": "16:45", "to": "24:00", "place": "middle-rings-plaza", "activity": "Quiet evening at home"},
-    {"days": ["sun"], "from": "00:00", "to": "10:00", "place": "middle-rings-plaza", "activity": "Sleeping late on rest day"},
-    {"days": ["sun"], "from": "10:00", "to": "10:30", "place": "middle-rings-plaza", "activity": "Transit to Wanjiru's Counter"},
-    {"days": ["sun"], "from": "10:30", "to": "12:00", "place": "wanjiru-counter", "activity": "Sunday bowl of noodles"},
-    {"days": ["sun"], "from": "12:00", "to": "12:30", "place": "wanjiru-counter", "activity": "Transit to Middle Rings Plaza"},
-    {"days": ["sun"], "from": "12:30", "to": "24:00", "place": "middle-rings-plaza", "activity": "Rest day at home"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat"
+      ],
+      "from": "00:00",
+      "to": "08:00",
+      "place": "middle-rings-plaza",
+      "activity": "Sleeping and morning tea at home"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat"
+      ],
+      "from": "08:00",
+      "to": "08:15",
+      "place": "middle-rings-plaza",
+      "activity": "Transit to Civic Registry"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat"
+      ],
+      "from": "08:15",
+      "to": "16:30",
+      "place": "civic-registry",
+      "activity": "Recording deaths, heirs, and estate filings"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat"
+      ],
+      "from": "16:30",
+      "to": "16:45",
+      "place": "civic-registry",
+      "activity": "Transit to Middle Rings Plaza"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat"
+      ],
+      "from": "16:45",
+      "to": "24:00",
+      "place": "middle-rings-plaza",
+      "activity": "Quiet evening at home"
+    },
+    {
+      "days": [
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "10:00",
+      "place": "middle-rings-plaza",
+      "activity": "Sleeping late on rest day"
+    },
+    {
+      "days": [
+        "sun"
+      ],
+      "from": "10:00",
+      "to": "10:30",
+      "place": "middle-rings-plaza",
+      "activity": "Transit to Wanjiru's Counter"
+    },
+    {
+      "days": [
+        "sun"
+      ],
+      "from": "10:30",
+      "to": "12:00",
+      "place": "wanjiru-counter",
+      "activity": "Sunday bowl of noodles"
+    },
+    {
+      "days": [
+        "sun"
+      ],
+      "from": "12:00",
+      "to": "12:30",
+      "place": "wanjiru-counter",
+      "activity": "Transit to Middle Rings Plaza"
+    },
+    {
+      "days": [
+        "sun"
+      ],
+      "from": "12:30",
+      "to": "24:00",
+      "place": "middle-rings-plaza",
+      "activity": "Rest day at home"
+    }
   ],
   "knows": [
     {
@@ -38,7 +170,11 @@
       "learned_at": "2248-06-14T16:40",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "person_knows", "person": "$player", "fact": "mirembe-blackmail-note"}
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "mirembe-blackmail-note"
+        }
       ]
     },
     {
@@ -48,10 +184,21 @@
       "learned_at": "2260-08-13T08:40",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "note"},
-          {"type": "trust_at_least", "person": "mirembe-castellanos", "other": "$player", "min": 30}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "note"
+            },
+            {
+              "type": "trust_at_least",
+              "person": "mirembe-castellanos",
+              "other": "$player",
+              "min": 30
+            }
+          ]
+        }
       ]
     },
     {
@@ -61,11 +208,244 @@
       "learned_at": "2260-08-10T11:00",
       "keep_source_private": false,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "leocadia"},
-          {"type": "asked_about", "topic": "estate"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "leocadia"
+            },
+            {
+              "type": "asked_about",
+              "topic": "estate"
+            }
+          ]
+        }
       ]
+    }
+  ],
+  "appearance": "An older woman with silver hair knotted tight, reading glasses on a thin cord, fingers resting neatly on a bound ledger.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "mirembe",
+        "name",
+        "you"
+      ],
+      "says": "Mirembe Castellanos. Thirty years stamping entries in this room. Quiet work, if you keep your dates straight.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs",
+        "will",
+        "register",
+        "death",
+        "prices"
+      ],
+      "says": "You can declare an heir anywhere, and make it legal here or at the port office. Name a real resident—relative, friend, crewmate. No heir, and whatever is left after debts goes to public auction.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "copy",
+        "copies",
+        "law",
+        "ceres",
+        "earth",
+        "mars"
+      ],
+      "says": "Under Ceres law, a copy is a new person. The estate goes to the heirs and the copy starts with nothing unless named in the will. Earth calls them the same person; Mars holds a hearing that lasts forever.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "leocadia",
+        "estate",
+        "probate",
+        "settlement",
+        "naomi"
+      ],
+      "says": "Pending probate notices are posted on the public board outside. Ask by family name if you have an interest in a file.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "mirembe-castellanos",
+                "other": "$player",
+                "min": 10
+              },
+              {
+                "type": "asked_about",
+                "topic": "nwosu"
+              },
+              {
+                "type": "asked_about",
+                "topic": "leocadia"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "leocadia-estate-frozen"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "leocadia",
+        "estate",
+        "probate",
+        "settlement",
+        "naomi"
+      ],
+      "says": "The Nwosu probate file closes in ten days. Residual estate is 3,800 scrip plus flat equity, waiting on the daughter's final signature.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "mirembe-castellanos",
+              "other": "$player",
+              "min": 10
+            },
+            {
+              "type": "asked_about",
+              "topic": "nwosu"
+            },
+            {
+              "type": "asked_about",
+              "topic": "leocadia"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "leocadia-estate-frozen"
+            }
+          ]
+        }
+      ],
+      "reveals": "leocadia-estate-frozen"
+    },
+    {
+      "ask": [
+        "note",
+        "inquiry",
+        "drop-box",
+        "date",
+        "ledger",
+        "timestamp"
+      ],
+      "says": "Routine cross-checks happen every quarter. Files stay behind the counter unless you have a docket number.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "mirembe-castellanos",
+                "other": "$player",
+                "min": 20
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "mirembe-blackmail-note"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "note",
+        "inquiry",
+        "drop-box",
+        "date",
+        "ledger",
+        "timestamp"
+      ],
+      "says": "Someone put an unsigned note in our drop-box asking about a twelve-year-old entry. I am checking the archive myself before anyone turns a clerk's error into a rumour.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "mirembe-castellanos",
+              "other": "$player",
+              "min": 20
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "mirembe-blackmail-note"
+            }
+          ]
+        }
+      ],
+      "reveals": "mirembe-blackmail-note"
+    },
+    {
+      "ask": [
+        "places",
+        "civic registry",
+        "middle rings",
+        "hours",
+        "work"
+      ],
+      "says": "Open eight to five, Monday through Saturday. Closed Sunday so the dust can settle on the shelves.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "neighbours",
+        "neighbors",
+        "kofi",
+        "ships",
+        "long life"
+      ],
+      "says": "Council member Venkataraman chairs our ethics desk. Mars packets leave on the Salt Ledger whenever there's a hearing contested across worlds.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

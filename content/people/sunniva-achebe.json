@@ -4,25 +4,121 @@
   "age": 23,
   "tier": "named",
   "home": "inner-rings-commons",
-  "job": {"title": "Clinic technician", "place": "clinic-spinning-ward", "pay": 52},
+  "job": {
+    "title": "Clinic technician",
+    "place": "clinic-spinning-ward",
+    "pay": 52
+  },
   "money": 380,
-  "traits": ["gentle", "observant", "practical"],
-  "skills": ["medical-tech", "records"],
+  "traits": [
+    "gentle",
+    "observant",
+    "practical"
+  ],
+  "skills": [
+    "medical-tech",
+    "records"
+  ],
   "wants": [
     "Keep the centrifuge ward running without cutting corners",
     "Help people caught between old lives and new bodies"
   ],
   "relationships": [
-    {"to": "ishaan-okafor", "kind": "neighbor", "trust": 45, "note": "Lives down the curved street in the Inner Rings."},
-    {"to": "leocadia-nwosu", "kind": "former-patient", "trust": 40, "note": "Logged her waking intake eight months ago."},
-    {"to": "wanjiru-lindqvist", "kind": "acquaintance", "trust": 30, "note": "Orders clinic supply parcels through Wanjiru's counter."}
+    {
+      "to": "ishaan-okafor",
+      "kind": "neighbor",
+      "trust": 45,
+      "note": "Lives down the curved street in the Inner Rings."
+    },
+    {
+      "to": "leocadia-nwosu",
+      "kind": "former-patient",
+      "trust": 40,
+      "note": "Logged her waking intake eight months ago."
+    },
+    {
+      "to": "wanjiru-lindqvist",
+      "kind": "acquaintance",
+      "trust": 30,
+      "note": "Orders clinic supply parcels through Wanjiru's counter."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:30", "place": "inner-rings-commons", "activity": "Sleeping at home"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:30", "to": "06:50", "place": "inner-rings-commons", "activity": "Transit to Spinning Ward Clinic"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:50", "to": "15:00", "place": "clinic-spinning-ward", "activity": "Tending the 1 g centrifuge ward and intake logs"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:00", "to": "15:20", "place": "clinic-spinning-ward", "activity": "Transit to Inner Rings Commons"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:20", "to": "24:00", "place": "inner-rings-commons", "activity": "Off shift at home"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "06:30",
+      "place": "inner-rings-commons",
+      "activity": "Sleeping at home"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "06:30",
+      "to": "06:50",
+      "place": "inner-rings-commons",
+      "activity": "Transit to Spinning Ward Clinic"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "06:50",
+      "to": "15:00",
+      "place": "clinic-spinning-ward",
+      "activity": "Tending the 1 g centrifuge ward and intake logs"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "15:00",
+      "to": "15:20",
+      "place": "clinic-spinning-ward",
+      "activity": "Transit to Inner Rings Commons"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "15:20",
+      "to": "24:00",
+      "place": "inner-rings-commons",
+      "activity": "Off shift at home"
+    }
   ],
   "knows": [
     {
@@ -32,11 +128,174 @@
       "learned_at": "2259-12-14T10:20",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "leocadia"},
-          {"type": "asked_about", "topic": "copy"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "leocadia"
+            },
+            {
+              "type": "asked_about",
+              "topic": "copy"
+            }
+          ]
+        }
       ]
+    }
+  ],
+  "appearance": "A quiet young woman in pale clinic scrubs, a clean clipboard clipped to her hip, hair pulled back under a soft band.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "sunniva",
+        "name",
+        "you",
+        "work",
+        "clinic"
+      ],
+      "says": "Sunniva Achebe. I tend the intake desk and the bearings for the 1 g centrifuge ward. Mostly long-life patients who can afford months under spin.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "long life",
+        "long-life",
+        "earth",
+        "treatment",
+        "prices",
+        "centrifuge"
+      ],
+      "says": "The medicine was built for 1 g bodies. Here at 0.03 g you need months inside a big centrifuge drum—that's why it costs more than most people earn in a lifetime.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "copy",
+        "copies",
+        "leocadia",
+        "wake",
+        "waking",
+        "naomi"
+      ],
+      "says": "Intake logs are private. I don't talk about patients at the desk.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "sunniva-achebe",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "leocadia"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "leocadia-estate-frozen"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "copy",
+        "copies",
+        "leocadia",
+        "wake",
+        "waking",
+        "naomi"
+      ],
+      "says": "I logged Leocadia's intake the morning she woke in the fresh body. First thing she did was ask for Naomi by a childhood name. Some days I hate this desk.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "sunniva-achebe",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "leocadia"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "leocadia-estate-frozen"
+            }
+          ]
+        }
+      ],
+      "reveals": "sunniva-scan-witness"
+    },
+    {
+      "ask": [
+        "parcel",
+        "delivery",
+        "wanjiru"
+      ],
+      "says": "If you're bringing a supply parcel down from Wanjiru's counter, leave it right at intake. Keep it upright—there's glass in those sleeves.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "places",
+        "middle rings",
+        "inner rings",
+        "hours"
+      ],
+      "says": "The ward never closes. Six minutes to Middle Rings Plaza, ten more down to Inner Rings Commons if you take the slow stairs.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "neighbours",
+        "neighbors",
+        "ishaan",
+        "heir",
+        "heirs",
+        "ships"
+      ],
+      "says": "Ishaan drops off old rain recordings when he swaps shifts. I don't own enough to worry about heirs yet, and the Cinnabar Express brings our sealed Earth vials.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

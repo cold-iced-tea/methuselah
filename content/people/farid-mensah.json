@@ -4,25 +4,122 @@
   "age": 38,
   "tier": "named",
   "home": "middle-rings-plaza",
-  "job": {"title": "Claims broker", "place": "claims-exchange", "pay": 0},
+  "job": {
+    "title": "Claims broker",
+    "place": "claims-exchange",
+    "pay": 0
+  },
   "money": 2450,
-  "traits": ["smooth", "transactional", "sharp"],
-  "skills": ["claims-law", "brokerage", "negotiation"],
+  "traits": [
+    "smooth",
+    "transactional",
+    "sharp"
+  ],
+  "skills": [
+    "claims-law",
+    "brokerage",
+    "negotiation"
+  ],
   "wants": [
     "Close the Kestrel-4 share sale before the quarterly audit",
     "Keep his brokerage license clean by never lying when directly asked"
   ],
   "relationships": [
-    {"to": "ravi-deshmukh", "kind": "client", "trust": 15, "note": "Brokering Ravi's pressured stake sale before month-end."},
-    {"to": "naomi-keller", "kind": "colleague", "trust": 25, "note": "Uses her escrow desk for claim closings."},
-    {"to": "chidi-okonkwo", "kind": "associate", "trust": 20, "note": "Trades market rumours across the corridor."}
+    {
+      "to": "ravi-deshmukh",
+      "kind": "client",
+      "trust": 15,
+      "note": "Brokering Ravi's pressured stake sale before month-end."
+    },
+    {
+      "to": "naomi-keller",
+      "kind": "colleague",
+      "trust": 25,
+      "note": "Uses her escrow desk for claim closings."
+    },
+    {
+      "to": "chidi-okonkwo",
+      "kind": "associate",
+      "trust": 20,
+      "note": "Trades market rumours across the corridor."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "07:45", "place": "middle-rings-plaza", "activity": "Sleeping at home"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:45", "to": "08:15", "place": "middle-rings-plaza", "activity": "Transit to Claims Exchange"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:15", "to": "17:15", "place": "claims-exchange", "activity": "Working the brokerage floor and orbital charts"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "17:15", "to": "17:45", "place": "claims-exchange", "activity": "Transit to Middle Rings Plaza"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "17:45", "to": "24:00", "place": "middle-rings-plaza", "activity": "Evening at home"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "07:45",
+      "place": "middle-rings-plaza",
+      "activity": "Sleeping at home"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:45",
+      "to": "08:15",
+      "place": "middle-rings-plaza",
+      "activity": "Transit to Claims Exchange"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "08:15",
+      "to": "17:15",
+      "place": "claims-exchange",
+      "activity": "Working the brokerage floor and orbital charts"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "17:15",
+      "to": "17:45",
+      "place": "claims-exchange",
+      "activity": "Transit to Middle Rings Plaza"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "17:45",
+      "to": "24:00",
+      "place": "middle-rings-plaza",
+      "activity": "Evening at home"
+    }
   ],
   "knows": [
     {
@@ -32,11 +129,23 @@
       "learned_at": "2260-07-02T09:15",
       "keep_source_private": false,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "drift"},
-          {"type": "asked_about", "topic": "protection"},
-          {"type": "asked_about", "topic": "orbit"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "drift"
+            },
+            {
+              "type": "asked_about",
+              "topic": "protection"
+            },
+            {
+              "type": "asked_about",
+              "topic": "orbit"
+            }
+          ]
+        }
       ]
     },
     {
@@ -45,7 +154,11 @@
       "source": "document:claims-exchange:prospectus-kestrel4",
       "learned_at": "2260-08-01T08:30",
       "keep_source_private": false,
-      "willing_when": [{"type": "always"}]
+      "willing_when": [
+        {
+          "type": "always"
+        }
+      ]
     },
     {
       "fact": "kestrel4-ravi-default",
@@ -54,7 +167,10 @@
       "learned_at": "2260-08-08T15:00",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "asked_about", "topic": "ravi"}
+        {
+          "type": "asked_about",
+          "topic": "ravi"
+        }
       ]
     },
     {
@@ -63,7 +179,210 @@
       "source": "document:claims-exchange:orbital-calendar",
       "learned_at": "2260-07-02T09:15",
       "keep_source_private": false,
-      "willing_when": [{"type": "asked_about", "topic": "defence"}]
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "defence"
+        }
+      ]
+    }
+  ],
+  "appearance": "A neat man in his late thirties in a pressed dark waistcoat, stylus poised over an orbital drift chart.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "farid",
+        "name",
+        "you",
+        "work",
+        "broker"
+      ],
+      "says": "Farid Mensah. I match sellers and buyers on asteroid filings. Three layers price a rock: beacon and filing, occupation, and whether Ceres can actually defend it.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "kestrel",
+        "claim",
+        "prospectus",
+        "rock"
+      ],
+      "says": "Kestrel-4's prospectus sits right there on the board—beacon and filing in good standing. Read it closely before making an offer.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "kestrel4-prospectus-vague"
+    },
+    {
+      "ask": [
+        "drift",
+        "orbit",
+        "protection",
+        "defence",
+        "defense",
+        "calendar"
+      ],
+      "says": "All orbital charts sit on the wall behind me.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "asked_about",
+                "topic": "drift"
+              },
+              {
+                "type": "asked_about",
+                "topic": "orbit"
+              },
+              {
+                "type": "asked_about",
+                "topic": "protection"
+              },
+              {
+                "type": "asked_about",
+                "topic": "defence"
+              },
+              {
+                "type": "asked_about",
+                "topic": "defense"
+              },
+              {
+                "type": "asked_about",
+                "topic": "calendar"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "kestrel4-drift-date"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "drift",
+        "orbit",
+        "protection",
+        "defence",
+        "defense",
+        "calendar"
+      ],
+      "says": "Since you asked plainly: Kestrel-4 drifts outside Ceres's defence envelope in twelve years. Once protection drops, banks cut the ore price sharply.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "drift"
+            },
+            {
+              "type": "asked_about",
+              "topic": "orbit"
+            },
+            {
+              "type": "asked_about",
+              "topic": "protection"
+            },
+            {
+              "type": "asked_about",
+              "topic": "defence"
+            },
+            {
+              "type": "asked_about",
+              "topic": "defense"
+            },
+            {
+              "type": "asked_about",
+              "topic": "calendar"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "kestrel4-drift-date"
+            }
+          ]
+        }
+      ],
+      "reveals": "kestrel4-drift-date"
+    },
+    {
+      "ask": [
+        "ravi",
+        "seller",
+        "debt",
+        "holder",
+        "prices"
+      ],
+      "says": "Every small holder on this floor is either ahead of a note or behind one. I don't open clients' loan ledgers on the public floor.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "places",
+        "claims exchange",
+        "port office",
+        "hours"
+      ],
+      "says": "Exchange is open eight to six. Port office sits four minutes down the corridor if you want raw telemetry logs.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "neighbours",
+        "neighbors",
+        "naomi",
+        "chidi",
+        "ships"
+      ],
+      "says": "Naomi handles escrow without missing a digit. Chidi knows every freight rate between here and Pallas. When the Earth courier lands, everyone's spread widens.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth",
+        "long life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs"
+      ],
+      "says": "Old Earth families buy claims they won't mine for forty years. Time looks different when your treatment calendar stays open.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

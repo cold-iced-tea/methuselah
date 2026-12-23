@@ -4,34 +4,243 @@
   "age": 19,
   "tier": "named",
   "home": "old-company-decks-3",
-  "job": {"title": "Dock loader", "place": "docks-concourse", "pay": 32},
+  "job": {
+    "title": "Dock loader",
+    "place": "docks-concourse",
+    "pay": 32
+  },
   "money": 145,
-  "traits": ["eager", "guarded", "ambitious"],
-  "skills": ["dock-loading", "deck-work", "errands"],
+  "traits": [
+    "eager",
+    "guarded",
+    "ambitious"
+  ],
+  "skills": [
+    "dock-loading",
+    "deck-work",
+    "errands"
+  ],
   "wants": [
     "Get off Ceres on any ship that will take him",
     "Raise the safety certificate fee before the berth closes",
     "Keep his mother from stopping him"
   ],
   "relationships": [
-    {"to": "meera-bhatt", "kind": "mother", "trust": 50, "note": "Loves her, has not told her he is trying to leave Ceres."},
-    {"to": "wanjiru-lindqvist", "kind": "patron", "trust": 35, "note": "Takes parcel runs from her counter when off shift."},
-    {"to": "dov-amadi", "kind": "neighbor", "trust": 20, "note": "Bunks down the corridor on Deck 3."}
+    {
+      "to": "meera-bhatt",
+      "kind": "mother",
+      "trust": 50,
+      "note": "Loves her, has not told her he is trying to leave Ceres."
+    },
+    {
+      "to": "wanjiru-lindqvist",
+      "kind": "patron",
+      "trust": 35,
+      "note": "Takes parcel runs from her counter when off shift."
+    },
+    {
+      "to": "dov-amadi",
+      "kind": "neighbor",
+      "trust": 20,
+      "note": "Bunks down the corridor on Deck 3."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:15", "place": "old-company-decks-3", "activity": "Sleeping in bunk pod"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:15", "to": "06:30", "place": "old-company-decks-3", "activity": "Transit to Wanjiru's Counter"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:30", "to": "07:20", "place": "wanjiru-counter", "activity": "Morning tea off shift, watching the hiring board talk"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:20", "to": "07:35", "place": "wanjiru-counter", "activity": "Transit to Docks Concourse"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:35", "to": "12:00", "place": "docks-concourse", "activity": "Unloading cargo pods and checking berth notices"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "12:00", "to": "12:15", "place": "docks-concourse", "activity": "Transit to Berth 14"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "12:15", "to": "14:00", "place": "berth-14", "activity": "Hanging around the Patient Margin gangway"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "14:00", "to": "14:15", "place": "berth-14", "activity": "Transit to Docks Concourse"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "14:15", "to": "18:00", "place": "docks-concourse", "activity": "Afternoon loading shift"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:00", "to": "18:15", "place": "docks-concourse", "activity": "Transit to Wanjiru's Counter"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "18:15", "to": "19:30", "place": "wanjiru-counter", "activity": "Noodles after shift"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "19:30", "to": "19:45", "place": "wanjiru-counter", "activity": "Transit to Old Company Decks, Deck 3"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "19:45", "to": "24:00", "place": "old-company-decks-3", "activity": "Off shift in bunk pod"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "06:15",
+      "place": "old-company-decks-3",
+      "activity": "Sleeping in bunk pod"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "06:15",
+      "to": "06:30",
+      "place": "old-company-decks-3",
+      "activity": "Transit to Wanjiru's Counter"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "06:30",
+      "to": "07:20",
+      "place": "wanjiru-counter",
+      "activity": "Morning tea off shift, watching the hiring board talk"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:20",
+      "to": "07:35",
+      "place": "wanjiru-counter",
+      "activity": "Transit to Docks Concourse"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:35",
+      "to": "12:00",
+      "place": "docks-concourse",
+      "activity": "Unloading cargo pods and checking berth notices"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "12:00",
+      "to": "12:15",
+      "place": "docks-concourse",
+      "activity": "Transit to Berth 14"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "12:15",
+      "to": "14:00",
+      "place": "berth-14",
+      "activity": "Hanging around the Patient Margin gangway"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "14:00",
+      "to": "14:15",
+      "place": "berth-14",
+      "activity": "Transit to Docks Concourse"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "14:15",
+      "to": "18:00",
+      "place": "docks-concourse",
+      "activity": "Afternoon loading shift"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "18:00",
+      "to": "18:15",
+      "place": "docks-concourse",
+      "activity": "Transit to Wanjiru's Counter"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "18:15",
+      "to": "19:30",
+      "place": "wanjiru-counter",
+      "activity": "Noodles after shift"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "19:30",
+      "to": "19:45",
+      "place": "wanjiru-counter",
+      "activity": "Transit to Old Company Decks, Deck 3"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "19:45",
+      "to": "24:00",
+      "place": "old-company-decks-3",
+      "activity": "Off shift in bunk pod"
+    }
   ],
   "knows": [
     {
@@ -41,7 +250,10 @@
       "learned_at": "2260-08-12T20:00",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "asked_about", "topic": "patient-margin"}
+        {
+          "type": "asked_about",
+          "topic": "patient-margin"
+        }
       ]
     },
     {
@@ -50,7 +262,11 @@
       "source": "public:port-office",
       "learned_at": "2260-08-13T11:30",
       "keep_source_private": false,
-      "willing_when": [{"type": "always"}]
+      "willing_when": [
+        {
+          "type": "always"
+        }
+      ]
     },
     {
       "fact": "pm-seal-leaking-vacuum",
@@ -59,8 +275,188 @@
       "learned_at": "2260-08-13T21:15",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "asked_about", "topic": "dov"}
+        {
+          "type": "asked_about",
+          "topic": "dov"
+        }
       ]
+    }
+  ],
+  "appearance": "A wiry nineteen-year-old in scuffed mag-boots, thumbing the edge of an old transit strap while watching the counter.",
+  "topics": [
+    {
+      "ask": [
+        "work",
+        "job",
+        "loading",
+        "shift",
+        "certificate",
+        "cert"
+      ],
+      "says": "Day shifts on the concourse pay 32 if you haul straight through. It's enough for noodles and a bunk, not enough for a safety cert unless you stop sleeping.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "self",
+        "tunde",
+        "name",
+        "you"
+      ],
+      "says": "Tunde. Deck 3 bunk, concourse shifts. Nothing much to tell yet.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "berth",
+        "ship",
+        "hauler",
+        "leave"
+      ],
+      "says": "Nine weeks out, 1,400 on return. Port office file says she's inspected clean. I'm thinking of putting my name down before somebody else grabs it.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "pm-door-inspected-clean"
+    },
+    {
+      "ask": [
+        "mother",
+        "family",
+        "meera",
+        "neighbours",
+        "neighbors"
+      ],
+      "says": "My mum works the filing desks at the port office. Keeps busy.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "tunde-bhatt",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "friday"
+              },
+              {
+                "type": "asked_about",
+                "topic": "leave"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "tunde-wants-pm-berth"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "mother",
+        "family",
+        "meera",
+        "neighbours",
+        "neighbors"
+      ],
+      "says": "My mum works the filing desks at the port office. She wants me staying on Ceres until I've got a proper card in my pocket. I haven't bothered telling her about Friday.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "tunde-bhatt",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "friday"
+            },
+            {
+              "type": "asked_about",
+              "topic": "leave"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "tunde-wants-pm-berth"
+            }
+          ]
+        }
+      ],
+      "reveals": "tunde-wants-pm-berth"
+    },
+    {
+      "ask": [
+        "dov",
+        "last hand",
+        "door",
+        "seal"
+      ],
+      "says": "Dov's down my corridor on Deck 3. He talks slow when a run's overdue. Doesn't mean every ship on the south arm is falling apart.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "prices",
+        "places",
+        "deck 3",
+        "bunk",
+        "noodles"
+      ],
+      "says": "Deck 3 is 18 a night and thin curtains. If you're saving, eat here once and skip the tea stalls up on the Middle Rings.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth",
+        "long life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs"
+      ],
+      "says": "Earth? Never been, don't know anyone born there. People my age spend their money leaving the rock, not paying a century of clinic rent to stay on it.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

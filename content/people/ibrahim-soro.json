@@ -4,25 +4,131 @@
   "age": 46,
   "tier": "minor",
   "home": "berths-north",
-  "job": {"title": "Master, Salt Ledger", "place": "berths-north", "pay": 135},
+  "job": {
+    "title": "Master, Salt Ledger",
+    "place": "berths-north",
+    "pay": 135
+  },
   "money": 1520,
-  "traits": ["plain-spoken", "steady", "experienced"],
-  "skills": ["piloting", "cargo-ops", "records"],
+  "traits": [
+    "plain-spoken",
+    "steady",
+    "experienced"
+  ],
+  "skills": [
+    "piloting",
+    "cargo-ops",
+    "records"
+  ],
   "wants": [
     "Clear the 210 scrip dry-dock gear bill owed to Petra Solis before sailing",
     "Depart on the 19 August Mars window with all probate bags sealed"
   ],
   "relationships": [
-    {"to": "petra-solis", "kind": "creditor", "trust": 35, "note": "Owes 210 scrip for spare lock latches fitted last cycle."},
-    {"to": "helena-kwame", "kind": "colleague", "trust": 35, "note": "Compares outbound window delays at North Berths."}
+    {
+      "to": "petra-solis",
+      "kind": "creditor",
+      "trust": 35,
+      "note": "Owes 210 scrip for spare lock latches fitted last cycle."
+    },
+    {
+      "to": "helena-kwame",
+      "kind": "colleague",
+      "trust": 35,
+      "note": "Compares outbound window delays at North Berths."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "07:00", "place": "berths-north", "activity": "Sleeping aboard the Salt Ledger"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "14:00", "place": "berths-north", "activity": "Overseeing water-ice loading and sealed court packets on the Salt Ledger"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "14:00", "to": "14:10", "place": "berths-north", "activity": "Transit to Repair Yard"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "14:10", "to": "15:10", "place": "repair-yard", "activity": "Checking fitted latches and settling parts invoices"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:10", "to": "15:20", "place": "repair-yard", "activity": "Transit to Berths North"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:20", "to": "24:00", "place": "berths-north", "activity": "Evening bridge check and bunk aboard the Salt Ledger"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "07:00",
+      "place": "berths-north",
+      "activity": "Sleeping aboard the Salt Ledger"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "07:00",
+      "to": "14:00",
+      "place": "berths-north",
+      "activity": "Overseeing water-ice loading and sealed court packets on the Salt Ledger"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "14:00",
+      "to": "14:10",
+      "place": "berths-north",
+      "activity": "Transit to Repair Yard"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "14:10",
+      "to": "15:10",
+      "place": "repair-yard",
+      "activity": "Checking fitted latches and settling parts invoices"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "15:10",
+      "to": "15:20",
+      "place": "repair-yard",
+      "activity": "Transit to Berths North"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "15:20",
+      "to": "24:00",
+      "place": "berths-north",
+      "activity": "Evening bridge check and bunk aboard the Salt Ledger"
+    }
   ],
   "knows": [
     {
@@ -31,7 +137,11 @@
       "source": "personal:voyage-manifests",
       "learned_at": "2260-08-05T11:00",
       "keep_source_private": false,
-      "willing_when": [{"type": "always"}]
+      "willing_when": [
+        {
+          "type": "always"
+        }
+      ]
     },
     {
       "fact": "leocadia-same-legal-person",
@@ -40,11 +150,90 @@
       "learned_at": "2260-07-19T14:30",
       "keep_source_private": false,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "copy"},
-          {"type": "asked_about", "topic": "mars"}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "copy"
+            },
+            {
+              "type": "asked_about",
+              "topic": "mars"
+            }
+          ]
+        }
       ]
+    }
+  ],
+  "appearance": "A solid man in his mid-forties in a wool dock sweater, hands calm over a folded flight schedule.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "ibrahim",
+        "name",
+        "you",
+        "work",
+        "salt ledger",
+        "ship"
+      ],
+      "says": "Ibrahim Soro. Fourteen weeks to Mars, sailing 19 August. Steady burn, water ice below, sealed court bags above.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "mars",
+        "hearings",
+        "copy",
+        "copies",
+        "law",
+        "probate"
+      ],
+      "says": "Mars courts take months to decide whether a copy is the same person. Keeps our courier bags heavy and lawyers fed on both rocks.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "salt-ledger-mars-hearings"
+    },
+    {
+      "ask": [
+        "ceres",
+        "estate",
+        "heir",
+        "heirs",
+        "same person"
+      ],
+      "says": "Don't mix up the jurisdictions. On Ceres a copy does not automatically inherit a thing—it starts from zero unless named in the will.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "leocadia-same-legal-person"
+    },
+    {
+      "ask": [
+        "petra",
+        "yard",
+        "debt",
+        "helena",
+        "prices"
+      ],
+      "says": "I owe Petra 210 for dry-dock latches; goes over her counter before we unclamp. Scheduled runs beat independent gambles once you've got grey in your beard.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }

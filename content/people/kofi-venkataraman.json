@@ -4,26 +4,138 @@
   "age": 52,
   "tier": "named",
   "home": "outer-rings-terrace",
-  "job": {"title": "Council member", "place": "outer-rings-terrace", "pay": 160},
+  "job": {
+    "title": "Council member",
+    "place": "outer-rings-terrace",
+    "pay": 160
+  },
   "money": 4200,
-  "traits": ["measured", "political", "guarded"],
-  "skills": ["politics", "negotiation", "civic-law", "records"],
+  "traits": [
+    "measured",
+    "political",
+    "guarded"
+  ],
+  "skills": [
+    "politics",
+    "negotiation",
+    "civic-law",
+    "records"
+  ],
   "wants": [
     "Fund Ceres's air-right subsidy without losing the next election",
     "Close the Earth-company dock concession quietly"
   ],
   "relationships": [
-    {"to": "mirembe-castellanos", "kind": "official", "trust": 20, "note": "Chairs the ethics review panel overseeing the Civic Registry."},
-    {"to": "chidi-okonkwo", "kind": "liaison", "trust": 35, "note": "Uses Chidi to sound out berth holders and shipping agents."},
-    {"to": "adaeze-rao", "kind": "constituent", "trust": 10, "note": "Respects her output numbers at Occator."}
+    {
+      "to": "mirembe-castellanos",
+      "kind": "official",
+      "trust": 20,
+      "note": "Chairs the ethics review panel overseeing the Civic Registry."
+    },
+    {
+      "to": "chidi-okonkwo",
+      "kind": "liaison",
+      "trust": 35,
+      "note": "Uses Chidi to sound out berth holders and shipping agents."
+    },
+    {
+      "to": "adaeze-rao",
+      "kind": "constituent",
+      "trust": 10,
+      "note": "Respects her output numbers at Occator."
+    }
   ],
   "schedule": [
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "08:00", "place": "outer-rings-terrace", "activity": "Sleeping at home"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:00", "to": "13:00", "place": "outer-rings-terrace", "activity": "Council hearings and concession drafts"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "13:00", "to": "13:15", "place": "outer-rings-terrace", "activity": "Transit to Middle Rings Plaza"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "13:15", "to": "14:45", "place": "middle-rings-plaza", "activity": "Lunch meetings with clerks and ward representatives"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "14:45", "to": "15:00", "place": "middle-rings-plaza", "activity": "Transit to Outer Rings Terrace"},
-    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:00", "to": "24:00", "place": "outer-rings-terrace", "activity": "Evening correspondence and home"}
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "00:00",
+      "to": "08:00",
+      "place": "outer-rings-terrace",
+      "activity": "Sleeping at home"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "08:00",
+      "to": "13:00",
+      "place": "outer-rings-terrace",
+      "activity": "Council hearings and concession drafts"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "13:00",
+      "to": "13:15",
+      "place": "outer-rings-terrace",
+      "activity": "Transit to Middle Rings Plaza"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "13:15",
+      "to": "14:45",
+      "place": "middle-rings-plaza",
+      "activity": "Lunch meetings with clerks and ward representatives"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "14:45",
+      "to": "15:00",
+      "place": "middle-rings-plaza",
+      "activity": "Transit to Outer Rings Terrace"
+    },
+    {
+      "days": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "from": "15:00",
+      "to": "24:00",
+      "place": "outer-rings-terrace",
+      "activity": "Evening correspondence and home"
+    }
   ],
   "knows": [
     {
@@ -33,11 +145,123 @@
       "learned_at": "2260-07-28T16:00",
       "keep_source_private": true,
       "willing_when": [
-        {"type": "any", "conds": [
-          {"type": "asked_about", "topic": "concession"},
-          {"type": "trust_at_least", "person": "kofi-venkataraman", "other": "$player", "min": 35}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "concession"
+            },
+            {
+              "type": "trust_at_least",
+              "person": "kofi-venkataraman",
+              "other": "$player",
+              "min": 35
+            }
+          ]
+        }
       ]
+    }
+  ],
+  "appearance": "A tall, silver-templed man in a tailored slate coat, carrying a slim folder under one arm with unhurried posture.",
+  "topics": [
+    {
+      "ask": [
+        "self",
+        "kofi",
+        "name",
+        "you",
+        "work",
+        "council"
+      ],
+      "says": "Kofi Venkataraman. Elected to the terrace seat four years ago. My father helped organize the Air Strike; people still expect me to keep the air bill quiet.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "air",
+        "subsidy",
+        "prices",
+        "election",
+        "politics"
+      ],
+      "says": "Breathable air is free since the Strike, and the bill gets fought over every election. Revenue has to come from dock capacity, water, or concessions.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "concession",
+        "dock",
+        "sale",
+        "earth",
+        "north berths",
+        "berth"
+      ],
+      "says": "We review infrastructure leases every quarter. Nothing has gone before the public floor yet.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "places",
+        "outer rings",
+        "terrace",
+        "rent"
+      ],
+      "says": "Outer Rings run at 0.85 g—high rents, steady water, quiet walkways. Twelve minutes down to the Middle Rings Plaza.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "neighbours",
+        "neighbors",
+        "mirembe",
+        "adaeze",
+        "chidi"
+      ],
+      "says": "Mirembe runs a spotless registry. Adaeze keeps Occator hitting quota. Chidi hears what berth holders actually want before a vote.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "long life",
+        "copies",
+        "copy",
+        "heir",
+        "heirs",
+        "ships"
+      ],
+      "says": "Ceres chose a clear line on copies: a new person starts clean, estates pass to heirs. Earth prefers keeping old balances intact forever—we are still deciding how much of that we can afford.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ]
 }
