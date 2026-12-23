@@ -31,6 +31,7 @@ METHOD_SHARDED_MODULES = {
     "tests.unit.test_casting",
     "tests.unit.test_engine_invariants",
     "tests.unit.test_fifth_additions",
+    "tests.unit.test_visibility",
     "tests.regression.test_full_engine_situations_and_recast",
     "tests.regression.test_full_engine_attempts_and_time",
     "tests.regression.test_full_engine_secrets_and_authority",
@@ -77,7 +78,7 @@ def default_worker_cap() -> int:
         except ValueError:
             pass
     cpus = os.cpu_count() or 4
-    return max(2, min(8, cpus // 2))
+    return max(2, min(10, (cpus * 5) // 8))
 
 
 def _shard_priority(target: str) -> int:

@@ -305,8 +305,10 @@ class MethuselahTestCase(unittest.TestCase):
             return self.assert_ok(cres, context=f"confirming proposal {pid} for {' '.join(args)}")
         return data
 
-    def assert_ledger_balanced(self, save: Path | str, context: str = "") -> dict[str, Any]:
-        data = self.assert_ok(self.cli(save, "ledger"), context=f"ledger {context}")
+    def assert_ledger_balanced(
+        self, save: Path | str, context: str = "", *, storyteller: bool = True
+    ) -> dict[str, Any]:
+        data = self.assert_ok(self.cli(save, "ledger", storyteller=storyteller), context=f"ledger {context}")
         self.assertIsInstance(data, dict)
         if "balanced" in data:
             self.assertIs(data["balanced"], True, f"Ledger reports unbalanced ({context}): {data}")
@@ -341,6 +343,9 @@ class MethuselahTestCase(unittest.TestCase):
                 self.assert_ok(self.cli(save, *args, storyteller=st), context=f"snapshot {name}")
             )
         if include_storyteller:
+            snap["ledger_storyteller"] = normalize_for_diff(
+                self.assert_ok(self.cli(save, "ledger", storyteller=True), context="snapshot ledger --storyteller")
+            )
             snap["brief_storyteller"] = normalize_for_diff(
                 self.assert_ok(self.cli(save, "brief", storyteller=True), context="snapshot brief --storyteller")
             )

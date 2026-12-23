@@ -192,8 +192,8 @@ class TestFullEngineSituationsAndRecast(RegressionTestCase):
         self.assertEqual(_cli(save, "wait", "4d", "--through").returncode, 0)
 
         # Tunde must be aboard Patient Margin, NOT still at wanjiru-counter!
-        look_counter = _cli(save, "look").data
-        present_ids = {p["id"] for p in look_counter.get("people", [])}
+        look_counter = _cli(save, "look", storyteller=True).data
+        present_ids = {p.get("id") for p in look_counter.get("people", [])}
         self.assertNotIn(
             "tunde-bhatt",
             present_ids,
