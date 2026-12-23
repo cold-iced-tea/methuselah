@@ -535,15 +535,17 @@ class Engine:
                         },
                     )
 
-            # 2. Facts (assign deterministic, seed-shuffled opaque note refs `note-1`..`note-N`)
-            ranked_fids = sorted(
-                [fact["id"] for fact in bundle["facts"]],
-                key=lambda fid: (
-                    hashlib.sha256(f"{int(seed)}:note-ref:{fid}".encode("utf-8")).hexdigest(),
-                    fid,
+            # 2. Facts (assign deterministic, seed-shuffled opaque note refs `note-1`..`note-N`,
+            # ranking public facts before hidden facts so hidden facts never shift public note refs)
+            ranked_facts = sorted(
+                bundle["facts"],
+                key=lambda fact: (
+                    1 if fact.get("hidden", False) else 0,
+                    hashlib.sha256(f"{int(seed)}:note-ref:{fact['id']}".encode("utf-8")).hexdigest(),
+                    fact["id"],
                 ),
             )
-            note_ref_map = {fid: f"note-{idx}" for idx, fid in enumerate(ranked_fids, start=1)}
+            note_ref_map = {fact["id"]: f"note-{idx}" for idx, fact in enumerate(ranked_facts, start=1)}
             for fact in bundle["facts"]:
                 self.log.append(
                     sim_time=start_time,

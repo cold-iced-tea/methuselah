@@ -255,7 +255,7 @@ def resolve_person_query(
             )
             if r["id"] in met_ids or is_present:
                 return r
-            raise RefusalError(f"Unknown person: {query}")
+            raise RefusalError("Unknown person")
 
     # 2. Exact name
     for r in rows:
@@ -338,7 +338,7 @@ def resolve_person_query(
     if len(all_matches) > 1:
         descs = "; ".join(_safe_label(m) for m in all_matches[:5])
         raise RefusalError(f"'{query}' could mean more than one person: {descs}")
-    raise RefusalError(f"Unknown person: {query}")
+    raise RefusalError("Unknown person")
 
 
 # ---------- Greetings & Waking Reactions ----------
@@ -1334,6 +1334,17 @@ def execute_talk(
         )
         evaluate_all_situations_resolutions(conn, event_log, sim_time=sim_time)
         npc_seen_as = effective_person_seen_as(conn, npc, sim_time)
+        place_row_h = conn.execute("SELECT * FROM places WHERE id = ?", (player_row["location_id"],)).fetchone()
+        exit_rows_h = conn.execute(
+            """
+            SELECT r.to_place_id, r.travel_minutes, p.name, p.open_hours_json
+            FROM routes r
+            JOIN places p ON p.id = r.to_place_id
+            WHERE r.from_place_id = ?
+            ORDER BY r.travel_minutes ASC, p.id ASC
+            """,
+            (player_row["location_id"],),
+        ).fetchall()
         person_info_h: dict[str, Any] = {
             "id": npc["id"],
             "ref": npc["opaque_ref"],
@@ -1343,13 +1354,31 @@ def execute_talk(
         }
         if storyteller:
             person_info_h["activity"] = npc_act
+        general_h: dict[str, Any] = {
+            "job": npc["job_title"] or None,
+            "seen_as": npc_seen_as,
+            "place": {
+                "id": place_row_h["id"],
+                "name": place_row_h["name"],
+                "open_hours": format_open_hours(place_row_h["open_hours_json"]),
+                "exits": [
+                    {"to": er["to_place_id"], "name": er["name"], "minutes": int(er["travel_minutes"])}
+                    for er in exit_rows_h
+                ],
+            }
+            if place_row_h
+            else None,
+            "offers": [],
+        }
+        if storyteller:
+            general_h["activity"] = npc_act
         resp_h: dict[str, Any] = {
             "person": person_info_h,
             "topic": topic,
             "topics": [{"says": rx["says"]}],
             "shared": [],
             "notes": [],
-            "general": {"job": npc["job_title"] or None, "seen_as": npc_seen_as, "place": None, "offers": []},
+            "general": general_h,
             "time": sim_time,
         }
         if woken_info is not None:
@@ -1969,8 +1998,11 @@ def execute_talk(
             for s in shared_full
         ]
     else:
-        # Player-facing: NO fact IDs, NO truth values, NO 'Believes false', best 1 (at most 2) topics!
+        # Player-facing: NO fact IDs, NO truth values, NO 'Believes false', uniform shape
+        # whether the resident answered a topic, deflected a guarded subject, or knew nothing about it.
         topics_out = [{"says": t["says"]} for t in selected_topics]
+        if not topics_out and fallback_reply is not None:
+            topics_out = [{"says": fallback_reply}]
         shared_out = [
             {
                 "note": s["note"],
@@ -1990,9 +2022,9 @@ def execute_talk(
         "general": general,
         "time": sim_time,
     }
-    if fallback_reply is not None:
+    if storyteller and fallback_reply is not None:
         resp["reply"] = fallback_reply
-    if repeat_triggered:
+    if storyteller and repeat_triggered:
         resp["repeated"] = True
     if woken_info is not None:
         resp["woken"] = woken_info

@@ -391,6 +391,8 @@ def validate_live_interaction(
     met_ids = met_person_ids(conn, player_row["id"])
     npc_loc, npc_act = effective_person_location(conn, npc_row, sim_time)
     is_here = npc_loc == player_row["location_id"]
+    if not is_here and npc_row["id"] not in met_ids:
+        raise RefusalError("Unknown person")
     label = npc_row["name"] if (npc_row["id"] in met_ids or is_here) else "That person"
 
     if npc_row["status"] != "alive":
@@ -826,7 +828,7 @@ def _check_action_visibility_and_preconditions(
                     raise RefusalError(
                         "They are not willing to share that with you yet"
                         if at_confirm
-                        else "They are not willing to tell you about that"
+                        else "Unknown action"
                     )
 
     cost = act.get("cost") or {}
@@ -1981,16 +1983,21 @@ def view_brief(
 
 
 def filter_talk_response(resp: dict[str, Any], *, storyteller: bool = False) -> dict[str, Any]:
-    """Ensure player-facing talk responses never carry storyteller-only fields, fact IDs, or truth values."""
+    """Ensure player-facing talk responses have uniform shape with no storyteller-only fields, fact IDs, or truth values."""
     if storyteller:
         return resp
-    out = {k: v for k, v in resp.items() if k != "storyteller_only"}
+    fallback = resp.get("reply")
+    out = {k: v for k, v in resp.items() if k not in ("storyteller_only", "reply", "repeated")}
     if isinstance(out.get("topics"), list):
         out["topics"] = [
             {k: v for k, v in t.items() if k not in ("reveals", "fact", "truth")}
             for t in out["topics"]
             if isinstance(t, dict)
         ]
+    else:
+        out["topics"] = []
+    if not out["topics"] and isinstance(fallback, str) and fallback.strip():
+        out["topics"] = [{"says": fallback}]
     for key in ("shared", "notes"):
         if isinstance(out.get(key), list):
             out[key] = [
