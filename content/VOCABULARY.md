@@ -1,6 +1,6 @@
 # Methuselah Content Vocabulary
 
-Version: 7 (2026-12-23, aligned with Seventh additions)
+Version: 8 (2026-12-23, aligned with Ninth and Tenth additions)
 
 This file defines the exact JSON conventions, condition predicates, and effect
 verbs used under `content/`. The engine implements this vocabulary; content
@@ -164,6 +164,12 @@ berths auto-exposed from `content/ships/*.json`):
   "refusal_reply": "Fair enough. I won't push it—ask again if you change your mind.",
   "repeat_reply": "Already gave you what I have on that.",
   "wake_reply": "If you're knocking before five-thirty, it better be water or a fire.",
+  "reactions": {
+    "threat": {"kind": "stand_firm", "trust_delta": -25, "says": "..."},
+    "lie": {"kind": "spread_word", "trust_delta": -15, "says": "..."},
+    "insult": {"kind": "refuse", "trust_delta": -15, "says": "..."},
+    "named_heir": {"accepts": true, "trust_delta": 10, "says": "..."}
+  },
   "home": "middle-rings-plaza",
   "job": {"title": "Counter owner", "place": "wanjiru-counter", "pay": 0},
   "money": 1700,
@@ -207,6 +213,22 @@ berths auto-exposed from `content/ships/*.json`):
   this person already answered in the same conversation.
 - `wake_reply`: non-empty, **unique per resident** in-voice reaction when
   woken during sleep hours.
+- `reactions`: required object describing how the person handles hostility,
+  dishonesty, and being named as someone's heir (threats never unlock guarded
+  topics):
+  - `threat`: `{"kind", "trust_delta", "says"}` where `kind` is one of
+    `"stand_firm"`, `"call_port_office"`, `"yield_once"`, or `"spread_word"`,
+    and `trust_delta < 0`. (`"yield_once"` means fear moves them once and they
+    remember it.)
+  - `lie`: `{"kind", "trust_delta", "says"}` where `kind` is one of
+    `"challenge"`, `"refuse"`, `"call_port_office"`, or `"spread_word"`, and
+    `trust_delta < 0`.
+  - `insult`: `{"kind", "trust_delta", "says"}` where `kind` is one of
+    `"dismiss"`, `"refuse"`, `"spread_word"`, or `"call_port_office"`, and
+    `trust_delta < 0`.
+  - `named_heir`: `{"accepts", "trust_delta", "says"}` where `accepts` is a
+    boolean (whether they are willing to take on being named heir),
+    `trust_delta` is an integer, and `says` is what they say on hearing it.
 - `topics`: list of conversational topic entries (`>= 6` for main/`named`
   residents, `>= 3` for minor residents):
   - `ask`: non-empty list of lowercase trigger words/phrases matched against
