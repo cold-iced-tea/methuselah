@@ -12,10 +12,10 @@ from pathlib import Path
 from methuselah.engine import Engine
 from methuselah.ledger import account_balance
 from methuselah.world import shortest_path
+from tests.scratch import cleanup_scratch, make_test_scratch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTENT_DIR = REPO_ROOT / "content"
-SCRATCH_ROOT = REPO_ROOT / ".unit-scratch" / "casting"
 
 
 def _run_cli(save_path: Path, *args: str) -> dict:
@@ -77,9 +77,9 @@ def _drive_to_action(save_path: Path, action_id: str, bindings: dict, acts: list
     return res
 
 
-def _find_recast_seed_for_ship(target_ship: str, max_seed: int = 100) -> int:
+def _find_recast_seed_for_ship(target_ship: str, scratch_dir: Path, max_seed: int = 100) -> int:
     for seed in range(1, max_seed + 1):
-        db = SCRATCH_ROOT / f"find_{target_ship}_{seed}.db"
+        db = scratch_dir / f"find_{target_ship}_{seed}.db"
         if db.exists():
             db.unlink()
         try:
@@ -97,18 +97,15 @@ def _find_recast_seed_for_ship(target_ship: str, max_seed: int = 100) -> int:
 
 class CastingAndContractsTests(unittest.TestCase):
     def setUp(self) -> None:
-        if SCRATCH_ROOT.exists():
-            shutil.rmtree(SCRATCH_ROOT)
-        SCRATCH_ROOT.mkdir(parents=True, exist_ok=True)
+        self.scratch = make_test_scratch(self.id(), "unit-casting")
 
     def tearDown(self) -> None:
-        if SCRATCH_ROOT.exists():
-            shutil.rmtree(SCRATCH_ROOT)
+        cleanup_scratch(self.scratch)
 
-    def test_seeds_1_to_100_produce_valid_recasts(self) -> None:
+    def _assert_seed_range_produces_valid_recasts(self, start_seed: int, end_seed: int) -> None:
         ships_seen: set[str] = set()
-        for seed in range(1, 101):
-            db = SCRATCH_ROOT / f"seed_{seed}.db"
+        for seed in range(start_seed, end_seed + 1):
+            db = self.scratch / f"seed_{seed}.db"
             try:
                 with Engine(db) as eng:
                     eng.new_campaign(seed=seed, content_dir=str(CONTENT_DIR), clock_mode="test", recast=True, force=True)
@@ -157,10 +154,44 @@ class CastingAndContractsTests(unittest.TestCase):
             finally:
                 if db.exists():
                     db.unlink()
-        self.assertGreaterEqual(len(ships_seen), 2, f"Expected multiple recast ships, saw {ships_seen}")
+        self.assertGreaterEqual(
+            len(ships_seen),
+            2,
+            f"Expected multiple recast ships in seeds {start_seed}..{end_seed}, saw {ships_seen}",
+        )
+
+    def test_seeds_001_to_010_produce_valid_recasts(self) -> None:
+        self._assert_seed_range_produces_valid_recasts(1, 10)
+
+    def test_seeds_011_to_020_produce_valid_recasts(self) -> None:
+        self._assert_seed_range_produces_valid_recasts(11, 20)
+
+    def test_seeds_021_to_030_produce_valid_recasts(self) -> None:
+        self._assert_seed_range_produces_valid_recasts(21, 30)
+
+    def test_seeds_031_to_040_produce_valid_recasts(self) -> None:
+        self._assert_seed_range_produces_valid_recasts(31, 40)
+
+    def test_seeds_041_to_050_produce_valid_recasts(self) -> None:
+        self._assert_seed_range_produces_valid_recasts(41, 50)
+
+    def test_seeds_051_to_060_produce_valid_recasts(self) -> None:
+        self._assert_seed_range_produces_valid_recasts(51, 60)
+
+    def test_seeds_061_to_070_produce_valid_recasts(self) -> None:
+        self._assert_seed_range_produces_valid_recasts(61, 70)
+
+    def test_seeds_071_to_080_produce_valid_recasts(self) -> None:
+        self._assert_seed_range_produces_valid_recasts(71, 80)
+
+    def test_seeds_081_to_090_produce_valid_recasts(self) -> None:
+        self._assert_seed_range_produces_valid_recasts(81, 90)
+
+    def test_seeds_091_to_100_produce_valid_recasts(self) -> None:
+        self._assert_seed_range_produces_valid_recasts(91, 100)
 
     def test_recast_door_story_playable_to_all_three_endings_via_cli(self) -> None:
-        seed = _find_recast_seed_for_ship("iron-lantern")
+        seed = _find_recast_seed_for_ship("iron-lantern", self.scratch)
         endings = {
             "repair-loan-source-protected": [
                 "talk-former-hand",
@@ -181,7 +212,7 @@ class CastingAndContractsTests(unittest.TestCase):
             ],
         }
         for outcome, action_seq in endings.items():
-            db = SCRATCH_ROOT / f"cli_{outcome}.db"
+            db = self.scratch / f"cli_{outcome}.db"
             _run_cli(db, "new", "--seed", str(seed), "--recast", "--content", str(CONTENT_DIR), "--clock", "test")
             with Engine(db) as eng:
                 row = eng.conn.execute(
@@ -202,7 +233,7 @@ class CastingAndContractsTests(unittest.TestCase):
                 db.unlink()
 
     def test_unsigned_loan_expires_and_refunds_by_departure(self) -> None:
-        db = SCRATCH_ROOT / "unsigned_loan.db"
+        db = self.scratch / "unsigned_loan.db"
         _run_cli(db, "new", "--seed", "1", "--content", str(CONTENT_DIR), "--clock", "test")
         with Engine(db) as eng:
             row = eng.conn.execute(
@@ -224,7 +255,7 @@ class CastingAndContractsTests(unittest.TestCase):
             self.assertEqual(c_row["status"], "cancelled")
 
     def test_applicant_joins_crew_on_sign_and_lost_ship_cancels_return(self) -> None:
-        db = SCRATCH_ROOT / "crew_and_loss.db"
+        db = self.scratch / "crew_and_loss.db"
         _run_cli(db, "new", "--seed", "1", "--content", str(CONTENT_DIR), "--clock", "test")
         with Engine(db) as eng:
             row = eng.conn.execute(
@@ -242,7 +273,7 @@ class CastingAndContractsTests(unittest.TestCase):
             self.assertIn("Patient Margin", app_row["job_title"] or "")
 
         # Now sign the repair loan (schedules 63d return), lose the ship, wait 70d, and verify it stays lost.
-        db2 = SCRATCH_ROOT / "lost_cancels_return.db"
+        db2 = self.scratch / "lost_cancels_return.db"
         _run_cli(db2, "new", "--seed", "1", "--content", str(CONTENT_DIR), "--clock", "test")
         with Engine(db2) as eng:
             row = eng.conn.execute(

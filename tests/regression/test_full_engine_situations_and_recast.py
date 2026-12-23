@@ -206,10 +206,9 @@ class TestFullEngineSituationsAndRecast(RegressionTestCase):
             f"Tunde signed the berth but never joined Patient Margin's crew: {st['ships']['patient-margin']}",
         )
 
-    def test_full_12_recast_must_succeed_cleanly_across_all_30_seeds(self) -> None:
-        """Full Finding #12 (HIGH): `new --recast` must succeed with valid unique bindings and rendered contract IDs for seeds 1..30."""
+    def _assert_recast_seeds_succeed(self, start_seed: int, end_seed: int) -> None:
         failures: list[str] = []
-        for seed in range(1, 31):
+        for seed in range(start_seed, end_seed + 1):
             save = self._scratch / f"recast-{seed}.db"
             res = _cli(
                 save,
@@ -244,8 +243,21 @@ class TestFullEngineSituationsAndRecast(RegressionTestCase):
         self.assertEqual(
             failures,
             [],
-            f"Recast failed for {len(failures)}/30 seeds:\n- " + "\n- ".join(failures[:15]),
+            f"Recast failed for {len(failures)}/{end_seed - start_seed + 1} seeds ({start_seed}..{end_seed}):\n- "
+            + "\n- ".join(failures[:15]),
         )
+
+    def test_full_12a_recast_seeds_01_to_10(self) -> None:
+        """Full Finding #12 (HIGH): `new --recast` must succeed cleanly for seeds 1..10."""
+        self._assert_recast_seeds_succeed(1, 10)
+
+    def test_full_12b_recast_seeds_11_to_20(self) -> None:
+        """Full Finding #12 (HIGH): `new --recast` must succeed cleanly for seeds 11..20."""
+        self._assert_recast_seeds_succeed(11, 20)
+
+    def test_full_12c_recast_seeds_21_to_30(self) -> None:
+        """Full Finding #12 (HIGH): `new --recast` must succeed cleanly for seeds 21..30."""
+        self._assert_recast_seeds_succeed(21, 30)
 
 
 if __name__ == "__main__":
