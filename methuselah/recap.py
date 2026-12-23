@@ -167,13 +167,23 @@ def build_recap(
     if not doing and recent_actions:
         doing.extend(recent_actions[-3:])
 
-    # Open promises
+    # Open promises & scheduled appointments
     open_promises = view_promises(conn, viewer_id, open_only=True, storyteller=False)["promises"]
     promise_lines: list[str] = []
     for pr in open_promises:
         to_name = _name_for_entity(conn, pr["to"])
         due_bit = f" (due {format_human_time(pr['due_at'])})" if pr.get("due_at") else ""
-        promise_lines.append(f"You promised {to_name}: {pr['text']}{due_bit}.")
+        appt = get_attribute(conn, viewer_id, f"appointment:{pr['id']}", None)
+        if isinstance(appt, dict):
+            place_label = appt.get("place_name") or _name_for_entity(conn, appt.get("place_id"))
+            req_label = appt.get("request") or pr["text"]
+            st_label = appt.get("status") or "scheduled"
+            when_bit = f" at {format_human_time(pr['due_at'])}" if pr.get("due_at") else ""
+            promise_lines.append(
+                f"Appointment with {to_name} at {place_label}{when_bit}: {req_label} ({st_label})."
+            )
+        else:
+            promise_lines.append(f"You promised {to_name}: {pr['text']}{due_bit}.")
 
     # Open debts and visible active/offered contracts
     ledger_view = view_ledger(conn, viewer_id, storyteller=False)
