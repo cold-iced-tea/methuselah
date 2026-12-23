@@ -170,8 +170,8 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
             id, name, age, remembered_age, role, job_title, job_place_id, job_pay,
             district, home_place_id, location_id, activity, status, died_at, ship_id,
             is_player, bunk_place_id, bunk_paid_until, heir_id,
-            public_bio, appearance, private_notes, traits_json, wants_json, skills_json, tags_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            public_bio, appearance, private_notes, traits_json, wants_json, skills_json, tags_json, topics_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             p["id"],
@@ -199,6 +199,7 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
             canonical_json(p.get("wants", [])),
             canonical_json(p.get("skills", [])),
             canonical_json(p.get("tags", [])),
+            canonical_json(p.get("topics", [])),
         ),
     )
     for slot in p.get("schedules", []):
@@ -1090,6 +1091,70 @@ def scheduled_location_at(
         if wd in days and is_minute_in_range(cur_m, int(slot["from_minute"]), int(slot["to_minute"])):
             return slot["location_id"], slot["activity"]
     return person["home_place_id"], "at_home"
+
+
+def effective_person_location(
+    conn: sqlite3.Connection,
+    person_row: sqlite3.Row | dict[str, Any],
+    sim_time: str | None = None,
+) -> tuple[str, str]:
+    """Compute a person's current (location_id, activity) without logging routine schedule churn.
+
+    Precedence:
+    1. Player, non-alive, or currently aboard an underway ship -> stored (location_id, activity).
+    2. Active off-schedule override (override_until is None or sim_time < override_until) -> override.
+    3. Routine weekly schedule slots (if any exist for this person) -> computed from schedule at sim_time.
+    4. Unscheduled NPC -> stored (location_id, activity).
+    """
+    if (
+        person_row["is_player"]
+        or person_row["status"] != "alive"
+        or person_row["ship_id"] is not None
+    ):
+        return str(person_row["location_id"]), str(person_row["activity"])
+
+    now = sim_time or get_meta(conn, "current_time") or ""
+    if person_row["override_location_id"] and (
+        person_row["override_until"] is None or (now and now < person_row["override_until"])
+    ):
+        return str(person_row["override_location_id"]), str(person_row["override_activity"] or "occupied")
+
+    if now:
+        slots = conn.execute(
+            "SELECT days_json, from_minute, to_minute, location_id, activity FROM schedules WHERE person_id = ? ORDER BY id ASC",
+            (person_row["id"],),
+        ).fetchall()
+        if slots:
+            wd, cur_m = weekday_and_minutes(now)
+            for slot in slots:
+                days = set(json.loads(slot["days_json"]))
+                if wd in days and is_minute_in_range(cur_m, int(slot["from_minute"]), int(slot["to_minute"])):
+                    return str(slot["location_id"]), str(slot["activity"])
+            return str(person_row["home_place_id"]), "at_home"
+
+    return str(person_row["location_id"]), str(person_row["activity"])
+
+
+def people_at_place(
+    conn: sqlite3.Connection,
+    place_id: str,
+    sim_time: str | None = None,
+    *,
+    exclude_id: str | None = None,
+) -> list[tuple[sqlite3.Row, str, str]]:
+    """Return alive people effectively present at place_id at sim_time as (row, location_id, activity)."""
+    now = sim_time or get_meta(conn, "current_time") or ""
+    rows = conn.execute(
+        "SELECT * FROM people WHERE status = 'alive' ORDER BY id ASC"
+    ).fetchall()
+    result: list[tuple[sqlite3.Row, str, str]] = []
+    for r in rows:
+        if exclude_id is not None and r["id"] == exclude_id:
+            continue
+        loc, act = effective_person_location(conn, r, now)
+        if loc == place_id:
+            result.append((r, loc, act))
+    return result
 
 
 def next_schedule_transition(

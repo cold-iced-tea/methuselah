@@ -1,0 +1,205 @@
+"""Unit tests covering Fifth additions: computed schedules, guarded topics, appearance, opening offers, and prose CLI."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import unittest
+
+from methuselah.engine import Engine
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+REAL_CONTENT = REPO_ROOT / "content"
+SCRATCH_ROOT = Path.home() / ".cache" / "agent-targets" / "methuselah-unit-fifth"
+
+
+class FifthAdditionsTests(unittest.TestCase):
+    def setUp(self) -> None:
+        if SCRATCH_ROOT.exists():
+            shutil.rmtree(SCRATCH_ROOT)
+        SCRATCH_ROOT.mkdir(parents=True, exist_ok=True)
+
+    def tearDown(self) -> None:
+        if SCRATCH_ROOT.exists():
+            shutil.rmtree(SCRATCH_ROOT)
+
+    def _cli(self, db: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-m", "methuselah", "--save", str(db), *args],
+            capture_output=True,
+            text=True,
+            cwd=str(REPO_ROOT),
+        )
+
+    def test_computed_schedules_keep_12_week_log_small_and_accurate(self) -> None:
+        db = SCRATCH_ROOT / "sched.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
+            # At 06:50, Wanjiru is running the counter at wanjiru-counter
+            look_am = eng.look()
+            am_ids = {p["id"] for p in look_am["people"]}
+            self.assertIn("wanjiru-lindqvist", am_ids)
+
+            # Wait 14h -> 20:50: Wanjiru is off shift at middle-rings-plaza (computed, no routine move event logged)
+            eng.wait("14h")
+            look_pm = eng.look()
+            pm_ids = {p["id"] for p in look_pm["people"]}
+            self.assertNotIn("wanjiru-lindqvist", pm_ids)
+            routine_moves = eng.conn.execute(
+                "SELECT COUNT(*) AS n FROM events WHERE event_type = 'person_moved' AND actor_id = 'wanjiru-lindqvist'"
+            ).fetchone()["n"]
+            self.assertEqual(routine_moves, 0)
+
+            # Wait 12w total -> hundreds of events at most, never tens of thousands
+            eng.wait("12w")
+            chk = eng.check()
+            self.assertTrue(chk["ok"], chk["errors"])
+            self.assertLess(chk["event_count"], 600)
+
+    def test_appearance_guarded_topics_full_utterance_and_storyteller_talk(self) -> None:
+        db = SCRATCH_ROOT / "talk.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
+            look_data = eng.look()
+            wanjiru_view = next(p for p in look_data["people"] if p["id"] == "wanjiru-lindqvist")
+            # Stranger view uses appearance, never job title
+            self.assertIn("watchful woman", wanjiru_view["display"].lower())
+            self.assertNotIn("counter owner", wanjiru_view["display"].lower())
+
+            # Asking Wanjiru about work returns her topic voice AND open offers
+            t_work = eng.talk("wanjiru-lindqvist", topic="work")
+            self.assertTrue(t_work["topics"])
+            self.assertIn("three clocks", t_work["topics"][0]["says"].lower())
+            offer_ids = {o["id"] for o in t_work["general"]["offers"]}
+            self.assertTrue({"counter-shift", "clinic-parcel", "patient-margin-general-hand"}.issubset(offer_ids))
+            self.assertNotIn("storyteller_only", t_work)
+
+            # Asking Wanjiru with --storyteller exposes wants and holding_back
+            t_st = eng.talk("wanjiru-lindqvist", topic="work", storyteller=True)
+            self.assertIn("storyteller_only", t_st)
+            self.assertTrue(t_st["storyteller_only"]["wants"])
+            self.assertTrue(t_st["storyteller_only"]["holding_back"])
+
+            # Walk to Old Company Decks 3 and talk to Dov
+            eng.move("old-company-decks-3")
+            # Cold stranger asking about the seal gets deflected and learns ZERO hidden facts
+            cold = eng.talk("dov-amadi", topic="seal")
+            self.assertTrue(cold["topics"])
+            self.assertIn("don't know you", cold["topics"][0]["says"].lower())
+            self.assertEqual(cold["shared"], [])
+
+            # Telling Dov the full context ("Wanjiru offered me your berth on the Patient Margin, why did you quit over the seal?")
+            warm = eng.talk(
+                "dov-amadi",
+                topic="Wanjiru offered me your berth on the Patient Margin, why did you quit over the seal?",
+            )
+            self.assertTrue(warm["topics"])
+            self.assertTrue(any("0.2 kpa" in t["says"].lower() for t in warm["topics"]))
+            self.assertIn("0.2 kpa", warm["topics"][0]["says"].lower())
+            shared_ids = {s["fact"] for s in warm["shared"]}
+            self.assertIn("pm-seal-leaking-vacuum", shared_ids)
+
+    def test_all_three_opening_offers_real_from_first_minute(self) -> None:
+        # 1. Counter shift
+        db1 = SCRATCH_ROOT / "shift.db"
+        with Engine(db1) as eng:
+            eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
+            p = eng.propose_job_take("counter-shift")
+            eng.confirm(p["proposal_id"])
+            res = eng.job_work("counter-shift")
+            self.assertEqual(res["pay"], 38)
+            self.assertEqual(res["hours"], 4)
+            self.assertEqual(eng.brief()["public"]["player"]["money"], 250)
+            self.assertTrue(eng.check()["ok"])
+
+        # 2. Clinic parcel delivery (due by 09:00 to Sunniva at Spinning Ward Clinic)
+        db2 = SCRATCH_ROOT / "parcel.db"
+        with Engine(db2) as eng:
+            eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
+            p = eng.propose_job_take("clinic-parcel")
+            eng.confirm(p["proposal_id"])
+            # Walk shortest path: wanjiru-counter -> docks-concourse -> middle-rings-plaza -> inner-rings-commons -> clinic-spinning-ward
+            # Let's discover shortest path dynamically from routes
+            from methuselah.world import shortest_path
+            _, path = shortest_path(eng.conn, "wanjiru-counter", "clinic-spinning-ward")
+            for step_place in path[1:]:
+                eng.move(step_place)
+            res = eng.job_work("clinic-parcel")
+            self.assertEqual(res["pay"], 15)
+            self.assertEqual(res["delivered_to"], "sunniva-achebe")
+            self.assertTrue(res["completed"])
+            self.assertEqual(eng.brief()["public"]["player"]["money"], 227)
+            self.assertTrue(eng.check()["ok"])
+
+        # 3. Patient Margin open berth (taken minute 0, seal repaired, paid 1,400 on return)
+        db3 = SCRATCH_ROOT / "berth.db"
+        with Engine(db3) as eng:
+            eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
+            p = eng.propose_job_take("patient-margin-general-hand")
+            eng.confirm(p["proposal_id"])
+            # Repair the seal so Patient Margin returns safely
+            eng.move("old-company-decks-3")
+            p = eng.propose_act("talk-former-hand")
+            eng.confirm(p["proposal_id"])
+            eng.wait("1h")
+            eng.move("wanjiru-counter")
+            eng.move("docks-concourse")
+            eng.move("repair-yard")
+            p = eng.propose_act("ask-repair-quote")
+            eng.confirm(p["proposal_id"])
+            eng.move("docks-concourse")
+            eng.move("wanjiru-counter")
+            p = eng.propose_act("offer-repair-loan")
+            eng.confirm(p["proposal_id"])
+            eng.move("docks-concourse")
+            eng.move("berth-14")
+            p = eng.propose_act("sign-loan-protect-source")
+            eng.confirm(p["proposal_id"])
+            eng.wait("12w")
+            # Player started with 212, lent 200, repaid 216 (+16 net -> 228), plus 1,400 berth wage = 1,628!
+            self.assertEqual(eng.brief()["public"]["player"]["money"], 1628)
+            job_row = eng.conn.execute("SELECT status FROM jobs WHERE id = 'patient-margin-general-hand'").fetchone()
+            self.assertEqual(job_row["status"], "completed")
+            self.assertTrue(eng.check()["ok"])
+
+    def test_text_output_is_readable_prose_never_raw_json(self) -> None:
+        db = SCRATCH_ROOT / "prose.db"
+        commands = [
+            ("new", "--seed", "42", "--content", "content", "--clock", "test"),
+            ("load",),
+            ("help",),
+            ("look",),
+            ("people",),
+            ("talk", "wanjiru-lindqvist", "--topic", "work"),
+            ("talk", "wanjiru-lindqvist", "--topic", "work", "--storyteller"),
+            ("record", "--with", "wanjiru-lindqvist", "--text", "Spoke at the counter."),
+            ("job", "list"),
+            ("job", "take", "counter-shift"),
+            ("confirm", "prop-0001"),
+            ("contract", "show"),
+            ("promise", "list"),
+            ("act",),
+            ("move", "docks-concourse"),
+            ("wait", "10m"),
+            ("brief",),
+            ("brief", "--storyteller"),
+            ("history",),
+            ("ledger",),
+            ("check",),
+            ("rebuild",),
+        ]
+        for args in commands:
+            res = self._cli(db, *args)
+            self.assertEqual(res.returncode, 0, f"Command {args} failed: {res.stdout} {res.stderr}")
+            out = res.stdout.strip()
+            self.assertTrue(out, f"Empty stdout for {args}")
+            self.assertFalse(out.startswith("{") or out.startswith("["), f"Raw JSON output for {args}: {out[:120]}")
+            with self.assertRaises(json.JSONDecodeError, msg=f"Stdout parsed as JSON for {args}"):
+                json.loads(out)
+
+
+if __name__ == "__main__":
+    unittest.main()
