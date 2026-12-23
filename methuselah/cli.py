@@ -10,6 +10,7 @@ from typing import Any
 from methuselah.clock import format_human_time, parse_sim_time
 from methuselah.engine import Engine
 from methuselah.operations import RefusalError
+from methuselah.visibility import project_output_for_viewer, sanitize_error_for_viewer
 
 
 def _extract_global_flags(argv: list[str]) -> tuple[list[str], str | None, bool, bool]:
@@ -74,7 +75,10 @@ def _format_prose_fallback(data: Any, indent: int = 0) -> str:
 def _pretty_id(raw: Any) -> str:
     if not raw:
         return ""
-    return str(raw).replace("-", " ").replace("_", " ").strip()
+    s = str(raw).strip()
+    if s.startswith(("person-", "note-")) and s.split("-", 1)[1].isdigit():
+        return s
+    return s.replace("-", " ").replace("_", " ").strip()
 
 
 def _format_history_sentence(ev: dict[str, Any]) -> str | None:
@@ -781,9 +785,25 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 return _emit(False, f"Unknown command: {cmd}", json_mode=json_mode, exit_code=1)
 
+            # One door out (Part D, Finding 12): project every player-facing output once through visibility.py.
+            if not storyteller:
+                try:
+                    viewer_id = eng._player_id()
+                except Exception:
+                    viewer_id = ""
+                if viewer_id:
+                    data = project_output_for_viewer(eng.conn, viewer_id, data, storyteller=False)
             return _emit(True, data, json_mode=json_mode, cmd=cmd, exit_code=0)
 
     except RefusalError as exc:
-        return _emit(False, str(exc), json_mode=json_mode, exit_code=2)
+        msg = str(exc)
+        if not storyteller and save_path:
+            try:
+                with Engine(save_path) as err_eng:
+                    vid = err_eng._player_id()
+                    msg = sanitize_error_for_viewer(err_eng.conn, vid, msg, storyteller=False)
+            except Exception:
+                pass
+        return _emit(False, msg, json_mode=json_mode, exit_code=2)
     except Exception as exc:
         return _emit(False, f"Internal error: {exc}", json_mode=json_mode, exit_code=1)

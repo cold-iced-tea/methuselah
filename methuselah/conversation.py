@@ -27,6 +27,7 @@ from methuselah.situations import (
     grant_claim,
 )
 from methuselah.visibility import (
+    can_person_disclose_fact,
     filter_talk_response,
     met_person_ids,
     validate_live_interaction,
@@ -241,14 +242,20 @@ def resolve_person_query(
             return f"{r['name']} ({r['appearance']})" if r["appearance"] else r["name"]
         return r["appearance"] or f"a resident in their {(int(r['age']) // 10) * 10}s"
 
-    # 1. Exact ID or save-stable opaque ref (e.g. 'person-3')
+    # 1. Exact ID or save-stable opaque ref (e.g. 'person-3').
+    # Finding 12: An opaque ref only resolves if the person is met or currently present here,
+    # so guessing an unseen ref like 'person-10' never identifies an absent stranger.
     for r in rows:
-        if (
-            r["id"] == q
-            or r["id"].lower() == q_low
-            or (r["opaque_ref"] and r["opaque_ref"].lower() == q_low)
-        ):
+        if r["id"] == q or r["id"].lower() == q_low:
             return r
+        if r["opaque_ref"] and r["opaque_ref"].lower() == q_low:
+            is_present = (
+                r["status"] == "alive"
+                and effective_person_location(conn, r, sim_time)[0] == here
+            )
+            if r["id"] in met_ids or is_present:
+                return r
+            raise RefusalError(f"Unknown person: {query}")
 
     # 2. Exact name
     for r in rows:
@@ -1400,20 +1407,21 @@ def execute_talk(
             )
             continue
 
-        willing = evaluate_willing_when_conditions(
-            cl["willing_when"],
-            conn=conn,
-            npc_id=npc["id"],
-            player_id=player_row["id"],
+        ok_disclose, disclose_reason = can_person_disclose_fact(
+            conn,
+            npc["id"],
+            player_row["id"],
+            fid,
             asked_topic=topic,
         )
-        if not willing:
+        if not ok_disclose:
             held_back_claims.append(
                 {
                     "fact": fid,
                     "statement": cl["belief"],
                     "keep_source_private": bool(cl["keep_source_private"]),
                     "willing_when": cl["willing_when"],
+                    "reason": disclose_reason,
                     "why": explain_unmet_conditions(
                         cl["willing_when"],
                         conn=conn,

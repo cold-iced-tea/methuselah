@@ -96,6 +96,7 @@ from methuselah.visibility import (
     lookup_viewer_proposal,
     lookup_visible_contract,
     met_person_ids,
+    project_output_for_viewer,
     resolve_visible_action,
     validate_action_at_confirm,
     validate_live_interaction,
@@ -2043,6 +2044,8 @@ class Engine:
                     visibility="public",
                     payload={"person_id": player["id"], "title": None, "place_id": None, "pay": 0},
                 )
+                if recipient_id:
+                    self._mark_person_met(recipient_id)
                 return {"job_id": row["id"], "delivered_to": recipient_id, "minutes": 5, "pay": pay, "completed": True, "time": now}
 
             if row["location_id"] != player["location_id"]:
@@ -2764,13 +2767,14 @@ class Engine:
 
             evaluate_all_situations_resolutions(self.conn, self.log, sim_time=self._current_time())
             self._update_real_clock_anchor()
-            return {
+            out = {
                 "proposal_id": proposal_id,
                 "status": "confirmed",
                 "by_player": by_player,
                 "result": result,
                 "time": self._current_time(),
             }
+            return project_output_for_viewer(self.conn, self._player_id(), out, storyteller=False)
 
     def decline(self, proposal_id: str, *, by_player: str = "") -> dict[str, Any]:
         with self._write_tx():

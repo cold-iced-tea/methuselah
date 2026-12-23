@@ -133,7 +133,8 @@ class EngineInvariantsTests(unittest.TestCase):
         save_rep = self.scratch / "repair-v4.db"
         with Engine(save_rep) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT_DIR, clock_mode="test")
-            # Walk full real content path: Deck 3 (Dov) -> Repair Yard (Petra) -> Counter (offer) -> Berth 14 (sign)
+            # Walk full real content path: Counter (Wanjiru intro) -> Deck 3 (Dov) -> Repair Yard (Petra) -> Counter (offer) -> Berth 14 (sign)
+            eng.talk("wanjiru-lindqvist", topic="dov")
             eng.move("old-company-decks-3")
             p1 = eng.propose_act("talk-former-hand")
             eng.confirm(p1["proposal_id"], by_player="Ask Dov")

@@ -331,8 +331,9 @@ class VisibilityTests(unittest.TestCase):
             present_npcs=["wanjiru-lindqvist", "tunde-bhatt"],
         )
 
-        # State 5: Kash learns Dov's secrets, dies with an UNSTATED private cause, control switches to heir Sunniva
+        # State 5: Kash learns Dov's secrets (introduced via Wanjiru), dies with an UNSTATED private cause, control switches to heir Sunniva
         save5 = self._new_save("sweep-state5.db", seed=1)
+        self.assertEqual(_cli(save5, "talk", "wanjiru-lindqvist", "--topic", "dov").returncode, 0)
         self.assertEqual(_cli(save5, "move", "old-company-decks-3").returncode, 0)
         self.assertEqual(self._confirm(save5, _cli(save5, "act", "talk-former-hand")).returncode, 0)
         self.assertEqual(self._confirm(save5, _cli(save5, "heir", "name", "sunniva-achebe")).returncode, 0)
@@ -543,8 +544,8 @@ class VisibilityTests(unittest.TestCase):
             0,
         )
         kash_promises = _cli(save, "promise", "list").data["promises"]
-        p_wanjiru = next(p["id"] for p in kash_promises if p["to"] == "wanjiru-lindqvist")
-        p_sunniva = next(p["id"] for p in kash_promises if p["to"] == "sunniva-achebe")
+        p_wanjiru = next(p["id"] for p in kash_promises if p.get("text", p.get("summary")) == "KASH-PROM-WANJIRU")
+        p_sunniva = next(p["id"] for p in kash_promises if p.get("text", p.get("summary")) == "KASH-PROM-SUNNIVA")
 
         # Walk to clinic and record one conversation WITH Sunniva so Sunniva IS a participant in that one.
         self.assertEqual(_cli(save, "wait", "15m", "--through").returncode, 0)
@@ -795,6 +796,7 @@ class VisibilityTests(unittest.TestCase):
 
         # Path B: real content `act offer-repair-loan` (two separate money_transfer effects) -> cancel
         save_b = self._new_save("sixth-joint-b.db", seed=1)
+        self.assertEqual(_cli(save_b, "talk", "wanjiru-lindqvist", "--topic", "dov").returncode, 0)
         self.assertEqual(_cli(save_b, "move", "old-company-decks-3").returncode, 0)
         self.assertEqual(self._confirm(save_b, _cli(save_b, "act", "talk-former-hand")).returncode, 0)
         self.assertEqual(_cli(save_b, "move", "wanjiru-counter").returncode, 0)
@@ -894,6 +896,64 @@ class VisibilityTests(unittest.TestCase):
         self.assertIn("event_count", chk_st)
         self.assertIn("checks", chk_st)
         self.assertIn("errors", chk_st)
+
+    def test_part_d_one_door_out_refs_balances_death_disclosure_and_privacy(self) -> None:
+        """Eighth additions Part D (Findings 12, 13, 15): one door out, one disclosure rule, canonical privacy."""
+        save = self._new_save("part-d.db", seed=1)
+
+        # 1. Oversized improvised transfer from another resident must NOT leak their exact 1,700 balance
+        r_over = _cli(
+            save,
+            "attempt",
+            "--text",
+            "ask Wanjiru for 2000",
+            "--effects",
+            json.dumps([{"type": "money_transfer", "from": "wanjiru-lindqvist", "to": "$player", "amount": 2000}]),
+        )
+        self.assertEqual(r_over.returncode, 2, r_over)
+        self.assertNotIn("1700", r_over.combined_output)
+        self.assertNotIn("1,700", r_over.combined_output)
+
+        # 2. Improvised death on Tunde returns public death notice ONLY (no unofficial cause or 145 estate)
+        r_die = self._confirm(
+            save,
+            _cli(
+                save,
+                "attempt",
+                "--text",
+                "tunde accident",
+                "--effects",
+                json.dumps([{"type": "person_dies", "who": "tunde-bhatt", "cause": "SECRET-MEDICAL-991"}]),
+            ),
+        )
+        self.assertEqual(r_die.returncode, 0, r_die)
+        self.assertNotIn("SECRET-MEDICAL-991", r_die.combined_output)
+        self.assertNotIn("estate_remainder", r_die.combined_output)
+        self.assertNotIn("145", r_die.combined_output)
+
+        # 3. Unmet person paid via ref stays opaque in confirm, ledger, and history
+        people_st = _cli(save, "people", "--all", storyteller=True).data["people"]
+        amara_ref = next(p["ref"] for p in people_st if p["id"] == "amara-ndiaye")
+        dov_ref = next(p["ref"] for p in people_st if p["id"] == "dov-amadi")
+        r_pay = self._confirm(save, _cli(save, "pay", amara_ref, "1", "--for", "tea"))
+        self.assertEqual(r_pay.returncode, 0, r_pay)
+        for out_res in (r_pay, _cli(save, "ledger"), _cli(save, "history"), _cli(save, "job", "list")):
+            self.assertNotIn("amara-ndiaye", out_res.combined_output.lower())
+            self.assertNotIn("amara ndiaye", out_res.combined_output.lower())
+
+        # 4. Guessing unseen absent person ref is refused without revealing Dov
+        for cmd in (("pay", dov_ref, "1", "--for", "x"), ("heir", "name", dov_ref), ("talk", dov_ref, "--topic", "hi")):
+            r_guess = _cli(save, *cmd)
+            self.assertEqual(r_guess.returncode, 2, r_guess)
+            self.assertNotIn("dov", r_guess.combined_output.lower())
+
+        # 5. Unified disclosure: cold `act talk-former-hand` refuses, then Wanjiru intro opens it
+        self.assertEqual(_cli(save, "move", "old-company-decks-3").returncode, 0)
+        r_cold_act = _cli(save, "act", "talk-former-hand")
+        self.assertEqual(r_cold_act.returncode, 2, r_cold_act)
+        self.assertEqual(_cli(save, "why", "pm-seal-leaking-vacuum").returncode, 2)
+        self.assertEqual(_cli(save, "talk", "dov-amadi", "--topic", "Wanjiru door").returncode, 0)
+        self.assertEqual(_cli(save, "why", "pm-seal-leaking-vacuum").returncode, 0)
 
 
 if __name__ == "__main__":

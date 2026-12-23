@@ -128,9 +128,11 @@ def transfer_money(
     if from_bal < amount and not from_row["allow_negative"]:
         # Escrow and hold accounts can NEVER overdraw or use credit lines — they hold deposited funds only.
         if not allow_default or from_account.startswith(("hold:", "escrow:")):
-            raise RefusalError(
-                f"Insufficient funds: {from_account} has {from_bal}, needs {amount}"
-            )
+            player_meta = conn.execute("SELECT value FROM state_meta WHERE key = 'player_id'").fetchone()
+            active_player = str(player_meta["value"]) if player_meta else ""
+            if from_account == active_player:
+                raise RefusalError(f"Insufficient funds: have {from_bal} scrip, need {amount}")
+            raise RefusalError("Insufficient funds")
         shortfall = amount - max(0, from_bal)
         credit_acc = f"credit:{from_account}"
         ensure_account(
@@ -462,9 +464,13 @@ def offer_contract_now(
         )
         bal = account_balance(conn, c["account_id"])
         if bal < c["amount"]:
-            raise RefusalError(
-                f"Insufficient funds for contract hold: {c['account_id']} has {bal}, needs {c['amount']}"
-            )
+            player_meta = conn.execute("SELECT value FROM state_meta WHERE key = 'player_id'").fetchone()
+            active_player = str(player_meta["value"]) if player_meta else ""
+            if c["account_id"] == active_player:
+                raise RefusalError(
+                    f"Insufficient funds for contract hold: have {bal} scrip, need {c['amount']}"
+                )
+            raise RefusalError("Insufficient funds for contract hold")
 
     if payee_account_id:
         payee_row = conn.execute("SELECT id FROM accounts WHERE id = ?", (payee_account_id,)).fetchone()

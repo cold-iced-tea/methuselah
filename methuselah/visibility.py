@@ -13,10 +13,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 from typing import Any
 
 from methuselah.knowledge import (
+    canonical_source_key,
     fact_note_ref,
     get_attribute,
     person_claims,
@@ -30,8 +32,10 @@ from methuselah.operations import RefusalError
 from methuselah.situations import (
     _required_facts_for_action,
     evaluate_all_conditions,
+    evaluate_willing_when_conditions,
     find_situation_action,
     list_available_actions,
+    render_prose,
     resolve_ref,
 )
 from methuselah.world import (
@@ -67,14 +71,109 @@ def effective_claims_for_viewer(
     raw = person_claims(conn, viewer_id, fact_id)
     latest_by_source: dict[tuple[str, str, str, str], dict[str, Any]] = {}
     for cl in raw:
-        src_key = (
-            str(cl["fact_id"]),
-            str(cl.get("source_type") or ""),
-            str(cl.get("source_detail") or ""),
-            str(cl.get("source_person_id") or ""),
+        st, sd, sp = canonical_source_key(
+            cl.get("source_type"),
+            cl.get("source_detail"),
+            cl.get("source_person_id"),
         )
+        src_key = (str(cl["fact_id"]), st, sd, sp)
         latest_by_source[src_key] = cl
     return sorted(latest_by_source.values(), key=lambda c: int(c["id"]))
+
+
+def _is_pure_subject_ask(cond: Any) -> bool:
+    """Return True if a condition only checks asked_about (subject routing), with no trust/knowledge/state gate."""
+    if isinstance(cond, dict):
+        ctype = cond.get("type")
+        if ctype == "asked_about":
+            return True
+        if ctype == "any":
+            subs = cond.get("conds") or []
+            return bool(subs) and all(_is_pure_subject_ask(s) for s in subs)
+        return False
+    if isinstance(cond, list):
+        return bool(cond) and all(_is_pure_subject_ask(s) for s in cond)
+    if isinstance(cond, str):
+        return cond.strip().lower().startswith("topic:")
+    return False
+
+
+def can_person_disclose_fact(
+    conn: sqlite3.Connection,
+    speaker_id: str,
+    listener_id: str,
+    fact_id: str,
+    *,
+    asked_topic: str | None = None,
+    is_explicit_action: bool = False,
+) -> tuple[bool, str]:
+    """Single disclosure predicate deciding whether speaker_id will tell listener_id fact_id.
+
+    Enforced identically across `talk` topics, `talk` fallback claims, and situation `actions`
+    whose effects include `learn_fact(source="told_by:<speaker>")` (Finding 13).
+    """
+    speaker = conn.execute("SELECT id, topics_json FROM people WHERE id = ?", (speaker_id,)).fetchone()
+    if speaker is None:
+        return False, "unknown speaker"
+
+    claims = person_claims(conn, speaker_id, fact_id)
+    if not claims:
+        return False, "speaker does not know this fact"
+
+    # 1. If any topic on speaker explicitly governs `reveals == fact_id`, at least one must pass `when`.
+    raw_topics = json.loads(speaker["topics_json"] or "[]")
+    governing_topics = [t for t in raw_topics if str(t.get("reveals") or "") == fact_id]
+    if governing_topics:
+        any_topic_open = any(
+            evaluate_willing_when_conditions(
+                t.get("when", [{"type": "always"}]),
+                conn=conn,
+                npc_id=speaker_id,
+                player_id=listener_id,
+                asked_topic=asked_topic,
+            )
+            for t in governing_topics
+        )
+        if not any_topic_open:
+            return False, "guarded_by_topic"
+
+    # 2. Latest knowledge claim's willing_when (which on recasts also carries the remapped topic guard) must pass.
+    latest = claims[-1]
+    ww = latest.get("willing_when")
+    if ww is not None:
+        if is_explicit_action:
+            # Invoking an explicit questioning action for this fact satisfies pure subject-routing
+            # (`asked_about`-only) clauses, while still strictly enforcing every trust/evidence/state guard.
+            if isinstance(ww, list):
+                gate_conds = [c for c in ww if not _is_pure_subject_ask(c)]
+                if gate_conds and not evaluate_willing_when_conditions(
+                    gate_conds,
+                    conn=conn,
+                    npc_id=speaker_id,
+                    player_id=listener_id,
+                    asked_topic=asked_topic,
+                ):
+                    return False, "willing_when_not_met"
+            elif not _is_pure_subject_ask(ww):
+                if not evaluate_willing_when_conditions(
+                    ww,
+                    conn=conn,
+                    npc_id=speaker_id,
+                    player_id=listener_id,
+                    asked_topic=asked_topic,
+                ):
+                    return False, "willing_when_not_met"
+        else:
+            if not evaluate_willing_when_conditions(
+                ww,
+                conn=conn,
+                npc_id=speaker_id,
+                player_id=listener_id,
+                asked_topic=asked_topic,
+            ):
+                return False, "willing_when_not_met"
+
+    return True, ""
 
 
 def latest_belief_for_relay(
@@ -629,6 +728,44 @@ def _check_action_visibility_and_preconditions(
     if not evaluate_all_conditions(conn, act.get("if", []), bindings=bindings, sit_row=sit, player_id=viewer_id):
         raise RefusalError("Conditions for that action are no longer met" if at_confirm else "Unknown action")
 
+    # Finding 13: One disclosure rule across talk and equivalent actions.
+    # If this action has told_by:<speaker> learn_fact effects targeting the player (without
+    # the player simultaneously disclosing a warning/fact TO that speaker), enforce disclosure!
+    rendered_label = render_prose(str(act.get("label") or ""), bindings, conn, viewer_id)
+    effects = act.get("effects") or []
+    speakers_warned_by_player: set[str] = set()
+    for eff in effects:
+        etype = str(eff.get("type") or "").replace("-", "_")
+        if etype in ("learn_fact", "fact_learned"):
+            who_id = resolve_ref(eff.get("who"), bindings, viewer_id)
+            src_str = str(resolve_ref(eff.get("source") or "", bindings, viewer_id))
+            if src_str == f"told_by:{viewer_id}" and who_id and who_id != viewer_id:
+                speakers_warned_by_player.add(str(who_id))
+    for eff in effects:
+        etype = str(eff.get("type") or "").replace("-", "_")
+        if etype in ("learn_fact", "fact_learned"):
+            who_id = resolve_ref(eff.get("who"), bindings, viewer_id)
+            src_str = str(resolve_ref(eff.get("source") or "", bindings, viewer_id))
+            if who_id == viewer_id and src_str.startswith("told_by:"):
+                speaker_id = src_str.split(":", 1)[1].strip()
+                if speaker_id in speakers_warned_by_player:
+                    continue
+                fid = str(resolve_ref(eff.get("fact") or "", bindings, viewer_id))
+                ok_disclose, _ = can_person_disclose_fact(
+                    conn,
+                    speaker_id,
+                    viewer_id,
+                    fid,
+                    asked_topic=rendered_label,
+                    is_explicit_action=True,
+                )
+                if not ok_disclose:
+                    raise RefusalError(
+                        "They are not willing to share that with you yet"
+                        if at_confirm
+                        else "They are not willing to tell you about that"
+                    )
+
     cost = act.get("cost") or {}
     cost_money = int(cost.get("money", 0))
     cost_minutes = int(cost.get("minutes", 0))
@@ -997,6 +1134,16 @@ def view_ledger(
     accounts = conn.execute("SELECT id, balance FROM accounts ORDER BY id ASC").fetchall()
     balances = {a["id"]: int(a["balance"]) for a in accounts if a["id"] in vis_accounts}
 
+    met_ids = met_person_ids(conn, viewer_id)
+    person_ids = {
+        str(r["id"]) for r in conn.execute("SELECT id FROM people").fetchall()
+    }
+
+    def _safe_acc(acc: str) -> str:
+        if acc == viewer_id or acc not in person_ids:
+            return acc
+        return person_ref_for_viewer(conn, acc, met_ids, storyteller=False)
+
     entries_rows = conn.execute(
         "SELECT id, event_seq, sim_time, entry_type, description FROM ledger_entries ORDER BY id ASC"
     ).fetchall()
@@ -1019,8 +1166,9 @@ def view_ledger(
         if projected is None:
             continue
         proj_lines, amt, proj_desc = projected
-        debits = sum(-d for _, d in proj_lines if d < 0)
-        credits = sum(d for _, d in proj_lines if d > 0)
+        safe_lines = [(_safe_acc(acc), d) for acc, d in proj_lines]
+        debits = sum(-d for _, d in safe_lines if d < 0)
+        credits = sum(d for _, d in safe_lines if d > 0)
         total_debits += debits
         total_credits += credits
         entries.append(
@@ -1031,7 +1179,7 @@ def view_ledger(
                 "type": er["entry_type"],
                 "description": proj_desc,
                 "amount": amt,
-                "lines": [{"account": acc, "delta": d} for acc, d in proj_lines],
+                "lines": [{"account": acc, "delta": d} for acc, d in safe_lines],
             }
         )
 
@@ -1173,11 +1321,18 @@ def view_jobs(
             (viewer_id,),
         ).fetchall()
 
+    met_ids = met_person_ids(conn, viewer_id)
+
     def _fmt(r: sqlite3.Row) -> dict[str, Any]:
+        emp = (
+            r["employer_id"]
+            if storyteller or r["employer_id"] == viewer_id
+            else person_ref_for_viewer(conn, str(r["employer_id"]), met_ids, storyteller=False)
+        )
         item: dict[str, Any] = {
             "id": r["id"],
             "title": r["title"],
-            "employer": r["employer_id"],
+            "employer": emp,
             "place": r["location_id"],
             "pay": int(r["pay"]),
             "duration_hours": int(r["duration_hours"]),
@@ -1187,7 +1342,11 @@ def view_jobs(
         if r["destination_place_id"]:
             item["destination"] = r["destination_place_id"]
         if r["recipient_id"]:
-            item["recipient"] = r["recipient_id"]
+            item["recipient"] = (
+                r["recipient_id"]
+                if storyteller or r["recipient_id"] == viewer_id
+                else person_ref_for_viewer(conn, str(r["recipient_id"]), met_ids, storyteller=False)
+            )
         if r["due_at"]:
             item["due_at"] = r["due_at"]
         if r["notes"]:
@@ -1724,3 +1883,144 @@ def view_check(full_result: dict[str, Any], *, storyteller: bool = False) -> dic
     if storyteller:
         return full_result
     return {"ok": bool(full_result.get("ok"))}
+
+
+# ---------- One Door Out: Unified Output & Error Projection (Part D, Finding 12) ----------
+
+
+def _unmet_living_person_maps(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Return (id -> opaque_ref, name -> opaque_ref) for all living residents viewer_id has not met."""
+    met_ids = met_person_ids(conn, viewer_id)
+    rows = conn.execute(
+        "SELECT id, name, opaque_ref, status FROM people WHERE id != ?",
+        (viewer_id,),
+    ).fetchall()
+    id_to_ref: dict[str, str] = {}
+    name_to_ref: dict[str, str] = {}
+    for r in rows:
+        pid = str(r["id"])
+        if pid in met_ids or r["status"] != "alive":
+            continue
+        ref = str(r["opaque_ref"] or "").strip()
+        if not ref:
+            continue
+        id_to_ref[pid] = ref
+        if r["name"]:
+            name_to_ref[str(r["name"])] = ref
+    return id_to_ref, name_to_ref
+
+
+def _replace_unmet_in_text(
+    text: str,
+    id_to_ref: dict[str, str],
+    name_to_ref: dict[str, str],
+    *,
+    mask_ref_override: str | None = None,
+) -> str:
+    if not text:
+        return text
+    if text in id_to_ref:
+        return mask_ref_override or id_to_ref[text]
+    if text in name_to_ref:
+        return mask_ref_override or name_to_ref[text]
+    out = text
+    for pid, ref in id_to_ref.items():
+        if pid in out:
+            out = re.sub(rf"(?<![a-zA-Z0-9_\-]){re.escape(pid)}(?![a-zA-Z0-9_\-])", mask_ref_override or ref, out)
+    for name, ref in name_to_ref.items():
+        if name.lower() in out.lower():
+            out = re.sub(rf"(?i)\b{re.escape(name)}\b", mask_ref_override or ref, out)
+    return out
+
+
+def _sanitize_death_dict(d: dict[str, Any]) -> dict[str, Any]:
+    """Return public death notice fields only (name, date, and cause only if officially stated)."""
+    out: dict[str, Any] = {}
+    for k in ("person_id", "name", "died_at", "notice"):
+        if k in d and d[k] is not None:
+            out[k] = d[k]
+    if d.get("official_cause"):
+        out["cause"] = d.get("cause")
+    if "notice" not in out and out.get("name") and out.get("died_at"):
+        if out.get("cause"):
+            out["notice"] = f"Public notice: {out['name']} died on {out['died_at']} ({out['cause']})."
+        else:
+            out["notice"] = f"Public notice: {out['name']} died on {out['died_at']}."
+    return out
+
+
+def project_output_for_viewer(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    data: Any,
+    *,
+    storyteller: bool = False,
+) -> Any:
+    """Single exit gate for all player-facing output: turns unmet resident IDs/names into opaque refs
+    and strips private estate/cause fields from death results.
+    """
+    if storyteller or not viewer_id:
+        return data
+    try:
+        id_to_ref, name_to_ref = _unmet_living_person_maps(conn, viewer_id)
+    except sqlite3.Error:
+        return data
+
+    def _walk(obj: Any, *, key_name: str = "") -> Any:
+        if isinstance(obj, dict):
+            # Preserve public death notices while stripping private estate/unofficial cause fields.
+            if (
+                obj.get("type") == "person_died"
+                or ("died_at" in obj and ("estate_remainder" in obj or "estate_destination" in obj or "debts_paid" in obj))
+            ):
+                if obj.get("type") == "person_died" and isinstance(obj.get("payload"), dict):
+                    copy_ev = dict(obj)
+                    copy_ev["payload"] = _sanitize_death_dict(obj["payload"])
+                    return copy_ev
+                return _sanitize_death_dict(obj)
+            out: dict[str, Any] = {}
+            for k, v in obj.items():
+                if k in ("storyteller_only", "estate_remainder", "estate_destination", "debts_paid"):
+                    continue
+                if k == "person" and isinstance(v, dict) and v.get("name"):
+                    # `talk` response: the player just met this person.
+                    out[k] = v
+                    continue
+                out[k] = _walk(v, key_name=str(k))
+            return out
+        if isinstance(obj, list):
+            return [_walk(item, key_name=key_name) for item in obj]
+        if isinstance(obj, str):
+            # Never mangle human-written place descriptions or opening prose, only IDs and full unmet names
+            return _replace_unmet_in_text(obj, id_to_ref, name_to_ref)
+        return obj
+
+    return _walk(data)
+
+
+def sanitize_error_for_viewer(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    message: str,
+    *,
+    storyteller: bool = False,
+) -> str:
+    """Single exit gate for player-facing refusal and error messages (Finding 12)."""
+    if storyteller or not message:
+        return message
+    out = str(message)
+    # Never expose another account's balance in an insufficient-funds refusal
+    m = re.match(r"^Insufficient funds(?:\s+in|\s+for|\s*:)\s*(.+)$", out, re.IGNORECASE)
+    if m and viewer_id and viewer_id not in out:
+        if re.search(r"\b(?:has|have|balance)\s+\d+", out, re.IGNORECASE):
+            return "Insufficient funds"
+    if not viewer_id:
+        return out
+    try:
+        id_to_ref, name_to_ref = _unmet_living_person_maps(conn, viewer_id)
+    except sqlite3.Error:
+        return out
+    return _replace_unmet_in_text(out, id_to_ref, name_to_ref, mask_ref_override="that person")

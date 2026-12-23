@@ -36,6 +36,8 @@ class TestFullEngineSituationsAndRecast(RegressionTestCase):
 
     def _unlock_and_offer_repair_loan(self, save: Path) -> None:
         """Walk Kash through learning leak + quote, then execute `act offer-repair-loan`."""
+        # Get Wanjiru's referral to Dov before visiting Deck 3 so unified disclosure allows talk-former-hand
+        self.assertEqual(_cli(save, "talk", "wanjiru-lindqvist", "--topic", "dov").returncode, 0)
         # Learn leak + readings from Dov at old-company-decks-3
         self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
         self.assertEqual(_cli(save, "move", "old-company-decks-1").returncode, 0)

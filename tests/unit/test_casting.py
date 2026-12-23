@@ -202,14 +202,14 @@ class CastingAndContractsTests(unittest.TestCase):
         seed = _find_recast_seed_for_ship("iron-lantern", self.scratch)
         endings = {
             "repair-loan-source-protected": [
-                "talk-former-hand",
                 "ask-repair-quote",
+                "talk-former-hand",
                 "offer-repair-loan",
                 "sign-loan-protect-source",
             ],
             "repair-loan-source-exposed": [
-                "talk-former-hand",
                 "ask-repair-quote",
+                "talk-former-hand",
                 "offer-repair-loan",
                 "sign-loan-name-source",
             ],
@@ -249,7 +249,7 @@ class CastingAndContractsTests(unittest.TestCase):
             ).fetchone()
             bindings = json.loads(row["bindings_json"])
             acts = json.loads(row["template_json"])["actions"]
-        for aid in ("talk-former-hand", "ask-repair-quote", "offer-repair-loan"):
+        for aid in ("ask-repair-quote", "talk-former-hand", "offer-repair-loan"):
             _drive_to_action(db, aid, bindings, acts)
         loan_id = bindings["repair_loan"]["id"]
         with Engine(db) as eng:
@@ -289,7 +289,7 @@ class CastingAndContractsTests(unittest.TestCase):
             ).fetchone()
             b2 = json.loads(row["bindings_json"])
             acts2 = json.loads(row["template_json"])["actions"]
-        for aid in ("talk-former-hand", "ask-repair-quote", "offer-repair-loan", "sign-loan-protect-source"):
+        for aid in ("ask-repair-quote", "talk-former-hand", "offer-repair-loan", "sign-loan-protect-source"):
             _drive_to_action(db2, aid, b2, acts2)
         with Engine(db2) as eng:
             bal_before_loss = account_balance(eng.conn, "kash")
@@ -382,7 +382,7 @@ class MeetingSchedulePlayabilityTests(unittest.TestCase):
             ).fetchone()
             bindings = json.loads(row["bindings_json"])
             acts = json.loads(row["template_json"])["actions"]
-        for aid in ("talk-former-hand", "ask-repair-quote"):
+        for aid in ("ask-repair-quote", "talk-former-hand"):
             _drive_to_action(db, aid, bindings, acts)
         _move_via_path(db, bindings["berth"]["id"])
         # Advance to 12:40 so the scheduled visit for the recast applicant is active before the 13:00 signing.

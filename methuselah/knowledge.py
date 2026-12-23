@@ -190,6 +190,10 @@ def _apply_knowledge_claimed(conn: sqlite3.Connection, event: dict[str, Any]) ->
         raise KnowledgeError("knowledge_claimed event requires source_type")
     if p.get("source_detail"):
         source_detail = p["source_detail"]
+    # Finding 15: Always canonicalize `told_by` source identity per speaker so
+    # ordinary `talk` and `learn_fact(source="told_by:<id>")` collapse to one source.
+    if source_type == "told_by" and inferred_person:
+        source_detail = f"told_by:{inferred_person}"
 
     fact_row = conn.execute(
         "SELECT id, summary, is_true FROM facts WHERE id = ?",
@@ -323,6 +327,24 @@ def person_knows(conn: sqlite3.Connection, person_id: str, fact_id: str) -> bool
     return row is not None
 
 
+def canonical_source_key(
+    source_type: Any,
+    source_detail: Any = "",
+    source_person_id: Any = None,
+) -> tuple[str, str, str]:
+    """Canonicalize a claim's source identity (collapsing told_by spellings per speaker)."""
+    st = str(source_type or "").strip().lower()
+    sp = str(source_person_id or "").strip()
+    sd = str(source_detail or "").strip()
+    if st == "told_by" and sp:
+        return ("told_by", f"told_by:{sp}", sp)
+    if st == "told_by" and sd.lower().startswith("told_by:"):
+        inferred = sd.split(":", 1)[1].strip()
+        if inferred:
+            return ("told_by", f"told_by:{inferred}", inferred)
+    return (st, sd, sp)
+
+
 def has_identical_claim(
     conn: sqlite3.Connection,
     *,
@@ -334,39 +356,34 @@ def has_identical_claim(
     source_person_id: str | None = None,
     keep_source_private: bool | None = None,
 ) -> bool:
-    """Check whether this exact claim (including source_detail and privacy flag) already exists."""
-    if keep_source_private is None:
-        row = conn.execute(
-            """
-            SELECT 1 FROM knowledge_claims
-            WHERE person_id = ? AND fact_id = ? AND belief = ? AND source_type = ?
-              AND source_detail = ?
-              AND COALESCE(source_person_id, '') = COALESCE(?, '')
-            LIMIT 1
-            """,
-            (person_id, fact_id, belief, source_type, source_detail, source_person_id),
-        ).fetchone()
-    else:
-        row = conn.execute(
-            """
-            SELECT 1 FROM knowledge_claims
-            WHERE person_id = ? AND fact_id = ? AND belief = ? AND source_type = ?
-              AND source_detail = ?
-              AND COALESCE(source_person_id, '') = COALESCE(?, '')
-              AND keep_source_private = ?
-            LIMIT 1
-            """,
-            (
-                person_id,
-                fact_id,
-                belief,
-                source_type,
-                source_detail,
-                source_person_id,
-                1 if keep_source_private else 0,
-            ),
-        ).fetchone()
-    return row is not None
+    """Check whether the LATEST claim for this canonical source already matches (Finding 15).
+
+    Comparing only against the latest claim ensures privacy flips (private -> public -> private)
+    are never suppressed by an older superseded historical row.
+    """
+    target_key = canonical_source_key(source_type, source_detail, source_person_id)
+    rows = conn.execute(
+        """
+        SELECT id, belief, source_type, source_detail, source_person_id, keep_source_private
+        FROM knowledge_claims
+        WHERE person_id = ? AND fact_id = ?
+        ORDER BY id DESC
+        """,
+        (person_id, fact_id),
+    ).fetchall()
+    latest_for_source = None
+    for r in rows:
+        if canonical_source_key(r["source_type"], r["source_detail"], r["source_person_id"]) == target_key:
+            latest_for_source = r
+            break
+    if latest_for_source is None:
+        return False
+    if str(latest_for_source["belief"]) != str(belief):
+        return False
+    if keep_source_private is not None:
+        if bool(latest_for_source["keep_source_private"]) != bool(keep_source_private):
+            return False
+    return True
 
 
 def fact_note_ref(conn: sqlite3.Connection, fact_id: str) -> str:
@@ -435,10 +452,10 @@ def player_visible_fact_lookup(
     if claims:
         latest_by_source: dict[tuple[str, str, str], dict[str, Any]] = {}
         for c in claims:
-            key = (
-                str(c.get("source_type") or ""),
-                str(c.get("source_detail") or ""),
-                str(c.get("source_person_id") or ""),
+            key = canonical_source_key(
+                c.get("source_type"),
+                c.get("source_detail"),
+                c.get("source_person_id"),
             )
             latest_by_source[key] = c
         eff_claims = sorted(latest_by_source.values(), key=lambda c: int(c["id"]))

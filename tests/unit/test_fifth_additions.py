@@ -142,7 +142,8 @@ class FifthAdditionsTests(unittest.TestCase):
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
             p = eng.propose_job_take("patient-margin-general-hand")
             eng.confirm(p["proposal_id"])
-            # Repair the seal so Patient Margin returns safely
+            # Repair the seal so Patient Margin returns safely (ask Wanjiru about Dov first so Dov opens up)
+            eng.talk("wanjiru-lindqvist", topic="dov")
             eng.move("old-company-decks-3")
             p = eng.propose_act("talk-former-hand")
             eng.confirm(p["proposal_id"])

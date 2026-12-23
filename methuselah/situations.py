@@ -625,6 +625,7 @@ def bind_situation_roles(
                 if fref.startswith("$") and sref.startswith("told_by:$"):
                     action_speakers_by_fact.setdefault(fref[1:], set()).add(sref.split(":$", 1)[1])
 
+    rendered_fact_jobs: list[tuple[str, str | None, str, dict[str, Any]]] = []
     for spec in fact_specs:
         role_name = spec["role"]
         preferred = spec.get("cast") or spec.get("preferred")
@@ -669,43 +670,9 @@ def bind_situation_roles(
                         1 if fmeta["is_true"] else 0,
                     ),
                 )
-            # Grant matching source claims on the rendered fact so speakers in recasts actually know it.
-            granted_roles: set[str] = set()
-            if preferred:
-                for pr_role, def_pid in sorted(default_person_cast.items()):
-                    if pr_role not in bindings:
-                        continue
-                    old_claim = conn.execute(
-                        "SELECT source_type, source_detail, belief_bool, keep_source_private, willing_when_json "
-                        "FROM knowledge_claims WHERE person_id = ? AND fact_id = ? ORDER BY id ASC LIMIT 1",
-                        (def_pid, preferred),
-                    ).fetchone()
-                    if old_claim is not None and old_claim["source_type"] != "told_by":
-                        src = old_claim["source_type"]
-                        if old_claim["source_detail"]:
-                            src = f"{src}:{old_claim['source_detail']}"
-                        rendered_fact_claims.append({
-                            "person_id": bindings[pr_role]["id"],
-                            "fact_id": new_fid,
-                            "source_type": old_claim["source_type"],
-                            "belief": bool(old_claim["belief_bool"]) if old_claim["belief_bool"] is not None else fmeta["is_true"],
-                            "keep_source_private": bool(old_claim["keep_source_private"]),
-                            "willing_when": json.loads(old_claim["willing_when_json"]) if old_claim["willing_when_json"] else None,
-                        })
-                        granted_roles.add(pr_role)
-            for sp_role in sorted(action_speakers_by_fact.get(role_name, set())):
-                if sp_role in granted_roles or sp_role not in bindings:
-                    continue
-                rendered_fact_claims.append({
-                    "person_id": bindings[sp_role]["id"],
-                    "fact_id": new_fid,
-                    "source_type": "witnessed",
-                    "belief": fmeta["is_true"],
-                    "keep_source_private": True,
-                })
-                granted_roles.add(sp_role)
             bindings[role_name] = {"type": "fact", "id": new_fid}
             used_by_type["fact"].add(new_fid)
+            rendered_fact_jobs.append((role_name, preferred, new_fid, fmeta))
             continue
         if preferred:
             match = conn.execute("SELECT id FROM facts WHERE id = ?", (preferred,)).fetchone()
@@ -720,6 +687,121 @@ def bind_situation_roles(
         chosen = rng.choice(pool)
         bindings[role_name] = {"type": "fact", "id": chosen["id"]}
         used_by_type["fact"].add(chosen["id"])
+
+    # Second pass: build rendered_fact_claims AFTER all fact roles are bound, and bind
+    # any speaker topic `when` guards onto the recast claim (Finding 13) with remapped IDs!
+    if rendered_fact_jobs:
+        default_fact_to_new: dict[str, str] = {}
+        for spec in fact_specs:
+            pref_f = spec.get("cast") or spec.get("preferred")
+            rn = spec["role"]
+            if pref_f and rn in bindings:
+                default_fact_to_new[str(pref_f)] = str(bindings[rn]["id"])
+
+        default_person_to_new: dict[str, str] = {}
+        default_first_name_to_new: dict[str, str] = {}
+        for pr_role, def_pid in default_person_cast.items():
+            if pr_role in bindings:
+                new_pid = str(bindings[pr_role]["id"])
+                default_person_to_new[str(def_pid)] = new_pid
+                def_row = conn.execute("SELECT name FROM people WHERE id = ?", (def_pid,)).fetchone()
+                new_row = conn.execute("SELECT name FROM people WHERE id = ?", (new_pid,)).fetchone()
+                if def_row and new_row:
+                    def_first = str(def_row["name"]).split()[0].lower()
+                    new_first = str(new_row["name"]).split()[0].lower()
+                    if def_first and new_first and def_first != new_first:
+                        default_first_name_to_new[def_first] = new_first
+
+        def _remap_guard(cond: Any) -> Any:
+            if isinstance(cond, list):
+                return [_remap_guard(c) for c in cond]
+            if not isinstance(cond, dict):
+                return cond
+            out = dict(cond)
+            ctype = out.get("type")
+            if ctype == "any" and isinstance(out.get("conds"), list):
+                remapped_conds: list[Any] = []
+                for sub in out["conds"]:
+                    rc = _remap_guard(sub)
+                    remapped_conds.append(rc)
+                    if isinstance(sub, dict) and sub.get("type") == "asked_about":
+                        tok = str(sub.get("topic") or "").strip().lower()
+                        if tok in default_first_name_to_new:
+                            remapped_conds.append({"type": "asked_about", "topic": default_first_name_to_new[tok]})
+                out["conds"] = remapped_conds
+                return out
+            if ctype == "not" and "cond" in out:
+                out["cond"] = _remap_guard(out["cond"])
+                return out
+            if "person" in out and str(out["person"]) in default_person_to_new:
+                out["person"] = default_person_to_new[str(out["person"])]
+            if "other" in out and str(out["other"]) in default_person_to_new:
+                out["other"] = default_person_to_new[str(out["other"])]
+            if "fact" in out and str(out["fact"]) in default_fact_to_new:
+                out["fact"] = default_fact_to_new[str(out["fact"])]
+            return out
+
+        def _combine_willing_when(base_ww: Any, topic_when: list[Any] | None) -> Any:
+            if not topic_when:
+                return base_ww
+            combined: list[Any] = []
+            if isinstance(base_ww, list):
+                combined.extend(base_ww)
+            elif isinstance(base_ww, dict):
+                combined.append(base_ww)
+            for tc in topic_when:
+                if tc not in combined:
+                    combined.append(tc)
+            return combined
+
+        for role_name, preferred, new_fid, fmeta in rendered_fact_jobs:
+            granted_roles: set[str] = set()
+            if preferred:
+                for pr_role, def_pid in sorted(default_person_cast.items()):
+                    if pr_role not in bindings:
+                        continue
+                    old_claim = conn.execute(
+                        "SELECT source_type, source_detail, belief_bool, keep_source_private, willing_when_json "
+                        "FROM knowledge_claims WHERE person_id = ? AND fact_id = ? ORDER BY id ASC LIMIT 1",
+                        (def_pid, preferred),
+                    ).fetchone()
+                    if old_claim is not None and old_claim["source_type"] != "told_by":
+                        base_ww = json.loads(old_claim["willing_when_json"]) if old_claim["willing_when_json"] else None
+                        topic_guard: list[Any] | None = None
+                        def_person = conn.execute(
+                            "SELECT topics_json FROM people WHERE id = ?",
+                            (def_pid,),
+                        ).fetchone()
+                        if def_person is not None:
+                            for t_entry in json.loads(def_person["topics_json"] or "[]"):
+                                if t_entry.get("reveals") == preferred:
+                                    tw = t_entry.get("when")
+                                    if isinstance(tw, list) and tw and not all(
+                                        isinstance(c, dict) and c.get("type") == "always" for c in tw
+                                    ):
+                                        topic_guard = _remap_guard(tw)
+                                        break
+                        eff_ww = _combine_willing_when(base_ww, topic_guard)
+                        rendered_fact_claims.append({
+                            "person_id": bindings[pr_role]["id"],
+                            "fact_id": new_fid,
+                            "source_type": old_claim["source_type"],
+                            "belief": bool(old_claim["belief_bool"]) if old_claim["belief_bool"] is not None else fmeta["is_true"],
+                            "keep_source_private": bool(old_claim["keep_source_private"]),
+                            "willing_when": eff_ww,
+                        })
+                        granted_roles.add(pr_role)
+            for sp_role in sorted(action_speakers_by_fact.get(role_name, set())):
+                if sp_role in granted_roles or sp_role not in bindings:
+                    continue
+                rendered_fact_claims.append({
+                    "person_id": bindings[sp_role]["id"],
+                    "fact_id": new_fid,
+                    "source_type": "witnessed",
+                    "belief": fmeta["is_true"],
+                    "keep_source_private": True,
+                })
+                granted_roles.add(sp_role)
 
     if defer_fact_writes:
         bindings["_rendered_facts"] = rendered_facts_meta  # type: ignore[assignment]
@@ -2826,7 +2908,9 @@ def validate_improvised_effects(
                 if src not in present_ids:
                     raise RefusalError(f"{src} is not present here")
             if _bal(src) < amt:
-                raise RefusalError(f"Insufficient funds in {src}: have {_bal(src)}, need {amt}")
+                if src == player_id:
+                    raise RefusalError(f"Insufficient funds: have {_bal(src)} scrip, need {amt}")
+                raise RefusalError("Insufficient funds")
             sim_balances[src] -= amt
             if dst in sim_balances:
                 sim_balances[dst] += amt
