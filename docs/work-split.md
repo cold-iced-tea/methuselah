@@ -82,3 +82,11 @@ The first content set checks flags such as `audit_filed`, `self_disclosed`, `rig
 - `cost.money` is what the player must be able to afford. It is never charged by itself; only `money_transfer` effects move money.
 - An action whose only condition is that the player does not know something yet is a lead. `act` lists it only after a trace, a conversation or a visible sign has pointed the player there. Asking in the player's own words always works, listed or not.
 - `docs/storyteller.md` (content worker) tells an AI how to run a session. It must work for any capable model with only the command line.
+
+# Fourth additions (2026-12-23): command details
+- The argument forms used in `tests/acceptance/` are the agreed syntax. `--json` and `--storyteller` are accepted before or after the command. Tests must accept only documented forms, never an engine-specific workaround.
+- JSON is always `{"ok", "data"}` or `{"ok", "reason"}`, including faults with exit 1. Anything that creates a proposal returns `data.proposal_id`, `data.summary` and `data.cost`.
+- Money can be paid to a person who is present, or from anywhere to a named account the player knows. Handing over goods, signing and private talk need both people in the same place.
+- `heir name PERSON` works anywhere as a declaration of intent, and takes legal effect at the civic registry or port office. If the player dies before that, the declared heir inherits after a ten-day delay.
+- Death comes from the world: a condition, a ship lost with the player aboard, or `attempt` with a `person_dies {who, cause}` effect, which needs confirmation when it is the player. There is no separate test command. Add `person_dies` to the vocabulary.
+- A lead is unlocked when the player has seen a trace or sign for its fact or its situation, or someone has talked to them about its topic, person or place. Knowing a place exists is not enough.
