@@ -22,6 +22,7 @@ from methuselah.events import EventLog, canonical_json
 def register_world_handlers(event_log: EventLog) -> None:
     """Register all world-entity event projectors."""
     event_log.register("campaign_created", _apply_campaign_created)
+    event_log.register("campaign_unsealed", _apply_campaign_unsealed)
     event_log.register("time_advanced", _apply_time_advanced)
     event_log.register("hint_shown", _apply_hint_shown)
     event_log.register("lead_pointed", _apply_lead_pointed)
@@ -111,6 +112,7 @@ def _apply_campaign_created(conn: sqlite3.Connection, event: dict[str, Any]) -> 
     _set_meta(conn, "player_id", str(p["player_id"]))
     _set_meta(conn, "start_place", str(p["start_place"]))
     _set_meta(conn, "currency", str(p.get("currency", "scrip")))
+    _set_meta(conn, "sealed", "1" if p.get("sealed") else "0")
     _set_meta(conn, "content_bundle_json", canonical_json(p["content_bundle"]))
     _set_meta(conn, "seen_hints_json", "[]")
     _set_meta(conn, "pointed_leads_json", "[]")
@@ -123,6 +125,10 @@ def _apply_campaign_created(conn: sqlite3.Connection, event: dict[str, Any]) -> 
     _set_meta(conn, "next_arrival_num", "1")
     _set_meta(conn, "next_person_ref_num", "1")
     _set_meta(conn, "next_note_ref_num", "1")
+
+
+def _apply_campaign_unsealed(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    _set_meta(conn, "sealed", "0")
 
 
 def _apply_time_advanced(conn: sqlite3.Connection, event: dict[str, Any]) -> None:

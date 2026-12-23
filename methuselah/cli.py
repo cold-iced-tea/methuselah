@@ -10,7 +10,12 @@ from typing import Any
 from methuselah.clock import format_human_time, parse_sim_time
 from methuselah.engine import Engine
 from methuselah.operations import RefusalError
-from methuselah.visibility import project_output_for_viewer, sanitize_error_for_viewer
+from methuselah.visibility import (
+    is_save_sealed,
+    project_output_for_viewer,
+    require_unsealed_for_storyteller,
+    sanitize_error_for_viewer,
+)
 
 
 def _extract_global_flags(argv: list[str]) -> tuple[list[str], str | None, bool, bool]:
@@ -101,7 +106,7 @@ def _format_history_sentence(ev: dict[str, Any]) -> str | None:
         return f"You spoke with {who} about {topic}." if topic else f"You spoke with {who}."
     if etype == "dialogue_told":
         who = _pretty_id(p.get("to_person_id"))
-        fact = _pretty_id(p.get("fact_id"))
+        fact = p.get("note") or _pretty_id(p.get("fact_id"))
         return f"You told {who} about {fact}."
     if etype == "transcript_recorded":
         who = _pretty_id(p.get("with_person_id"))
@@ -185,6 +190,8 @@ def _format_history_sentence(ev: dict[str, Any]) -> str | None:
         return f"You carried out {_pretty_id(p.get('action_id'))}."
     if etype == "improvised_attempt_applied":
         return f"You tried: {p.get('text', '')}"
+    if etype == "campaign_unsealed":
+        return "This campaign save was permanently unsealed."
     return None
 
 
@@ -199,8 +206,9 @@ def _format_text(cmd: str, data: Any) -> str:
             lines.append(data["opening"])
             lines.append("")
         pname = data.get("player_name") or data.get("player", "")
+        sealed_tag = ", sealed" if data.get("sealed") else ""
         lines.append(
-            f"Campaign started for {pname} (seed={data['seed']}, clock={data['clock']}, {format_human_time(data['time'])})."
+            f"Campaign started for {pname} (seed={data['seed']}, clock={data['clock']}{sealed_tag}, {format_human_time(data['time'])})."
         )
         return "\n".join(lines)
 
@@ -384,9 +392,14 @@ def _format_text(cmd: str, data: Any) -> str:
         return f"Walked to {data['name']} ({data['minutes']}m). Time is now {format_human_time(data['time'])}."
 
     if cmd in ("wait", "advance"):
-        lines = [
-            f"Time advanced from {format_human_time(data['from_time'])} to {format_human_time(data['time'])} ({data.get('events_processed', 0)} world events)."
-        ]
+        if "events_processed" in data:
+            hdr = (
+                f"Time advanced from {format_human_time(data['from_time'])} to "
+                f"{format_human_time(data['time'])} ({data.get('events_processed', 0)} world events)."
+            )
+        else:
+            hdr = f"Time advanced from {format_human_time(data['from_time'])} to {format_human_time(data['time'])}."
+        lines = [hdr]
         seen_n: set[str] = set()
         for n in data.get("notices") or []:
             txt = f"Noticed ({format_human_time(n['time'])}): {n['text']}"
@@ -473,7 +486,9 @@ def _format_text(cmd: str, data: Any) -> str:
         return "\n".join(lines)
 
     if cmd == "record":
-        return f"Recorded note with {data['with']} at {format_human_time(data['time'])} (event #{data['seq']}): {data['text']}"
+        if "seq" in data:
+            return f"Recorded note with {data['with']} at {format_human_time(data['time'])} (event #{data['seq']}): {data['text']}"
+        return f"Recorded note with {data['with']} at {format_human_time(data['time'])}: {data['text']}"
 
     if "proposal_id" in data and data.get("status") == "pending":
         lines = [f"Proposal {data['proposal_id']}: {data['summary']}"]
@@ -610,7 +625,8 @@ def _format_text(cmd: str, data: Any) -> str:
         if pub.get("known_facts"):
             lines.append("Known facts:")
             for kf in pub["known_facts"]:
-                lines.append(f"  - [{kf['fact']}] {kf['belief']} ({kf['source']})")
+                ref_label = kf.get("fact") or kf.get("note") or "note"
+                lines.append(f"  - [{ref_label}] {kf['belief']} ({kf['source']})")
         if pub.get("promises"):
             lines.append("Open promises: " + "; ".join(f"{p['id']}: {p['text']}" for p in pub["promises"]))
         if pub.get("pending_proposals"):
@@ -657,7 +673,8 @@ def _format_text(cmd: str, data: Any) -> str:
         return "\n".join(lines)
 
     if cmd == "why":
-        lines = [f"Fact {data['fact']}: {data['statement']}"]
+        ref_label = data.get("fact") or data.get("note") or "note"
+        lines = [f"Fact {ref_label}: {data['statement']}"]
         if "chain" in data:
             for step in data.get("chain", []):
                 lines.append(f"  - {format_human_time(step['time'])} via {step['source']}: {step['belief']}")
@@ -703,6 +720,8 @@ def _format_text(cmd: str, data: Any) -> str:
     if cmd == "check":
         status = "OK" if data.get("ok") else "FAILED"
         if "event_count" not in data and "checks" not in data and "errors" not in data:
+            if data.get("problem"):
+                return f"Integrity check: {status} — {data['problem']}"
             return f"Integrity check: {status}"
         lines = [f"Integrity check: {status} ({data.get('event_count', 0)} events)"]
         for k, v in (data.get("checks") or {}).items():
@@ -713,10 +732,17 @@ def _format_text(cmd: str, data: Any) -> str:
 
     if cmd == "rebuild":
         status = "OK" if data.get("ok") else "FAILED"
+        if "replayed_events" not in data:
+            if data.get("problem"):
+                return f"Rebuild: {status} — {data['problem']}"
+            return f"Rebuild: {status}"
         return f"Rebuild: {status} (replayed {data.get('replayed_events', 0)} events, errors={len(data.get('errors') or [])})"
 
     if cmd == "backup":
-        line = f"Backup saved to {data['destination']} ({data.get('event_count', 0)} events)."
+        if "event_count" in data:
+            line = f"Backup saved to {data['destination']} ({data.get('event_count', 0)} events)."
+        else:
+            line = f"Backup saved to {data['destination']}."
         if data.get("checkpoint_busy"):
             line += f"\nNote: {data.get('warning', 'WAL checkpoint was busy because another reader is open.')}"
         return line
@@ -781,6 +807,7 @@ _KNOWN_TOP_COMMANDS = frozenset(
         "check",
         "rebuild",
         "backup",
+        "unseal",
     }
 )
 
@@ -825,6 +852,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p_new.add_argument("--clock", choices=["test", "real"], default="real")
     p_new.add_argument("--player", default=None)
     p_new.add_argument("--recast", action="store_true")
+    p_new.add_argument("--sealed", action="store_true")
     p_new.add_argument("--force", action="store_true")
 
     sub.add_parser("load")
@@ -950,6 +978,7 @@ def _build_parser() -> argparse.ArgumentParser:
     sub.add_parser("ledger")
     sub.add_parser("check")
     sub.add_parser("rebuild")
+    sub.add_parser("unseal")
 
     p_bak = sub.add_parser("backup")
     p_bak.add_argument("dest", nargs="?")
@@ -993,6 +1022,8 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         with Engine(save_path) as eng:
+            if cmd != "new" and storyteller:
+                require_unsealed_for_storyteller(eng.conn, storyteller=True)
             if cmd == "new":
                 chosen_player = args.player
                 if chosen_player is None and not json_mode and sys.stdin.isatty() and sys.stdout.isatty():
@@ -1008,6 +1039,7 @@ def main(argv: list[str] | None = None) -> int:
                     clock_mode=args.clock,
                     player_name=chosen_player,
                     recast=args.recast,
+                    sealed=args.sealed,
                     force=args.force,
                 )
             elif cmd == "load":
@@ -1121,6 +1153,8 @@ def main(argv: list[str] | None = None) -> int:
                 data = eng.check(storyteller=storyteller)
             elif cmd == "rebuild":
                 data = eng.rebuild()
+            elif cmd == "unseal":
+                data = eng.propose_unseal()
             elif cmd == "backup":
                 dest = args.dest_flag or args.dest
                 if not dest:
@@ -1150,4 +1184,12 @@ def main(argv: list[str] | None = None) -> int:
                 pass
         return _emit(False, msg, json_mode=json_mode, exit_code=2)
     except Exception as exc:
-        return _emit(False, f"Internal error: {exc}", json_mode=json_mode, exit_code=1)
+        msg = f"Internal error: {exc}"
+        if save_path:
+            try:
+                with Engine(save_path) as err_eng:
+                    if is_save_sealed(err_eng.conn):
+                        msg = "Internal error on sealed save."
+            except Exception:
+                pass
+        return _emit(False, msg, json_mode=json_mode, exit_code=1)

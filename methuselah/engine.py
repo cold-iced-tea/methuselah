@@ -115,16 +115,20 @@ from methuselah.time_flow import (
 from methuselah.visibility import (
     filter_talk_response,
     format_contract,
+    is_save_sealed,
     latest_belief_for_relay,
     lookup_resolvable_promise,
     lookup_viewer_proposal,
     lookup_visible_contract,
     met_person_ids,
     project_output_for_viewer,
+    require_unsealed_for_storyteller,
     resolve_visible_action,
+    sanitize_maintenance_error,
     validate_action_at_confirm,
     validate_live_interaction,
     view_act_list,
+    view_backup_result,
     view_brief,
     view_check,
     view_contracts,
@@ -134,6 +138,7 @@ from methuselah.visibility import (
     view_look,
     view_people,
     view_promises,
+    view_rebuild_result,
     view_scene,
     view_why,
 )
@@ -411,6 +416,7 @@ class Engine:
         clock_mode: str = "real",
         player_name: str | None = None,
         recast: bool = False,
+        sealed: bool = False,
         force: bool = False,
     ) -> dict[str, Any]:
         """Create a brand-new campaign save embedding the full validated content bundle."""
@@ -484,6 +490,7 @@ class Engine:
                     "player_id": player_id,
                     "start_place": start_place,
                     "currency": bundle.get("currency", "scrip"),
+                    "sealed": bool(sealed),
                     "content_bundle": bundle,
                 },
             )
@@ -1159,7 +1166,7 @@ class Engine:
 
             self._update_real_clock_anchor()
 
-        return {
+        out_new: dict[str, Any] = {
             "seed": int(seed),
             "clock": clock_mode,
             "time": start_time,
@@ -1169,6 +1176,9 @@ class Engine:
             "place": start_place,
             "opening": opening.get("text", ""),
         }
+        if sealed:
+            out_new["sealed"] = True
+        return out_new
 
     # ---------- Single ordered due-event queue processing ----------
 
@@ -1490,6 +1500,7 @@ class Engine:
                 {"command": "heir name <person>", "description": "Declare your heir (takes legal effect at the civic registry or port office)."},
                 {"command": "confirm <id> / decline <id>", "description": "Approve or drop a pending proposal."},
                 {"command": "history / why <fact> / ledger", "description": "Review what happened, how you learned a fact, and your accounts."},
+                {"command": "unseal", "description": "Propose permanently unsealing a sealed campaign save (for post-campaign inspection)."},
                 {"command": "backup <dest>", "description": "Make a safe SQLite backup copy of this save file."},
             ],
             "can_attempt": improvise.PLAIN_ATTEMPT_GUIDE,
@@ -1514,6 +1525,7 @@ class Engine:
     def look(self, *, target: str | None = None, storyteller: bool = False) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
+            require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
             self._sync_real_clock_if_needed()
             player = self._player_row()
             result, trace_fact_ids = view_look(
@@ -1531,6 +1543,7 @@ class Engine:
     def people(self, *, show_all: bool = False, storyteller: bool = False) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
+            require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
             self._sync_real_clock_if_needed()
             player = self._player_row()
             return view_people(
@@ -1644,6 +1657,7 @@ class Engine:
     def talk(self, person_query: str, *, topic: str = "", storyteller: bool = False) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
+            require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
             self._sync_real_clock_if_needed()
             player = self._player_row()
             npc = self._resolve_person(person_query, prefer_here=True)
@@ -1870,6 +1884,7 @@ class Engine:
         self._sync_real_clock_for_read()
         with self._read_tx():
             self._ensure_loaded()
+            require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
             return view_promises(
                 self.conn,
                 self._player_id(),
@@ -2261,6 +2276,7 @@ class Engine:
         self._sync_real_clock_for_read()
         with self._read_tx():
             self._ensure_loaded()
+            require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
             return view_jobs(self.conn, self._player_id(), storyteller=storyteller)
 
     def propose_heir_name(self, person_query: str) -> dict[str, Any]:
@@ -2446,6 +2462,7 @@ class Engine:
         self._sync_real_clock_for_read()
         with self._read_tx():
             self._ensure_loaded()
+            require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
             return view_contracts(
                 self.conn,
                 self._player_id(),
@@ -2458,6 +2475,7 @@ class Engine:
     def act_list(self, *, storyteller: bool = False) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
+            require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
             self._sync_real_clock_if_needed()
             player = self._player_row()
             return view_act_list(
@@ -2520,6 +2538,20 @@ class Engine:
     def propose_attempt(self, *, text: str, acts: list[dict[str, Any]]) -> dict[str, Any]:
         return improvise.propose_attempt(self, text=text, acts=acts)
 
+    def propose_unseal(self) -> dict[str, Any]:
+        """Propose permanently unsealing a sealed save (requires `confirm`)."""
+        with self._write_tx():
+            self._ensure_loaded()
+            if not is_save_sealed(self.conn):
+                raise RefusalError("This save is not sealed")
+            return self._create_proposal(
+                action_type="unseal",
+                summary="Permanently unseal this save so storyteller views can be used after the campaign",
+                params={},
+                cost={"money": 0, "minutes": 0},
+                notice="Unsealing is permanent, is recorded in the event log, and is meant for after the campaign.",
+            )
+
     def confirm(self, proposal_id: str, *, by_player: str = "") -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
@@ -2528,10 +2560,10 @@ class Engine:
             prop = lookup_viewer_proposal(self.conn, player["id"], proposal_id)
             if prop["status"] != "pending":
                 raise RefusalError(f"Proposal {proposal_id} is already {prop['status']}")
-            if player["status"] != "alive":
+            atype = prop["action_type"]
+            if player["status"] != "alive" and atype != "unseal":
                 raise RefusalError("Cannot confirm actions while deceased")
             now = self._current_time()
-            atype = prop["action_type"]
             params = json.loads(prop["params_json"])
             result: dict[str, Any] = {}
 
@@ -3156,6 +3188,22 @@ class Engine:
                     now=now,
                 )
 
+            elif atype == "unseal":
+                if not is_save_sealed(self.conn):
+                    raise RefusalError("This save is already unsealed")
+                self.log.append(
+                    sim_time=now,
+                    event_type="campaign_unsealed",
+                    actor_id=player["id"],
+                    location_id=player["location_id"],
+                    visibility="public",
+                    payload={"by_player": by_player},
+                )
+                result = {
+                    "unsealed": True,
+                    "summary": "This save is now permanently unsealed. Storyteller views are enabled.",
+                }
+
             # Cancel contract decision pause if contract was just signed
             if atype == "contract_sign":
                 clear_contract_decision_stops(
@@ -3352,6 +3400,7 @@ class Engine:
     def brief(self, *, storyteller: bool = False) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
+            require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
             self._sync_real_clock_if_needed()
             player = self._player_row()
             return view_brief(
@@ -3366,6 +3415,7 @@ class Engine:
         self._sync_real_clock_for_read()
         with self._read_tx():
             self._ensure_loaded()
+            require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
             return view_why(self.conn, self._player_id(), fact_id, storyteller=storyteller)
 
     def history(
@@ -3379,6 +3429,7 @@ class Engine:
         self._sync_real_clock_for_read()
         with self._read_tx():
             self._ensure_loaded()
+            require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
             return view_history(
                 self.conn,
                 self._player_id(),
@@ -3392,12 +3443,15 @@ class Engine:
         self._sync_real_clock_for_read()
         with self._read_tx():
             self._ensure_loaded()
+            require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
             return view_ledger(self.conn, self._player_id(), storyteller=storyteller)
 
     def check(self, *, storyteller: bool = False) -> dict[str, Any]:
         """Verify event hash chain, double-entry ledger, knowledge provenance, and exact rebuild equality."""
         with self._read_tx():
             self._ensure_loaded()
+            require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
+            sealed = is_save_sealed(self.conn)
             chain_errors = self.log.verify_chain()
             ledger_errors = verify_ledger(self.conn)
             knowledge_errors = verify_knowledge(self.conn)
@@ -3436,12 +3490,26 @@ class Engine:
                 },
                 "errors": all_errors,
             }
-            return view_check(full_result, storyteller=storyteller)
+            return view_check(full_result, storyteller=storyteller, sealed=sealed)
 
     def backup(self, destination: str | Path) -> dict[str, Any]:
         """Create a complete SQLite backup copy of the save file."""
-        return saves.backup_save(self.conn, self.save_path, destination)
+        sealed = is_save_sealed(self.conn)
+        try:
+            res = saves.backup_save(self.conn, self.save_path, destination)
+        except RefusalError as exc:
+            if sealed:
+                raise RefusalError(sanitize_maintenance_error(str(exc), sealed=True)) from exc
+            raise
+        return view_backup_result(res, sealed=sealed)
 
     def rebuild(self) -> dict[str, Any]:
         """Verify chain first, rebuild on a copy, validate, and replace the save only if valid."""
-        return saves.safe_rebuild(self.conn, self.save_path, build_event_log_fn=build_event_log)
+        sealed = is_save_sealed(self.conn)
+        try:
+            res = saves.safe_rebuild(self.conn, self.save_path, build_event_log_fn=build_event_log)
+        except RefusalError as exc:
+            if sealed:
+                raise RefusalError(sanitize_maintenance_error(str(exc), sealed=True)) from exc
+            raise
+        return view_rebuild_result(res, sealed=sealed)

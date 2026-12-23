@@ -48,6 +48,69 @@ from methuselah.world import (
     shortest_path,
 )
 
+# ---------- Sealed Campaign Guards (Eleventh additions) ----------
+
+SEALED_STORYTELLER_REFUSAL = (
+    "This save is sealed; storyteller views are disabled until the campaign is unsealed."
+)
+
+
+def is_save_sealed(conn: sqlite3.Connection) -> bool:
+    """Return True if this save was created with `new --sealed` and has not been unsealed."""
+    try:
+        return get_meta(conn, "sealed", "0") == "1"
+    except sqlite3.Error:
+        return False
+
+
+def require_unsealed_for_storyteller(conn: sqlite3.Connection, *, storyteller: bool) -> None:
+    """Refuse any `--storyteller` view on a sealed save with a plain reason naming no secret."""
+    if storyteller and is_save_sealed(conn):
+        raise RefusalError(SEALED_STORYTELLER_REFUSAL)
+
+
+def sanitize_maintenance_error(message: str, *, sealed: bool = False) -> str:
+    """Summarize a check/rebuild/backup error on a sealed save without naming hidden people, facts, or situations."""
+    if not sealed:
+        return message
+    low = str(message or "").lower()
+    if "no events table" in low or "no campaign_created" in low:
+        return "Save file is missing required campaign data."
+    if "destination must be" in low or "destination must differ" in low:
+        return str(message)
+    if "integrity check failed" in low or "chain" in low or "hash" in low or "tamper" in low:
+        return "Event log integrity check failed; save left untouched."
+    if "replay failed" in low:
+        return "Rebuild replay failed; save left untouched."
+    if "validation failed" in low or "ledger" in low or "knowledge" in low or "provenance" in low:
+        return "Rebuild validation failed (internal consistency error); save left untouched."
+    return "Maintenance check failed on this sealed save; save left untouched."
+
+
+def view_rebuild_result(full_result: dict[str, Any], *, sealed: bool = False) -> dict[str, Any]:
+    """Strip raw event counts from rebuild output on a sealed save."""
+    if not sealed:
+        return full_result
+    out: dict[str, Any] = {"ok": bool(full_result.get("ok"))}
+    if not out["ok"]:
+        out["problem"] = "Rebuild failed due to an integrity error."
+    return out
+
+
+def view_backup_result(full_result: dict[str, Any], *, sealed: bool = False) -> dict[str, Any]:
+    """Strip raw event and WAL frame counts from backup output on a sealed save."""
+    if not sealed:
+        return full_result
+    out: dict[str, Any] = {
+        "source": full_result.get("source"),
+        "destination": full_result.get("destination"),
+        "checkpoint_busy": bool(full_result.get("checkpoint_busy", False)),
+    }
+    if full_result.get("warning"):
+        out["warning"] = full_result["warning"]
+    return out
+
+
 # ---------- Claims, Knowledge & Privacy ----------
 
 
@@ -1512,6 +1575,7 @@ PLAYER_VISIBLE_EVENT_TYPES = frozenset(
         "action_executed",
         "improvised_attempt_applied",
         "person_moved",
+        "campaign_unsealed",
     }
 )
 
@@ -1724,6 +1788,9 @@ def _project_event_for_viewer(
         if actor != viewer_id:
             return None
         safe_payload = payload
+
+    elif etype == "campaign_unsealed":
+        safe_payload = {"unsealed": True}
 
     else:
         return None
@@ -2189,11 +2256,34 @@ def view_scene(
     return projected, trace_fact_ids
 
 
-def view_check(full_result: dict[str, Any], *, storyteller: bool = False) -> dict[str, Any]:
-    """Give players only `ok`; counts and diagnostic details require --storyteller."""
-    if storyteller:
+def view_check(
+    full_result: dict[str, Any],
+    *,
+    storyteller: bool = False,
+    sealed: bool = False,
+) -> dict[str, Any]:
+    """Give players only `ok`; on sealed saves also report failing check categories without naming hidden entities."""
+    if storyteller and not sealed:
         return full_result
-    return {"ok": bool(full_result.get("ok"))}
+    ok = bool(full_result.get("ok"))
+    if ok:
+        return {"ok": True}
+    if sealed:
+        checks = full_result.get("checks") or {}
+        labels = {
+            "event_chain": "event chain",
+            "ledger": "ledger",
+            "knowledge": "knowledge",
+            "obligations": "obligations",
+            "rebuild_matches_live": "rebuild",
+        }
+        failed = [label for key, label in labels.items() if checks.get(key) is False]
+        if failed:
+            problem = "Integrity check failed: " + ", ".join(failed) + "."
+        else:
+            problem = "Integrity check failed."
+        return {"ok": False, "problem": problem}
+    return {"ok": False}
 
 
 # ---------- One Door Out: Unified Output & Error Projection (Part D, Finding 12) ----------
@@ -2263,6 +2353,30 @@ def _sanitize_death_dict(d: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+_SEALED_STRIP_KEYS = frozenset(
+    {
+        "seq",
+        "event_seq",
+        "events_processed",
+        "event_count",
+        "replayed_events",
+        "wal_frames_total",
+        "wal_frames_checkpointed",
+        "created_event_seq",
+        "updated_event_seq",
+    }
+)
+
+
+def _strip_believes_false_prefix(text: str) -> str:
+    if text.lower().startswith("believes false:"):
+        inner = text[len("believes false:") :].strip()
+        if inner:
+            lowered = inner[0].lower() + inner[1:] if len(inner) > 1 and not inner[:2].isupper() else inner
+            return f"Does not think {lowered}"
+    return text
+
+
 def project_output_for_viewer(
     conn: sqlite3.Connection,
     viewer_id: str,
@@ -2270,15 +2384,28 @@ def project_output_for_viewer(
     *,
     storyteller: bool = False,
 ) -> Any:
-    """Single exit gate for all player-facing output: turns unmet resident IDs/names into opaque refs
-    and strips private estate/cause fields from death results.
+    """Single exit gate for all player-facing output: turns unmet resident IDs/names into opaque refs,
+    strips private estate/cause fields from death results, and on sealed saves also removes raw event
+    counts, sequence numbers, and internal fact IDs so paired saves remain indistinguishable.
     """
     if storyteller or not viewer_id:
         return data
+    sealed = is_save_sealed(conn)
     try:
         id_to_ref, name_to_ref = _unmet_living_person_maps(conn, viewer_id)
     except sqlite3.Error:
         return data
+
+    def _note_for_fid(raw_fid: Any) -> str:
+        s = str(raw_fid or "").strip()
+        if not s:
+            return s
+        if s.startswith("note-") and s.split("-", 1)[1].isdigit():
+            return s
+        try:
+            return fact_note_ref(conn, s)
+        except sqlite3.Error:
+            return s
 
     def _walk(obj: Any, *, key_name: str = "") -> Any:
         if isinstance(obj, dict):
@@ -2289,12 +2416,21 @@ def project_output_for_viewer(
             ):
                 if obj.get("type") == "person_died" and isinstance(obj.get("payload"), dict):
                     copy_ev = dict(obj)
+                    if sealed:
+                        copy_ev.pop("seq", None)
                     copy_ev["payload"] = _sanitize_death_dict(obj["payload"])
                     return copy_ev
                 return _sanitize_death_dict(obj)
             out: dict[str, Any] = {}
             for k, v in obj.items():
                 if k in ("storyteller_only", "estate_remainder", "estate_destination", "debts_paid"):
+                    continue
+                if sealed and k in _SEALED_STRIP_KEYS:
+                    continue
+                if sealed and k in ("fact", "fact_id", "reveals_fact_id") and isinstance(v, str) and v:
+                    note_ref = _note_for_fid(v)
+                    if "note" not in obj and "note" not in out:
+                        out["note"] = note_ref
                     continue
                 if k == "person" and isinstance(v, dict) and v.get("name"):
                     # `talk` response: the player just met this person.
@@ -2304,13 +2440,23 @@ def project_output_for_viewer(
                     # Player's own explicitly confirmed heir declaration stays visible to them.
                     out[k] = v
                     continue
+                if sealed and k == "entries" and isinstance(v, list) and "balances" in obj:
+                    # Re-index visible ledger entries sequentially so hidden NPC transfers never shift entry IDs.
+                    projected_entries: list[Any] = []
+                    for idx, item in enumerate(v, start=1):
+                        walked = _walk(item, key_name="entries")
+                        if isinstance(walked, dict) and "id" in walked:
+                            walked["id"] = idx
+                        projected_entries.append(walked)
+                    out[k] = projected_entries
+                    continue
                 out[k] = _walk(v, key_name=str(k))
             return out
         if isinstance(obj, list):
             return [_walk(item, key_name=key_name) for item in obj]
         if isinstance(obj, str):
-            # Never mangle human-written place descriptions or opening prose, only IDs and full unmet names
-            return _replace_unmet_in_text(obj, id_to_ref, name_to_ref)
+            val = _strip_believes_false_prefix(obj) if sealed else obj
+            return _replace_unmet_in_text(val, id_to_ref, name_to_ref)
         return obj
 
     return _walk(data)
