@@ -221,6 +221,7 @@ CREATE TABLE IF NOT EXISTS ships (
     berths_json TEXT NOT NULL DEFAULT '[]',
     required_crew INTEGER NOT NULL DEFAULT 0,
     crew_ids_json TEXT NOT NULL DEFAULT '[]',
+    outbound_manifest_json TEXT NOT NULL DEFAULT '[]',
     route_json TEXT NOT NULL DEFAULT '{}',
     departure_conditions_json TEXT NOT NULL DEFAULT '{}',
     destination TEXT,

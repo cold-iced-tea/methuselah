@@ -531,16 +531,24 @@ def _apply_ship_status_changed(conn: sqlite3.Connection, event: dict[str, Any]) 
             """,
             (f"Ship {status}.", ship_id),
         )
-        for person_id in crew:
-            conn.execute(
+        manifest = p.get("manifest") if isinstance(p.get("manifest"), list) else crew
+        boarded: list[str] = []
+        for person_id in manifest:
+            cur = conn.execute(
                 """
                 UPDATE people
                 SET ship_id = ?, location_id = ?, activity = 'aboard_ship',
                     override_location_id = NULL, override_activity = NULL, override_until = NULL
-                WHERE id = ? AND status = 'alive'
+                WHERE id = ? AND status = 'alive' AND (ship_id IS NULL OR ship_id = ?)
                 """,
-                (ship_id, f"ship:{ship_id}", person_id),
+                (ship_id, f"ship:{ship_id}", person_id, ship_id),
             )
+            if cur.rowcount > 0:
+                boarded.append(person_id)
+        conn.execute(
+            "UPDATE ships SET outbound_manifest_json = ? WHERE id = ?",
+            (canonical_json(boarded), ship_id),
+        )
     if status == "grounded":
         conn.execute(
             """
@@ -553,6 +561,7 @@ def _apply_ship_status_changed(conn: sqlite3.Connection, event: dict[str, Any]) 
     if status in ("arrived", "berthed", "returned"):
         if status == "arrived":
             conn.execute("UPDATE ships SET outcome = COALESCE(?, outcome, 'returned') WHERE id = ?", (p.get("outcome"), ship_id))
+        conn.execute("UPDATE ships SET outbound_manifest_json = '[]' WHERE id = ?", (ship_id,))
         berth = p.get("berth_place_id") or row["berth_place_id"]
         for person_id in crew:
             conn.execute(
@@ -565,7 +574,7 @@ def _apply_ship_status_changed(conn: sqlite3.Connection, event: dict[str, Any]) 
                 (berth, person_id, ship_id),
             )
     elif status in ("lost", "overdue"):
-        conn.execute("UPDATE ships SET outcome = COALESCE(?, 'overdue') WHERE id = ?", (p.get("outcome"), ship_id))
+        conn.execute("UPDATE ships SET outcome = COALESCE(?, 'overdue'), outbound_manifest_json = '[]' WHERE id = ?", (p.get("outcome"), ship_id))
         conn.execute(
             """
             UPDATE jobs
@@ -608,16 +617,24 @@ def _apply_ship_departed(conn: sqlite3.Connection, event: dict[str, Any]) -> Non
     )
     row = conn.execute("SELECT crew_ids_json FROM ships WHERE id = ?", (ship_id,)).fetchone()
     if row:
-        for person_id in json.loads(row["crew_ids_json"]):
-            conn.execute(
+        manifest = p.get("manifest") if isinstance(p.get("manifest"), list) else json.loads(row["crew_ids_json"])
+        boarded: list[str] = []
+        for person_id in manifest:
+            cur = conn.execute(
                 """
                 UPDATE people
                 SET ship_id = ?, location_id = ?, activity = 'aboard_ship',
                     override_location_id = NULL, override_activity = NULL, override_until = NULL
-                WHERE id = ? AND status = 'alive'
+                WHERE id = ? AND status = 'alive' AND (ship_id IS NULL OR ship_id = ?)
                 """,
-                (ship_id, f"ship:{ship_id}", person_id),
+                (ship_id, f"ship:{ship_id}", person_id, ship_id),
             )
+            if cur.rowcount > 0:
+                boarded.append(person_id)
+        conn.execute(
+            "UPDATE ships SET outbound_manifest_json = ? WHERE id = ?",
+            (canonical_json(boarded), ship_id),
+        )
 
 
 def _apply_ship_arrived(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -636,7 +653,7 @@ def _apply_ship_arrived(conn: sqlite3.Connection, event: dict[str, Any]) -> None
         """
         UPDATE ships
         SET status = ?, berth_place_id = ?, condition = ?, outcome = COALESCE(?, 'returned'),
-            departed_at = NULL, expected_return_at = NULL,
+            departed_at = NULL, expected_return_at = NULL, outbound_manifest_json = '[]',
             notes = COALESCE(?, notes)
         WHERE id = ?
         """,
@@ -659,7 +676,7 @@ def _apply_ship_lost(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     ship_id = p["ship_id"]
     row = conn.execute("SELECT crew_ids_json FROM ships WHERE id = ?", (ship_id,)).fetchone()
     conn.execute(
-        "UPDATE ships SET status = 'lost', condition = 'lost', outcome = COALESCE(?, 'overdue') WHERE id = ?",
+        "UPDATE ships SET status = 'lost', condition = 'lost', outcome = COALESCE(?, 'overdue'), outbound_manifest_json = '[]' WHERE id = ?",
         (p.get("outcome"), ship_id),
     )
     conn.execute(
