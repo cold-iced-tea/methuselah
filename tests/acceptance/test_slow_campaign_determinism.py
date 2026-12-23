@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import concurrent.futures
 import unittest
 
 from tests.acceptance.harness import MethuselahTestCase, find_proposal_id
@@ -42,8 +43,11 @@ class TestSlowCampaignDeterminism(MethuselahTestCase):
         return snap
 
     def test_500_action_determinism_and_mid_campaign_rebuild_continue(self) -> None:
-        snap_live = self._run_500_action_script("det-500-live.db", rebuild_at_midpoint=False)
-        snap_rebuilt = self._run_500_action_script("det-500-rebuilt.db", rebuild_at_midpoint=True)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+            f_live = pool.submit(self._run_500_action_script, "det-500-live.db", rebuild_at_midpoint=False)
+            f_rebuilt = pool.submit(self._run_500_action_script, "det-500-rebuilt.db", rebuild_at_midpoint=True)
+            snap_live = f_live.result()
+            snap_rebuilt = f_rebuilt.result()
         self.assertEqual(
             snap_live,
             snap_rebuilt,
