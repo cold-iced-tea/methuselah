@@ -15,6 +15,8 @@
     {"role": "heir_desk", "type": "place", "requires": {}, "cast": "claims-exchange"},
     {"role": "ledger", "type": "object", "label": "archived death-record ledger", "requires": {}, "cast": "death-record-ledger"},
     {"role": "note", "type": "object", "label": "unsigned timestamp inquiry", "requires": {}, "cast": "unsigned-inquiry-note"},
+    {"role": "estate_stipend", "type": "contract", "id_template": "contract-$petitioner-stipend", "requires": {}, "cast": "contract-leocadia-nwosu-stipend"},
+    {"role": "estate_release", "type": "contract", "id_template": "contract-$heir-estate-release", "requires": {}, "cast": "contract-naomi-keller-estate-release"},
     {"role": "altered_fact", "type": "fact", "requires": {"hidden": true}, "cast": "mirembe-altered-date"},
     {"role": "note_fact", "type": "fact", "requires": {"hidden": true}, "cast": "mirembe-blackmail-note"},
     {"role": "estate_fact", "type": "fact", "requires": {"hidden": true}, "cast": "leocadia-estate-frozen"},
@@ -28,6 +30,38 @@
     "$grief_fact",
     "$witness_fact"
   ],
+  "fact_templates": {
+    "altered_fact": {
+      "statement": "$registrar altered one death date in $ledger, moving an estate cutoff by forty-eight hours to keep a family from losing its flat under Ceres law.",
+      "truth": true,
+      "hidden": true,
+      "about": ["$registrar", "$registry"]
+    },
+    "note_fact": {
+      "statement": "An $note naming the mismatched timestamp in $ledger was slipped into the drop-box at $registry.",
+      "truth": true,
+      "hidden": true,
+      "about": ["$registrar", "$registry"]
+    },
+    "estate_fact": {
+      "statement": "Final settlement of $petitioner's Ceres estate (3,800 scrip residual plus apartment equity) closes in ten days; $heir has not yet signed the final release.",
+      "truth": true,
+      "hidden": true,
+      "about": ["$petitioner", "$heir", "$registry"]
+    },
+    "grief_fact": {
+      "statement": "$heir held a Mourner's funeral for the original and avoids $petitioner out of grief and fear rather than money alone.",
+      "truth": true,
+      "hidden": true,
+      "about": ["$heir", "$petitioner"]
+    },
+    "witness_fact": {
+      "statement": "$witness logged the intake at $clinic on the day $petitioner woke in a fresh body and heard $petitioner ask for $heir by a childhood nickname.",
+      "truth": true,
+      "hidden": true,
+      "about": ["$witness", "$petitioner", "$heir", "$clinic"]
+    }
+  },
   "initial_values": [
     {"subject": "$registry", "key": "self_disclosed", "value": false},
     {"subject": "$registry", "key": "meeting_held", "value": false},
@@ -216,7 +250,7 @@
       ],
       "effects": [
         {"type": "money_transfer", "from": "$heir", "to": "$petitioner", "amount": 800, "memo": "Voluntary living stipend from the settled estate.", "allow_debt": true},
-        {"type": "contract_set", "contract": "contract-estate-stipend", "status": "fulfilled", "parties": ["$heir", "$petitioner"], "amount": 800, "terms": "Voluntary bequest outside Ceres copy inheritance rules."},
+        {"type": "contract_set", "contract": "$estate_stipend", "status": "fulfilled", "parties": ["$heir", "$petitioner"], "amount": 800, "terms": "Voluntary bequest from $heir to $petitioner outside Ceres copy inheritance rules."},
         {"type": "adjust_trust", "person": "$petitioner", "other": "$player", "delta": 35, "note": "Made the meeting with $heir possible."},
         {"type": "adjust_trust", "person": "$heir", "other": "$player", "delta": 20, "note": "Respected the Mourner's boundary during mediation."},
         {"type": "emit_trace", "where": "$plaza", "fact": "$estate_fact", "text": "$heir and $petitioner met quietly at $plaza before the settlement closed.", "visibility": "public"},
@@ -224,7 +258,7 @@
           "type": "schedule",
           "after": "10d",
           "effects": [
-            {"type": "contract_set", "contract": "contract-estate-release", "status": "fulfilled", "parties": ["$heir", "$registry"], "amount": 3800, "terms": "Final probate release with voluntary stipend paid."},
+            {"type": "contract_set", "contract": "$estate_release", "status": "fulfilled", "parties": ["$heir", "$registry"], "amount": 3800, "terms": "Final probate release filed by $heir at $registry with voluntary stipend paid."},
             {"type": "emit_trace", "where": "$registry", "fact": "$estate_fact", "text": "Probate notice at $registry closed the estate with $petitioner's voluntary stipend recorded.", "visibility": "public"}
           ]
         },
@@ -264,7 +298,7 @@
       "chance": 0.6,
       "summary": "$heir signs the final release at $registry with no transfer to $petitioner. $registrar quietly archives the discrepancy in $ledger and the file closes.",
       "effects": [
-        {"type": "contract_set", "contract": "contract-estate-release", "status": "fulfilled", "parties": ["$heir", "$registry"], "amount": 3800, "terms": "Final probate release under Ceres law."},
+        {"type": "contract_set", "contract": "$estate_release", "status": "fulfilled", "parties": ["$heir", "$registry"], "amount": 3800, "terms": "Final probate release filed by $heir at $registry under Ceres law."},
         {"type": "emit_trace", "where": "$registry", "fact": "$estate_fact", "text": "Public noticeboard at $registry marks the estate settled and closed in favour of $heir.", "visibility": "public"},
         {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "settlement-closes-estranged", "summary": "The settlement closed under Ceres law with $heir and $petitioner still estranged."}
       ]

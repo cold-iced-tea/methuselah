@@ -3,6 +3,7 @@
   "name": "Veridian Loop",
   "kind": "scheduled",
   "berth": "berths-north",
+  "yard": "repair-yard",
   "status": "berthed",
   "route": "Ceres - Vesta - Pallas Belt circuit",
   "timetable": {
@@ -12,7 +13,9 @@
     "dock_stay_days": 10
   },
   "departure_conditions": null,
-  "crew": [],
+  "crew": [
+    {"role": "purser", "person": "daria-osei"}
+  ],
   "berths": [
     {"role": "cargo-hand", "pay": 1100, "voyage_duration": "11w", "status": "open", "note": "Requires valid vacuum safety certificate"}
   ],
