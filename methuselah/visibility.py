@@ -31,6 +31,7 @@ from methuselah.ledger import account_balance, verify_ledger
 from methuselah.operations import RefusalError
 from methuselah.situations import (
     _required_facts_for_action,
+    evaluate_action_conditions,
     evaluate_all_conditions,
     evaluate_willing_when_conditions,
     find_situation_action,
@@ -528,11 +529,44 @@ def visible_traces(
             "SELECT * FROM traces WHERE visibility = 'public' ORDER BY created_event_seq ASC"
         ).fetchall()
 
+    # Supersede older traces replaced by a newer notice for the same (situation_id, place_id, reveals_fact_id),
+    # or pre-resolution traces at a place where the resolved situation posted a newer outcome notice.
+    latest_by_key: dict[tuple[str, str, str], int] = {}
+    resolved_seq_by_sit: dict[str, int] = {}
+    for ev_row in conn.execute(
+        "SELECT seq, payload_json FROM events WHERE event_type = 'situation_resolved'"
+    ).fetchall():
+        sp = json.loads(ev_row["payload_json"])
+        sid_res = sp.get("situation_id")
+        if sid_res:
+            resolved_seq_by_sit[str(sid_res)] = int(ev_row["seq"])
+    has_post_res_trace: set[tuple[str, str]] = set()
+    for r in rows:
+        sid = r["situation_id"]
+        pid = r["place_id"]
+        rfid = r["reveals_fact_id"]
+        seq = int(r["created_event_seq"])
+        if sid and pid and rfid:
+            k = (str(sid), str(pid), str(rfid))
+            if seq > latest_by_key.get(k, -1):
+                latest_by_key[k] = seq
+        if sid and pid and str(sid) in resolved_seq_by_sit and seq >= resolved_seq_by_sit[str(sid)]:
+            has_post_res_trace.add((str(sid), str(pid)))
+
     out: list[dict[str, Any]] = []
     for r in rows:
         fid = r["reveals_fact_id"]
         if fid and fid not in vis_facts:
             continue
+        sid = r["situation_id"]
+        pid = r["place_id"]
+        seq = int(r["created_event_seq"])
+        if sid and pid and fid:
+            if seq < latest_by_key.get((str(sid), str(pid), str(fid)), seq):
+                continue
+        if sid and pid and str(sid) in resolved_seq_by_sit:
+            if seq < resolved_seq_by_sit[str(sid)] and (str(sid), str(pid)) in has_post_res_trace:
+                continue
         out.append(
             {
                 "id": _public_trace_id(
@@ -636,6 +670,28 @@ def view_look(
         "traces": traces_here,
     }
 
+    viewer_row = conn.execute(
+        "SELECT bunk_place_id, bunk_nights_left, bunk_nightly_rate, bunk_overdue_nights FROM people WHERE id = ?",
+        (viewer_id,),
+    ).fetchone()
+    if viewer_row is not None and viewer_row["bunk_place_id"] == place_id:
+        nights_left = int(viewer_row["bunk_nights_left"] or 0)
+        rate = int(viewer_row["bunk_nightly_rate"] or 18)
+        overdue = int(viewer_row["bunk_overdue_nights"] or 0)
+        locked = bool(get_attribute(conn, viewer_id, "bunk_locked", False)) or nights_left <= 0
+        warning: str | None = None
+        if nights_left <= 0:
+            warning = "No paid bunk nights left; your bunk is locked until you pay."
+        elif nights_left == 1:
+            warning = "Only 1 paid night left on your bunk."
+        result["bunk"] = {
+            "nights_left": nights_left,
+            "nightly_rate": rate,
+            "overdue_nights": overdue,
+            "locked": locked,
+            "warning": warning,
+        }
+
     if game_minute <= 60:
         bundle = json.loads(get_meta(conn, "content_bundle_json", "{}") or "{}")
         opening = bundle.get("opening") or {}
@@ -732,7 +788,7 @@ def _check_action_visibility_and_preconditions(
         if w_row is None or w_row["status"] != "alive" or w_loc != place_id:
             raise RefusalError("The required person is no longer present" if at_confirm else "Unknown action")
 
-    if not evaluate_all_conditions(conn, act.get("if", []), bindings=bindings, sit_row=sit, player_id=viewer_id):
+    if not evaluate_action_conditions(conn, act, bindings=bindings, sit_row=sit, player_id=viewer_id):
         raise RefusalError("Conditions for that action are no longer met" if at_confirm else "Unknown action")
 
     # Finding 13: One disclosure rule across talk and equivalent actions.
@@ -1138,8 +1194,9 @@ def view_ledger(
         }
 
     vis_accounts = visible_account_ids_for_viewer(conn, viewer_id)
-    accounts = conn.execute("SELECT id, balance FROM accounts ORDER BY id ASC").fetchall()
+    accounts = conn.execute("SELECT id, name, balance FROM accounts ORDER BY id ASC").fetchall()
     balances = {a["id"]: int(a["balance"]) for a in accounts if a["id"] in vis_accounts}
+    account_names = {a["id"]: a["name"] for a in accounts if a["id"] in vis_accounts}
 
     met_ids = met_person_ids(conn, viewer_id)
     person_ids = {
@@ -1203,14 +1260,42 @@ def view_ledger(
         item.pop("situation_id", None)
         debts.append(item)
 
-    return {
+    viewer_bunk = conn.execute(
+        "SELECT bunk_place_id, bunk_nights_left, bunk_nightly_rate, bunk_overdue_nights FROM people WHERE id = ?",
+        (viewer_id,),
+    ).fetchone()
+    bunk_info: dict[str, Any] | None = None
+    if viewer_bunk is not None and viewer_bunk["bunk_place_id"]:
+        nights_left = int(viewer_bunk["bunk_nights_left"] or 0)
+        rate = int(viewer_bunk["bunk_nightly_rate"] or 18)
+        overdue = int(viewer_bunk["bunk_overdue_nights"] or 0)
+        locked = bool(get_attribute(conn, viewer_id, "bunk_locked", False)) or nights_left <= 0
+        warning = None
+        if nights_left <= 0:
+            warning = "No paid bunk nights left; your bunk is locked until you pay."
+        elif nights_left == 1:
+            warning = "Only 1 paid night left on your bunk."
+        bunk_info = {
+            "place_id": viewer_bunk["bunk_place_id"],
+            "nights_left": nights_left,
+            "nightly_rate": rate,
+            "overdue_nights": overdue,
+            "locked": locked,
+            "warning": warning,
+        }
+
+    out_ledger: dict[str, Any] = {
         "balanced": len(errs) == 0 and total_debits == total_credits,
         "total_debits": total_debits,
         "total_credits": total_credits,
         "balances": balances,
+        "account_names": account_names,
         "entries": entries,
         "debts": debts,
     }
+    if bunk_info is not None:
+        out_ledger["bunk"] = bunk_info
+    return out_ledger
 
 
 # ---------- Promises & Proposals ----------
@@ -1309,7 +1394,9 @@ def view_jobs(
     """Return open public jobs (local jobs first) and viewer's own active jobs."""
     p_row = conn.execute("SELECT location_id FROM people WHERE id = ?", (viewer_id,)).fetchone()
     here = p_row["location_id"] if p_row is not None else ""
-    avail = conn.execute(
+    now = get_meta(conn, "current_time", "") or ""
+    today = now[:10] if now else ""
+    raw_avail = conn.execute(
         """
         SELECT * FROM jobs
         WHERE status = 'open'
@@ -1320,6 +1407,19 @@ def view_jobs(
         """,
         (here,),
     ).fetchall()
+    avail: list[sqlite3.Row] = []
+    for r in raw_avail:
+        if r["due_at"] and now and now > r["due_at"]:
+            continue
+        if r["job_kind"] == "berth" and r["subject_id"]:
+            srow = conn.execute("SELECT status FROM ships WHERE id = ?", (r["subject_id"],)).fetchone()
+            if srow is not None and srow["status"] not in ("berthed", "docked"):
+                continue
+        if r["job_kind"] == "shift" and today and r["last_completed_day"] == today:
+            max_day = int(r["max_per_day"] or 1)
+            if int(r["completed_today_count"] or 0) >= max_day:
+                continue
+        avail.append(r)
     if storyteller:
         active = conn.execute("SELECT * FROM jobs WHERE status = 'active' ORDER BY id ASC").fetchall()
     else:
@@ -1346,6 +1446,12 @@ def view_jobs(
             "kind": r["job_kind"],
             "status": r["status"],
         }
+        if int(r["minutes_worked"] or 0) > 0:
+            item["minutes_worked"] = int(r["minutes_worked"])
+        if int(r["meal_included"] or 0):
+            item["includes_meal"] = True
+        if r["slot"]:
+            item["slot"] = r["slot"]
         if r["destination_place_id"]:
             item["destination"] = r["destination_place_id"]
         if r["recipient_id"]:
@@ -1381,8 +1487,13 @@ PLAYER_VISIBLE_EVENT_TYPES = frozenset(
         "promise_created",
         "promise_resolved",
         "job_taken",
+        "job_progress",
         "job_ended",
         "job_worked",
+        "meal_received",
+        "notice_observed",
+        "bunk_night_charged",
+        "bunk_nights_added",
         "contract_offered",
         "contract_signed",
         "contract_activated",
@@ -1484,7 +1595,12 @@ def _project_event_for_viewer(
             return None
         safe_payload = payload
 
-    elif etype in ("job_taken", "job_worked"):
+    elif etype in ("job_taken", "job_worked", "job_progress", "meal_received", "notice_observed"):
+        if actor != viewer_id and payload.get("person_id") != viewer_id:
+            return None
+        safe_payload = payload
+
+    elif etype in ("bunk_night_charged", "bunk_nights_added"):
         if actor != viewer_id and payload.get("person_id") != viewer_id:
             return None
         safe_payload = payload

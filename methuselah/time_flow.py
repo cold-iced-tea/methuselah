@@ -1,0 +1,588 @@
+"""Unified time-advancement, live completion re-checks, and shift attendance rules (Part C).
+
+Every timed command (`wait`, `move`, `act`, `job work`, delivery, and real-clock catch-up)
+advances simulation time through `spend_time`. That guarantees:
+- Pending player decision gates are respected and never silently consumed.
+- Obsolete contract decision stops are cancelled on every closure path.
+- Actor liveness/identity, location, deadlines, and live preconditions are re-checked at completion.
+- Shift completion passes through one shared hook (`complete_shift`) requiring continuous attendance.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from typing import Any, Callable
+
+from methuselah.clock import (
+    DEFAULT_START_TIME,
+    add_duration,
+    format_human_time,
+    format_sim_time,
+    parse_sim_time,
+    seconds_between,
+)
+from methuselah.events import EventLog
+from methuselah.ledger import account_balance
+from methuselah.obligations import create_obligation, pay_obligation
+from methuselah.operations import RefusalError
+from methuselah.queue import (
+    PRIORITY_OBLIGATION,
+    cancel_due_event,
+    cancel_pending_by_prefix,
+    next_due_event,
+    schedule_due_event,
+)
+from methuselah.world import effective_person_location, format_open_hours, get_meta, is_place_open
+
+# Optional wage payout hook type for obligations.py integration:
+#   hook(conn, event_log, *, job, person_id, sim_time) -> None
+WagePayoutHook = Callable[..., None]
+
+
+def next_morning_0600(sim_time: str) -> str:
+    """Return the next 06:00:00Z strictly after sim_time."""
+    dt = parse_sim_time(sim_time)
+    cand = dt.replace(hour=6, minute=0, second=0, microsecond=0)
+    if cand <= dt:
+        cand = parse_sim_time(add_duration(format_sim_time(cand), days=1))
+    return format_sim_time(cand)
+
+
+def check_place_open_for_span(
+    place_row: sqlite3.Row | None,
+    start_time: str,
+    minutes: int,
+) -> tuple[bool, str]:
+    """Return (True, '') iff place_row stays open across [start_time, start_time + minutes)."""
+    if place_row is None or minutes <= 0:
+        return True, ""
+    step = 0
+    end_check = max(0, minutes - 1)
+    while True:
+        check_ts = add_duration(start_time, minutes=min(step, end_check))
+        ok, _ = is_place_open(place_row, check_ts)
+        if not ok:
+            return False, (
+                f"{place_row['name']} is closed during that shift "
+                f"(open {format_open_hours(place_row['open_hours_json'])})"
+            )
+        if step >= end_check:
+            break
+        step = min(step + 30, end_check)
+    return True, ""
+
+
+def check_job_slot_and_window(
+    conn: sqlite3.Connection,
+    job: sqlite3.Row,
+    sim_time: str,
+    *,
+    remaining_minutes: int | None = None,
+) -> None:
+    """Enforce job expiry, daily slot limits, and open-hours windows."""
+    if job["status"] == "expired" or (job["due_at"] and sim_time > job["due_at"]):
+        raise RefusalError(f"Offer '{job['title']}' has expired")
+    if job["job_kind"] == "shift":
+        today = sim_time[:10]
+        max_day = int(job["max_per_day"] or 1)
+        done_today = (
+            int(job["completed_today_count"] or 0)
+            if job["last_completed_day"] == today
+            else 0
+        )
+        if done_today >= max_day:
+            slot_label = f"{job['slot']} " if job["slot"] else ""
+            raise RefusalError(
+                f"You have already worked today's {slot_label}shift ({done_today}/{max_day}); "
+                f"the next slot opens tomorrow"
+            )
+        if int(job["open_hours_required"] or 0):
+            place_row = conn.execute(
+                "SELECT * FROM places WHERE id = ?", (job["location_id"],)
+            ).fetchone()
+            span = remaining_minutes if remaining_minutes is not None else int(job["duration_hours"]) * 60
+            ok, reason = check_place_open_for_span(place_row, sim_time, span)
+            if not ok:
+                raise RefusalError(reason)
+
+
+def clear_contract_decision_stops(
+    event_log: EventLog,
+    *,
+    contract_id: str,
+    sim_time: str,
+    reason: str,
+) -> None:
+    """Cancel any pending player decision pause associated with contract_id."""
+    cancel_due_event(
+        event_log,
+        sim_time=sim_time,
+        due_id=f"contract:{contract_id}:decision_pause",
+        reason=reason,
+    )
+
+
+def forfeit_unattended_shifts(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    new_place_id: str,
+    sim_time: str,
+) -> list[str]:
+    """Cancel any active shift when its holder leaves the workplace (continuous attendance rule)."""
+    rows = conn.execute(
+        """
+        SELECT * FROM jobs
+        WHERE status = 'active' AND job_kind = 'shift' AND holder_id = ? AND location_id != ?
+        ORDER BY created_event_seq ASC
+        """,
+        (person_id, new_place_id),
+    ).fetchall()
+    forfeited: list[str] = []
+    for job in rows:
+        jid = job["id"]
+        cancel_pending_by_prefix(
+            conn, event_log, sim_time=sim_time, prefix=f"job:{jid}:shift:", reason="left_workplace"
+        )
+        next_status = "open" if int(job["repeatable"] or 0) else "abandoned"
+        if job["due_at"] and sim_time > job["due_at"]:
+            next_status = "expired"
+        event_log.append(
+            sim_time=sim_time,
+            event_type="job_ended",
+            actor_id=person_id,
+            location_id=job["location_id"],
+            visibility="public",
+            payload={
+                "job_id": jid,
+                "status": next_status,
+                "reason": "left_workplace",
+                "outcome_note": f"Left workplace at {format_human_time(sim_time)}; shift forfeited.",
+            },
+        )
+        event_log.append(
+            sim_time=sim_time,
+            event_type="person_job_changed",
+            actor_id=person_id,
+            location_id=job["location_id"],
+            visibility="public",
+            payload={"person_id": person_id, "title": None, "place_id": None, "pay": 0},
+        )
+        event_log.append(
+            sim_time=sim_time,
+            event_type="attribute_set",
+            actor_id="system",
+            visibility="system",
+            payload={
+                "subject_id": job["employer_id"],
+                "key": f"job_outcome:{jid}",
+                "value": {"status": "abandoned", "at": sim_time, "by": person_id},
+            },
+        )
+        forfeited.append(jid)
+    return forfeited
+
+
+def complete_shift(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    job_id: str,
+    person_id: str,
+    sim_time: str,
+    started_seq: int | None = None,
+    pay_wages_hook: WagePayoutHook | None = None,
+) -> dict[str, Any] | None:
+    """Single shift-completion hook: enforces attendance/liveness/slots and pays via obligations.py.
+
+    Returns completion metadata dict on success, or None if attendance/life/slot checks fail.
+    """
+    job = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    holder = conn.execute("SELECT * FROM people WHERE id = ?", (person_id,)).fetchone()
+    if (
+        job is None
+        or holder is None
+        or job["status"] != "active"
+        or job["holder_id"] != person_id
+        or holder["status"] != "alive"
+        or holder["ship_id"] is not None
+    ):
+        return None
+    workplace = str(job["location_id"])
+    cur_loc, _ = effective_person_location(conn, holder, sim_time)
+    if cur_loc != workplace:
+        return None
+
+    # Verify continuous attendance since the shift began (never left the workplace during the shift).
+    since_seq = started_seq
+    if since_seq is None:
+        row_seq = conn.execute(
+            """
+            SELECT MAX(seq) AS s FROM events
+            WHERE event_type IN ('job_taken', 'job_worked') AND actor_id = ?
+              AND json_extract(payload_json, '$.job_id') = ?
+            """,
+            (person_id, job_id),
+        ).fetchone()
+        since_seq = int(row_seq["s"]) if (row_seq is not None and row_seq["s"] is not None) else 0
+
+    left_row = conn.execute(
+        """
+        SELECT 1 FROM events
+        WHERE seq > ? AND event_type = 'person_moved' AND actor_id = ?
+          AND COALESCE(location_id, '') != ?
+        LIMIT 1
+        """,
+        (since_seq, person_id, workplace),
+    ).fetchone()
+    if left_row is not None:
+        return None
+
+    today = sim_time[:10]
+    max_day = int(job["max_per_day"] or 1)
+    done_today = (
+        int(job["completed_today_count"] or 0)
+        if job["last_completed_day"] == today
+        else 0
+    )
+    if done_today >= max_day:
+        return None
+
+    pay = int(job["pay"])
+    meal_included = bool(job["meal_included"])
+    if pay_wages_hook is not None:
+        pay_wages_hook(conn, event_log, job=job, person_id=person_id, sim_time=sim_time)
+    elif pay > 0:
+        obl_id = create_obligation(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            obligation_id=f"obl:shift:{job_id}:{person_id}:{sim_time}",
+            kind="shift_wage",
+            payer_id=job["employer_id"],
+            payee_id=person_id,
+            amount=pay,
+            due_kind="on_shift_complete",
+            job_id=job_id,
+            reason=f"Wages for {job['title']}",
+        )
+        pay_obligation(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            obligation_id=obl_id,
+            description=f"Wages for {job['title']}",
+            entry_type="wages",
+            actor_id=job["employer_id"],
+            location_id=workplace,
+            allow_default=True,
+        )
+
+    if meal_included:
+        event_log.append(
+            sim_time=sim_time,
+            event_type="meal_received",
+            actor_id=person_id,
+            location_id=job["location_id"],
+            visibility="public",
+            payload={
+                "job_id": job_id,
+                "employer_id": job["employer_id"],
+                "description": f"Hot meal included with {job['title']}",
+            },
+        )
+    event_log.append(
+        sim_time=sim_time,
+        event_type="job_worked",
+        actor_id=person_id,
+        location_id=job["location_id"],
+        visibility="public",
+        payload={
+            "job_id": job_id,
+            "hours": int(job["duration_hours"]),
+            "pay": pay,
+            "meal_included": meal_included,
+            "completed_day": today,
+            "reset_to_open": bool(job["repeatable"]),
+            "complete_job": not bool(job["repeatable"]),
+            "outcome_note": f"Completed at {format_human_time(sim_time)}.",
+        },
+    )
+    event_log.append(
+        sim_time=sim_time,
+        event_type="person_job_changed",
+        actor_id=person_id,
+        location_id=job["location_id"],
+        visibility="public",
+        payload={"person_id": person_id, "title": None, "place_id": None, "pay": 0},
+    )
+    event_log.append(
+        sim_time=sim_time,
+        event_type="attribute_set",
+        actor_id="system",
+        visibility="system",
+        payload={
+            "subject_id": job["employer_id"],
+            "key": f"job_outcome:{job_id}",
+            "value": {"status": "completed", "at": sim_time, "by": person_id},
+        },
+    )
+    bal = account_balance(conn, person_id)
+    meal_part = " and got a hot meal" if meal_included else ""
+    summary = (
+        f"Finished {job['title']} ({int(job['duration_hours'])}h). "
+        f"You were paid {pay} scrip{meal_part} (balance: {bal} scrip)."
+    )
+    return {
+        "job_id": job_id,
+        "pay": pay,
+        "meal_included": meal_included,
+        "balance": bal,
+        "summary": summary,
+    }
+
+
+def handle_due_event_job_expire(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    job_id: str,
+    due_time: str,
+    player_id: str,
+    player_location: str,
+    notices_out: list[dict[str, Any]] | None = None,
+) -> None:
+    """Expire an open or active job when its deadline passes and record the outcome on its employer."""
+    job = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    if job is None or job["status"] not in ("open", "active"):
+        return
+    prev_holder = job["holder_id"]
+    event_log.append(
+        sim_time=due_time,
+        event_type="job_ended",
+        actor_id=prev_holder or "system",
+        location_id=job["location_id"],
+        visibility="public",
+        payload={
+            "job_id": job_id,
+            "status": "expired",
+            "reason": "deadline_passed",
+            "outcome_note": f"Offer expired at {format_human_time(due_time)}.",
+        },
+    )
+    if prev_holder:
+        event_log.append(
+            sim_time=due_time,
+            event_type="person_job_changed",
+            actor_id=prev_holder,
+            visibility="public",
+            payload={"person_id": prev_holder, "title": None, "place_id": None, "pay": 0},
+        )
+    event_log.append(
+        sim_time=due_time,
+        event_type="attribute_set",
+        actor_id="system",
+        visibility="system",
+        payload={
+            "subject_id": job["employer_id"],
+            "key": f"job_outcome:{job_id}",
+            "value": {"status": "expired", "at": due_time, "by": prev_holder},
+        },
+    )
+    if prev_holder == player_id and notices_out is not None:
+        notices_out.append(
+            {
+                "time": due_time,
+                "place": player_location,
+                "text": f"The deadline for {job['title']} passed; the offer has expired.",
+            }
+        )
+
+
+def handle_due_event_bunk_night_tick(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    due_time: str,
+    player_id: str,
+    notices_out: list[dict[str, Any]] | None = None,
+) -> None:
+    """Charge one paid bunk night at 06:00 while nights remain, emitting warnings at 1 and lockout at 0."""
+    person = conn.execute("SELECT * FROM people WHERE id = ?", (person_id,)).fetchone()
+    if person is None or person["status"] != "alive" or person["ship_id"] is not None:
+        return
+    nights = int(person["bunk_nights_left"] or 0)
+    if nights <= 0:
+        return
+    nights_after = nights - 1
+    overdue_after = 1 if nights_after == 0 else 0
+    new_until = add_duration(due_time, days=nights_after) if nights_after > 0 else due_time
+    bunk_place = person["bunk_place_id"] or person["location_id"]
+    event_log.append(
+        sim_time=due_time,
+        event_type="bunk_night_charged",
+        actor_id=person_id,
+        location_id=bunk_place,
+        visibility="public",
+        payload={
+            "person_id": person_id,
+            "nights_after": nights_after,
+            "overdue_nights": overdue_after,
+            "bunk_paid_until": new_until,
+            "place_id": bunk_place,
+        },
+    )
+    if nights_after == 0:
+        event_log.append(
+            sim_time=due_time,
+            event_type="attribute_set",
+            actor_id="system",
+            visibility="system",
+            payload={"subject_id": person_id, "key": "bunk_locked", "value": True},
+        )
+    else:
+        next_tick = add_duration(due_time, hours=24)
+        schedule_due_event(
+            event_log,
+            sim_time=due_time,
+            due_id=f"bunk:{person_id}:{next_tick}",
+            due_time=next_tick,
+            priority=PRIORITY_OBLIGATION,
+            kind="bunk_night_tick",
+            payload={"person_id": person_id},
+        )
+    if person_id == player_id and notices_out is not None:
+        if nights_after == 1:
+            notices_out.append(
+                {
+                    "time": due_time,
+                    "place": bunk_place,
+                    "text": "Warning: only 1 paid night remains on your bunk.",
+                }
+            )
+        elif nights_after == 0:
+            notices_out.append(
+                {
+                    "time": due_time,
+                    "place": bunk_place,
+                    "text": "Your paid bunk nights have run out; your bunk is locked until you pay.",
+                }
+            )
+
+
+def spend_time(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    target_time: str,
+    *,
+    process_due_event: Callable[[dict[str, Any], list[dict[str, Any]]], None],
+    through: bool = False,
+    reason: str = "wait",
+    stop_on_notices: bool = True,
+    actor_id: str | None = None,
+    expected_place: str | None = None,
+    deadline: str | None = None,
+    on_complete: Callable[[str], None] | None = None,
+) -> dict[str, Any]:
+    """Single time-advancement entry point for all timed commands.
+
+    Drains due_events up to target_time in (due_time, priority, id) order, stops at pending
+    player decisions (never consuming them unless `through=True`) and local notices (when
+    `stop_on_notices=True` and `not through`), then runs live completion re-checks for actor,
+    place, deadline, and caller-supplied conditions.
+    """
+    start = get_meta(conn, "current_time", DEFAULT_START_TIME) or DEFAULT_START_TIME
+    start_epoch = get_meta(conn, "start_time", DEFAULT_START_TIME) or DEFAULT_START_TIME
+    processed = 0
+    stopped_for_decision = False
+    stopped_for_notice = False
+    stop_reason: str | None = None
+    notices: list[dict[str, Any]] = []
+
+    while True:
+        nxt = next_due_event(conn, up_to_time=target_time)
+        if nxt is None:
+            break
+        if nxt["needs_player_decision"] and not through:
+            stopped_for_decision = True
+            stop_reason = nxt["decision_reason"] or f"Decision needed before {nxt['kind']}"
+            cur_now = get_meta(conn, "current_time", DEFAULT_START_TIME) or DEFAULT_START_TIME
+            if nxt["due_time"] > cur_now:
+                event_log.append(
+                    sim_time=nxt["due_time"],
+                    event_type="time_advanced",
+                    actor_id="system",
+                    visibility="system",
+                    payload={"from_time": cur_now, "to_time": nxt["due_time"], "reason": "decision_pause"},
+                )
+            break
+        before_notices = len(notices)
+        process_due_event(nxt, notices)
+        processed += 1
+        if not through and stop_on_notices and len(notices) > before_notices:
+            stopped_for_notice = True
+            stop_reason = notices[-1]["text"]
+            cur_now = get_meta(conn, "current_time", DEFAULT_START_TIME) or DEFAULT_START_TIME
+            if nxt["due_time"] > cur_now:
+                event_log.append(
+                    sim_time=nxt["due_time"],
+                    event_type="time_advanced",
+                    actor_id="system",
+                    visibility="system",
+                    payload={"from_time": cur_now, "to_time": nxt["due_time"], "reason": "notice_pause"},
+                )
+            break
+
+    cur_now = get_meta(conn, "current_time", DEFAULT_START_TIME) or DEFAULT_START_TIME
+    if not stopped_for_decision and not stopped_for_notice and target_time > cur_now:
+        event_log.append(
+            sim_time=target_time,
+            event_type="time_advanced",
+            actor_id="system",
+            visibility="system",
+            payload={"from_time": cur_now, "to_time": target_time, "reason": reason},
+        )
+        cur_now = target_time
+
+    recheck_ok = True
+    recheck_reason: str | None = None
+    if not stopped_for_decision and not stopped_for_notice:
+        if actor_id is not None:
+            active_pid = get_meta(conn, "player_id", "kash") or "kash"
+            actor_row = conn.execute(
+                "SELECT status, location_id, ship_id FROM people WHERE id = ?",
+                (actor_id,),
+            ).fetchone()
+            if actor_row is None or actor_row["status"] != "alive" or active_pid != actor_id:
+                recheck_ok = False
+                recheck_reason = "Actor is no longer alive or active"
+            elif expected_place is not None and actor_row["location_id"] != expected_place:
+                recheck_ok = False
+                recheck_reason = "You are no longer in the required place"
+        if recheck_ok and deadline is not None and cur_now > deadline:
+            recheck_ok = False
+            recheck_reason = f"Deadline ({format_human_time(deadline)}) passed before completion"
+        if recheck_ok and on_complete is not None:
+            try:
+                on_complete(cur_now)
+            except RefusalError as exc:
+                recheck_ok = False
+                recheck_reason = str(exc)
+
+    game_minute = max(0, seconds_between(start_epoch, cur_now) // 60)
+    out: dict[str, Any] = {
+        "from_time": start,
+        "time": cur_now,
+        "game_minute": game_minute,
+        "events_processed": processed,
+        "stopped_for_decision": stopped_for_decision,
+        "stopped_for_notice": stopped_for_notice,
+        "stop_reason": stop_reason,
+        "recheck_ok": recheck_ok,
+        "recheck_reason": recheck_reason,
+    }
+    if notices:
+        out["notices"] = notices
+    return out

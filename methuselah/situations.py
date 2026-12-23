@@ -40,6 +40,7 @@ from methuselah.operations import (
 from methuselah.queue import (
     PRIORITY_OUTCOME,
     PRIORITY_PRESSURE,
+    cancel_due_event,
     cancel_pending_by_situation,
     schedule_due_event,
 )
@@ -1563,6 +1564,19 @@ def execute_effect(
             terms_text=terms_arg,
             situation_id=situation_id,
         )
+        if status in ("signed", "active", "fulfilled", "breached", "cancelled"):
+            cancel_due_event(
+                event_log,
+                sim_time=sim_time,
+                due_id=f"contract:{cid}:decision_pause",
+                reason=f"contract_{status}",
+            )
+            cancel_due_event(
+                event_log,
+                sim_time=sim_time,
+                due_id=f"contract:{cid}:expire",
+                reason=f"contract_{status}",
+            )
         return
 
     if etype == "contract_sign":
@@ -2994,6 +3008,149 @@ def _required_facts_for_action(
     return req
 
 
+def _action_taught_player_facts(
+    action: dict[str, Any],
+    bindings: dict[str, dict[str, str]],
+    player_id: str,
+) -> set[str]:
+    """Return all fact IDs that this action's learn_fact effects teach to the player."""
+    taught: set[str] = set()
+    for eff in action.get("effects", []):
+        if _verb(eff) in ("learn_fact", "fact_learned"):
+            who = resolve_ref(eff.get("who", "$player"), bindings, player_id)
+            if who == player_id and eff.get("fact"):
+                taught.add(resolve_ref(eff["fact"], bindings, player_id))
+    return taught
+
+
+def evaluate_action_conditions(
+    conn: sqlite3.Connection,
+    action: dict[str, Any],
+    *,
+    bindings: dict[str, dict[str, str]],
+    sit_row: sqlite3.Row | None,
+    player_id: str,
+) -> bool:
+    """Evaluate action conditions so learning one fact early never locks out other facts an action teaches."""
+    conds = action.get("if", [])
+    taught = _action_taught_player_facts(action, bindings, player_id)
+    for cond in conds:
+        if len(taught) > 1 and _verb(cond) == "not":
+            inner = cond.get("cond") or cond.get("condition") or {}
+            if _verb(inner) in ("person_knows", "fact_learned", "knows"):
+                who = resolve_ref(inner.get("person"), bindings, player_id)
+                fid = resolve_ref(inner.get("fact"), bindings, player_id)
+                if who == player_id and fid in taught:
+                    if not any(not person_knows(conn, player_id, tf) for tf in taught):
+                        return False
+                    continue
+        if not evaluate_condition(conn, cond, bindings=bindings, sit_row=sit_row, player_id=player_id):
+            return False
+    return True
+
+
+def _normalize_action_tokens(text: str) -> set[str]:
+    """Tokenize and normalize action queries/labels for loose plain-phrase matching."""
+    stop = {"the", "a", "an", "for", "and", "with", "from", "into", "about", "of", "at", "on", "to", "in", "by", "this", "that"}
+    synonyms: dict[str, str] = {
+        "docket": "filing",
+        "dockets": "filing",
+        "file": "filing",
+        "files": "filing",
+        "filings": "filing",
+        "record": "filing",
+        "records": "filing",
+        "paperwork": "filing",
+        "inspection": "filing",
+        "door": "hull",
+        "doors": "hull",
+        "hatch": "hull",
+        "bay": "hull",
+        "look": "inspect",
+        "check": "inspect",
+        "examine": "inspect",
+        "read": "inspect",
+        "pull": "inspect",
+        "slate": "tab",
+        "board": "tab",
+        "credit": "tab",
+        "bill": "tab",
+        "quote": "estimate",
+        "quotes": "estimate",
+        "readings": "recording",
+        "reading": "recording",
+        "gauges": "recording",
+        "gauge": "recording",
+        "telemetry": "log",
+        "logs": "log",
+        "charter": "rig",
+        "prospectus": "claim",
+        "disclosure": "claim",
+        "amend": "claim",
+        "audit": "ethics",
+        "correction": "correct",
+        "witness": "intake",
+        "scan": "intake",
+        "mail": "letter",
+        "letters": "letter",
+    }
+    raw = re.findall(r"[a-z0-9]+", text.lower())
+    out: set[str] = set()
+    for w in raw:
+        if len(w) < 2 or w in stop:
+            continue
+        stem = w[:-1] if (len(w) > 4 and w.endswith("s") and not w.endswith("ss")) else w
+        out.add(stem)
+        if w in synonyms:
+            out.add(synonyms[w])
+        if stem in synonyms:
+            out.add(synonyms[stem])
+    return out
+
+
+def list_berth_inspection_actions(
+    conn: sqlite3.Connection,
+    *,
+    player_id: str,
+    place_id: str,
+    sim_time: str | None = None,
+) -> list[dict[str, Any]]:
+    """General rule: any berthed ship with awake crew at its berth can have its hull/cargo door inspected."""
+    ships = conn.execute(
+        "SELECT * FROM ships WHERE berth_place_id = ? AND status = 'berthed' ORDER BY id ASC",
+        (place_id,),
+    ).fetchall()
+    if not ships:
+        return []
+    present = people_at_place(conn, place_id, sim_time, exclude_id=player_id)
+    awake_crew_ids = {
+        r["id"]
+        for r, _, act in present
+        if r["status"] == "alive" and "sleep" not in str(act or "").lower()
+    }
+    if not awake_crew_ids:
+        return []
+    out: list[dict[str, Any]] = []
+    for ship in ships:
+        crew_ids = set(json.loads(ship["crew_ids_json"] or "[]"))
+        if ship["captain_id"]:
+            crew_ids.add(ship["captain_id"])
+        if not (crew_ids & awake_crew_ids):
+            continue
+        out.append(
+            {
+                "id": f"inspect-hull-{ship['id']}",
+                "situation_id": None,
+                "ship_id": ship["id"],
+                "label": f"Inspect the hull and cargo door of {ship['name']}",
+                "at": place_id,
+                "with": None,
+                "cost": {"money": 0, "minutes": 15},
+            }
+        )
+    return out
+
+
 def list_available_actions(
     conn: sqlite3.Connection,
     *,
@@ -3001,7 +3158,7 @@ def list_available_actions(
     place_id: str,
     include_unpointed_leads: bool = False,
 ) -> list[dict[str, Any]]:
-    """Return situation actions the player knows are possible here and now."""
+    """Return situation actions (and general berth inspections) the player can take here and now."""
     present_ids = {r["id"] for r, _, _ in people_at_place(conn, place_id)}
     rows = conn.execute("SELECT * FROM situations WHERE resolved = 0 ORDER BY id ASC").fetchall()
     available: list[dict[str, Any]] = []
@@ -3019,12 +3176,11 @@ def list_available_actions(
             if with_id and with_id not in present_ids:
                 continue
 
-            conds = act.get("if", [])
             req_facts = _required_facts_for_action(act, bindings, player_id)
             if any(not person_knows(conn, player_id, fid) for fid in req_facts):
                 continue
 
-            if not evaluate_all_conditions(conn, conds, bindings=bindings, sit_row=sit, player_id=player_id):
+            if not evaluate_action_conditions(conn, act, bindings=bindings, sit_row=sit, player_id=player_id):
                 continue
 
             if not include_unpointed_leads and is_lead_action(act, bindings, player_id):
@@ -3045,6 +3201,8 @@ def list_available_actions(
                     },
                 }
             )
+
+    available.extend(list_berth_inspection_actions(conn, player_id=player_id, place_id=place_id))
     return available
 
 
@@ -3065,8 +3223,8 @@ def find_situation_action(
         for act in template.get("actions", []):
             if act.get("id") == query or act.get("id", "").lower() == q_low:
                 return sit, act, bindings
-    # 2. Label substring or keyword overlap (preferring current place)
-    q_words = {w for w in re.findall(r"[a-z0-9]+", q_low) if len(w) >= 3 and w not in {"the", "for", "and", "with", "from", "into"}}
+    # 2. Label/ID/refusal substring or normalized token overlap (preferring eligible actions at current place)
+    q_words = _normalize_action_tokens(q_low)
     best: tuple[int, sqlite3.Row, dict[str, Any], dict[str, dict[str, str]]] | None = None
     for sit in rows:
         template = json.loads(sit["template_json"])
@@ -3075,18 +3233,23 @@ def find_situation_action(
             if act.get("npc"):
                 continue
             label = render_prose(act.get("label", act["id"]), bindings, conn, player_id).lower()
+            refusal = render_prose(act.get("refusal", ""), bindings, conn, player_id).lower()
             at_id = resolve_ref(act.get("at"), bindings, player_id) if act.get("at") else None
             score = 0
             if q_low in label or label in q_low:
                 score = 100
             elif q_words:
-                l_words = set(re.findall(r"[a-z0-9]+", label))
-                overlap = len(q_words & l_words)
+                hay_words = _normalize_action_tokens(f"{act.get('id', '')} {label} {refusal}")
+                overlap = len(q_words & hay_words)
                 if overlap >= 2 or (overlap == len(q_words) and overlap >= 1):
-                    score = overlap * 10
+                    score = overlap * 15
             if score > 0:
                 if place_id and at_id == place_id:
-                    score += 50
+                    score += 60
+                    if evaluate_action_conditions(conn, act, bindings=bindings, sit_row=sit, player_id=player_id):
+                        score += 30
+                    if is_lead_pointed(conn, action=act, bindings=bindings, player_id=player_id, place_id=place_id):
+                        score += 20
                 if best is None or score > best[0]:
                     best = (score, sit, act, bindings)
     if best is not None:
