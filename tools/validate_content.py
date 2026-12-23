@@ -70,6 +70,8 @@ EFFECT_TYPES = {
     "money_transfer",
     "person_dies",
     "person_job",
+    "person_joins_crew",
+    "person_move",
     "resolve_situation",
     "schedule",
     "set_fact",
@@ -314,14 +316,27 @@ def resolve_from_selector(
     selector: str,
     bindings: dict[str, str],
     ships: dict[str, dict[str, Any]],
+    people: dict[str, dict[str, Any]] | None = None,
 ) -> tuple[str | None, str | None]:
     if not selector.startswith("$") or "." not in selector:
         return None, f"invalid from selector '{selector}'"
     parts = selector[1:].split(".")
     src_role = parts[0]
     src_id = bindings.get(src_role)
+    if people and src_id and src_id in people:
+        p = people[src_id]
+        if len(parts) == 2 and parts[1] == "home":
+            val = p.get("home")
+            if isinstance(val, str) and val:
+                return val, None
+            return None, f"person '{src_id}' missing home"
+        if len(parts) == 2 and parts[1] == "job_place":
+            val = p.get("job", {}).get("place")
+            if isinstance(val, str) and val:
+                return val, None
+            return None, f"person '{src_id}' missing job.place"
     if not src_id or src_id not in ships:
-        return None, f"from selector '{selector}' requires bound ship role '${src_role}'"
+        return None, f"from selector '{selector}' requires bound ship or person role '${src_role}'"
     ship = ships[src_id]
     if len(parts) == 2:
         val = ship.get(parts[1])
@@ -373,16 +388,17 @@ def resolve_bindings(
             errs.extend(f"role '{rname}': {e}" for e in match_errs)
         bindings[rname] = cid
 
-    # Pass 2: grouped bindings via `from`.
-    for r in roles:
+    # Pass 2: grouped bindings via `from` (ship-derived before person-derived).
+    for r in sorted(
+        (x for x in roles if x.get("from")),
+        key=lambda x: 0 if role_map.get(x["from"][1:].split(".", 1)[0], {}).get("type") == "ship" else 1,
+    ):
         rname = r["role"]
         sel = r.get("from")
-        if not sel:
-            continue
         if rname in overrides:
             cid = overrides[rname]
         else:
-            cid, sel_err = resolve_from_selector(sel, bindings, ships)
+            cid, sel_err = resolve_from_selector(sel, bindings, ships, people)
             if sel_err:
                 errs.append(f"role '{rname}': {sel_err}")
                 continue
@@ -607,6 +623,12 @@ def validate_effect(
             check_var(eff.get("place"), {"place"}, "place")
         if not isinstance(eff.get("pay"), int):
             errors.append(f"{ctx}: person_job.pay must be int")
+    elif etype == "person_move":
+        check_var(eff.get("person"), {"person"}, "person")
+        check_var(eff.get("to"), {"place"}, "to")
+    elif etype == "person_joins_crew":
+        check_var(eff.get("person"), {"person"}, "person")
+        check_var(eff.get("ship"), {"ship"}, "ship")
     elif etype == "person_dies":
         check_var(eff.get("who"), {"person"}, "who")
         if not isinstance(eff.get("cause"), str) or not eff["cause"].strip():
@@ -623,6 +645,8 @@ def validate_effect(
     elif etype == "schedule":
         if not isinstance(eff.get("after"), str) or not DUR_RE.match(eff["after"]):
             errors.append(f"{ctx}: schedule.after invalid duration '{eff.get('after')}'")
+        for ci, cond in enumerate(eff.get("if", [])):
+            validate_condition(cond, f"{ctx}.schedule.if[{ci}]", errors, set(), {}, {}, {}, {}, role_map)
         sub_effects = eff.get("effects")
         if not isinstance(sub_effects, list) or not sub_effects:
             errors.append(f"{ctx}: schedule.effects must be a non-empty list")
