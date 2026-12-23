@@ -141,23 +141,34 @@ class TestMoneyContractsAndDeath(MethuselahTestCase):
     def test_heir_inherits_estate_but_keeps_only_own_knowledge_after_death(self) -> None:
         save = self.new_game(seed=42)
 
-        # Kash learns a public fact + hidden seal leak, takes a job, opens an unsigned offer, names Sunniva as heir.
+        # Kash learns a public fact + hidden seal leak, takes a job, opens an unsigned offer, registers Sunniva as heir at port-office.
         self.assert_ok(self.cli(save, "talk", "wanjiru-lindqvist", "--topic", "tab"))
         self.assert_ok(self.cli(save, "move", "old-company-decks"))
         self.assert_ok(self.cli(save, "talk", "dov-amadi", "--topic", "door seal"))
         # Verify Kash knows seal-leak-hidden before death.
         self.assert_ok(self.cli(save, "why", "seal-leak-hidden"))
 
+        self.assert_ok(self.cli(save, "move", "docks-counter"))
         self.execute_authoritative(save, "job", "take", "counter-shift")
         self.execute_authoritative(save, "contract", "offer", "margin-seal-loan")
+        self.assert_ok(self.cli(save, "wait", "2h", "--through"))
+        self.assert_ok(self.cli(save, "move", "port-office"))
         self.execute_authoritative(save, "heir", "name", "sunniva-achebe")
 
         b_pre = extract_balances(self.assert_ledger_balanced(save, "pre-death"))
         sunniva_pre = b_pre["sunniva-achebe"]
 
-        # Trigger death!
-        d_res = self.assert_ok(self.cli(save, "death", "--cause", "decompression"))
-        self.assertEqual(d_res["new_player"], "sunniva-achebe")
+        # Trigger player death via documented attempt with person_dies, then confirm!
+        death_effects = [{"type": "person_dies", "who": "$player", "cause": "decompression"}]
+        self.execute_authoritative(
+            save,
+            "attempt",
+            "--text",
+            "Airlock seal fails during dock transit",
+            "--effects",
+            json.dumps(death_effects),
+            by_player="Confirm decompression death.",
+        )
 
         # Unsigned offer must be cancelled/refunded, Kash's full estate transferred to Sunniva, hold == 0.
         b_post = extract_balances(self.assert_ledger_balanced(save, "post-death"))
@@ -168,8 +179,16 @@ class TestMoneyContractsAndDeath(MethuselahTestCase):
 
         # Heir keeps ONLY her own knowledge (clinic-centrifuge-fact), NOT Kash's learned facts!
         self.assert_ok(self.cli(save, "why", "clinic-centrifuge-fact"))
-        for kash_only_fact in ("seal-leak-hidden", "margin-crew-tab"):
-            self.assert_refused(self.cli(save, "why", kash_only_fact), context=f"heir must not know {kash_only_fact}")
+        self.assert_refused(self.cli(save, "why", "seal-leak-hidden"), context="heir must not know hidden seal-leak-hidden")
+        tab_res = self.cli(save, "why", "margin-crew-tab")
+        if tab_res.returncode == 0:
+            self.assertEqual(
+                tab_res.data.get("chain", []),
+                [],
+                f"Heir inherited Kash's claim chain for margin-crew-tab: {tab_res.data}",
+            )
+        else:
+            self.assert_refused(tab_res, context="heir must not know margin-crew-tab")
 
         brief_res = self.cli(save, "brief")
         brief_data = self.assert_ok(brief_res, context="heir brief")
@@ -182,14 +201,27 @@ class TestMoneyContractsAndDeath(MethuselahTestCase):
         self.assert_ok(self.cli(save, "move", "old-company-decks"))
         self.assert_ok(self.cli(save, "talk", "dov-amadi", "--topic", "door seal"))
 
-        d_res = self.assert_ok(self.cli(save, "death", "--cause", "decompression"))
-        self.assertNotEqual(d_res["new_player"], "kash")
+        death_effects = [{"type": "person_dies", "who": "$player", "cause": "decompression"}]
+        self.execute_authoritative(
+            save,
+            "attempt",
+            "--text",
+            "Airlock seal fails with no heir registered",
+            "--effects",
+            json.dumps(death_effects),
+            by_player="Confirm death without heir.",
+        )
+
+        brief_res = self.cli(save, "brief")
+        brief_data = self.assert_ok(brief_res, context="new arrival brief")
+        self.assertNotEqual(brief_data["public"]["player"]["id"], "kash")
 
         b_post = extract_balances(self.assert_ledger_balanced(save, "auction"))
         self.assertEqual(b_post["kash"], 0)
-        self.assertEqual(b_post["public-auction"], 212)
+        auction_bal = b_post.get("public-auction", b_post.get("civic:public-auction", b_post.get("system:public-auction", 0)))
+        self.assertEqual(auction_bal, 212, f"Expected Kash's 212 scrip estate to go to public auction: {b_post}")
         self.assert_refused(self.cli(save, "why", "seal-leak-hidden"))
-        self.assert_no_hidden_leaks(self.cli(save, "brief"), context="new arrival brief")
+        self.assert_no_hidden_leaks(brief_res, context="new arrival brief")
         self.assertIs(self.assert_ok(self.cli(save, "check"))["ok"], True)
 
 

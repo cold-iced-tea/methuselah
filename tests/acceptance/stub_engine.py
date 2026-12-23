@@ -40,6 +40,7 @@ ALLOWED_VOCAB_EFFECTS = {
     "emit_trace",
     "adjust_trust",
     "schedule",
+    "person_dies",
 }
 SYSTEM_MONEY_SOURCES = {"world-treasury", "cargo-revenue", "civic:treasury", "public-auction"}
 
@@ -657,6 +658,19 @@ def apply_vocab_effect(
             state["contracts"][cid]["state"] = eff["status"]
             if eff["status"] == "offered":
                 state["contracts"][cid]["offered_by"] = bindings.get("$player", state["player"]["id"])
+    elif etype == "person_dies":
+        who = resolve_var(eff["who"], bindings)
+        if who == state["player"]["id"]:
+            apply_event(
+                state,
+                content,
+                seq,
+                minute,
+                "player_died",
+                {"deceased": who, "heir": state["player"]["heir"], "cause": eff.get("cause", "died")},
+            )
+        elif who in state["people"]:
+            state["people"][who]["alive"] = False
 
 
 def validate_attempt_effects(state: dict[str, Any], content: dict[str, Any], effects: Any) -> list[dict[str, Any]]:
@@ -728,6 +742,13 @@ def validate_attempt_effects(state: dict[str, Any], content: dict[str, Any], eff
             who = pid if eff.get("person") == "$player" else eff.get("person")
             if who not in present_ids:
                 raise Refusal("Target person is not present.")
+
+        elif etype == "person_dies":
+            who = pid if eff.get("who") == "$player" else eff.get("who")
+            if who not in present_ids:
+                raise Refusal("Target person is not present.")
+            if not str(eff.get("cause", "")).strip():
+                raise Refusal("person_dies requires a cause.")
 
         validated.append(eff)
     return validated

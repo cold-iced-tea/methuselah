@@ -41,13 +41,23 @@ class TestMoneyContractsAndDeathRegressions(RegressionTestCase):
             conn, log = open_engine_db(":memory:")
             try:
                 bootstrap_from_content(conn, log, content_dir=CONTENT_DIR, seed=seed, instantiate_situations=True)
+                sit_row = conn.execute(
+                    "SELECT bindings_json FROM situations WHERE id = 'drifting-claim-sale'"
+                ).fetchone()
+                bindings = json.loads(sit_row["bindings_json"])
+                sale_cid = bindings["claim_sale"]["id"]
+
                 day14 = add_duration_spec(DEFAULT_START_TIME, "14d")
                 outcome = trigger_default_outcome(conn, log, sim_time=day14, situation_id="drifting-claim-sale")
                 self.assertIsNotNone(outcome)
                 seen_outcomes.add(outcome)  # type: ignore[arg-type]
-                c = conn.execute("SELECT status, amount, terms_text FROM contracts WHERE id = 'contract-claim-sale'").fetchone()
-                self.assertIsNotNone(c)
+                c = conn.execute(
+                    "SELECT status, amount, terms_text FROM contracts WHERE id = ?",
+                    (sale_cid,),
+                ).fetchone()
+                self.assertIsNotNone(c, f"Expected contract {sale_cid} to be upserted by {outcome}")
                 self.assertIn(c["status"], ("fulfilled", "breached"))
+                self.assertIsNotNone(c["amount"])
                 self.assertIsNotNone(c["terms_text"])
             finally:
                 conn.close()
@@ -60,27 +70,46 @@ class TestMoneyContractsAndDeathRegressions(RegressionTestCase):
         )
 
     def test_finding_03b_protected_source_repair_ending_does_not_crash_on_silence_clause(self) -> None:
-        """Finding #3 (CRITICAL): Protected-source repair resolution must not crash on contract-silence-clause."""
+        """Finding #3 (CRITICAL): Protected-source repair resolution must not crash on the silence-clause contract."""
         conn, log = open_engine_db(":memory:")
         try:
             bootstrap_from_content(conn, log, content_dir=CONTENT_DIR, seed=42, instantiate_situations=True)
             t0 = DEFAULT_START_TIME
-            transfer_money(conn, log, sim_time=t0, from_account="kash", to_account="hold:contract-repair-loan", amount=200, description="Kash share")
-            transfer_money(conn, log, sim_time=t0, from_account="wanjiru-lindqvist", to_account="hold:contract-repair-loan", amount=1700, description="Wanjiru share")
+            sit_row = conn.execute(
+                "SELECT bindings_json FROM situations WHERE id = 'leaking-cargo-seal'"
+            ).fetchone()
+            bindings = json.loads(sit_row["bindings_json"])
+            repair_loan_cid = bindings["repair_loan"]["id"]
+            silence_cid = bindings["silence_clause"]["id"]
+
+            transfer_money(
+                conn, log, sim_time=t0,
+                from_account="kash", to_account=f"hold:{repair_loan_cid}",
+                amount=200, description="Kash share",
+            )
+            transfer_money(
+                conn, log, sim_time=t0,
+                from_account="wanjiru-lindqvist", to_account=f"hold:{repair_loan_cid}",
+                amount=1700, description="Wanjiru share",
+            )
             execute_effect(
                 conn,
                 log,
-                {"type": "contract_set", "contract": "contract-repair-loan", "status": "signed"},
+                {"type": "contract_set", "contract": "$repair_loan", "status": "signed"},
                 sim_time=t0,
                 situation_id="leaking-cargo-seal",
-                bindings={},
+                bindings=bindings,
                 player_id="kash",
             )
             outcome = evaluate_situation_resolutions(conn, log, sim_time=t0, situation_id="leaking-cargo-seal")
             self.assertEqual(outcome, "repair-loan-source-protected")
-            sc = conn.execute("SELECT status FROM contracts WHERE id = 'contract-silence-clause'").fetchone()
-            self.assertIsNotNone(sc)
+            sc = conn.execute(
+                "SELECT status, amount, terms_text FROM contracts WHERE id = ?",
+                (silence_cid,),
+            ).fetchone()
+            self.assertIsNotNone(sc, f"Expected silence clause contract {silence_cid} to exist")
             self.assertEqual(sc["status"], "fulfilled")
+            self.assertIsNotNone(sc["terms_text"])
         finally:
             conn.close()
 
