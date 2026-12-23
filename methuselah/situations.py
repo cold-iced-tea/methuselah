@@ -1,0 +1,1949 @@
+"""Data-driven situation engine implementing content/VOCABULARY.md and docs/work-split.md."""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+from typing import Any
+
+from methuselah.clock import add_duration_spec, deterministic_float, deterministic_rng
+from methuselah.events import EventLog, canonical_json
+from methuselah.knowledge import get_attribute, person_knows, topic_matches
+from methuselah.ledger import account_balance
+from methuselah.operations import (
+    breach_ship_loss_contracts,
+    grant_claim,
+    process_person_death,
+    refund_hold_account,
+    settle_ship_return_contracts,
+    sign_contract_now,
+    transfer_money,
+)
+from methuselah.queue import (
+    PRIORITY_OUTCOME,
+    PRIORITY_PRESSURE,
+    cancel_pending_by_situation,
+    schedule_due_event,
+)
+from methuselah.world import get_meta
+
+_PROSE_VAR_RE = re.compile(r"\$([a-zA-Z0-9_-]+)(?:\.(id|name))?")
+
+
+def register_situation_handlers(event_log: EventLog) -> None:
+    """Register pure event projectors for situations."""
+    event_log.register("situation_instantiated", _apply_situation_instantiated)
+    event_log.register("situation_var_set", _apply_situation_var_set)
+    event_log.register("situation_rule_fired", _apply_situation_rule_fired)
+    event_log.register("situation_status_changed", _apply_situation_status_changed)
+    event_log.register("situation_resolved", _apply_situation_resolved)
+
+
+def _apply_situation_instantiated(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO situations (
+            id, template_id, name, kind, status, resolved, resolved_outcome,
+            resolved_summary, seed, started_at, bindings_json, vars_json,
+            fired_rules_json, template_json
+        ) VALUES (?, ?, ?, ?, 'active', 0, NULL, '', ?, ?, ?, ?, '[]', ?)
+        """,
+        (
+            p["situation_id"],
+            p["template_id"],
+            p["name"],
+            p.get("kind", "general"),
+            int(p["seed"]),
+            event["sim_time"],
+            canonical_json(p["bindings"]),
+            canonical_json(p.get("vars", {})),
+            canonical_json(p["template"]),
+        ),
+    )
+
+
+def _apply_situation_var_set(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    row = conn.execute("SELECT vars_json FROM situations WHERE id = ?", (p["situation_id"],)).fetchone()
+    if row is None:
+        return
+    data = json.loads(row["vars_json"])
+    data[p["name"]] = p["value"]
+    conn.execute(
+        "UPDATE situations SET vars_json = ? WHERE id = ?",
+        (canonical_json(data), p["situation_id"]),
+    )
+
+
+def _apply_situation_rule_fired(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    row = conn.execute(
+        "SELECT fired_rules_json FROM situations WHERE id = ?",
+        (p["situation_id"],),
+    ).fetchone()
+    if row is None:
+        return
+    fired = json.loads(row["fired_rules_json"])
+    if p["rule_id"] not in fired:
+        fired.append(p["rule_id"])
+    conn.execute(
+        "UPDATE situations SET fired_rules_json = ? WHERE id = ?",
+        (canonical_json(fired), p["situation_id"]),
+    )
+
+
+def _apply_situation_status_changed(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    conn.execute(
+        "UPDATE situations SET status = ? WHERE id = ?",
+        (p["status"], p["situation_id"]),
+    )
+
+
+def _apply_situation_resolved(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    conn.execute(
+        """
+        UPDATE situations
+        SET resolved = 1, resolved_outcome = ?, resolved_summary = ?, status = ?
+        WHERE id = ?
+        """,
+        (
+            p["outcome_id"],
+            p.get("summary", ""),
+            p.get("status", f"resolved:{p['outcome_id']}"),
+            p["situation_id"],
+        ),
+    )
+
+
+# ---------- Typed variable ($role) binding & rendering ----------
+
+def _matches_person_requires(person_row: sqlite3.Row, req: dict[str, Any], conn: sqlite3.Connection) -> bool:
+    if not req:
+        return True
+    if person_row["status"] != "alive":
+        return False
+    skills = set(json.loads(person_row["skills_json"]))
+    traits = set(json.loads(person_row["traits_json"]))
+    wants = set(json.loads(person_row["wants_json"]))
+    tags = set(json.loads(person_row["tags_json"]))
+
+    if "skills" in req:
+        needed = req["skills"] if isinstance(req["skills"], list) else [req["skills"]]
+        if not set(needed).issubset(skills):
+            return False
+    if "traits" in req:
+        needed = req["traits"] if isinstance(req["traits"], list) else [req["traits"]]
+        if not set(needed).issubset(traits):
+            return False
+    if "tags" in req:
+        needed = req["tags"] if isinstance(req["tags"], list) else [req["tags"]]
+        if not set(needed).issubset(tags):
+            return False
+    if "wants" in req:
+        needed = req["wants"] if isinstance(req["wants"], list) else [req["wants"]]
+        if not all(any(n.lower() in w.lower() for w in wants) for n in needed):
+            return False
+    if "job_place" in req and req["job_place"]:
+        if person_row["job_place_id"] != req["job_place"]:
+            return False
+    if "job_null" in req:
+        is_null = person_row["job_title"] is None or person_row["job_title"] == ""
+        if bool(req["job_null"]) != is_null:
+            return False
+    if "job" in req and req["job"]:
+        if str(req["job"]).lower() not in (person_row["job_title"] or "").lower():
+            return False
+    if "district" in req and req["district"]:
+        if person_row["district"] != req["district"]:
+            return False
+    if "home" in req and req["home"]:
+        if person_row["home_place_id"] != req["home"]:
+            return False
+    if "min_money" in req:
+        if account_balance(conn, person_row["id"]) < int(req["min_money"]):
+            return False
+    if "has_debt" in req:
+        has_d = (
+            conn.execute(
+                "SELECT 1 FROM debts WHERE debtor_account_id = ? AND status = 'open' LIMIT 1",
+                (person_row["id"],),
+            ).fetchone()
+            is not None
+        )
+        if bool(req["has_debt"]) != has_d:
+            return False
+    if "max_age" in req and int(person_row["age"]) > int(req["max_age"]):
+        return False
+    if "min_age" in req and int(person_row["age"]) < int(req["min_age"]):
+        return False
+    return True
+
+
+def _matches_place_requires(place_row: sqlite3.Row, req: dict[str, Any]) -> bool:
+    if not req:
+        return True
+    tags = set(json.loads(place_row["tags_json"]))
+    if "district" in req and place_row["district"] != req["district"]:
+        return False
+    if "tags" in req:
+        needed = req["tags"] if isinstance(req["tags"], list) else [req["tags"]]
+        if not set(needed).issubset(tags):
+            return False
+    return True
+
+
+def _matches_ship_requires(ship_row: sqlite3.Row, req: dict[str, Any]) -> bool:
+    if not req:
+        return True
+    if "kind" in req and ship_row["ship_kind"] != req["kind"]:
+        return False
+    if "status" in req and ship_row["status"] != req["status"]:
+        return False
+    return True
+
+
+def _matches_fact_requires(fact_row: sqlite3.Row, req: dict[str, Any]) -> bool:
+    if not req:
+        return True
+    if "hidden" in req and (fact_row["visibility"] == "hidden") != bool(req["hidden"]):
+        return False
+    if "truth" in req and bool(fact_row["is_true"]) != bool(req["truth"]):
+        return False
+    return True
+
+
+def bind_situation_roles(
+    conn: sqlite3.Connection,
+    template: dict[str, Any],
+    *,
+    seed: int,
+    situation_id: str,
+    recast: bool = False,
+) -> dict[str, dict[str, str]]:
+    """Bind typed variables (person, place, ship, object, fact) deterministically."""
+    bindings: dict[str, dict[str, str]] = {}
+    used_by_type: dict[str, set[str]] = {
+        "person": set(),
+        "place": set(),
+        "ship": set(),
+        "object": set(),
+        "fact": set(),
+    }
+
+    role_specs = list(template.get("roles", []))
+    for extra_type, key in (("place", "places"), ("ship", "ships"), ("object", "objects"), ("fact", "facts")):
+        extra = template.get(key)
+        if isinstance(extra, list):
+            for entry in extra:
+                spec = dict(entry)
+                spec.setdefault("type", extra_type)
+                role_specs.append(spec)
+        elif isinstance(extra, dict):
+            for rname, rval in extra.items():
+                if isinstance(rval, str):
+                    role_specs.append({"role": rname, "type": extra_type, "cast": rval, "requires": {}})
+                elif isinstance(rval, dict):
+                    spec = dict(rval)
+                    spec["role"] = rname
+                    spec.setdefault("type", extra_type)
+                    role_specs.append(spec)
+
+    for spec in role_specs:
+        role_name = spec["role"]
+        rtype = spec.get("type", "person")
+        preferred = spec.get("cast") or spec.get("preferred")
+        req = spec.get("requires", {}) or {}
+        rng = deterministic_rng(seed, situation_id, "bind", role_name)
+
+        if rtype == "object":
+            obj_id = str(preferred or f"{situation_id}-{role_name}")
+            bindings[role_name] = {
+                "type": "object",
+                "id": obj_id,
+                "label": str(spec.get("label") or obj_id),
+            }
+            used_by_type["object"].add(obj_id)
+            continue
+
+        if rtype == "fact":
+            rows = conn.execute("SELECT * FROM facts ORDER BY id ASC").fetchall()
+            # Keep fact bindings consistent with preferred unless absent
+            if preferred:
+                match = [r for r in rows if r["id"] == preferred]
+                if match:
+                    bindings[role_name] = {"type": "fact", "id": match[0]["id"]}
+                    used_by_type["fact"].add(match[0]["id"])
+                    continue
+            pool = [r for r in rows if r["id"] not in used_by_type["fact"] and _matches_fact_requires(r, req)]
+            if not pool:
+                pool = [r for r in rows if r["id"] not in used_by_type["fact"]] or list(rows)
+            if pool:
+                chosen = rng.choice(pool)
+                bindings[role_name] = {"type": "fact", "id": chosen["id"]}
+                used_by_type["fact"].add(chosen["id"])
+            continue
+
+        if rtype == "person":
+            rows = conn.execute(
+                "SELECT * FROM people WHERE is_player = 0 AND status = 'alive' ORDER BY id ASC"
+            ).fetchall()
+            if preferred and not recast:
+                match = [r for r in rows if r["id"] == preferred]
+                if match:
+                    bindings[role_name] = {"type": "person", "id": match[0]["id"]}
+                    used_by_type["person"].add(match[0]["id"])
+                    continue
+            pool = [
+                r
+                for r in rows
+                if r["id"] not in used_by_type["person"] and _matches_person_requires(r, req, conn)
+            ]
+            if not pool:
+                pool = [r for r in rows if r["id"] not in used_by_type["person"]] or list(rows)
+            if pool:
+                chosen = rng.choice(pool)
+                bindings[role_name] = {"type": "person", "id": chosen["id"]}
+                used_by_type["person"].add(chosen["id"])
+            continue
+
+        if rtype == "place":
+            rows = conn.execute("SELECT * FROM places ORDER BY id ASC").fetchall()
+            if preferred and not recast:
+                match = [r for r in rows if r["id"] == preferred]
+                if match:
+                    bindings[role_name] = {"type": "place", "id": match[0]["id"]}
+                    used_by_type["place"].add(match[0]["id"])
+                    continue
+            pool = [
+                r
+                for r in rows
+                if r["id"] not in used_by_type["place"] and _matches_place_requires(r, req)
+            ]
+            if not pool:
+                pool = [r for r in rows if r["id"] not in used_by_type["place"]] or list(rows)
+            if pool:
+                chosen = rng.choice(pool)
+                bindings[role_name] = {"type": "place", "id": chosen["id"]}
+                used_by_type["place"].add(chosen["id"])
+            continue
+
+        if rtype == "ship":
+            rows = conn.execute("SELECT * FROM ships ORDER BY id ASC").fetchall()
+            if preferred and not recast:
+                match = [r for r in rows if r["id"] == preferred]
+                if match:
+                    bindings[role_name] = {"type": "ship", "id": match[0]["id"]}
+                    used_by_type["ship"].add(match[0]["id"])
+                    continue
+            pool = [
+                r
+                for r in rows
+                if r["id"] not in used_by_type["ship"] and _matches_ship_requires(r, req)
+            ]
+            if not pool:
+                pool = [r for r in rows if r["id"] not in used_by_type["ship"]] or list(rows)
+            if pool:
+                chosen = rng.choice(pool)
+                bindings[role_name] = {"type": "ship", "id": chosen["id"]}
+                used_by_type["ship"].add(chosen["id"])
+            continue
+
+    return bindings
+
+
+def resolve_ref(
+    value: Any,
+    bindings: dict[str, dict[str, str]],
+    player_id: str | None = None,
+) -> Any:
+    """Resolve '$role', '{role}', '$player', or embedded '$role' inside structured prefixes like 'told_by:$former_hand'."""
+    if not isinstance(value, str):
+        return value
+    if value in ("$player", "{player}", "player") and player_id:
+        return player_id
+    if value.startswith("$"):
+        key = value[1:]
+        if key.endswith(".id"):
+            key = key[:-3]
+        if key in bindings:
+            return bindings[key]["id"]
+    if value.startswith("{") and value.endswith("}"):
+        key = value[1:-1]
+        if key in bindings:
+            return bindings[key]["id"]
+    if ":" in value and "$" in value:
+        parts = value.split(":")
+        resolved_parts = [resolve_ref(part, bindings, player_id) for part in parts]
+        return ":".join(str(p) for p in resolved_parts)
+    if value in bindings:
+        return bindings[value]["id"]
+    return value
+
+
+def _display_name_for_binding(conn: sqlite3.Connection, b: dict[str, str]) -> str:
+    btype = b["type"]
+    bid = b["id"]
+    if btype == "person":
+        row = conn.execute("SELECT name FROM people WHERE id = ?", (bid,)).fetchone()
+        return row["name"] if row else bid
+    if btype == "place":
+        row = conn.execute("SELECT name FROM places WHERE id = ?", (bid,)).fetchone()
+        return row["name"] if row else bid
+    if btype == "ship":
+        row = conn.execute("SELECT name FROM ships WHERE id = ?", (bid,)).fetchone()
+        return row["name"] if row else bid
+    if btype == "object":
+        return b.get("label") or bid
+    return bid
+
+
+def render_prose(
+    text: str,
+    bindings: dict[str, dict[str, str]],
+    conn: sqlite3.Connection,
+    player_id: str | None = None,
+) -> str:
+    """Substitute $role, $role.name, $role.id, and $player inside prose text."""
+    def _repl(match: re.Match[str]) -> str:
+        role = match.group(1)
+        attr = match.group(2)
+        if role == "player" and player_id:
+            if attr == "id":
+                return player_id
+            row = conn.execute("SELECT name FROM people WHERE id = ?", (player_id,)).fetchone()
+            return row["name"] if row else player_id
+        if role not in bindings:
+            return match.group(0)
+        b = bindings[role]
+        if attr == "id":
+            return b["id"]
+        return _display_name_for_binding(conn, b)
+
+    return _PROSE_VAR_RE.sub(_repl, text)
+
+
+# ---------- Instantiation ----------
+
+def instantiate_situation(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    template: dict[str, Any],
+    *,
+    sim_time: str,
+    seed: int,
+    recast: bool = False,
+) -> dict[str, Any]:
+    """Instantiate a situation template into live world state and schedule its pressures & NPC actions."""
+    situation_id = template["id"]
+    player_id = get_meta(conn, "player_id", "kash") or "kash"
+    bindings = bind_situation_roles(conn, template, seed=seed, situation_id=situation_id, recast=recast)
+    initial_vars = dict(template.get("variables", {}))
+
+    event_log.append(
+        sim_time=sim_time,
+        event_type="situation_instantiated",
+        actor_id="system",
+        visibility="system",
+        payload={
+            "situation_id": situation_id,
+            "template_id": template["id"],
+            "name": render_prose(template.get("name", template["id"]), bindings, conn, player_id),
+            "kind": template.get("kind", "general"),
+            "seed": seed,
+            "bindings": bindings,
+            "vars": initial_vars,
+            "template": template,
+        },
+    )
+
+    # Seed initial tracked values (`initial_values` from VOCABULARY.md)
+    for iv in template.get("initial_values", []):
+        subj = resolve_ref(iv["subject"], bindings, player_id)
+        event_log.append(
+            sim_time=sim_time,
+            event_type="attribute_set",
+            actor_id="system",
+            visibility="system",
+            payload={"subject_id": subj, "key": iv["key"], "value": iv["value"]},
+        )
+
+    # Ensure hidden facts exist and link to situation
+    for hf in template.get("hidden_facts", []):
+        if isinstance(hf, dict):
+            fid = hf["id"]
+            if conn.execute("SELECT 1 FROM facts WHERE id = ?", (fid,)).fetchone() is None:
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="fact_recorded",
+                    actor_id="system",
+                    visibility="system",
+                    payload={
+                        "fact_id": fid,
+                        "summary": render_prose(hf.get("statement", hf.get("summary", fid)), bindings, conn, player_id),
+                        "is_true": bool(hf.get("truth", True)),
+                        "hidden": bool(hf.get("hidden", True)),
+                        "about": [resolve_ref(a, bindings, player_id) for a in hf.get("about", [])],
+                        "situation_id": situation_id,
+                        "details": hf.get("details", {}),
+                    },
+                )
+        elif isinstance(hf, str):
+            fid = resolve_ref(hf, bindings, player_id)
+            row = conn.execute("SELECT id, situation_id FROM facts WHERE id = ?", (fid,)).fetchone()
+            if row is not None and not row["situation_id"]:
+                conn.execute("UPDATE facts SET situation_id = ? WHERE id = ?", (situation_id, fid))
+
+    # Materialize initial traces and schedule timed traces
+    for idx, trace in enumerate(template.get("traces", [])):
+        when = trace.get("when", "start")
+        if when in ("start", "initial", "0m", "0s", None):
+            _emit_trace(conn, event_log, sim_time=sim_time, situation_id=situation_id, bindings=bindings, trace=trace, suffix=f"init-{idx}")
+        elif isinstance(when, str):
+            due_time = add_duration_spec(sim_time, when)
+            schedule_due_event(
+                event_log,
+                sim_time=sim_time,
+                due_id=f"sit:{situation_id}:trace:{idx}",
+                due_time=due_time,
+                priority=PRIORITY_PRESSURE,
+                kind="situation_trace",
+                payload={"situation_id": situation_id, "trace_index": idx},
+                situation_id=situation_id,
+            )
+
+    # Schedule pressures on the single ordered due-event queue
+    for idx, pressure in enumerate(template.get("pressures", [])):
+        after = pressure.get("after")
+        if after is None:
+            continue
+        due_time = add_duration_spec(sim_time, after)
+        p_id = pressure.get("id", f"p{idx}")
+        schedule_due_event(
+            event_log,
+            sim_time=sim_time,
+            due_id=f"sit:{situation_id}:pressure:{idx}:{p_id}",
+            due_time=due_time,
+            priority=PRIORITY_PRESSURE,
+            kind="situation_pressure",
+            payload={"situation_id": situation_id, "pressure_index": idx},
+            needs_player_decision=bool(pressure.get("needs_player_decision", False)),
+            decision_reason=render_prose(pressure["decision_reason"], bindings, conn, player_id)
+            if pressure.get("decision_reason")
+            else None,
+            situation_id=situation_id,
+        )
+
+    # Schedule NPC actions (`actions[].npc: {who, if, after}`)
+    for idx, act in enumerate(template.get("actions", [])):
+        npc_cfg = act.get("npc")
+        if not isinstance(npc_cfg, dict) or not npc_cfg.get("after"):
+            continue
+        due_time = add_duration_spec(sim_time, npc_cfg["after"])
+        act_id = act.get("id", f"act{idx}")
+        schedule_due_event(
+            event_log,
+            sim_time=sim_time,
+            due_id=f"sit:{situation_id}:npc_action:{idx}:{act_id}",
+            due_time=due_time,
+            priority=PRIORITY_PRESSURE,
+            kind="situation_npc_action",
+            payload={"situation_id": situation_id, "action_index": idx},
+            situation_id=situation_id,
+        )
+
+    # Schedule default deadline (`default_deadline`, `default_after`, or `deadline`)
+    default_after = (
+        template.get("default_deadline")
+        or template.get("default_after")
+        or template.get("deadline")
+    )
+    if default_after:
+        schedule_due_event(
+            event_log,
+            sim_time=sim_time,
+            due_id=f"sit:{situation_id}:default",
+            due_time=add_duration_spec(sim_time, default_after),
+            priority=PRIORITY_OUTCOME,
+            kind="situation_default",
+            payload={"situation_id": situation_id},
+            situation_id=situation_id,
+        )
+
+    return dict(conn.execute("SELECT * FROM situations WHERE id = ?", (situation_id,)).fetchone())
+
+
+# ---------- Condition (`if`, `willing_when`) evaluation ----------
+
+def _verb(spec: dict[str, Any]) -> str:
+    raw = spec.get("type") or spec.get("op") or spec.get("verb") or spec.get("action") or ""
+    return str(raw).strip().lower().replace("-", "_")
+
+
+def _compare_op(actual: Any, op_str: str, expected: Any) -> bool:
+    if op_str in ("==", "eq"):
+        return actual == expected
+    if op_str in ("!=", "ne"):
+        return actual != expected
+    if actual is None:
+        return False
+    if op_str in ("<", "lt"):
+        return actual < expected
+    if op_str in ("<=", "lte"):
+        return actual <= expected
+    if op_str in (">", "gt"):
+        return actual > expected
+    if op_str in (">=", "gte"):
+        return actual >= expected
+    raise ValueError(f"Unsupported comparison op: {op_str!r}")
+
+
+def _compare_dict_ops(actual: Any, spec: dict[str, Any]) -> bool:
+    if "op" in spec and "value" in spec:
+        return _compare_op(actual, str(spec["op"]), spec["value"])
+    for key, op_str in (("eq", "=="), ("ne", "!="), ("lt", "<"), ("lte", "<="), ("gt", ">"), ("gte", ">=")):
+        if key in spec:
+            if not _compare_op(actual, op_str, spec[key]):
+                return False
+    return True
+
+
+def evaluate_condition(
+    conn: sqlite3.Connection,
+    cond: dict[str, Any],
+    *,
+    bindings: dict[str, dict[str, str]] | None = None,
+    sit_row: sqlite3.Row | dict[str, Any] | None = None,
+    player_id: str = "kash",
+    asked_topic: str | None = None,
+) -> bool:
+    """Evaluate one condition object from content/VOCABULARY.md or fixture syntax."""
+    bindings = bindings or {}
+    ctype = _verb(cond)
+
+    if ctype == "always":
+        return True
+
+    if ctype == "not":
+        inner = cond.get("cond") or cond.get("condition") or cond.get("if")
+        return not evaluate_condition(
+            conn, inner, bindings=bindings, sit_row=sit_row, player_id=player_id, asked_topic=asked_topic
+        )
+
+    if ctype == "any":
+        subs = cond.get("conds") or cond.get("conditions") or []
+        return any(
+            evaluate_condition(
+                conn, sub, bindings=bindings, sit_row=sit_row, player_id=player_id, asked_topic=asked_topic
+            )
+            for sub in subs
+        )
+
+    if ctype == "all":
+        subs = cond.get("conds") or cond.get("conditions") or []
+        return all(
+            evaluate_condition(
+                conn, sub, bindings=bindings, sit_row=sit_row, player_id=player_id, asked_topic=asked_topic
+            )
+            for sub in subs
+        )
+
+    if ctype == "asked_about":
+        return topic_matches(str(cond.get("topic", "")), asked_topic)
+
+    if ctype == "trust_at_least":
+        person = resolve_ref(cond["person"], bindings, player_id)
+        other = resolve_ref(cond["other"], bindings, player_id)
+        rel = conn.execute(
+            "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
+            (person, other),
+        ).fetchone()
+        trust = int(rel["trust"]) if rel else 0
+        return trust >= int(cond.get("min", 0))
+
+    if ctype in ("fact_visible", "fact_is", "fact_set", "fact_true"):
+        fid = resolve_ref(cond["fact"], bindings, player_id)
+        row = conn.execute("SELECT is_true, visibility FROM facts WHERE id = ?", (fid,)).fetchone()
+        if row is None:
+            return False
+        if "hidden" in cond and (row["visibility"] == "hidden") != bool(cond["hidden"]):
+            return False
+        if "truth" in cond and bool(row["is_true"]) != bool(cond["truth"]):
+            return False
+        return True
+
+    if ctype in ("person_knows", "fact_learned", "knows"):
+        pid = resolve_ref(cond["person"], bindings, player_id)
+        fid = resolve_ref(cond["fact"], bindings, player_id)
+        return person_knows(conn, pid, fid)
+
+    if ctype in ("value_compare", "physical_value"):
+        subj = resolve_ref(cond.get("subject") or cond.get("target") or cond.get("fact"), bindings, player_id)
+        key = cond.get("key") or cond.get("field")
+        actual = get_attribute(conn, subj, key)
+        if actual is None and sit_row is not None:
+            vars_dict = json.loads(sit_row["vars_json"])
+            actual = vars_dict.get(key)
+        return _compare_dict_ops(actual, cond)
+
+    if ctype in ("var", "var_is", "flag"):
+        if sit_row is None:
+            return False
+        actual = json.loads(sit_row["vars_json"]).get(cond["name"])
+        return _compare_dict_ops(actual, cond)
+
+    if ctype in ("contract_status", "contract_signed", "contract_active"):
+        status_want = cond.get("status")
+        if ctype == "contract_signed" and not status_want:
+            status_want = "signed"
+        elif ctype == "contract_active" and not status_want:
+            status_want = "active"
+        statuses = status_want if isinstance(status_want, list) else ([status_want] if status_want else None)
+        cid = resolve_ref(cond.get("contract") or cond.get("contract_id"), bindings, player_id)
+        ctype_filter = cond.get("contract_type")
+        subject = resolve_ref(cond.get("subject"), bindings, player_id)
+        min_amt = cond.get("min_amount")
+
+        rows = conn.execute("SELECT * FROM contracts").fetchall()
+        for r in rows:
+            if cid and r["id"] != cid:
+                continue
+            if ctype_filter and r["contract_type"] != ctype_filter:
+                continue
+            if subject and r["subject_id"] != subject and r["contingent_on_ship_id"] != subject:
+                continue
+            if statuses and r["status"] not in statuses:
+                continue
+            if min_amt is not None and int(r["amount"]) < int(min_amt):
+                continue
+            return True
+        return False
+
+    if ctype in ("balance", "money_at_least"):
+        acc = resolve_ref(cond.get("person") or cond.get("account"), bindings, player_id)
+        bal = account_balance(conn, acc)
+        if "amount" in cond and "gte" not in cond and "op" not in cond:
+            return bal >= int(cond["amount"])
+        return _compare_dict_ops(bal, cond)
+
+    if ctype == "debt_status":
+        did = resolve_ref(cond["debt"], bindings, player_id)
+        row = conn.execute("SELECT status FROM debts WHERE id = ?", (did,)).fetchone()
+        return row is not None and row["status"] == cond["status"]
+
+    if ctype in ("person_at", "person_location"):
+        pid = resolve_ref(cond["person"], bindings, player_id)
+        place = resolve_ref(cond["place"], bindings, player_id)
+        row = conn.execute("SELECT location_id FROM people WHERE id = ?", (pid,)).fetchone()
+        return row is not None and row["location_id"] == place
+
+    if ctype in ("person_status", "person_alive"):
+        pid = resolve_ref(cond["person"], bindings, player_id)
+        want = cond.get("status", "alive")
+        row = conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone()
+        return row is not None and row["status"] == want
+
+    if ctype == "person_job":
+        pid = resolve_ref(cond["person"], bindings, player_id)
+        row = conn.execute("SELECT job_title, ship_id FROM people WHERE id = ?", (pid,)).fetchone()
+        if row is None:
+            return False
+        if "job" in cond and str(cond["job"]).lower() not in (row["job_title"] or "").lower():
+            return False
+        if "ship" in cond and row["ship_id"] != resolve_ref(cond["ship"], bindings, player_id):
+            return False
+        return True
+
+    if ctype == "ship_status":
+        sid = resolve_ref(cond["ship"], bindings, player_id)
+        row = conn.execute("SELECT status, condition FROM ships WHERE id = ?", (sid,)).fetchone()
+        if row is None:
+            return False
+        want = cond["status"]
+        statuses = want if isinstance(want, list) else [want]
+        # Treat equivalent status aliases gracefully
+        alias_groups = [
+            {"berthed", "docked"},
+            {"departed", "in_transit", "underway"},
+            {"arrived", "returned"},
+        ]
+        matched = row["status"] in statuses
+        if not matched:
+            for grp in alias_groups:
+                if row["status"] in grp and any(s in grp for s in statuses):
+                    matched = True
+                    break
+        if not matched:
+            return False
+        if "condition" in cond and row["condition"] != cond["condition"]:
+            return False
+        return True
+
+    if ctype == "ship_crew_full":
+        sid = resolve_ref(cond["ship"], bindings, player_id)
+        row = conn.execute("SELECT required_crew, crew_ids_json FROM ships WHERE id = ?", (sid,)).fetchone()
+        if row is None:
+            return False
+        crew = json.loads(row["crew_ids_json"])
+        return len(crew) >= int(row["required_crew"])
+
+    if ctype == "ship_crew_count":
+        sid = resolve_ref(cond["ship"], bindings, player_id)
+        row = conn.execute("SELECT crew_ids_json FROM ships WHERE id = ?", (sid,)).fetchone()
+        if row is None:
+            return False
+        return _compare_dict_ops(len(json.loads(row["crew_ids_json"])), cond)
+
+    if ctype == "ship_has_crew":
+        sid = resolve_ref(cond["ship"], bindings, player_id)
+        pid = resolve_ref(cond["person"], bindings, player_id)
+        row = conn.execute("SELECT crew_ids_json FROM ships WHERE id = ?", (sid,)).fetchone()
+        if row is None:
+            return False
+        return pid in json.loads(row["crew_ids_json"])
+
+    if ctype == "situation_status":
+        return sit_row is not None and sit_row["status"] == cond["status"]
+
+    if ctype == "trace_exists":
+        target = resolve_ref(cond.get("trace") or cond.get("fact"), bindings, player_id)
+        row = conn.execute(
+            "SELECT 1 FROM traces WHERE id = ? OR reveals_fact_id = ? LIMIT 1",
+            (target, target),
+        ).fetchone()
+        return row is not None
+
+    raise ValueError(f"Unsupported condition type: {ctype!r}")
+
+
+def evaluate_all_conditions(
+    conn: sqlite3.Connection,
+    conditions: list[dict[str, Any]],
+    *,
+    bindings: dict[str, dict[str, str]] | None = None,
+    sit_row: sqlite3.Row | dict[str, Any] | None = None,
+    player_id: str = "kash",
+    asked_topic: str | None = None,
+) -> bool:
+    return all(
+        evaluate_condition(
+            conn,
+            c,
+            bindings=bindings,
+            sit_row=sit_row,
+            player_id=player_id,
+            asked_topic=asked_topic,
+        )
+        for c in conditions
+    )
+
+
+def evaluate_willing_when_conditions(
+    willing_when: Any,
+    *,
+    conn: sqlite3.Connection,
+    npc_id: str,
+    player_id: str,
+    asked_topic: str | None = None,
+) -> bool:
+    """Evaluate willing_when supporting VOCABULARY.md condition lists as well as simple strings."""
+    if willing_when is None or willing_when is True:
+        return True
+    if willing_when is False:
+        return False
+    if isinstance(willing_when, list):
+        return evaluate_all_conditions(
+            conn,
+            willing_when,
+            bindings={},
+            sit_row=None,
+            player_id=player_id,
+            asked_topic=asked_topic,
+        )
+    if isinstance(willing_when, dict):
+        if "type" in willing_when or "op" in willing_when:
+            return evaluate_condition(
+                conn, willing_when, bindings={}, sit_row=None, player_id=player_id, asked_topic=asked_topic
+            )
+        # Legacy shorthand dict support
+        rel = conn.execute(
+            "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
+            (npc_id, player_id),
+        ).fetchone()
+        trust = int(rel["trust"]) if rel else 0
+        if "min_trust" in willing_when and trust < int(willing_when["min_trust"]):
+            return False
+        if "topic" in willing_when and not topic_matches(str(willing_when["topic"]), asked_topic):
+            return False
+        return True
+
+    text = str(willing_when).strip().lower()
+    rel = conn.execute(
+        "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
+        (npc_id, player_id),
+    ).fetchone()
+    trust = int(rel["trust"]) if rel else 0
+    if text in ("always", "public", "yes", "true"):
+        return True
+    if text in ("never", "secret", "no", "false"):
+        return False
+    if text in ("asked", "if asked", "when asked"):
+        return bool(asked_topic)
+    if text in ("trusted", "likes", "liked"):
+        return trust >= 1
+    if "never" in text:
+        return False
+    if "ask" in text:
+        return bool(asked_topic)
+    return True
+
+
+# ---------- Effect execution ----------
+
+def _emit_trace(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    situation_id: str | None,
+    bindings: dict[str, dict[str, str]],
+    trace: dict[str, Any],
+    suffix: str,
+    player_id: str = "kash",
+) -> None:
+    target = resolve_ref(trace.get("where") or trace.get("where_or_who"), bindings, player_id)
+    place_id = None
+    person_id = None
+    if target:
+        if conn.execute("SELECT 1 FROM places WHERE id = ?", (target,)).fetchone():
+            place_id = target
+        elif conn.execute("SELECT 1 FROM people WHERE id = ?", (target,)).fetchone():
+            person_id = target
+        else:
+            place_id = target
+    fact_id = resolve_ref(trace.get("fact") or trace.get("reveals_fact_id"), bindings, player_id)
+    title = render_prose(trace.get("title", "Notice"), bindings, conn, player_id)
+    summary = render_prose(trace.get("text") or trace.get("summary") or title, bindings, conn, player_id)
+    trace_id = trace.get("id") or f"trace-{situation_id or 'world'}-{suffix}"
+    event_log.append(
+        sim_time=sim_time,
+        event_type="trace_added",
+        actor_id="system",
+        location_id=place_id,
+        visibility=trace.get("visibility", "public"),
+        payload={
+            "trace_id": trace_id,
+            "situation_id": situation_id,
+            "place_id": place_id,
+            "person_id": person_id,
+            "channel": trace.get("channel") or trace.get("kind") or "notice",
+            "visibility": trace.get("visibility", "public"),
+            "title": title,
+            "summary": summary,
+            "reveals_fact_id": fact_id,
+            "min_trust": int(trace.get("min_trust", 0)),
+        },
+    )
+
+
+def execute_effect(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    effect: dict[str, Any],
+    *,
+    sim_time: str,
+    situation_id: str | None,
+    bindings: dict[str, dict[str, str]],
+    player_id: str,
+) -> None:
+    """Execute one vocabulary effect through the append-only event log."""
+    etype = _verb(effect)
+
+    if etype in ("money_transfer", "transfer_money", "pay"):
+        from_acc = resolve_ref(effect["from"], bindings, player_id)
+        to_acc = resolve_ref(effect["to"], bindings, player_id)
+        amt = int(effect["amount"])
+        memo = render_prose(effect.get("memo") or effect.get("reason") or "Transfer", bindings, conn, player_id)
+        allow_debt = bool(effect.get("allow_debt", effect.get("allow_default", False)))
+        transfer_money(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            from_account=from_acc,
+            to_account=to_acc,
+            amount=amt,
+            description=memo,
+            entry_type="situation_transfer",
+            actor_id=from_acc,
+            allow_default=allow_debt,
+        )
+        return
+
+    if etype == "contract_set":
+        cid = resolve_ref(effect["contract"], bindings, player_id)
+        status = str(effect["status"])
+        parties = [resolve_ref(p, bindings, player_id) for p in effect["parties"]] if "parties" in effect and effect["parties"] is not None else None
+        terms = render_prose(effect["terms"], bindings, conn, player_id) if "terms" in effect and effect["terms"] is not None else None
+        amount = int(effect["amount"]) if "amount" in effect and effect["amount"] is not None else None
+
+        # If cancelling a contract that still has funds in its hold account, refund depositors automatically.
+        if status == "cancelled":
+            refund_hold_account(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                hold_account_id=f"hold:{cid}",
+                actor_id="system",
+                reason="contract_cancelled",
+            )
+
+        event_log.append(
+            sim_time=sim_time,
+            event_type="contract_upserted",
+            actor_id="system",
+            visibility="public",
+            payload={
+                "contract_id": cid,
+                "status": status,
+                "parties": parties,
+                "amount": amount,
+                "terms_text": terms,
+                "situation_id": situation_id,
+            },
+        )
+        return
+
+    if etype == "contract_sign":
+        cid = resolve_ref(effect["contract"], bindings, player_id)
+        by = resolve_ref(effect.get("by", "system"), bindings, player_id)
+        sign_contract_now(conn, event_log, sim_time=sim_time, contract_id=cid, signer_id=by)
+        return
+
+    if etype == "contract_end":
+        cid = resolve_ref(effect["contract"], bindings, player_id)
+        status = effect.get("status", "fulfilled")
+        if status == "cancelled":
+            refund_hold_account(
+                conn, event_log, sim_time=sim_time, hold_account_id=f"hold:{cid}", reason="contract_cancelled"
+            )
+        event_log.append(
+            sim_time=sim_time,
+            event_type="contract_ended",
+            actor_id="system",
+            visibility="public",
+            payload={"contract_id": cid, "status": status, "reason": effect.get("reason", "situation")},
+        )
+        return
+
+    if etype in ("person_job", "person_changes_job", "change_job"):
+        pid = resolve_ref(effect["person"], bindings, player_id)
+        place = resolve_ref(effect.get("place"), bindings, player_id) if effect.get("place") is not None else None
+        title = render_prose(effect["title"], bindings, conn, player_id) if effect.get("title") is not None else None
+        event_log.append(
+            sim_time=sim_time,
+            event_type="person_job_changed",
+            actor_id=pid,
+            location_id=place,
+            visibility="public",
+            payload={
+                "person_id": pid,
+                "title": title,
+                "place_id": place,
+                "pay": int(effect.get("pay", 0) or 0),
+                "role": effect.get("role"),
+            },
+        )
+        return
+
+    if etype in ("person_moves", "move_person", "person_move"):
+        pid = resolve_ref(effect["person"], bindings, player_id)
+        dest = resolve_ref(effect.get("to") or effect.get("place"), bindings, player_id)
+        act = render_prose(effect.get("activity", "occupied"), bindings, conn, player_id)
+        if effect.get("until"):
+            until = add_duration_spec(sim_time, effect["until"])
+            event_log.append(
+                sim_time=sim_time,
+                event_type="person_override_set",
+                actor_id=pid,
+                location_id=dest,
+                visibility="public",
+                payload={"person_id": pid, "location_id": dest, "activity": act, "until": until},
+            )
+        else:
+            event_log.append(
+                sim_time=sim_time,
+                event_type="person_moved",
+                actor_id=pid,
+                location_id=dest,
+                visibility="public",
+                payload={"person_id": pid, "to_place_id": dest, "activity": act},
+            )
+        return
+
+    if etype in ("person_joins_crew", "sign_crew"):
+        pid = resolve_ref(effect["person"], bindings, player_id)
+        sid = resolve_ref(effect["ship"], bindings, player_id)
+        event_log.append(
+            sim_time=sim_time,
+            event_type="ship_crew_added",
+            actor_id=pid,
+            visibility="public",
+            payload={"ship_id": sid, "person_id": pid},
+        )
+        return
+
+    if etype == "person_leaves_crew":
+        pid = resolve_ref(effect["person"], bindings, player_id)
+        sid = resolve_ref(effect["ship"], bindings, player_id)
+        event_log.append(
+            sim_time=sim_time,
+            event_type="ship_crew_removed",
+            actor_id=pid,
+            visibility="public",
+            payload={"ship_id": sid, "person_id": pid},
+        )
+        return
+
+    if etype == "person_status":
+        pid = resolve_ref(effect["person"], bindings, player_id)
+        status = effect["status"]
+        if status == "dead":
+            process_person_death(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                person_id=pid,
+                cause=render_prose(effect.get("reason", "died"), bindings, conn, player_id),
+            )
+        else:
+            event_log.append(
+                sim_time=sim_time,
+                event_type="person_status_changed",
+                actor_id=pid,
+                visibility="public",
+                payload={"person_id": pid, "status": status},
+            )
+        return
+
+    if etype in ("learn_fact", "fact_learned"):
+        pid = resolve_ref(effect.get("who") or effect.get("person"), bindings, player_id)
+        fid = resolve_ref(effect["fact"], bindings, player_id)
+        raw_src = resolve_ref(effect.get("source", "situation_event"), bindings, player_id)
+        src_person = resolve_ref(effect.get("source_person"), bindings, player_id)
+        belief = effect.get("belief")
+        if isinstance(belief, str):
+            belief = render_prose(belief, bindings, conn, player_id)
+        grant_claim(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            person_id=pid,
+            fact_id=fid,
+            source_type=str(raw_src),
+            source_person_id=src_person,
+            belief=belief,
+            confidence=effect.get("confidence", "certain"),
+            keep_source_private=bool(effect.get("keep_source_private", False)),
+        )
+        return
+
+    if etype in ("set_fact", "fact_set"):
+        fid = resolve_ref(effect["fact"], bindings, player_id)
+        exists = conn.execute("SELECT 1 FROM facts WHERE id = ?", (fid,)).fetchone() is not None
+        payload: dict[str, Any] = {"fact_id": fid}
+        if "statement" in effect or "summary" in effect:
+            payload["summary"] = render_prose(
+                effect.get("statement", effect.get("summary", "")), bindings, conn, player_id
+            )
+        if "truth" in effect:
+            payload["is_true"] = bool(effect["truth"])
+        if "hidden" in effect:
+            payload["hidden"] = bool(effect["hidden"])
+        if "details" in effect:
+            payload["details"] = effect["details"]
+        if "about" in effect:
+            payload["about"] = [resolve_ref(a, bindings, player_id) for a in effect["about"]]
+        if exists:
+            event_log.append(
+                sim_time=sim_time,
+                event_type="fact_updated",
+                actor_id="system",
+                visibility="public" if payload.get("hidden") is False else "system",
+                payload=payload,
+            )
+        else:
+            payload.setdefault("summary", fid)
+            payload.setdefault("situation_id", situation_id)
+            event_log.append(
+                sim_time=sim_time,
+                event_type="fact_recorded",
+                actor_id="system",
+                visibility="public" if payload.get("hidden") is False else "system",
+                payload=payload,
+            )
+        return
+
+    if etype == "set_value":
+        subj = resolve_ref(effect["subject"], bindings, player_id)
+        key = effect["key"]
+        val = effect["value"]
+        event_log.append(
+            sim_time=sim_time,
+            event_type="attribute_set",
+            actor_id="system",
+            visibility="system",
+            payload={"subject_id": subj, "key": key, "value": val},
+        )
+        return
+
+    if etype == "add_value":
+        subj = resolve_ref(effect["subject"], bindings, player_id)
+        key = effect["key"]
+        cur = get_attribute(conn, subj, key, 0)
+        new_val = round((cur or 0) + effect["delta"], 6) if isinstance(effect["delta"], float) else (cur or 0) + effect["delta"]
+        event_log.append(
+            sim_time=sim_time,
+            event_type="attribute_set",
+            actor_id="system",
+            visibility="system",
+            payload={"subject_id": subj, "key": key, "value": new_val},
+        )
+        return
+
+    if etype in ("physical_value_change", "change_physical_value", "set_physical_value"):
+        target = resolve_ref(effect.get("target") or effect.get("fact") or effect.get("subject"), bindings, player_id)
+        field = effect.get("field") or effect.get("key")
+        old_val = get_attribute(conn, target, field)
+        if "set" in effect:
+            new_val = effect["set"]
+        elif "delta" in effect:
+            new_val = (old_val or 0) + effect["delta"]
+        elif "multiply" in effect:
+            new_val = (old_val or 0) * effect["multiply"]
+        else:
+            new_val = effect.get("value")
+        fact_exists = conn.execute("SELECT 1 FROM facts WHERE id = ?", (target,)).fetchone() is not None
+        payload: dict[str, Any] = {
+            "fact_id": target if fact_exists else None,
+            "subject_id": target,
+            "situation_id": situation_id,
+            "field": field,
+            "old_value": old_val,
+            "new_value": new_val,
+        }
+        if "summary" in effect:
+            payload["summary"] = render_prose(effect["summary"], bindings, conn, player_id)
+        event_log.append(
+            sim_time=sim_time,
+            event_type="physical_value_changed",
+            actor_id="system",
+            visibility="system",
+            payload=payload,
+        )
+        return
+
+    if etype == "ship_status":
+        sid = resolve_ref(effect["ship"], bindings, player_id)
+        status = str(effect["status"])
+        note = render_prose(effect["note"], bindings, conn, player_id) if effect.get("note") else None
+        payload = {"ship_id": sid, "status": status}
+        if note is not None:
+            payload["note"] = note
+        if "condition" in effect:
+            payload["condition"] = effect["condition"]
+        event_log.append(
+            sim_time=sim_time,
+            event_type="ship_status_changed",
+            actor_id="system",
+            visibility="public",
+            payload=payload,
+        )
+        if status == "lost":
+            breach_ship_loss_contracts(conn, event_log, sim_time=sim_time, ship_id=sid)
+        elif status == "arrived":
+            settle_ship_return_contracts(conn, event_log, sim_time=sim_time, ship_id=sid, condition=effect.get("condition", "nominal"))
+        return
+
+    if etype in ("ship_departs", "depart_ship"):
+        sid = resolve_ref(effect["ship"], bindings, player_id)
+        ship = conn.execute("SELECT * FROM ships WHERE id = ?", (sid,)).fetchone()
+        if ship is None:
+            return
+        dur = effect.get("voyage_duration")
+        expected_return = add_duration_spec(sim_time, dur) if dur else None
+        event_log.append(
+            sim_time=sim_time,
+            event_type="ship_departed",
+            actor_id="system",
+            location_id=ship["berth_place_id"],
+            visibility="public",
+            payload={
+                "ship_id": sid,
+                "destination": effect.get("destination") or ship["destination"],
+                "expected_return_at": expected_return,
+            },
+        )
+        return
+
+    if etype in ("ship_arrives", "arrive_ship"):
+        sid = resolve_ref(effect["ship"], bindings, player_id)
+        berth = resolve_ref(effect.get("berth"), bindings, player_id)
+        condition = effect.get("condition", "nominal")
+        event_log.append(
+            sim_time=sim_time,
+            event_type="ship_arrived",
+            actor_id="system",
+            location_id=berth,
+            visibility="public",
+            payload={"ship_id": sid, "berth_place_id": berth, "condition": condition, "status": "arrived"},
+        )
+        if effect.get("settle_contracts", True):
+            settle_ship_return_contracts(conn, event_log, sim_time=sim_time, ship_id=sid, condition=condition)
+        return
+
+    if etype in ("ship_lost", "lose_ship"):
+        sid = resolve_ref(effect["ship"], bindings, player_id)
+        reason = render_prose(effect.get("reason", "Lost in transit"), bindings, conn, player_id)
+        event_log.append(
+            sim_time=sim_time,
+            event_type="ship_lost",
+            actor_id="system",
+            visibility="public",
+            payload={"ship_id": sid, "reason": reason},
+        )
+        if effect.get("default_contracts", True):
+            breach_ship_loss_contracts(conn, event_log, sim_time=sim_time, ship_id=sid)
+        return
+
+    if etype in ("emit_trace", "trace_appears", "add_trace"):
+        seq_suffix = f"ev-{event_log.last_seq() + 1}"
+        _emit_trace(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            situation_id=situation_id,
+            bindings=bindings,
+            trace=effect,
+            suffix=seq_suffix,
+            player_id=player_id,
+        )
+        return
+
+    if etype == "adjust_trust":
+        person = resolve_ref(effect["person"], bindings, player_id)
+        other = resolve_ref(effect["other"], bindings, player_id)
+        delta = int(effect["delta"])
+        note = render_prose(effect.get("note", ""), bindings, conn, player_id)
+        event_log.append(
+            sim_time=sim_time,
+            event_type="relationship_updated",
+            actor_id=person,
+            visibility="private",
+            payload={"person_id": person, "target_id": other, "trust_delta": delta, "note": note},
+        )
+        return
+
+    if etype == "schedule":
+        due_time = add_duration_spec(sim_time, effect["after"])
+        sched_id = effect.get("id") or f"sched-eff-{situation_id or 'world'}-{event_log.last_seq() + 1}"
+        # Deliberately pass situation_id=None so post-resolution scheduled consequences survive resolve_situation!
+        schedule_due_event(
+            event_log,
+            sim_time=sim_time,
+            due_id=sched_id,
+            due_time=due_time,
+            priority=PRIORITY_PRESSURE,
+            kind="scheduled_effects",
+            payload={
+                "origin_situation_id": situation_id,
+                "bindings": bindings,
+                "if": effect.get("if", []),
+                "effects": effect.get("effects", []),
+            },
+            situation_id=None,
+        )
+        return
+
+    if etype == "resolve_situation":
+        target_sit = resolve_ref(effect.get("situation") or situation_id, bindings, player_id)
+        outcome_id = effect.get("outcome", "resolved")
+        summary = render_prose(effect.get("summary", ""), bindings, conn, player_id)
+        sit_row = conn.execute("SELECT resolved FROM situations WHERE id = ?", (target_sit,)).fetchone()
+        if sit_row and not sit_row["resolved"]:
+            event_log.append(
+                sim_time=sim_time,
+                event_type="situation_resolved",
+                actor_id="system",
+                visibility="system",
+                payload={
+                    "situation_id": target_sit,
+                    "outcome_id": outcome_id,
+                    "kind": "resolution",
+                    "summary": summary,
+                    "status": f"resolved:{outcome_id}",
+                },
+            )
+            cancel_pending_by_situation(
+                conn, event_log, sim_time=sim_time, situation_id=target_sit, reason="situation_resolved"
+            )
+        return
+
+    if etype == "set_var":
+        if situation_id:
+            event_log.append(
+                sim_time=sim_time,
+                event_type="situation_var_set",
+                actor_id="system",
+                visibility="system",
+                payload={"situation_id": situation_id, "name": effect["name"], "value": effect["value"]},
+            )
+        return
+
+    if etype == "set_status":
+        if situation_id:
+            event_log.append(
+                sim_time=sim_time,
+                event_type="situation_status_changed",
+                actor_id="system",
+                visibility="system",
+                payload={"situation_id": situation_id, "status": effect["status"]},
+            )
+        return
+
+    if etype in ("resolve_default", "roll_default_outcome"):
+        if situation_id:
+            trigger_default_outcome(conn, event_log, sim_time=sim_time, situation_id=situation_id)
+        return
+
+    if etype == "post_job":
+        next_job = int(get_meta(conn, "next_job_num", "1") or "1")
+        job_id = effect.get("job_id") or f"job-{next_job:04d}"
+        event_log.append(
+            sim_time=sim_time,
+            event_type="job_created",
+            actor_id="system",
+            location_id=resolve_ref(effect["location"], bindings, player_id),
+            visibility="public",
+            payload={
+                "job_id": job_id,
+                "title": render_prose(effect["title"], bindings, conn, player_id),
+                "employer_id": resolve_ref(effect["employer"], bindings, player_id),
+                "location_id": resolve_ref(effect["location"], bindings, player_id),
+                "pay": int(effect["pay"]),
+                "duration_hours": int(effect.get("duration_hours", 4)),
+                "job_kind": effect.get("job_kind", "shift"),
+                "repeatable": bool(effect.get("repeatable", False)),
+                "situation_id": situation_id,
+                "increment_counter": True,
+            },
+        )
+        return
+
+    raise ValueError(f"Unsupported effect type: {etype!r}")
+
+
+# ---------- Pressures, NPC Actions, Scheduled Effects, Resolutions, Exclusive Default Outcomes ----------
+
+def fire_situation_pressure(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    situation_id: str,
+    pressure_index: int,
+) -> bool:
+    """Evaluate and execute one scheduled pressure if situation is still unresolved."""
+    sit = conn.execute("SELECT * FROM situations WHERE id = ?", (situation_id,)).fetchone()
+    if sit is None or sit["resolved"]:
+        return False
+    template = json.loads(sit["template_json"])
+    pressures = template.get("pressures", [])
+    if pressure_index >= len(pressures):
+        return False
+    pressure = pressures[pressure_index]
+    bindings = json.loads(sit["bindings_json"])
+    player_id = get_meta(conn, "player_id", "kash") or "kash"
+
+    if not evaluate_all_conditions(
+        conn, pressure.get("if", []), bindings=bindings, sit_row=sit, player_id=player_id
+    ):
+        return False
+
+    rule_id = pressure.get("id", f"pressure-{pressure_index}")
+    event_log.append(
+        sim_time=sim_time,
+        event_type="situation_rule_fired",
+        actor_id="system",
+        visibility="system",
+        payload={"situation_id": situation_id, "rule_id": rule_id},
+    )
+    for eff in pressure.get("effects", []):
+        cur_sit = conn.execute("SELECT resolved FROM situations WHERE id = ?", (situation_id,)).fetchone()
+        if cur_sit and cur_sit["resolved"]:
+            break
+        execute_effect(
+            conn, event_log, eff,
+            sim_time=sim_time, situation_id=situation_id, bindings=bindings, player_id=player_id,
+        )
+
+    evaluate_all_situations_resolutions(conn, event_log, sim_time=sim_time)
+    return True
+
+
+def fire_situation_npc_action(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    situation_id: str,
+    action_index: int,
+) -> bool:
+    """Execute a scheduled NPC action (`actions[].npc`) if its conditions hold."""
+    sit = conn.execute("SELECT * FROM situations WHERE id = ?", (situation_id,)).fetchone()
+    if sit is None or sit["resolved"]:
+        return False
+    template = json.loads(sit["template_json"])
+    actions = template.get("actions", [])
+    if action_index >= len(actions):
+        return False
+    act = actions[action_index]
+    npc_cfg = act.get("npc") or {}
+    bindings = json.loads(sit["bindings_json"])
+    player_id = get_meta(conn, "player_id", "kash") or "kash"
+
+    who_id = resolve_ref(npc_cfg.get("who"), bindings, player_id)
+    if who_id:
+        p_row = conn.execute("SELECT status FROM people WHERE id = ?", (who_id,)).fetchone()
+        if p_row is None or p_row["status"] != "alive":
+            return False
+
+    conds = npc_cfg.get("if", act.get("if", []))
+    if not evaluate_all_conditions(conn, conds, bindings=bindings, sit_row=sit, player_id=player_id):
+        return False
+
+    rule_id = f"npc-action:{act.get('id', action_index)}"
+    event_log.append(
+        sim_time=sim_time,
+        event_type="situation_rule_fired",
+        actor_id=who_id or "system",
+        visibility="system",
+        payload={"situation_id": situation_id, "rule_id": rule_id},
+    )
+    for eff in act.get("effects", []):
+        execute_effect(
+            conn, event_log, eff,
+            sim_time=sim_time, situation_id=situation_id, bindings=bindings, player_id=player_id,
+        )
+
+    evaluate_all_situations_resolutions(conn, event_log, sim_time=sim_time)
+    return True
+
+
+def fire_scheduled_effects(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    payload: dict[str, Any],
+) -> bool:
+    """Execute follow-on effects enqueued by a `schedule` effect (even after resolution)."""
+    bindings = payload.get("bindings", {})
+    origin_sit = payload.get("origin_situation_id")
+    player_id = get_meta(conn, "player_id", "kash") or "kash"
+    sit_row = (
+        conn.execute("SELECT * FROM situations WHERE id = ?", (origin_sit,)).fetchone()
+        if origin_sit
+        else None
+    )
+    conds = payload.get("if", [])
+    if conds and not evaluate_all_conditions(conn, conds, bindings=bindings, sit_row=sit_row, player_id=player_id):
+        return False
+    for eff in payload.get("effects", []):
+        execute_effect(
+            conn, event_log, eff,
+            sim_time=sim_time, situation_id=origin_sit, bindings=bindings, player_id=player_id,
+        )
+    evaluate_all_situations_resolutions(conn, event_log, sim_time=sim_time)
+    return True
+
+
+def fire_situation_trace(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    situation_id: str,
+    trace_index: int,
+) -> bool:
+    sit = conn.execute("SELECT * FROM situations WHERE id = ?", (situation_id,)).fetchone()
+    if sit is None:
+        return False
+    template = json.loads(sit["template_json"])
+    traces = template.get("traces", [])
+    if trace_index >= len(traces):
+        return False
+    bindings = json.loads(sit["bindings_json"])
+    player_id = get_meta(conn, "player_id", "kash") or "kash"
+    _emit_trace(
+        conn, event_log, sim_time=sim_time, situation_id=situation_id,
+        bindings=bindings, trace=traces[trace_index], suffix=f"timed-{trace_index}", player_id=player_id,
+    )
+    return True
+
+
+def trigger_default_outcome(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    situation_id: str,
+) -> str | None:
+    """Resolve an unresolved situation via exclusive weighted first-match default_outcomes."""
+    sit = conn.execute("SELECT * FROM situations WHERE id = ?", (situation_id,)).fetchone()
+    if sit is None or sit["resolved"]:
+        return None
+
+    template = json.loads(sit["template_json"])
+    outcomes = template.get("default_outcomes", [])
+    if not outcomes:
+        return None
+    bindings = json.loads(sit["bindings_json"])
+    player_id = get_meta(conn, "player_id", "kash") or "kash"
+
+    eligible = [
+        (idx, out)
+        for idx, out in enumerate(outcomes)
+        if evaluate_all_conditions(conn, out.get("if", []), bindings=bindings, sit_row=sit, player_id=player_id)
+    ]
+    if not eligible:
+        return None
+
+    seed = int(sit["seed"])
+    roll = deterministic_float(seed, situation_id, "default_outcome")
+    total_chance = sum(float(out.get("chance", 1.0)) for _, out in eligible)
+    target = roll * total_chance if total_chance > 0 else 0.0
+
+    chosen_idx, chosen = eligible[-1]
+    acc = 0.0
+    for idx, out in eligible:
+        acc += float(out.get("chance", 1.0))
+        if target < acc:
+            chosen_idx, chosen = idx, out
+            break
+
+    outcome_id = chosen.get("id", f"default-{chosen_idx}")
+    summary = render_prose(chosen.get("summary", ""), bindings, conn, player_id)
+
+    event_log.append(
+        sim_time=sim_time,
+        event_type="chance_rolled",
+        actor_id="system",
+        visibility="system",
+        payload={
+            "situation_id": situation_id,
+            "domain": "default_outcome",
+            "seed": seed,
+            "roll": roll,
+            "selected_outcome": outcome_id,
+        },
+    )
+
+    # Execute effects first (note: VOCABULARY.md outcomes may include schedule + resolve_situation!)
+    for eff in chosen.get("effects", []):
+        execute_effect(
+            conn, event_log, eff,
+            sim_time=sim_time, situation_id=situation_id, bindings=bindings, player_id=player_id,
+        )
+
+    # Ensure resolved even if outcome effects omitted explicit resolve_situation
+    after_row = conn.execute("SELECT resolved FROM situations WHERE id = ?", (situation_id,)).fetchone()
+    if after_row and not after_row["resolved"]:
+        event_log.append(
+            sim_time=sim_time,
+            event_type="situation_resolved",
+            actor_id="system",
+            visibility="system",
+            payload={
+                "situation_id": situation_id,
+                "outcome_id": outcome_id,
+                "kind": "default_outcome",
+                "roll": roll,
+                "summary": summary,
+                "status": f"resolved:{outcome_id}",
+            },
+        )
+        cancel_pending_by_situation(
+            conn, event_log, sim_time=sim_time, situation_id=situation_id, reason="situation_resolved"
+        )
+    return outcome_id
+
+
+def evaluate_situation_resolutions(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    situation_id: str,
+) -> str | None:
+    """Evaluate exclusive first-match resolutions for one active situation."""
+    sit = conn.execute("SELECT * FROM situations WHERE id = ?", (situation_id,)).fetchone()
+    if sit is None or sit["resolved"]:
+        return None
+
+    template = json.loads(sit["template_json"])
+    bindings = json.loads(sit["bindings_json"])
+    fired = set(json.loads(sit["fired_rules_json"]))
+    player_id = get_meta(conn, "player_id", "kash") or "kash"
+
+    for idx, res in enumerate(template.get("resolutions", [])):
+        res_id = res.get("id", f"resolution-{idx}")
+        resolves = not bool(res.get("only_effect_no_resolve", False)) and res.get("resolves", True)
+        if not resolves and res_id in fired:
+            continue
+        if not evaluate_all_conditions(conn, res.get("if", []), bindings=bindings, sit_row=sit, player_id=player_id):
+            continue
+
+        if not resolves:
+            event_log.append(
+                sim_time=sim_time,
+                event_type="situation_rule_fired",
+                actor_id="system",
+                visibility="system",
+                payload={"situation_id": situation_id, "rule_id": res_id},
+            )
+            for eff in res.get("effects", []):
+                execute_effect(
+                    conn, event_log, eff,
+                    sim_time=sim_time, situation_id=situation_id, bindings=bindings, player_id=player_id,
+                )
+            sit = conn.execute("SELECT * FROM situations WHERE id = ?", (situation_id,)).fetchone()
+            fired = set(json.loads(sit["fired_rules_json"]))
+            continue
+
+        summary = render_prose(res.get("summary", ""), bindings, conn, player_id)
+        # Execute resolution effects (including any post-resolution `schedule` effects!)
+        for eff in res.get("effects", []):
+            execute_effect(
+                conn, event_log, eff,
+                sim_time=sim_time, situation_id=situation_id, bindings=bindings, player_id=player_id,
+            )
+        after_row = conn.execute("SELECT resolved FROM situations WHERE id = ?", (situation_id,)).fetchone()
+        if after_row and not after_row["resolved"]:
+            event_log.append(
+                sim_time=sim_time,
+                event_type="situation_resolved",
+                actor_id="system",
+                visibility="system",
+                payload={
+                    "situation_id": situation_id,
+                    "outcome_id": res_id,
+                    "kind": "resolution",
+                    "summary": summary,
+                    "status": f"resolved:{res_id}",
+                },
+            )
+            cancel_pending_by_situation(
+                conn, event_log, sim_time=sim_time, situation_id=situation_id, reason="situation_resolved"
+            )
+        return res_id
+
+    return None
+
+
+def evaluate_all_situations_resolutions(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+) -> list[tuple[str, str]]:
+    """Evaluate resolutions across all active situations in deterministic ID order."""
+    rows = conn.execute(
+        "SELECT id FROM situations WHERE resolved = 0 ORDER BY id ASC"
+    ).fetchall()
+    resolved_list: list[tuple[str, str]] = []
+    for r in rows:
+        outcome = evaluate_situation_resolutions(conn, event_log, sim_time=sim_time, situation_id=r["id"])
+        if outcome:
+            resolved_list.append((r["id"], outcome))
+    return resolved_list
+
+
+# ---------- Situation Action Discovery & Lead Filtering ----------
+
+def _extract_required_player_facts(conditions: list[dict[str, Any]], bindings: dict[str, dict[str, str]], player_id: str) -> set[str]:
+    """Extract all fact IDs that appear inside positive `person_knows($player, $fact)` conditions."""
+    facts: set[str] = set()
+    for cond in conditions:
+        ctype = _verb(cond)
+        if ctype in ("person_knows", "fact_learned", "knows"):
+            who = resolve_ref(cond.get("person"), bindings, player_id)
+            if who == player_id:
+                facts.add(resolve_ref(cond["fact"], bindings, player_id))
+        elif ctype in ("any", "all"):
+            facts.update(_extract_required_player_facts(cond.get("conds") or cond.get("conditions") or [], bindings, player_id))
+    return facts
+
+
+def _extract_unlearned_target_facts(conditions: list[dict[str, Any]], bindings: dict[str, dict[str, str]], player_id: str) -> set[str]:
+    """If an action's ONLY condition(s) are `not person_knows($player, X)`, return those target fact IDs (indicating a lead)."""
+    if not conditions:
+        return set()
+    targets: set[str] = set()
+    for cond in conditions:
+        if _verb(cond) != "not":
+            return set()
+        inner = cond.get("cond") or cond.get("condition") or {}
+        if _verb(inner) not in ("person_knows", "fact_learned", "knows"):
+            return set()
+        who = resolve_ref(inner.get("person"), bindings, player_id)
+        if who != player_id:
+            return set()
+        targets.add(resolve_ref(inner["fact"], bindings, player_id))
+    return targets
+
+
+def is_lead_action(action: dict[str, Any], bindings: dict[str, dict[str, str]], player_id: str) -> bool:
+    """True if the action's only condition is that the player does not know something yet."""
+    conds = action.get("if", [])
+    return len(_extract_unlearned_target_facts(conds, bindings, player_id)) > 0
+
+
+def is_lead_pointed(
+    conn: sqlite3.Connection,
+    *,
+    action: dict[str, Any],
+    bindings: dict[str, dict[str, str]],
+    player_id: str,
+    place_id: str,
+) -> bool:
+    """Check whether a trace, conversation, or visible sign has pointed the player to this lead action."""
+    pointed = set(json.loads(get_meta(conn, "pointed_leads_json", "[]") or "[]"))
+    target_facts = _extract_unlearned_target_facts(action.get("if", []), bindings, player_id)
+    with_id = resolve_ref(action.get("with"), bindings, player_id) if action.get("with") else None
+    at_id = resolve_ref(action.get("at"), bindings, player_id) if action.get("at") else None
+
+    if action["id"] in pointed:
+        return True
+    if with_id and (f"person:{with_id}" in pointed or with_id in pointed):
+        return True
+    if at_id and f"place:{at_id}" in pointed:
+        return True
+    for fid in target_facts:
+        if f"fact:{fid}" in pointed or fid in pointed:
+            return True
+
+    # Check if any public trace at this place points to one of the target facts
+    for fid in target_facts:
+        row = conn.execute(
+            """
+            SELECT t.id FROM traces t
+            LEFT JOIN facts f ON f.id = t.reveals_fact_id
+            WHERE t.place_id = ? AND t.reveals_fact_id = ?
+              AND t.visibility = 'public'
+              AND (f.id IS NULL OR f.visibility = 'public')
+            LIMIT 1
+            """,
+            (place_id, fid),
+        ).fetchone()
+        if row is not None:
+            return True
+
+    # Check if player already learned any fact whose `about` points to this place or `with` person
+    known_rows = conn.execute(
+        """
+        SELECT f.about_json FROM knowledge_claims c
+        JOIN facts f ON f.id = c.fact_id
+        WHERE c.person_id = ?
+        """,
+        (player_id,),
+    ).fetchall()
+    for kr in known_rows:
+        about = set(json.loads(kr["about_json"]))
+        if with_id and with_id in about:
+            return True
+        if at_id and at_id in about:
+            return True
+
+    return False
+
+
+def list_available_actions(
+    conn: sqlite3.Connection,
+    *,
+    player_id: str,
+    place_id: str,
+    include_unpointed_leads: bool = False,
+) -> list[dict[str, Any]]:
+    """Return situation actions the player knows are possible here and now."""
+    present_ids = {
+        r["id"]
+        for r in conn.execute(
+            "SELECT id FROM people WHERE location_id = ? AND status = 'alive'",
+            (place_id,),
+        ).fetchall()
+    }
+    rows = conn.execute("SELECT * FROM situations WHERE resolved = 0 ORDER BY id ASC").fetchall()
+    available: list[dict[str, Any]] = []
+
+    for sit in rows:
+        template = json.loads(sit["template_json"])
+        bindings = json.loads(sit["bindings_json"])
+        for act in template.get("actions", []):
+            # Skip purely NPC-only actions if they have an npc block and player isn't supposed to run them
+            if act.get("npc") and not act.get("player_allowed", False):
+                continue
+            at_id = resolve_ref(act.get("at"), bindings, player_id) if act.get("at") else None
+            if at_id and at_id != place_id:
+                continue
+            with_id = resolve_ref(act.get("with"), bindings, player_id) if act.get("with") else None
+            if with_id and with_id not in present_ids:
+                continue
+
+            conds = act.get("if", [])
+            # Must know all required facts
+            req_facts = _extract_required_player_facts(conds, bindings, player_id)
+            if any(not person_knows(conn, player_id, fid) for fid in req_facts):
+                continue
+
+            # All conditions must hold right now
+            if not evaluate_all_conditions(conn, conds, bindings=bindings, sit_row=sit, player_id=player_id):
+                continue
+
+            # Lead gating (Third additions)
+            if not include_unpointed_leads and is_lead_action(act, bindings, player_id):
+                if not is_lead_pointed(conn, action=act, bindings=bindings, player_id=player_id, place_id=place_id):
+                    continue
+
+            cost = act.get("cost") or {}
+            available.append(
+                {
+                    "id": act["id"],
+                    "situation_id": sit["id"],
+                    "label": render_prose(act.get("label", act["id"]), bindings, conn, player_id),
+                    "at": at_id,
+                    "with": with_id,
+                    "cost": {
+                        "money": int(cost.get("money", 0)),
+                        "minutes": int(cost.get("minutes", 0)),
+                    },
+                }
+            )
+    return available
+
+
+def find_situation_action(
+    conn: sqlite3.Connection,
+    action_id: str,
+) -> tuple[sqlite3.Row, dict[str, Any], dict[str, dict[str, str]]] | None:
+    """Find an action by id across unresolved situations."""
+    rows = conn.execute("SELECT * FROM situations WHERE resolved = 0 ORDER BY id ASC").fetchall()
+    for sit in rows:
+        template = json.loads(sit["template_json"])
+        bindings = json.loads(sit["bindings_json"])
+        for act in template.get("actions", []):
+            if act.get("id") == action_id:
+                return sit, act, bindings
+    return None
