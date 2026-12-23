@@ -1,0 +1,405 @@
+"""SQLite schema and connection management for Methuselah."""
+
+from __future__ import annotations
+
+from pathlib import Path
+import sqlite3
+
+SCHEMA_VERSION = 2
+
+# Derived tables that are wiped and rebuilt solely from the append-only `events` table.
+DERIVED_TABLES = [
+    "state_meta",
+    "places",
+    "routes",
+    "accounts",
+    "ledger_entries",
+    "ledger_lines",
+    "people",
+    "schedules",
+    "relationships",
+    "ships",
+    "ship_timetable",
+    "facts",
+    "knowledge_claims",
+    "debts",
+    "contracts",
+    "jobs",
+    "promises",
+    "proposals",
+    "situations",
+    "traces",
+    "due_events",
+]
+
+EVENT_LOG_SCHEMA = """
+CREATE TABLE IF NOT EXISTS events (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    sim_time TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    actor_id TEXT,
+    location_id TEXT,
+    visibility TEXT NOT NULL DEFAULT 'public',
+    payload_json TEXT NOT NULL,
+    prev_hash TEXT NOT NULL,
+    event_hash TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_events_type ON events(event_type);
+CREATE INDEX IF NOT EXISTS idx_events_time ON events(sim_time);
+CREATE INDEX IF NOT EXISTS idx_events_actor ON events(actor_id);
+CREATE INDEX IF NOT EXISTS idx_events_location ON events(location_id);
+
+CREATE TABLE IF NOT EXISTS runtime_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+"""
+
+DERIVED_SCHEMA = """
+CREATE TABLE IF NOT EXISTS state_meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS places (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    district TEXT NOT NULL DEFAULT '',
+    gravity_g REAL NOT NULL DEFAULT 0.03,
+    description TEXT NOT NULL,
+    open_hours_json TEXT,
+    tags_json TEXT NOT NULL DEFAULT '[]'
+);
+
+CREATE TABLE IF NOT EXISTS routes (
+    from_place_id TEXT NOT NULL,
+    to_place_id TEXT NOT NULL,
+    travel_minutes INTEGER NOT NULL,
+    PRIMARY KEY (from_place_id, to_place_id)
+);
+
+CREATE TABLE IF NOT EXISTS accounts (
+    id TEXT PRIMARY KEY,
+    owner_type TEXT NOT NULL,
+    owner_id TEXT,
+    name TEXT NOT NULL,
+    allow_negative INTEGER NOT NULL DEFAULT 0,
+    balance INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS ledger_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_seq INTEGER NOT NULL,
+    sim_time TEXT NOT NULL,
+    entry_type TEXT NOT NULL,
+    description TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_ledger_entries_event ON ledger_entries(event_seq);
+
+CREATE TABLE IF NOT EXISTS ledger_lines (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    entry_id INTEGER NOT NULL REFERENCES ledger_entries(id),
+    account_id TEXT NOT NULL REFERENCES accounts(id),
+    delta INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_ledger_lines_account ON ledger_lines(account_id);
+CREATE INDEX IF NOT EXISTS idx_ledger_lines_entry ON ledger_lines(entry_id);
+
+CREATE TABLE IF NOT EXISTS people (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    age INTEGER NOT NULL,
+    remembered_age INTEGER,
+    role TEXT NOT NULL DEFAULT '',
+    job_title TEXT NOT NULL DEFAULT '',
+    job_place_id TEXT,
+    job_pay INTEGER NOT NULL DEFAULT 0,
+    district TEXT NOT NULL DEFAULT '',
+    home_place_id TEXT NOT NULL,
+    location_id TEXT NOT NULL,
+    activity TEXT NOT NULL DEFAULT 'idle',
+    status TEXT NOT NULL DEFAULT 'alive',
+    died_at TEXT,
+    ship_id TEXT,
+    is_player INTEGER NOT NULL DEFAULT 0,
+    bunk_place_id TEXT,
+    bunk_paid_until TEXT,
+    heir_id TEXT,
+    public_bio TEXT NOT NULL DEFAULT '',
+    private_notes TEXT NOT NULL DEFAULT '',
+    traits_json TEXT NOT NULL DEFAULT '[]',
+    wants_json TEXT NOT NULL DEFAULT '[]',
+    skills_json TEXT NOT NULL DEFAULT '[]',
+    tags_json TEXT NOT NULL DEFAULT '[]',
+    override_location_id TEXT,
+    override_activity TEXT,
+    override_until TEXT
+);
+
+CREATE TABLE IF NOT EXISTS schedules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    person_id TEXT NOT NULL,
+    days_json TEXT NOT NULL,
+    from_minute INTEGER NOT NULL,
+    to_minute INTEGER NOT NULL,
+    location_id TEXT NOT NULL,
+    activity TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_schedules_person ON schedules(person_id);
+
+CREATE TABLE IF NOT EXISTS relationships (
+    person_id TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    trust INTEGER NOT NULL DEFAULT 0,
+    kind TEXT NOT NULL DEFAULT 'acquaintance',
+    note TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (person_id, target_id)
+);
+
+CREATE TABLE IF NOT EXISTS ships (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    ship_kind TEXT NOT NULL,
+    berth_place_id TEXT,
+    status TEXT NOT NULL,
+    captain_id TEXT,
+    berths INTEGER NOT NULL DEFAULT 0,
+    required_crew INTEGER NOT NULL DEFAULT 0,
+    crew_ids_json TEXT NOT NULL DEFAULT '[]',
+    route_json TEXT NOT NULL DEFAULT '{}',
+    departure_conditions_json TEXT NOT NULL DEFAULT '{}',
+    destination TEXT,
+    voyage_hours INTEGER NOT NULL DEFAULT 0,
+    departed_at TEXT,
+    expected_return_at TEXT,
+    condition TEXT NOT NULL DEFAULT 'nominal',
+    notes TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS ship_timetable (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ship_id TEXT NOT NULL,
+    route_name TEXT NOT NULL,
+    destination TEXT NOT NULL,
+    cycle_hours INTEGER NOT NULL,
+    in_dock_hours INTEGER NOT NULL,
+    first_departure_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS facts (
+    id TEXT PRIMARY KEY,
+    category TEXT NOT NULL DEFAULT 'world',
+    visibility TEXT NOT NULL,
+    subject_id TEXT,
+    situation_id TEXT,
+    about_json TEXT NOT NULL DEFAULT '[]',
+    summary TEXT NOT NULL,
+    is_true INTEGER NOT NULL DEFAULT 1,
+    details_json TEXT NOT NULL DEFAULT '{}',
+    created_event_seq INTEGER NOT NULL,
+    updated_event_seq INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_facts_visibility ON facts(visibility);
+CREATE INDEX IF NOT EXISTS idx_facts_situation ON facts(situation_id);
+CREATE INDEX IF NOT EXISTS idx_facts_subject ON facts(subject_id);
+
+CREATE TABLE IF NOT EXISTS knowledge_claims (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    person_id TEXT NOT NULL,
+    fact_id TEXT NOT NULL,
+    belief TEXT NOT NULL,
+    confidence TEXT NOT NULL DEFAULT 'certain',
+    is_accurate INTEGER NOT NULL DEFAULT 1,
+    source_type TEXT NOT NULL,
+    source_person_id TEXT,
+    keep_source_private INTEGER NOT NULL DEFAULT 0,
+    willing_when_json TEXT,
+    source_event_seq INTEGER NOT NULL,
+    learned_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_claims_person ON knowledge_claims(person_id);
+CREATE INDEX IF NOT EXISTS idx_claims_fact ON knowledge_claims(fact_id);
+CREATE INDEX IF NOT EXISTS idx_claims_person_fact ON knowledge_claims(person_id, fact_id);
+
+CREATE TABLE IF NOT EXISTS debts (
+    id TEXT PRIMARY KEY,
+    debtor_account_id TEXT NOT NULL,
+    creditor_account_id TEXT NOT NULL,
+    principal INTEGER NOT NULL,
+    remaining INTEGER NOT NULL,
+    interest_pct REAL NOT NULL DEFAULT 0.0,
+    reason TEXT NOT NULL,
+    due_at TEXT,
+    status TEXT NOT NULL DEFAULT 'open',
+    situation_id TEXT,
+    contract_id TEXT,
+    created_event_seq INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS contracts (
+    id TEXT PRIMARY KEY,
+    contract_type TEXT NOT NULL,
+    title TEXT NOT NULL,
+    proposer_id TEXT NOT NULL,
+    counterparty_id TEXT NOT NULL,
+    payee_account_id TEXT,
+    hold_account_id TEXT,
+    subject_id TEXT,
+    situation_id TEXT,
+    contingent_on_ship_id TEXT,
+    amount INTEGER NOT NULL DEFAULT 0,
+    interest_pct REAL NOT NULL DEFAULT 0.0,
+    contributors_json TEXT NOT NULL DEFAULT '[]',
+    due_at TEXT,
+    expires_at TEXT,
+    condition_text TEXT NOT NULL DEFAULT '',
+    terms_text TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'offered',
+    signed_by_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    signed_at TEXT,
+    ended_at TEXT,
+    created_event_seq INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS jobs (
+    id TEXT PRIMARY KEY,
+    title TEXT NOT NULL,
+    employer_id TEXT NOT NULL,
+    location_id TEXT NOT NULL,
+    pay INTEGER NOT NULL,
+    duration_hours INTEGER NOT NULL DEFAULT 4,
+    job_kind TEXT NOT NULL DEFAULT 'shift',
+    repeatable INTEGER NOT NULL DEFAULT 0,
+    due_at TEXT,
+    destination_place_id TEXT,
+    recipient_id TEXT,
+    subject_id TEXT,
+    situation_id TEXT,
+    status TEXT NOT NULL DEFAULT 'open',
+    holder_id TEXT,
+    notes TEXT NOT NULL DEFAULT '',
+    created_event_seq INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS promises (
+    id TEXT PRIMARY KEY,
+    promiser_id TEXT NOT NULL,
+    promisee_id TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    due_at TEXT,
+    status TEXT NOT NULL DEFAULT 'open',
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    resolved_at TEXT,
+    created_event_seq INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS proposals (
+    id TEXT PRIMARY KEY,
+    action_type TEXT NOT NULL,
+    proposer_id TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    params_json TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    by_player_text TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    resolved_at TEXT,
+    created_event_seq INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS situations (
+    id TEXT PRIMARY KEY,
+    template_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'general',
+    status TEXT NOT NULL DEFAULT 'active',
+    resolved INTEGER NOT NULL DEFAULT 0,
+    resolved_outcome TEXT,
+    seed INTEGER NOT NULL,
+    started_at TEXT NOT NULL,
+    bindings_json TEXT NOT NULL DEFAULT '{}',
+    vars_json TEXT NOT NULL DEFAULT '{}',
+    fired_rules_json TEXT NOT NULL DEFAULT '[]',
+    template_json TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS traces (
+    id TEXT PRIMARY KEY,
+    situation_id TEXT,
+    place_id TEXT,
+    person_id TEXT,
+    channel TEXT NOT NULL DEFAULT 'notice',
+    visibility TEXT NOT NULL DEFAULT 'public',
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    reveals_fact_id TEXT,
+    min_trust INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    created_event_seq INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_traces_place ON traces(place_id);
+CREATE INDEX IF NOT EXISTS idx_traces_person ON traces(person_id);
+CREATE INDEX IF NOT EXISTS idx_traces_situation ON traces(situation_id);
+
+CREATE TABLE IF NOT EXISTS due_events (
+    id TEXT PRIMARY KEY,
+    due_time TEXT NOT NULL,
+    priority INTEGER NOT NULL,
+    kind TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    needs_player_decision INTEGER NOT NULL DEFAULT 0,
+    decision_reason TEXT,
+    situation_id TEXT,
+    status TEXT NOT NULL DEFAULT 'pending'
+);
+
+CREATE INDEX IF NOT EXISTS idx_due_events_order ON due_events(status, due_time, priority, id);
+"""
+
+
+def connect(db_path: str | Path) -> sqlite3.Connection:
+    """Open a SQLite connection configured for deterministic single-file storage."""
+    path_str = str(db_path)
+    if path_str != ":memory:":
+        Path(path_str).parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path_str)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    conn.execute("PRAGMA synchronous = NORMAL")
+    return conn
+
+
+def init_schema(conn: sqlite3.Connection) -> None:
+    """Create both event log tables and derived state tables if missing."""
+    conn.executescript(EVENT_LOG_SCHEMA)
+    conn.executescript(DERIVED_SCHEMA)
+
+
+def reset_derived_tables(conn: sqlite3.Connection) -> None:
+    """Drop and recreate all derived tables while preserving the append-only event log."""
+    conn.execute("PRAGMA foreign_keys = OFF")
+    try:
+        for table in reversed(DERIVED_TABLES):
+            conn.execute(f"DROP TABLE IF EXISTS {table}")
+        conn.executescript(DERIVED_SCHEMA)
+    finally:
+        conn.execute("PRAGMA foreign_keys = ON")
+
+
+def snapshot_derived_state(conn: sqlite3.Connection) -> dict[str, list[dict]]:
+    """Return a deterministic snapshot of all derived tables for equality verification."""
+    snap: dict[str, list[dict]] = {}
+    for table in DERIVED_TABLES:
+        cols = [r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+        order_clause = ", ".join(cols)
+        rows = conn.execute(f"SELECT * FROM {table} ORDER BY {order_clause}").fetchall()
+        snap[table] = [dict(r) for r in rows]
+    return snap

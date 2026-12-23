@@ -1,0 +1,209 @@
+"""Time helpers, duration/schedule parsing, and deterministic RNG utilities."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+import hashlib
+import random
+import re
+from typing import Any
+
+DEFAULT_START_TIME = "2260-08-14T06:50:00Z"
+
+_DURATION_TOKEN_RE = re.compile(r"(\d+)\s*([wdhms])", re.IGNORECASE)
+_DURATION_UNITS_SECONDS = {
+    "w": 7 * 86400,
+    "d": 86400,
+    "h": 3600,
+    "m": 60,
+    "s": 1,
+}
+
+_DAY_NAME_MAP = {
+    "mon": 0,
+    "monday": 0,
+    "tue": 1,
+    "tues": 1,
+    "tuesday": 1,
+    "wed": 2,
+    "wednesday": 2,
+    "thu": 3,
+    "thur": 3,
+    "thurs": 3,
+    "thursday": 3,
+    "fri": 4,
+    "friday": 4,
+    "sat": 5,
+    "saturday": 5,
+    "sun": 6,
+    "sunday": 6,
+}
+
+
+def parse_sim_time(ts: str) -> datetime:
+    """Parse an ISO-8601 UTC timestamp string into a timezone-aware datetime."""
+    if ts.endswith("Z"):
+        ts = ts[:-1] + "+00:00"
+    dt = datetime.fromisoformat(ts)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def format_sim_time(dt: datetime) -> str:
+    """Format a datetime as canonical ISO-8601 UTC string with trailing Z."""
+    utc_dt = dt.astimezone(timezone.utc).replace(microsecond=0)
+    return utc_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def parse_duration_seconds(spec: str | int | float) -> int:
+    """Parse duration like '90m', '4h', '2d', '12w', '6h10m' into integer seconds."""
+    if isinstance(spec, (int, float)):
+        if spec < 0:
+            raise ValueError(f"Duration must be non-negative: {spec}")
+        return int(spec)
+    text = spec.strip()
+    if not text:
+        raise ValueError("Empty duration string")
+    if text.isdigit():
+        # Bare integer defaults to minutes in CLI convenience contexts only if explicitly handled,
+        # reject ambiguous bare string here so callers pass units like 90m/4h/2d/12w.
+        raise ValueError(f"Duration '{spec}' must include a unit (s, m, h, d, w)")
+    pos = 0
+    total = 0
+    for match in _DURATION_TOKEN_RE.finditer(text):
+        between = text[pos : match.start()].strip()
+        if between:
+            raise ValueError(f"Invalid duration syntax: '{spec}'")
+        value = int(match.group(1))
+        unit = match.group(2).lower()
+        total += value * _DURATION_UNITS_SECONDS[unit]
+        pos = match.end()
+    if pos == 0 or text[pos:].strip():
+        raise ValueError(f"Invalid duration syntax: '{spec}'")
+    return total
+
+
+def add_duration(
+    ts: str,
+    *,
+    seconds: int = 0,
+    minutes: int = 0,
+    hours: int = 0,
+    days: int = 0,
+    weeks: int = 0,
+) -> str:
+    """Return a new canonical ISO-8601 UTC timestamp shifted by the given duration."""
+    dt = parse_sim_time(ts)
+    delta = timedelta(
+        seconds=seconds,
+        minutes=minutes,
+        hours=hours,
+        days=days,
+        weeks=weeks,
+    )
+    return format_sim_time(dt + delta)
+
+
+def add_duration_spec(ts: str, spec: str | int | float) -> str:
+    """Shift timestamp by a duration string like '90m', '3d', '9w'."""
+    return add_duration(ts, seconds=parse_duration_seconds(spec))
+
+
+def seconds_between(start_ts: str, end_ts: str) -> int:
+    """Return whole seconds from start_ts to end_ts."""
+    return int((parse_sim_time(end_ts) - parse_sim_time(start_ts)).total_seconds())
+
+
+def weekday_and_minutes(ts: str) -> tuple[int, int]:
+    """Return (weekday [0=Mon..6=Sun], minutes_since_midnight [0..1439])."""
+    dt = parse_sim_time(ts)
+    return dt.weekday(), dt.hour * 60 + dt.minute
+
+
+def weekday_name(ts: str) -> str:
+    """Return English weekday name for a sim timestamp."""
+    names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+    return names[parse_sim_time(ts).weekday()]
+
+
+def parse_time_of_day_minutes(value: Any) -> int:
+    """Parse '06:30', '24:00', 6, or 1440 into minutes since midnight [0..1440]."""
+    if isinstance(value, int):
+        if 0 <= value <= 24:
+            return value * 60
+        if 0 <= value <= 1440:
+            return value
+        raise ValueError(f"Invalid time of day integer: {value}")
+    text = str(value).strip()
+    if ":" in text:
+        parts = text.split(":")
+        h = int(parts[0])
+        m = int(parts[1])
+        return h * 60 + m
+    if text.isdigit():
+        h = int(text)
+        return h * 60 if h <= 24 else h
+    raise ValueError(f"Invalid time of day: {value!r}")
+
+
+def parse_days_spec(value: Any) -> set[int]:
+    """Parse schedule days specification into a set of weekday ints (0=Mon..6=Sun)."""
+    if value is None:
+        return {0, 1, 2, 3, 4, 5, 6}
+    if isinstance(value, list):
+        result: set[int] = set()
+        for item in value:
+            result.update(parse_days_spec(item))
+        return result
+    if isinstance(value, int):
+        if 0 <= value <= 6:
+            return {value}
+        raise ValueError(f"Invalid weekday int: {value}")
+    text = str(value).strip().lower()
+    if text in ("*", "all", "daily", "everyday", "every day", "mon-sun"):
+        return {0, 1, 2, 3, 4, 5, 6}
+    if text in ("weekdays", "weekday", "workdays"):
+        return {0, 1, 2, 3, 4}
+    if text in ("weekends", "weekend"):
+        return {5, 6}
+    if "," in text:
+        result = set()
+        for part in text.split(","):
+            result.update(parse_days_spec(part))
+        return result
+    if "-" in text:
+        left, right = [p.strip() for p in text.split("-", 1)]
+        start = _DAY_NAME_MAP[left]
+        end = _DAY_NAME_MAP[right]
+        if start <= end:
+            return set(range(start, end + 1))
+        return set(range(start, 7)) | set(range(0, end + 1))
+    if text in _DAY_NAME_MAP:
+        return {_DAY_NAME_MAP[text]}
+    raise ValueError(f"Unrecognized days spec: {value!r}")
+
+
+def is_minute_in_range(minute: int, start_minute: int, end_minute: int) -> bool:
+    """Check if minute-of-day [0..1439] falls in [start, end), supporting midnight wrap."""
+    if start_minute == end_minute:
+        return True
+    if start_minute < end_minute:
+        return start_minute <= minute < end_minute
+    return minute >= start_minute or minute < end_minute
+
+
+def deterministic_rng(seed: int, *parts: Any) -> random.Random:
+    """Create a deterministic Random instance derived from seed and domain parts."""
+    h = hashlib.sha256()
+    h.update(str(seed).encode("utf-8"))
+    for part in parts:
+        h.update(b"\x1f")
+        h.update(str(part).encode("utf-8"))
+    digest_int = int.from_bytes(h.digest()[:16], "big")
+    return random.Random(digest_int)
+
+
+def deterministic_float(seed: int, *parts: Any) -> float:
+    """Return a deterministic float in [0.0, 1.0)."""
+    return deterministic_rng(seed, *parts).random()
