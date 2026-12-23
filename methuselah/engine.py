@@ -2774,8 +2774,6 @@ class Engine:
                 promisee = self.conn.execute("SELECT * FROM people WHERE id = ?", (params["to_person_id"],)).fetchone()
                 if promisee is None or promisee["status"] != "alive":
                     raise RefusalError("Recipient is no longer available")
-                if effective_person_location(self.conn, promisee, now)[0] != player["location_id"]:
-                    raise RefusalError(f"{promisee['name']} is no longer here")
                 next_num = int(get_meta(self.conn, "next_promise_num", "1") or "1")
                 prom_id = f"prom-{next_num:04d}"
                 self.log.append(
