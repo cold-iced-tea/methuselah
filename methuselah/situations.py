@@ -2049,8 +2049,11 @@ def trigger_default_outcome(
 
     # Execute effects first (note: VOCABULARY.md outcomes may include schedule + resolve_situation!)
     for eff_idx, eff in enumerate(chosen.get("effects", [])):
+        eff_copy = dict(eff)
+        if eff_copy.get("op") in ("ship_arrives", "arrive_ship") and eff_copy.get("after"):
+            eff_copy["_scheduled_now"] = True
         execute_effect(
-            conn, event_log, eff,
+            conn, event_log, eff_copy,
             sim_time=sim_time, situation_id=situation_id, bindings=bindings, player_id=player_id,
             origin=f"sit:{situation_id}:def:{outcome_id}", effect_ordinal=eff_idx,
         )
