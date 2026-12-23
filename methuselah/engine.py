@@ -1976,6 +1976,11 @@ class Engine:
 
             matched_topics.sort(key=lambda item: item["_priority"], reverse=True)
             matched_topics_out = [{"says": item["says"], "reveals": item["reveals"]} for item in matched_topics]
+            heir_reply = improvise.heir_talk_reaction(
+                self, player_id=player["id"], npc_id=npc["id"], topic=topic, now=now
+            )
+            if heir_reply is not None:
+                matched_topics_out.insert(0, heir_reply)
 
             # Auto-complete an active delivery job when talking to the recipient at the destination about the delivery
             delivery_completed: dict[str, Any] | None = None
@@ -2537,12 +2542,20 @@ class Engine:
             at_office = player["location_id"] in CIVIC_HEIR_OFFICES
             notice = None
             if not self._has_seen_hint("heir_explanation"):
-                notice = (
-                    "Under Ceres law, naming an heir here records your intent; registering at the "
-                    "Civic Registry or Port Office gives it immediate legal effect. If you die before "
-                    "registering, your declared heir inherits after a ten-day probate delay. Without an heir, "
-                    "your remaining estate goes to public auction."
-                )
+                if at_office:
+                    notice = (
+                        "Filing an heir at this office registers it with immediate legal effect once they accept. "
+                        "They will hear about it and may accept or decline. Without an accepted heir, "
+                        "your remaining estate goes to public auction."
+                    )
+                else:
+                    notice = (
+                        "Under Ceres law, naming an heir here records your intent; registering at the "
+                        "Civic Registry or Port Office gives it immediate legal effect. They will hear about it "
+                        "and may accept or decline. If you die with an accepted declared heir before registering, "
+                        "they inherit after a ten-day probate delay; without an accepted heir, your remaining "
+                        "estate goes to public auction."
+                    )
                 self._mark_hint_shown("heir_explanation")
             return self._create_proposal(
                 action_type="heir_name",
@@ -2926,15 +2939,13 @@ class Engine:
                 if heir is None or heir["status"] != "alive":
                     raise RefusalError("Named heir is no longer alive")
                 registered = player["location_id"] in CIVIC_HEIR_OFFICES
-                self.log.append(
-                    sim_time=now,
-                    event_type="heir_named",
-                    actor_id=player["id"],
-                    location_id=player["location_id"],
-                    visibility="public",
-                    payload={"person_id": player["id"], "heir_id": heir_id, "registered": registered},
+                result = improvise.confirm_heir_name(
+                    self,
+                    player=player,
+                    heir=heir,
+                    registered=registered,
+                    now=now,
                 )
-                result = {"heir": heir_id, "registered": registered}
 
             elif atype == "contract_offer":
                 cid = params.get("contract_id")

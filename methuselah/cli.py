@@ -139,8 +139,11 @@ def _format_history_sentence(ev: dict[str, Any]) -> str | None:
         st = p.get("status") or etype.replace("contract_", "")
         return f"Contract {cid} was {st}."
     if etype == "heir_named":
+        who = _pretty_id(p.get("named_person_id") or p.get("heir_id"))
+        if p.get("accepted") is False:
+            return f"You named {who} as your heir, and they declined."
         reg = "registered at the office" if p.get("registered") else "declared as intent"
-        return f"You named {_pretty_id(p.get('heir_id'))} as your heir ({reg})."
+        return f"You named {who} as your heir ({reg})."
     if etype == "person_died":
         name = p.get("name") or _pretty_id(p.get("person_id"))
         cause = p.get("cause")

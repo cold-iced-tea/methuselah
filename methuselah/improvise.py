@@ -1492,3 +1492,170 @@ def confirm_attempt(
         if stop_reason:
             res["stop_reason"] = stop_reason
     return res
+
+
+# ---------- Heir Reactions & Acceptance (Tenth additions) ----------
+
+
+def lookup_named_heir_reaction(
+    conn: sqlite3.Connection,
+    *,
+    player_id: str,
+    heir_id: str,
+) -> dict[str, Any]:
+    """Read a resident's `reactions.named_heir` entry from the save's frozen content bundle."""
+    rel = conn.execute(
+        "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
+        (heir_id, player_id),
+    ).fetchone()
+    current_trust = int(rel["trust"]) if rel is not None else 0
+
+    raw_bundle = get_meta(conn, "content_bundle_json")
+    reaction: dict[str, Any] | None = None
+    if raw_bundle:
+        try:
+            bundle = json.loads(raw_bundle)
+            for p in bundle.get("people", []):
+                if p.get("id") == heir_id:
+                    cand = (p.get("reactions") or {}).get("named_heir")
+                    if isinstance(cand, dict):
+                        reaction = cand
+                    break
+        except (ValueError, TypeError):
+            reaction = None
+
+    if reaction is not None:
+        accepts = bool(reaction.get("accepts", True))
+        trust_delta = int(reaction.get("trust_delta", 0))
+        says = str(reaction.get("says", "")).strip()
+        if current_trust <= -15 and accepts:
+            accepts = False
+            trust_delta = min(trust_delta, -5)
+            says = "After how you've treated me, keep my name off your estate."
+        if not says:
+            says = (
+                "I'll accept the responsibility, though I'd rather see you keep living."
+                if accepts
+                else "No—find someone else to put on your registry paper."
+            )
+        return {"accepts": accepts, "trust_delta": trust_delta, "says": says}
+
+    # Fallback for minimal/fixture content without VOCABULARY v8 reactions
+    accepts = current_trust >= 0
+    return {
+        "accepts": accepts,
+        "trust_delta": 5 if accepts else -5,
+        "says": (
+            "I'll take the responsibility if it comes to that."
+            if accepts
+            else "I won't take on your estate. Name someone else."
+        ),
+    }
+
+
+def confirm_heir_name(
+    engine: Engine,
+    *,
+    player: sqlite3.Row,
+    heir: sqlite3.Row,
+    registered: bool,
+    now: str,
+) -> dict[str, Any]:
+    """Record naming an heir, notify the heir, apply their reaction/trust change, and handle refusal."""
+    reaction = lookup_named_heir_reaction(engine.conn, player_id=str(player["id"]), heir_id=str(heir["id"]))
+    accepts = bool(reaction["accepts"])
+    trust_delta = int(reaction["trust_delta"])
+    says = str(reaction["says"])
+    heir_loc, _ = effective_person_location(engine.conn, heir, now)
+    heir_present = heir_loc == player["location_id"]
+
+    # Only an accepted heir becomes the player's active heir; declined heirs leave no accepted heir
+    # (so on death the estate is auctioned).
+    engine.log.append(
+        sim_time=now,
+        event_type="heir_named",
+        actor_id=player["id"],
+        location_id=player["location_id"],
+        visibility="public",
+        payload={
+            "person_id": player["id"],
+            "heir_id": heir["id"] if accepts else None,
+            "named_person_id": heir["id"],
+            "registered": registered if accepts else False,
+            "accepted": accepts,
+        },
+    )
+    if trust_delta != 0:
+        engine.log.append(
+            sim_time=now,
+            event_type="relationship_updated",
+            actor_id=heir["id"],
+            location_id=player["location_id"],
+            visibility="private",
+            payload={
+                "person_id": heir["id"],
+                "target_id": player["id"],
+                "trust_delta": trust_delta,
+                "note": f"Named as heir by {player['name']} ({'accepted' if accepts else 'declined'})",
+            },
+        )
+    engine.log.append(
+        sim_time=now,
+        event_type="attribute_set",
+        actor_id="system",
+        visibility="system",
+        payload={
+            "subject_id": heir["id"],
+            "key": f"named_heir_by:{player['id']}",
+            "value": {
+                "accepted": accepts,
+                "registered": registered,
+                "says": says,
+                "reacted_in_talk": heir_present,
+            },
+        },
+    )
+    return {
+        "heir": heir["id"] if accepts else None,
+        "named": heir["id"],
+        "name": heir["name"],
+        "registered": registered if accepts else False,
+        "accepted": accepts,
+        "status": "accepted" if accepts else "declined",
+        "says": says,
+    }
+
+
+def heir_talk_reaction(
+    engine: Engine,
+    *,
+    player_id: str,
+    npc_id: str,
+    topic: str,
+    now: str,
+) -> dict[str, Any] | None:
+    """Return the NPC's named_heir reaction line on first talk or when asked about being heir."""
+    info = get_attribute(engine.conn, npc_id, f"named_heir_by:{player_id}", None)
+    if not isinstance(info, dict) or not info.get("says"):
+        return None
+    topic_low = (topic or "").lower()
+    heir_words = ("heir", "will", "estate", "inherit", "registry", "accept", "decline", "die", "death")
+    asked_about_heir = any(w in topic_low for w in heir_words)
+    if not info.get("reacted_in_talk") or asked_about_heir:
+        if not info.get("reacted_in_talk"):
+            updated = dict(info)
+            updated["reacted_in_talk"] = True
+            engine.log.append(
+                sim_time=now,
+                event_type="attribute_set",
+                actor_id="system",
+                visibility="system",
+                payload={
+                    "subject_id": npc_id,
+                    "key": f"named_heir_by:{player_id}",
+                    "value": updated,
+                },
+            )
+        return {"says": str(info["says"]), "reveals": None}
+    return None
+

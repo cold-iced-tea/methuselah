@@ -333,6 +333,67 @@ class TestImproviseOrdinaryActs(unittest.TestCase):
         self.assertEqual(rc4c, 0, d4c)
         self.assertTrue(_cli(self.save, "check", storyteller=True)[1]["data"]["ok"])
 
+    def test_heirs_react_accept_or_decline_change_trust_and_unaccepted_estate_auctions(self) -> None:
+        # 1) Register Wanjiru (named_heir.accepts == True, trust_delta == +15) at Port Office:
+        #    accurate office notice, Wanjiru reacts in her own voice, trust increases, and she reacts in `talk`!
+        self.assertEqual(_cli(self.save, "wait", "15m", "--through")[0], 0)
+        self.assertEqual(_cli(self.save, "move", "Docks Concourse")[0], 0)
+        self.assertEqual(_cli(self.save, "move", "Port Office")[0], 0)
+
+        with Engine(self.save) as eng:
+            rel0 = eng.conn.execute(
+                "SELECT trust FROM relationships WHERE person_id='wanjiru-lindqvist' AND target_id='kash'"
+            ).fetchone()
+            w_trust_before = int(rel0["trust"]) if rel0 else 0
+
+        rc_p, d_p = _cli(self.save, "heir", "name", "Wanjiru Lindqvist")
+        self.assertEqual(rc_p, 0, d_p)
+        self.assertIn("registers it", str(d_p["data"].get("notice", "")).lower())
+        rc_c, d_c = _cli(self.save, "confirm", d_p["data"]["proposal_id"], "--by-player", "Register Wanjiru")
+        self.assertEqual(rc_c, 0, d_c)
+        res = d_c["data"]["result"]
+        self.assertTrue(res["accepted"], res)
+        self.assertTrue(res["registered"], res)
+        self.assertIn("sober thing", res["says"].lower())
+
+        with Engine(self.save) as eng:
+            rel1 = eng.conn.execute(
+                "SELECT trust FROM relationships WHERE person_id='wanjiru-lindqvist' AND target_id='kash'"
+            ).fetchone()
+            self.assertEqual(int(rel1["trust"]), w_trust_before + 15)
+
+        # Walk back to Wanjiru's Counter -> talking to Wanjiru brings up her named_heir reaction!
+        self.assertEqual(_cli(self.save, "move", "Docks Concourse")[0], 0)
+        self.assertEqual(_cli(self.save, "move", "wanjiru-counter")[0], 0)
+        rc_t, d_t = _cli(self.save, "talk", "Wanjiru Lindqvist", "--topic", "I registered you as my heir")
+        self.assertEqual(rc_t, 0, d_t)
+        self.assertTrue(any("sober thing" in t["says"].lower() for t in d_t["data"]["topics"]), d_t)
+
+        # 2) Naming Dov Amadi (named_heir.accepts == False) -> Dov declines!
+        #    Kash now has NO accepted heir, so on death Kash's estate goes to public auction!
+        self.assertEqual(_cli(self.save, "move", "Docks Concourse")[0], 0)
+        self.assertEqual(_cli(self.save, "move", "Port Office")[0], 0)
+        rc_p2, d_p2 = _cli(self.save, "heir", "name", "Dov Amadi")
+        self.assertEqual(rc_p2, 0, d_p2)
+        rc_c2, d_c2 = _cli(self.save, "confirm", d_p2["data"]["proposal_id"], "--by-player", "Register Dov")
+        self.assertEqual(rc_c2, 0, d_c2)
+        res2 = d_c2["data"]["result"]
+        self.assertFalse(res2["accepted"], res2)
+        self.assertEqual(res2["status"], "declined")
+        self.assertIsNone(res2["heir"])
+        self.assertIn("keep my name off", res2["says"].lower())
+
+        # Brief shows no accepted heir; dying auctions Kash's 212 scrip to public-auction!
+        self.assertIsNone(_cli(self.save, "brief")[1]["data"]["public"]["player"]["heir"])
+        rc_d, d_d, rc_dc, d_dc = self._attempt("Vacuum accident", [{"act": "die", "hazard": "vacuum"}])
+        self.assertEqual(rc_d, 0, d_d)
+        self.assertEqual(rc_dc, 0, d_dc)
+        bals = _cli(self.save, "ledger", storyteller=True)[1]["data"]["balances"]
+        self.assertEqual(bals["kash"], 0)
+        self.assertEqual(bals["public-auction"], 212)
+        self.assertNotEqual(_cli(self.save, "brief")[1]["data"]["public"]["player"]["id"], "dov-amadi")
+        self.assertTrue(_cli(self.save, "check", storyteller=True)[1]["data"]["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()
