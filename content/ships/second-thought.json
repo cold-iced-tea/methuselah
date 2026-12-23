@@ -3,6 +3,7 @@
   "name": "Second Thought",
   "kind": "independent",
   "berth": "berths-north",
+  "yard": "repair-yard",
   "status": "berthed",
   "route": "Ceres - Local claims and orbital salvage (3 weeks round trip)",
   "timetable": null,

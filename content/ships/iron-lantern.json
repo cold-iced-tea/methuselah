@@ -3,6 +3,7 @@
   "name": "Iron Lantern",
   "kind": "independent",
   "berth": "berths-north",
+  "yard": "repair-yard",
   "status": "berthed",
   "route": "Ceres - Main Belt water-ice outposts (6 weeks round trip)",
   "timetable": null,
@@ -12,7 +13,9 @@
   },
   "crew": [
     {"role": "captain", "person": "harun-taleb"},
-    {"role": "deckhand", "person": null}
+    {"role": "first-mate", "person": "sanaa-haddad"},
+    {"role": "deckhand", "person": "amara-ndiaye"},
+    {"role": "general-hand", "person": null}
   ],
   "berths": [
     {"role": "deckhand", "pay": 950, "voyage_duration": "6w", "status": "open", "note": "Paid on return; light cargo run"}

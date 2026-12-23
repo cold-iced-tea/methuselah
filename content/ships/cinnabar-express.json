@@ -3,6 +3,7 @@
   "name": "Cinnabar Express",
   "kind": "scheduled",
   "berth": "berths-north",
+  "yard": "repair-yard",
   "status": "berthed",
   "route": "Ceres - Earth fast courier and passenger transfer",
   "timetable": {

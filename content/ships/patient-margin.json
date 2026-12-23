@@ -3,6 +3,7 @@
   "name": "Patient Margin",
   "kind": "independent",
   "berth": "berth-14",
+  "yard": "repair-yard",
   "status": "berthed",
   "route": "Ceres - Outer Belt relay depots (9 weeks round trip)",
   "timetable": null,

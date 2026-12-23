@@ -3,6 +3,7 @@
   "name": "Veridian Loop",
   "kind": "scheduled",
   "berth": "berths-north",
+  "yard": "repair-yard",
   "status": "berthed",
   "route": "Ceres - Vesta - Pallas Belt circuit",
   "timetable": {

@@ -3,6 +3,7 @@
   "name": "Salt Ledger",
   "kind": "scheduled",
   "berth": "berths-north",
+  "yard": "repair-yard",
   "status": "berthed",
   "route": "Ceres - Mars legal courier and water-ice run",
   "timetable": {
