@@ -1129,6 +1129,13 @@ _TOPIC_DOMAINS: dict[str, set[str]] = {
 }
 
 
+_REACTION_KINDS: dict[str, set[str]] = {
+    "threat": {"stand_firm", "call_port_office", "yield_once", "spread_word"},
+    "lie": {"challenge", "refuse", "call_port_office", "spread_word"},
+    "insult": {"dismiss", "refuse", "spread_word", "call_port_office"},
+}
+
+
 def validate_person_topics(
     pid: str,
     pe: dict[str, Any],
@@ -1166,6 +1173,35 @@ def validate_person_topics(
             errors.append(f"person '{pid}': wake_reply duplicates '{wake_seen[norm_wake]}'")
         else:
             wake_seen[norm_wake] = pid
+
+    reactions = pe.get("reactions")
+    if not isinstance(reactions, dict):
+        errors.append(f"person '{pid}': missing reactions object")
+    else:
+        for rkey, allowed_kinds in _REACTION_KINDS.items():
+            rentry = reactions.get(rkey)
+            if not isinstance(rentry, dict):
+                errors.append(f"person '{pid}': missing reactions.{rkey}")
+                continue
+            if rentry.get("kind") not in allowed_kinds:
+                errors.append(f"person '{pid}': reactions.{rkey}.kind '{rentry.get('kind')}' not in {sorted(allowed_kinds)}")
+            td = rentry.get("trust_delta")
+            if not isinstance(td, int) or td >= 0:
+                errors.append(f"person '{pid}': reactions.{rkey}.trust_delta must be negative int, got '{td}'")
+            rsays = rentry.get("says")
+            if not isinstance(rsays, str) or not rsays.strip():
+                errors.append(f"person '{pid}': reactions.{rkey}.says must be a non-empty string")
+        nh = reactions.get("named_heir")
+        if not isinstance(nh, dict):
+            errors.append(f"person '{pid}': missing reactions.named_heir")
+        else:
+            if not isinstance(nh.get("accepts"), bool):
+                errors.append(f"person '{pid}': reactions.named_heir.accepts must be bool")
+            if not isinstance(nh.get("trust_delta"), int):
+                errors.append(f"person '{pid}': reactions.named_heir.trust_delta must be int")
+            nsays = nh.get("says")
+            if not isinstance(nsays, str) or not nsays.strip():
+                errors.append(f"person '{pid}': reactions.named_heir.says must be a non-empty string")
 
     topics = pe.get("topics")
     if not isinstance(topics, list):
