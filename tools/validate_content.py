@@ -1008,6 +1008,60 @@ def validate_recasts(
     return messages
 
 
+def validate_ship_crews(
+    ships: dict[str, dict[str, Any]],
+    people: dict[str, dict[str, Any]],
+    errors: list[str],
+) -> None:
+    """Enforce crew uniqueness across ships, matching job, and matching berth schedule."""
+    assigned_ship: dict[str, str] = {}
+    for sid, sh in sorted(ships.items()):
+        crew = sh.get("crew", [])
+        named_crew = [m.get("person") for m in crew if m.get("person") is not None]
+        if sh.get("kind") == "scheduled" and not named_crew:
+            errors.append(f"ship '{sid}': scheduled carrier must have at least one named crew member")
+        berth = sh.get("berth")
+        sname = sh.get("name", "")
+        for member in crew:
+            cp = member.get("person")
+            if cp is None:
+                continue
+            if cp not in people:
+                continue
+            if cp in assigned_ship:
+                other = assigned_ship[cp]
+                errors.append(f"ship '{sid}': crew member '{cp}' already serves on ship '{other}'")
+            else:
+                assigned_ship[cp] = sid
+            person = people[cp]
+            job = person.get("job", {})
+            if job.get("place") != berth:
+                errors.append(
+                    f"ship '{sid}': crew member '{cp}' job.place '{job.get('place')}' does not match berth '{berth}'"
+                )
+            title = job.get("title") or ""
+            if sname and sname.lower() not in title.lower():
+                errors.append(
+                    f"ship '{sid}': crew member '{cp}' job.title '{title}' does not name ship '{sname}'"
+                )
+            # Check person's schedule places them at the ship's berth every day (>= 240m/day).
+            minutes_at_berth = {d: 0 for d in DAYS}
+            for entry in person.get("schedule", []):
+                if entry.get("place") == berth and not entry.get("activity", "").startswith("Transit to "):
+                    try:
+                        dur = parse_time(entry["to"], allow_24=True) - parse_time(entry["from"])
+                    except (KeyError, ValueError):
+                        continue
+                    for d in entry.get("days", []):
+                        if d in minutes_at_berth:
+                            minutes_at_berth[d] += max(0, dur)
+            short_days = [d for d in DAYS if minutes_at_berth[d] < 240]
+            if short_days:
+                errors.append(
+                    f"ship '{sid}': crew member '{cp}' spends <4h at berth '{berth}' on {short_days}"
+                )
+
+
 def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
     errors: list[str] = []
     notes: list[str] = []
@@ -1108,6 +1162,9 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
             for party in contract.get("parties", []):
                 if party not in ships and party not in people and party not in places:
                     errors.append(f"ship '{sid}': contract '{contract.get('id')}' unknown party '{party}'")
+
+    # 2b. Ship crew uniqueness, job match, and berth schedule consistency.
+    validate_ship_crews(ships, people, errors)
 
     # 3. Facts.
     for fid, fa in facts.items():
