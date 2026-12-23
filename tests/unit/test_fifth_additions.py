@@ -202,7 +202,7 @@ class FifthAdditionsTests(unittest.TestCase):
         self.assertNotIn("T06:50:00Z", look_txt)
 
     def test_ambiguous_woman_refusal_and_waking_sleeping_npc(self) -> None:
-        db = SCRATCH_ROOT / "liveplay.db"
+        db = self.scratch / "liveplay.db"
         with Engine(db) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
             # Wait 90m -> 08:20 when both Wanjiru and Ines Barrow are at wanjiru-counter
