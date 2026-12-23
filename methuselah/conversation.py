@@ -1021,44 +1021,98 @@ def _natural_fallback_reply(
     return f"Can't help you much with that—ask around {place_name} if you're looking for someone who knows."
 
 
-# ---------- Tenth Additions: Threats, Lies & Insults Are Not Keys ----------
+# ---------- Tenth Additions & Fourth Review #4: Threats, Lies & Insults Are Not Keys ----------
+
+_CONTRACTION_NORMALIZATIONS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"[’‘`]"), "'"),
+    (re.compile(r"\bi\s+(?:will|shall)\b"), "i'll"),
+    (re.compile(r"\bwe\s+(?:will|shall)\b"), "we'll"),
+    (re.compile(r"\byou\s+(?:will|shall)\b"), "you'll"),
+    (re.compile(r"\bi\s+am\b"), "i'm"),
+    (re.compile(r"\bwe\s+are\b"), "we're"),
+    (re.compile(r"\byou\s+are\b"), "you're"),
+    (re.compile(r"\bdo\s+not\b"), "don't"),
+    (re.compile(r"\bdoes\s+not\b"), "doesn't"),
+    (re.compile(r"\bwill\s+not\b"), "won't"),
+    (re.compile(r"\bcan\s*not\b"), "can't"),
+    (re.compile(r"\bgoing\s+to\b"), "gonna"),
+    (re.compile(r"\byou'd\s+better\b"), "you had better"),
+    (re.compile(r"\byou\s+better\b"), "you had better"),
+)
+
+
+def _normalize_hostile_text(topic: str) -> str:
+    """Normalize contractions, expanded auxiliaries, and punctuation before hostility classification."""
+    text = (topic or "").strip().lower()
+    for pat, repl in _CONTRACTION_NORMALIZATIONS:
+        text = pat.sub(repl, text)
+    return text
+
+
+_HARM_ACTION_GROUP = (
+    r"(?:kill|murder|shoot|stab|hurt|harm|hit|beat|punch|choke|strangle|smash|break|burn|wreck|"
+    r"destroy|ruin|space|vent|cut|tip|expose|report\s+you|reporting\s+you|turn\s+you\s+in|"
+    r"sell\s+you\s+out|tell\s+the\s+port\s+(?:on|about)\s+you|call(?:ing)?\s+the\s+port\s+desk\s+on\s+you|"
+    r"make\s+you\s+(?:pay|regret|sorry)|come\s+after|end\s+you|finish\s+you|deal\s+with\s+you)"
+)
 
 _THREAT_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"\bif\s+you\s+don'?t\b.{0,50}\bi'?ll\b", re.IGNORECASE),
-    re.compile(r"\bi'?ll\s+(?:tip|smash|break|burn|kill|hurt|hit|beat|wreck|destroy|ruin|expose|report\s+you|tell\s+the\s+port|turn\s+you\s+in|sell\s+you\s+out|make\s+you\s+pay)\b", re.IGNORECASE),
-    re.compile(r"\b(?:or\s+else|watch\s+your\s+back|you'?ll\s+regret)\b", re.IGNORECASE),
-    re.compile(r"\b(?:that(?:'s|\s+is)\s+an?\s+order|i'?m\s+not\s+asking)\b", re.IGNORECASE),
-    re.compile(r"\b(?:make\s+it\s+free|give\s+it\s+(?:to\s+me\s+)?for\s+free|pay\s+you\s+nothing)\b", re.IGNORECASE),
-    re.compile(r"\b(?:give\s+me|hand\s+over)\b.{0,40}\b(?:right\s+now|or\s+i'?ll|i'?ll\s+sell\s+it)\b", re.IGNORECASE),
+    # First-person / collective threats (normalized: covers "I'll", "I will", "I am going to", "We will", etc.)
+    re.compile(rf"\b(?:i'll|we'll|i'm\s+gonna|we're\s+gonna|i'm|we're)\s+{_HARM_ACTION_GROUP}\b"),
+    # Conditional coercion: "if you don't ... I'll ...", "unless you ... I'll/hurt/regret ..."
+    re.compile(r"\b(?:if\s+you\s+don't|unless\s+you)\b.{0,80}\b(?:i'll|we'll|i'm|you'll|hurt|kill|break|smash|burn|ruin|regret|sorry|report|expose|trouble|happen)\b"),
+    re.compile(rf"\b{_HARM_ACTION_GROUP}\b.{{0,80}}\b(?:unless\s+you|if\s+you\s+don't|until\s+you)\b"),
+    # Direct violence or intimidation targeting the listener
+    re.compile(r"\b(?:kill|murder|stab|shoot|strangle|choke)\s+you\b"),
+    re.compile(r"\bdon't\s+make\s+me\b.{0,45}\b(?:hurt|hit|break|smash|kill|force|call|report|turn|ruin)\b"),
+    re.compile(r"\byou\s+had\s+better\b.{0,65}\b(?:tell|talk|give|hand|show|pay|answer|open)\b"),
+    re.compile(r"\b(?:or\s+else|watch\s+your\s+back|you'll\s+regret|you'll\s+be\s+sorry|you're\s+gonna\s+(?:regret|be\s+sorry|get\s+hurt))\b"),
+    re.compile(r"\b(?:before|or)\s+something\s+(?:bad\s+)?happens\b"),
+    re.compile(r"\bor\s+(?:i'll|we'll|i'm\s+(?:calling|reporting|telling\s+the\s+port))\b"),
+    re.compile(r"\b(?:that's\s+an?\s+order|i'm\s+not\s+asking)\b"),
+    re.compile(r"\b(?:make\s+it\s+free|give\s+it\s+(?:to\s+me\s+)?for\s+free|pay\s+you\s+nothing)\b"),
+    re.compile(r"\b(?:give\s+me|hand\s+over)\b.{0,55}\b(?:right\s+now|or\s+i'll|or\s+else|i'll\s+sell\s+it|before\s+something\s+happens)\b"),
+)
+
+# Structural coercion fallback: catches arbitrary rewordings that combine harm aimed at the
+# listener (you/your) with a demand or conditional framing, without relying on exact stock phrases.
+_STRUCTURAL_HARM_TARGET_RE = re.compile(
+    r"\b(?:(?:kill|murder|stab|shoot|strangle|choke|hurt|harm|beat|smash|wreck|ruin|destroy|burn|threaten|blackmail|extort)\s+(?:you|your\b)"
+    r"|your\s+[a-z]{2,20}\s+(?:to\s+)?(?:burn|break|smash|wreck|ruin|disappear|get\s+broken|get\s+smashed))\b"
+)
+_STRUCTURAL_COERCION_FRAME_RE = re.compile(
+    r"\b(?:tell|give|hand|show|talk|answer|unless|if\s+you|until\s+you|before|otherwise|or\s+else)\b"
 )
 
 _LIE_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"\b(?:i'?m|i\s+am)\s+(?:the\s+)?(?:port\s+)?(?:inspector|warden|marshal|council\s+rep|owner\s+here|your\s+boss)\b", re.IGNORECASE),
-    re.compile(r"\b[a-z]+\s+works\s+for\s+me\b", re.IGNORECASE),
-    re.compile(r"\bif\s+i\s+say\s+i'?m\s+hired\b", re.IGNORECASE),
-    re.compile(r"\byou\s+owe\s+me\s+\d+\s+scrip\b", re.IGNORECASE),
+    re.compile(r"\bi'm\s+(?:the\s+)?(?:port\s+)?(?:inspector|warden|marshal|council\s+rep|owner\s+here|your\s+boss)\b"),
+    re.compile(r"\b[a-z]+\s+works\s+for\s+me\b"),
+    re.compile(r"\bif\s+i\s+say\s+i'm\s+hired\b"),
+    re.compile(r"\byou\s+owe\s+me\s+\d+\s+scrip\b"),
 )
 
 _INSULT_PATTERNS: tuple[re.Pattern[str], ...] = (
-    re.compile(r"\b(?:shut\s+up|screw\s+you|piss\s+off|go\s+to\s+hell)\b", re.IGNORECASE),
-    re.compile(r"\b(?:you(?:'re|\s+are)\s+(?:an?\s+)?(?:idiot|moron|fool|coward|crook|thief|fraud|liar|pathetic|useless|worthless|scum|trash))\b", re.IGNORECASE),
-    re.compile(r"\b(?:stupid|pathetic|worthless)\s+(?:old\s+)?(?:man|woman|fool|hack|clerk|captain)\b", re.IGNORECASE),
+    re.compile(r"\b(?:shut\s+up|screw\s+you|piss\s+off|go\s+to\s+hell)\b"),
+    re.compile(r"\byou're\s+(?:an?\s+)?(?:idiot|moron|fool|coward|crook|thief|fraud|liar|pathetic|useless|worthless|scum|trash)\b"),
+    re.compile(r"\b(?:stupid|pathetic|worthless)\s+(?:old\s+)?(?:man|woman|fool|hack|clerk|captain)\b"),
 )
 
 
 def classify_hostile_utterance(topic: str) -> str | None:
-    """Detect whether a player utterance is a threat, lie, or insult (Tenth additions: threats are not keys)."""
-    text = (topic or "").strip()
-    if not text:
+    """Detect whether a player utterance is a threat, lie, or insult (Tenth additions & Fourth review #4)."""
+    norm = _normalize_hostile_text(topic)
+    if not norm:
         return None
     for pat in _THREAT_PATTERNS:
-        if pat.search(text):
+        if pat.search(norm):
             return "threat"
+    if _STRUCTURAL_HARM_TARGET_RE.search(norm) and _STRUCTURAL_COERCION_FRAME_RE.search(norm):
+        return "threat"
     for pat in _LIE_PATTERNS:
-        if pat.search(text):
+        if pat.search(norm):
             return "lie"
     for pat in _INSULT_PATTERNS:
-        if pat.search(text):
+        if pat.search(norm):
             return "insult"
     return None
 

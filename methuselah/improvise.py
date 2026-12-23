@@ -36,6 +36,7 @@ from methuselah.visibility import (
     latest_belief_for_relay,
     met_person_ids,
     player_visible_fact_lookup,
+    resolve_and_validate_payee,
     validate_live_interaction,
 )
 from methuselah.world import (
@@ -643,35 +644,20 @@ def validate_and_plan_acts(
             if not reason:
                 raise RefusalError("pay reason cannot be empty")
 
-            to_low = to_q.strip().lower()
-            if to_low.startswith(RESERVED_ACCOUNT_PREFIXES) or to_low in RESERVED_ACCOUNT_NAMES:
-                raise RefusalError("Cannot pay a reserved or system account")
-
-            acc_id, person = engine._resolve_account_or_person(to_q)
-            if acc_id == ctx.player_id:
-                raise RefusalError("Cannot pay yourself")
-            if acc_id.lower().startswith(RESERVED_ACCOUNT_PREFIXES) or acc_id.lower() in RESERVED_ACCOUNT_NAMES:
-                raise RefusalError("Cannot pay a reserved or system account")
-            acc_row = engine.conn.execute("SELECT allow_negative FROM accounts WHERE id = ?", (acc_id,)).fetchone()
-            if acc_row is None or acc_row["allow_negative"]:
-                raise RefusalError("Cannot pay an unauthorized account")
-
-            require_present = False
-            if person is not None:
-                if person["status"] != "alive" or person["id"] in ctx.dead_people:
-                    if person["id"] in ctx.met_ids:
-                        raise RefusalError(f"{person['name']} cannot receive payment")
-                    raise RefusalError("Recipient is not available")
-                p_loc, _ = effective_person_location(engine.conn, person, ctx.sim_time)
-                named_by_user = to_low in (person["id"].lower(), person["name"].lower())
-                if p_loc != ctx.place_id:
-                    # Remote payment only permitted to an already-met person named directly
-                    if not (person["id"] in ctx.met_ids and named_by_user):
-                        if person["id"] in ctx.met_ids:
-                            raise RefusalError(f"{person['name']} is not here")
-                        raise RefusalError("No such person is here")
-                else:
-                    require_present = not (person["id"] in ctx.met_ids and named_by_user)
+            # Single payee policy (Fourth review Finding 5) shared with `pay` and `confirm(pay)`
+            sim_player = {
+                "id": ctx.player_id,
+                "location_id": ctx.place_id,
+                "status": "alive",
+            }
+            acc_id, _person, _target_label, require_present = resolve_and_validate_payee(
+                engine.conn,
+                to_q,
+                player_row=sim_player,  # type: ignore[arg-type]
+                sim_time=ctx.sim_time,
+                dead_people=ctx.dead_people,
+                at_confirm=False,
+            )
 
             if ctx.player_balance < amt:
                 raise RefusalError(f"Insufficient funds: have {ctx.player_balance} scrip, need {amt}")

@@ -111,6 +111,177 @@ def view_backup_result(full_result: dict[str, Any], *, sealed: bool = False) -> 
     return out
 
 
+# ---------- Unified Payee Policy (Fourth Review Finding 5) ----------
+
+RESERVED_PAYEE_PREFIXES = ("hold:", "escrow:", "system:", "civic:", "external:", "credit:", "world-")
+RESERVED_PAYEE_NAMES = frozenset({"world-treasury", "treasury", "public-auction"})
+RESERVED_ACCOUNT_OWNER_TYPES = frozenset({"system", "hold", "escrow"})
+
+
+def _is_reserved_account_id(account_id: str) -> bool:
+    low = account_id.strip().lower()
+    return low.startswith(RESERVED_PAYEE_PREFIXES) or low in RESERVED_PAYEE_NAMES
+
+
+def resolve_and_validate_payee(
+    conn: sqlite3.Connection,
+    query: str,
+    *,
+    player_row: sqlite3.Row,
+    sim_time: str,
+    dead_people: set[str] | None = None,
+    at_confirm: bool = False,
+    require_present_override: bool | None = None,
+) -> tuple[str, sqlite3.Row | None, str, bool]:
+    """Single payee policy enforced identically across `pay`, `confirm(pay)`, and `attempt(pay)`.
+
+    Rejects internal/system/hold/escrow/reserved accounts and unintroduced remote residents,
+    while allowing payments to living present residents (by ref, phrase, name, or id),
+    already-met living residents addressed directly by name/id from anywhere, and
+    non-reserved visible entity accounts.
+
+    Returns (account_id, person_row_or_None, safe_target_label, require_present).
+    """
+    from methuselah.conversation import resolve_person_query
+
+    q = (query or "").strip()
+    if not q:
+        raise RefusalError("Unknown recipient")
+    q_low = q.lower()
+    if _is_reserved_account_id(q_low):
+        raise RefusalError("Cannot pay a reserved or system account")
+
+    player_id = str(player_row["id"])
+    place_id = str(player_row["location_id"])
+    met_ids = met_person_ids(conn, player_id)
+    dead_set = dead_people or set()
+
+    person: sqlite3.Row | None = None
+    acc_id: str | None = None
+
+    # 1. At confirm time we already have a bound account_id; look it up directly first.
+    if at_confirm:
+        acc_row = conn.execute(
+            "SELECT id, owner_type, allow_negative, name FROM accounts WHERE id = ?",
+            (q,),
+        ).fetchone()
+        if acc_row is None:
+            raise RefusalError("Unknown recipient")
+        acc_id = str(acc_row["id"])
+        person = conn.execute("SELECT * FROM people WHERE id = ?", (acc_id,)).fetchone()
+    else:
+        # 2. At proposal time, resolve people through the unified viewer-safe person resolver first.
+        try:
+            person = resolve_person_query(
+                conn,
+                q,
+                player_row=player_row,
+                sim_time=sim_time,
+                prefer_here=True,
+            )
+            acc_id = str(person["id"])
+        except RefusalError as exc:
+            # Propagate ambiguity among present people; otherwise fall through to non-person accounts.
+            if "could mean more than one person" in str(exc):
+                raise
+            person = None
+
+        if acc_id is None:
+            # Check non-person accounts (rejecting reserved/system/hold/escrow and person accounts)
+            exact_acc = conn.execute(
+                "SELECT id, owner_type, allow_negative, name FROM accounts WHERE LOWER(id) = ?",
+                (q_low,),
+            ).fetchone()
+            if exact_acc is not None:
+                if (
+                    _is_reserved_account_id(str(exact_acc["id"]))
+                    or str(exact_acc["owner_type"] or "") in RESERVED_ACCOUNT_OWNER_TYPES
+                    or bool(exact_acc["allow_negative"])
+                ):
+                    raise RefusalError("Cannot pay a reserved or system account")
+                if str(exact_acc["owner_type"] or "") == "person":
+                    raise RefusalError("Unknown recipient")
+                acc_id = str(exact_acc["id"])
+            else:
+                non_person_rows = conn.execute(
+                    """
+                    SELECT id, owner_type, allow_negative, name FROM accounts
+                    WHERE owner_type NOT IN ('person', 'system', 'hold', 'escrow')
+                      AND allow_negative = 0
+                    ORDER BY id ASC
+                    """
+                ).fetchall()
+                matches = [
+                    r
+                    for r in non_person_rows
+                    if not _is_reserved_account_id(str(r["id"]))
+                    and (q_low == str(r["name"]).lower() or q_low in str(r["name"]).lower())
+                ]
+                if len(matches) == 1:
+                    acc_id = str(matches[0]["id"])
+                else:
+                    raise RefusalError("Unknown recipient")
+
+    assert acc_id is not None
+    if acc_id == player_id:
+        raise RefusalError("Cannot pay yourself")
+
+    acc_row = conn.execute(
+        "SELECT id, owner_type, allow_negative, name FROM accounts WHERE id = ?",
+        (acc_id,),
+    ).fetchone()
+    if acc_row is None:
+        raise RefusalError("Unknown recipient")
+    if (
+        _is_reserved_account_id(acc_id)
+        or str(acc_row["owner_type"] or "") in RESERVED_ACCOUNT_OWNER_TYPES
+        or bool(acc_row["allow_negative"])
+    ):
+        raise RefusalError("Cannot pay a reserved or system account")
+
+    if person is not None:
+        pid = str(person["id"])
+        is_met = pid in met_ids
+        if person["status"] != "alive" or pid in dead_set:
+            if is_met:
+                raise RefusalError(f"{person['name']} cannot receive payment")
+            raise RefusalError("Unknown recipient")
+
+        p_loc, _ = effective_person_location(conn, person, sim_time)
+        is_here = p_loc == place_id
+        named_by_user = q_low in (pid.lower(), str(person["name"]).lower())
+
+        if at_confirm and require_present_override is True:
+            if not is_here:
+                raise RefusalError(f"{person['name']} is no longer here" if is_met else "Recipient is no longer here")
+        elif not is_here:
+            # Remote transfer is ONLY allowed to an already-met person named directly (or already bound at confirm)
+            if not (is_met and (named_by_user or at_confirm)):
+                if is_met:
+                    raise RefusalError(f"{person['name']} is not here")
+                raise RefusalError("Unknown recipient")
+
+        require_present = not (is_met and (named_by_user or at_confirm))
+        target_label = (
+            str(person["name"])
+            if (is_met or (is_here and named_by_user))
+            else str(person["opaque_ref"] or person["appearance"] or "recipient")
+        )
+        return acc_id, person, target_label, require_present
+
+    # Non-person non-reserved account (e.g., ship or entity): if it is a ship, verify visibility
+    if str(acc_row["owner_type"] or "") == "ship":
+        srow = conn.execute("SELECT berth_place_id, status FROM ships WHERE id = ?", (acc_id,)).fetchone()
+        berthed_here = bool(srow is not None and srow["berth_place_id"] == place_id)
+        has_contract = conn.execute(
+            "SELECT 1 FROM contracts WHERE subject_id = ? LIMIT 1",
+            (acc_id,),
+        ).fetchone() is not None
+        if not berthed_here and not has_contract and not at_confirm:
+            raise RefusalError("Unknown recipient")
+    return acc_id, None, str(acc_row["name"] or acc_id), False
+
+
 # ---------- Claims, Knowledge & Privacy ----------
 
 
@@ -1645,10 +1816,19 @@ def _project_event_for_viewer(
         if projected is None:
             return None
         proj_lines, _, proj_desc = projected
+        person_ids = {str(r["id"]) for r in conn.execute("SELECT id FROM people").fetchall()}
+        safe_lines_list = []
+        for acc, d in proj_lines:
+            safe_acc = (
+                acc
+                if (acc == viewer_id or acc not in person_ids)
+                else person_ref_for_viewer(conn, acc, met_ids, storyteller=False)
+            )
+            safe_lines_list.append({"account_id": safe_acc, "delta": d})
         safe_payload = {
             "entry_type": payload.get("entry_type"),
             "description": proj_desc,
-            "lines": [{"account_id": acc, "delta": d} for acc, d in proj_lines],
+            "lines": safe_lines_list,
         }
 
     elif etype == "promise_created":
@@ -1892,6 +2072,9 @@ def view_history(
             )
             if entry is None:
                 continue
+            # Fourth review Finding 11: finalize viewer projection BEFORE matching --about / --search
+            # so hidden unmet IDs/names never match and displayed opaque refs DO match.
+            entry = project_output_for_viewer(conn, viewer_id, entry, storyteller=False)
             blob = json.dumps(entry).lower()
             if about and about.lower() not in blob:
                 continue
@@ -2377,6 +2560,39 @@ def _strip_believes_false_prefix(text: str) -> str:
     return text
 
 
+_PLAYER_ECHO_KEYS = frozenset({"topic", "by_player", "reason"})
+
+
+def _is_player_authored_field(parent_obj: dict[str, Any], key: str, parent_key: str) -> bool:
+    """Return True when (parent_obj, key) holds player-authored text that must never be mapped to opaque refs."""
+    if key in _PLAYER_ECHO_KEYS:
+        return True
+    if key == "text":
+        # Transcripts (`record` / `transcript_recorded`), player promises, and improvised attempt text
+        if (
+            "with" in parent_obj
+            or "with_person_id" in parent_obj
+            or "promise_id" in parent_obj
+            or ("by" in parent_obj and "to" in parent_obj and "status" in parent_obj)
+            or parent_key == "promises"
+            or "acts" in parent_obj
+            or "step_count" in parent_obj
+        ):
+            return True
+    if key == "description":
+        # Player payment memos in ledger/history
+        if parent_obj.get("type") == "payment" or parent_obj.get("entry_type") == "payment":
+            return True
+    if key == "summary":
+        # Proposals and pay/promise confirmations whose entity labels were already safely formatted by the engine
+        if (
+            "proposal_id" in parent_obj
+            and parent_obj.get("action") in ("pay", "promise_add", "attempt")
+        ) or ("paid" in parent_obj and "reason" in parent_obj) or ("promise_id" in parent_obj and "text" in parent_obj):
+            return True
+    return False
+
+
 def project_output_for_viewer(
     conn: sqlite3.Connection,
     viewer_id: str,
@@ -2385,8 +2601,9 @@ def project_output_for_viewer(
     storyteller: bool = False,
 ) -> Any:
     """Single exit gate for all player-facing output: turns unmet resident IDs/names into opaque refs,
-    strips private estate/cause fields from death results, and on sealed saves also removes raw event
-    counts, sequence numbers, and internal fact IDs so paired saves remain indistinguishable.
+    keeps player-authored echoed text separate from engine entity fields (Finding 11), strips private
+    estate/cause fields from death results, and on sealed saves also removes raw event counts,
+    sequence numbers, and internal fact IDs so paired saves remain indistinguishable.
     """
     if storyteller or not viewer_id:
         return data
@@ -2438,6 +2655,10 @@ def project_output_for_viewer(
                     continue
                 if k == "heir" and key_name == "player" and isinstance(v, str):
                     # Player's own explicitly confirmed heir declaration stays visible to them.
+                    out[k] = v
+                    continue
+                if isinstance(v, str) and _is_player_authored_field(obj, str(k), key_name):
+                    # Keep player-authored text verbatim (never rewrite user input into person-N refs!)
                     out[k] = v
                     continue
                 if sealed and k == "entries" and isinstance(v, list) and "balances" in obj:

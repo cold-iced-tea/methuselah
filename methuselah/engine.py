@@ -123,6 +123,7 @@ from methuselah.visibility import (
     met_person_ids,
     project_output_for_viewer,
     require_unsealed_for_storyteller,
+    resolve_and_validate_payee,
     resolve_visible_action,
     sanitize_maintenance_error,
     validate_action_at_confirm,
@@ -382,29 +383,6 @@ class Engine:
             sim_time=self._current_time(),
             prefer_here=prefer_here,
         )
-
-    def _resolve_account_or_person(self, query: str) -> tuple[str, sqlite3.Row | None]:
-        """Resolve a payment target to (account_id, person_row_or_None)."""
-        q = query.strip()
-        # Direct account match
-        acc = self.conn.execute("SELECT id FROM accounts WHERE id = ?", (q,)).fetchone()
-        if acc is not None:
-            person = self.conn.execute("SELECT * FROM people WHERE id = ?", (q,)).fetchone()
-            return acc["id"], person
-        # Try person resolution by name/description
-        try:
-            person = self._resolve_person(q, prefer_here=True)
-            return person["id"], person
-        except RefusalError:
-            pass
-        # Try account by name substring
-        rows = self.conn.execute("SELECT id, name FROM accounts ORDER BY id ASC").fetchall()
-        matches = [r for r in rows if q.lower() == r["name"].lower() or q.lower() in r["name"].lower()]
-        if len(matches) == 1:
-            aid = matches[0]["id"]
-            person = self.conn.execute("SELECT * FROM people WHERE id = ?", (aid,)).fetchone()
-            return aid, person
-        raise RefusalError(f"Unknown recipient: {query}")
 
     # ---------- Campaign creation (`new`) ----------
 
@@ -1777,37 +1755,16 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
-            acc_id, person = self._resolve_account_or_person(recipient_query)
-            if acc_id == player["id"]:
-                raise RefusalError("Cannot pay yourself")
-            if acc_id.startswith(("hold:", "escrow:")):
-                raise RefusalError("Only contract operations may touch hold or escrow accounts")
-            if person is not None:
-                if person["status"] == "dead":
-                    raise RefusalError(f"{person['name']} cannot receive payment")
-                # Present person OR paying by named account/name from anywhere (Fourth additions)
-                is_named = (
-                    recipient_query.strip().lower() == person["id"].lower()
-                    or recipient_query.strip().lower() == person["name"].lower()
-                )
-                if effective_person_location(self.conn, person, self._current_time())[0] != player["location_id"] and not is_named:
-                    raise RefusalError(f"{person['name']} is not here")
+            acc_id, _person, target_label, require_present = resolve_and_validate_payee(
+                self.conn,
+                recipient_query,
+                player_row=player,
+                sim_time=self._current_time(),
+                at_confirm=False,
+            )
             bal = account_balance(self.conn, player["id"])
             if bal < amount:
                 raise RefusalError(f"Insufficient funds: have {bal} scrip, need {amount}")
-            if person is not None:
-                met_ids = met_person_ids(self.conn, player["id"])
-                q_low = recipient_query.strip().lower()
-                named_by_user = q_low in (person["id"].lower(), person["name"].lower())
-                target_label = (
-                    person["name"]
-                    if (person["id"] in met_ids or named_by_user)
-                    else (person["opaque_ref"] or person["appearance"] or "recipient")
-                )
-                require_present = not named_by_user
-            else:
-                target_label = acc_id
-                require_present = False
             return self._create_proposal(
                 action_type="pay",
                 summary=f"Pay {amount} scrip to {target_label} for: {reason}",
@@ -1858,9 +1815,11 @@ class Engine:
                     due_at = add_duration_spec(self._current_time(), due)
                 except ValueError as exc:
                     raise RefusalError(str(exc)) from exc
+            met_ids = met_person_ids(self.conn, player["id"])
+            npc_label = npc["name"] if npc["id"] in met_ids else (npc["opaque_ref"] or "someone")
             return self._create_proposal(
                 action_type="promise_add",
-                summary=f"Promise {npc['name']}: {text}",
+                summary=f"Promise {npc_label}: {text}",
                 params={"to_person_id": npc["id"], "text": text, "due_at": due_at},
                 cost={"money": 0, "minutes": 0},
             )
@@ -2595,18 +2554,16 @@ class Engine:
             )
 
             if atype == "pay":
-                to_acc = params["to_account"]
+                to_acc = str(params["to_account"])
                 amt = int(params["amount"])
-                if to_acc == player["id"]:
-                    raise RefusalError("Cannot pay yourself")
-                if to_acc.startswith(("hold:", "escrow:")):
-                    raise RefusalError("Only contract operations may touch hold or escrow accounts")
-                p_row = self.conn.execute("SELECT * FROM people WHERE id = ?", (to_acc,)).fetchone()
-                if p_row is not None:
-                    if p_row["status"] != "alive":
-                        raise RefusalError(f"{p_row['name']} cannot receive payment")
-                    if params.get("require_present") and effective_person_location(self.conn, p_row, now)[0] != player["location_id"]:
-                        raise RefusalError(f"{p_row['name']} is no longer here")
+                to_acc, p_row, to_label, _ = resolve_and_validate_payee(
+                    self.conn,
+                    to_acc,
+                    player_row=player,
+                    sim_time=now,
+                    at_confirm=True,
+                    require_present_override=bool(params.get("require_present")),
+                )
                 if account_balance(self.conn, player["id"]) < amt:
                     raise RefusalError(f"Insufficient funds: have {account_balance(self.conn, player['id'])} scrip, need {amt}")
                 transfer_money(
@@ -2624,11 +2581,6 @@ class Engine:
                 reason_str = str(params["reason"])
                 reason_low = reason_str.lower()
                 new_bal = account_balance(self.conn, player["id"])
-                met_ids = met_person_ids(self.conn, player["id"])
-                if p_row is not None:
-                    to_label = p_row["name"] if p_row["id"] in met_ids else (p_row["opaque_ref"] or p_row["name"])
-                else:
-                    to_label = to_acc
                 extras: list[str] = []
                 bunk_added = 0
                 rate = int(player["bunk_nightly_rate"] or 18)
@@ -2769,11 +2721,13 @@ class Engine:
                         "due_at": params.get("due_at"),
                     },
                 )
+                met_ids_p = met_person_ids(self.conn, player["id"])
+                promisee_label = promisee["name"] if promisee["id"] in met_ids_p else (promisee["opaque_ref"] or "someone")
                 result = {
                     "promise_id": prom_id,
                     "to": params["to_person_id"],
                     "text": params["text"],
-                    "summary": f"Recorded promise ({prom_id}) to {promisee['name']}: {params['text']}",
+                    "summary": f"Recorded promise ({prom_id}) to {promisee_label}: {params['text']}",
                 }
 
             elif atype == "job_take":
