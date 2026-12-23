@@ -128,3 +128,14 @@ Two ways to play must both work: with an AI storyteller (the main one, who phras
 - People can be named by any clear phrase from their description or place ("the loader", "the woman behind the counter").
 
 **The opening** (content) must not say the player already asked for work. She offers because of the new boots, or the player asks.
+
+# Eighth additions (2026-12-23): fix the causes, not the cases
+Astra's third review of 121ffc0 (its report is the brief for this section) found 16 faults and said no to a months-long campaign. Three campaigns with deaths and heirs did rebuild and continue identically. Most faults come from having several ways to do one thing. So:
+
+**A. `attempt` is made of ordinary acts.** It no longer takes raw effects. It takes a short list of acts that call the same code as the normal commands, with the same checks, costs and time: pay or give, tell, walk, ask someone to do something (they may refuse), take or leave an object, spend time, change trust within small bounds, damage or repair a physical value within its declared range, and get hurt or die. It cannot set contracts, ships, situations or facts, cannot schedule, and cannot supply ids. Later consequences come from promises, appointments and the world reacting. Lives in `methuselah/improvise.py`. (findings 1, 2, 4, 5)
+**B. Status follows events.** Contracts, wages, tabs and loans are obligations with a payer, payee, amount, due condition and one id. `fulfilled` is derived from a posted payment, never set by content. Income arrives only from a voyage that departed and returned. Berths are single slots. Debts and receivables belong to the estate on death. Reserved accounts can never be named as payees. One voyage path covers haulers, carriers and loss. Lives in `methuselah/obligations.py`. (6, 8, 9, 10, and the estate part of 11)
+**C. One way to spend time.** Every command that takes time uses one function that stops at decisions, re-checks actor, place, deadline and conditions at the end, and needs continuous attendance for work. (7, the shift part of 11)
+**D. One door out.** All output, including errors and echoes of arguments, passes once through `visibility.py`, which also turns ids into refs. One disclosure rule decides whether someone tells you something, whichever command asks. (12, 13, 15)
+**E. Saves are safe.** A supported `backup` command; rebuild checks the chain first, works on a copy, and replaces the save only if the result validates. Malformed queued work ends as a recorded failure and never blocks time. (3, and the queue part of 1 and 2)
+**F. Casting must be playable.** A cast is valid only if the schedules let the needed meetings happen before their deadlines. (14)
+**G.** Replay places a new character where they were. (16)
