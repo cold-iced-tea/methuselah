@@ -387,6 +387,8 @@ Effects execute sequentially in list order:
 | `money_transfer` | `from`, `to`, `amount`, `memo`, optional `allow_debt` | Double-entry ledger transfer of `amount` scrip from `from` to `to`. Use `hold:<contract_id>` to hold unsigned-contract funds, release to payee on sign, or refund on cancel. Refuses if balance insufficient unless `allow_debt: true` (escrow accounts never go negative; overdraft applies only to named outside parties). |
 | `contract_set` | `contract`, `status`, optional `parties`, optional `amount`, optional `terms` | Creates or updates a contract (`offered`, `signed`, `active`, `fulfilled`, `breached`, `cancelled`). Omitted optional keys default only on insert and preserve existing values on update. |
 | `person_job` | `person`, `title`, `place`, `pay` | Updates `person`'s job (`title: null`, `place: null`, `pay: 0` sets unemployed). |
+| `person_move` | `person`, `to`, optional `activity` | Moves `person` to place `to` with optional activity label. |
+| `person_joins_crew` | `person`, `ship` | Adds `person` to `ship`'s crew roster. |
 | `person_dies` | `who`, `cause` | Fixes the time of death for `who`, ends jobs and unsigned offers, settles debts from the estate, and transfers the remainder to the named heir (immediately if registered, after 10 days if only declared) or to `public-auction`. Requires player confirmation via `attempt` when `who` is `$player`. |
 | `learn_fact` | `who`, `fact`, `source`, optional `belief`, optional `keep_source_private` | Records an immutable knowledge claim for `who` learned from `source` (`belief` defaults to the fact's current `truth`, `keep_source_private` defaults to `false`). Does not make the fact public. |
 | `set_fact` | `fact`, optional `truth`, optional `hidden` | Sets `fact`'s `truth` and/or `hidden` flag in world truth. `hidden: false` means genuine public knowledge and must only be used for real publicity. |
@@ -394,6 +396,6 @@ Effects execute sequentially in list order:
 | `add_value` | `subject`, `key`, `delta` | Adds numeric `delta` to `subject.key` (initialized to `0` if unset). |
 | `ship_status` | `ship`, `status`, optional `note` | Transitions ship status (`berthed`, `departed`, `in_transit`, `arrived`, `grounded`, `lost`) and logs it. |
 | `emit_trace` | `where`, `fact`, `text`, `visibility` | Places a discoverable trace at a place or with a person (`visibility`: `public` or `private`). |
-| `schedule` | `after`, `effects` | Enqueues follow-on `effects` on the simulation time queue to fire `after` the given duration (e.g., 108% loan repayment when a ship returns, or loss write-off). |
+| `schedule` | `after`, `effects`, optional `if` | Enqueues follow-on `effects` on the simulation time queue to fire `after` the given duration (e.g., 108% loan repayment when a ship returns, or loss write-off). Optional `if` conditions are evaluated at fire time. |
 | `resolve_situation` | `situation`, `outcome`, `summary` | Marks `situation` resolved with outcome `outcome`, preventing further resolutions or default outcomes. |
 | `adjust_trust` | `person`, `other`, `delta`, optional `note` | Adjusts `person`'s trust toward `other` by `delta`, clamped to `[-100, 100]`. |
