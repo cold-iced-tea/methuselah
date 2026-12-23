@@ -6,6 +6,7 @@ from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
 from pathlib import Path
+import re
 import shutil
 import unittest
 from typing import Any
@@ -19,7 +20,9 @@ from tests.acceptance.harness import CLIResult, extract_balances, find_proposal_
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REAL_CONTENT_DIR = REPO_ROOT / "content"
+FIXTURE_CONTENT_DIR = REPO_ROOT / "tests" / "acceptance" / "fixtures" / "content"
 SCRATCH_ROOT = Path.home() / ".cache" / "agent-targets" / "methuselah-unit-visibility"
+OPAQUE_REF_RE = re.compile(r"^person-\d+$")
 
 
 def _cli(save: Path, *args: str, json_mode: bool = True, storyteller: bool = False) -> CLIResult:
@@ -75,6 +78,19 @@ def _load_all_situation_action_ids() -> tuple[list[str], list[str]]:
     return sit_ids, act_ids
 
 
+def _load_private_schedule_activities() -> list[tuple[str, str]]:
+    """Return (person_id, private_activity) for all sensitive schedule slots that specify `seen_as`."""
+    out: list[tuple[str, str]] = []
+    for fp in sorted((REAL_CONTENT_DIR / "people").glob("*.json")):
+        person = json.loads(fp.read_text(encoding="utf-8"))
+        for slot in person.get("schedule", []):
+            act = str(slot.get("activity") or "").strip()
+            seen = str(slot.get("seen_as") or "").strip()
+            if act and seen and act.lower() != seen.lower():
+                out.append((person["id"], act))
+    return out
+
+
 # Distinctive text needles per hidden fact ID so partial paraphrasing or full-text leaks are both caught.
 HIDDEN_FACT_NEEDLES: dict[str, list[str]] = {
     "dock-sale-proposal": ["patrol budget", "north berth dock concession"],
@@ -107,6 +123,7 @@ class VisibilityTests(unittest.TestCase):
         self.hidden_facts = _load_hidden_fact_catalog()
         self.private_contracts = _load_private_ship_contracts()
         self.situation_ids, self.action_ids = _load_all_situation_action_ids()
+        self.private_activities = _load_private_schedule_activities()
 
     def tearDown(self) -> None:
         if SCRATCH_ROOT.exists():
@@ -124,8 +141,13 @@ class VisibilityTests(unittest.TestCase):
         self.assertIsNotNone(pid, f"Expected proposal_id: {prop_res}")
         return _cli(save, "confirm", pid, "--by-player", by_player)  # type: ignore[arg-type]
 
-    def _build_forbidden_tokens(self, *, known_fact_ids: set[str]) -> list[tuple[str, str]]:
-        """Build (label, lowercase_needle) pairs for every hidden fact, text, and private contract term."""
+    def _build_forbidden_tokens(
+        self,
+        *,
+        known_fact_ids: set[str],
+        extra_forbidden: list[tuple[str, str]] | None = None,
+    ) -> list[tuple[str, str]]:
+        """Build (label, lowercase_needle) pairs for hidden facts, private contracts, schedules, and notices."""
         tokens: list[tuple[str, str]] = []
         for fid, fdata in self.hidden_facts.items():
             if fid in known_fact_ids:
@@ -141,6 +163,10 @@ class VisibilityTests(unittest.TestCase):
                 tokens.append((f"private_contract_terms:{cid}", terms.lower()))
         for sid in self.situation_ids:
             tokens.append((f"situation_id:{sid}", sid.lower()))
+        for pid, act in self.private_activities:
+            tokens.append((f"private_schedule_activity:{pid}", act.lower()))
+        if extra_forbidden:
+            tokens.extend(extra_forbidden)
         return tokens
 
     def _assert_sweep_clean(
@@ -150,9 +176,38 @@ class VisibilityTests(unittest.TestCase):
         state_label: str,
         known_fact_ids: set[str],
         present_npcs: list[str],
+        extra_forbidden: list[tuple[str, str]] | None = None,
     ) -> None:
-        forbidden = self._build_forbidden_tokens(known_fact_ids=known_fact_ids)
+        forbidden = self._build_forbidden_tokens(
+            known_fact_ids=known_fact_ids,
+            extra_forbidden=extra_forbidden,
+        )
         unlearned_facts = [fid for fid in sorted(self.hidden_facts) if fid not in known_fact_ids]
+
+        # Structural Sixth Additions assertions on look, people, brief, and check BEFORE talking to anyone new
+        for cmd_args in (("look",), ("people",), ("people", "--all"), ("brief",)):
+            r_struct = _cli(save, *cmd_args, json_mode=True)
+            self.assertEqual(r_struct.returncode, 0, r_struct)
+            plist = (
+                r_struct.data["public"]["people"]
+                if cmd_args[0] == "brief"
+                else r_struct.data.get("people", [])
+            )
+            for p in plist:
+                self.assertNotIn("activity", p, f"[{state_label}] private activity leaked in {cmd_args}: {p}")
+                self.assertTrue(p.get("seen_as"), f"[{state_label}] missing seen_as in {cmd_args}: {p}")
+                self.assertRegex(
+                    str(p.get("ref", "")),
+                    OPAQUE_REF_RE,
+                    f"[{state_label}] invalid opaque ref in {cmd_args}: {p}",
+                )
+                if not p.get("met"):
+                    self.assertNotIn("id", p, f"[{state_label}] unmet person leaked id in {cmd_args}: {p}")
+
+        r_chk_json = _cli(save, "check", json_mode=True)
+        self.assertEqual(r_chk_json.data, {"ok": True}, f"[{state_label}] player check leaked details: {r_chk_json.data}")
+        r_chk_txt = _cli(save, "check", json_mode=False)
+        self.assertNotIn("event", r_chk_txt.stdout.lower(), f"[{state_label}] player check text leaked count: {r_chk_txt.stdout}")
 
         probes: list[tuple[str, ...]] = [
             ("help",),
@@ -241,7 +296,7 @@ class VisibilityTests(unittest.TestCase):
         self.assertEqual(_cli(save, "wait", "90m", "--through").returncode, 0)
         self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
         self.assertEqual(_cli(save, "move", "berth-14").returncode, 0)
-        present_berth = [p["id"] for p in _cli(save, "people").data["people"]]
+        present_berth = [p["id"] for p in _cli(save, "people", storyteller=True).data["people"]]
         self._assert_sweep_clean(
             save,
             state_label="state2-berth-14",
@@ -250,7 +305,7 @@ class VisibilityTests(unittest.TestCase):
         )
         self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
         self.assertEqual(_cli(save, "move", "port-office").returncode, 0)
-        present_port = [p["id"] for p in _cli(save, "people").data["people"]]
+        present_port = [p["id"] for p in _cli(save, "people", storyteller=True).data["people"]]
         self._assert_sweep_clean(
             save,
             state_label="state2-port-office",
@@ -260,7 +315,7 @@ class VisibilityTests(unittest.TestCase):
 
         # State 3: After 4 days (pressures fired: ship departed leaking, archive box pulled, discounted share)
         self.assertEqual(_cli(save, "wait", "4d", "--through").returncode, 0)
-        present_4d = [p["id"] for p in _cli(save, "people").data["people"]]
+        present_4d = [p["id"] for p in _cli(save, "people", storyteller=True).data["people"]]
         self._assert_sweep_clean(
             save,
             state_label="state3-after-4d-pressures",
@@ -279,11 +334,12 @@ class VisibilityTests(unittest.TestCase):
             present_npcs=["wanjiru-lindqvist", "tunde-bhatt"],
         )
 
-        # State 5: Kash learns Dov's secrets, dies, control switches to heir Sunniva Achebe
+        # State 5: Kash learns Dov's secrets, dies with an UNSTATED private cause, control switches to heir Sunniva
         save5 = self._new_save("sweep-state5.db", seed=1)
         self.assertEqual(_cli(save5, "move", "old-company-decks-3").returncode, 0)
         self.assertEqual(self._confirm(save5, _cli(save5, "act", "talk-former-hand")).returncode, 0)
         self.assertEqual(self._confirm(save5, _cli(save5, "heir", "name", "sunniva-achebe")).returncode, 0)
+        secret_death_cause = "UNSTATED-PRIVATE-DEATH-CAUSE-919"
         self.assertEqual(
             self._confirm(
                 save5,
@@ -291,20 +347,21 @@ class VisibilityTests(unittest.TestCase):
                     save5,
                     "attempt",
                     "--text",
-                    "Kash dies",
+                    "Kash dies privately",
                     "--effects",
-                    json.dumps([{"type": "person_dies", "who": "$player", "cause": "decompression"}]),
+                    json.dumps([{"type": "person_dies", "who": "$player", "cause": secret_death_cause}]),
                 ),
             ).returncode,
             0,
         )
         self.assertEqual(_cli(save5, "brief").data["public"]["player"]["id"], "sunniva-achebe")
-        present_sunniva = [p["id"] for p in _cli(save5, "people").data["people"]]
+        present_sunniva = [p["id"] for p in _cli(save5, "people", storyteller=True).data["people"]]
         self._assert_sweep_clean(
             save5,
             state_label="state5-heir-after-death",
             known_fact_ids={"sunniva-scan-witness"},
             present_npcs=present_sunniva,
+            extra_forbidden=[("unstated_death_cause", secret_death_cause.lower())],
         )
 
     def test_identical_refusals_for_hidden_and_unknown_ids(self) -> None:
@@ -574,20 +631,272 @@ class VisibilityTests(unittest.TestCase):
         self.assertIn("mirembe-castellanos", st_led["balances"])
         self.assertTrue(st_led["balanced"])
 
-        # people --all before meeting anyone shows ONLY people currently here
+        # people --all before meeting anyone shows ONLY people currently here (using opaque refs!)
         all_ppl = _cli(save, "people", "--all").data["people"]
-        all_ids = {p["id"] for p in all_ppl}
-        here_ids = {p["id"] for p in _cli(save, "people").data["people"]}
-        self.assertEqual(all_ids, here_ids)
-        self.assertNotIn("dov-amadi", all_ids)
-        self.assertNotIn("mirembe-castellanos", all_ids)
+        all_refs = {p["ref"] for p in all_ppl}
+        here_refs = {p["ref"] for p in _cli(save, "people").data["people"]}
+        self.assertEqual(all_refs, here_refs)
+        for p in all_ppl:
+            self.assertNotIn("id", p)
+            self.assertNotIn("activity", p)
+            self.assertRegex(p["ref"], OPAQUE_REF_RE)
 
-        # After talking to Wanjiru and walking away, Wanjiru remains in people --all with activity='elsewhere'
+        # After talking to Wanjiru and walking away, Wanjiru remains in people --all with id + seen_as='elsewhere'
         self.assertEqual(_cli(save, "talk", "wanjiru-lindqvist", "--topic", "hello").returncode, 0)
         self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
-        all_after = {p["id"]: p for p in _cli(save, "people", "--all").data["people"]}
+        all_after = {p["id"]: p for p in _cli(save, "people", "--all").data["people"] if "id" in p}
         self.assertIn("wanjiru-lindqvist", all_after)
-        self.assertEqual(all_after["wanjiru-lindqvist"]["activity"], "elsewhere")
+        self.assertEqual(all_after["wanjiru-lindqvist"]["seen_as"], "elsewhere")
+        self.assertNotIn("activity", all_after["wanjiru-lindqvist"])
+
+    def test_sixth_seen_as_and_fallback_never_leak_private_activity(self) -> None:
+        """Sixth additions: look/people/talk show seen_as or job/neutral fallback, never private activity."""
+        save = self._new_save("sixth-seen-as.db", seed=1)
+
+        # 1) Content with seen_as: Wanjiru at 06:50 shows seen_as, NOT private 'Running the noodle counter and credit slate'
+        look_data = _cli(save, "look").data
+        people_blob = json.dumps(look_data["people"]).lower()
+        self.assertIn("serving bowls behind the kettle", people_blob)
+        self.assertNotIn("credit slate", people_blob)
+        self.assertNotIn("running the noodle counter and credit slate", json.dumps(look_data).lower())
+
+        # Storyteller look DOES still include private activity
+        st_look = _cli(save, "look", storyteller=True).data
+        self.assertIn("credit slate", json.dumps(st_look).lower())
+
+        # 2) Move to Port Office at 08:30: Meera Bhatt must NOT leak 'telemetry gaps'
+        self.assertEqual(_cli(save, "wait", "100m", "--through").returncode, 0)
+        self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(_cli(save, "move", "port-office").returncode, 0)
+        port_look = _cli(save, "look").data
+        self.assertNotIn("telemetry gaps", json.dumps(port_look).lower())
+
+        # 3) Fallback test: schedule entry WITHOUT seen_as falls back to job/neutral phrase, NEVER private activity
+        custom_content = SCRATCH_ROOT / "fallback-content"
+        (custom_content / "places").mkdir(parents=True)
+        (custom_content / "people").mkdir(parents=True)
+        (custom_content / "facts").mkdir(parents=True)
+        (custom_content / "places" / "dock.json").write_text(
+            json.dumps({"id": "dock", "name": "Dock", "description": "A dock.", "exits": []}),
+            encoding="utf-8",
+        )
+        (custom_content / "people" / "npc-secret.json").write_text(
+            json.dumps(
+                {
+                    "id": "npc-secret",
+                    "name": "Secret Clerk",
+                    "age": 35,
+                    "home": "dock",
+                    "job": {"title": "Dock clerk", "place": "dock", "pay": 50},
+                    "appearance": "A quiet clerk in grey coveralls.",
+                    "schedule": [
+                        {
+                            "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+                            "from": "00:00",
+                            "to": "24:00",
+                            "place": "dock",
+                            "activity": "SECRET-FORBIDDEN-ACTIVITY-777",
+                        }
+                    ],
+                    "knows": [],
+                }
+            ),
+            encoding="utf-8",
+        )
+        fb_save = SCRATCH_ROOT / "fallback.db"
+        self.assertEqual(
+            _cli(fb_save, "new", "--seed", "1", "--clock", "test", "--content", str(custom_content)).returncode,
+            0,
+        )
+        for cmd in (("look",), ("people",), ("brief",)):
+            r = _cli(fb_save, *cmd)
+            self.assertNotIn("secret-forbidden-activity-777", r.stdout.lower())
+        p_view = _cli(fb_save, "look").data["people"][0]
+        self.assertEqual(p_view["seen_as"], "at work (dock clerk)")
+        self.assertNotIn("activity", p_view)
+
+    def test_sixth_opaque_refs_stable_across_save_and_accepted_by_commands(self) -> None:
+        """Sixth additions: unmet people get stable opaque ref in place of id; commands accept it."""
+        save = self._new_save("sixth-refs.db", seed=1)
+
+        look0 = _cli(save, "look").data
+        wanjiru = next(p for p in look0["people"] if "watchful woman" in p["display"].lower())
+        tunde = next(p for p in look0["people"] if "wiry" in p["display"].lower() or "loader" in p["display"].lower())
+        self.assertNotIn("id", wanjiru)
+        self.assertNotIn("id", tunde)
+        w_ref = wanjiru["ref"]
+        t_ref = tunde["ref"]
+        self.assertRegex(w_ref, OPAQUE_REF_RE)
+        self.assertRegex(t_ref, OPAQUE_REF_RE)
+        self.assertNotEqual(w_ref, t_ref)
+
+        # Stable across rebuild and wait
+        self.assertEqual(_cli(save, "rebuild").returncode, 0)
+        self.assertEqual(_cli(save, "wait", "10m", "--through").returncode, 0)
+        look1 = _cli(save, "look").data
+        w1 = next(p for p in look1["people"] if p["ref"] == w_ref)
+        self.assertNotIn("id", w1)
+
+        # Commands accept opaque ref: record, pay, talk
+        r_rec = _cli(save, "record", "--with", w_ref, "--text", "Spoke with the woman at the counter")
+        self.assertEqual(r_rec.returncode, 0, r_rec)
+        self.assertEqual(r_rec.data["with"], w_ref)
+        self.assertNotIn("wanjiru-lindqvist", r_rec.stdout.lower())
+        rec_events = [
+            e for e in _cli(save, "history").data["events"] if e["type"] == "transcript_recorded"
+        ]
+        self.assertEqual(len(rec_events), 1)
+        self.assertEqual(rec_events[0]["payload"]["with_person_id"], w_ref)
+        self.assertNotIn("wanjiru-lindqvist", json.dumps(rec_events).lower())
+
+        r_pay_prop = _cli(save, "pay", w_ref, "6", "--for", "noodles")
+        self.assertEqual(r_pay_prop.returncode, 0, r_pay_prop)
+        self.assertNotIn("wanjiru", r_pay_prop.stdout.lower())
+        self.assertEqual(self._confirm(save, r_pay_prop).returncode, 0)
+
+        # Talking via opaque ref introduces them -> subsequent look exposes id AND preserves same ref
+        r_talk = _cli(save, "talk", w_ref, "--topic", "work")
+        self.assertEqual(r_talk.returncode, 0, r_talk)
+        self.assertEqual(r_talk.data["person"]["id"], "wanjiru-lindqvist")
+        self.assertEqual(r_talk.data["person"]["ref"], w_ref)
+
+        look2 = _cli(save, "look").data
+        w2 = next(p for p in look2["people"] if p["ref"] == w_ref)
+        self.assertEqual(w2["id"], "wanjiru-lindqvist")
+        self.assertTrue(w2["met"])
+
+        # Opaque ref for an unmet stranger does NOT allow remote payment from another room
+        self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(_cli(save, "pay", t_ref, "5", "--for", "remote-unmet").returncode, 2)
+
+    def test_sixth_joint_loan_hides_colender_amounts(self) -> None:
+        """Sixth additions: joint loans show total and player's own share, never co-lenders' amounts."""
+        # Path A: fixture margin-seal-loan (contract offer -> cancel)
+        save_a = SCRATCH_ROOT / "sixth-joint-a.db"
+        self.assertEqual(
+            _cli(save_a, "new", "--seed", "42", "--clock", "test", "--content", str(FIXTURE_CONTENT_DIR)).returncode,
+            0,
+        )
+        self.assertEqual(self._confirm(save_a, _cli(save_a, "contract", "offer", "margin-seal-loan")).returncode, 0)
+
+        c_show = _cli(save_a, "contract", "show", "margin-seal-loan").data["contract"]
+        self.assertEqual(c_show["amount"], 1900)
+        self.assertEqual(c_show["hold_balance"], 1900)
+        self.assertEqual(c_show["your_share"], 200)
+        self.assertNotIn("1700", json.dumps(c_show))
+
+        p_led = _cli(save_a, "ledger").data
+        self.assertEqual(p_led["balances"]["kash"], 12)
+        self.assertEqual(p_led["balances"]["hold:margin-seal-loan"], 1900)
+        self.assertTrue(p_led["balanced"])
+        self.assertNotIn("1700", json.dumps(p_led))
+        self.assertNotIn("1700", _cli(save_a, "history").stdout)
+
+        # Storyteller CAN see Wanjiru's 1,700 share
+        st_led = _cli(save_a, "ledger", storyteller=True).data
+        self.assertIn("1700", json.dumps(st_led))
+
+        # Path B: real content `act offer-repair-loan` (two separate money_transfer effects) -> cancel
+        save_b = self._new_save("sixth-joint-b.db", seed=1)
+        self.assertEqual(_cli(save_b, "move", "old-company-decks-3").returncode, 0)
+        self.assertEqual(self._confirm(save_b, _cli(save_b, "act", "talk-former-hand")).returncode, 0)
+        self.assertEqual(_cli(save_b, "move", "wanjiru-counter").returncode, 0)
+        self.assertEqual(_cli(save_b, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(_cli(save_b, "wait", "15m", "--through").returncode, 0)
+        self.assertEqual(_cli(save_b, "move", "repair-yard").returncode, 0)
+        self.assertEqual(self._confirm(save_b, _cli(save_b, "act", "ask-repair-quote")).returncode, 0)
+        self.assertEqual(_cli(save_b, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(_cli(save_b, "move", "wanjiru-counter").returncode, 0)
+        self.assertEqual(self._confirm(save_b, _cli(save_b, "act", "offer-repair-loan")).returncode, 0)
+
+        c_b = _cli(save_b, "contract", "show", "contract-patient-margin-repair-loan").data["contract"]
+        self.assertEqual(c_b["amount"], 1900)
+        self.assertEqual(c_b["hold_balance"], 1900)
+        self.assertEqual(c_b["your_share"], 200)
+        self.assertNotIn("1700", json.dumps(c_b))
+
+        led_b = _cli(save_b, "ledger").data
+        self.assertEqual(led_b["balances"]["kash"], 12)
+        self.assertEqual(led_b["balances"]["hold:contract-patient-margin-repair-loan"], 1900)
+        self.assertTrue(led_b["balanced"])
+        self.assertNotIn("1700", json.dumps(led_b))
+        self.assertNotIn("1700", _cli(save_b, "history").stdout)
+
+        # Cancel repair loan -> still hides Wanjiru's 1,700 refund!
+        self.assertEqual(self._confirm(save_b, _cli(save_b, "act", "cancel-repair-loan")).returncode, 0)
+        self.assertNotIn("1700", _cli(save_b, "ledger").stdout)
+        self.assertNotIn("1700", _cli(save_b, "history").stdout)
+        self.assertEqual(_cli(save_b, "ledger").data["balances"]["kash"], 212)
+
+    def test_sixth_death_notices_and_player_check(self) -> None:
+        """Sixth additions: death posts public notice (cause only if officially stated); check gives ok only."""
+        # Case A: Unstated private cause -> notice has name and date ONLY
+        save_a = self._new_save("sixth-death-private.db", seed=1)
+        self.assertEqual(self._confirm(save_a, _cli(save_a, "heir", "name", "sunniva-achebe")).returncode, 0)
+        self.assertEqual(
+            self._confirm(
+                save_a,
+                _cli(
+                    save_a,
+                    "attempt",
+                    "--text",
+                    "Secret murder",
+                    "--effects",
+                    json.dumps([{"type": "person_dies", "who": "$player", "cause": "SECRET-POISON-555"}]),
+                ),
+            ).returncode,
+            0,
+        )
+        # Heir Sunniva sees death notice (name + date) in brief and history, NEVER SECRET-POISON-555
+        b_pub = _cli(save_a, "brief").stdout
+        h_pub = _cli(save_a, "history").stdout
+        self.assertIn("Kash died on 2260-08-14.", b_pub)
+        self.assertNotIn("SECRET-POISON-555", b_pub)
+        self.assertNotIn("SECRET-POISON-555", h_pub)
+        # Storyteller history DOES show the private cause
+        self.assertIn("SECRET-POISON-555", _cli(save_a, "history", storyteller=True).stdout)
+
+        # Case B: Officially stated cause -> notice includes official cause
+        save_b = self._new_save("sixth-death-official.db", seed=1)
+        self.assertEqual(
+            self._confirm(
+                save_b,
+                _cli(
+                    save_b,
+                    "attempt",
+                    "--text",
+                    "Official decompression",
+                    "--effects",
+                    json.dumps(
+                        [
+                            {
+                                "type": "person_dies",
+                                "who": "tunde-bhatt",
+                                "cause": "airlock decompression",
+                                "official_cause": "airlock decompression",
+                            }
+                        ]
+                    ),
+                ),
+            ).returncode,
+            0,
+        )
+        b_b = _cli(save_b, "brief").stdout
+        self.assertIn("Tunde Bhatt died on 2260-08-14 (cause: airlock decompression).", b_b)
+        h_b = _cli(save_b, "history", "--search", "airlock decompression").data
+        self.assertTrue(h_b["events"])
+
+        # Case C: check (player vs --storyteller)
+        chk_player = _cli(save_b, "check").data
+        self.assertEqual(chk_player, {"ok": True})
+        chk_txt = _cli(save_b, "check", json_mode=False).stdout.strip()
+        self.assertEqual(chk_txt, "Integrity check: OK")
+
+        chk_st = _cli(save_b, "check", storyteller=True).data
+        self.assertTrue(chk_st["ok"])
+        self.assertIn("event_count", chk_st)
+        self.assertIn("checks", chk_st)
+        self.assertIn("errors", chk_st)
 
 
 if __name__ == "__main__":

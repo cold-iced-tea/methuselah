@@ -39,13 +39,13 @@ class FifthAdditionsTests(unittest.TestCase):
         with Engine(db) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
             # At 06:50, Wanjiru is running the counter at wanjiru-counter
-            look_am = eng.look()
+            look_am = eng.look(storyteller=True)
             am_ids = {p["id"] for p in look_am["people"]}
             self.assertIn("wanjiru-lindqvist", am_ids)
 
             # Wait 14h -> 20:50: Wanjiru is off shift at middle-rings-plaza (computed, no routine move event logged)
             eng.wait("14h")
-            look_pm = eng.look()
+            look_pm = eng.look(storyteller=True)
             pm_ids = {p["id"] for p in look_pm["people"]}
             self.assertNotIn("wanjiru-lindqvist", pm_ids)
             routine_moves = eng.conn.execute(
@@ -55,7 +55,7 @@ class FifthAdditionsTests(unittest.TestCase):
 
             # Wait 12w total -> hundreds of events at most, never tens of thousands
             eng.wait("12w")
-            chk = eng.check()
+            chk = eng.check(storyteller=True)
             self.assertTrue(chk["ok"], chk["errors"])
             self.assertLess(chk["event_count"], 600)
 
@@ -64,9 +64,10 @@ class FifthAdditionsTests(unittest.TestCase):
         with Engine(db) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
             look_data = eng.look()
-            wanjiru_view = next(p for p in look_data["people"] if p["id"] == "wanjiru-lindqvist")
-            # Stranger view uses appearance, never job title
-            self.assertIn("watchful woman", wanjiru_view["display"].lower())
+            wanjiru_view = next(p for p in look_data["people"] if "watchful woman" in p["display"].lower())
+            # Stranger view uses appearance and opaque ref, never id or job title
+            self.assertNotIn("id", wanjiru_view)
+            self.assertTrue(wanjiru_view["ref"].startswith("person-"))
             self.assertNotIn("counter owner", wanjiru_view["display"].lower())
 
             # Asking Wanjiru about work returns her topic voice AND open offers
