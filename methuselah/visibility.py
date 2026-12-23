@@ -328,6 +328,15 @@ def visible_ships_at(conn: sqlite3.Connection, place_id: str) -> list[dict[str, 
     return [dict(s) for s in rows]
 
 
+def _public_trace_id(raw_id: Any, situation_id: Any, seq: int) -> str:
+    """Mask auto-generated trace IDs that embed internal situation IDs."""
+    tid = str(raw_id or f"notice-{seq}")
+    sit = str(situation_id or "")
+    if (sit and sit in tid) or "-sit:" in tid or ":sit:" in tid:
+        return f"notice-{seq}"
+    return tid
+
+
 def visible_traces(
     conn: sqlite3.Connection,
     viewer_id: str,
@@ -377,7 +386,7 @@ def visible_traces(
             continue
         out.append(
             {
-                "id": r["id"],
+                "id": _public_trace_id(r["id"], r["situation_id"], int(r["created_event_seq"])),
                 "place": r["place_id"],
                 "channel": r["channel"],
                 "title": r["title"],
@@ -1231,6 +1240,10 @@ def _project_event_for_viewer(
             for k in ("trace_id", "place_id", "channel", "title", "summary", "reveals_fact_id")
             if k in payload
         }
+        if "trace_id" in safe_payload:
+            safe_payload["trace_id"] = _public_trace_id(
+                safe_payload["trace_id"], payload.get("situation_id"), int(row["seq"])
+            )
 
     elif etype == "action_executed":
         if actor != viewer_id:
