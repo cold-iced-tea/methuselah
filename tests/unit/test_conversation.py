@@ -358,7 +358,7 @@ class ConversationTests(unittest.TestCase):
         )
 
         # 2. Unknown commands get a plain sentence, NEVER an argparse dump or internal command list
-        for bad_args in (("hello",), ("next",), ("give", "me", "a", "million", "scrip"), ("contract", "sign")):
+        for bad_args in (("hello",), ("xyzzy",), ("give", "me", "a", "million", "scrip"), ("contract", "sign")):
             r_bad = self._cli(db, *bad_args)
             self.assertNotEqual(r_bad.returncode, 0)
             combined = r_bad.stdout + r_bad.stderr
