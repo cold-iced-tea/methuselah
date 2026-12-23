@@ -248,7 +248,7 @@ class FifthAdditionsTests(unittest.TestCase):
         copy_db = self.scratch / "journal-copy.db"
         shutil.copyfile(db, copy_db)
         with Engine(copy_db) as copied:
-            chk = copied.check()
+            chk = copied.check(storyteller=True)
             self.assertTrue(chk["ok"], chk["errors"])
             self.assertGreater(chk["event_count"], 50)
 
