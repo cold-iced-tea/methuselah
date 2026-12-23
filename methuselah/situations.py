@@ -26,7 +26,7 @@ from methuselah.queue import (
     cancel_pending_by_situation,
     schedule_due_event,
 )
-from methuselah.world import get_meta
+from methuselah.world import effective_person_location, get_meta, people_at_place, scheduled_location_at
 
 _PROSE_VAR_RE = re.compile(r"\$([a-zA-Z0-9_-]+)(?:\.(id|name))?")
 
@@ -993,8 +993,11 @@ def evaluate_condition(
     if ctype in ("person_at", "person_location"):
         pid = resolve_ref(cond["person"], bindings, player_id)
         place = resolve_ref(cond["place"], bindings, player_id)
-        row = conn.execute("SELECT location_id FROM people WHERE id = ?", (pid,)).fetchone()
-        return row is not None and row["location_id"] == place
+        row = conn.execute("SELECT * FROM people WHERE id = ?", (pid,)).fetchone()
+        if row is None:
+            return False
+        loc, _ = effective_person_location(conn, row)
+        return loc == place
 
     if ctype in ("person_status", "person_alive"):
         pid = resolve_ref(cond["person"], bindings, player_id)
@@ -1383,6 +1386,12 @@ def execute_effect(
         pid = resolve_ref(effect["person"], bindings, player_id)
         dest = resolve_ref(effect.get("to") or effect.get("place"), bindings, player_id)
         act = render_prose(effect.get("activity", "occupied"), bindings, conn, player_id)
+        p_row = conn.execute("SELECT is_player FROM people WHERE id = ?", (pid,)).fetchone()
+        has_sched = (
+            p_row is not None
+            and not p_row["is_player"]
+            and conn.execute("SELECT 1 FROM schedules WHERE person_id = ? LIMIT 1", (pid,)).fetchone() is not None
+        )
         if effect.get("until"):
             until = add_duration_spec(sim_time, effect["until"])
             event_log.append(
@@ -1392,6 +1401,16 @@ def execute_effect(
                 location_id=dest,
                 visibility="public",
                 payload={"person_id": pid, "location_id": dest, "activity": act, "until": until},
+            )
+        elif has_sched and scheduled_location_at(conn, pid, sim_time)[0] != dest:
+            # Off-schedule move for a scheduled NPC: persist as an explicit override
+            event_log.append(
+                sim_time=sim_time,
+                event_type="person_override_set",
+                actor_id=pid,
+                location_id=dest,
+                visibility="public",
+                payload={"person_id": pid, "location_id": dest, "activity": act, "until": None},
             )
         else:
             event_log.append(
@@ -2304,13 +2323,7 @@ def list_available_actions(
     include_unpointed_leads: bool = False,
 ) -> list[dict[str, Any]]:
     """Return situation actions the player knows are possible here and now."""
-    present_ids = {
-        r["id"]
-        for r in conn.execute(
-            "SELECT id FROM people WHERE location_id = ? AND status = 'alive'",
-            (place_id,),
-        ).fetchall()
-    }
+    present_ids = {r["id"] for r, _, _ in people_at_place(conn, place_id)}
     rows = conn.execute("SELECT * FROM situations WHERE resolved = 0 ORDER BY id ASC").fetchall()
     available: list[dict[str, Any]] = []
 

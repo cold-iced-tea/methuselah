@@ -80,10 +80,12 @@ from methuselah.situations import (
     trigger_default_outcome,
 )
 from methuselah.world import (
+    effective_person_location,
     format_open_hours,
     get_meta,
     is_place_open,
     next_schedule_transition,
+    people_at_place,
     register_world_handlers,
     scheduled_location_at,
     shortest_path,
@@ -307,12 +309,13 @@ class Engine:
         for r in rows:
             if r["name"].lower() == q_low:
                 return r
+        now = self._current_time()
         # 3. Exact appearance / description match (preferring present)
         desc_exact = [r for r in rows if r["appearance"] and r["appearance"].lower() == q_low]
         if len(desc_exact) == 1:
             return desc_exact[0]
         if len(desc_exact) > 1 and prefer_here:
-            here_only = [r for r in desc_exact if r["location_id"] == here]
+            here_only = [r for r in desc_exact if effective_person_location(self.conn, r, now)[0] == here]
             if len(here_only) == 1:
                 return here_only[0]
         # 4. Substring on name / appearance / job_title (preferring present at current location)
@@ -322,7 +325,9 @@ class Engine:
             ).lower()
             return q_low in hay
 
-        here_matches = [r for r in rows if r["location_id"] == here and _matches(r)]
+        here_matches = [
+            r for r in rows if effective_person_location(self.conn, r, now)[0] == here and _matches(r)
+        ]
         if prefer_here and len(here_matches) == 1:
             return here_matches[0]
         all_matches = [r for r in rows if _matches(r)]
@@ -985,12 +990,7 @@ class Engine:
                         )
                         seeded_job_ids.add(jid)
 
-            # 6. Schedule initial NPC schedule transitions on the single due-event queue
-            npcs = self.conn.execute(
-                "SELECT id FROM people WHERE is_player = 0 AND status = 'alive' ORDER BY id ASC"
-            ).fetchall()
-            for npc in npcs:
-                self._schedule_next_npc_move(npc["id"], start_time)
+            # 6. Routine NPC schedules are computed on read via effective_person_location (not logged on due_events).
 
             # 7. Instantiate situations
             for sit_tpl in bundle["situations"]:
@@ -1411,17 +1411,23 @@ class Engine:
             )
         return out
 
-    def _player_facing_person_view(self, person_row: sqlite3.Row, met_ids: set[str]) -> dict[str, Any]:
+    def _player_facing_person_view(
+        self,
+        person_row: sqlite3.Row,
+        met_ids: set[str],
+        *,
+        activity: str | None = None,
+    ) -> dict[str, Any]:
         pid = person_row["id"]
         is_met = pid in met_ids
-        desc = person_row["appearance"] or (person_row["job_title"] or "resident").lower()
+        desc = person_row["appearance"] or f"a resident in their {(int(person_row['age']) // 10) * 10}s"
         return {
             "id": pid,
             "display": person_row["name"] if is_met else desc,
             "name": person_row["name"] if is_met else None,
             "description": desc,
             "met": is_met,
-            "activity": person_row["activity"],
+            "activity": activity if activity is not None else person_row["activity"],
         }
 
     def look(self, *, target: str | None = None) -> dict[str, Any]:
@@ -1469,11 +1475,9 @@ class Engine:
                 ).fetchall()
             }
 
-            present_rows = self.conn.execute(
-                "SELECT * FROM people WHERE location_id = ? AND id != ? AND status = 'alive' ORDER BY id ASC",
-                (place_id, player["id"]),
-            ).fetchall()
-            people_here = [self._player_facing_person_view(r, met_ids) for r in present_rows]
+            now = self._current_time()
+            present = people_at_place(self.conn, place_id, now, exclude_id=player["id"])
+            people_here = [self._player_facing_person_view(r, met_ids, activity=act) for r, _, act in present]
 
             ship_rows = self.conn.execute(
                 "SELECT id, name, ship_kind, status, destination FROM ships WHERE berth_place_id = ? AND status IN ('berthed', 'arrived', 'grounded', 'docked') ORDER BY id ASC",
@@ -1540,24 +1544,23 @@ class Engine:
                     (player["id"],),
                 ).fetchall()
             }
+            now = self._current_time()
+            people_list = []
             if show_all:
                 rows = self.conn.execute(
                     "SELECT * FROM people WHERE id != ? ORDER BY id ASC",
                     (player["id"],),
                 ).fetchall()
-            else:
-                rows = self.conn.execute(
-                    "SELECT * FROM people WHERE location_id = ? AND id != ? AND status = 'alive' ORDER BY id ASC",
-                    (player["location_id"], player["id"]),
-                ).fetchall()
-            people_list = []
-            for r in rows:
-                view = self._player_facing_person_view(r, met_ids)
-                if show_all:
+                for r in rows:
+                    loc, act = effective_person_location(self.conn, r, now)
+                    view = self._player_facing_person_view(r, met_ids, activity=act)
                     view["status"] = r["status"]
-                    if r["location_id"] == player["location_id"]:
+                    if loc == player["location_id"]:
                         view["here"] = True
-                people_list.append(view)
+                    people_list.append(view)
+            else:
+                for r, _, act in people_at_place(self.conn, player["location_id"], now, exclude_id=player["id"]):
+                    people_list.append(self._player_facing_person_view(r, met_ids, activity=act))
             return {
                 "time": self._current_time(),
                 "place": player["location_id"],
@@ -1645,10 +1648,10 @@ class Engine:
                 raise RefusalError("You cannot hold a conversation with yourself")
             if npc["status"] != "alive":
                 raise RefusalError(f"{npc['name']} is not available to talk")
-            if npc["location_id"] != player["location_id"]:
-                raise RefusalError(f"{npc['name']} is not here")
-
             now = self._current_time()
+            npc_loc, npc_act = effective_person_location(self.conn, npc, now)
+            if npc_loc != player["location_id"]:
+                raise RefusalError(f"{npc['name']} is not here")
             self._mark_person_met(npc["id"])
             self._mark_lead_pointed(f"person:{npc['id']}")
             if topic:
@@ -1800,7 +1803,7 @@ class Engine:
                     recipient_query.strip().lower() == person["id"].lower()
                     or recipient_query.strip().lower() == person["name"].lower()
                 )
-                if person["location_id"] != player["location_id"] and not is_named:
+                if effective_person_location(self.conn, person, self._current_time())[0] != player["location_id"] and not is_named:
                     raise RefusalError(f"{person['name']} is not here")
             bal = account_balance(self.conn, player["id"])
             if bal < amount:
@@ -1828,7 +1831,7 @@ class Engine:
                 raise RefusalError("Cannot tell yourself")
             if npc["status"] != "alive":
                 raise RefusalError(f"{npc['name']} is not available")
-            if npc["location_id"] != player["location_id"]:
+            if effective_person_location(self.conn, npc, self._current_time())[0] != player["location_id"]:
                 raise RefusalError(f"{npc['name']} is not here")
             return self._create_proposal(
                 action_type="tell",
@@ -2166,13 +2169,14 @@ class Engine:
                 if row["counterparty_id"] and signer["id"] != row["counterparty_id"]:
                     raise RefusalError(f"{signer['name']} is not an authorized signer for '{contract_id}'")
                 now = self._current_time()
+                signer_loc, _ = effective_person_location(self.conn, signer, now)
                 res = sign_contract_now(
                     self.conn,
                     self.log,
                     sim_time=now,
                     contract_id=contract_id,
                     signer_id=signer["id"],
-                    location_id=signer["location_id"],
+                    location_id=signer_loc,
                 )
                 evaluate_all_situations_resolutions(self.conn, self.log, sim_time=now)
                 return {"contract": self._format_contract(self.conn.execute("SELECT * FROM contracts WHERE id = ?", (contract_id,)).fetchone())}
@@ -2272,8 +2276,9 @@ class Engine:
                 )
             with_id = resolve_ref(act.get("with"), bindings, player["id"]) if act.get("with") else None
             if with_id:
-                w_row = self.conn.execute("SELECT location_id, status FROM people WHERE id = ?", (with_id,)).fetchone()
-                if w_row is None or w_row["status"] != "alive" or w_row["location_id"] != player["location_id"]:
+                w_row = self.conn.execute("SELECT * FROM people WHERE id = ?", (with_id,)).fetchone()
+                w_loc = effective_person_location(self.conn, w_row, self._current_time())[0] if w_row is not None else None
+                if w_row is None or w_row["status"] != "alive" or w_loc != player["location_id"]:
                     raise RefusalError(
                         render_prose(act.get("refusal", "The required person is not present here."), bindings, self.conn, player["id"])
                     )
@@ -2311,13 +2316,8 @@ class Engine:
         if not isinstance(effects, list) or not effects:
             raise RefusalError("Attempt effects must be a non-empty JSON list")
 
-        present_ids = {
-            r["id"]
-            for r in self.conn.execute(
-                "SELECT id FROM people WHERE location_id = ? AND status = 'alive'",
-                (player["location_id"],),
-            ).fetchall()
-        }
+        now = self._current_time()
+        present_ids = {r["id"] for r, _, _ in people_at_place(self.conn, player["location_id"], now)}
         player_id = player["id"]
         sim_balances: dict[str, int] = {}
 
@@ -2399,12 +2399,12 @@ class Engine:
 
             elif etype == "person_dies":
                 who = player_id if eff.get("who") == "$player" else str(eff.get("who", ""))
-                p_row = self.conn.execute("SELECT status, location_id FROM people WHERE id = ?", (who,)).fetchone()
+                p_row = self.conn.execute("SELECT * FROM people WHERE id = ?", (who,)).fetchone()
                 if p_row is None:
                     raise RefusalError(f"Unknown person: {who}")
                 if p_row["status"] == "dead":
                     raise RefusalError(f"{who} is already dead")
-                if who != player_id and p_row["location_id"] != player["location_id"]:
+                if who != player_id and effective_person_location(self.conn, p_row, now)[0] != player["location_id"]:
                     raise RefusalError(f"{who} is not present here")
                 if not str(eff.get("cause", "")).strip():
                     raise RefusalError("person_dies requires a cause")
@@ -2491,7 +2491,7 @@ class Engine:
                 npc_id = params["to_person_id"]
                 fid = params["fact_id"]
                 npc = self.conn.execute("SELECT * FROM people WHERE id = ?", (npc_id,)).fetchone()
-                if npc is None or npc["location_id"] != player["location_id"]:
+                if npc is None or effective_person_location(self.conn, npc, now)[0] != player["location_id"]:
                     raise RefusalError("Recipient is no longer present")
                 if not person_knows(self.conn, player["id"], fid):
                     raise RefusalError("Unknown fact")
@@ -2852,10 +2852,8 @@ class Engine:
                     (player["id"],),
                 ).fetchall()
             }
-            present_rows = self.conn.execute(
-                "SELECT * FROM people WHERE location_id = ? AND id != ? AND status = 'alive' ORDER BY id ASC",
-                (place_id, player["id"]),
-            ).fetchall()
+            now = self._current_time()
+            present = people_at_place(self.conn, place_id, now, exclude_id=player["id"])
 
             active_job = self.conn.execute(
                 "SELECT id, title FROM jobs WHERE holder_id = ? AND status = 'active' ORDER BY created_event_seq ASC LIMIT 1",
@@ -2916,7 +2914,7 @@ class Engine:
                     "heir_registered": bool(player["heir_registered"]),
                     "bunk_paid_until": player["bunk_paid_until"],
                 },
-                "people": [self._player_facing_person_view(r, met_ids) for r in present_rows],
+                "people": [self._player_facing_person_view(r, met_ids, activity=act) for r, _, act in present],
                 "known_facts": known_facts,
                 "promises": open_promises,
                 "traces": self._public_traces_at(),

@@ -16,7 +16,7 @@ from methuselah.queue import (
     cancel_pending_by_prefix,
     schedule_due_event,
 )
-from methuselah.world import get_meta
+from methuselah.world import effective_person_location, get_meta
 
 
 class RefusalError(Exception):
@@ -896,7 +896,7 @@ def process_person_death(
 
     was_player = bool(person["is_player"])
     heir_id = person["heir_id"]
-    loc_id = person["location_id"]
+    loc_id, _ = effective_person_location(conn, person, sim_time)
 
     # 1. Fix time of death
     event_log.append(
