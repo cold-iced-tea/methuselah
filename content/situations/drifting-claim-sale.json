@@ -181,7 +181,7 @@
       "with": "$broker",
       "npc": {
         "who": "$broker",
-        "after": "3d",
+        "after": "4510m",
         "if": [
           {"type": "value_compare", "subject": "$claim", "key": "sale_closed", "op": "==", "value": false},
           {"type": "value_compare", "subject": "$claim", "key": "disclosed", "op": "==", "value": false}

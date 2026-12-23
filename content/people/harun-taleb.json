@@ -65,7 +65,7 @@
         "sun"
       ],
       "from": "07:00",
-      "to": "12:00",
+      "to": "10:30",
       "place": "berths-north",
       "activity": "Deck maintenance and cargo prep"
     },
@@ -79,8 +79,8 @@
         "sat",
         "sun"
       ],
-      "from": "12:00",
-      "to": "12:15",
+      "from": "10:30",
+      "to": "10:45",
       "place": "berths-north",
       "activity": "Transit to Wanjiru's Counter"
     },
@@ -94,8 +94,8 @@
         "sat",
         "sun"
       ],
-      "from": "12:15",
-      "to": "13:15",
+      "from": "10:45",
+      "to": "11:45",
       "place": "wanjiru-counter",
       "activity": "Midday bowl and hearing out hands"
     },
@@ -109,8 +109,8 @@
         "sat",
         "sun"
       ],
-      "from": "13:15",
-      "to": "13:30",
+      "from": "11:45",
+      "to": "12:00",
       "place": "wanjiru-counter",
       "activity": "Transit to Berths North"
     },
@@ -124,10 +124,10 @@
         "sat",
         "sun"
       ],
-      "from": "13:30",
+      "from": "12:00",
       "to": "24:00",
       "place": "berths-north",
-      "activity": "Evening watch aboard the Iron Lantern"
+      "activity": "Afternoon and evening watch aboard the Iron Lantern"
     }
   ],
   "knows": [
