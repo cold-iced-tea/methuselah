@@ -170,8 +170,8 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
             id, name, age, remembered_age, role, job_title, job_place_id, job_pay,
             district, home_place_id, location_id, activity, status, died_at, ship_id,
             is_player, bunk_place_id, bunk_paid_until, heir_id,
-            public_bio, appearance, private_notes, traits_json, wants_json, skills_json, tags_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            public_bio, appearance, private_notes, traits_json, wants_json, skills_json, tags_json, topics_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             p["id"],
@@ -199,6 +199,7 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
             canonical_json(p.get("wants", [])),
             canonical_json(p.get("skills", [])),
             canonical_json(p.get("tags", [])),
+            canonical_json(p.get("topics", [])),
         ),
     )
     for slot in p.get("schedules", []):

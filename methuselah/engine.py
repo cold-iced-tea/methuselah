@@ -5,6 +5,7 @@ from __future__ import annotations
 from contextlib import contextmanager
 import json
 from pathlib import Path
+import re
 import sqlite3
 import time
 from typing import Any, Callable, Iterator
@@ -32,6 +33,7 @@ from methuselah.knowledge import (
     player_visible_fact_ids,
     player_visible_fact_lookup,
     register_knowledge_handlers,
+    topic_matches,
     verify_knowledge,
 )
 from methuselah.ledger import account_balance, register_ledger_handlers, verify_ledger
@@ -542,9 +544,12 @@ class Engine:
                             init_act = sl["activity"]
                             break
 
-                appearance = opening_descs.get(pid) or p.get("description") or ""
-                if not appearance and job_title:
-                    appearance = job_title.lower()
+                appearance = (
+                    p.get("appearance")
+                    or opening_descs.get(pid)
+                    or p.get("description")
+                    or f"a resident in their {(int(p.get('age', 25)) // 10) * 10}s"
+                )
 
                 bunk_place = p.get("bunk_place")
                 bunk_days = p.get("bunk_paid_days")
@@ -577,6 +582,7 @@ class Engine:
                         "wants": p.get("wants", []),
                         "skills": p.get("skills", []),
                         "tags": p.get("tags", []),
+                        "topics": p.get("topics", []),
                         "schedules": sched_rows,
                         "relationships": p.get("relationships", []),
                     },
@@ -902,6 +908,15 @@ class Engine:
             for j in bundle.get("jobs", []):
                 jid = j["id"]
                 seeded_job_ids.add(jid)
+                due_at = j.get("due_at")
+                if due_at:
+                    due_at = format_sim_time(parse_sim_time(due_at))
+                elif j.get("job_kind") == "delivery":
+                    m_due = re.search(r"\bby\s+(\d{1,2}:\d{2})\b", str(j.get("notes", "")))
+                    if m_due:
+                        day_prefix = start_time[:10]
+                        hh, mm = m_due.group(1).split(":")
+                        due_at = format_sim_time(parse_sim_time(f"{day_prefix}T{int(hh):02d}:{int(mm):02d}"))
                 self.log.append(
                     sim_time=start_time,
                     event_type="job_created",
@@ -917,6 +932,7 @@ class Engine:
                         "duration_hours": int(j.get("duration_hours", 4)),
                         "job_kind": j.get("job_kind", "shift"),
                         "repeatable": bool(j.get("repeatable", False)),
+                        "due_at": due_at,
                         "destination_place_id": j.get("destination_place_id"),
                         "recipient_id": j.get("recipient_id"),
                         "notes": j.get("notes", ""),
@@ -958,7 +974,14 @@ class Engine:
             # Also expose open ship berths as jobs
             for ship in bundle["ships"]:
                 berth_place = ship.get("berth") or start_place
-                captain_id = ship.get("captain") or ship["id"]
+                captain_id = ship.get("captain")
+                if not captain_id:
+                    for c_ent in ship.get("crew", []):
+                        if isinstance(c_ent, dict) and c_ent.get("role") == "captain" and c_ent.get("person"):
+                            captain_id = c_ent["person"]
+                            break
+                if not captain_id:
+                    captain_id = ship["id"]
                 berths_raw = ship.get("berths", [])
                 if isinstance(berths_raw, list):
                     for idx, b in enumerate(berths_raw):
@@ -1638,7 +1661,7 @@ class Engine:
             self._update_real_clock_anchor()
             return res
 
-    def talk(self, person_query: str, *, topic: str = "") -> dict[str, Any]:
+    def talk(self, person_query: str, *, topic: str = "", storyteller: bool = False) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
@@ -1652,6 +1675,7 @@ class Engine:
             npc_loc, npc_act = effective_person_location(self.conn, npc, now)
             if npc_loc != player["location_id"]:
                 raise RefusalError(f"{npc['name']} is not here")
+
             self._mark_person_met(npc["id"])
             self._mark_lead_pointed(f"person:{npc['id']}")
             if topic:
@@ -1666,12 +1690,121 @@ class Engine:
                 payload={"person_id": npc["id"], "topic": topic},
             )
 
+            # 1. Evaluate conversational `topics` (VOCABULARY.md v5) against the FULL player utterance
+            raw_topics = json.loads(npc["topics_json"] or "[]")
             claims = person_claims(self.conn, npc["id"])
+            claims_by_fact: dict[str, list[dict[str, Any]]] = {}
+            for cl in claims:
+                claims_by_fact.setdefault(cl["fact_id"], []).append(cl)
+
+            def _ask_matches(entry: dict[str, Any], asked: str) -> bool:
+                asks = entry.get("ask") or []
+                if not asked.strip():
+                    return any(str(w).strip().lower() in ("", "self", "hello", "greeting") for w in asks)
+                return any(topic_matches(str(w), asked) for w in asks)
+
+            matched_topics: list[dict[str, Any]] = []
+            gated_topic_facts: set[str] = set()
+            held_back_topics: list[dict[str, Any]] = []
             shared: list[dict[str, Any]] = []
             seen_facts: set[str] = set()
+
+            for entry in raw_topics:
+                when_conds = entry.get("when", [{"type": "always"}])
+                when_ok = evaluate_willing_when_conditions(
+                    when_conds,
+                    conn=self.conn,
+                    npc_id=npc["id"],
+                    player_id=player["id"],
+                    asked_topic=topic,
+                )
+                rev = entry.get("reveals")
+                if not when_ok:
+                    if rev:
+                        gated_topic_facts.add(str(rev))
+                        held_back_topics.append(
+                            {
+                                "ask": entry.get("ask", []),
+                                "reveals": rev,
+                                "when": when_conds,
+                            }
+                        )
+                    continue
+                if not _ask_matches(entry, topic):
+                    continue
+                matched_topics.append(
+                    {
+                        "says": entry.get("says", ""),
+                        "reveals": rev,
+                        "_priority": (1 if rev else 0, max((len(str(w)) for w in (entry.get("ask") or []) if topic_matches(str(w), topic)), default=0)),
+                    }
+                )
+                if rev and str(rev) not in seen_facts:
+                    fid = str(rev)
+                    if self.conn.execute("SELECT 1 FROM facts WHERE id = ?", (fid,)).fetchone() is not None:
+                        npc_cl = claims_by_fact.get(fid, [None])[-1]
+                        keep_priv = bool(npc_cl["keep_source_private"]) if npc_cl else False
+                        belief_val = (
+                            npc_cl["belief_bool"]
+                            if (npc_cl and npc_cl["belief_bool"] is not None)
+                            else (npc_cl["belief"] if npc_cl else None)
+                        )
+                        if person_knows(self.conn, npc["id"], fid):
+                            grant_claim(
+                                self.conn,
+                                self.log,
+                                sim_time=now,
+                                person_id=player["id"],
+                                fact_id=fid,
+                                source_type="told_by",
+                                source_person_id=npc["id"],
+                                belief=belief_val,
+                                keep_source_private=keep_priv,
+                                visibility="private",
+                                location_id=player["location_id"],
+                            )
+                        else:
+                            grant_claim(
+                                self.conn,
+                                self.log,
+                                sim_time=now,
+                                person_id=player["id"],
+                                fact_id=fid,
+                                source_type=f"conversation:{npc['id']}",
+                                belief=belief_val,
+                                keep_source_private=keep_priv,
+                                visibility="private",
+                                location_id=player["location_id"],
+                            )
+                        seen_facts.add(fid)
+                        self._mark_lead_pointed(f"fact:{fid}")
+                        f_about = self.conn.execute("SELECT about_json, summary FROM facts WHERE id = ?", (fid,)).fetchone()
+                        if f_about:
+                            for about_id in json.loads(f_about["about_json"]):
+                                self._mark_lead_pointed(f"about:{about_id}")
+                        shared.append(
+                            {
+                                "fact": fid,
+                                "statement": npc_cl["belief"] if npc_cl else (f_about["summary"] if f_about else fid),
+                                "keep_source_private": keep_priv,
+                            }
+                        )
+
+            # 2. Evaluate willing `knows` claims (skipping facts currently gated/deflected by guarded topics)
+            held_back_claims: list[dict[str, Any]] = []
             for cl in claims:
                 fid = cl["fact_id"]
                 if fid in seen_facts:
+                    continue
+                if fid in gated_topic_facts:
+                    held_back_claims.append(
+                        {
+                            "fact": fid,
+                            "statement": cl["belief"],
+                            "keep_source_private": bool(cl["keep_source_private"]),
+                            "reason": "guarded_by_topic",
+                        }
+                    )
                     continue
                 willing = evaluate_willing_when_conditions(
                     cl["willing_when"],
@@ -1681,6 +1814,14 @@ class Engine:
                     asked_topic=topic,
                 )
                 if not willing:
+                    held_back_claims.append(
+                        {
+                            "fact": fid,
+                            "statement": cl["belief"],
+                            "keep_source_private": bool(cl["keep_source_private"]),
+                            "willing_when": cl["willing_when"],
+                        }
+                    )
                     continue
                 seen_facts.add(fid)
                 keep_priv = bool(cl["keep_source_private"])
@@ -1708,13 +1849,102 @@ class Engine:
                     }
                 )
 
+            # 3. General player-safe material the storyteller can always voice (job, activity, place, open offers)
+            place_row = self.conn.execute("SELECT * FROM places WHERE id = ?", (player["location_id"],)).fetchone()
+            exit_rows = self.conn.execute(
+                """
+                SELECT r.to_place_id, r.travel_minutes, p.name, p.open_hours_json
+                FROM routes r
+                JOIN places p ON p.id = r.to_place_id
+                WHERE r.from_place_id = ?
+                ORDER BY r.travel_minutes ASC, p.id ASC
+                """,
+                (player["location_id"],),
+            ).fetchall()
+            open_jobs = self.conn.execute(
+                """
+                SELECT id, title, pay, duration_hours, job_kind, notes, employer_id, location_id
+                FROM jobs
+                WHERE status = 'open'
+                  AND (employer_id = ? OR location_id = ?)
+                ORDER BY id ASC
+                """,
+                (npc["id"], player["location_id"]),
+            ).fetchall()
+            offers = [
+                {
+                    "id": j["id"],
+                    "title": j["title"],
+                    "pay": int(j["pay"]),
+                    "duration_hours": int(j["duration_hours"]),
+                    "kind": j["job_kind"],
+                    "notes": j["notes"],
+                }
+                for j in open_jobs
+            ]
+            if npc["id"] == "wanjiru-lindqvist":
+                seen_offer_ids = {o["id"] for o in offers}
+                for bj in self.conn.execute(
+                    "SELECT id, title, pay, duration_hours, job_kind, notes FROM jobs WHERE status = 'open' AND job_kind = 'berth' ORDER BY id ASC"
+                ).fetchall():
+                    if bj["id"] not in seen_offer_ids:
+                        offers.append(
+                            {
+                                "id": bj["id"],
+                                "title": bj["title"],
+                                "pay": int(bj["pay"]),
+                                "duration_hours": int(bj["duration_hours"]),
+                                "kind": bj["job_kind"],
+                                "notes": bj["notes"],
+                            }
+                        )
+
+            general: dict[str, Any] = {
+                "job": npc["job_title"] or None,
+                "activity": npc_act,
+                "place": {
+                    "id": place_row["id"],
+                    "name": place_row["name"],
+                    "open_hours": format_open_hours(place_row["open_hours_json"]),
+                    "exits": [
+                        {"to": er["to_place_id"], "name": er["name"], "minutes": int(er["travel_minutes"])}
+                        for er in exit_rows
+                    ],
+                }
+                if place_row
+                else None,
+                "offers": offers,
+            }
+
+            matched_topics.sort(key=lambda item: item["_priority"], reverse=True)
+            matched_topics_out = [{"says": item["says"], "reveals": item["reveals"]} for item in matched_topics]
+
             evaluate_all_situations_resolutions(self.conn, self.log, sim_time=now)
-            return {
-                "person": {"id": npc["id"], "name": npc["name"], "activity": npc["activity"]},
+            resp: dict[str, Any] = {
+                "person": {
+                    "id": npc["id"],
+                    "name": npc["name"],
+                    "appearance": npc["appearance"],
+                    "activity": npc_act,
+                },
                 "topic": topic,
+                "topics": matched_topics_out,
                 "shared": shared,
+                "general": general,
                 "time": now,
             }
+            if storyteller:
+                rel_row = self.conn.execute(
+                    "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
+                    (npc["id"], player["id"]),
+                ).fetchone()
+                resp["storyteller_only"] = {
+                    "holding_back": held_back_claims,
+                    "gated_topics": held_back_topics,
+                    "wants": json.loads(npc["wants_json"] or "[]"),
+                    "trust_toward_player": int(rel_row["trust"]) if rel_row else 0,
+                }
+            return resp
 
     def record(self, *, with_person: str, text: str) -> dict[str, Any]:
         """Record a freeform transcript entry only. Never changes money, facts, or contracts."""
@@ -1921,16 +2151,59 @@ class Engine:
                 ]
             }
 
+    def _resolve_job(
+        self,
+        query: str,
+        *,
+        status: str | None = None,
+        holder_id: str | None = None,
+    ) -> sqlite3.Row:
+        q = query.strip()
+        q_low = q.lower()
+        sql = "SELECT * FROM jobs WHERE 1=1"
+        params: list[Any] = []
+        if status is not None:
+            sql += " AND status = ?"
+            params.append(status)
+        if holder_id is not None:
+            sql += " AND holder_id = ?"
+            params.append(holder_id)
+        sql += " ORDER BY id ASC"
+        rows = self.conn.execute(sql, tuple(params)).fetchall()
+        for r in rows:
+            if r["id"] == q or r["id"].lower() == q_low:
+                return r
+        for r in rows:
+            if r["title"].lower() == q_low:
+                return r
+        matches = [
+            r
+            for r in rows
+            if q_low in r["id"].lower()
+            or q_low in r["title"].lower()
+            or q_low in (r["notes"] or "").lower()
+        ]
+        if len(matches) == 1:
+            return matches[0]
+        if len(matches) > 1:
+            ids = ", ".join(m["id"] for m in matches[:4])
+            raise RefusalError(f"Ambiguous job '{query}'; matches: {ids}")
+        if status is not None:
+            any_row = self.conn.execute("SELECT id, status FROM jobs WHERE id = ?", (q,)).fetchone()
+            if any_row is not None:
+                raise RefusalError(f"Job '{any_row['id']}' is not {status} (status: {any_row['status']})")
+        raise RefusalError(f"Unknown job: {query}")
+
     def propose_job_take(self, job_id: str) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
-            player = self._player_row()
-            job = self.conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
-            if job is None:
-                raise RefusalError(f"Unknown job: {job_id}")
-            if job["status"] != "open":
-                raise RefusalError(f"Job '{job_id}' is not open (status: {job['status']})")
+            job = self._resolve_job(job_id, status="open")
+            actual_id = job["id"]
+            if job["job_kind"] == "berth" and job["subject_id"]:
+                ship = self.conn.execute("SELECT status, name FROM ships WHERE id = ?", (job["subject_id"],)).fetchone()
+                if ship is not None and ship["status"] not in ("berthed", "docked"):
+                    raise RefusalError(f"{ship['name']} is not berthed and cannot take new hands (status: {ship['status']})")
             notice = None
             if int(job["duration_hours"]) >= 2 and not self._has_seen_hint("job_commitment"):
                 notice = (
@@ -1941,7 +2214,7 @@ class Engine:
             return self._create_proposal(
                 action_type="job_take",
                 summary=f"Take job '{job['title']}' ({job['pay']} scrip, {job['duration_hours']}h)",
-                params={"job_id": job_id},
+                params={"job_id": actual_id},
                 cost={"money": 0, "minutes": int(job["duration_hours"]) * 60},
                 notice=notice,
             )
@@ -1952,10 +2225,7 @@ class Engine:
             self._sync_real_clock_if_needed()
             player = self._player_row()
             if job_id:
-                row = self.conn.execute(
-                    "SELECT * FROM jobs WHERE id = ? AND holder_id = ? AND status = 'active'",
-                    (job_id, player["id"]),
-                ).fetchone()
+                row = self._resolve_job(job_id, status="active", holder_id=player["id"])
             else:
                 row = self.conn.execute(
                     "SELECT * FROM jobs WHERE holder_id = ? AND status = 'active' ORDER BY created_event_seq ASC LIMIT 1",
@@ -1963,6 +2233,8 @@ class Engine:
                 ).fetchone()
             if row is None:
                 raise RefusalError("You have no active job to quit")
+            if row["job_kind"] == "berth" and row["subject_id"] and player["ship_id"] == row["subject_id"]:
+                raise RefusalError("You cannot quit a berth while already underway aboard ship")
             now = self._current_time()
             self.log.append(
                 sim_time=now,
@@ -1972,6 +2244,21 @@ class Engine:
                 visibility="public",
                 payload={"job_id": row["id"], "status": "open", "reason": "quit"},
             )
+            if row["job_kind"] == "berth" and row["subject_id"]:
+                self.log.append(
+                    sim_time=now,
+                    event_type="ship_crew_removed",
+                    actor_id=player["id"],
+                    visibility="public",
+                    payload={"ship_id": row["subject_id"], "person_id": player["id"]},
+                )
+                self.log.append(
+                    sim_time=now,
+                    event_type="attribute_set",
+                    actor_id="system",
+                    visibility="system",
+                    payload={"subject_id": row["subject_id"], "key": "applicant_signed", "value": False},
+                )
             self.log.append(
                 sim_time=now,
                 event_type="person_job_changed",
@@ -1987,17 +2274,85 @@ class Engine:
             self._sync_real_clock_if_needed()
             player = self._player_row()
             if job_id:
-                row = self.conn.execute(
-                    "SELECT * FROM jobs WHERE id = ? AND holder_id = ? AND status = 'active'",
-                    (job_id, player["id"]),
-                ).fetchone()
+                row = self._resolve_job(job_id, status="active", holder_id=player["id"])
             else:
-                row = self.conn.execute(
-                    "SELECT * FROM jobs WHERE holder_id = ? AND status = 'active' ORDER BY created_event_seq ASC LIMIT 1",
+                active_rows = self.conn.execute(
+                    "SELECT * FROM jobs WHERE holder_id = ? AND status = 'active' ORDER BY created_event_seq ASC",
                     (player["id"],),
-                ).fetchone()
+                ).fetchall()
+                row = None
+                for cand in active_rows:
+                    target_loc = cand["destination_place_id"] if cand["job_kind"] == "delivery" else cand["location_id"]
+                    if target_loc == player["location_id"]:
+                        row = cand
+                        break
+                if row is None and active_rows:
+                    row = active_rows[0]
             if row is None:
                 raise RefusalError("No active job to work")
+
+            if row["job_kind"] == "berth":
+                ship_name = row["subject_id"] or "the ship"
+                if row["subject_id"]:
+                    sr = self.conn.execute("SELECT name, status FROM ships WHERE id = ?", (row["subject_id"],)).fetchone()
+                    if sr:
+                        ship_name = sr["name"]
+                raise RefusalError(
+                    f"Your berth on {ship_name} is active; voyage wages are paid automatically when the ship returns"
+                )
+
+            if row["job_kind"] == "delivery":
+                dest_id = row["destination_place_id"] or row["location_id"]
+                if player["location_id"] != dest_id:
+                    dest_row = self.conn.execute("SELECT name FROM places WHERE id = ?", (dest_id,)).fetchone()
+                    dest_label = f"{dest_row['name']} ({dest_id})" if dest_row else dest_id
+                    raise RefusalError(f"You must be at {dest_label} to deliver {row['title']}")
+                now = self._current_time()
+                if row["due_at"] and now > row["due_at"]:
+                    raise RefusalError(f"Delivery deadline ({row['due_at']}) has already passed")
+                recipient_id = row["recipient_id"]
+                if recipient_id:
+                    rec = self.conn.execute("SELECT * FROM people WHERE id = ?", (recipient_id,)).fetchone()
+                    if rec is None or rec["status"] != "alive":
+                        raise RefusalError(f"Recipient {recipient_id} is unavailable")
+                    rec_loc, _ = effective_person_location(self.conn, rec, now)
+                    if rec_loc != player["location_id"]:
+                        raise RefusalError(f"{rec['name']} is not here to receive the delivery right now")
+                    self._mark_person_met(rec["id"])
+                self._advance_to(add_duration(now, minutes=5), through=True, reason=f"job_deliver:{row['id']}")
+                now = self._current_time()
+                pay = int(row["pay"])
+                if pay > 0:
+                    transfer_money(
+                        self.conn,
+                        self.log,
+                        sim_time=now,
+                        from_account=row["employer_id"],
+                        to_account=player["id"],
+                        amount=pay,
+                        description=f"Delivery payment for {row['title']}",
+                        entry_type="wages",
+                        actor_id=row["employer_id"],
+                        location_id=player["location_id"],
+                        allow_default=True,
+                    )
+                self.log.append(
+                    sim_time=now,
+                    event_type="job_worked",
+                    actor_id=player["id"],
+                    location_id=player["location_id"],
+                    visibility="public",
+                    payload={"job_id": row["id"], "hours": 0, "minutes": 5, "pay": pay, "complete_job": True},
+                )
+                self.log.append(
+                    sim_time=now,
+                    event_type="person_job_changed",
+                    actor_id=player["id"],
+                    visibility="public",
+                    payload={"person_id": player["id"], "title": None, "place_id": None, "pay": 0},
+                )
+                return {"job_id": row["id"], "delivered_to": recipient_id, "minutes": 5, "pay": pay, "completed": True, "time": now}
+
             if row["location_id"] != player["location_id"]:
                 raise RefusalError(f"You must be at {row['location_id']} to work this shift")
             hours = int(row["duration_hours"])
@@ -2039,7 +2394,7 @@ class Engine:
                 (player_id,),
             ).fetchall()
             def _fmt(r: sqlite3.Row) -> dict[str, Any]:
-                return {
+                item: dict[str, Any] = {
                     "id": r["id"],
                     "title": r["title"],
                     "employer": r["employer_id"],
@@ -2049,6 +2404,15 @@ class Engine:
                     "kind": r["job_kind"],
                     "status": r["status"],
                 }
+                if r["destination_place_id"]:
+                    item["destination"] = r["destination_place_id"]
+                if r["recipient_id"]:
+                    item["recipient"] = r["recipient_id"]
+                if r["due_at"]:
+                    item["due_at"] = r["due_at"]
+                if r["notes"]:
+                    item["notes"] = r["notes"]
+                return item
             return {
                 "available": [_fmt(r) for r in avail],
                 "active": [_fmt(r) for r in active],
@@ -2543,6 +2907,10 @@ class Engine:
                 job = self.conn.execute("SELECT * FROM jobs WHERE id = ?", (jid,)).fetchone()
                 if job is None or job["status"] != "open":
                     raise RefusalError(f"Job '{jid}' is no longer open")
+                if job["job_kind"] == "berth" and job["subject_id"]:
+                    ship = self.conn.execute("SELECT status, name FROM ships WHERE id = ?", (job["subject_id"],)).fetchone()
+                    if ship is not None and ship["status"] not in ("berthed", "docked"):
+                        raise RefusalError(f"{ship['name']} is no longer berthed")
                 self.log.append(
                     sim_time=now,
                     event_type="job_taken",
@@ -2551,6 +2919,21 @@ class Engine:
                     visibility="public",
                     payload={"job_id": jid, "person_id": player["id"]},
                 )
+                if job["job_kind"] == "berth" and job["subject_id"]:
+                    self.log.append(
+                        sim_time=now,
+                        event_type="ship_crew_added",
+                        actor_id=player["id"],
+                        visibility="public",
+                        payload={"ship_id": job["subject_id"], "person_id": player["id"]},
+                    )
+                    self.log.append(
+                        sim_time=now,
+                        event_type="attribute_set",
+                        actor_id="system",
+                        visibility="system",
+                        payload={"subject_id": job["subject_id"], "key": "applicant_signed", "value": True},
+                    )
                 self.log.append(
                     sim_time=now,
                     event_type="person_job_changed",
@@ -2564,7 +2947,7 @@ class Engine:
                         "pay": int(job["pay"]),
                     },
                 )
-                result = {"job_id": jid, "title": job["title"]}
+                result = {"job_id": jid, "title": job["title"], "kind": job["job_kind"]}
 
             elif atype == "heir_name":
                 heir_id = params["heir_id"]

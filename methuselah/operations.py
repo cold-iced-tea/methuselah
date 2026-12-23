@@ -747,7 +747,16 @@ def settle_ship_return_contracts(
         (ship_id,),
     ).fetchall()
 
-    total_due = sum(int(d["remaining"]) for d in open_debts)
+    active_berth_jobs = conn.execute(
+        """
+        SELECT * FROM jobs
+        WHERE status = 'active' AND job_kind = 'berth' AND subject_id = ? AND holder_id IS NOT NULL
+        ORDER BY created_event_seq ASC
+        """,
+        (ship_id,),
+    ).fetchall()
+
+    total_due = sum(int(d["remaining"]) for d in open_debts) + sum(int(j["pay"]) for j in active_berth_jobs)
     if condition == "nominal" and total_due > 0:
         cur_bal = account_balance(conn, ship_id)
         cargo_revenue = max(0, total_due - cur_bal)
@@ -789,6 +798,40 @@ def settle_ship_return_contracts(
                 entry_type="loan_repayment",
                 actor_id="system",
                 debt_id=debt["id"],
+            )
+
+    if condition == "nominal":
+        for bj in active_berth_jobs:
+            holder = conn.execute("SELECT id, status FROM people WHERE id = ?", (bj["holder_id"],)).fetchone()
+            if holder is None or holder["status"] != "alive":
+                continue
+            wage = int(bj["pay"])
+            if wage > 0:
+                transfer_money(
+                    conn,
+                    event_log,
+                    sim_time=sim_time,
+                    from_account=ship_id,
+                    to_account=holder["id"],
+                    amount=wage,
+                    description=f"Voyage berth wages for {bj['title']}",
+                    entry_type="wages",
+                    actor_id=ship_id,
+                    allow_default=True,
+                )
+            event_log.append(
+                sim_time=sim_time,
+                event_type="job_worked",
+                actor_id=holder["id"],
+                visibility="public",
+                payload={"job_id": bj["id"], "hours": int(bj["duration_hours"]), "pay": wage, "complete_job": True},
+            )
+            event_log.append(
+                sim_time=sim_time,
+                event_type="person_job_changed",
+                actor_id=holder["id"],
+                visibility="public",
+                payload={"person_id": holder["id"], "title": None, "place_id": None, "pay": 0},
             )
 
     for contract in active_contracts:

@@ -140,6 +140,7 @@ CREATE TABLE IF NOT EXISTS people (
     wants_json TEXT NOT NULL DEFAULT '[]',
     skills_json TEXT NOT NULL DEFAULT '[]',
     tags_json TEXT NOT NULL DEFAULT '[]',
+    topics_json TEXT NOT NULL DEFAULT '[]',
     override_location_id TEXT,
     override_activity TEXT,
     override_until TEXT
