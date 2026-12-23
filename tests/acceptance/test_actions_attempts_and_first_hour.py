@@ -296,13 +296,13 @@ class TestActionsAttemptsAndFirstHour(MethuselahTestCase):
         # World state must be completely unchanged after all rejected attempts.
         self.assertEqual(before, self.snapshot_world(save))
 
-        # 6) Valid improvised attempt: proposes cleanly, changes nothing until confirmed, logs as improvised!
-        valid_effects = [
-            {"type": "money_transfer", "from": "$player", "to": "wanjiru-lindqvist", "amount": 4, "memo": "tip for hot tea"},
-            {"type": "adjust_trust", "person": "wanjiru-lindqvist", "other": "$player", "delta": 5},
+        # 6) Valid improvised attempt using ordinary acts: proposes cleanly, changes nothing until confirmed!
+        valid_acts = [
+            {"act": "pay", "to": "wanjiru-lindqvist", "amount": 4, "for": "tip for hot tea"},
+            {"act": "change_trust", "who": "wanjiru-lindqvist", "delta": 5},
         ]
         prop = self.assert_ok(
-            self.cli(save, "attempt", "--text", "Leave a small tip for tea", "--effects", json.dumps(valid_effects)),
+            self.cli(save, "attempt", "--text", "Leave a small tip for tea", "--acts", json.dumps(valid_acts)),
             context="valid attempt proposal",
         )
         pid = find_proposal_id(prop)

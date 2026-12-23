@@ -2013,7 +2013,16 @@ def execute_effect(
 
     if etype == "schedule":
         due_time = add_duration_spec(sim_time, effect["after"])
-        sched_id = effect.get("id") or f"sched:{origin}:{sim_time}:{effect_ordinal:04d}"
+        explicit_id = effect.get("id")
+        if explicit_id:
+            sched_id = str(explicit_id)
+        else:
+            base = f"sched:{origin}:{sim_time}"
+            ordinal = int(effect_ordinal)
+            sched_id = f"{base}:{ordinal:04d}"
+            while conn.execute("SELECT 1 FROM due_events WHERE id = ?", (sched_id,)).fetchone() is not None:
+                ordinal += 1
+                sched_id = f"{base}:{ordinal:04d}"
         # Bind $player at schedule time so later player succession/death cannot redirect scheduled payouts!
         pinned_bindings = dict(bindings)
         pinned_bindings["_scheduled_player"] = {"type": "person", "id": player_id}

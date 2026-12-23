@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 import unittest
 from pathlib import Path
 
@@ -63,8 +64,8 @@ class TestFullEngineSituationsAndRecast(RegressionTestCase):
                 "attempt",
                 "--text",
                 "tunde fatal accident",
-                "--effects",
-                json.dumps([{"type": "person_dies", "who": "tunde-bhatt", "cause": "accident"}]),
+                "--acts",
+                json.dumps([{"act": "die", "who": "tunde-bhatt", "cause": "accident"}]),
             ),
         )
         self.assertEqual(r_die.returncode, 0, r_die)
@@ -98,8 +99,8 @@ class TestFullEngineSituationsAndRecast(RegressionTestCase):
                     "attempt",
                     "--text",
                     "kash fatal accident",
-                    "--effects",
-                    json.dumps([{"type": "person_dies", "who": "$player", "cause": "accident"}]),
+                    "--acts",
+                    json.dumps([{"act": "die", "who": "$player", "cause": "accident"}]),
                 ),
             ).returncode,
             0,
@@ -144,29 +145,33 @@ class TestFullEngineSituationsAndRecast(RegressionTestCase):
 
     def test_full_10b_lost_ship_after_signing_loan_must_not_still_arrive_and_repay(self) -> None:
         """Full Finding #10 (CRITICAL): If Patient Margin is lost after signing the repair loan, it must not still arrive and repay."""
-        save = self._new_save("full-10b.db")
+        custom_content = self._scratch / "full-10b-content"
+        shutil.copytree(CONTENT_DIR, custom_content)
+        sit_path = custom_content / "situations" / "drifting-claim-sale.json"
+        tpl = json.loads(sit_path.read_text(encoding="utf-8"))
+        tpl["pressures"].append(
+            {
+                "id": "full-10b-transit-loss",
+                "after": "6d",
+                "if": [],
+                "effects": [
+                    {"type": "ship_status", "ship": "patient-margin", "status": "lost", "note": "Destroyed"}
+                ],
+            }
+        )
+        sit_path.write_text(json.dumps(tpl), encoding="utf-8")
+
+        save = self._scratch / "full-10b.db"
+        self.assertEqual(
+            _cli(save, "new", "--seed", "1", "--clock", "test", "--content", str(custom_content)).returncode,
+            0,
+        )
         self._unlock_and_offer_repair_loan(save)
 
         # Walk to berth-14 and sign the repair loan (protecting Dov's source).
         self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
         self.assertEqual(_cli(save, "move", "berth-14").returncode, 0)
         self.assertEqual(self._confirm(save, _cli(save, "act", "sign-loan-protect-source")).returncode, 0)
-
-        # Now lose patient-margin via attempt (`ship_status: lost`)!
-        self.assertEqual(
-            self._confirm(
-                save,
-                _cli(
-                    save,
-                    "attempt",
-                    "--text",
-                    "micrometeoroid destroys patient margin",
-                    "--effects",
-                    json.dumps([{"type": "ship_status", "ship": "patient-margin", "status": "lost", "note": "Destroyed"}]),
-                ),
-            ).returncode,
-            0,
-        )
 
         bal_before_wait = extract_balances(_cli(save, "ledger", storyteller=True).data)
         self.assertEqual(_cli(save, "wait", "70d", "--through").returncode, 0)
