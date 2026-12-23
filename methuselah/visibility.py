@@ -1142,8 +1142,20 @@ def view_jobs(
     *,
     storyteller: bool = False,
 ) -> dict[str, Any]:
-    """Return open public jobs and viewer's own active jobs."""
-    avail = conn.execute("SELECT * FROM jobs WHERE status = 'open' ORDER BY id ASC").fetchall()
+    """Return open public jobs (local jobs first) and viewer's own active jobs."""
+    p_row = conn.execute("SELECT location_id FROM people WHERE id = ?", (viewer_id,)).fetchone()
+    here = p_row["location_id"] if p_row is not None else ""
+    avail = conn.execute(
+        """
+        SELECT * FROM jobs
+        WHERE status = 'open'
+        ORDER BY
+            CASE WHEN location_id = ? THEN 0 ELSE 1 END,
+            CASE WHEN job_kind = 'shift' THEN 0 WHEN job_kind = 'delivery' THEN 1 ELSE 2 END,
+            id ASC
+        """,
+        (here,),
+    ).fetchall()
     if storyteller:
         active = conn.execute("SELECT * FROM jobs WHERE status = 'active' ORDER BY id ASC").fetchall()
     else:
@@ -1226,6 +1238,8 @@ def _project_event_for_viewer(
     vis_accounts: set[str],
     vis_contracts: set[str],
     vis_promise_ids: set[str],
+    visited_places: set[str] | None = None,
+    claimed_facts: set[str] | None = None,
 ) -> dict[str, Any] | None:
     """Filter one event row and strip private/storyteller fields BEFORE search or about matching."""
     etype = row["event_type"]
@@ -1379,6 +1393,15 @@ def _project_event_for_viewer(
         rfid = payload.get("reveals_fact_id")
         if rfid and rfid not in vis_facts:
             return None
+        # Only show traces the viewer actually saw (at a place they visited), personally learned,
+        # or public death notices.
+        trace_place = payload.get("place_id") or row["location_id"]
+        is_death_notice = payload.get("channel") == "death_notice"
+        if visited_places is not None and not is_death_notice:
+            saw_place = trace_place in visited_places
+            learned_fact = bool(rfid and claimed_facts is not None and rfid in claimed_facts)
+            if not saw_place and not learned_fact:
+                return None
         safe_payload = {
             k: payload[k]
             for k in ("trace_id", "place_id", "channel", "title", "summary", "reveals_fact_id")
@@ -1468,6 +1491,28 @@ def view_history(
                 (viewer_id, viewer_id),
             ).fetchall()
         }
+        visited_places: set[str] = set()
+        viewer_row = conn.execute("SELECT location_id FROM people WHERE id = ?", (viewer_id,)).fetchone()
+        if viewer_row and viewer_row["location_id"]:
+            visited_places.add(viewer_row["location_id"])
+        for mr in conn.execute(
+            "SELECT location_id, payload_json FROM events WHERE event_type = 'person_moved' AND actor_id = ?",
+            (viewer_id,),
+        ).fetchall():
+            if mr["location_id"]:
+                visited_places.add(mr["location_id"])
+            mp = json.loads(mr["payload_json"])
+            if mp.get("from_place_id"):
+                visited_places.add(mp["from_place_id"])
+            if mp.get("to_place_id"):
+                visited_places.add(mp["to_place_id"])
+        claimed_facts = {
+            r["fact_id"]
+            for r in conn.execute(
+                "SELECT fact_id FROM knowledge_claims WHERE person_id = ?",
+                (viewer_id,),
+            ).fetchall()
+        }
 
         for r in rows:
             entry = _project_event_for_viewer(
@@ -1479,6 +1524,8 @@ def view_history(
                 vis_accounts=vis_accounts,
                 vis_contracts=vis_contracts,
                 vis_promise_ids=vis_promise_ids,
+                visited_places=visited_places,
+                claimed_facts=claimed_facts,
             )
             if entry is None:
                 continue

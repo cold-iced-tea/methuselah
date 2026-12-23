@@ -65,14 +65,14 @@ class TestAuthorityAndTranscripts(MethuselahTestCase):
 
     def test_confirm_applies_once_and_records_player_words(self) -> None:
         save = self.new_game(seed=42)
-        bal_before = extract_balances(self.assert_ok(self.cli(save, "ledger")))
+        bal_before = extract_balances(self.assert_ok(self.cli(save, "ledger", storyteller=True)))
 
         prop = self.assert_ok(self.cli(save, "pay", "wanjiru-lindqvist", "6", "--for", "bowl-of-noodles"))
         pid = find_proposal_id(prop)
         self.assertIsNotNone(pid)
 
         # Before confirm: balance unchanged.
-        bal_pending = extract_balances(self.assert_ok(self.cli(save, "ledger")))
+        bal_pending = extract_balances(self.assert_ok(self.cli(save, "ledger", storyteller=True)))
         self.assertEqual(bal_before["kash"], bal_pending["kash"])
 
         # Confirm with --by-player text.
@@ -80,13 +80,13 @@ class TestAuthorityAndTranscripts(MethuselahTestCase):
         self.assert_ok(self.cli(save, "confirm", pid, "--by-player", marker))  # type: ignore[arg-type]
 
         # Balance updated exactly once.
-        bal_after = extract_balances(self.assert_ok(self.cli(save, "ledger")))
+        bal_after = extract_balances(self.assert_ok(self.cli(save, "ledger", storyteller=True)))
         self.assertEqual(bal_after["kash"], bal_before["kash"] - 6)
         self.assertEqual(bal_after["wanjiru-lindqvist"], bal_before["wanjiru-lindqvist"] + 6)
 
         # Re-confirming the same proposal MUST be refused!
         self.assert_refused(self.cli(save, "confirm", pid, "--by-player", "again"))  # type: ignore[arg-type]
-        bal_recheck = extract_balances(self.assert_ok(self.cli(save, "ledger")))
+        bal_recheck = extract_balances(self.assert_ok(self.cli(save, "ledger", storyteller=True)))
         self.assertEqual(bal_after, bal_recheck)
 
         # Player's recorded words must appear in history.

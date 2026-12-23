@@ -17,11 +17,11 @@ from methuselah.engine import Engine
 from methuselah.knowledge import person_claims, player_visible_fact_lookup
 from methuselah.operations import RefusalError, grant_claim
 from tests.acceptance.harness import CLIResult, extract_balances, find_proposal_id
+from tests.scratch import cleanup_scratch, make_test_scratch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REAL_CONTENT_DIR = REPO_ROOT / "content"
 FIXTURE_CONTENT_DIR = REPO_ROOT / "tests" / "acceptance" / "fixtures" / "content"
-SCRATCH_ROOT = Path.home() / ".cache" / "agent-targets" / "methuselah-unit-visibility"
 OPAQUE_REF_RE = re.compile(r"^person-\d+$")
 
 
@@ -117,20 +117,17 @@ HIDDEN_FACT_NEEDLES: dict[str, list[str]] = {
 
 class VisibilityTests(unittest.TestCase):
     def setUp(self) -> None:
-        if SCRATCH_ROOT.exists():
-            shutil.rmtree(SCRATCH_ROOT)
-        SCRATCH_ROOT.mkdir(parents=True, exist_ok=True)
+        self.scratch = make_test_scratch(self.id(), "unit-visibility")
         self.hidden_facts = _load_hidden_fact_catalog()
         self.private_contracts = _load_private_ship_contracts()
         self.situation_ids, self.action_ids = _load_all_situation_action_ids()
         self.private_activities = _load_private_schedule_activities()
 
     def tearDown(self) -> None:
-        if SCRATCH_ROOT.exists():
-            shutil.rmtree(SCRATCH_ROOT)
+        cleanup_scratch(self.scratch)
 
     def _new_save(self, name: str, *, seed: int = 1) -> Path:
-        save = SCRATCH_ROOT / name
+        save = self.scratch / name
         res = _cli(save, "new", "--seed", str(seed), "--clock", "test", "--content", str(REAL_CONTENT_DIR))
         self.assertEqual(res.returncode, 0, f"new failed: {res}")
         return save
@@ -672,7 +669,7 @@ class VisibilityTests(unittest.TestCase):
         self.assertNotIn("telemetry gaps", json.dumps(port_look).lower())
 
         # 3) Fallback test: schedule entry WITHOUT seen_as falls back to job/neutral phrase, NEVER private activity
-        custom_content = SCRATCH_ROOT / "fallback-content"
+        custom_content = self.scratch / "fallback-content"
         (custom_content / "places").mkdir(parents=True)
         (custom_content / "people").mkdir(parents=True)
         (custom_content / "facts").mkdir(parents=True)
@@ -703,7 +700,7 @@ class VisibilityTests(unittest.TestCase):
             ),
             encoding="utf-8",
         )
-        fb_save = SCRATCH_ROOT / "fallback.db"
+        fb_save = self.scratch / "fallback.db"
         self.assertEqual(
             _cli(fb_save, "new", "--seed", "1", "--clock", "test", "--content", str(custom_content)).returncode,
             0,
@@ -772,7 +769,7 @@ class VisibilityTests(unittest.TestCase):
     def test_sixth_joint_loan_hides_colender_amounts(self) -> None:
         """Sixth additions: joint loans show total and player's own share, never co-lenders' amounts."""
         # Path A: fixture margin-seal-loan (contract offer -> cancel)
-        save_a = SCRATCH_ROOT / "sixth-joint-a.db"
+        save_a = self.scratch / "sixth-joint-a.db"
         self.assertEqual(
             _cli(save_a, "new", "--seed", "42", "--clock", "test", "--content", str(FIXTURE_CONTENT_DIR)).returncode,
             0,

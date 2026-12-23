@@ -56,6 +56,17 @@ def format_sim_time(dt: datetime) -> str:
     return utc_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def format_human_time(ts: str | None) -> str:
+    """Format an ISO simulation timestamp as readable prose, e.g. 'Tuesday 14 August, 06:50'."""
+    if not ts:
+        return ""
+    try:
+        dt = parse_sim_time(ts)
+    except ValueError:
+        return str(ts)
+    return f"{dt.strftime('%A')} {dt.day} {dt.strftime('%B')}, {dt.strftime('%H:%M')}"
+
+
 def parse_duration_seconds(spec: str | int | float) -> int:
     """Parse duration like '90m', '4h', '2d', '12w', '6h10m' into integer seconds."""
     if isinstance(spec, (int, float)):

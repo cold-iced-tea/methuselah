@@ -21,21 +21,14 @@ from methuselah.operations import ensure_account, grant_claim, transfer_money
 from methuselah.queue import register_queue_handlers
 from methuselah.situations import instantiate_situation, register_situation_handlers
 from methuselah.world import register_world_handlers
+from tests.scratch import cleanup_scratch, get_scratch_root, make_test_scratch
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 CONTENT_DIR = REPO_ROOT / "content"
 
 
 def get_regression_scratch_root() -> Path:
-    override = os.environ.get("METHUSELAH_TEST_SCRATCH")
-    if override:
-        root = Path(override).expanduser().resolve()
-    else:
-        root = Path.home() / ".cache" / "agent-targets" / "methuselah-regression"
-    if str(root) == "/tmp" or str(root).startswith("/tmp/"):
-        raise RuntimeError(f"Refusing to place scratch files under /tmp: {root}")
-    root.mkdir(parents=True, exist_ok=True)
-    return root
+    return get_scratch_root("regression")
 
 
 def register_all_handlers(event_log: EventLog) -> None:
@@ -350,12 +343,8 @@ class RegressionTestCase(unittest.TestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self._scratch = (
-            get_regression_scratch_root()
-            / f"{self.id().split('.')[-1]}-{uuid.uuid4().hex[:8]}"
-        )
-        self._scratch.mkdir(parents=True, exist_ok=True)
+        self._scratch = make_test_scratch(self.id(), "regression")
 
     def tearDown(self) -> None:
-        shutil.rmtree(self._scratch, ignore_errors=True)
+        cleanup_scratch(self._scratch)
         super().tearDown()

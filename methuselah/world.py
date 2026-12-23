@@ -66,6 +66,7 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("transcript_recorded", _apply_noop)
     event_log.register("dialogue_talked", _apply_noop)
     event_log.register("dialogue_told", _apply_noop)
+    event_log.register("person_woken", _apply_noop)
     event_log.register("improvised_attempt_applied", _apply_noop)
     event_log.register("action_executed", _apply_noop)
     event_log.register("chance_rolled", _apply_noop)
@@ -500,7 +501,8 @@ def _apply_ship_status_changed(conn: sqlite3.Connection, event: dict[str, Any]) 
             conn.execute(
                 """
                 UPDATE people
-                SET ship_id = NULL, location_id = COALESCE(?, home_place_id), activity = 'disembarked'
+                SET ship_id = NULL, location_id = COALESCE(?, home_place_id), activity = 'disembarked',
+                    override_location_id = NULL, override_activity = NULL, override_until = NULL
                 WHERE id = ? AND ship_id = ? AND status = 'alive'
                 """,
                 (berth, person_id, ship_id),
@@ -569,7 +571,8 @@ def _apply_ship_arrived(conn: sqlite3.Connection, event: dict[str, Any]) -> None
         conn.execute(
             """
             UPDATE people
-            SET ship_id = NULL, location_id = COALESCE(?, home_place_id), activity = 'disembarked'
+            SET ship_id = NULL, location_id = COALESCE(?, home_place_id), activity = 'disembarked',
+                override_location_id = NULL, override_activity = NULL, override_until = NULL
             WHERE id = ? AND ship_id = ? AND status = 'alive'
             """,
             (berth, person_id, ship_id),
