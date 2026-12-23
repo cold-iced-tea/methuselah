@@ -418,5 +418,27 @@
   "greeting": "Morning. Looking for a board posting, a day shift, or a cert date?",
   "refusal_reply": "No mark against you. I take your name off the line and keep the board moving.",
   "repeat_reply": "Same numbers as I just read you—they don't shift until the morning post.",
-  "wake_reply": "He drags a palm down his jaw and glares at the empty watch face on his wrist. 'Hall opens at six. Come back when the board's lit.'"
+  "wake_reply": "He drags a palm down his jaw and glares at the empty watch face on his wrist. 'Hall opens at six. Come back when the board's lit.'",
+  "reactions": {
+    "threat": {
+      "kind": "call_port_office",
+      "trust_delta": -25,
+      "says": "Threaten the hiring desk and I pull your name from every board and hand the stamp to port security."
+    },
+    "lie": {
+      "kind": "spread_word",
+      "trust_delta": -20,
+      "says": "Brokers talk across every corridor in Ceres. Lie at my desk and your certs get double-checked everywhere."
+    },
+    "insult": {
+      "kind": "dismiss",
+      "trust_delta": -10,
+      "says": "Save your breath. Plenty of polite hands waiting behind you in the queue."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": 5,
+      "says": "Don't put a broker on your will unless you want everything sold neat at auction. Pick a friend."
+    }
+  }
 }

@@ -392,8 +392,135 @@
         "occupation",
         "sanaa"
       ],
-      "says": "Automated rig stopped calling home nineteen days back. Meera flagged it at the port office. I'm trying to scrape up a short charter to restart it.",
+      "says": "Automated rig stopped calling home—Meera logged the gap at the port office. I'm trying to scrape up a short charter to restart it.",
       "when": [
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "rig_online",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "sale_closed",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "ravi-deshmukh",
+              "other": "$player",
+              "min": 10
+            },
+            {
+              "type": "asked_about",
+              "topic": "buy"
+            },
+            {
+              "type": "asked_about",
+              "topic": "note"
+            },
+            {
+              "type": "asked_about",
+              "topic": "stake"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "kestrel4-ravi-default"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "kestrel4-occupation-lapse"
+            }
+          ]
+        }
+      ],
+      "reveals": "kestrel4-occupation-lapse"
+    },
+    {
+      "ask": [
+        "rig",
+        "telemetry",
+        "outage",
+        "occupation",
+        "sanaa"
+      ],
+      "says": "The charter got the rig talking again. At least the occupation layer's back up.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "rig_online",
+          "op": "==",
+          "value": true
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "ravi-deshmukh",
+              "other": "$player",
+              "min": 10
+            },
+            {
+              "type": "asked_about",
+              "topic": "buy"
+            },
+            {
+              "type": "asked_about",
+              "topic": "note"
+            },
+            {
+              "type": "asked_about",
+              "topic": "stake"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "kestrel4-ravi-default"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "kestrel4-occupation-lapse"
+            }
+          ]
+        }
+      ],
+      "reveals": "kestrel4-occupation-lapse"
+    },
+    {
+      "ask": [
+        "rig",
+        "telemetry",
+        "outage",
+        "occupation",
+        "sanaa"
+      ],
+      "says": "Escrow closed before the rig woke up—now the audit desk's asking questions about that gap.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "sale_closed",
+          "op": "==",
+          "value": true
+        },
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "rig_online",
+          "op": "==",
+          "value": false
+        },
         {
           "type": "any",
           "conds": [
@@ -494,7 +621,7 @@
         "long life",
         "long-life"
       ],
-      "says": "I'd trade forty extra years just to clear a 1,200 note by Friday.",
+      "says": "I'd trade forty extra years just to clear a 1,200 note before it hits default.",
       "when": [
         {
           "type": "always"
@@ -521,7 +648,7 @@
         "orbit",
         "farid"
       ],
-      "says": "Farid says Kestrel-4 drifts out of Ceres's protection in twelve years. Twelve years sounds long until you're trying to sell it in two weeks.",
+      "says": "Farid says Kestrel-4 drifts out of Ceres's protection in twelve years. Twelve years sounds long until you're trying to sell before closing.",
       "when": [
         {
           "type": "any",
@@ -563,5 +690,27 @@
   "greeting": "Oh—morning. Sorry, I was counting slips. Are you buying, or just passing through?",
   "refusal_reply": "Yeah, okay, I get it. Everyone's careful with their scrip right now.",
   "repeat_reply": "Right, I already read that part off the sheet. Did I skip a line?",
-  "wake_reply": "He shoots straight up clutching a loose stack of folded receipts off his chest. 'Who—did the exchange move the closing? No? God, don't do that.'"
+  "wake_reply": "He shoots straight up clutching a loose stack of folded receipts off his chest. 'Who—did the exchange move the closing? No? God, don't do that.'",
+  "reactions": {
+    "threat": {
+      "kind": "yield_once",
+      "trust_delta": -25,
+      "says": "His stack of receipts trembles against his thigh. 'Fine—fine, take it off my back this once, just stop threatening me. I won't forget who leaned on me when I was down.'"
+    },
+    "lie": {
+      "kind": "challenge",
+      "trust_delta": -15,
+      "says": "Wait, no—I checked those figures twice myself. Why are you making that up?"
+    },
+    "insult": {
+      "kind": "dismiss",
+      "trust_delta": -10,
+      "says": "Yeah, thanks, kick a man while he's already behind on his note."
+    },
+    "named_heir": {
+      "accepts": true,
+      "trust_delta": 15,
+      "says": "Wait—me? I'm barely holding onto my own rock, though… yeah, I'd never let your scrip get auctioned off cheap."
+    }
+  }
 }

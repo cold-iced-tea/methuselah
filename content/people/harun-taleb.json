@@ -262,7 +262,29 @@
       "says": "My open deckhand berth is a signed working bunk, rations included, share on return. Station shifts pay less per month, less risk—your pick, no penalty to walk.",
       "when": [
         {
-          "type": "always"
+          "type": "ship_status",
+          "ship": "iron-lantern",
+          "status": "berthed"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "prices",
+        "pay",
+        "berth",
+        "what is a berth"
+      ],
+      "says": "Berth's filled or we're already under way—check back next docking.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "ship_status",
+            "ship": "iron-lantern",
+            "status": "berthed"
+          }
         }
       ],
       "reveals": null
@@ -322,5 +344,27 @@
   "greeting": "Yeah? Speak up—the deck fan swallows half the words down here.",
   "refusal_reply": "Good. No use carrying a reluctant hand past the outer beacon.",
   "repeat_reply": "Same rate, same departure. Asking twice won't add scrip to the pot.",
-  "wake_reply": "He boots up on one elbow, squinting as if trying to read a manifest in the dark. 'If the dock master wants fees at this hour, he can send a clerk.'"
+  "wake_reply": "He boots up on one elbow, squinting as if trying to read a manifest in the dark. 'If the dock master wants fees at this hour, he can send a clerk.'",
+  "reactions": {
+    "threat": {
+      "kind": "stand_firm",
+      "trust_delta": -30,
+      "says": "You want to shove on my deck? Try it past the rail and see how fast the crew throws your boots down the collar."
+    },
+    "lie": {
+      "kind": "challenge",
+      "trust_delta": -15,
+      "says": "Check your numbers before you spin me a story. I've run lean haulers longer than you've worn mag-boots."
+    },
+    "insult": {
+      "kind": "spread_word",
+      "trust_delta": -15,
+      "says": "Mouth off again and I'll tell every captain on North Berths not to let you near a gangway."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": 5,
+      "says": "Appreciate the nerve, though my sister gets my mess already. Put somebody on shore who won't vanish for months."
+    }
+  }
 }

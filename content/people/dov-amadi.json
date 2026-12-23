@@ -702,6 +702,252 @@
       "says": "Petra at the yard priced a new seal at 1,900 fitted, two days' work. Captain said after the next voyage. Same thing everyone says until a seal tears.",
       "when": [
         {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "berthed"
+        },
+        {
+          "type": "value_compare",
+          "subject": "patient-margin",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "dov-amadi",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "offered"
+            },
+            {
+              "type": "asked_about",
+              "topic": "wanjiru"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-dov-holds-readings"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-quote-deferred"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-seal-quote-deferred"
+    },
+    {
+      "ask": [
+        "quote",
+        "repair",
+        "petra",
+        "yard",
+        "work"
+      ],
+      "says": "Word is the seal finally got replaced—1,900 at Petra's yard. About time.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "patient-margin",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": true
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "dov-amadi",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "offered"
+            },
+            {
+              "type": "asked_about",
+              "topic": "wanjiru"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-dov-holds-readings"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-quote-deferred"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-seal-quote-deferred"
+    },
+    {
+      "ask": [
+        "quote",
+        "repair",
+        "petra",
+        "yard",
+        "work"
+      ],
+      "says": "Port finally held her at the collar. About time someone stopped pushing Petra's 1,900 quote off.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "grounded"
+        },
+        {
+          "type": "value_compare",
+          "subject": "patient-margin",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "dov-amadi",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "offered"
+            },
+            {
+              "type": "asked_about",
+              "topic": "wanjiru"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-dov-holds-readings"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-quote-deferred"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-seal-quote-deferred"
+    },
+    {
+      "ask": [
+        "quote",
+        "repair",
+        "petra",
+        "yard",
+        "work"
+      ],
+      "says": "Port posted her overdue and lost. Told them a tired seal doesn't care what a voyage owes.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "lost"
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "dov-amadi",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "offered"
+            },
+            {
+              "type": "asked_about",
+              "topic": "wanjiru"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-dov-holds-readings"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-quote-deferred"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-seal-quote-deferred"
+    },
+    {
+      "ask": [
+        "quote",
+        "repair",
+        "petra",
+        "yard",
+        "work"
+      ],
+      "says": "She sailed without replacing Petra's 1,900 seal. Hope the hull holds.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "departed"
+            },
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "in_transit"
+            }
+          ]
+        },
+        {
+          "type": "value_compare",
+          "subject": "patient-margin",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": false
+        },
+        {
           "type": "any",
           "conds": [
             {
@@ -810,5 +1056,27 @@
   "greeting": "Keep your voice down past the curtains. What do you want?",
   "refusal_reply": "Smart. Nobody gets hurt turning down a bad contract.",
   "repeat_reply": "Said what I meant already. Don't make me repeat it in a hallway.",
-  "wake_reply": "He opens one eye fast, hand already gripping the folded strap under his blanket, then exhales when he sees a stranger. 'You've got the wrong curtain.'"
+  "wake_reply": "He opens one eye fast, hand already gripping the folded strap under his blanket, then exhales when he sees a stranger. 'You've got the wrong curtain.'",
+  "reactions": {
+    "threat": {
+      "kind": "stand_firm",
+      "trust_delta": -30,
+      "says": "His hand tightens on the cargo strap. 'You think you're the first cheap mouth to try leaning on me? Step back from the curtain.'"
+    },
+    "lie": {
+      "kind": "refuse",
+      "trust_delta": -20,
+      "says": "Don't play cute with me. I've heard cleaner lies from captains. Leave me alone."
+    },
+    "insult": {
+      "kind": "refuse",
+      "trust_delta": -15,
+      "says": "Say what you like. I'm done talking to you."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": 0,
+      "says": "Keep my name off your registry paper. I've got enough owed to me already without carrying a stranger's debts."
+    }
+  }
 }

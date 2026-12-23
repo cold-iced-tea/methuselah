@@ -316,8 +316,99 @@
         "settlement",
         "registry"
       ],
-      "says": "The estate closes in ten days under Ceres law. I haven't signed the final release yet—it isn't about rushing the money.",
+      "says": "The estate file hasn't closed yet under Ceres law—final release still needs my signature. It isn't about rushing the money.",
       "when": [
+        {
+          "type": "value_compare",
+          "subject": "civic-registry",
+          "key": "meeting_held",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "value_compare",
+          "subject": "civic-registry",
+          "key": "audit_filed",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "naomi-keller",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "leocadia-estate-frozen"
+            }
+          ]
+        }
+      ],
+      "reveals": "leocadia-estate-frozen"
+    },
+    {
+      "ask": [
+        "estate",
+        "probate",
+        "settlement",
+        "registry"
+      ],
+      "says": "We sat down and talked. I still haven't decided how I feel, though the file isn't stuck on silence anymore.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "civic-registry",
+          "key": "meeting_held",
+          "op": "==",
+          "value": true
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "naomi-keller",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "leocadia-estate-frozen"
+            }
+          ]
+        }
+      ],
+      "reveals": "leocadia-estate-frozen"
+    },
+    {
+      "ask": [
+        "estate",
+        "probate",
+        "settlement",
+        "registry"
+      ],
+      "says": "The ethics review froze the registry files—nothing moves until they sort it out.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "civic-registry",
+          "key": "audit_filed",
+          "op": "==",
+          "value": true
+        },
+        {
+          "type": "value_compare",
+          "subject": "civic-registry",
+          "key": "meeting_held",
+          "op": "==",
+          "value": false
+        },
         {
           "type": "any",
           "conds": [
@@ -346,6 +437,51 @@
       ],
       "says": "Escrow files stay closed until closing day.",
       "when": [
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "sale_closed",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "naomi-keller",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "kestrel4-ravi-default"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "kestrel",
+        "ravi",
+        "debt",
+        "farid"
+      ],
+      "says": "Kestrel-4's escrow already closed. Anything raised after that goes to the audit desk.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "sale_closed",
+          "op": "==",
+          "value": true
+        },
         {
           "type": "not",
           "cond": {
@@ -416,6 +552,48 @@
       "says": "Ravi's stake has a 1,200 scrip note hanging behind the escrow queue. Everything else stays in the folder until closing day.",
       "when": [
         {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "sale_closed",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "naomi-keller",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "kestrel4-ravi-default"
+            }
+          ]
+        }
+      ],
+      "reveals": "kestrel4-ravi-default"
+    },
+    {
+      "ask": [
+        "kestrel",
+        "ravi",
+        "debt",
+        "farid"
+      ],
+      "says": "Kestrel-4's escrow closed with that 1,200 note in the file—now the audit desk owns it.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "sale_closed",
+          "op": "==",
+          "value": true
+        },
+        {
           "type": "any",
           "conds": [
             {
@@ -438,5 +616,27 @@
   "greeting": "Morning. If you've got an escrow slip, slide it under the divider.",
   "refusal_reply": "Fine. I'll leave the packet open in the tray until closing.",
   "repeat_reply": "You already asked me that. The answer isn't going to soften the second time.",
-  "wake_reply": "She pulls the blanket up to her collarbone and stares straight past you. 'Leave it at the escrow counter in the morning. Please.'"
+  "wake_reply": "She pulls the blanket up to her collarbone and stares straight past you. 'Leave it at the escrow counter in the morning. Please.'",
+  "reactions": {
+    "threat": {
+      "kind": "call_port_office",
+      "trust_delta": -30,
+      "says": "She reaches straight for the counter buzzer. 'Say that again and security walks you out of the exchange.'"
+    },
+    "lie": {
+      "kind": "call_port_office",
+      "trust_delta": -20,
+      "says": "Don't lie across an escrow divider. I log discrepancies automatically."
+    },
+    "insult": {
+      "kind": "refuse",
+      "trust_delta": -15,
+      "says": "Window's closed to you until you learn basic manners."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": -5,
+      "says": "I handle other people's closings; I don't want another dead person's things tied to my name."
+    }
+  }
 }

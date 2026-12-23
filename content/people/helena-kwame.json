@@ -161,7 +161,79 @@
       "says": "Helena Kwame. Earth run leaves 24 August—eighteen weeks each way, four weeks docked here to turn mail and cabins.",
       "when": [
         {
-          "type": "always"
+          "type": "ship_status",
+          "ship": "cinnabar-express",
+          "status": "berthed"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "self",
+        "helena",
+        "name",
+        "you",
+        "work",
+        "cinnabar express",
+        "ship"
+      ],
+      "says": "Helena Kwame. We're out on the Earth run—check the North Berths board for our return cycle.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "ship_status",
+              "ship": "cinnabar-express",
+              "status": "departed"
+            },
+            {
+              "type": "ship_status",
+              "ship": "cinnabar-express",
+              "status": "in_transit"
+            }
+          ]
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "self",
+        "helena",
+        "name",
+        "you",
+        "work",
+        "cinnabar express",
+        "ship"
+      ],
+      "says": "Helena Kwame. Back from the Earth run, turning mail pouches at North Berths.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "cinnabar-express",
+          "status": "arrived"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "self",
+        "helena",
+        "name",
+        "you",
+        "work",
+        "cinnabar express",
+        "ship"
+      ],
+      "says": "Helena Kwame. Cinnabar Express is off the timetable.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "cinnabar-express",
+          "status": "lost"
         }
       ],
       "reveals": null
@@ -241,5 +313,27 @@
   "greeting": "Good morning. Mail window closes promptly; state your business.",
   "refusal_reply": "Noted. I will return the slot to the queue without comment.",
   "repeat_reply": "I do not revise a quoted schedule because the question came around twice.",
-  "wake_reply": "The steel chain on her wrist clinks softly as she draws her sleeve back from the pillow. 'Unless a pouch seal broke, wait for morning call.'"
+  "wake_reply": "The steel chain on her wrist clinks softly as she draws her sleeve back from the pillow. 'Unless a pouch seal broke, wait for morning call.'",
+  "reactions": {
+    "threat": {
+      "kind": "call_port_office",
+      "trust_delta": -30,
+      "says": "She taps the steel chain at her wrist once. 'One more word like that and the port guard escorts you off North Berths.'"
+    },
+    "lie": {
+      "kind": "call_port_office",
+      "trust_delta": -20,
+      "says": "Carrier records do not tolerate creative statements. I am noting this against your dock pass."
+    },
+    "insult": {
+      "kind": "dismiss",
+      "trust_delta": -10,
+      "says": "I have carried mail for emperors and fools alike. Step aside so the queue may move."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": 0,
+      "says": "No. I am a carrier purser, not an estate executor. Register someone who lives on this rock."
+    }
+  }
 }

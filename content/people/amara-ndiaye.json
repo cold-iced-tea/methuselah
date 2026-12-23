@@ -401,5 +401,27 @@
   "greeting": "Hey—if it's sealed and under two kilos, I'm listening. What's up?",
   "refusal_reply": "No hard feelings. Plenty of other boots on the concourse.",
   "repeat_reply": "Already told you that one while I was strapping the pouch. Catch up.",
-  "wake_reply": "She rolls onto one elbow, checks the strap of her satchel beside the pad, and squints. 'My run isn't up yet. Leave a slip on the board.'"
+  "wake_reply": "She rolls onto one elbow, checks the strap of her satchel beside the pad, and squints. 'My run isn't up yet. Leave a slip on the board.'",
+  "reactions": {
+    "threat": {
+      "kind": "spread_word",
+      "trust_delta": -25,
+      "says": "Try me and half the couriers on the concourse will know your face before lunch—and nobody will carry your mail."
+    },
+    "lie": {
+      "kind": "spread_word",
+      "trust_delta": -15,
+      "says": "Cute story. I'll make sure the regulars know not to take your word without a wax seal."
+    },
+    "insult": {
+      "kind": "spread_word",
+      "trust_delta": -15,
+      "says": "Keep talking—I run messages all day, and I remember every mouth I walk past."
+    },
+    "named_heir": {
+      "accepts": true,
+      "trust_delta": 15,
+      "says": "Whoa—really? I hardly own more than a satchel, though I'd look after your things honestly if you're sure."
+    }
+  }
 }

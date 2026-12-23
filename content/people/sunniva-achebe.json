@@ -339,5 +339,27 @@
   "greeting": "Good morning. Sign in at the desk if it's medical, otherwise speak softly.",
   "refusal_reply": "That's completely fine. Nobody has to rush a shift or a delivery here.",
   "repeat_reply": "I gave you what I'm allowed to share already. I'm sorry if it wasn't much.",
-  "wake_reply": "She blinks awake touching the soft band at her forehead, voice immediately careful. 'Is someone dizzy off the centrifuge? Oh—no. Let me rest until shift.'"
+  "wake_reply": "She blinks awake touching the soft band at her forehead, voice immediately careful. 'Is someone dizzy off the centrifuge? Oh—no. Let me rest until shift.'",
+  "reactions": {
+    "threat": {
+      "kind": "call_port_office",
+      "trust_delta": -30,
+      "says": "She steps behind the intake partition, voice steady. 'If you threaten clinic staff, I buzz ward security right now.'"
+    },
+    "lie": {
+      "kind": "refuse",
+      "trust_delta": -15,
+      "says": "Please don't invent stories at a medical desk. I can't help you if you aren't straight with me."
+    },
+    "insult": {
+      "kind": "refuse",
+      "trust_delta": -15,
+      "says": "Please step away from the desk until you can speak calmly."
+    },
+    "named_heir": {
+      "accepts": true,
+      "trust_delta": 15,
+      "says": "That means a great deal—truly. I'd keep your wishes carefully, though I hope neither of us needs the form for a long time."
+    }
+  }
 }
