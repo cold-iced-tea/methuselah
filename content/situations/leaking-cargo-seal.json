@@ -1,0 +1,183 @@
+{
+  "id": "leaking-cargo-seal",
+  "summary": "$ship is due out from $berth in three days with a failing $seal. The inspection on file at $port_office was run pressurized in dock, hiding the vacuum leak. $former_hand holds $readings under a silence clause while $applicant prepares to take the open berth.",
+  "starts_at": "2260-08-14T06:50",
+  "roles": [
+    {"role": "ship", "type": "ship", "requires": {"kind": "independent"}, "cast": "patient-margin"},
+    {"role": "captain", "type": "person", "requires": {"skills": ["piloting"], "traits": ["proud"]}, "cast": "captain-oyelaran"},
+    {"role": "first_mate", "type": "person", "requires": {"skills": ["cargo-ops"], "traits": ["pragmatic"]}, "cast": "ines-barrow"},
+    {"role": "junior_hand", "type": "person", "requires": {"skills": ["deck-work"], "max_age": 26}, "cast": "teo"},
+    {"role": "former_hand", "type": "person", "requires": {"skills": ["deck-work", "maintenance"], "job_null": true}, "cast": "dov-amadi"},
+    {"role": "creditor", "type": "person", "requires": {"traits": ["lender"]}, "cast": "wanjiru-lindqvist"},
+    {"role": "applicant", "type": "person", "requires": {"skills": ["dock-loading"], "max_age": 35}, "cast": "tunde-bhatt"},
+    {"role": "fitter", "type": "person", "requires": {"skills": ["hull-repair"]}, "cast": "petra-solis"},
+    {"role": "inspector", "type": "person", "requires": {"skills": ["inspection"], "job_place": "port-office"}, "cast": "tomas-vermeer"},
+    {"role": "berth", "type": "place", "requires": {"district": "docks"}, "cast": "berth-14"},
+    {"role": "counter", "type": "place", "requires": {"district": "docks"}, "cast": "wanjiru-counter"},
+    {"role": "bunks", "type": "place", "requires": {"district": "company-decks"}, "cast": "old-company-decks-3"},
+    {"role": "port_office", "type": "place", "requires": {"district": "docks"}, "cast": "port-office"},
+    {"role": "yard", "type": "place", "requires": {"district": "docks"}, "cast": "repair-yard"},
+    {"role": "seal", "type": "object", "label": "inner cargo-bay pressure door seal", "requires": {}, "cast": "cargo-door-seal"},
+    {"role": "readings", "type": "object", "label": "pressure-reading recording", "requires": {}, "cast": "pressure-reading-recording"},
+    {"role": "leak_fact", "type": "fact", "requires": {"hidden": true}, "cast": "pm-seal-leaking-vacuum"},
+    {"role": "inspection_fact", "type": "fact", "requires": {"hidden": true}, "cast": "pm-inspection-pressurized"},
+    {"role": "readings_fact", "type": "fact", "requires": {"hidden": true}, "cast": "pm-dov-holds-readings"},
+    {"role": "clause_fact", "type": "fact", "requires": {"hidden": true}, "cast": "pm-dov-silence-clause"},
+    {"role": "tab_fact", "type": "fact", "requires": {"hidden": true}, "cast": "pm-crew-tab-unpaid"},
+    {"role": "quote_fact", "type": "fact", "requires": {"hidden": true}, "cast": "pm-seal-quote-deferred"},
+    {"role": "applicant_fact", "type": "fact", "requires": {"hidden": true}, "cast": "tunde-wants-pm-berth"}
+  ],
+  "hidden_facts": [
+    "$leak_fact",
+    "$inspection_fact",
+    "$readings_fact",
+    "$clause_fact",
+    "$tab_fact",
+    "$quote_fact"
+  ],
+  "initial_values": [
+    {"subject": "$ship", "key": "seal_leak_kpa_hr", "value": 0.2},
+    {"subject": "$ship", "key": "seal_repaired", "value": false},
+    {"subject": "$ship", "key": "applicant_signed", "value": false},
+    {"subject": "$ship", "key": "source_named", "value": false}
+  ],
+  "pressures": [
+    {
+      "id": "applicant-signs-berth",
+      "after": "370m",
+      "if": [
+        {"type": "value_compare", "subject": "$ship", "key": "applicant_signed", "op": "==", "value": false},
+        {"type": "not", "cond": {"type": "ship_status", "ship": "$ship", "status": "grounded"}},
+        {"type": "not", "cond": {"type": "contract_status", "contract": "contract-repair-loan", "status": "active"}}
+      ],
+      "effects": [
+        {"type": "set_value", "subject": "$ship", "key": "applicant_signed", "value": true},
+        {"type": "contract_set", "contract": "contract-applicant-berth", "status": "signed", "parties": ["$ship", "$applicant"], "amount": 1400, "terms": "Open general-hand berth on $ship for the nine-week voyage, paid on return."},
+        {"type": "person_job", "person": "$applicant", "title": "General hand", "place": "$berth", "pay": 0},
+        {"type": "emit_trace", "where": "$berth", "fact": "$applicant_fact", "text": "$applicant signed onto $ship before the $seal was repaired.", "visibility": "public"}
+      ]
+    },
+    {
+      "id": "repair-window-narrows",
+      "after": "24h",
+      "if": [
+        {"type": "value_compare", "subject": "$ship", "key": "seal_repaired", "op": "==", "value": false},
+        {"type": "ship_status", "ship": "$ship", "status": "berthed"}
+      ],
+      "effects": [
+        {"type": "emit_trace", "where": "$yard", "fact": "$quote_fact", "text": "$fitter noted the open bay slot for replacing the $seal on $ship closes before departure.", "visibility": "public"}
+      ]
+    },
+    {
+      "id": "ship-departs-leaking",
+      "after": "4270m",
+      "if": [
+        {"type": "ship_status", "ship": "$ship", "status": "berthed"},
+        {"type": "value_compare", "subject": "$ship", "key": "seal_repaired", "op": "==", "value": false}
+      ],
+      "effects": [
+        {"type": "ship_status", "ship": "$ship", "status": "departed", "note": "$ship undocked from $berth on schedule with an unrepaired $seal."},
+        {"type": "add_value", "subject": "$ship", "key": "seal_leak_kpa_hr", "delta": 0.9},
+        {"type": "emit_trace", "where": "$port_office", "fact": "$leak_fact", "text": "$ship cleared $berth outward bound; no vacuum re-inspection was filed.", "visibility": "public"}
+      ]
+    }
+  ],
+  "resolutions": [
+    {
+      "id": "repair-loan-source-protected",
+      "summary": "The repair loan closes cleanly with $fitter paid from hold, the $seal is replaced before departure, $former_hand is paid in full, and $ship keeps its reputation.",
+      "if": [
+        {"type": "contract_status", "contract": "contract-repair-loan", "status": "signed"},
+        {"type": "value_compare", "subject": "$ship", "key": "source_named", "op": "==", "value": false}
+      ],
+      "effects": [
+        {"type": "money_transfer", "from": "hold:contract-repair-loan", "to": "$fitter", "amount": 1900, "memo": "Payment for replacement of $seal on $ship."},
+        {"type": "contract_set", "contract": "contract-repair-loan", "status": "active", "parties": ["$creditor", "$ship"], "amount": 1900, "terms": "1,900 scrip paid directly to $fitter; repaid at 108 percent from voyage cargo in nine weeks."},
+        {"type": "set_value", "subject": "$ship", "key": "seal_repaired", "value": true},
+        {"type": "set_value", "subject": "$ship", "key": "seal_leak_kpa_hr", "value": 0.0},
+        {"type": "money_transfer", "from": "$ship", "to": "$former_hand", "amount": 1400, "memo": "Final voyage pay released by $captain.", "allow_debt": true},
+        {"type": "contract_set", "contract": "contract-silence-clause", "status": "fulfilled"},
+        {"type": "adjust_trust", "person": "$former_hand", "other": "$player", "delta": 25, "note": "Kept $former_hand's name out of it."},
+        {"type": "emit_trace", "where": "$yard", "fact": "$quote_fact", "text": "$fitter started replacing the $seal on $ship at $berth with funds cleared from hold.", "visibility": "public"},
+        {"type": "resolve_situation", "situation": "leaking-cargo-seal", "outcome": "repair-loan-source-protected", "summary": "$captain took the loan without naming $former_hand; $fitter replaced the $seal before departure and $former_hand was paid."}
+      ]
+    },
+    {
+      "id": "repair-loan-source-exposed",
+      "summary": "The repair loan closes and $fitter replaces the $seal, but naming $former_hand triggers the silence clause and puts back pay on hold.",
+      "if": [
+        {"type": "contract_status", "contract": "contract-repair-loan", "status": "signed"},
+        {"type": "value_compare", "subject": "$ship", "key": "source_named", "op": "==", "value": true}
+      ],
+      "effects": [
+        {"type": "money_transfer", "from": "hold:contract-repair-loan", "to": "$fitter", "amount": 1900, "memo": "Payment for replacement of $seal on $ship."},
+        {"type": "contract_set", "contract": "contract-repair-loan", "status": "active", "parties": ["$creditor", "$ship"], "amount": 1900, "terms": "1,900 scrip paid directly to $fitter; repaid at 108 percent from voyage cargo in nine weeks."},
+        {"type": "set_value", "subject": "$ship", "key": "seal_repaired", "value": true},
+        {"type": "set_value", "subject": "$ship", "key": "seal_leak_kpa_hr", "value": 0.0},
+        {"type": "contract_set", "contract": "contract-silence-clause", "status": "breached"},
+        {"type": "adjust_trust", "person": "$former_hand", "other": "$player", "delta": -40, "note": "Named $former_hand to $captain against request."},
+        {"type": "emit_trace", "where": "$bunks", "fact": "$clause_fact", "text": "$former_hand lost back pay after being named as the source of $readings.", "visibility": "public"},
+        {"type": "resolve_situation", "situation": "leaking-cargo-seal", "outcome": "repair-loan-source-exposed", "summary": "The $seal on $ship is replaced, but $captain invoked the silence clause against $former_hand."}
+      ]
+    },
+    {
+      "id": "reported-and-grounded",
+      "summary": "The pressurized inspection is reported to $port_office; $inspector revokes clearance and grounds $ship at $berth pending a real vacuum repair.",
+      "if": [
+        {"type": "fact_visible", "fact": "$inspection_fact", "hidden": false},
+        {"type": "fact_visible", "fact": "$leak_fact", "hidden": false},
+        {"type": "value_compare", "subject": "$ship", "key": "seal_repaired", "op": "==", "value": false}
+      ],
+      "effects": [
+        {"type": "ship_status", "ship": "$ship", "status": "grounded", "note": "Clearance revoked by $inspector pending vacuum test of $seal."},
+        {"type": "contract_set", "contract": "contract-repair-loan", "status": "cancelled"},
+        {"type": "contract_set", "contract": "contract-silence-clause", "status": "cancelled"},
+        {"type": "adjust_trust", "person": "$creditor", "other": "$player", "delta": -15, "note": "Grounding leaves the crew tab uncollected."},
+        {"type": "emit_trace", "where": "$port_office", "fact": "$inspection_fact", "text": "$port_office posted a hold on $ship at $berth until the $seal passes a vacuum test.", "visibility": "public"},
+        {"type": "resolve_situation", "situation": "leaking-cargo-seal", "outcome": "reported-and-grounded", "summary": "$ship was grounded at $berth after the pressurized filing at $port_office was exposed."}
+      ]
+    }
+  ],
+  "default_deadline": "63d",
+  "default_outcomes": [
+    {
+      "id": "returns-damaged",
+      "chance": 0.65,
+      "summary": "$ship limps back to $berth nine weeks later with an overworked air plant after emergency patching of the $seal. The leak becomes public and $captain faces a port fine.",
+      "effects": [
+        {"type": "ship_status", "ship": "$ship", "status": "arrived", "note": "$ship returned late with cargo bay vented and $seal failed."},
+        {"type": "set_fact", "fact": "$leak_fact", "hidden": false},
+        {"type": "set_fact", "fact": "$inspection_fact", "hidden": false},
+        {"type": "money_transfer", "from": "$captain", "to": "civic:treasury", "amount": 250, "memo": "Port fine for sailing with an unfiled vacuum leak.", "allow_debt": true},
+        {"type": "emit_trace", "where": "$port_office", "fact": "$leak_fact", "text": "Arrival log at $port_office recorded an emergency vent aboard $ship from a failing $seal.", "visibility": "public"},
+        {"type": "resolve_situation", "situation": "leaking-cargo-seal", "outcome": "returns-damaged", "summary": "$ship returned late and strained after the $seal worsened during the voyage."}
+      ]
+    },
+    {
+      "id": "lost-in-transit",
+      "chance": 0.35,
+      "summary": "$ship is posted overdue and then lost in the outer belt after the $seal gave way under vacuum. The unpaid tab owed to $creditor is written off.",
+      "effects": [
+        {"type": "ship_status", "ship": "$ship", "status": "lost", "note": "$ship missed return window after progressive loss of pressure through $seal."},
+        {"type": "set_fact", "fact": "$leak_fact", "hidden": false},
+        {"type": "set_fact", "fact": "$tab_fact", "hidden": false},
+        {"type": "contract_set", "contract": "contract-crew-tab", "status": "breached"},
+        {"type": "emit_trace", "where": "$port_office", "fact": "$leak_fact", "text": "Notice at $port_office lists $ship as overdue and presumed lost; the $seal was never re-tested in vacuum.", "visibility": "public"},
+        {"type": "resolve_situation", "situation": "leaking-cargo-seal", "outcome": "lost-in-transit", "summary": "$ship did not return from the nine-week run."}
+      ]
+    }
+  ],
+  "traces": [
+    {"id": "trace-crew-tab", "when": "0m", "where_or_who": "$counter", "fact": "$tab_fact", "text": "The credit slate at $counter shows an unpaid 640 scrip crew tab tied to $ship."},
+    {"id": "trace-overheard-remark", "when": "90m", "where_or_who": "$counter", "fact": "$leak_fact", "text": "$first_mate and $junior_hand eat on credit at $counter; someone mutters 'it held last time'."},
+    {"id": "trace-pressurized-filing", "when": "0m", "where_or_who": "$port_office", "fact": "$inspection_fact", "text": "The public filing at $port_office for $ship predates the last voyage and notes a pressurized dock check."},
+    {"id": "trace-former-hand-quiet", "when": "0m", "where_or_who": "$bunks", "fact": "$readings_fact", "text": "$former_hand stays near $bunks avoiding $berth, keeping $readings tucked away."},
+    {"id": "trace-deferred-quote", "when": "0m", "where_or_who": "$yard", "fact": "$quote_fact", "text": "$fitter's slate at $yard shows a 1,900 scrip $seal quote pushed off until after the voyage."}
+  ],
+  "ways_in": [
+    {"id": "way-counter-talk", "label": "Overhear or press at the counter", "where_or_who": "$counter", "fact": "$tab_fact", "description": "Read the slate or talk with $creditor and $first_mate at $counter about the unpaid tab and why the last hand walked off."},
+    {"id": "way-port-office-filing", "label": "Inspect public filings", "where_or_who": "$port_office", "fact": "$inspection_fact", "description": "Pull $ship's docket at $port_office and notice the filing predates the last run and tested the bay pressurized."},
+    {"id": "way-former-hand-bunks", "label": "Find the former hand", "where_or_who": "$bunks", "fact": "$readings_fact", "description": "Track down $former_hand at $bunks and hear about $readings and the silence clause tied to $ship."},
+    {"id": "way-repair-yard-quote", "label": "Ask at the repair yard", "where_or_who": "$yard", "fact": "$quote_fact", "description": "Ask $fitter at $yard which hull jobs were deferred this week and learn $captain pushed off replacing the $seal."}
+  ]
+}

@@ -1,0 +1,146 @@
+{
+  "id": "altered-death-record",
+  "summary": "An unsigned inquiry ($note) surfaced at $registry naming a death date altered in $ledger years ago by $registrar. At the same time, $petitioner awaits final settlement of an estate claimed by $heir under Ceres copy law, leaving ten days before the file closes.",
+  "starts_at": "2260-08-14T06:50",
+  "roles": [
+    {"role": "registrar", "type": "person", "requires": {"skills": ["records", "civic-law"], "traits": ["careful"]}, "cast": "mirembe-castellanos"},
+    {"role": "petitioner", "type": "person", "requires": {"skills": ["records"], "traits": ["indebted"]}, "cast": "leocadia-nwosu"},
+    {"role": "heir", "type": "person", "requires": {"skills": ["records"]}, "cast": "naomi-keller"},
+    {"role": "oversight", "type": "person", "requires": {"skills": ["politics", "negotiation"]}, "cast": "kofi-venkataraman"},
+    {"role": "witness", "type": "person", "requires": {"traits": ["observant"]}, "cast": "sunniva-achebe"},
+    {"role": "courier", "type": "person", "requires": {"skills": ["courier"]}, "cast": "amara-ndiaye"},
+    {"role": "registry", "type": "place", "requires": {}, "cast": "civic-registry"},
+    {"role": "plaza", "type": "place", "requires": {}, "cast": "middle-rings-plaza"},
+    {"role": "clinic", "type": "place", "requires": {}, "cast": "clinic-spinning-ward"},
+    {"role": "heir_desk", "type": "place", "requires": {}, "cast": "claims-exchange"},
+    {"role": "ledger", "type": "object", "label": "archived death-record ledger", "requires": {}, "cast": "death-record-ledger"},
+    {"role": "note", "type": "object", "label": "unsigned timestamp inquiry", "requires": {}, "cast": "unsigned-inquiry-note"},
+    {"role": "altered_fact", "type": "fact", "requires": {"hidden": true}, "cast": "mirembe-altered-date"},
+    {"role": "note_fact", "type": "fact", "requires": {"hidden": true}, "cast": "mirembe-blackmail-note"},
+    {"role": "estate_fact", "type": "fact", "requires": {"hidden": true}, "cast": "leocadia-estate-frozen"},
+    {"role": "grief_fact", "type": "fact", "requires": {"hidden": true}, "cast": "naomi-grief-reason"},
+    {"role": "witness_fact", "type": "fact", "requires": {"hidden": true}, "cast": "sunniva-scan-witness"}
+  ],
+  "hidden_facts": [
+    "$altered_fact",
+    "$note_fact",
+    "$estate_fact",
+    "$grief_fact",
+    "$witness_fact"
+  ],
+  "initial_values": [
+    {"subject": "$registry", "key": "self_disclosed", "value": false},
+    {"subject": "$registry", "key": "meeting_held", "value": false},
+    {"subject": "$registry", "key": "audit_filed", "value": false}
+  ],
+  "pressures": [
+    {
+      "id": "archive-box-pulled",
+      "after": "4d",
+      "if": [
+        {"type": "value_compare", "subject": "$registry", "key": "audit_filed", "op": "==", "value": false},
+        {"type": "value_compare", "subject": "$registry", "key": "self_disclosed", "op": "==", "value": false}
+      ],
+      "effects": [
+        {"type": "emit_trace", "where": "$registry", "fact": "$note_fact", "text": "$registrar pulled the twelve-year-old $ledger after hours at $registry following a routine cross-check notice.", "visibility": "public"}
+      ]
+    },
+    {
+      "id": "settlement-packet-delivered",
+      "after": "6d",
+      "if": [
+        {"type": "value_compare", "subject": "$registry", "key": "meeting_held", "op": "==", "value": false}
+      ],
+      "effects": [
+        {"type": "emit_trace", "where": "$heir_desk", "fact": "$estate_fact", "text": "$courier delivered the final settlement signature packet to $heir at $heir_desk with four days left to sign.", "visibility": "public"}
+      ]
+    }
+  ],
+  "resolutions": [
+    {
+      "id": "voluntary-disclosure-and-settlement",
+      "summary": "$registrar voluntarily enters a formal correction to $ledger with $oversight reviewing the file, keeping the estate queue moving with a reprimand instead of suspension.",
+      "if": [
+        {"type": "value_compare", "subject": "$registry", "key": "self_disclosed", "op": "==", "value": true}
+      ],
+      "effects": [
+        {"type": "set_fact", "fact": "$altered_fact", "hidden": false},
+        {"type": "money_transfer", "from": "$registrar", "to": "civic:treasury", "amount": 200, "memo": "Administrative fine for late amendment to $ledger.", "allow_debt": true},
+        {"type": "adjust_trust", "person": "$registrar", "other": "$player", "delta": 30, "note": "Helped $registrar put the entry right without ruin."},
+        {"type": "emit_trace", "where": "$registry", "fact": "$altered_fact", "text": "An administrative correction filed by $registrar closes the mismatch in $ledger.", "visibility": "public"},
+        {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "voluntary-disclosure-and-settlement", "summary": "$registrar corrected $ledger voluntarily under $oversight's review."}
+      ]
+    },
+    {
+      "id": "heir-and-petitioner-meet",
+      "summary": "$heir agrees to meet $petitioner as a distinct person with shared memories and signs a voluntary 800 scrip living stipend before closing.",
+      "if": [
+        {"type": "value_compare", "subject": "$registry", "key": "meeting_held", "op": "==", "value": true}
+      ],
+      "effects": [
+        {"type": "money_transfer", "from": "$heir", "to": "$petitioner", "amount": 800, "memo": "Voluntary living stipend from the settled estate.", "allow_debt": true},
+        {"type": "contract_set", "contract": "contract-estate-stipend", "status": "fulfilled", "parties": ["$heir", "$petitioner"], "amount": 800, "terms": "Voluntary bequest outside Ceres copy inheritance rules."},
+        {"type": "adjust_trust", "person": "$petitioner", "other": "$player", "delta": 35, "note": "Made the meeting with $heir possible."},
+        {"type": "adjust_trust", "person": "$heir", "other": "$player", "delta": 20, "note": "Respected the Mourner's boundary during mediation."},
+        {"type": "emit_trace", "where": "$plaza", "fact": "$estate_fact", "text": "$heir and $petitioner met quietly at $plaza before the settlement closed.", "visibility": "public"},
+        {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "heir-and-petitioner-meet", "summary": "$heir met $petitioner and provided a voluntary stipend before closing."}
+      ]
+    },
+    {
+      "id": "record-exposed-audit-frozen",
+      "summary": "The altered date in $ledger is filed directly with $oversight; $registrar is suspended pending review and the estate settlement is frozen.",
+      "if": [
+        {"type": "any", "conds": [
+          {"type": "value_compare", "subject": "$registry", "key": "audit_filed", "op": "==", "value": true},
+          {"type": "fact_visible", "fact": "$altered_fact", "hidden": false}
+        ]}
+      ],
+      "effects": [
+        {"type": "person_job", "person": "$registrar", "title": null, "place": null, "pay": 0},
+        {"type": "set_fact", "fact": "$altered_fact", "hidden": false},
+        {"type": "set_fact", "fact": "$note_fact", "hidden": false},
+        {"type": "adjust_trust", "person": "$registrar", "other": "$player", "delta": -45, "note": "Reported the altered entry to $oversight."},
+        {"type": "emit_trace", "where": "$registry", "fact": "$altered_fact", "text": "$oversight suspended $registrar and froze pending settlements at $registry pending audit of $ledger.", "visibility": "public"},
+        {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "record-exposed-audit-frozen", "summary": "$registrar was suspended pending an audit of $ledger, freezing the settlement."}
+      ]
+    }
+  ],
+  "default_deadline": "10d",
+  "default_outcomes": [
+    {
+      "id": "settlement-closes-estranged",
+      "chance": 0.6,
+      "summary": "$heir signs the final release at $registry with no transfer to $petitioner. $registrar quietly archives the discrepancy in $ledger and the file closes.",
+      "effects": [
+        {"type": "contract_set", "contract": "contract-estate-release", "status": "fulfilled", "parties": ["$heir", "$registry"], "amount": 3800, "terms": "Final probate release under Ceres law."},
+        {"type": "emit_trace", "where": "$registry", "fact": "$estate_fact", "text": "Public noticeboard at $registry marks the estate settled and closed in favour of $heir.", "visibility": "public"},
+        {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "settlement-closes-estranged", "summary": "The settlement closed under Ceres law with $heir and $petitioner still estranged."}
+      ]
+    },
+    {
+      "id": "anonymous-note-triggers-audit",
+      "chance": 0.4,
+      "summary": "The unsigned inquiry ($note) reaches $oversight's desk. $registrar is suspended pending audit of $ledger and the estate remains frozen for months.",
+      "effects": [
+        {"type": "person_job", "person": "$registrar", "title": null, "place": null, "pay": 0},
+        {"type": "set_fact", "fact": "$altered_fact", "hidden": false},
+        {"type": "set_fact", "fact": "$note_fact", "hidden": false},
+        {"type": "emit_trace", "where": "$registry", "fact": "$note_fact", "text": "Notice at $registry announces an ethics review into a twelve-year-old timestamp in $ledger.", "visibility": "public"},
+        {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "anonymous-note-triggers-audit", "summary": "The unsigned note forced an audit of $ledger and suspended $registrar."}
+      ]
+    }
+  ],
+  "traces": [
+    {"id": "trace-probate-posting", "when": "0m", "where_or_who": "$registry", "fact": "$estate_fact", "text": "A probate closing notice pinned at $registry sets ten days left on the estate contested between $petitioner and $heir."},
+    {"id": "trace-petitioner-bench", "when": "0m", "where_or_who": "$plaza", "fact": "$estate_fact", "text": "$petitioner sits near $plaza holding a worn printed photograph with no legal claim to the estate."},
+    {"id": "trace-redirected-mail", "when": "0m", "where_or_who": "$heir_desk", "fact": "$grief_fact", "text": "$heir redirects any letter bearing the original name away from $heir_desk."},
+    {"id": "trace-clinic-memory", "when": "0m", "where_or_who": "$clinic", "fact": "$witness_fact", "text": "$witness at $clinic remembers the morning $petitioner woke and asked after $heir."},
+    {"id": "trace-courier-whisper", "when": "0m", "where_or_who": "$courier", "fact": "$note_fact", "text": "$courier overheard talk at $registry about an unsigned drop-box note naming an old timestamp."}
+  ],
+  "ways_in": [
+    {"id": "way-talk-petitioner", "label": "Speak with the petitioner", "where_or_who": "$plaza", "fact": "$estate_fact", "description": "Meet $petitioner at $plaza and hear about the ten-day estate closing deadline and estrangement from $heir."},
+    {"id": "way-check-registry", "label": "Visit the registry desk", "where_or_who": "$registry", "fact": "$note_fact", "description": "Inspect the probate board at $registry or question $registrar about $ledger and the unsigned inquiry ($note)."},
+    {"id": "way-clinic-witness", "label": "Ask the intake witness", "where_or_who": "$clinic", "fact": "$witness_fact", "description": "Talk with $witness at $clinic about the day $petitioner woke and the memories carried over."},
+    {"id": "way-approach-heir", "label": "Approach the heir", "where_or_who": "$heir_desk", "fact": "$grief_fact", "description": "Talk with $heir at $heir_desk about the redirected mail and why meeting $petitioner feels harder than the money."}
+  ]
+}
