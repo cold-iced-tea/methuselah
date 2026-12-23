@@ -7,12 +7,14 @@ import re
 import sqlite3
 from typing import Any
 
-from methuselah.clock import add_duration_spec, deterministic_float, deterministic_rng
+from methuselah.clock import add_duration_spec, deterministic_float, deterministic_rng, parse_duration_seconds
 from methuselah.events import EventLog, canonical_json
 from methuselah.knowledge import get_attribute, person_knows, topic_matches
 from methuselah.ledger import account_balance
 from methuselah.operations import (
+    RefusalError,
     breach_ship_loss_contracts,
+    cancel_offered_ship_contracts,
     grant_claim,
     process_person_death,
     refund_hold_account,
@@ -1454,6 +1456,7 @@ def execute_effect(
     player_id: str,
     origin: str = "world",
     effect_ordinal: int = 0,
+    improvised: bool = False,
 ) -> None:
     """Execute one vocabulary effect through the append-only event log."""
     etype = _verb(effect)
@@ -1836,6 +1839,9 @@ def execute_effect(
     if etype == "ship_status":
         sid = resolve_ref(effect["ship"], bindings, player_id)
         status = str(effect["status"])
+        cur_ship = conn.execute("SELECT status FROM ships WHERE id = ?", (sid,)).fetchone()
+        if cur_ship is not None and cur_ship["status"] == "lost" and status != "lost":
+            raise RefusalError(f"Cannot transition lost ship '{sid}' to '{status}'")
         note = render_prose(effect["note"], bindings, conn, player_id) if effect.get("note") else None
         payload = {"ship_id": sid, "status": status}
         if note is not None:
@@ -1853,6 +1859,8 @@ def execute_effect(
             _cancel_pending_ship_returns(conn, event_log, sim_time=sim_time, ship_id=sid)
             _kill_aboard_player_if_any(conn, event_log, sim_time=sim_time, ship_id=sid)
             breach_ship_loss_contracts(conn, event_log, sim_time=sim_time, ship_id=sid)
+        elif status in ("departed", "in_transit", "underway", "grounded"):
+            cancel_offered_ship_contracts(conn, event_log, sim_time=sim_time, ship_id=sid, reason=f"ship_{status}")
         elif status == "arrived":
             settle_ship_return_contracts(conn, event_log, sim_time=sim_time, ship_id=sid, condition=effect.get("condition", "nominal"))
         return
@@ -1862,6 +1870,8 @@ def execute_effect(
         ship = conn.execute("SELECT * FROM ships WHERE id = ?", (sid,)).fetchone()
         if ship is None:
             return
+        if ship["status"] == "lost":
+            raise RefusalError(f"Lost ship '{sid}' cannot depart")
         dur = effect.get("voyage_duration")
         expected_return = add_duration_spec(sim_time, dur) if dur else None
         event_log.append(
@@ -1876,10 +1886,14 @@ def execute_effect(
                 "expected_return_at": expected_return,
             },
         )
+        cancel_offered_ship_contracts(conn, event_log, sim_time=sim_time, ship_id=sid, reason="ship_departed")
         return
 
     if etype in ("ship_arrives", "arrive_ship"):
         sid = resolve_ref(effect["ship"], bindings, player_id)
+        cur_ship = conn.execute("SELECT status FROM ships WHERE id = ?", (sid,)).fetchone()
+        if cur_ship is not None and cur_ship["status"] == "lost":
+            raise RefusalError(f"Lost ship '{sid}' cannot arrive")
         berth = resolve_ref(effect.get("berth"), bindings, player_id)
         if effect.get("after") and not effect.get("_scheduled_now"):
             due_time = add_duration_spec(sim_time, effect["after"])
@@ -1980,6 +1994,7 @@ def execute_effect(
                 "origin_situation_id": situation_id,
                 "origin_id": sched_id,
                 "scheduled_player_id": player_id,
+                "improvised": bool(improvised),
                 "bindings": pinned_bindings,
                 "if": effect.get("if", []),
                 "effects": effect.get("effects", []),
@@ -2165,6 +2180,311 @@ def fire_situation_npc_action(
     return True
 
 
+ALLOWED_IMPROVISED_EFFECTS = {
+    "money_transfer",
+    "contract_set",
+    "person_job",
+    "person_move",
+    "person_moves",
+    "learn_fact",
+    "set_fact",
+    "set_value",
+    "add_value",
+    "ship_status",
+    "emit_trace",
+    "adjust_trust",
+    "schedule",
+    "person_dies",
+}
+
+ALLOWED_IMPROVISED_CONDITIONS = {
+    "always",
+    "not",
+    "any",
+    "all",
+    "trust_at_least",
+    "fact_visible",
+    "fact_is",
+    "fact_set",
+    "fact_true",
+    "person_knows",
+    "fact_learned",
+    "knows",
+    "value_compare",
+    "physical_value",
+    "value_eq",
+    "contract_status",
+    "contract_state",
+    "contract_signed",
+    "contract_active",
+    "contract_not_signed",
+    "balance",
+    "money_at_least",
+    "debt_status",
+    "person_at",
+    "person_location",
+    "person_status",
+    "person_alive",
+    "person_job",
+    "ship_status",
+    "ship_in_dock",
+    "ship_crew_full",
+    "ship_crew_count",
+    "ship_has_crew",
+    "trace_exists",
+}
+
+
+def _validate_improvised_conditions(
+    conn: sqlite3.Connection,
+    conds: Any,
+    *,
+    player_id: str,
+    depth: int = 0,
+) -> None:
+    if depth > 4:
+        raise RefusalError("Improvised condition nesting too deep")
+    if conds is None:
+        return
+    if not isinstance(conds, list):
+        raise RefusalError("Scheduled conditions must be a list")
+    for cond in conds:
+        if not isinstance(cond, dict):
+            raise RefusalError("Each condition must be a JSON object")
+        ctype = _verb(cond)
+        if ctype not in ALLOWED_IMPROVISED_CONDITIONS:
+            raise RefusalError(f"Unsupported condition in improvised attempt: {ctype!r}")
+        if ctype == "not":
+            inner = cond.get("cond") or cond.get("condition") or cond.get("if")
+            if not isinstance(inner, dict):
+                raise RefusalError("Invalid 'not' condition")
+            _validate_improvised_conditions(conn, [inner], player_id=player_id, depth=depth + 1)
+        elif ctype in ("any", "all"):
+            subs = cond.get("conds") or cond.get("conditions")
+            _validate_improvised_conditions(conn, subs, player_id=player_id, depth=depth + 1)
+        elif ctype in ("fact_visible", "fact_is", "fact_set", "fact_true", "person_knows", "fact_learned", "knows"):
+            fid = str(cond.get("fact", ""))
+            f_row = conn.execute("SELECT visibility FROM facts WHERE id = ?", (fid,)).fetchone()
+            if f_row is None or (f_row["visibility"] == "hidden" and not person_knows(conn, player_id, fid)):
+                raise RefusalError("Unknown fact")
+
+
+def _subject_exists(conn: sqlite3.Connection, subject_id: str) -> bool:
+    for table in ("ships", "people", "places", "contracts", "facts", "situations"):
+        if conn.execute(f"SELECT 1 FROM {table} WHERE id = ?", (subject_id,)).fetchone() is not None:
+            return True
+    return False
+
+
+def validate_improvised_effects(
+    conn: sqlite3.Connection,
+    effects: Any,
+    *,
+    player_id: str,
+    place_id: str,
+    at_time: str,
+    depth: int = 0,
+    is_deferred: bool = False,
+    sim_balances: dict[str, int] | None = None,
+) -> list[dict[str, Any]]:
+    """Recursively validate improvised attempt effects (both at proposal/confirm time and when scheduled effects fire)."""
+    if depth > 4:
+        raise RefusalError("Improvised schedule nesting too deep")
+    if not isinstance(effects, list) or not effects:
+        raise RefusalError("Attempt effects must be a non-empty JSON list")
+
+    present_ids = {r["id"] for r, _, _ in people_at_place(conn, place_id, at_time)}
+    if sim_balances is None:
+        sim_balances = {}
+
+    def _bal(acc: str) -> int:
+        if acc not in sim_balances:
+            row = conn.execute("SELECT balance FROM accounts WHERE id = ?", (acc,)).fetchone()
+            if row is None:
+                raise RefusalError(f"Unknown account: {acc}")
+            sim_balances[acc] = int(row["balance"])
+        return sim_balances[acc]
+
+    for eff in effects:
+        if not isinstance(eff, dict):
+            raise RefusalError("Each attempt effect must be a JSON object")
+        etype = str(eff.get("type") or eff.get("op") or "").strip().lower().replace("-", "_")
+        if etype in ("resolve_situation", "resolve_default", "roll_default_outcome"):
+            raise RefusalError("attempt cannot resolve a situation directly; change conditions instead")
+        if etype not in ALLOWED_IMPROVISED_EFFECTS:
+            raise RefusalError(f"Unsupported vocabulary effect in attempt: {etype!r}")
+
+        if etype == "schedule":
+            after = eff.get("after")
+            if after is None:
+                raise RefusalError("schedule effect requires 'after' duration")
+            try:
+                secs = parse_duration_seconds(after)
+            except ValueError as exc:
+                raise RefusalError(f"Invalid schedule duration: {exc}") from exc
+            if secs <= 0:
+                raise RefusalError("schedule duration must be positive")
+            _validate_improvised_conditions(conn, eff.get("if", []), player_id=player_id, depth=depth + 1)
+            validate_improvised_effects(
+                conn,
+                eff.get("effects"),
+                player_id=player_id,
+                place_id=place_id,
+                at_time=at_time,
+                depth=depth + 1,
+                is_deferred=True,
+                sim_balances=sim_balances,
+            )
+
+        elif etype == "money_transfer":
+            if eff.get("allow_debt") or eff.get("allow_default"):
+                raise RefusalError("attempt cannot create money via allow_debt")
+            amt = eff.get("amount")
+            if not isinstance(amt, int) or isinstance(amt, bool) or amt <= 0:
+                raise RefusalError("money_transfer amount must be a positive integer")
+            src = player_id if eff.get("from") == "$player" else str(eff.get("from", ""))
+            dst = player_id if eff.get("to") == "$player" else str(eff.get("to", ""))
+            if src == dst:
+                raise RefusalError("Cannot transfer money to the same account")
+            # Only contract operations may touch hold or escrow accounts!
+            if src.startswith(("hold:", "escrow:")) or dst.startswith(("hold:", "escrow:")):
+                raise RefusalError("Only contract operations may touch hold or escrow accounts")
+            # Cannot mint from system/world/external/civic accounts
+            if src.startswith(("system:", "external:", "civic:", "world-")) or src in ("world-treasury", "treasury"):
+                raise RefusalError("attempt cannot pull money from system or world accounts")
+            src_row = conn.execute("SELECT id, allow_negative FROM accounts WHERE id = ?", (src,)).fetchone()
+            if src_row is None or src_row["allow_negative"]:
+                raise RefusalError(f"Cannot transfer from unauthorized or unknown account: {src}")
+            if not conn.execute("SELECT 1 FROM accounts WHERE id = ?", (dst,)).fetchone():
+                raise RefusalError(f"Unknown recipient account: {dst}")
+            # Reject transfers involving dead people
+            src_person = conn.execute("SELECT id, status FROM people WHERE id = ?", (src,)).fetchone()
+            if src_person is not None and src_person["status"] != "alive":
+                raise RefusalError(f"{src} is not alive")
+            dst_person = conn.execute("SELECT id, status FROM people WHERE id = ?", (dst,)).fetchone()
+            if dst_person is not None and dst_person["status"] != "alive":
+                raise RefusalError(f"{dst} cannot receive payment")
+            if src != player_id and src_person is not None and not is_deferred:
+                if src not in present_ids:
+                    raise RefusalError(f"{src} is not present here")
+            if _bal(src) < amt:
+                raise RefusalError(f"Insufficient funds in {src}: have {_bal(src)}, need {amt}")
+            sim_balances[src] -= amt
+            if dst in sim_balances:
+                sim_balances[dst] += amt
+
+        elif etype == "contract_set":
+            cid = str(eff.get("contract", ""))
+            if not cid:
+                raise RefusalError("contract_set requires a contract id")
+            status = str(eff.get("status", ""))
+            if status not in ("offered", "signed", "active", "fulfilled", "breached", "cancelled"):
+                raise RefusalError(f"Invalid contract status: {status!r}")
+            existing = conn.execute("SELECT status, hold_account_id FROM contracts WHERE id = ?", (cid,)).fetchone()
+            if existing is not None and existing["hold_account_id"]:
+                raise RefusalError("Contracts with held funds must use contract offer/sign/cancel commands")
+
+        elif etype in ("person_move", "person_moves"):
+            who = player_id if eff.get("person") == "$player" else str(eff.get("person", ""))
+            dest = str(eff.get("to") or eff.get("place") or "")
+            p_row = conn.execute("SELECT id, status FROM people WHERE id = ?", (who,)).fetchone()
+            if p_row is None:
+                raise RefusalError(f"Unknown person: {who}")
+            if p_row["status"] != "alive":
+                raise RefusalError(f"{who} is not alive and cannot move")
+            pl_row = conn.execute("SELECT id FROM places WHERE id = ?", (dest,)).fetchone()
+            if pl_row is None:
+                raise RefusalError(f"Unknown place: {dest}")
+            if who != player_id and not is_deferred and who not in present_ids:
+                raise RefusalError(f"{who} is not present here")
+
+        elif etype == "person_job":
+            who = player_id if eff.get("person") == "$player" else str(eff.get("person", ""))
+            p_row = conn.execute("SELECT id, status FROM people WHERE id = ?", (who,)).fetchone()
+            if p_row is None:
+                raise RefusalError(f"Unknown person: {who}")
+            if p_row["status"] != "alive":
+                raise RefusalError(f"{who} is not alive")
+            if eff.get("place") is not None:
+                pl_row = conn.execute("SELECT id FROM places WHERE id = ?", (str(eff["place"]),)).fetchone()
+                if pl_row is None:
+                    raise RefusalError(f"Unknown place: {eff['place']}")
+
+        elif etype == "set_fact":
+            fid = str(eff.get("fact", ""))
+            f_row = conn.execute("SELECT visibility FROM facts WHERE id = ?", (fid,)).fetchone()
+            if f_row is None or (f_row["visibility"] == "hidden" and not person_knows(conn, player_id, fid)):
+                raise RefusalError("Unknown fact")
+
+        elif etype == "learn_fact":
+            who = player_id if eff.get("who") == "$player" else str(eff.get("who", ""))
+            fid = str(eff.get("fact", ""))
+            f_row = conn.execute("SELECT visibility FROM facts WHERE id = ?", (fid,)).fetchone()
+            if f_row is None or (f_row["visibility"] == "hidden" and not person_knows(conn, player_id, fid)):
+                raise RefusalError("Unknown fact")
+            if who != player_id and not is_deferred and who not in present_ids:
+                raise RefusalError(f"{who} is not present here")
+
+        elif etype == "emit_trace":
+            fid = str(eff.get("fact", ""))
+            if fid:
+                f_row = conn.execute("SELECT visibility FROM facts WHERE id = ?", (fid,)).fetchone()
+                if f_row is None or (f_row["visibility"] == "hidden" and not person_knows(conn, player_id, fid)):
+                    raise RefusalError("Unknown fact")
+
+        elif etype == "adjust_trust":
+            person = player_id if eff.get("person") == "$player" else str(eff.get("person", ""))
+            if person != player_id and not is_deferred and person not in present_ids:
+                raise RefusalError(f"{person} is not present here")
+
+        elif etype == "person_dies":
+            who = player_id if eff.get("who") == "$player" else str(eff.get("who", ""))
+            p_row = conn.execute("SELECT * FROM people WHERE id = ?", (who,)).fetchone()
+            if p_row is None:
+                raise RefusalError(f"Unknown person: {who}")
+            if p_row["status"] == "dead":
+                raise RefusalError(f"{who} is already dead")
+            if who != player_id and not is_deferred and effective_person_location(conn, p_row, at_time)[0] != place_id:
+                raise RefusalError(f"{who} is not present here")
+            if not str(eff.get("cause", "")).strip():
+                raise RefusalError("person_dies requires a cause")
+
+        elif etype == "set_value":
+            subj = player_id if eff.get("subject") == "$player" else str(eff.get("subject", ""))
+            if not subj or not _subject_exists(conn, subj):
+                raise RefusalError(f"Unknown subject: {subj}")
+            key = str(eff.get("key", ""))
+            val = eff.get("value")
+            if ("leak" in key or key.endswith("_kpa_hr") or key.endswith("_rate")) and isinstance(val, (int, float)) and not isinstance(val, bool) and val < 0:
+                raise RefusalError("Physical leak rate cannot be negative")
+
+        elif etype == "add_value":
+            subj = player_id if eff.get("subject") == "$player" else str(eff.get("subject", ""))
+            if not subj or not _subject_exists(conn, subj):
+                raise RefusalError(f"Unknown subject: {subj}")
+            key = str(eff.get("key", ""))
+            delta = eff.get("delta")
+            if not isinstance(delta, (int, float)) or isinstance(delta, bool):
+                raise RefusalError("add_value requires a numeric delta")
+            cur = get_attribute(conn, subj, key, 0)
+            new_val = (cur or 0) + delta
+            if ("leak" in key or key.endswith("_kpa_hr") or key.endswith("_rate")) and new_val < 0:
+                raise RefusalError("Physical leak rate cannot be negative")
+
+        elif etype == "ship_status":
+            sid = str(eff.get("ship", ""))
+            s_row = conn.execute("SELECT status FROM ships WHERE id = ?", (sid,)).fetchone()
+            if s_row is None:
+                raise RefusalError(f"Unknown ship: {sid}")
+            new_status = str(eff.get("status", ""))
+            if new_status not in ("berthed", "departed", "in_transit", "arrived", "grounded", "lost"):
+                raise RefusalError(f"Invalid ship status: {new_status!r}")
+            if s_row["status"] == "lost" and new_status != "lost":
+                raise RefusalError("Cannot restore a lost ship by fiat")
+
+    return effects
+
+
 def fire_scheduled_effects(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -2178,19 +2498,34 @@ def fire_scheduled_effects(
     origin_id = payload.get("origin_id", f"sched:{origin_sit or 'world'}")
     # Use the player pinned at schedule time (never redirected to a later heir/arrival).
     player_id = payload.get("scheduled_player_id") or get_meta(conn, "player_id", "kash") or "kash"
+    is_improvised = bool(payload.get("improvised", False))
     sit_row = (
         conn.execute("SELECT * FROM situations WHERE id = ?", (origin_sit,)).fetchone()
         if origin_sit
         else None
     )
     conds = payload.get("if", [])
+    if is_improvised:
+        _validate_improvised_conditions(conn, conds, player_id=player_id)
     if conds and not evaluate_all_conditions(conn, conds, bindings=bindings, sit_row=sit_row, player_id=player_id):
         return False
-    for eff_idx, eff in enumerate(payload.get("effects", [])):
+    effects = payload.get("effects", [])
+    if is_improvised:
+        p_row = conn.execute("SELECT location_id FROM people WHERE id = ?", (player_id,)).fetchone()
+        place_id = p_row["location_id"] if p_row else ""
+        validate_improvised_effects(
+            conn,
+            effects,
+            player_id=player_id,
+            place_id=place_id,
+            at_time=sim_time,
+            is_deferred=True,
+        )
+    for eff_idx, eff in enumerate(effects):
         execute_effect(
             conn, event_log, eff,
             sim_time=sim_time, situation_id=origin_sit, bindings=bindings, player_id=player_id,
-            origin=origin_id, effect_ordinal=eff_idx,
+            origin=f"{origin_id}:{eff_idx:04d}", effect_ordinal=eff_idx, improvised=is_improvised,
         )
     evaluate_all_situations_resolutions(conn, event_log, sim_time=sim_time)
     return True

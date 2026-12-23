@@ -59,6 +59,7 @@ from methuselah.queue import (
     PRIORITY_SHIP,
     cancel_due_event,
     cancel_pending_by_prefix,
+    mark_due_event_failed,
     mark_due_event_fired,
     next_due_event,
     register_queue_handlers,
@@ -81,6 +82,7 @@ from methuselah.situations import (
     render_prose,
     resolve_ref,
     trigger_default_outcome,
+    validate_improvised_effects,
 )
 from methuselah.world import (
     effective_person_location,
@@ -1089,8 +1091,24 @@ class Engine:
         kind = ev["kind"]
         p = ev["payload"]
 
-        mark_due_event_fired(self.log, sim_time=due_time, due_id=ev["id"])
+        sp_name = "sp_due_event"
+        self.conn.execute(f"SAVEPOINT {sp_name}")
+        try:
+            mark_due_event_fired(self.log, sim_time=due_time, due_id=ev["id"])
+            self._execute_due_event_body(ev, due_time, kind, p)
+            self.conn.execute(f"RELEASE SAVEPOINT {sp_name}")
+        except (RefusalError, ValueError) as exc:
+            self.conn.execute(f"ROLLBACK TO SAVEPOINT {sp_name}")
+            self.conn.execute(f"RELEASE SAVEPOINT {sp_name}")
+            mark_due_event_failed(
+                self.log,
+                sim_time=due_time,
+                due_id=ev["id"],
+                kind=kind,
+                reason=str(exc),
+            )
 
+    def _execute_due_event_body(self, ev: dict[str, Any], due_time: str, kind: str, p: dict[str, Any]) -> None:
         if kind == "schedule":
             pid = p["person_id"]
             person = self.conn.execute(
@@ -2199,6 +2217,8 @@ class Engine:
             acc_id, person = self._resolve_account_or_person(recipient_query)
             if acc_id == player["id"]:
                 raise RefusalError("Cannot pay yourself")
+            if acc_id.startswith(("hold:", "escrow:")):
+                raise RefusalError("Only contract operations may touch hold or escrow accounts")
             if person is not None:
                 if person["status"] == "dead":
                     raise RefusalError(f"{person['name']} cannot receive payment")
@@ -2720,12 +2740,16 @@ class Engine:
                     # Player signing -> proposal
                     return self._propose_player_contract_sign(row, player)
                 # NPC signing an offered contract (e.g. --by oyelaran)
+                if signer["status"] != "alive":
+                    raise RefusalError(f"{signer['name']} is not alive and cannot sign")
                 if row["status"] != "offered":
                     raise RefusalError(f"Contract '{contract_id}' must be offered before signing (state: {row['status']})")
                 if row["counterparty_id"] and signer["id"] != row["counterparty_id"]:
                     raise RefusalError(f"{signer['name']} is not an authorized signer for '{contract_id}'")
                 now = self._current_time()
                 signer_loc, _ = effective_person_location(self.conn, signer, now)
+                if signer_loc != player["location_id"]:
+                    raise RefusalError(f"{signer['name']} is not here to sign '{contract_id}'")
                 res = sign_contract_now(
                     self.conn,
                     self.log,
@@ -2869,116 +2893,15 @@ class Engine:
             )
 
     def _validate_attempt_effects(self, effects: Any, player: sqlite3.Row) -> list[dict[str, Any]]:
-        if not isinstance(effects, list) or not effects:
-            raise RefusalError("Attempt effects must be a non-empty JSON list")
-
-        now = self._current_time()
-        present_ids = {r["id"] for r, _, _ in people_at_place(self.conn, player["location_id"], now)}
-        player_id = player["id"]
-        sim_balances: dict[str, int] = {}
-
-        def _bal(acc: str) -> int:
-            if acc not in sim_balances:
-                row = self.conn.execute("SELECT balance FROM accounts WHERE id = ?", (acc,)).fetchone()
-                if row is None:
-                    raise RefusalError(f"Unknown account: {acc}")
-                sim_balances[acc] = int(row["balance"])
-            return sim_balances[acc]
-
-        for eff in effects:
-            if not isinstance(eff, dict):
-                raise RefusalError("Each attempt effect must be a JSON object")
-            etype = str(eff.get("type") or "").strip().lower().replace("-", "_")
-            if etype == "resolve_situation":
-                raise RefusalError("attempt cannot resolve a situation directly; change conditions instead")
-            if etype not in ALLOWED_ATTEMPT_EFFECTS:
-                raise RefusalError(f"Unsupported vocabulary effect in attempt: {etype!r}")
-
-            if etype == "money_transfer":
-                if eff.get("allow_debt") or eff.get("allow_default"):
-                    raise RefusalError("attempt cannot create money via allow_debt")
-                amt = eff.get("amount")
-                if not isinstance(amt, int) or amt <= 0:
-                    raise RefusalError("money_transfer amount must be a positive integer")
-                src = player_id if eff.get("from") == "$player" else str(eff.get("from", ""))
-                dst = player_id if eff.get("to") == "$player" else str(eff.get("to", ""))
-                # Cannot mint from system/world/external/civic accounts
-                if src.startswith(("system:", "external:", "civic:", "world-")) or src in ("world-treasury", "treasury"):
-                    raise RefusalError("attempt cannot pull money from system or world accounts")
-                src_row = self.conn.execute("SELECT id, allow_negative FROM accounts WHERE id = ?", (src,)).fetchone()
-                if src_row is None or src_row["allow_negative"]:
-                    raise RefusalError(f"Cannot transfer from unauthorized or unknown account: {src}")
-                if not self.conn.execute("SELECT 1 FROM accounts WHERE id = ?", (dst,)).fetchone() and not dst.startswith("hold:"):
-                    raise RefusalError(f"Unknown recipient account: {dst}")
-                # If pulling from another person, they must be present (and cannot spend other NPCs' cash arbitrarily unless present)
-                if src != player_id and self.conn.execute("SELECT 1 FROM people WHERE id = ?", (src,)).fetchone():
-                    if src not in present_ids:
-                        raise RefusalError(f"{src} is not present here")
-                if _bal(src) < amt:
-                    raise RefusalError(f"Insufficient funds in {src}: have {_bal(src)}, need {amt}")
-                sim_balances[src] -= amt
-                if dst in sim_balances:
-                    sim_balances[dst] += amt
-
-            elif etype == "set_fact":
-                fid = str(eff.get("fact", ""))
-                f_row = self.conn.execute("SELECT visibility FROM facts WHERE id = ?", (fid,)).fetchone()
-                if f_row is None:
-                    raise RefusalError("Unknown fact")
-                if f_row["visibility"] == "hidden" and not person_knows(self.conn, player_id, fid):
-                    raise RefusalError("Unknown fact")
-
-            elif etype == "learn_fact":
-                who = player_id if eff.get("who") == "$player" else str(eff.get("who", ""))
-                fid = str(eff.get("fact", ""))
-                f_row = self.conn.execute("SELECT visibility FROM facts WHERE id = ?", (fid,)).fetchone()
-                if f_row is None:
-                    raise RefusalError("Unknown fact")
-                if f_row["visibility"] == "hidden" and not person_knows(self.conn, player_id, fid):
-                    raise RefusalError("Unknown fact")
-                if who != player_id and who not in present_ids:
-                    raise RefusalError(f"{who} is not present here")
-
-            elif etype == "emit_trace":
-                fid = str(eff.get("fact", ""))
-                if fid:
-                    f_row = self.conn.execute("SELECT visibility FROM facts WHERE id = ?", (fid,)).fetchone()
-                    if f_row is None:
-                        raise RefusalError("Unknown fact")
-                    if f_row["visibility"] == "hidden" and not person_knows(self.conn, player_id, fid):
-                        raise RefusalError("Unknown fact")
-
-            elif etype == "adjust_trust":
-                person = player_id if eff.get("person") == "$player" else str(eff.get("person", ""))
-                if person != player_id and person not in present_ids:
-                    raise RefusalError(f"{person} is not present here")
-
-            elif etype == "person_dies":
-                who = player_id if eff.get("who") == "$player" else str(eff.get("who", ""))
-                p_row = self.conn.execute("SELECT * FROM people WHERE id = ?", (who,)).fetchone()
-                if p_row is None:
-                    raise RefusalError(f"Unknown person: {who}")
-                if p_row["status"] == "dead":
-                    raise RefusalError(f"{who} is already dead")
-                if who != player_id and effective_person_location(self.conn, p_row, now)[0] != player["location_id"]:
-                    raise RefusalError(f"{who} is not present here")
-                if not str(eff.get("cause", "")).strip():
-                    raise RefusalError("person_dies requires a cause")
-
-            elif etype in ("set_value", "add_value"):
-                key = str(eff.get("key", ""))
-                if "leak" in key and isinstance(eff.get("value"), (int, float)) and eff["value"] < 0:
-                    raise RefusalError("Physical leak rate cannot be negative")
-
-            elif etype == "ship_status":
-                sid = str(eff.get("ship", ""))
-                s_row = self.conn.execute("SELECT status FROM ships WHERE id = ?", (sid,)).fetchone()
-                if s_row is None:
-                    raise RefusalError(f"Unknown ship: {sid}")
-                if s_row["status"] == "lost" and eff.get("status") != "lost":
-                    raise RefusalError("Cannot restore a lost ship by fiat")
-
-        return effects
+        return validate_improvised_effects(
+            self.conn,
+            effects,
+            player_id=player["id"],
+            place_id=player["location_id"],
+            at_time=self._current_time(),
+            depth=0,
+            is_deferred=False,
+        )
 
     def propose_attempt(self, *, text: str, effects: list[dict[str, Any]]) -> dict[str, Any]:
         if not text.strip():
@@ -3362,7 +3285,7 @@ class Engine:
                     payload={"text": params["text"], "improvised": True, "effects_count": len(effects)},
                 )
                 death_result = None
-                for eff in effects:
+                for eff_idx, eff in enumerate(effects):
                     etype = str(eff.get("type", "")).lower().replace("-", "_")
                     if etype == "person_dies":
                         who = player["id"] if eff.get("who") == "$player" else str(eff.get("who"))
@@ -3373,6 +3296,7 @@ class Engine:
                         execute_effect(
                             self.conn, self.log, eff,
                             sim_time=now, situation_id=None, bindings={}, player_id=player["id"],
+                            origin=f"attempt:{proposal_id}", effect_ordinal=eff_idx, improvised=True,
                         )
                 result = {"improvised": True, "text": params["text"]}
                 if death_result:
@@ -3831,8 +3755,19 @@ class Engine:
 
     def rebuild(self) -> dict[str, Any]:
         """Wipe all derived tables and reconstruct state strictly from the append-only event log."""
+        ev_tbl = self.conn.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name='events'"
+        ).fetchone()
+        if ev_tbl is None:
+            raise RefusalError("Save file has no events table; cannot rebuild")
+        has_campaign = self.conn.execute(
+            "SELECT 1 FROM events WHERE event_type = 'campaign_created' LIMIT 1"
+        ).fetchone()
+        if has_campaign is None:
+            raise RefusalError("Event log has no campaign_created event; cannot rebuild")
+
+        init_schema(self.conn)
         with self._write_tx():
-            self._ensure_loaded()
             reset_derived_tables(self.conn)
             count = self.log.replay_all()
         chk = self.check()
