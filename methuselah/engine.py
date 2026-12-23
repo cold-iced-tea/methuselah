@@ -105,6 +105,7 @@ from methuselah.visibility import (
 )
 from methuselah.world import (
     effective_person_location,
+    effective_person_seen_as,
     format_open_hours,
     get_meta,
     is_place_open,
@@ -557,6 +558,7 @@ class Engine:
                             "to_minute": parse_time_of_day_minutes(slot["to"]),
                             "location_id": slot["place"],
                             "activity": slot.get("activity", "occupied"),
+                            "seen_as": slot.get("seen_as"),
                         }
                     )
 
@@ -1767,9 +1769,10 @@ class Engine:
                             }
                         )
 
+            npc_seen_as = effective_person_seen_as(self.conn, npc, now)
             general: dict[str, Any] = {
                 "job": npc["job_title"] or None,
-                "activity": npc_act,
+                "seen_as": npc_seen_as,
                 "place": {
                     "id": place_row["id"],
                     "name": place_row["name"],
@@ -1783,18 +1786,23 @@ class Engine:
                 else None,
                 "offers": offers,
             }
+            if storyteller:
+                general["activity"] = npc_act
 
             matched_topics.sort(key=lambda item: item["_priority"], reverse=True)
             matched_topics_out = [{"says": item["says"], "reveals": item["reveals"]} for item in matched_topics]
 
             evaluate_all_situations_resolutions(self.conn, self.log, sim_time=now)
+            person_info: dict[str, Any] = {
+                "id": npc["id"],
+                "name": npc["name"],
+                "appearance": npc["appearance"],
+                "seen_as": npc_seen_as,
+            }
+            if storyteller:
+                person_info["activity"] = npc_act
             resp: dict[str, Any] = {
-                "person": {
-                    "id": npc["id"],
-                    "name": npc["name"],
-                    "appearance": npc["appearance"],
-                    "activity": npc_act,
-                },
+                "person": person_info,
                 "topic": topic,
                 "topics": matched_topics_out,
                 "shared": shared,

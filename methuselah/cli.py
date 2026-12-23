@@ -104,7 +104,8 @@ def _format_text(cmd: str, data: Any) -> str:
         if data.get("people"):
             lines.append("Here:")
             for p in data["people"]:
-                lines.append(f"  - {p['display']} ({p['activity']})")
+                obs = p.get("seen_as") or p.get("activity", "")
+                lines.append(f"  - {p['display']} ({obs})")
         if data.get("ships"):
             ships = ", ".join(f"{s['name']} [{s['status']}]" for s in data["ships"])
             lines.append(f"Ships: {ships}")
@@ -135,7 +136,8 @@ def _format_text(cmd: str, data: Any) -> str:
             if p.get("here"):
                 extra.append("here")
             tag = f" [{', '.join(extra)}]" if extra else ""
-            lines.append(f"- {p['display']} ({p['activity']}){tag}")
+            obs = p.get("seen_as") or p.get("activity", "")
+            lines.append(f"- {p['display']} ({obs}){tag}")
         return "\n".join(lines)
 
     if cmd == "move":
@@ -149,7 +151,8 @@ def _format_text(cmd: str, data: Any) -> str:
 
     if cmd == "talk":
         who = data["person"]["name"]
-        lines = [f"{who} ({data['person'].get('activity', '')}):"]
+        obs = data["person"].get("seen_as") or data["person"].get("activity", "")
+        lines = [f"{who} ({obs}):"]
         spoken = False
         for t in data.get("topics", []):
             if t.get("says"):
@@ -164,8 +167,9 @@ def _format_text(cmd: str, data: Any) -> str:
             gen_parts = []
             if gen.get("job"):
                 gen_parts.append(f"Role: {gen['job']}")
-            if gen.get("activity"):
-                gen_parts.append(f"Doing: {gen['activity']}")
+            gen_obs = gen.get("seen_as") or gen.get("activity")
+            if gen_obs:
+                gen_parts.append(f"Doing: {gen_obs}")
             if gen.get("place"):
                 gp = gen["place"]
                 gen_parts.append(f"At {gp['name']} (open {gp['open_hours']})")

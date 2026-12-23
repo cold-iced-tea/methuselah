@@ -34,6 +34,7 @@ from methuselah.situations import (
 )
 from methuselah.world import (
     effective_person_location,
+    effective_person_seen_as,
     format_open_hours,
     get_meta,
     people_at_place,
@@ -196,20 +197,21 @@ def format_person_for_viewer(
     person_row: sqlite3.Row,
     met_ids: set[str],
     *,
+    seen_as: str | None = None,
     activity: str | None = None,
     include_live_activity: bool = True,
     show_status: bool = False,
     is_here: bool = False,
     storyteller: bool = False,
 ) -> dict[str, Any]:
-    """Format a person row for the viewer, hiding unmet names and absent live activities."""
+    """Format a person row for the viewer, showing observable `seen_as` and never private `activity`."""
     pid = person_row["id"]
     is_met = storyteller or (pid in met_ids)
     desc = person_row["appearance"] or f"a resident in their {(int(person_row['age']) // 10) * 10}s"
     if include_live_activity or storyteller:
-        act_str = activity if activity is not None else person_row["activity"]
+        obs_str = seen_as if seen_as is not None else "around here"
     else:
-        act_str = person_row["status"] if person_row["status"] != "alive" else "elsewhere"
+        obs_str = person_row["status"] if person_row["status"] != "alive" else "elsewhere"
 
     view: dict[str, Any] = {
         "id": pid,
@@ -217,8 +219,10 @@ def format_person_for_viewer(
         "name": person_row["name"] if is_met else None,
         "description": desc,
         "met": pid in met_ids,
-        "activity": act_str,
+        "seen_as": obs_str,
     }
+    if storyteller:
+        view["activity"] = activity if activity is not None else person_row["activity"]
     if show_status:
         view["status"] = person_row["status"]
         if is_here:
@@ -287,6 +291,7 @@ def view_people(
                 format_person_for_viewer(
                     r,
                     met_ids,
+                    seen_as=effective_person_seen_as(conn, r, sim_time) if (here or storyteller) else None,
                     activity=act,
                     include_live_activity=here or storyteller,
                     show_status=True,
@@ -300,6 +305,7 @@ def view_people(
                 format_person_for_viewer(
                     r,
                     met_ids,
+                    seen_as=effective_person_seen_as(conn, r, sim_time),
                     activity=act,
                     include_live_activity=True,
                     storyteller=storyteller,
@@ -466,7 +472,13 @@ def view_look(
     met_ids = met_person_ids(conn, viewer_id)
     present = people_at_place(conn, place_id, sim_time, exclude_id=viewer_id)
     people_here = [
-        format_person_for_viewer(r, met_ids, activity=act, storyteller=storyteller)
+        format_person_for_viewer(
+            r,
+            met_ids,
+            seen_as=effective_person_seen_as(conn, r, sim_time),
+            activity=act,
+            storyteller=storyteller,
+        )
         for r, _, act in present
     ]
     ships_here = visible_ships_at(conn, place_id)
@@ -1422,7 +1434,13 @@ def view_brief(
             "bunk_paid_until": player_row["bunk_paid_until"],
         },
         "people": [
-            format_person_for_viewer(r, met_ids, activity=act)
+            format_person_for_viewer(
+                r,
+                met_ids,
+                seen_as=effective_person_seen_as(conn, r, sim_time),
+                activity=act,
+                storyteller=False,
+            )
             for r, _, act in present
         ],
         "known_facts": known_facts_for_viewer(conn, viewer_id),

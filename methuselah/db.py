@@ -166,7 +166,8 @@ CREATE TABLE IF NOT EXISTS schedules (
     from_minute INTEGER NOT NULL,
     to_minute INTEGER NOT NULL,
     location_id TEXT NOT NULL,
-    activity TEXT NOT NULL
+    activity TEXT NOT NULL,
+    seen_as TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_schedules_person ON schedules(person_id);
