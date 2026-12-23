@@ -1,6 +1,6 @@
 # Methuselah Content Vocabulary
 
-Version: 6 (2026-12-23, aligned with Sixth additions)
+Version: 7 (2026-12-23, aligned with Seventh additions)
 
 This file defines the exact JSON conventions, condition predicates, and effect
 verbs used under `content/`. The engine implements this vocabulary; content
@@ -64,7 +64,9 @@ Each directory holds one JSON object per file, named `<id>.json`.
 
 ### `content/opening.json`
 Player-facing start of a new campaign. At most **150 words** in `text`, zero
-hidden facts, ending on a moment where the player acts.
+hidden facts, ending on a moment where the player acts. Must **not** assume the
+player already asked for work (offers may follow from visible cues such as new
+boots, or wait for the player to ask).
 ```json
 {
   "id": "opening",
@@ -120,12 +122,35 @@ berths auto-exposed from `content/ships/*.json`):
   "duration_hours": 2,
   "job_kind": "delivery",
   "repeatable": false,
+  "slot": "morning",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": false,
+  "expires_at": "2260-08-14T09:00",
+  "events": [
+    {"at_minute": 35, "text": "...", "fact": null}
+  ],
   "notes": "Parcel due at the spinning-ward clinic in the Rings by 09:00 for 15 scrip on delivery."
 }
 ```
 - `job_kind`: `"shift"`, `"delivery"`, or `"berth"`.
 - `destination_place_id` / `recipient_id`: optional (used for `"delivery"`).
 - `repeatable`: boolean (default `false`).
+- `slot`: optional string naming the shift window (e.g., `"morning"`,
+  `"afternoon"`, `"day"`, `"evening"`).
+- `max_per_day`: optional positive integer capping how many times the job may
+  be completed per calendar day (e.g., `1` for Wanjiru's morning counter shift).
+- `includes_meal`: optional boolean (default `false`); when `true`, completing
+  the shift records a meal provided by the employer.
+- `open_hours_required`: optional boolean (default `false`); when `true`, the
+  job may only run while `location_id` is within its `open_hours`.
+- `expires_at`: optional ISO timestamp (`"YYYY-MM-DDTHH:MM"`). Once the world
+  clock passes `expires_at`, the offer is no longer available.
+- `events`: optional list of small playable in-shift beats shown as the shift
+  advances, each with:
+  - `at_minute`: integer offset inside the shift (`0 < at_minute < duration_hours * 60`).
+  - `text`: concrete, stranger-safe observation (never hints at a hidden fact).
+  - `fact`: optional `fact_id` or `null` (must exist in `content/facts/` if set).
 
 ### `content/people/<id>.json`
 ```json
@@ -134,7 +159,11 @@ berths auto-exposed from `content/ships/*.json`):
   "name": "Wanjiru Lindqvist",
   "age": 45,
   "tier": "named",
-  "appearance": "A watchful woman in her forties behind the kettle, apron wiped clean, a stylus tucked beside her ear.",
+  "appearance": "A watchful woman in her forties, apron wiped clean, a stylus tucked beside her ear.",
+  "greeting": "Morning. Bowl's six scrip if you're hungry, water's free.",
+  "refusal_reply": "Fair enough. I won't push it—ask again if you change your mind.",
+  "repeat_reply": "Already gave you what I have on that.",
+  "wake_reply": "If you're knocking before five-thirty, it better be water or a fire.",
   "home": "middle-rings-plaza",
   "job": {"title": "Counter owner", "place": "wanjiru-counter", "pay": 0},
   "money": 1700,
@@ -169,13 +198,25 @@ berths auto-exposed from `content/ships/*.json`):
 }
 ```
 - `appearance`: how a stranger describes the person before learning their name
-  or role — must **never** include their job title, ship name, or any secret.
+  or role — must **never** include their job title, ship name, any secret, or
+  room-bound props/positions that read wrong when the person moves elsewhere.
+- `greeting`: non-empty in-voice line spoken when greeted (not a job dump).
+- `refusal_reply`: non-empty in-voice reply when the player declines an offer
+  from this person (the offer stays dropped until asked again).
+- `repeat_reply`: non-empty in-voice reply when the player asks for something
+  this person already answered in the same conversation.
+- `wake_reply`: non-empty, **unique per resident** in-voice reaction when
+  woken during sleep hours.
 - `topics`: list of conversational topic entries (`>= 6` for main/`named`
   residents, `>= 3` for minor residents):
   - `ask`: non-empty list of lowercase trigger words/phrases matched against
-    `talk --topic`.
+    `talk --topic`. Keep major domains separate (do **not** bundle `earth`,
+    `copies`, `heirs`, `long life`, or `ships` into one catch-all topic) so the
+    engine can return the best single answer.
   - `says`: what the person tells a stranger in their own voice. Deflections
-    must sound ordinary and must not announce a secret.
+    must sound ordinary and must not announce a secret. Give trade questions
+    concrete numbers (day rates, certificate cost, bot shift rate, bunk balance,
+    what a berth is, refusal rules).
   - `when`: list of condition objects (implicit AND; same vocabulary as
     `willing_when`).
   - `reveals`: optional `fact_id` or `null`. When non-null, must reference a
