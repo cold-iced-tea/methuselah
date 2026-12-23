@@ -161,15 +161,15 @@ class TestMoneyContractsAndDeath(MethuselahTestCase):
         b_pre = extract_balances(self.assert_ledger_balanced(save, "pre-death"))
         sunniva_pre = b_pre["sunniva-achebe"]
 
-        # Trigger player death via documented attempt with person_dies, then confirm!
-        death_effects = [{"type": "person_dies", "who": "$player", "cause": "decompression"}]
+        # Trigger player death via documented ordinary-act attempt with die, then confirm!
+        death_acts = [{"act": "die", "who": "$player", "cause": "decompression"}]
         self.execute_authoritative(
             save,
             "attempt",
             "--text",
             "Airlock seal fails during dock transit",
-            "--effects",
-            json.dumps(death_effects),
+            "--acts",
+            json.dumps(death_acts),
             by_player="Confirm decompression death.",
         )
 
@@ -204,14 +204,14 @@ class TestMoneyContractsAndDeath(MethuselahTestCase):
         self.assert_ok(self.cli(save, "move", "old-company-decks"))
         self.assert_ok(self.cli(save, "talk", "dov-amadi", "--topic", "door seal"))
 
-        death_effects = [{"type": "person_dies", "who": "$player", "cause": "decompression"}]
+        death_acts = [{"act": "die", "who": "$player", "cause": "decompression"}]
         self.execute_authoritative(
             save,
             "attempt",
             "--text",
             "Airlock seal fails with no heir registered",
-            "--effects",
-            json.dumps(death_effects),
+            "--acts",
+            json.dumps(death_acts),
             by_player="Confirm death without heir.",
         )
 

@@ -13,6 +13,7 @@ from methuselah.clock import add_duration_spec
 from methuselah.engine import Engine
 from methuselah.ledger import account_balance
 from methuselah.situations import (
+    execute_effect,
     find_scheduled_meeting_overlap,
     fire_situation_npc_action,
     instantiate_situation,
@@ -293,15 +294,17 @@ class CastingAndContractsTests(unittest.TestCase):
             _drive_to_action(db2, aid, b2, acts2)
         with Engine(db2) as eng:
             bal_before_loss = account_balance(eng.conn, "kash")
-        prop = _run_cli(
-            db2,
-            "attempt",
-            "--text",
-            "Debris puncture loses Patient Margin in transit",
-            "--effects",
-            json.dumps([{"type": "ship_status", "ship": "patient-margin", "status": "lost", "note": "Lost in transit"}]),
-        )
-        _run_cli(db2, "confirm", prop["proposal_id"], "--by-player", "Yes, ship is lost")
+            with eng._write_tx():
+                execute_effect(
+                    eng.conn,
+                    eng.log,
+                    {"type": "ship_status", "ship": "patient-margin", "status": "lost", "note": "Lost in transit"},
+                    sim_time=eng._current_time(),
+                    situation_id="leaking-cargo-seal",
+                    bindings={},
+                    player_id="kash",
+                    origin="test:loss",
+                )
         _run_cli(db2, "wait", "70d", "--through")
         with Engine(db2) as eng:
             ship_after = eng.conn.execute("SELECT status FROM ships WHERE id = 'patient-margin'").fetchone()

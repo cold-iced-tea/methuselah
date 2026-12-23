@@ -70,6 +70,8 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("improvised_attempt_applied", _apply_noop)
     event_log.register("action_executed", _apply_noop)
     event_log.register("chance_rolled", _apply_noop)
+    from methuselah.obligations import register_obligation_handlers
+    register_obligation_handlers(event_log)
 
 
 def _apply_noop(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -355,9 +357,27 @@ def _apply_heir_named(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
 
 def _apply_player_switched(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
+    new_pid = p["new_player_id"]
     conn.execute("UPDATE people SET is_player = 0 WHERE is_player = 1")
-    conn.execute("UPDATE people SET is_player = 1 WHERE id = ?", (p["new_player_id"],))
-    _set_meta(conn, "player_id", p["new_player_id"])
+    loc = p.get("location_id") or event.get("location_id")
+    act = p.get("activity")
+    if loc:
+        conn.execute(
+            """
+            UPDATE people
+            SET is_player = 1,
+                location_id = ?,
+                activity = COALESCE(?, activity),
+                override_location_id = NULL,
+                override_activity = NULL,
+                override_until = NULL
+            WHERE id = ?
+            """,
+            (loc, act, new_pid),
+        )
+    else:
+        conn.execute("UPDATE people SET is_player = 1 WHERE id = ?", (new_pid,))
+    _set_meta(conn, "player_id", new_pid)
     if p.get("increment_arrival_num"):
         cur = int(get_meta(conn, "next_arrival_num", "1") or "1")
         _set_meta(conn, "next_arrival_num", str(cur + 1))
@@ -539,10 +559,11 @@ def _apply_ship_departed(conn: sqlite3.Connection, event: dict[str, Any]) -> Non
         """
         UPDATE ships
         SET status = 'departed', departed_at = ?, expected_return_at = ?,
-            destination = COALESCE(?, destination)
+            destination = COALESCE(?, destination),
+            notes = COALESCE(?, notes)
         WHERE id = ?
         """,
-        (event["sim_time"], p.get("expected_return_at"), p.get("destination"), ship_id),
+        (event["sim_time"], p.get("expected_return_at"), p.get("destination"), p.get("note"), ship_id),
     )
     row = conn.execute("SELECT crew_ids_json FROM ships WHERE id = ?", (ship_id,)).fetchone()
     if row:
@@ -574,10 +595,11 @@ def _apply_ship_arrived(conn: sqlite3.Connection, event: dict[str, Any]) -> None
         """
         UPDATE ships
         SET status = ?, berth_place_id = ?, condition = ?, outcome = COALESCE(?, 'returned'),
-            departed_at = NULL, expected_return_at = NULL
+            departed_at = NULL, expected_return_at = NULL,
+            notes = COALESCE(?, notes)
         WHERE id = ?
         """,
-        (status, berth, condition, p.get("outcome"), ship_id),
+        (status, berth, condition, p.get("outcome"), p.get("note"), ship_id),
     )
     for person_id in json.loads(row["crew_ids_json"]):
         conn.execute(
@@ -666,7 +688,7 @@ def _apply_job_worked(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
     if p.get("complete_job"):
         conn.execute(
-            "UPDATE jobs SET status = 'completed' WHERE id = ?",
+            "UPDATE jobs SET status = 'completed', holder_id = NULL WHERE id = ?",
             (p["job_id"],),
         )
 
@@ -827,16 +849,45 @@ def _apply_contract_upserted(conn: sqlite3.Connection, event: dict[str, Any]) ->
             if "contingent_on_ship_id" in p and p["contingent_on_ship_id"] is not None
             else existing["contingent_on_ship_id"]
         )
+        contributors_json = (
+            canonical_json(p["contributors"])
+            if "contributors" in p and p["contributors"] is not None
+            else existing["contributors_json"]
+        )
+        interest_pct = (
+            float(p["interest_pct"])
+            if "interest_pct" in p and p["interest_pct"] is not None
+            else float(existing["interest_pct"])
+        )
+        repayment_rate = (
+            float(p["repayment_rate"])
+            if "repayment_rate" in p and p["repayment_rate"] is not None
+            else float(existing["repayment_rate"])
+        )
         signed_at = event["sim_time"] if status == "signed" and not existing["signed_at"] else existing["signed_at"]
         ended_at = event["sim_time"] if status in ("fulfilled", "breached", "cancelled") else existing["ended_at"]
         conn.execute(
             """
             UPDATE contracts
             SET status = ?, parties_json = ?, amount = ?, terms_text = ?,
-                subject_id = ?, contingent_on_ship_id = ?, signed_at = ?, ended_at = ?
+                subject_id = ?, contingent_on_ship_id = ?, contributors_json = ?,
+                interest_pct = ?, repayment_rate = ?, signed_at = ?, ended_at = ?
             WHERE id = ?
             """,
-            (status, parties_json, amount, terms_text, subject_id, ship_id, signed_at, ended_at, cid),
+            (
+                status,
+                parties_json,
+                amount,
+                terms_text,
+                subject_id,
+                ship_id,
+                contributors_json,
+                interest_pct,
+                repayment_rate,
+                signed_at,
+                ended_at,
+                cid,
+            ),
         )
 
 

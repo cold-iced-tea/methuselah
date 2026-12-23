@@ -238,8 +238,8 @@
         {"type": "value_compare", "subject": "$registry", "key": "meeting_held", "op": "==", "value": true}
       ],
       "effects": [
+        {"type": "contract_set", "contract": "$estate_stipend", "status": "active", "parties": ["$heir", "$petitioner"], "amount": 800, "terms": "Voluntary bequest from $heir to $petitioner outside Ceres copy inheritance rules."},
         {"type": "money_transfer", "from": "$heir", "to": "$petitioner", "amount": 800, "memo": "Voluntary living stipend from the settled estate.", "allow_debt": true},
-        {"type": "contract_set", "contract": "$estate_stipend", "status": "fulfilled", "parties": ["$heir", "$petitioner"], "amount": 800, "terms": "Voluntary bequest from $heir to $petitioner outside Ceres copy inheritance rules."},
         {"type": "adjust_trust", "person": "$petitioner", "other": "$player", "delta": 35, "note": "Made the meeting with $heir possible."},
         {"type": "adjust_trust", "person": "$heir", "other": "$player", "delta": 20, "note": "Respected the Mourner's boundary during mediation."},
         {"type": "emit_trace", "where": "$plaza", "fact": "$estate_fact", "text": "$heir and $petitioner met quietly at $plaza before the settlement closed.", "visibility": "public"},
@@ -247,7 +247,8 @@
           "type": "schedule",
           "after": "10d",
           "effects": [
-            {"type": "contract_set", "contract": "$estate_release", "status": "fulfilled", "parties": ["$heir", "$registry"], "amount": 3800, "terms": "Final probate release filed by $heir at $registry with voluntary stipend paid."},
+            {"type": "contract_set", "contract": "$estate_release", "status": "active", "parties": ["$heir", "$registry"], "amount": 3800, "terms": "Final probate release filed by $heir at $registry with voluntary stipend paid."},
+            {"type": "money_transfer", "from": "external:probate-estate", "to": "$heir", "amount": 3800, "memo": "Residual probate estate released to $heir at $registry.", "allow_debt": true},
             {"type": "emit_trace", "where": "$registry", "fact": "$estate_fact", "text": "Probate notice at $registry closed the estate with $petitioner's voluntary stipend recorded.", "visibility": "public"}
           ]
         },
@@ -287,7 +288,8 @@
       "chance": 0.6,
       "summary": "$heir signs the final release at $registry with no transfer to $petitioner. $registrar quietly archives the discrepancy in $ledger and the file closes.",
       "effects": [
-        {"type": "contract_set", "contract": "$estate_release", "status": "fulfilled", "parties": ["$heir", "$registry"], "amount": 3800, "terms": "Final probate release filed by $heir at $registry under Ceres law."},
+        {"type": "contract_set", "contract": "$estate_release", "status": "active", "parties": ["$heir", "$registry"], "amount": 3800, "terms": "Final probate release filed by $heir at $registry under Ceres law."},
+        {"type": "money_transfer", "from": "external:probate-estate", "to": "$heir", "amount": 3800, "memo": "Residual probate estate released to $heir at $registry.", "allow_debt": true},
         {"type": "emit_trace", "where": "$registry", "fact": "$estate_fact", "text": "Public noticeboard at $registry marks the estate settled and closed in favour of $heir.", "visibility": "public"},
         {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "settlement-closes-estranged", "summary": "The settlement closed under Ceres law with $heir and $petitioner still estranged."}
       ]

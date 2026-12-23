@@ -113,8 +113,8 @@ class TestFullEngineSecretsAndAuthority(RegressionTestCase):
                 "attempt",
                 "--text",
                 "tunde fatal accident",
-                "--effects",
-                json.dumps([{"type": "person_dies", "who": "tunde-bhatt", "cause": "accident"}]),
+                "--acts",
+                json.dumps([{"act": "die", "who": "tunde-bhatt", "cause": "accident"}]),
             ),
         )
         self.assertEqual(r_die.returncode, 0, r_die)
@@ -269,8 +269,8 @@ class TestFullEngineSecretsAndAuthority(RegressionTestCase):
                 "attempt",
                 "--text",
                 "fatal accident",
-                "--effects",
-                json.dumps([{"type": "person_dies", "who": "$player", "cause": "accident"}]),
+                "--acts",
+                json.dumps([{"act": "die", "who": "$player", "cause": "accident"}]),
             ),
         )
         self.assertEqual(r_die.returncode, 0, r_die)

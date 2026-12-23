@@ -458,7 +458,7 @@ Effects execute sequentially in list order:
 | `type` | Fields | Meaning |
 |---|---|---|
 | `money_transfer` | `from`, `to`, `amount`, `memo`, optional `allow_debt` | Double-entry ledger transfer of `amount` scrip from `from` to `to`. Use `hold:<contract_id>` to hold unsigned-contract funds, release to payee on sign, or refund on cancel. Refuses if balance insufficient unless `allow_debt: true` (escrow accounts never go negative; overdraft applies only to named outside parties). |
-| `contract_set` | `contract`, `status`, optional `parties`, optional `amount`, optional `terms` | Creates or updates a contract (`offered`, `signed`, `active`, `fulfilled`, `breached`, `cancelled`). Omitted optional keys default only on insert and preserve existing values on update. |
+| `contract_set` | `contract`, `status`, optional `parties`, optional `amount`, optional `terms` | Creates or updates a contract (`offered`, `signed`, `active`, `breached`, `cancelled`). `fulfilled` is derived by the engine from posted payments on the contract's obligation(s) and must not be set directly by content outcomes. Omitted optional keys default only on insert and preserve existing values on update. |
 | `person_job` | `person`, `title`, `place`, `pay` | Updates `person`'s job (`title: null`, `place: null`, `pay: 0` sets unemployed). |
 | `person_move` | `person`, `to`, optional `activity` | Moves `person` to place `to` with optional activity label. |
 | `person_joins_crew` | `person`, `ship` | Adds `person` to `ship`'s crew roster. |
@@ -472,3 +472,33 @@ Effects execute sequentially in list order:
 | `schedule` | `after`, `effects`, optional `if` | Enqueues follow-on `effects` on the simulation time queue to fire `after` the given duration (e.g., 108% loan repayment when a ship returns, or loss write-off). Optional `if` conditions are evaluated at fire time. |
 | `resolve_situation` | `situation`, `outcome`, `summary` | Marks `situation` resolved with outcome `outcome`, preventing further resolutions or default outcomes. |
 | `adjust_trust` | `person`, `other`, `delta`, optional `note` | Adjusts `person`'s trust toward `other` by `delta`, clamped to `[-100, 100]`. |
+
+---
+
+## 5. Content Changes Requested by Obligations & Voyages (Part B)
+
+The engine derives `fulfilled` from posted payments and settles ship-return
+obligations through a single voyage path (`methuselah/obligations.py`). The
+content worker should align the following JSON files with that contract:
+
+- **`content/ships/patient-margin.json`**: Align seeded contract IDs with
+  `content/situations/leaking-cargo-seal.json`'s `id_template`s so each ship
+  obligation has one canonical ID (`contract-patient-margin-crew-tab` instead
+  of `contract-pm-tab-wanjiru`, and `contract-patient-margin-silence-clause`
+  instead of `contract-pm-dov-silence`). Until updated, the engine deduplicates
+  and retires superseded aliases at runtime.
+- **No direct `status: "fulfilled"` in outcomes**: Situation resolutions and
+  default outcomes must activate contracts (`status: "active"`) and let posted
+  payments (`money_transfer` or voyage arrival settlement) derive `fulfilled`.
+  Direct `fulfilled` transitions have been updated in
+  `content/situations/leaking-cargo-seal.json`,
+  `content/situations/drifting-claim-sale.json`, and
+  `content/situations/altered-death-record.json`.
+- **Voyage departure before arrival**: Any situation outcome or scheduled
+  consequence that brings a ship in as `arrived` must first schedule or ensure
+  its `departed` transition (income arrives only from a voyage that departed
+  and returned).
+- **Single-slot berths**: Open berths in `content/ships/*.json` are shared
+  single slots across `job take` and situation `person_joins_crew` actions; do
+  not duplicate berth wage payouts in scheduled resolution effects.
+
