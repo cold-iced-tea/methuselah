@@ -256,10 +256,63 @@
         "gossip",
         "rumour"
       ],
+      "says": "I carry sealed envelopes and forget what the lobbies sound like. Keeps me working.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "amara-ndiaye",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "timestamp"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "mirembe-blackmail-note"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "note",
+        "registry",
+        "civic registry",
+        "gossip",
+        "rumour"
+      ],
       "says": "Wait long enough by the Registry counter and you hear things you shouldn't—heard someone slipped an unsigned note in the drop-box about an old timestamp.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "amara-ndiaye",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "timestamp"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "mirembe-blackmail-note"
+            }
+          ]
         }
       ],
       "reveals": "mirembe-blackmail-note"

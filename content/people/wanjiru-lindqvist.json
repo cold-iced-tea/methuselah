@@ -294,10 +294,81 @@
         "credit",
         "slate"
       ],
+      "says": "She's tied up at Berth 14, leaves Friday if she fills her last spot. Go look her over yourself before signing anything.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "wanjiru-lindqvist",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "tab"
+              },
+              {
+                "type": "asked_about",
+                "topic": "credit"
+              },
+              {
+                "type": "asked_about",
+                "topic": "slate"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-crew-tab-unpaid"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "hauler",
+        "ship",
+        "tab",
+        "credit",
+        "slate"
+      ],
       "says": "She's tied up at Berth 14, leaves Friday if she fills her last spot. I carry their crew tab on my slate—640 unpaid—so take my advice knowing I only see that money if the ship sails.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "wanjiru-lindqvist",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "tab"
+            },
+            {
+              "type": "asked_about",
+              "topic": "credit"
+            },
+            {
+              "type": "asked_about",
+              "topic": "slate"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-crew-tab-unpaid"
+            }
+          ]
         }
       ],
       "reveals": "pm-crew-tab-unpaid"
@@ -310,18 +381,71 @@
         "walked",
         "door"
       ],
-      "says": "Their last hand walked off Deck 3 way—name's Dov Amadi, been bunking on Deck 3 since. He's not a man who quits a berth for nothing, though I didn't ask him what he saw.",
+      "says": "Hands come and go on the docks. Try the hiring hall if you're hunting gossip.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "wanjiru-lindqvist",
+                "other": "$player",
+                "min": 20
+              },
+              {
+                "type": "asked_about",
+                "topic": "dov"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-leaking-vacuum"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-inspection-pressurized"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "last hand",
+        "dov",
+        "quit",
+        "walked",
+        "door"
+      ],
+      "says": "Their last hand walked off—name's Dov Amadi, been bunking on Deck 3 since. He's not a man who quits a berth for nothing. Tell him I sent you if he tries to shut the curtain.",
       "when": [
         {
           "type": "any",
           "conds": [
             {
+              "type": "trust_at_least",
+              "person": "wanjiru-lindqvist",
+              "other": "$player",
+              "min": 20
+            },
+            {
               "type": "asked_about",
               "topic": "dov"
             },
             {
-              "type": "asked_about",
-              "topic": "door"
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
             }
           ]
         }
@@ -336,10 +460,71 @@
         "kid",
         "parcel"
       ],
-      "says": "Tunde Bhatt. Good legs, thin wallet, runs parcels for me off shift. He goes quiet every time someone names an outgoing berth.",
+      "says": "Tunde Bhatt. Good legs, thin wallet, runs parcels for me off shift.",
       "when": [
         {
-          "type": "always"
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "wanjiru-lindqvist",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "meera"
+              },
+              {
+                "type": "asked_about",
+                "topic": "leave"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "tunde-wants-pm-berth"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "tunde",
+        "loader",
+        "boy",
+        "kid",
+        "parcel"
+      ],
+      "says": "Tunde Bhatt. Good legs, thin wallet, runs parcels for me off shift. He goes quiet every time someone names an outgoing berth—and I doubt his mother knows.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "wanjiru-lindqvist",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "meera"
+            },
+            {
+              "type": "asked_about",
+              "topic": "leave"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "tunde-wants-pm-berth"
+            }
+          ]
         }
       ],
       "reveals": "tunde-wants-pm-berth"

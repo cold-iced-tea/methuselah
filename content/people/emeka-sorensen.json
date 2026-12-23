@@ -163,13 +163,75 @@
         "name",
         "you",
         "work",
+        "bot"
+      ],
+      "says": "Emeka Sorensen. Sign out bots, swap packs, keep the charging racks blinking on Deck 1.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "emeka-sorensen",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "payments"
+              },
+              {
+                "type": "asked_about",
+                "topic": "own"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "emeka-bot-payments"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "self",
+        "emeka",
+        "name",
+        "you",
+        "work",
         "bot",
         "payments"
       ],
       "says": "Emeka Sorensen. Sign out bots, swap packs, rent shifts in my own body when I'm short. Nine payments left before I own a unit outright.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "emeka-sorensen",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "payments"
+            },
+            {
+              "type": "asked_about",
+              "topic": "own"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "emeka-bot-payments"
+            }
+          ]
         }
       ],
       "reveals": "emeka-bot-payments"
@@ -232,7 +294,7 @@
         "heir",
         "heirs"
       ],
-      "says": "You don't buy a copy when you're nine payments short of a second-hand loader bot. I just want my shifts back in my own hands.",
+      "says": "You don't buy a copy when you're short on a second-hand loader bot. I just want my shifts back in my own hands.",
       "when": [
         {
           "type": "always"

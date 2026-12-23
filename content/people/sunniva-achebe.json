@@ -189,10 +189,64 @@
         "waking",
         "naomi"
       ],
+      "says": "Intake logs are private. I don't talk about patients at the desk.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "sunniva-achebe",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "leocadia"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "leocadia-estate-frozen"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "copy",
+        "copies",
+        "leocadia",
+        "wake",
+        "waking",
+        "naomi"
+      ],
       "says": "I logged Leocadia's intake the morning she woke in the fresh body. First thing she did was ask for Naomi by a childhood name. Some days I hate this desk.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "sunniva-achebe",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "leocadia"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "leocadia-estate-frozen"
+            }
+          ]
         }
       ],
       "reveals": "sunniva-scan-witness"

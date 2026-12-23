@@ -230,10 +230,92 @@
         "defense",
         "calendar"
       ],
+      "says": "All orbital charts sit on the wall behind me.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "asked_about",
+                "topic": "drift"
+              },
+              {
+                "type": "asked_about",
+                "topic": "orbit"
+              },
+              {
+                "type": "asked_about",
+                "topic": "protection"
+              },
+              {
+                "type": "asked_about",
+                "topic": "defence"
+              },
+              {
+                "type": "asked_about",
+                "topic": "defense"
+              },
+              {
+                "type": "asked_about",
+                "topic": "calendar"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "kestrel4-drift-date"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "drift",
+        "orbit",
+        "protection",
+        "defence",
+        "defense",
+        "calendar"
+      ],
       "says": "Since you asked plainly: Kestrel-4 drifts outside Ceres's defence envelope in twelve years. Once protection drops, banks cut the ore price sharply.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "drift"
+            },
+            {
+              "type": "asked_about",
+              "topic": "orbit"
+            },
+            {
+              "type": "asked_about",
+              "topic": "protection"
+            },
+            {
+              "type": "asked_about",
+              "topic": "defence"
+            },
+            {
+              "type": "asked_about",
+              "topic": "defense"
+            },
+            {
+              "type": "asked_about",
+              "topic": "calendar"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "kestrel4-drift-date"
+            }
+          ]
         }
       ],
       "reveals": "kestrel4-drift-date"

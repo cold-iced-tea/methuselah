@@ -190,10 +190,59 @@
         "claim",
         "outage"
       ],
+      "says": "Telemetry dockets are public—give me a claim name and I'll pull it.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "asked_about",
+                "topic": "kestrel"
+              },
+              {
+                "type": "asked_about",
+                "topic": "telemetry"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "kestrel4-occupation-lapse"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "kestrel",
+        "telemetry",
+        "rig",
+        "claim",
+        "outage"
+      ],
       "says": "Kestrel-4's automated extraction rig stopped reporting nineteen days ago. Logged in the public telemetry gap file, plain as day.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "kestrel"
+            },
+            {
+              "type": "asked_about",
+              "topic": "telemetry"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "kestrel4-occupation-lapse"
+            }
+          ]
         }
       ],
       "reveals": "kestrel4-occupation-lapse"
@@ -205,10 +254,62 @@
         "arrears",
         "fees"
       ],
+      "says": "Berth arrears sit on the port clerk's sheet until clearance day.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "meera-bhatt",
+                "other": "$player",
+                "min": 10
+              },
+              {
+                "type": "asked_about",
+                "topic": "arrears"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "iron-lantern-thin-margin"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "iron lantern",
+        "iron-lantern",
+        "arrears",
+        "fees"
+      ],
       "says": "Iron Lantern's carrying 320 scrip in deferred berth fees. Needs clearing before her next departure stamp.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "meera-bhatt",
+              "other": "$player",
+              "min": 10
+            },
+            {
+              "type": "asked_about",
+              "topic": "arrears"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "iron-lantern-thin-margin"
+            }
+          ]
         }
       ],
       "reveals": "iron-lantern-thin-margin"

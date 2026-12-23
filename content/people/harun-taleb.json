@@ -174,10 +174,64 @@
         "debt",
         "arrears"
       ],
+      "says": "Every hauler carries port balances between runs. We clear our own ledger.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "harun-taleb",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "port office"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "iron-lantern-thin-margin"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "fees",
+        "dock",
+        "margin",
+        "money",
+        "debt",
+        "arrears"
+      ],
       "says": "Port office holds 320 in deferred berth fees against us. Nothing we can't clear once cargo hits the dock.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "harun-taleb",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "port office"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "iron-lantern-thin-margin"
+            }
+          ]
         }
       ],
       "reveals": "iron-lantern-thin-margin"

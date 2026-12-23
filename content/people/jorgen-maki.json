@@ -187,10 +187,63 @@
         "patient-margin",
         "door"
       ],
-      "says": "Dov keeps to himself down the row. Heard him mention gauge readings off his last ship—told young Tunde to listen before signing anything.",
+      "says": "Folks on Deck 3 buy privacy along with the pad. If you want someone down the corridor, knock yourself.",
       "when": [
         {
-          "type": "always"
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "jorgen-maki",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "wanjiru"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-dov-holds-readings"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "dov",
+        "readings",
+        "patient margin",
+        "patient-margin",
+        "door"
+      ],
+      "says": "Dov keeps to himself down the row. Heard him mention gauge readings off his last ship—told him anyone taking that berth deserves to see them.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "jorgen-maki",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "wanjiru"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-dov-holds-readings"
+            }
+          ]
         }
       ],
       "reveals": "pm-dov-holds-readings"

@@ -283,10 +283,71 @@
         "settlement",
         "naomi"
       ],
+      "says": "Pending probate notices are posted on the public board outside. Ask by family name if you have an interest in a file.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "mirembe-castellanos",
+                "other": "$player",
+                "min": 10
+              },
+              {
+                "type": "asked_about",
+                "topic": "nwosu"
+              },
+              {
+                "type": "asked_about",
+                "topic": "leocadia"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "leocadia-estate-frozen"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "leocadia",
+        "estate",
+        "probate",
+        "settlement",
+        "naomi"
+      ],
       "says": "The Nwosu probate file closes in ten days. Residual estate is 3,800 scrip plus flat equity, waiting on the daughter's final signature.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "mirembe-castellanos",
+              "other": "$player",
+              "min": 10
+            },
+            {
+              "type": "asked_about",
+              "topic": "nwosu"
+            },
+            {
+              "type": "asked_about",
+              "topic": "leocadia"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "leocadia-estate-frozen"
+            }
+          ]
         }
       ],
       "reveals": "leocadia-estate-frozen"
@@ -300,10 +361,56 @@
         "ledger",
         "timestamp"
       ],
-      "says": "Someone put an unsigned note in our drop-box asking about a twelve-year-old entry. Clerks get cross-check inquiries every quarter; I am checking the archive myself.",
+      "says": "Routine cross-checks happen every quarter. Files stay behind the counter unless you have a docket number.",
       "when": [
         {
-          "type": "always"
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "mirembe-castellanos",
+                "other": "$player",
+                "min": 20
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "mirembe-blackmail-note"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "note",
+        "inquiry",
+        "drop-box",
+        "date",
+        "ledger",
+        "timestamp"
+      ],
+      "says": "Someone put an unsigned note in our drop-box asking about a twelve-year-old entry. I am checking the archive myself before anyone turns a clerk's error into a rumour.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "mirembe-castellanos",
+              "other": "$player",
+              "min": 20
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "mirembe-blackmail-note"
+            }
+          ]
         }
       ],
       "reveals": "mirembe-blackmail-note"

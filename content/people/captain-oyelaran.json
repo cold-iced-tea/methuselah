@@ -274,10 +274,76 @@
         "petra",
         "yard"
       ],
+      "says": "My ship's fittings are my business. Talk to the hiring desk if you want a berth.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "captain-oyelaran",
+                "other": "$player",
+                "min": 20
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-quote-deferred"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-leaking-vacuum"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-inspection-pressurized"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "seal",
+        "door",
+        "quote",
+        "repair",
+        "petra",
+        "yard"
+      ],
       "says": "Petra quoted 1,900 and two days' bay time for a fresh seal. I told her after this run, when the freight clears. A ship doesn't earn scrip sitting cold on a collar.",
       "when": [
         {
-          "type": "always"
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "captain-oyelaran",
+              "other": "$player",
+              "min": 20
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-inspection-pressurized"
+            }
+          ]
         }
       ],
       "reveals": "pm-seal-quote-deferred"
@@ -290,11 +356,55 @@
         "pay",
         "silence"
       ],
-      "says": "Dov signed his paperwork when he stepped off. I don't discuss private crew settlements on the dock.",
+      "says": "A man signs off, the ledger closes. Nothing to say on a public dock.",
       "when": [
         {
-          "type": "asked_about",
-          "topic": "dov"
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "captain-oyelaran",
+                "other": "$player",
+                "min": 25
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-dov-silence-clause"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "dov",
+        "last hand",
+        "clause",
+        "pay",
+        "silence"
+      ],
+      "says": "Dov signed a non-disclosure agreement when he stepped off. I don't discuss private crew settlements on the dock.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "captain-oyelaran",
+              "other": "$player",
+              "min": 25
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-dov-silence-clause"
+            }
+          ]
         }
       ],
       "reveals": "pm-dov-silence-clause"
