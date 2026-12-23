@@ -1662,9 +1662,9 @@ class Engine:
                             }
                         )
 
-            # 2. Evaluate willing `knows` claims (skipping facts currently gated/deflected by guarded topics)
+            # 2. Evaluate willing `knows` claims (latest claim per fact first so belief/privacy updates win)
             held_back_claims: list[dict[str, Any]] = []
-            for cl in claims:
+            for cl in reversed(claims):
                 fid = cl["fact_id"]
                 if fid in seen_facts:
                     continue
@@ -2623,7 +2623,10 @@ class Engine:
                     visibility="public",
                     payload={"to_person_id": npc_id, "fact_id": fid, "reveal_source": bool(params.get("reveal_source"))},
                 )
-                # Claim transferred to recipient cites the player (NEVER exposing a private upstream source!)
+                # Claim transferred to recipient cites the player and relays the player's own belief
+                relayed = latest_belief_for_relay(self.conn, player["id"], fid)
+                if relayed is None:
+                    raise RefusalError("Unknown fact")
                 grant_claim(
                     self.conn,
                     self.log,
@@ -2632,6 +2635,7 @@ class Engine:
                     fact_id=fid,
                     source_type="told_by",
                     source_person_id=player["id"],
+                    belief=relayed[0],
                     keep_source_private=False,
                     visibility="private",
                     location_id=player["location_id"],
