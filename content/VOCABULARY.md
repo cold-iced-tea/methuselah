@@ -315,3 +315,4 @@ Effects execute sequentially in list order:
 | `schedule` | `after`, `effects` | Enqueues follow-on `effects` on the simulation time queue to fire `after` the given duration (e.g., 108% loan repayment when a ship returns, or loss write-off). |
 | `resolve_situation` | `situation`, `outcome`, `summary` | Marks `situation` resolved with outcome `outcome`, preventing further resolutions or default outcomes. |
 | `adjust_trust` | `person`, `other`, `delta`, optional `note` | Adjusts `person`'s trust toward `other` by `delta`, clamped to `[-100, 100]`. |
+| `person_dies` | `who`, `cause` | Fixes the time of death for `who`, ends jobs and unsigned offers, settles debts from the estate, and transfers the remainder to the named heir (immediately if registered, after 10 days if only declared) or to `public-auction`. Requires player confirmation via `attempt` when `who` is `$player`. |

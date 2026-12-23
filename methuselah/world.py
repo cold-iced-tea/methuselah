@@ -321,8 +321,8 @@ def _apply_person_died(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
 def _apply_heir_named(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
     conn.execute(
-        "UPDATE people SET heir_id = ? WHERE id = ?",
-        (p.get("heir_id"), p["person_id"]),
+        "UPDATE people SET heir_id = ?, heir_registered = ? WHERE id = ?",
+        (p.get("heir_id"), 1 if p.get("registered", False) else 0, p["person_id"]),
     )
 
 
@@ -478,7 +478,9 @@ def _apply_ship_status_changed(conn: sqlite3.Connection, event: dict[str, Any]) 
                 """,
                 (ship_id, f"ship:{ship_id}", person_id),
             )
-    elif status in ("arrived", "berthed", "returned"):
+    if status in ("arrived", "berthed", "returned"):
+        if status == "arrived":
+            conn.execute("UPDATE ships SET outcome = COALESCE(?, outcome, 'returned') WHERE id = ?", (p.get("outcome"), ship_id))
         berth = p.get("berth_place_id") or row["berth_place_id"]
         for person_id in crew:
             conn.execute(
@@ -489,7 +491,8 @@ def _apply_ship_status_changed(conn: sqlite3.Connection, event: dict[str, Any]) 
                 """,
                 (berth, person_id, ship_id),
             )
-    elif status == "lost":
+    elif status in ("lost", "overdue"):
+        conn.execute("UPDATE ships SET outcome = COALESCE(?, 'overdue') WHERE id = ?", (p.get("outcome"), ship_id))
         for person_id in crew:
             conn.execute(
                 """
@@ -542,10 +545,11 @@ def _apply_ship_arrived(conn: sqlite3.Connection, event: dict[str, Any]) -> None
     conn.execute(
         """
         UPDATE ships
-        SET status = ?, berth_place_id = ?, condition = ?, departed_at = NULL, expected_return_at = NULL
+        SET status = ?, berth_place_id = ?, condition = ?, outcome = COALESCE(?, 'returned'),
+            departed_at = NULL, expected_return_at = NULL
         WHERE id = ?
         """,
-        (status, berth, condition, ship_id),
+        (status, berth, condition, p.get("outcome"), ship_id),
     )
     for person_id in json.loads(row["crew_ids_json"]):
         conn.execute(
@@ -563,8 +567,8 @@ def _apply_ship_lost(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     ship_id = p["ship_id"]
     row = conn.execute("SELECT crew_ids_json FROM ships WHERE id = ?", (ship_id,)).fetchone()
     conn.execute(
-        "UPDATE ships SET status = 'lost', condition = 'lost' WHERE id = ?",
-        (ship_id,),
+        "UPDATE ships SET status = 'lost', condition = 'lost', outcome = COALESCE(?, 'overdue') WHERE id = ?",
+        (p.get("outcome"), ship_id),
     )
     if row:
         for person_id in json.loads(row["crew_ids_json"]):
@@ -677,10 +681,10 @@ def _apply_contract_offered(conn: sqlite3.Connection, event: dict[str, Any]) -> 
         INSERT OR REPLACE INTO contracts (
             id, contract_type, title, proposer_id, counterparty_id, parties_json,
             payee_account_id, hold_account_id, subject_id, situation_id,
-            contingent_on_ship_id, amount, interest_pct, contributors_json,
-            due_at, expires_at, condition_text, terms_text, status,
+            contingent_on_ship_id, amount, interest_pct, repayment_rate, loss_recorded,
+            contributors_json, due_at, expires_at, condition_text, terms_text, status,
             signed_by_json, created_at, signed_at, ended_at, created_event_seq
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?)
         """,
         (
             p["contract_id"],
@@ -696,6 +700,7 @@ def _apply_contract_offered(conn: sqlite3.Connection, event: dict[str, Any]) -> 
             p.get("contingent_on_ship_id"),
             int(p.get("amount", 0)),
             float(p.get("interest_pct", 0.0)),
+            float(p.get("repayment_rate", 1.0 + float(p.get("interest_pct", 0.0)) / 100.0)),
             canonical_json(p.get("contributors", [])),
             p.get("due_at"),
             p.get("expires_at"),
@@ -809,10 +814,17 @@ def _apply_contract_activated(conn: sqlite3.Connection, event: dict[str, Any]) -
 
 def _apply_contract_ended(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
-    conn.execute(
-        "UPDATE contracts SET status = ?, ended_at = ? WHERE id = ?",
-        (p["status"], event["sim_time"], p["contract_id"]),
-    )
+    loss = int(p.get("loss_recorded", 0))
+    if loss > 0:
+        conn.execute(
+            "UPDATE contracts SET status = ?, loss_recorded = ?, ended_at = ? WHERE id = ?",
+            (p["status"], loss, event["sim_time"], p["contract_id"]),
+        )
+    else:
+        conn.execute(
+            "UPDATE contracts SET status = ?, ended_at = ? WHERE id = ?",
+            (p["status"], event["sim_time"], p["contract_id"]),
+        )
 
 
 def _apply_hold_deposit_recorded(conn: sqlite3.Connection, event: dict[str, Any]) -> None:

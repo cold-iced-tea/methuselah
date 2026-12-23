@@ -131,6 +131,7 @@ CREATE TABLE IF NOT EXISTS people (
     bunk_place_id TEXT,
     bunk_paid_until TEXT,
     heir_id TEXT,
+    heir_registered INTEGER NOT NULL DEFAULT 0,
     public_bio TEXT NOT NULL DEFAULT '',
     appearance TEXT NOT NULL DEFAULT '',
     private_notes TEXT NOT NULL DEFAULT '',
@@ -189,6 +190,7 @@ CREATE TABLE IF NOT EXISTS ships (
     departed_at TEXT,
     expected_return_at TEXT,
     condition TEXT NOT NULL DEFAULT 'nominal',
+    outcome TEXT,
     notes TEXT NOT NULL DEFAULT ''
 );
 
@@ -278,6 +280,8 @@ CREATE TABLE IF NOT EXISTS contracts (
     contingent_on_ship_id TEXT,
     amount INTEGER NOT NULL DEFAULT 0,
     interest_pct REAL NOT NULL DEFAULT 0.0,
+    repayment_rate REAL NOT NULL DEFAULT 1.0,
+    loss_recorded INTEGER NOT NULL DEFAULT 0,
     contributors_json TEXT NOT NULL DEFAULT '[]',
     due_at TEXT,
     expires_at TEXT,
@@ -401,12 +405,13 @@ CREATE INDEX IF NOT EXISTS idx_due_events_order ON due_events(status, due_time, 
 
 
 def connect(db_path: str | Path) -> sqlite3.Connection:
-    """Open a SQLite connection configured for deterministic single-file storage."""
+    """Open a SQLite connection configured for deterministic single-file concurrent storage."""
     path_str = str(db_path)
     if path_str != ":memory:":
         Path(path_str).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path_str)
+    conn = sqlite3.connect(path_str, timeout=30.0, isolation_level=None)
     conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout = 30000")
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA synchronous = NORMAL")
     return conn

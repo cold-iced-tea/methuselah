@@ -778,7 +778,7 @@ def breach_ship_loss_contracts(
 
     active = conn.execute(
         """
-        SELECT id FROM contracts
+        SELECT id, amount FROM contracts
         WHERE status IN ('signed', 'active')
           AND (contingent_on_ship_id = ? OR subject_id = ?)
         ORDER BY created_event_seq ASC
@@ -803,7 +803,12 @@ def breach_ship_loss_contracts(
             event_type="contract_ended",
             actor_id="system",
             visibility="public",
-            payload={"contract_id": row["id"], "status": "breached", "reason": "ship_lost_recorded_loss"},
+            payload={
+                "contract_id": row["id"],
+                "status": "breached",
+                "loss_recorded": int(row["amount"]),
+                "reason": "ship_lost_recorded_loss",
+            },
         )
 
     other_debts = conn.execute(
@@ -951,23 +956,62 @@ def process_person_death(
             (heir_id,),
         ).fetchone()
 
-    estate_destination = "system:public-auction"
+    estate_destination = "public-auction"
     new_player_id: str | None = None
+    heir_registered = bool(person["heir_registered"])
 
     if heir_row is not None:
         estate_destination = heir_row["id"]
         if remainder > 0:
-            transfer_money(
-                conn,
-                event_log,
-                sim_time=sim_time,
-                from_account=person_id,
-                to_account=heir_row["id"],
-                amount=remainder,
-                description=f"Estate inheritance from {person['name']}",
-                entry_type="inheritance",
-                actor_id="system",
-            )
+            if heir_registered:
+                transfer_money(
+                    conn,
+                    event_log,
+                    sim_time=sim_time,
+                    from_account=person_id,
+                    to_account=heir_row["id"],
+                    amount=remainder,
+                    description=f"Estate inheritance from {person['name']}",
+                    entry_type="inheritance",
+                    actor_id="system",
+                )
+            else:
+                # Declared intent outside civic registry/port office: 10-day delay via estate hold account.
+                estate_hold = f"hold:estate-{person_id}"
+                ensure_account(
+                    conn,
+                    event_log,
+                    sim_time=sim_time,
+                    account_id=estate_hold,
+                    owner_type="hold",
+                    owner_id=person_id,
+                    name=f"Delayed estate hold for {person['name']}",
+                )
+                transfer_money(
+                    conn,
+                    event_log,
+                    sim_time=sim_time,
+                    from_account=person_id,
+                    to_account=estate_hold,
+                    amount=remainder,
+                    description=f"Estate of {person['name']} held 10 days pending probate for declared heir {heir_row['name']}",
+                    entry_type="estate_hold",
+                    actor_id="system",
+                )
+                schedule_due_event(
+                    event_log,
+                    sim_time=sim_time,
+                    due_id=f"estate:{person_id}:release",
+                    due_time=add_duration_spec(sim_time, "10d"),
+                    priority=PRIORITY_CONTRACT,
+                    kind="estate_release",
+                    payload={
+                        "hold_account_id": estate_hold,
+                        "heir_id": heir_row["id"],
+                        "deceased_name": person["name"],
+                        "amount": remainder,
+                    },
+                )
         if was_player:
             new_player_id = heir_row["id"]
             cancel_pending_by_prefix(
@@ -990,7 +1034,7 @@ def process_person_death(
             conn,
             event_log,
             sim_time=sim_time,
-            account_id="system:public-auction",
+            account_id="public-auction",
             owner_type="system",
             name="Ceres Public Estate Auction",
             allow_negative=False,
@@ -1001,7 +1045,7 @@ def process_person_death(
                 event_log,
                 sim_time=sim_time,
                 from_account=person_id,
-                to_account="system:public-auction",
+                to_account="public-auction",
                 amount=remainder,
                 description=f"Unclaimed estate of {person['name']} sent to public auction",
                 entry_type="estate_auction",

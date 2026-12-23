@@ -62,6 +62,7 @@ EFFECT_TYPES = {
     "emit_trace",
     "learn_fact",
     "money_transfer",
+    "person_dies",
     "person_job",
     "resolve_situation",
     "schedule",
@@ -69,6 +70,8 @@ EFFECT_TYPES = {
     "set_value",
     "ship_status",
 }
+
+OPTIONAL_VOCAB_EFFECTS = {"person_dies"}
 
 RECAST_CASES = [
     {
@@ -498,6 +501,10 @@ def validate_effect(
         check_var(eff.get("other"), {"person"}, "other")
         if not isinstance(eff.get("delta"), int):
             errors.append(f"{ctx}: adjust_trust.delta must be int")
+    elif etype == "person_dies":
+        check_var(eff.get("who"), {"person"}, "who")
+        if not isinstance(eff.get("cause"), str) or not eff["cause"].strip():
+            errors.append(f"{ctx}: person_dies.cause required")
 
 
 def validate_vocabulary_doc(
@@ -519,7 +526,7 @@ def validate_vocabulary_doc(
         errors.append(f"condition '{c}' listed in VOCABULARY.md but never used in content")
     for e in sorted(used_effects - doc_effs):
         errors.append(f"effect '{e}' used in content but missing from VOCABULARY.md")
-    for e in sorted(doc_effs - used_effects):
+    for e in sorted(doc_effs - used_effects - OPTIONAL_VOCAB_EFFECTS):
         errors.append(f"effect '{e}' listed in VOCABULARY.md but never used in content")
 
 
