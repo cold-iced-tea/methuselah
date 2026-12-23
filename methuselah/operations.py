@@ -354,6 +354,18 @@ def grant_claim(
             if not person_knows(conn, inferred_person, fact_id):
                 raise RefusalError(f"Speaker {inferred_person} does not know fact {fact_id}")
 
+    if belief is None and parsed_type == "told_by" and inferred_person:
+        sp_claim = conn.execute(
+            """
+            SELECT belief, belief_bool FROM knowledge_claims
+            WHERE person_id = ? AND fact_id = ?
+            ORDER BY id DESC LIMIT 1
+            """,
+            (inferred_person, fact_id),
+        ).fetchone()
+        if sp_claim is not None:
+            belief = bool(sp_claim["belief_bool"]) if sp_claim["belief_bool"] is not None else sp_claim["belief"]
+
     if isinstance(belief, bool):
         actual_belief = fact_row["summary"] if belief else f"Believes false: {fact_row['summary']}"
         belief_bool: bool | None = belief
@@ -376,6 +388,7 @@ def grant_claim(
         source_type=parsed_type,
         source_detail=source_detail,
         source_person_id=inferred_person,
+        keep_source_private=keep_source_private,
     ):
         return None
 
