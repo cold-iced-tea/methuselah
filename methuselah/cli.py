@@ -529,9 +529,80 @@ def _emit(ok: bool, payload: Any, *, json_mode: bool, cmd: str = "", exit_code: 
     return exit_code
 
 
+class _CLIUsageError(Exception):
+    """Raised when CLI command parsing fails so we emit a plain sentence instead of an argparse dump."""
+
+
+class _QuietArgumentParser(argparse.ArgumentParser):
+    def error(self, message: str) -> None:
+        raise _CLIUsageError(message)
+
+
+_KNOWN_TOP_COMMANDS = frozenset(
+    {
+        "new",
+        "load",
+        "help",
+        "look",
+        "people",
+        "move",
+        "wait",
+        "advance",
+        "talk",
+        "tell",
+        "record",
+        "pay",
+        "contract",
+        "job",
+        "promise",
+        "heir",
+        "act",
+        "attempt",
+        "confirm",
+        "decline",
+        "brief",
+        "history",
+        "why",
+        "ledger",
+        "check",
+        "rebuild",
+    }
+)
+
+
+def _friendly_cli_error(cleaned: list[str], raw_message: str) -> str:
+    """Turn an argparse failure into a plain English sentence (never dumping internal command lists)."""
+    if not cleaned:
+        return "Tell me what you want to do, or run 'help' to see the commands."
+    first = cleaned[0]
+    if first not in _KNOWN_TOP_COMMANDS:
+        return (
+            f"I don't know the command '{first}'. Try 'look', 'people', 'move <place>', "
+            f"'talk <person> --topic <words>', or 'help' to see what you can do."
+        )
+    hints = {
+        "move": "Tell me where to walk: move <place>.",
+        "wait": "Tell me how long to wait: wait <duration> (for example 30m, 4h, 2d, or Friday).",
+        "advance": "Tell me how long to advance: advance <duration>.",
+        "talk": "Tell me who to speak with: talk <person> --topic <words>.",
+        "tell": "Tell me who to inform and which note: tell <person> --fact <note>.",
+        "record": "Use: record --with <person> --text <words>.",
+        "pay": "Use: pay <person> <amount> --for <reason>.",
+        "contract": "Use: contract offer|sign|show (for example: contract show, or contract sign <id>).",
+        "job": "Use: job list|take <id>|work [id]|quit [id].",
+        "promise": "Use: promise list, promise add --to <person> --text <words>, or promise keep|break <id>.",
+        "heir": "Use: heir name <person>.",
+        "confirm": "Use: confirm <proposal-id> [--by-player <words>].",
+        "decline": "Use: decline <proposal-id>.",
+        "why": "Use: why <note-id>.",
+        "attempt": "Use: attempt --text <what you try> --effects <json>.",
+    }
+    return hints.get(first, f"That '{first}' command was missing something. Run 'help' to see how to use it.")
+
+
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="methuselah", add_help=False)
-    sub = parser.add_subparsers(dest="command")
+    parser = _QuietArgumentParser(prog="methuselah", add_help=False)
+    sub = parser.add_subparsers(dest="command", parser_class=_QuietArgumentParser)
 
     p_new = sub.add_parser("new")
     p_new.add_argument("--seed", type=int, default=1)
@@ -555,7 +626,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     for wname in ("wait", "advance"):
         p_w = sub.add_parser(wname)
-        p_w.add_argument("duration")
+        p_w.add_argument("duration", nargs="+")
         p_w.add_argument("--through", action="store_true")
 
     p_talk = sub.add_parser("talk")
@@ -661,14 +732,19 @@ def main(argv: list[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     cleaned, save_path, json_mode, storyteller = _extract_global_flags(raw_argv)
 
+    if cleaned in (["--help"], ["-h"]):
+        with Engine(":memory:") as eng:
+            return _emit(True, eng.help_info(), json_mode=json_mode, cmd="help", exit_code=0)
+
     parser = _build_parser()
     try:
         args = parser.parse_args(cleaned)
+    except _CLIUsageError as exc:
+        return _emit(False, _friendly_cli_error(cleaned, str(exc)), json_mode=json_mode, exit_code=1)
     except SystemExit as exc:
-        # Handle argparse errors cleanly with JSON format when --json is enabled.
         if exc.code == 0:
             return 0
-        return _emit(False, "Invalid command or arguments", json_mode=json_mode, exit_code=1)
+        return _emit(False, _friendly_cli_error(cleaned, ""), json_mode=json_mode, exit_code=1)
 
     cmd = args.command
     if not cmd:
@@ -701,7 +777,8 @@ def main(argv: list[str] | None = None) -> int:
             elif cmd == "move":
                 data = eng.move(" ".join(args.place))
             elif cmd in ("wait", "advance"):
-                data = eng.wait(args.duration, through=args.through)
+                dur_str = " ".join(args.duration) if isinstance(args.duration, list) else str(args.duration)
+                data = eng.wait(dur_str, through=args.through)
             elif cmd == "talk":
                 data = eng.talk(" ".join(args.person), topic=args.topic, storyteller=storyteller)
             elif cmd == "tell":

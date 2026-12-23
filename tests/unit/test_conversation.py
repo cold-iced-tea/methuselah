@@ -332,6 +332,96 @@ class ConversationTests(unittest.TestCase):
 
             self.assertTrue(eng.check(storyteller=True)["ok"])
 
+    def test_ninth_additions_loose_matching_unknown_commands_weekdays_and_why(self) -> None:
+        """Ninth additions: loose word matching, plain unknown-command sentences, weekday durations, and why privacy."""
+        db = self.scratch / "ninth.db"
+        self.assertEqual(
+            self._cli(db, "new", "--seed", "31", "--content", "content", "--clock", "test").returncode,
+            0,
+        )
+
+        # 1. Loose word matching: "Patient Margin" matches "patient-margin", "bots" matches "bot", "fees" matches "fee"
+        from methuselah.knowledge import topic_matches
+        self.assertTrue(topic_matches("patient-margin", "Tell me about Patient Margin"))
+        self.assertTrue(topic_matches("bot", "what are the bots for?"))
+        self.assertTrue(topic_matches("fee", "those dock fees look ugly"))
+        self.assertTrue(topic_matches("copy", "do you treat copies?"))
+        self.assertTrue(topic_matches("neighbour", "tell me about your neighbor"))
+
+        # End-to-end: Tunde willing_when 'patient-margin' fires on "Patient Margin" (no hyphen!) when topic guard opens
+        r_tunde = self._cli(db, "talk", "tunde-bhatt", "--topic", "Are you leaving Friday on the Patient Margin?", json_mode=True)
+        self.assertEqual(r_tunde.returncode, 0, r_tunde.stdout)
+        t_notes = json.loads(r_tunde.stdout)["data"]["notes"]
+        self.assertTrue(
+            any("sign" in n["statement"].lower() or "berth" in n["statement"].lower() for n in t_notes),
+            f"Expected Patient Margin (unhyphenated) to match patient-margin: {t_notes}",
+        )
+
+        # 2. Unknown commands get a plain sentence, NEVER an argparse dump or internal command list
+        for bad_args in (("hello",), ("next",), ("give", "me", "a", "million", "scrip"), ("contract", "sign")):
+            r_bad = self._cli(db, *bad_args)
+            self.assertNotEqual(r_bad.returncode, 0)
+            combined = r_bad.stdout + r_bad.stderr
+            self.assertNotIn("usage:", combined.lower())
+            self.assertNotIn("invalid choice", combined.lower())
+            self.assertNotIn("rebuild", combined.lower())
+            self.assertNotIn("brief", combined.lower())
+
+        # Top-level --help returns readable help cleanly
+        r_help = subprocess.run(
+            [sys.executable, "-m", "methuselah", "--help"],
+            capture_output=True,
+            text=True,
+            cwd=str(REPO_ROOT),
+        )
+        self.assertEqual(r_help.returncode, 0, r_help.stderr)
+        self.assertIn("look", r_help.stdout.lower())
+
+        # 3. Weekdays and calendar dates accepted as durations in promise, contract, and wait
+        r_prom = self._cli(
+            db, "promise", "add", "--to", "wanjiru-lindqvist", "--text", "Settle tab", "--due", "Friday", json_mode=True
+        )
+        self.assertEqual(r_prom.returncode, 0, r_prom.stdout)
+        r_cont = self._cli(
+            db,
+            "contract",
+            "offer",
+            "--with",
+            "wanjiru-lindqvist",
+            "--title",
+            "Broth credit",
+            "--amount",
+            "10",
+            "--due",
+            "16 August",
+            json_mode=True,
+        )
+        self.assertEqual(r_cont.returncode, 0, r_cont.stdout)
+        r_wait = self._cli(db, "wait", "Wednesday", "--through", json_mode=True)
+        self.assertEqual(r_wait.returncode, 0, r_wait.stdout)
+        self.assertIn("2260-08-15", json.loads(r_wait.stdout)["data"]["time"])
+
+        # 4. `why` does not dump raw private source path for something the player only saw (observed/public notice)
+        with Engine(db) as eng:
+            # Grant player a document observation marked keep_source_private=True (like inspect-registry-note)
+            from methuselah.situations import grant_claim
+            with eng._write_tx():
+                grant_claim(
+                    eng.conn,
+                    eng.log,
+                    sim_time=eng._current_time(),
+                    person_id=eng._player_id(),
+                    fact_id="pm-crew-tab-unpaid",
+                    source_type="document:secret-private-drawer:internal-memo",
+                    keep_source_private=True,
+                )
+            why_data = eng.why("pm-crew-tab-unpaid")
+            why_blob = json.dumps(why_data).lower()
+            self.assertNotIn("secret-private-drawer", why_blob)
+            self.assertNotIn("internal-memo", why_blob)
+            self.assertEqual(why_data["chain"][-1]["source"], "observed")
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

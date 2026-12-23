@@ -1595,17 +1595,17 @@ class Engine:
             }
 
     def wait(self, duration_spec: str, *, through: bool = False) -> dict[str, Any]:
-        try:
-            seconds = parse_duration_seconds(duration_spec)
-        except ValueError as exc:
-            raise RefusalError(str(exc)) from exc
-        if seconds <= 0:
-            raise RefusalError("Wait duration must be positive")
-
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
-            target = add_duration(self._current_time(), seconds=seconds)
+            now = self._current_time()
+            try:
+                seconds = parse_duration_seconds(duration_spec, now_iso=now)
+            except ValueError as exc:
+                raise RefusalError(str(exc)) from exc
+            if seconds <= 0:
+                raise RefusalError("Wait duration must be positive")
+            target = add_duration(now, seconds=seconds)
             res = self._advance_to(target, through=through, reason=f"wait:{duration_spec}")
             self._update_real_clock_anchor()
             return res
@@ -1777,11 +1777,6 @@ class Engine:
         if not text.strip():
             raise RefusalError("Promise text cannot be empty")
         due_at = None
-        if due:
-            try:
-                parse_duration_seconds(due)
-            except ValueError as exc:
-                raise RefusalError(str(exc)) from exc
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
@@ -1790,7 +1785,10 @@ class Engine:
             if npc["id"] == player["id"]:
                 raise RefusalError("Cannot make a promise to yourself")
             if due:
-                due_at = add_duration_spec(self._current_time(), due)
+                try:
+                    due_at = add_duration_spec(self._current_time(), due)
+                except ValueError as exc:
+                    raise RefusalError(str(exc)) from exc
             return self._create_proposal(
                 action_type="promise_add",
                 summary=f"Promise {npc['name']}: {text}",
@@ -2164,7 +2162,10 @@ class Engine:
             cp = self._resolve_person(counterparty, prefer_here=True)
             if amount > 0 and account_balance(self.conn, player["id"]) < amount:
                 raise RefusalError(f"Insufficient funds: have {account_balance(self.conn, player['id'])}, need {amount}")
-            due_at = add_duration_spec(now, due) if due else None
+            try:
+                due_at = add_duration_spec(now, due) if due else None
+            except ValueError as exc:
+                raise RefusalError(str(exc)) from exc
             return self._create_proposal(
                 action_type="contract_offer",
                 summary=f"Offer custom contract '{title}' to {cp['name']} ({amount} scrip)",

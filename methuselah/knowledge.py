@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from typing import Any
 
@@ -503,19 +504,98 @@ def player_visible_fact_ids(conn: sqlite3.Connection, player_id: str) -> set[str
     return {r["id"] for r in rows}
 
 
+_TOPIC_SYNONYM_GROUPS: tuple[frozenset[str], ...] = (
+    frozenset({"bot", "robot", "mech"}),
+    frozenset({"bed", "bunk", "pod"}),
+    frozenset({"price", "cost", "fee", "charge", "rate"}),
+    frozenset({"wage", "pay", "salary"}),
+    frozenset({"rumour", "rumor", "gossip"}),
+    frozenset({"cert", "certificate", "license", "licence"}),
+    frozenset({"mother", "mum", "mom"}),
+    frozenset({"parcel", "package", "delivery"}),
+    frozenset({"repair", "fix"}),
+    frozenset({"recording", "reading", "readings", "log"}),
+    frozenset({"quit", "left", "walked"}),
+    frozenset({"defence", "defense"}),
+    frozenset({"neighbour", "neighbor"}),
+    frozenset({"filing", "docket"}),
+    frozenset({"vessel", "hauler", "ship"}),
+)
+
+_TOPIC_SYNONYMS: dict[str, frozenset[str]] = {}
+for _grp in _TOPIC_SYNONYM_GROUPS:
+    for _word in _grp:
+        _TOPIC_SYNONYMS[_word] = _grp
+
+
+def _normalize_loose_phrase(text: str) -> str:
+    """Normalize case, hyphens, underscores, punctuation, and whitespace for loose matching."""
+    cleaned = re.sub(r"[-_/]+", " ", text.strip().lower())
+    cleaned = re.sub(r"[^a-z0-9'\s]", " ", cleaned)
+    return " ".join(cleaned.split())
+
+
+def _loose_word_forms(word: str) -> set[str]:
+    """Return canonical stem/plural variants of a word >= 3 chars (bot <-> bots, copy <-> copies, fee <-> fees)."""
+    w = word.strip().lower()
+    if not w:
+        return set()
+    forms = {w}
+    if len(w) >= 3:
+        if w.endswith("ies") and len(w) >= 4:
+            forms.add(w[:-3] + "y")
+        elif w.endswith("y") and len(w) >= 4 and w[-2] not in "aeiou":
+            forms.add(w[:-1] + "ies")
+        if w.endswith("es") and len(w) >= 4:
+            forms.add(w[:-2])
+            forms.add(w[:-1])
+        elif w.endswith("s") and len(w) >= 4:
+            forms.add(w[:-1])
+        else:
+            forms.add(w + "s")
+            forms.add(w + "es")
+    return forms
+
+
 def topic_matches(cond_topic: str, asked_topic: str | None) -> bool:
-    """Case-insensitive substring matching for asked_about topics."""
+    """Loose matching for asked_about topics: ignores case, hyphens, spaces, plurals, and common synonyms."""
     if not asked_topic:
         return False
-    want = cond_topic.strip().lower()
-    asked = asked_topic.strip().lower()
-    if not want:
+    want_norm = _normalize_loose_phrase(cond_topic)
+    asked_norm = _normalize_loose_phrase(asked_topic)
+    if not want_norm:
         return True
-    if want in asked:
+    if not asked_norm:
+        return False
+    # Exact normalized phrase or substring match (e.g. "patient-margin" <-> "Patient Margin")
+    if re.search(rf"\b{re.escape(want_norm)}\b", asked_norm):
         return True
-    want_norm = want.replace("-", " ").replace("_", " ")
-    asked_norm = asked.replace("-", " ").replace("_", " ")
-    return want_norm in asked_norm
+    if " " in want_norm:
+        # Multi-word phrase: allow simple plural on final word (e.g. "day rate" <-> "day rates")
+        parts = want_norm.split()
+        head = " ".join(parts[:-1])
+        for tail_form in _loose_word_forms(parts[-1]):
+            cand = f"{head} {tail_form}"
+            if re.search(rf"\b{re.escape(cand)}\b", asked_norm):
+                return True
+        return False
+
+    # Single word: match plurals/stems and common synonyms on word boundaries
+    asked_tokens = set(asked_norm.split())
+    asked_expanded: set[str] = set()
+    for tok in asked_tokens:
+        asked_expanded.update(_loose_word_forms(tok))
+    want_forms = _loose_word_forms(want_norm)
+    if want_forms & asked_expanded:
+        return True
+    for wf in list(want_forms):
+        if wf in _TOPIC_SYNONYMS:
+            syn_expanded: set[str] = set()
+            for sw in _TOPIC_SYNONYMS[wf]:
+                syn_expanded.update(_loose_word_forms(sw))
+            if syn_expanded & asked_expanded:
+                return True
+    return False
 
 
 def verify_knowledge(conn: sqlite3.Connection) -> list[str]:

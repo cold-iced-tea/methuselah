@@ -737,10 +737,20 @@ def _trigger_match_strength(trigger: str, positive_text: str, full_text: str) ->
     if re.search(rf"\b{re.escape(trig_norm)}\b", pos_norm):
         return 12 + min(len(trig_norm), 10)
 
-    # Simple plural / verb inflection match (e.g., "price" <-> "prices", "work" <-> "working", "pay" <-> "pays")
-    if len(trig_norm) >= 4:
-        if trig_norm.endswith("s") and re.search(rf"\b{re.escape(trig_norm[:-1])}\b", pos_norm):
-            return 9 + min(len(trig_norm), 8)
+    # Simple plural / verb inflection match (words >= 3 chars: "bot" <-> "bots", "fee" <-> "fees", "copy" <-> "copies")
+    if len(trig_norm) >= 3:
+        if trig_norm.endswith("ies") and len(trig_norm) >= 4:
+            if re.search(rf"\b{re.escape(trig_norm[:-3] + 'y')}\b", pos_norm):
+                return 10 + min(len(trig_norm), 8)
+        elif trig_norm.endswith("y") and len(trig_norm) >= 4 and trig_norm[-2] not in "aeiou":
+            if re.search(rf"\b{re.escape(trig_norm[:-1] + 'ies')}\b", pos_norm):
+                return 10 + min(len(trig_norm), 8)
+        if trig_norm.endswith("es") and len(trig_norm) >= 4:
+            if re.search(rf"\b{re.escape(trig_norm[:-2])}\b", pos_norm):
+                return 9 + min(len(trig_norm), 8)
+        if trig_norm.endswith("s") and len(trig_norm) >= 4:
+            if re.search(rf"\b{re.escape(trig_norm[:-1])}\b", pos_norm):
+                return 9 + min(len(trig_norm), 8)
         if re.search(rf"\b{re.escape(trig_norm)}(?:s|es|ed|ing)\b", pos_norm):
             return 9 + min(len(trig_norm), 8)
     return 0
@@ -1159,7 +1169,8 @@ def execute_talk(
     # 4. Evaluate EVERY topic (both matching and gated) so storyteller sees the full picture
     all_matching_topics: list[dict[str, Any]] = []
     gated_topics: list[dict[str, Any]] = []
-    gated_topic_facts: set[str] = set()
+    failed_topic_facts: set[str] = set()
+    passed_topic_facts: set[str] = set()
 
     for entry in raw_topics:
         when_conds = entry.get("when", [{"type": "always"}])
@@ -1175,11 +1186,10 @@ def execute_talk(
 
         if not when_ok:
             if rev:
-                gated_topic_facts.add(str(rev))
+                failed_topic_facts.add(str(rev))
             why_held = explain_unmet_conditions(
                 when_conds, conn=conn, npc_id=npc["id"], player_id=player_row["id"], asked_topic=topic
             )
-            # Include in gated_topics if it reveals something or matches what was asked
             if rev or any(_trigger_match_strength(w, positive_text, topic) > 0 for w in asks):
                 gated_topics.append(
                     {
@@ -1190,6 +1200,9 @@ def execute_talk(
                     }
                 )
             continue
+
+        if rev:
+            passed_topic_facts.add(str(rev))
 
         if pure_greeting:
             continue
@@ -1241,6 +1254,10 @@ def execute_talk(
                 "score": score,
             }
         )
+
+    # A fact is gated only if NO topic variant revealing it passed its `when` guard
+    # (v8 content pairs pre/post-state variants with the same `reveals` fact).
+    gated_topic_facts = failed_topic_facts - passed_topic_facts
 
     # Sort all matching topics by specificity / relevance
     all_matching_topics.sort(
@@ -1393,6 +1410,14 @@ def execute_talk(
         fid = cl["fact_id"]
         if fid in seen_facts:
             continue
+        # Never echo back a fact that this NPC only learned from the player themselves!
+        if cl.get("source_type") == "told_by" and cl.get("source_person_id") == player_row["id"]:
+            other_non_player_sources = [
+                c for c in claims_by_fact.get(fid, [])
+                if not (c.get("source_type") == "told_by" and c.get("source_person_id") == player_row["id"])
+            ]
+            if not other_non_player_sources:
+                continue
         if fid in gated_topic_facts:
             matching_gated = next((g for g in gated_topics if g.get("reveals") == fid), None)
             why_str = matching_gated["why"] if matching_gated else "guarded by an unmet topic condition"

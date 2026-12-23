@@ -53,6 +53,10 @@ from methuselah.world import (
 def safe_source_label(claim: dict[str, Any]) -> str:
     """Return a player-safe source label that never exposes a private source."""
     if claim.get("keep_source_private"):
+        # For non-person observations the player only saw/read themselves (documents, notices, witnessed),
+        # never dump the raw private source path; for confidential told_by informants, keep 'private source'.
+        if str(claim.get("source_type") or "").lower() in ("document", "witnessed", "public", "notice", "trace"):
+            return "observed"
         return "private source"
     if claim.get("source_type") == "told_by" and claim.get("source_person_id"):
         return f"told_by:{claim['source_person_id']}"
@@ -235,16 +239,48 @@ def view_why(
         raw_claims = person_claims(conn, viewer_id, real_fact_id)
         eff_claims = effective_claims_for_viewer(conn, viewer_id, real_fact_id)
         non_priv = [c for c in eff_claims if not c["keep_source_private"]]
-        visible_claims = non_priv if non_priv else eff_claims
-        chain = [
-            {
-                "belief": c["belief"],
-                "source": safe_source_label(c),
-                "time": c["learned_at"],
-                "event_seq": c["source_event_seq"],
-            }
-            for c in visible_claims
-        ]
+        if non_priv:
+            visible_claims = non_priv
+            chain = [
+                {
+                    "belief": c["belief"],
+                    "source": safe_source_label(c),
+                    "time": c["learned_at"],
+                    "event_seq": c["source_event_seq"],
+                }
+                for c in visible_claims
+            ]
+        else:
+            # Ninth additions: if the player only saw a public notice/trace for this fact,
+            # show that observation rather than dumping a private source.
+            pub_trace = conn.execute(
+                """
+                SELECT place_id, summary, created_at, created_event_seq
+                FROM traces
+                WHERE reveals_fact_id = ? AND visibility = 'public'
+                ORDER BY created_event_seq ASC LIMIT 1
+                """,
+                (real_fact_id,),
+            ).fetchone()
+            if pub_trace is not None and not eff_claims:
+                chain = [
+                    {
+                        "belief": fact["belief"],
+                        "source": f"notice:{pub_trace['place_id']}" if pub_trace["place_id"] else "public notice",
+                        "time": pub_trace["created_at"],
+                        "event_seq": pub_trace["created_event_seq"],
+                    }
+                ]
+            else:
+                chain = [
+                    {
+                        "belief": c["belief"],
+                        "source": safe_source_label(c),
+                        "time": c["learned_at"],
+                        "event_seq": c["source_event_seq"],
+                    }
+                    for c in eff_claims
+                ]
         statement = raw_claims[-1]["belief"] if raw_claims else fact["belief"]
         return {
             "note": fact["note"],
