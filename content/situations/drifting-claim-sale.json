@@ -200,17 +200,6 @@
   ],
   "pressures": [
     {
-      "id": "discounted-share-posting",
-      "after": "3d",
-      "if": [
-        {"type": "value_compare", "subject": "$claim", "key": "sale_closed", "op": "==", "value": false},
-        {"type": "value_compare", "subject": "$claim", "key": "disclosed", "op": "==", "value": false}
-      ],
-      "effects": [
-        {"type": "emit_trace", "where": "$exchange", "fact": "$prospectus_fact", "text": "$broker lowered the asking price on shares of $claim at $exchange to attract a quick closing.", "visibility": "public"}
-      ]
-    },
-    {
       "id": "escrow-closing-warning",
       "after": "7d",
       "if": [
