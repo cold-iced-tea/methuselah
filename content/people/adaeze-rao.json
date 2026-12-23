@@ -1,0 +1,38 @@
+{
+  "id": "adaeze-rao",
+  "name": "Adaeze Rao",
+  "age": 34,
+  "tier": "named",
+  "home": "outer-rings-terrace",
+  "job": {"title": "Ice-refinery supervisor", "place": "tram-gate-occator", "pay": 120},
+  "money": 1850,
+  "traits": ["steady", "guarded", "competent"],
+  "skills": ["maintenance", "management", "negotiation", "politics"],
+  "wants": [
+    "Keep the forty refinery machines meeting quota",
+    "Resolve the overrun machine quietly before a failure hurts someone"
+  ],
+  "relationships": [
+    {"to": "kofi-venkataraman", "kind": "constituent", "trust": 10, "note": "Lives on the same Outer Rings terrace; wary of dock sales."},
+    {"to": "ishaan-okafor", "kind": "colleague", "trust": 35, "note": "Relies on him when scrubber trunks couple into refinery supply."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "06:15", "place": "outer-rings-terrace", "activity": "Sleeping at home"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "06:15", "to": "07:00", "place": "outer-rings-terrace", "activity": "Transit to Occator Tram Gate"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:00", "to": "16:00", "place": "tram-gate-occator", "activity": "Supervising Occator refinery dispatch and shift boards"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "16:00", "to": "16:45", "place": "tram-gate-occator", "activity": "Transit to Outer Rings Terrace"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "16:45", "to": "24:00", "place": "outer-rings-terrace", "activity": "Evening at home"}
+  ],
+  "knows": [
+    {
+      "fact": "occator-machine-overrun",
+      "belief": true,
+      "source": "witnessed:tram-gate-occator",
+      "learned_at": "2260-08-12T13:15",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "trust_at_least", "person": "adaeze-rao", "other": "$player", "min": 30}
+      ]
+    }
+  ]
+}

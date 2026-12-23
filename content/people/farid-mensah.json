@@ -1,0 +1,69 @@
+{
+  "id": "farid-mensah",
+  "name": "Farid Mensah",
+  "age": 38,
+  "tier": "named",
+  "home": "middle-rings-plaza",
+  "job": {"title": "Claims broker", "place": "claims-exchange", "pay": 0},
+  "money": 2450,
+  "traits": ["smooth", "transactional", "sharp"],
+  "skills": ["claims-law", "brokerage", "negotiation"],
+  "wants": [
+    "Close the Kestrel-4 share sale before the quarterly audit",
+    "Keep his brokerage license clean by never lying when directly asked"
+  ],
+  "relationships": [
+    {"to": "ravi-deshmukh", "kind": "client", "trust": 15, "note": "Brokering Ravi's pressured stake sale before month-end."},
+    {"to": "naomi-keller", "kind": "colleague", "trust": 25, "note": "Uses her escrow desk for claim closings."},
+    {"to": "chidi-okonkwo", "kind": "associate", "trust": 20, "note": "Trades market rumours across the corridor."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "07:45", "place": "middle-rings-plaza", "activity": "Sleeping at home"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "07:45", "to": "08:15", "place": "middle-rings-plaza", "activity": "Transit to Claims Exchange"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:15", "to": "17:15", "place": "claims-exchange", "activity": "Working the brokerage floor and orbital charts"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "17:15", "to": "17:45", "place": "claims-exchange", "activity": "Transit to Middle Rings Plaza"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "17:45", "to": "24:00", "place": "middle-rings-plaza", "activity": "Evening at home"}
+  ],
+  "knows": [
+    {
+      "fact": "kestrel4-drift-date",
+      "belief": true,
+      "source": "document:claims-exchange:orbital-calendar",
+      "learned_at": "2260-07-02T09:15",
+      "keep_source_private": false,
+      "willing_when": [
+        {"type": "any", "conds": [
+          {"type": "asked_about", "topic": "drift"},
+          {"type": "asked_about", "topic": "protection"},
+          {"type": "asked_about", "topic": "orbit"}
+        ]}
+      ]
+    },
+    {
+      "fact": "kestrel4-prospectus-vague",
+      "belief": true,
+      "source": "document:claims-exchange:prospectus-kestrel4",
+      "learned_at": "2260-08-01T08:30",
+      "keep_source_private": false,
+      "willing_when": [{"type": "always"}]
+    },
+    {
+      "fact": "kestrel4-ravi-default",
+      "belief": true,
+      "source": "told_by:ravi-deshmukh",
+      "learned_at": "2260-08-08T15:00",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "asked_about", "topic": "ravi"}
+      ]
+    },
+    {
+      "fact": "kestrel4-fully-defended",
+      "belief": false,
+      "source": "document:claims-exchange:orbital-calendar",
+      "learned_at": "2260-07-02T09:15",
+      "keep_source_private": false,
+      "willing_when": [{"type": "asked_about", "topic": "defence"}]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "id": "iron-lantern-thin-margin",
+  "statement": "Harun Taleb's independent hauler Iron Lantern owes 320 scrip in deferred dock fees and runs on thin maintenance margins.",
+  "truth": true,
+  "hidden": true,
+  "about": ["harun-taleb", "iron-lantern", "port-office"]
+}

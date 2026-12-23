@@ -1,0 +1,29 @@
+{
+  "id": "iron-lantern",
+  "name": "Iron Lantern",
+  "kind": "independent",
+  "berth": "berths-north",
+  "status": "berthed",
+  "route": "Ceres - Main Belt water-ice outposts (6 weeks round trip)",
+  "timetable": null,
+  "departure_conditions": {
+    "target_departure": "2260-08-19T08:00",
+    "requires": ["cargo_loaded", "crew_complete"]
+  },
+  "crew": [
+    {"role": "captain", "person": "harun-taleb"},
+    {"role": "deckhand", "person": null}
+  ],
+  "berths": [
+    {"role": "deckhand", "pay": 950, "voyage_duration": "6w", "status": "open", "note": "Paid on return; light cargo run"}
+  ],
+  "contracts": [
+    {
+      "id": "contract-il-dock-fees",
+      "parties": ["iron-lantern", "port-office"],
+      "status": "active",
+      "amount": 320,
+      "terms": "Deferred berth and tie-down fees due before departure clearance."
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "id": "mirembe-altered-date",
+  "statement": "Mirembe Castellanos altered one death date in thirty years, moving an estate cutoff by forty-eight hours to keep a family from losing its flat under Ceres law.",
+  "truth": true,
+  "hidden": true,
+  "about": ["mirembe-castellanos", "civic-registry"]
+}

@@ -1,0 +1,67 @@
+{
+  "id": "ravi-deshmukh",
+  "name": "Ravi Deshmukh",
+  "age": 31,
+  "tier": "minor",
+  "home": "old-company-decks-3",
+  "job": {"title": "Small claim-holder and prospector", "place": "claims-exchange", "pay": 0},
+  "money": 165,
+  "traits": ["anxious", "indebted", "ambitious"],
+  "skills": ["prospecting", "dock-loading", "maintenance"],
+  "wants": [
+    "Clear the 1,200 scrip note on Kestrel-4 before month's end",
+    "Sell his stake fairly or restart the dead extraction rig"
+  ],
+  "relationships": [
+    {"to": "farid-mensah", "kind": "broker", "trust": 15, "note": "Counting on Farid to close a buyer before the audit."},
+    {"to": "sanaa-haddad", "kind": "acquaintance", "trust": 30, "note": "Hoping she can run a short rig-restart charter."},
+    {"to": "jorgen-maki", "kind": "neighbor", "trust": 25, "note": "Shares tea on Deck 3 when stressed over filings."}
+  ],
+  "schedule": [
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "00:00", "to": "08:00", "place": "old-company-decks-3", "activity": "Sleeping in bunk pod"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:00", "to": "08:15", "place": "old-company-decks-3", "activity": "Transit to Wanjiru's Counter"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "08:15", "to": "09:15", "place": "wanjiru-counter", "activity": "Counting claim receipts over cheap tea"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "09:15", "to": "09:30", "place": "wanjiru-counter", "activity": "Transit to Claims Exchange"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "09:30", "to": "15:00", "place": "claims-exchange", "activity": "Waiting on offers for Kestrel-4"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:00", "to": "15:20", "place": "claims-exchange", "activity": "Transit to Old Company Decks, Deck 3"},
+    {"days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], "from": "15:20", "to": "24:00", "place": "old-company-decks-3", "activity": "Reviewing rig logs and resting on Deck 3"}
+  ],
+  "knows": [
+    {
+      "fact": "kestrel4-ravi-default",
+      "belief": true,
+      "source": "personal:signed-contract",
+      "learned_at": "2260-07-15T12:00",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "any", "conds": [
+          {"type": "asked_about", "topic": "debt"},
+          {"type": "asked_about", "topic": "kestrel"}
+        ]}
+      ]
+    },
+    {
+      "fact": "kestrel4-occupation-lapse",
+      "belief": true,
+      "source": "told_by:meera-bhatt",
+      "learned_at": "2260-08-02T11:30",
+      "keep_source_private": true,
+      "willing_when": [
+        {"type": "any", "conds": [
+          {"type": "asked_about", "topic": "rig"},
+          {"type": "person_knows", "person": "$player", "fact": "kestrel4-occupation-lapse"}
+        ]}
+      ]
+    },
+    {
+      "fact": "kestrel4-drift-date",
+      "belief": true,
+      "source": "told_by:farid-mensah",
+      "learned_at": "2260-07-10T10:00",
+      "keep_source_private": false,
+      "willing_when": [
+        {"type": "asked_about", "topic": "orbit"}
+      ]
+    }
+  ]
+}
