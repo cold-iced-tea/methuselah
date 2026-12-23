@@ -24,6 +24,7 @@ import heapq
 import json
 import re
 import sys
+from collections import deque
 from pathlib import Path
 from typing import Any
 
@@ -59,9 +60,11 @@ EFFECT_TYPES = {
     "adjust_trust",
     "contract_set",
     "emit_trace",
+    "learn_fact",
     "money_transfer",
     "person_job",
     "resolve_situation",
+    "schedule",
     "set_fact",
     "set_value",
     "ship_status",
@@ -441,10 +444,23 @@ def validate_effect(
         if not isinstance(eff.get("pay"), int):
             errors.append(f"{ctx}: person_job.pay must be int")
     elif etype == "learn_fact":
-        check_var(eff.get("person"), {"person"}, "person")
+        check_var(eff.get("who"), {"person"}, "who")
         check_var(eff.get("fact"), {"fact"}, "fact")
         if not isinstance(eff.get("source"), str) or not eff["source"]:
             errors.append(f"{ctx}: learn_fact.source required")
+        if "belief" in eff and not isinstance(eff["belief"], bool):
+            errors.append(f"{ctx}: learn_fact.belief must be bool")
+        if "keep_source_private" in eff and not isinstance(eff["keep_source_private"], bool):
+            errors.append(f"{ctx}: learn_fact.keep_source_private must be bool")
+    elif etype == "schedule":
+        if not isinstance(eff.get("after"), str) or not DUR_RE.match(eff["after"]):
+            errors.append(f"{ctx}: schedule.after invalid duration '{eff.get('after')}'")
+        sub_effects = eff.get("effects")
+        if not isinstance(sub_effects, list) or not sub_effects:
+            errors.append(f"{ctx}: schedule.effects must be a non-empty list")
+        else:
+            for si, sub in enumerate(sub_effects):
+                validate_effect(sub, f"{ctx}.schedule[{si}]", errors, used_effects, role_map, situation_id, valid_outcomes)
     elif etype == "set_fact":
         check_var(eff.get("fact"), {"fact"}, "fact")
         if "truth" not in eff and "hidden" not in eff:
@@ -520,12 +536,245 @@ def render_with_bindings(text: str, bindings: dict[str, str], display: dict[str,
     return VAR_RE.sub(repl, text)
 
 
+def validate_opening(
+    content_dir: Path,
+    places: dict[str, dict[str, Any]],
+    people: dict[str, dict[str, Any]],
+    errors: list[str],
+    notes: list[str],
+) -> dict[str, Any]:
+    path = content_dir / "opening.json"
+    if not path.is_file():
+        errors.append(f"missing {path}")
+        return {"money": 212, "known_facts": []}
+    try:
+        opening = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        errors.append(f"{path}: invalid JSON: {exc}")
+        return {"money": 212, "known_facts": []}
+    text = opening.get("text", "")
+    words = text.split()
+    if len(words) > 150:
+        errors.append(f"opening.json: text has {len(words)} words (max 150)")
+    if not text.strip().endswith("?"):
+        errors.append("opening.json: text must end on a question/moment where the player acts")
+    player = opening.get("player", {})
+    if player.get("known_facts"):
+        errors.append("opening.json: new player must start with known_facts: []")
+    if opening.get("start_place") not in places:
+        errors.append(f"opening.json: unknown start_place '{opening.get('start_place')}'")
+    if player.get("bunk_place") not in places:
+        errors.append(f"opening.json: unknown bunk_place '{player.get('bunk_place')}'")
+    for pl in opening.get("known_places", []):
+        if pl not in places:
+            errors.append(f"opening.json: unknown known_place '{pl}'")
+    for ent in opening.get("present_by_description", []):
+        if ent.get("id") not in people:
+            errors.append(f"opening.json: unknown present person '{ent.get('id')}'")
+    lower_text = text.lower()
+    for term in ("seal", "leak", "640", "silence clause", "pressurized", "dov", "recording", "last hand", "patient margin"):
+        if term in lower_text:
+            errors.append(f"opening.json: hidden/spoiling term '{term}' found in player-facing text")
+    notes.append(f"PASS opening.json: {len(words)} words, {len(opening.get('known_places', []))} known places, no hidden facts.")
+    return player
+
+
+def _eval_cond(cond: dict[str, Any], state: dict[str, Any]) -> bool:
+    ctype = cond["type"]
+    if ctype == "always":
+        return True
+    if ctype == "not":
+        return not _eval_cond(cond["cond"], state)
+    if ctype == "any":
+        return any(_eval_cond(c, state) for c in cond["conds"])
+    if ctype == "fact_visible":
+        return state["hidden"].get(cond["fact"], True) == cond["hidden"]
+    if ctype == "person_knows":
+        return cond["fact"] in state["knows"].get(cond["person"], frozenset())
+    if ctype == "contract_status":
+        return state["contracts"].get(cond["contract"]) == cond["status"]
+    if ctype == "ship_status":
+        return state["ships"].get(cond["ship"], "berthed") == cond["status"]
+    if ctype == "value_compare":
+        cur = state["values"].get((cond["subject"], cond["key"]))
+        target = cond["value"]
+        op = cond["op"]
+        if cur is None:
+            return False
+        if op == "==":
+            return cur == target
+        if op == "!=":
+            return cur != target
+        if op == "<":
+            return cur < target
+        if op == "<=":
+            return cur <= target
+        if op == ">":
+            return cur > target
+        if op == ">=":
+            return cur >= target
+    if ctype == "trust_at_least":
+        return state["trust"].get((cond["person"], cond["other"]), 0) >= cond["min"]
+    return False
+
+
+def _state_key(state: dict[str, Any]) -> tuple[Any, ...]:
+    return (
+        state["money"],
+        tuple(sorted(state["hidden"].items())),
+        tuple(sorted((p, tuple(sorted(fs))) for p, fs in state["knows"].items())),
+        tuple(sorted(state["contracts"].items())),
+        tuple(sorted(state["ships"].items())),
+        tuple(sorted(state["values"].items())),
+        tuple(sorted(state["balances"].items())),
+    )
+
+
+def _apply_action(state: dict[str, Any], action: dict[str, Any]) -> dict[str, Any] | None:
+    cost_money = action.get("cost", {}).get("money", 0)
+    if state["money"] < cost_money:
+        return None
+    effects = action.get("effects", [])
+    # Track net player outflow via money_transfer; only charge cost_money directly
+    # if effects do not already transfer that amount out of $player.
+    player_transfers = sum(
+        e["amount"] for e in effects if e["type"] == "money_transfer" and e["from"] == "$player"
+    )
+    if player_transfers > state["money"]:
+        return None
+
+    nxt = {
+        "money": state["money"],
+        "hidden": dict(state["hidden"]),
+        "knows": {k: set(v) for k, v in state["knows"].items()},
+        "contracts": dict(state["contracts"]),
+        "ships": dict(state["ships"]),
+        "values": dict(state["values"]),
+        "trust": dict(state["trust"]),
+        "balances": dict(state["balances"]),
+    }
+    if player_transfers == 0 and cost_money > 0:
+        nxt["money"] -= cost_money
+
+    for eff in effects:
+        et = eff["type"]
+        if et == "learn_fact":
+            nxt["knows"].setdefault(eff["who"], set()).add(eff["fact"])
+        elif et == "set_fact":
+            if "hidden" in eff:
+                nxt["hidden"][eff["fact"]] = eff["hidden"]
+        elif et == "contract_set":
+            nxt["contracts"][eff["contract"]] = eff["status"]
+        elif et == "set_value":
+            nxt["values"][(eff["subject"], eff["key"])] = eff["value"]
+        elif et == "add_value":
+            k = (eff["subject"], eff["key"])
+            nxt["values"][k] = nxt["values"].get(k, 0) + eff["delta"]
+        elif et == "ship_status":
+            nxt["ships"][eff["ship"]] = eff["status"]
+        elif et == "adjust_trust":
+            k = (eff["person"], eff["other"])
+            nxt["trust"][k] = max(-100, min(100, nxt["trust"].get(k, 0) + eff["delta"]))
+        elif et == "money_transfer":
+            amt = eff["amount"]
+            src, dst = eff["from"], eff["to"]
+            if src == "$player":
+                if nxt["money"] < amt:
+                    return None
+                nxt["money"] -= amt
+            elif not eff.get("allow_debt") and nxt["balances"].get(src, 0) < amt:
+                return None
+            else:
+                nxt["balances"][src] = nxt["balances"].get(src, 0) - amt
+            if dst == "$player":
+                nxt["money"] += amt
+            else:
+                nxt["balances"][dst] = nxt["balances"].get(dst, 0) + amt
+    return nxt
+
+
+def _check_reachability_for_binding(
+    label: str,
+    sit: dict[str, Any],
+    bindings: dict[str, str],
+    player_start: dict[str, Any],
+    people: dict[str, dict[str, Any]],
+    facts: dict[str, dict[str, Any]],
+    errors: list[str],
+    notes: list[str],
+) -> None:
+    role_map = {r["role"]: r for r in sit["roles"]}
+    hidden: dict[str, bool] = {}
+    for rname, rspec in role_map.items():
+        if rspec["type"] == "fact":
+            fid = bindings[rname]
+            hidden[f"${rname}"] = facts[fid]["hidden"]
+    ships_state = {f"${rname}": "berthed" for rname, rspec in role_map.items() if rspec["type"] == "ship"}
+    values = {(iv["subject"], iv["key"]): iv["value"] for iv in sit.get("initial_values", [])}
+    balances = {
+        f"${rname}": people[bindings[rname]]["money"]
+        for rname, rspec in role_map.items()
+        if rspec["type"] == "person"
+    }
+    init_state = {
+        "money": int(player_start.get("money", 212)),
+        "hidden": hidden,
+        "knows": {"$player": set(player_start.get("known_facts", []))},
+        "contracts": {},
+        "ships": ships_state,
+        "values": values,
+        "trust": {},
+        "balances": balances,
+    }
+    player_actions = [a for a in sit.get("actions", []) if not a.get("npc")]
+    target_ids = [r["id"] for r in sit.get("resolutions", [])]
+    found: dict[str, list[str]] = {}
+    found_money: dict[str, int] = {}
+
+    q: deque[tuple[dict[str, Any], list[str]]] = deque([(init_state, [])])
+    seen = {_state_key(init_state)}
+    max_states = 4000
+    while q and len(found) < len(target_ids) and len(seen) <= max_states:
+        state, path = q.popleft()
+        # Check exclusive resolution order (first match wins).
+        matched = None
+        for res in sit.get("resolutions", []):
+            if all(_eval_cond(c, state) for c in res.get("if", [])):
+                matched = res["id"]
+                break
+        if matched is not None:
+            if matched not in found:
+                found[matched] = path
+                found_money[matched] = state["money"]
+            continue
+        if len(path) >= 8:
+            continue
+        for act in player_actions:
+            if not all(_eval_cond(c, state) for c in act.get("if", [])):
+                continue
+            nxt = _apply_action(state, act)
+            if nxt is None:
+                continue
+            key = _state_key(nxt)
+            if key not in seen:
+                seen.add(key)
+                q.append((nxt, path + [act["id"]]))
+
+    for rid in target_ids:
+        if rid not in found:
+            errors.append(f"reachability '{label}': resolution '{rid}' is NOT reachable from new-player start")
+        else:
+            steps = " -> ".join(found[rid])
+            notes.append(f"PASS reachability [{label}] {rid}: {steps} (money left: {found_money[rid]})")
+
+
 def validate_recasts(
     situations: dict[str, dict[str, Any]],
     people: dict[str, dict[str, Any]],
     places: dict[str, dict[str, Any]],
     ships: dict[str, dict[str, Any]],
     facts: dict[str, dict[str, Any]],
+    player_start: dict[str, Any],
     errors: list[str],
 ) -> list[str]:
     messages: list[str] = []
@@ -570,9 +819,9 @@ def validate_recasts(
 
         # Render prose fields and ensure no forbidden original terms leak and no unresolved $var remains.
         prose_texts = [sit["summary"]]
-        for coll in ("pressures", "resolutions", "default_outcomes", "traces", "ways_in"):
+        for coll in ("actions", "pressures", "resolutions", "default_outcomes", "traces", "ways_in"):
             for entry in sit.get(coll, []):
-                for field in ("summary", "text", "description", "label"):
+                for field in ("summary", "text", "description", "label", "refusal"):
                     if field in entry:
                         prose_texts.append(entry[field])
         for raw in prose_texts:
@@ -590,6 +839,9 @@ def validate_recasts(
         else:
             sample = render_with_bindings(sit["summary"], bindings, display)
             messages.append(f"PASS recast: {case['name']} -> {sample}")
+            _check_reachability_for_binding(
+                case["name"], sit, bindings, player_start, people, facts, errors, messages
+            )
     return messages
 
 
@@ -942,6 +1194,52 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
             if not subj.startswith("$") or subj[1:] not in role_map:
                 errors.append(f"situation '{sid}': initial_values subject '{subj}' must be role variable")
 
+        # Validate actions (player & optional NPC actions).
+        seen_actions: set[str] = set()
+        for act in sit.get("actions", []):
+            aid = act.get("id")
+            if not isinstance(aid, str) or not ID_RE.match(aid) or aid in seen_actions:
+                errors.append(f"situation '{sid}': invalid or duplicate action id '{aid}'")
+                continue
+            seen_actions.add(aid)
+            at = act.get("at", "")
+            if not at.startswith("$") or at[1:] not in role_map or role_map[at[1:]]["type"] != "place":
+                errors.append(f"situation '{sid}'.action[{aid}]: 'at' must be a $place role variable")
+            w = act.get("with")
+            if w is not None:
+                if not isinstance(w, str) or not w.startswith("$") or w[1:] not in role_map or role_map[w[1:]]["type"] != "person":
+                    errors.append(f"situation '{sid}'.action[{aid}]: 'with' must be a $person role variable")
+                elif at.startswith("$") and at[1:] in role_map and "cast" in role_map[at[1:]] and "cast" in role_map[w[1:]]:
+                    target_place = role_map[at[1:]]["cast"]
+                    person_obj = people.get(role_map[w[1:]]["cast"], {})
+                    scheduled_places = {e["place"] for e in person_obj.get("schedule", [])}
+                    if target_place not in scheduled_places:
+                        errors.append(
+                            f"situation '{sid}'.action[{aid}]: '{role_map[w[1:]]['cast']}' is never scheduled at '{target_place}'"
+                        )
+            cost = act.get("cost", {})
+            if not isinstance(cost, dict) or not isinstance(cost.get("money", 0), int) or cost.get("money", 0) < 0:
+                errors.append(f"situation '{sid}'.action[{aid}]: invalid cost.money")
+            if not isinstance(cost.get("minutes", 0), int) or cost.get("minutes", 0) < 0:
+                errors.append(f"situation '{sid}'.action[{aid}]: invalid cost.minutes")
+            if "chance" in act and not (isinstance(act["chance"], (int, float)) and 0 < act["chance"] <= 1):
+                errors.append(f"situation '{sid}'.action[{aid}]: invalid chance")
+            if not isinstance(act.get("refusal"), str) or not act["refusal"].strip():
+                errors.append(f"situation '{sid}'.action[{aid}]: missing refusal")
+            if "npc" in act:
+                npc = act["npc"]
+                who = npc.get("who", "")
+                if not who.startswith("$") or who[1:] not in role_map or role_map[who[1:]]["type"] != "person":
+                    errors.append(f"situation '{sid}'.action[{aid}].npc: invalid who '{who}'")
+                if not DUR_RE.match(npc.get("after", "")):
+                    errors.append(f"situation '{sid}'.action[{aid}].npc: invalid after '{npc.get('after')}'")
+                for c in npc.get("if", []):
+                    validate_condition(c, f"situation '{sid}'.action[{aid}].npc", errors, used_conditions, people, places, ships, facts, role_map)
+            for c in act.get("if", []):
+                validate_condition(c, f"situation '{sid}'.action[{aid}]", errors, used_conditions, people, places, ships, facts, role_map)
+            for e in act.get("effects", []):
+                validate_effect(e, f"situation '{sid}'.action[{aid}]", errors, used_effects, role_map, sid, valid_outcomes)
+
         for pr in sit.get("pressures", []):
             if not DUR_RE.match(pr.get("after", "")):
                 errors.append(f"situation '{sid}': pressure '{pr.get('id')}' invalid after '{pr.get('after')}'")
@@ -978,8 +1276,17 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
                 if lit in s:
                     errors.append(f"situation '{sid}': literal entity '{lit}' found in '{s}'")
 
+    player_start = validate_opening(content_dir, places, people, errors, notes)
+    for sid, sit in sorted(situations.items()):
+        default_bindings = {
+            r["role"]: r.get("cast", r.get("label", r["role"])) for r in sit.get("roles", [])
+        }
+        _check_reachability_for_binding(
+            f"{sid} default", sit, default_bindings, player_start, people, facts, errors, notes
+        )
+
     validate_vocabulary_doc(content_dir, used_conditions, used_effects, errors)
-    notes.extend(validate_recasts(situations, people, places, ships, facts, errors))
+    notes.extend(validate_recasts(situations, people, places, ships, facts, player_start, errors))
     notes.insert(
         0,
         f"Loaded {len(places)} places, {len(ships)} ships, {len(facts)} facts, "
