@@ -134,6 +134,7 @@ from methuselah.visibility import (
     view_look,
     view_people,
     view_promises,
+    view_scene,
     view_why,
 )
 from methuselah.world import (
@@ -1471,6 +1472,7 @@ class Engine:
                 {"command": "status", "description": "See time, place, scrip, bunk nights, jobs, promises, debts, and what is due next."},
                 {"command": "recap", "description": "Catch up in plain sentences on what changed, what you were doing, promises, and money."},
                 {"command": "next / what can I do", "description": "See your status along with three plain things you can try right now."},
+                {"command": "scene", "description": "See the full current scene: place, exits, people present, offers, promises, contracts, recent events, and actions."},
                 {"command": "look", "description": "See where you are, who is here, open hours, and walking times."},
                 {"command": "people", "description": "See who is here or who you know on Ceres."},
                 {"command": "move <place>", "description": "Walk to a neighboring place by name or ID."},
@@ -1490,6 +1492,22 @@ class Engine:
             ],
             "can_attempt": improvise.PLAIN_ATTEMPT_GUIDE,
         }
+
+    def scene(self) -> dict[str, Any]:
+        """Return the narrator's single player-safe view of the current scene."""
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            result, trace_fact_ids = view_scene(
+                self.conn,
+                player,
+                self._current_time(),
+                self._game_minute(),
+            )
+            for fid in trace_fact_ids:
+                self._mark_lead_pointed(f"fact:{fid}")
+            return result
 
     def look(self, *, target: str | None = None, storyteller: bool = False) -> dict[str, Any]:
         with self._write_tx():

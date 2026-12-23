@@ -275,6 +275,58 @@ def _format_text(cmd: str, data: Any) -> str:
             lines.append(data["can_attempt"])
         return "\n".join(lines)
 
+    if cmd == "scene":
+        pl = data["place"]
+        pinfo = data.get("player") or {}
+        lines = [
+            f"{pl['name']} ({format_human_time(data['time'])}, open {pl.get('open_hours', '24h')})",
+            pl.get("description", ""),
+            f"You: {pinfo.get('name', '')} | {pinfo.get('money', 0)} scrip | Bunk nights left: {pinfo.get('bunk_nights_left', 0)}",
+        ]
+        if data.get("people"):
+            lines.append("Here:")
+            for p in data["people"]:
+                obs = p.get("seen_as") or ""
+                lines.append(f"  - {p['display']} ({obs})")
+                dirs = p.get("directions") or {}
+                if dirs:
+                    dir_bits = [f"{k.replace('_', ' ')}: {v}" for k, v in dirs.items() if v]
+                    if dir_bits:
+                        lines.append(f"    [{'; '.join(dir_bits)}]")
+        if data.get("ships"):
+            ships = ", ".join(f"{s['name']} [{s['status']}]" for s in data["ships"])
+            lines.append(f"Ships: {ships}")
+        if pl.get("exits"):
+            ex_str = ", ".join(f"{e['name']} ({e['minutes']}m, {e['open_hours']})" for e in pl["exits"])
+            lines.append(f"Exits: {ex_str}")
+        if data.get("notices"):
+            lines.append("Notices:")
+            for n in data["notices"]:
+                lines.append(f"  - {n['text']}")
+        if data.get("offers"):
+            lines.append("Open offers:")
+            for o in data["offers"]:
+                lines.append(f"  - {o['title']} ({o['id']}): {o['pay']} scrip, {o['duration_hours']}h")
+        if data.get("promises"):
+            lines.append("Promises:")
+            for pr in data["promises"]:
+                lines.append(f"  - [{pr['status']}] {pr['id']}: {pr['text']}")
+        if data.get("contracts"):
+            lines.append("Contracts:")
+            for c in data["contracts"]:
+                lines.append(f"  - [{c['state']}] {c['id']}: {c['title']}")
+        if data.get("actions"):
+            lines.append("Available acts:")
+            for a in data["actions"]:
+                lines.append(f"  - {a['id']}: {a['label']}")
+        if data.get("recent_events"):
+            lines.append("Recent events:")
+            for ev in data["recent_events"][-6:]:
+                sent = _format_history_sentence(ev)
+                if sent:
+                    lines.append(f"  - {format_human_time(ev.get('time'))}: {sent}")
+        return "\n".join(lines)
+
     if cmd == "look":
         pl = data["place"]
         lines = [
@@ -704,6 +756,7 @@ _KNOWN_TOP_COMMANDS = frozenset(
         "recap",
         "next",
         "what",
+        "scene",
         "look",
         "people",
         "move",
@@ -781,6 +834,8 @@ def _build_parser() -> argparse.ArgumentParser:
     sub.add_parser("next")
     p_what = sub.add_parser("what")
     p_what.add_argument("rest", nargs="*")
+
+    sub.add_parser("scene")
 
     p_look = sub.add_parser("look")
     p_look.add_argument("target", nargs="?")
@@ -963,6 +1018,8 @@ def main(argv: list[str] | None = None) -> int:
                 data = eng.status(include_suggestions=False)
             elif cmd in ("next", "what"):
                 data = eng.status(include_suggestions=True)
+            elif cmd == "scene":
+                data = eng.scene()
             elif cmd == "look":
                 data = eng.look(target=args.target, storyteller=storyteller)
             elif cmd == "people":

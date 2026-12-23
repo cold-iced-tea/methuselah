@@ -2001,6 +2001,124 @@ def filter_talk_response(resp: dict[str, Any], *, storyteller: bool = False) -> 
     return out
 
 
+def view_scene(
+    conn: sqlite3.Connection,
+    player_row: sqlite3.Row,
+    sim_time: str,
+    game_minute: int,
+    *,
+    recent_limit: int = 12,
+) -> tuple[dict[str, Any], list[str]]:
+    """Build the narrator's single player-safe starting view (`scene`).
+
+    Uses only the existing player-safe viewer projections and passes once through
+    `project_output_for_viewer`, never exposing storyteller-only state, raw event
+    sequence numbers, hidden fact IDs, or private wants.
+    """
+    viewer_id = str(player_row["id"])
+    place_id = str(player_row["location_id"])
+
+    look_data, trace_fact_ids = view_look(
+        conn, viewer_id, place_id, sim_time, game_minute, storyteller=False
+    )
+    jobs_data = view_jobs(conn, viewer_id, storyteller=False)
+    promises_data = view_promises(conn, viewer_id, open_only=False, storyteller=False)
+    contracts_data = view_contracts(conn, viewer_id, contract_id=None, storyteller=False)
+    act_data = view_act_list(conn, viewer_id, place_id, sim_time, storyteller=False)
+    hist_data = view_history(conn, viewer_id, storyteller=False, limit=recent_limit)
+
+    recent_events: list[dict[str, Any]] = []
+    for ev in hist_data.get("events", []):
+        recent_events.append(
+            {
+                "time": ev.get("time"),
+                "type": ev.get("type"),
+                "place": ev.get("place"),
+                "payload": ev.get("payload") or {},
+            }
+        )
+
+    # Player's own notes (opaque note refs only, no raw fact IDs or 'Believes false:' prefixes)
+    notes: list[dict[str, Any]] = []
+    for kf in known_facts_for_viewer(conn, viewer_id):
+        belief_text = str(kf.get("belief") or "").strip()
+        if belief_text.lower().startswith("believes false:"):
+            inner = belief_text[len("believes false:") :].strip()
+            if inner:
+                lowered = inner[0].lower() + inner[1:] if len(inner) > 1 and not inner[:2].isupper() else inner
+                belief_text = f"Does not think {lowered}"
+        notes.append(
+            {
+                "note": kf.get("note") or fact_note_ref(conn, str(kf["fact"])),
+                "statement": belief_text,
+                "source": kf.get("source"),
+                "time": kf.get("time"),
+            }
+        )
+
+    active_job = conn.execute(
+        "SELECT id, title FROM jobs WHERE holder_id = ? AND status = 'active' ORDER BY created_event_seq ASC LIMIT 1",
+        (viewer_id,),
+    ).fetchone()
+
+    pending_proposals = [
+        {"id": r["id"], "action": r["action_type"], "summary": r["summary"]}
+        for r in conn.execute(
+            "SELECT * FROM proposals WHERE status = 'pending' AND proposer_id = ? ORDER BY created_event_seq ASC",
+            (viewer_id,),
+        ).fetchall()
+    ]
+
+    # Strip raw fact IDs from scene traces (replace with opaque note ref if present)
+    safe_traces: list[dict[str, Any]] = []
+    for tr in look_data.get("traces", []):
+        entry: dict[str, Any] = {
+            "id": tr.get("id"),
+            "place": tr.get("place"),
+            "channel": tr.get("channel"),
+            "title": tr.get("title"),
+            "text": tr.get("text"),
+            "time": tr.get("time"),
+        }
+        if tr.get("fact"):
+            entry["note"] = fact_note_ref(conn, str(tr["fact"]))
+        safe_traces.append(entry)
+
+    scene_payload: dict[str, Any] = {
+        "time": sim_time,
+        "game_minute": game_minute,
+        "place": look_data["place"],
+        "people": look_data["people"],
+        "ships": look_data.get("ships", []),
+        "notices": safe_traces,
+        "player": {
+            "id": viewer_id,
+            "name": player_row["name"],
+            "money": account_balance(conn, viewer_id),
+            "bunk_place": player_row["bunk_place_id"],
+            "bunk_nights_left": int(player_row["bunk_nights_left"] or 0),
+            "job": active_job["id"] if active_job else None,
+            "heir": player_row["heir_id"],
+            "heir_registered": bool(player_row["heir_registered"]),
+        },
+        "offers": jobs_data.get("available", []),
+        "active_jobs": jobs_data.get("active", []),
+        "promises": promises_data.get("promises", []),
+        "contracts": contracts_data.get("contracts", []),
+        "recent_events": recent_events,
+        "actions": act_data.get("actions", []),
+        "notes": notes,
+        "pending_proposals": pending_proposals,
+    }
+    if "known_places" in look_data:
+        scene_payload["known_places"] = look_data["known_places"]
+    if "bunk" in look_data:
+        scene_payload["bunk"] = look_data["bunk"]
+
+    projected = project_output_for_viewer(conn, viewer_id, scene_payload, storyteller=False)
+    return projected, trace_fact_ids
+
+
 def view_check(full_result: dict[str, Any], *, storyteller: bool = False) -> dict[str, Any]:
     """Give players only `ok`; counts and diagnostic details require --storyteller."""
     if storyteller:
