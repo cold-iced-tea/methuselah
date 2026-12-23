@@ -1,0 +1,27 @@
+{
+  "id": "bunk-corridor-errands",
+  "title": "Deck 3 linen and corridor sweep",
+  "employer_id": "jorgen-maki",
+  "location_id": "old-company-decks-3",
+  "pay": 24,
+  "duration_hours": 3,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "evening",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": false,
+  "events": [
+    {
+      "at_minute": 50,
+      "text": "Clean curtain ties go onto the hook board and the lint trap under the shower drain lifts out heavy with soap grit.",
+      "fact": null
+    },
+    {
+      "at_minute": 130,
+      "text": "A few boots slide behind curtains for the night as the corridor lights step down to amber.",
+      "fact": null
+    }
+  ],
+  "notes": "Light station upkeep on Old Company Decks, deck 3. Three hours, 24 scrip, once a day—more than covers a night's bunk (18)."
+}

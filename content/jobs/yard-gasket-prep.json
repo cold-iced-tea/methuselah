@@ -1,0 +1,27 @@
+{
+  "id": "yard-gasket-prep",
+  "title": "Repair yard gasket and bolt prep",
+  "employer_id": "petra-solis",
+  "location_id": "repair-yard",
+  "pay": 48,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "day",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": true,
+  "events": [
+    {
+      "at_minute": 70,
+      "text": "Six trays of flange bolts sort by thread pitch and torque mark, wiping clean of old graphite grease.",
+      "fact": null
+    },
+    {
+      "at_minute": 185,
+      "text": "Fresh spare rings hang on the pegboard in size order while the yard air compressor drops back to idle.",
+      "fact": null
+    }
+  ],
+  "notes": "Bench prep sorting bolts, trays, and spare rings at the repair yard. Four hours while open (06:00-22:00), 48 scrip, once a day."
+}

@@ -1,0 +1,27 @@
+{
+  "id": "dock-loading-shift",
+  "title": "Concourse cargo loading shift",
+  "employer_id": "chidi-okonkwo",
+  "location_id": "docks-concourse",
+  "pay": 32,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "afternoon",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": false,
+  "events": [
+    {
+      "at_minute": 60,
+      "text": "A pallet of strapped water packs drifts two inches off the line until a gloved thumb taps it back under the tether.",
+      "fact": null
+    },
+    {
+      "at_minute": 170,
+      "text": "Half the crew breaks against the rail to swap dry gloves and shake dust out of their cuffs before the final cage clears.",
+      "fact": null
+    }
+  ],
+  "notes": "Ordinary station loading work along the concourse. Four hours, 32 scrip, once a day; no ship berth required."
+}

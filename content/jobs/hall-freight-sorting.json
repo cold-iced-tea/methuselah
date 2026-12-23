@@ -1,0 +1,27 @@
+{
+  "id": "hall-freight-sorting",
+  "title": "Hiring hall freight manifest sorting",
+  "employer_id": "chidi-okonkwo",
+  "location_id": "hiring-hall",
+  "pay": 36,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "morning",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": true,
+  "events": [
+    {
+      "at_minute": 75,
+      "text": "Two stacks of stamped freight slips come out three labels short until the loose duplicates turn up clipped behind the weight board.",
+      "fact": null
+    },
+    {
+      "at_minute": 180,
+      "text": "The afternoon queue thins out and the scrolling board resets with the next day's carrier times.",
+      "fact": null
+    }
+  ],
+  "notes": "Dry indoor paperwork and crate tagging at the hiring hall. Four hours while open (06:00-20:00), 36 scrip, once a day."
+}

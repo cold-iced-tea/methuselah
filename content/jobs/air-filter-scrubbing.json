@@ -1,0 +1,27 @@
+{
+  "id": "air-filter-scrubbing",
+  "title": "Air-plant filter scrubbing",
+  "employer_id": "ishaan-okafor",
+  "location_id": "air-plant-annex",
+  "pay": 44,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "day",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": false,
+  "events": [
+    {
+      "at_minute": 55,
+      "text": "Gray lint peels off the first cartridge mesh in damp sheets and packs neatly into the recovery bin.",
+      "fact": null
+    },
+    {
+      "at_minute": 175,
+      "text": "The intake fan hums a half-tone cleaner as the scrubbed tray clicks back into its gasket frame.",
+      "fact": null
+    }
+  ],
+  "notes": "Station utility shift scrubbing scrubber meshes in the air-plant annex. Four hours, 44 scrip, once a day; dusty work, steady pay."
+}

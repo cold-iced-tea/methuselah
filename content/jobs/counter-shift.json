@@ -7,5 +7,31 @@
   "duration_hours": 4,
   "job_kind": "shift",
   "repeatable": true,
-  "notes": "Four-hour counter shift starting now, 38 scrip plus a hot meal."
+  "slot": "morning",
+  "max_per_day": 1,
+  "includes_meal": true,
+  "open_hours_required": true,
+  "events": [
+    {
+      "at_minute": 35,
+      "text": "A steel spoon slips off a bowl rim and takes three slow seconds to reach the deck plates. The nearest hand catches it off the bounce without looking up.",
+      "fact": null
+    },
+    {
+      "at_minute": 95,
+      "text": "The kettle drops low. Steam fogs the bolt heads behind the rail while a fresh water tank locks in and three clean mugs wait upright.",
+      "fact": null
+    },
+    {
+      "at_minute": 155,
+      "text": "Mid-shift lull. A shift change rolls down the concourse outside, mag-boot strips clicking in pairs before the rush for broth starts again.",
+      "fact": null
+    },
+    {
+      "at_minute": 215,
+      "text": "Near the close of the four hours, a hot bowl is ladled aside and capped with grease-pencil initials—broth and noodles included with the shift.",
+      "fact": null
+    }
+  ],
+  "notes": "One four-hour morning counter shift per day while open (05:30-23:30), 38 scrip plus a hot meal."
 }
