@@ -1008,6 +1008,126 @@ def validate_recasts(
     return messages
 
 
+JOB_KINDS = {"shift", "delivery", "berth"}
+APPEARANCE_TITLE_WORDS = {
+    "captain",
+    "first mate",
+    "deckhand",
+    "purser",
+    "master",
+    "registrar",
+    "inspector",
+    "broker",
+    "supervisor",
+    "mechanic",
+    "technician",
+    "council member",
+    "clerk",
+    "welder",
+    "courier",
+    "loader",
+    "pilot",
+    "fitter",
+    "owner",
+}
+
+
+def validate_jobs(
+    content_dir: Path,
+    places: dict[str, dict[str, Any]],
+    people: dict[str, dict[str, Any]],
+    errors: list[str],
+    notes: list[str],
+) -> None:
+    jobs_dir = content_dir / "jobs"
+    if not jobs_dir.is_dir():
+        return
+    jobs = load_dir(jobs_dir, errors)
+    for jid, job in sorted(jobs.items()):
+        if job.get("employer_id") not in people:
+            errors.append(f"job '{jid}': unknown employer_id '{job.get('employer_id')}'")
+        if job.get("location_id") not in places:
+            errors.append(f"job '{jid}': unknown location_id '{job.get('location_id')}'")
+        if job.get("destination_place_id") and job["destination_place_id"] not in places:
+            errors.append(f"job '{jid}': unknown destination_place_id '{job['destination_place_id']}'")
+        if job.get("recipient_id") and job["recipient_id"] not in people:
+            errors.append(f"job '{jid}': unknown recipient_id '{job['recipient_id']}'")
+        if not isinstance(job.get("pay"), int) or job["pay"] < 0:
+            errors.append(f"job '{jid}': invalid pay '{job.get('pay')}'")
+        if not isinstance(job.get("duration_hours"), int) or job["duration_hours"] <= 0:
+            errors.append(f"job '{jid}': invalid duration_hours '{job.get('duration_hours')}'")
+        if job.get("job_kind") not in JOB_KINDS:
+            errors.append(f"job '{jid}': invalid job_kind '{job.get('job_kind')}'")
+    notes.append(f"PASS jobs/: {len(jobs)} explicit job file(s) validated.")
+
+
+def validate_person_topics(
+    pid: str,
+    pe: dict[str, Any],
+    known_facts: set[str],
+    ships: dict[str, dict[str, Any]],
+    facts: dict[str, dict[str, Any]],
+    people: dict[str, dict[str, Any]],
+    places: dict[str, dict[str, Any]],
+    used_conditions: set[str],
+    errors: list[str],
+) -> None:
+    app = pe.get("appearance")
+    if not isinstance(app, str) or not app.strip():
+        errors.append(f"person '{pid}': missing appearance string")
+    else:
+        app_low = app.lower()
+        for sh in ships.values():
+            sname = sh.get("name", "")
+            if sname and sname.lower() in app_low:
+                errors.append(f"person '{pid}': appearance leaks ship name '{sname}'")
+        for word in APPEARANCE_TITLE_WORDS:
+            if re.search(rf"\b{re.escape(word)}\b", app_low):
+                errors.append(f"person '{pid}': appearance leaks job title word '{word}'")
+
+    topics = pe.get("topics")
+    if not isinstance(topics, list):
+        errors.append(f"person '{pid}': missing topics list")
+        return
+    min_topics = 6 if pe.get("tier") == "named" else 3
+    if len(topics) < min_topics:
+        errors.append(f"person '{pid}': has {len(topics)} topics (tier '{pe.get('tier')}' requires >= {min_topics})")
+
+    for tidx, topic in enumerate(topics):
+        if not isinstance(topic, dict):
+            errors.append(f"person '{pid}': topics[{tidx}] must be an object")
+            continue
+        ask = topic.get("ask")
+        if not isinstance(ask, list) or not ask or not all(isinstance(w, str) and w.strip() for w in ask):
+            errors.append(f"person '{pid}': topics[{tidx}].ask must be a non-empty list of strings")
+        says = topic.get("says")
+        if not isinstance(says, str) or not says.strip():
+            errors.append(f"person '{pid}': topics[{tidx}].says must be a non-empty string")
+        when = topic.get("when", [])
+        if not isinstance(when, list):
+            errors.append(f"person '{pid}': topics[{tidx}].when must be a list")
+        else:
+            for widx, wcond in enumerate(when):
+                validate_condition(
+                    wcond,
+                    f"person '{pid}'.topics[{tidx}].when[{widx}]",
+                    errors,
+                    used_conditions,
+                    people,
+                    places,
+                    ships,
+                    facts,
+                )
+        reveals = topic.get("reveals")
+        if reveals is not None:
+            if reveals not in facts:
+                errors.append(f"person '{pid}': topics[{tidx}].reveals unknown fact '{reveals}'")
+            elif reveals not in known_facts:
+                errors.append(
+                    f"person '{pid}': topics[{tidx}].reveals fact '{reveals}' that speaker does not know"
+                )
+
+
 def validate_ship_crews(
     ships: dict[str, dict[str, Any]],
     people: dict[str, dict[str, Any]],
@@ -1316,6 +1436,18 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
                     facts,
                 )
 
+        validate_person_topics(
+            pid,
+            pe,
+            known_by_person[pid],
+            ships,
+            facts,
+            people,
+            places,
+            used_conditions,
+            errors,
+        )
+
     for listener, speaker, fid in told_edges:
         if fid not in known_by_person.get(speaker, set()):
             errors.append(f"knowledge: '{listener}' told '{fid}' by '{speaker}', who does not know it")
@@ -1354,6 +1486,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
         forbidden_literals.add(obj["name"])
 
     player_start = validate_opening(content_dir, places, people, errors, notes)
+    validate_jobs(content_dir, places, people, errors, notes)
 
     for sid, sit in sorted(situations.items()):
         roles = sit.get("roles", [])
