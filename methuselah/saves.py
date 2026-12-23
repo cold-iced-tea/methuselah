@@ -124,16 +124,28 @@ def backup_save(
     return result
 
 
+def _high_water_mark(conn: sqlite3.Connection) -> tuple[int, str]:
+    row = conn.execute(
+        "SELECT seq, event_hash FROM events ORDER BY seq DESC LIMIT 1"
+    ).fetchone()
+    if row is None:
+        return 0, ""
+    return int(row["seq"]), str(row["event_hash"])
+
+
 def safe_rebuild(
     source_conn: sqlite3.Connection,
     save_path: str | Path,
     *,
     build_event_log_fn: Callable[[sqlite3.Connection], EventLog],
 ) -> dict[str, Any]:
-    """Verify the event chain first, rebuild on a temporary copy, validate, and replace only if valid.
+    """Verify the event chain first, rebuild on a temporary copy, validate, and replace derived tables only.
 
-    On any hash-chain gap, replay error, ledger imbalance, or provenance error,
-    the original save is left completely untouched and `RefusalError` is raised.
+    Installation acquires an immediate SQLite write lock (`BEGIN IMMEDIATE`), verifies that
+    the live event log's high-water sequence and hash still match the validated snapshot,
+    and replaces ONLY derived tables — leaving the append-only `events` table untouched.
+    On any concurrent commit, hash-chain gap, replay error, ledger imbalance, or provenance
+    error, the live save is left completely untouched and `RefusalError` is raised.
     """
     _ensure_events_ready(source_conn)
 
@@ -159,8 +171,10 @@ def safe_rebuild(
             _cleanup_sqlite_files(tmp_path)
             tmp_conn = connect(tmp_path)
 
-        # 2. Copy the live save into the isolated working copy via SQLite backup.
+        # 2. Snapshot the live save into the isolated working copy via SQLite backup
+        #    and record the exact high-water mark (seq, event_hash) of that snapshot.
         source_conn.backup(tmp_conn)
+        snap_seq, snap_hash = _high_water_mark(tmp_conn)
 
         # 3. Rebuild derived tables from scratch on the working copy.
         init_schema(tmp_conn)
@@ -175,7 +189,7 @@ def safe_rebuild(
                 tmp_conn.execute("ROLLBACK")
             raise RefusalError(f"Rebuild replay failed; save left untouched: {exc}") from exc
 
-        # 4. Validate the rebuilt copy thoroughly before touching the live save.
+        # 4. Validate the rebuilt copy thoroughly before acquiring a write lock on the live save.
         chain_errors = tmp_log.verify_chain()
         ledger_errors = verify_ledger(tmp_conn)
         knowledge_errors = verify_knowledge(tmp_conn)
@@ -185,10 +199,33 @@ def safe_rebuild(
                 f"Rebuild validation failed; save left untouched: {'; '.join(all_errors[:3])}"
             )
 
-        # 5. All checks passed: atomically replace the live save via SQLite backup.
-        tmp_conn.backup(source_conn)
+        # 5. Acquire an immediate write lock on the live save, verify the event log has not
+        #    advanced since the snapshot, and rebuild ONLY derived tables (never touching `events`).
+        source_conn.execute("BEGIN IMMEDIATE")
+        try:
+            live_seq, live_hash = _high_water_mark(source_conn)
+            if (live_seq, live_hash) != (snap_seq, snap_hash):
+                source_conn.execute("ROLLBACK")
+                raise RefusalError(
+                    "Save file was modified by another command during rebuild; "
+                    "live history left untouched—retry rebuild"
+                )
+            init_schema(source_conn)
+            reset_derived_tables(source_conn)
+            live_log = build_event_log_fn(source_conn)
+            live_count = live_log.replay_all()
+            source_conn.execute("COMMIT")
+        except RefusalError:
+            if source_conn.in_transaction:
+                source_conn.execute("ROLLBACK")
+            raise
+        except BaseException as exc:
+            if source_conn.in_transaction:
+                source_conn.execute("ROLLBACK")
+            raise RefusalError(f"Rebuild install failed; save left untouched: {exc}") from exc
+
         return {
-            "replayed_events": count,
+            "replayed_events": live_count,
             "ok": True,
             "errors": [],
         }

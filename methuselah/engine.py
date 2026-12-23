@@ -1313,6 +1313,18 @@ class Engine:
             fire_situation_visit(self.conn, self.log, sim_time=due_time, payload=p, is_end=True)
             return
 
+        if kind == "appointment_visit_start":
+            improvise.fire_appointment_visit(
+                self.conn, self.log, sim_time=due_time, payload=p, is_end=False, notices_out=notices_out
+            )
+            return
+
+        if kind == "appointment_visit_end":
+            improvise.fire_appointment_visit(
+                self.conn, self.log, sim_time=due_time, payload=p, is_end=True, notices_out=notices_out
+            )
+            return
+
         if kind == "situation_trace":
             before_seq = self.log.last_seq()
             fire_situation_trace(
@@ -1525,84 +1537,89 @@ class Engine:
                 storyteller=storyteller,
             )
 
+    def _execute_move_in_tx(self, destination_query: str, *, reason_prefix: str = "move") -> dict[str, Any]:
+        """Single shared movement path used by both `move` and improvised `walk`."""
+        player = self._player_row()
+        if player["status"] != "alive":
+            raise RefusalError("Cannot move while deceased")
+        if player["ship_id"] is not None:
+            raise RefusalError("Cannot walk away while aboard an underway ship")
+
+        dest = self._resolve_place(destination_query)
+        if dest["id"] == player["location_id"]:
+            raise RefusalError(f"You are already at {dest['name']}")
+
+        route = self.conn.execute(
+            "SELECT travel_minutes FROM routes WHERE from_place_id = ? AND to_place_id = ?",
+            (player["location_id"], dest["id"]),
+        ).fetchone()
+        if route is None:
+            raise RefusalError(
+                f"{dest['name']} is not directly reachable from here; move via a connected exit"
+            )
+
+        minutes = int(route["travel_minutes"])
+        arrival_time = add_duration(self._current_time(), minutes=minutes)
+        open_ok, open_reason = is_place_open(dest, arrival_time)
+        if not open_ok:
+            raise RefusalError(open_reason)
+
+        # Advance clock through travel time via the unified spend_time path (never bypasses pending decisions)
+        adv = self._advance_to(
+            arrival_time,
+            through=False,
+            stop_on_notices=False,
+            reason=f"{reason_prefix}:{dest['id']}",
+            actor_id=player["id"],
+            expected_place=player["location_id"],
+        )
+        if adv.get("stopped_for_decision"):
+            raise RefusalError(adv.get("stop_reason") or "A pending decision must be resolved first")
+        if not adv.get("recheck_ok", True):
+            raise RefusalError(adv.get("recheck_reason") or "Cannot complete move")
+        now = adv["time"]
+        open_ok_after, open_reason_after = is_place_open(dest, now)
+        if not open_ok_after:
+            raise RefusalError(open_reason_after)
+
+        # Continuous attendance: walking away from a shift workplace forfeits the active shift
+        forfeit_unattended_shifts(
+            self.conn,
+            self.log,
+            person_id=player["id"],
+            new_place_id=dest["id"],
+            sim_time=now,
+        )
+
+        self.log.append(
+            sim_time=now,
+            event_type="person_moved",
+            actor_id=player["id"],
+            location_id=dest["id"],
+            visibility="public",
+            payload={
+                "person_id": player["id"],
+                "from_place_id": player["location_id"],
+                "to_place_id": dest["id"],
+                "minutes": minutes,
+                "activity": "arrived",
+            },
+        )
+        return {
+            "place": dest["id"],
+            "name": dest["name"],
+            "minutes": minutes,
+            "time": self._current_time(),
+            "game_minute": self._game_minute(),
+        }
+
     def move(self, destination_query: str) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
-            player = self._player_row()
-            if player["status"] != "alive":
-                raise RefusalError("Cannot move while deceased")
-            if player["ship_id"] is not None:
-                raise RefusalError("Cannot walk away while aboard an underway ship")
-
-            dest = self._resolve_place(destination_query)
-            if dest["id"] == player["location_id"]:
-                raise RefusalError(f"You are already at {dest['name']}")
-
-            route = self.conn.execute(
-                "SELECT travel_minutes FROM routes WHERE from_place_id = ? AND to_place_id = ?",
-                (player["location_id"], dest["id"]),
-            ).fetchone()
-            if route is None:
-                raise RefusalError(
-                    f"{dest['name']} is not directly reachable from here; move via a connected exit"
-                )
-
-            minutes = int(route["travel_minutes"])
-            arrival_time = add_duration(self._current_time(), minutes=minutes)
-            open_ok, open_reason = is_place_open(dest, arrival_time)
-            if not open_ok:
-                raise RefusalError(open_reason)
-
-            # Advance clock through travel time via the unified spend_time path (never bypasses pending decisions)
-            adv = self._advance_to(
-                arrival_time,
-                through=False,
-                stop_on_notices=False,
-                reason=f"move:{dest['id']}",
-                actor_id=player["id"],
-                expected_place=player["location_id"],
-            )
-            if adv.get("stopped_for_decision"):
-                raise RefusalError(adv.get("stop_reason") or "A pending decision must be resolved first")
-            if not adv.get("recheck_ok", True):
-                raise RefusalError(adv.get("recheck_reason") or "Cannot complete move")
-            now = adv["time"]
-            open_ok_after, open_reason_after = is_place_open(dest, now)
-            if not open_ok_after:
-                raise RefusalError(open_reason_after)
-
-            # Continuous attendance: walking away from a shift workplace forfeits the active shift
-            forfeit_unattended_shifts(
-                self.conn,
-                self.log,
-                person_id=player["id"],
-                new_place_id=dest["id"],
-                sim_time=now,
-            )
-
-            self.log.append(
-                sim_time=now,
-                event_type="person_moved",
-                actor_id=player["id"],
-                location_id=dest["id"],
-                visibility="public",
-                payload={
-                    "person_id": player["id"],
-                    "from_place_id": player["location_id"],
-                    "to_place_id": dest["id"],
-                    "minutes": minutes,
-                    "activity": "arrived",
-                },
-            )
+            out = self._execute_move_in_tx(destination_query, reason_prefix="move")
             self._update_real_clock_anchor()
-            return {
-                "place": dest["id"],
-                "name": dest["name"],
-                "minutes": minutes,
-                "time": self._current_time(),
-                "game_minute": self._game_minute(),
-            }
+            return out
 
     def wait(self, duration_spec: str, *, through: bool = False) -> dict[str, Any]:
         with self._write_tx():
