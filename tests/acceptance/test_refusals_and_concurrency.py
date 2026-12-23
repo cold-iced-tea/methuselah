@@ -196,7 +196,8 @@ class TestRefusalsConcurrencyAndReplay(MethuselahTestCase):
             self.assert_ok(self.cli(save, "talk", "teo", "--topic", "readings confirm"))
             self.execute_authoritative(save, "tell", "oyelaran", "--fact", "seal-leak-hidden")
             self.assert_ok(self.cli(save, "wait", "12w", "--through"))
-            self.assert_ok(self.cli(save, "record", "--with", "oyelaran", "--text", "Phase 2 closing note"))
+            self.assert_ok(self.cli(save, "move", "docks-counter"))
+            self.assert_ok(self.cli(save, "record", "--with", "wanjiru-lindqvist", "--text", "Phase 2 closing note"))
 
         self.assertEqual(
             self.snapshot_world(save_live),

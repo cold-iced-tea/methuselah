@@ -348,12 +348,17 @@ class TestActionsAttemptsAndFirstHour(MethuselahTestCase):
             self.assertIn("name", ex)
             self.assertIn("open_hours", ex)
 
-        # Tunde is not yet introduced, so he appears by description ("young dock loader").
-        people_here = {p["id"]: p for p in look_data["people"]}
-        self.assertIn("tunde-bhatt", people_here)
-        self.assertEqual(people_here["tunde-bhatt"]["display"], "young dock loader")
+        # Tunde is not yet introduced, so he appears by description ("young dock loader") with an opaque ref or id.
+        unmet_loader = next(
+            (p for p in look_data["people"] if "young dock loader" in str(p.get("display", "")).lower()),
+            None,
+        )
+        self.assertIsNotNone(unmet_loader, f"Expected unmet young dock loader in look output: {look_data['people']}")
+        self.assertEqual(unmet_loader["display"], "young dock loader")
+        loader_ref = unmet_loader.get("ref") or unmet_loader.get("id")
+        self.assertTrue(loader_ref, f"Expected ref or id on unmet person entry: {unmet_loader}")
 
-        # Interact using ONLY plain names & descriptions — zero kebab-case IDs!
+        # Interact using ONLY plain names/descriptions (and the opaque ref from look) — zero hardcoded kebab-case IDs!
         self.assert_ok(self.cli(save, "talk", "young dock loader", "--topic", "hello"))
         self.execute_authoritative(save, "pay", "Wanjiru Lindqvist", "6", "--for", "bowl of noodles")
         self.assert_ok(self.cli(save, "move", "Old Company Decks, Deck 3"))

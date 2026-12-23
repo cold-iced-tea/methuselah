@@ -399,7 +399,7 @@ class TestFifthAdditions(MethuselahTestCase):
         """Fifth additions: A 12-week wait adds fewer than 1,000 events and finishes in under 10 seconds."""
         save = self.new_game(seed=42, content_dir=REPO_CONTENT_DIR, save_name="wait-12w-perf.db")
 
-        before_check = self.assert_ok(self.cli(save, "check"), context="check before 12w wait")
+        before_check = self.assert_ok(self.cli(save, "check", storyteller=True), context="check before 12w wait")
         events_before = _extract_event_count(before_check)
 
         t0 = time.monotonic()
@@ -407,7 +407,7 @@ class TestFifthAdditions(MethuselahTestCase):
         elapsed = time.monotonic() - t0
         self.assert_ok(wait_res, context="wait 12w --through")
 
-        after_check = self.assert_ok(self.cli(save, "check"), context="check after 12w wait")
+        after_check = self.assert_ok(self.cli(save, "check", storyteller=True), context="check after 12w wait")
         self.assertIs(after_check.get("ok"), True, f"check failed after 12w wait: {after_check}")
         events_after = _extract_event_count(after_check)
         events_added = events_after - events_before

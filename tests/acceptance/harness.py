@@ -19,6 +19,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable
 
+from tests.scratch import cleanup_scratch, get_scratch_root as _shared_scratch_root, make_test_scratch
+
 ACCEPTANCE_DIR = Path(__file__).resolve().parent
 REPO_ROOT = ACCEPTANCE_DIR.parent.parent
 FIXTURE_CONTENT_DIR = ACCEPTANCE_DIR / "fixtures" / "content"
@@ -44,15 +46,7 @@ HIDDEN_CANARIES = (
 
 def get_scratch_root() -> Path:
     """Return a scratch root strictly outside /tmp."""
-    override = os.environ.get("METHUSELAH_TEST_SCRATCH")
-    if override:
-        root = Path(override).expanduser().resolve()
-    else:
-        root = Path.home() / ".cache" / "agent-targets" / "methuselah-acceptance"
-    if str(root).startswith("/tmp/") or str(root) == "/tmp":
-        raise RuntimeError(f"Refusing to place scratch files under /tmp: {root}")
-    root.mkdir(parents=True, exist_ok=True)
-    return root
+    return _shared_scratch_root("acceptance")
 
 
 def get_engine_cmd() -> list[str]:
@@ -209,13 +203,11 @@ class MethuselahTestCase(unittest.TestCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self._scratch_dir = get_scratch_root() / f"run-{self.id().split('.')[-1]}-{uuid.uuid4().hex[:8]}"
-        self._scratch_dir.mkdir(parents=True, exist_ok=True)
+        self._scratch_dir = make_test_scratch(self.id(), "acceptance")
         self._save_counter = 0
 
     def tearDown(self) -> None:
-        if os.environ.get("METHUSELAH_KEEP_SCRATCH", "").lower() not in {"1", "true", "yes"}:
-            shutil.rmtree(self._scratch_dir, ignore_errors=True)
+        cleanup_scratch(self._scratch_dir)
         super().tearDown()
 
     def make_save_path(self, name: str | None = None) -> Path:
@@ -313,8 +305,10 @@ class MethuselahTestCase(unittest.TestCase):
             return self.assert_ok(cres, context=f"confirming proposal {pid} for {' '.join(args)}")
         return data
 
-    def assert_ledger_balanced(self, save: Path | str, context: str = "") -> dict[str, Any]:
-        data = self.assert_ok(self.cli(save, "ledger"), context=f"ledger {context}")
+    def assert_ledger_balanced(
+        self, save: Path | str, context: str = "", *, storyteller: bool = True
+    ) -> dict[str, Any]:
+        data = self.assert_ok(self.cli(save, "ledger", storyteller=storyteller), context=f"ledger {context}")
         self.assertIsInstance(data, dict)
         if "balanced" in data:
             self.assertIs(data["balanced"], True, f"Ledger reports unbalanced ({context}): {data}")
@@ -349,6 +343,9 @@ class MethuselahTestCase(unittest.TestCase):
                 self.assert_ok(self.cli(save, *args, storyteller=st), context=f"snapshot {name}")
             )
         if include_storyteller:
+            snap["ledger_storyteller"] = normalize_for_diff(
+                self.assert_ok(self.cli(save, "ledger", storyteller=True), context="snapshot ledger --storyteller")
+            )
             snap["brief_storyteller"] = normalize_for_diff(
                 self.assert_ok(self.cli(save, "brief", storyteller=True), context="snapshot brief --storyteller")
             )

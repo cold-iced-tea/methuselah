@@ -10,21 +10,18 @@ import sys
 import unittest
 
 from methuselah.engine import Engine
+from tests.scratch import cleanup_scratch, make_test_scratch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 REAL_CONTENT = REPO_ROOT / "content"
-SCRATCH_ROOT = Path.home() / ".cache" / "agent-targets" / "methuselah-unit-fifth"
 
 
 class FifthAdditionsTests(unittest.TestCase):
     def setUp(self) -> None:
-        if SCRATCH_ROOT.exists():
-            shutil.rmtree(SCRATCH_ROOT)
-        SCRATCH_ROOT.mkdir(parents=True, exist_ok=True)
+        self.scratch = make_test_scratch(self.id(), "unit-fifth")
 
     def tearDown(self) -> None:
-        if SCRATCH_ROOT.exists():
-            shutil.rmtree(SCRATCH_ROOT)
+        cleanup_scratch(self.scratch)
 
     def _cli(self, db: Path, *args: str) -> subprocess.CompletedProcess[str]:
         return subprocess.run(
@@ -35,7 +32,7 @@ class FifthAdditionsTests(unittest.TestCase):
         )
 
     def test_computed_schedules_keep_12_week_log_small_and_accurate(self) -> None:
-        db = SCRATCH_ROOT / "sched.db"
+        db = self.scratch / "sched.db"
         with Engine(db) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
             # At 06:50, Wanjiru is running the counter at wanjiru-counter
@@ -60,7 +57,7 @@ class FifthAdditionsTests(unittest.TestCase):
             self.assertLess(chk["event_count"], 600)
 
     def test_appearance_guarded_topics_full_utterance_and_storyteller_talk(self) -> None:
-        db = SCRATCH_ROOT / "talk.db"
+        db = self.scratch / "talk.db"
         with Engine(db) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
             look_data = eng.look()
@@ -104,7 +101,7 @@ class FifthAdditionsTests(unittest.TestCase):
 
     def test_all_three_opening_offers_real_from_first_minute(self) -> None:
         # 1. Counter shift
-        db1 = SCRATCH_ROOT / "shift.db"
+        db1 = self.scratch / "shift.db"
         with Engine(db1) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
             p = eng.propose_job_take("counter-shift")
@@ -116,7 +113,7 @@ class FifthAdditionsTests(unittest.TestCase):
             self.assertTrue(eng.check()["ok"])
 
         # 2. Clinic parcel delivery (due by 09:00 to Sunniva at Spinning Ward Clinic)
-        db2 = SCRATCH_ROOT / "parcel.db"
+        db2 = self.scratch / "parcel.db"
         with Engine(db2) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
             p = eng.propose_job_take("clinic-parcel")
@@ -135,7 +132,7 @@ class FifthAdditionsTests(unittest.TestCase):
             self.assertTrue(eng.check()["ok"])
 
         # 3. Patient Margin open berth (taken minute 0, seal repaired, paid 1,400 on return)
-        db3 = SCRATCH_ROOT / "berth.db"
+        db3 = self.scratch / "berth.db"
         with Engine(db3) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT, clock_mode="test")
             p = eng.propose_job_take("patient-margin-general-hand")
@@ -166,7 +163,7 @@ class FifthAdditionsTests(unittest.TestCase):
             self.assertTrue(eng.check()["ok"])
 
     def test_text_output_is_readable_prose_never_raw_json(self) -> None:
-        db = SCRATCH_ROOT / "prose.db"
+        db = self.scratch / "prose.db"
         commands = [
             ("new", "--seed", "42", "--content", "content", "--clock", "test"),
             ("load",),
