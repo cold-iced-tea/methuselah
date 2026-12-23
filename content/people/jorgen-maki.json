@@ -161,7 +161,7 @@
       ]
     }
   ],
-  "appearance": "A stocky older man past sixty in a frayed flannel vest, sitting just outside the bunk curtains with a folded paper book.",
+  "appearance": "A stocky older man past sixty in a frayed flannel vest, carrying a folded paper book.",
   "topics": [
     {
       "ask": [
@@ -251,14 +251,16 @@
     },
     {
       "ask": [
-        "prices",
         "bunk",
-        "ravi",
-        "emeka",
-        "neighbours",
-        "neighbors"
+        "nights",
+        "nights left",
+        "prepaid",
+        "rent",
+        "owes",
+        "owe",
+        "prices"
       ],
-      "says": "Eighteen a night buys a curtain and a dry pad. Ravi's up nights adding receipts, Emeka's working twice as hard as any man ought to for one machine.",
+      "says": "Deck 3 is 18 scrip a night—126 a week—deducted from prepaid nights as each night passes. New arrivals start with six paid. At one night left you get a warning; at zero you're out on the rail. Check status or ledger for your exact balance, or sweep the corridor evenings for 24 (3h).",
       "when": [
         {
           "type": "always"
@@ -268,13 +270,35 @@
     },
     {
       "ask": [
-        "earth",
+        "ravi",
+        "emeka",
+        "neighbours",
+        "neighbors"
+      ],
+      "says": "Ravi's up half the night counting folded receipts. Emeka works twice as hard as any man ought to just to pay off one loader bot.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth"
+      ],
+      "says": "Earth crews step off the lift soft and leave smelling like lemon soap. Can't blame them—1 g spoils your joints.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "long life",
-        "copies",
-        "copy",
-        "heir",
-        "heirs",
-        "ships"
+        "long-life"
       ],
       "says": "Never chased extra decades. Saw enough good hands miss a seal check trying to chase a payout.",
       "when": [
@@ -283,6 +307,50 @@
         }
       ],
       "reveals": null
+    },
+    {
+      "ask": [
+        "copy",
+        "copies"
+      ],
+      "says": "A copy gets the memories and none of the gear. Fairer than debt following you around, maybe, if you've got strong friends.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs"
+      ],
+      "says": "Pick somebody honest and register it downtown. Keeps the auction clerk out of your bunk trunk.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "ships",
+        "dock",
+        "haulers"
+      ],
+      "says": "Small haulers keep this deck full—and empty it just as quick when a captain cuts corners on maintenance.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
-  ]
+  ],
+  "greeting": "Quiet morning. Wipe your boots by the rail and say what you're after.",
+  "refusal_reply": "Wise enough. Nobody on Deck 3 loses sleep when a newcomer says no.",
+  "repeat_reply": "Already told you plain. Old ears don't improve a number on the third pass.",
+  "wake_reply": "He slips a strip of torn paper into his book to save the page before looking up. 'Curtains mean lights out on this deck, friend.'"
 }

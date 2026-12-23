@@ -226,9 +226,26 @@
         "berth",
         "hand",
         "hire",
-        "voyage"
+        "voyage",
+        "what is a berth"
       ],
-      "says": "I need one steady general hand before Friday morning. Nine weeks, 1,400 on return. No drama, no skipping watches.",
+      "says": "A berth is a signed working bunk and crew share aboard my ship—nine weeks round trip to the Outer Belt relay depots, basic rations included, 1,400 scrip paid on return.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "refuse",
+        "decline",
+        "say no",
+        "have to",
+        "pass"
+      ],
+      "says": "Never want a hand who feels cornered into signing. Turn it down if you don't like the terms—no hard feelings on my dock.",
       "when": [
         {
           "type": "always"
@@ -428,14 +445,48 @@
     },
     {
       "ask": [
-        "earth",
+        "earth"
+      ],
+      "says": "Earth ships run on company money and century contracts. Out here you answer to the cargo and the deck under your boots.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "long life",
-        "copies",
+        "long-life"
+      ],
+      "says": "I've got sixty years in these joints and that's enough mileage for one captain.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "copy",
+        "copies"
+      ],
+      "says": "A ship signs a living hand, not a backup. Law makes them start fresh anyway.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "heir",
         "heirs"
       ],
-      "says": "Earth ships run on company money and century contracts. Out here you keep your own vessel and pass it to someone who knows how to fly it.",
+      "says": "Pass your boat to someone who actually knows how to fly her, and put it on paper at the port office.",
       "when": [
         {
           "type": "always"
@@ -443,5 +494,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Afternoon. Step clear of the hatch cables and speak plain.",
+  "refusal_reply": "Fair. Better a man says no on the dock than regrets it three weeks out.",
+  "repeat_reply": "You heard my answer the first time. My mind's not a ledger you flip back and forth.",
+  "wake_reply": "He sits upright slowly to spare his knees and steadies a hand on the doorframe. 'If the mooring clamps aren't slipping, let an old man sleep.'"
 }

@@ -273,11 +273,25 @@
         "berth",
         "hand",
         "hire",
-        "patient margin",
-        "patient-margin",
-        "ship"
+        "what is a berth"
       ],
-      "says": "General hand, nine weeks out, 1,400 when we clear cargo back here. Show up on time at Berth 14 and you can speak to the captain.",
+      "says": "Open berth is a general hand's bunk and working share—nine weeks out, rations included, 1,400 scrip when we tie back up Friday nine weeks out. Bring a clean cert if you've got one.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "refuse",
+        "decline",
+        "say no",
+        "have to",
+        "pass"
+      ],
+      "says": "Say no anytime before your signature hits the sheet. Nobody chases you down the ramp.",
       "when": [
         {
           "type": "always"
@@ -397,14 +411,48 @@
     },
     {
       "ask": [
-        "earth",
+        "earth"
+      ],
+      "says": "Earth's just where the heavy-freight buyers sit and complain about late seals.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "long life",
-        "copies",
+        "long-life"
+      ],
+      "says": "I worry about next Friday's manifest, not buying extra decades.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "copy",
+        "copies"
+      ],
+      "says": "Never seen a copy sign onto a hauler. If they can lift a pallet, fine by me.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "heir",
         "heirs"
       ],
-      "says": "Never seen a copy sign onto a hauler. Heirs are for people who own more than a bunk curtain and a harness.",
+      "says": "Heirs are for people who own more than a bunk curtain and a harness.",
       "when": [
         {
           "type": "always"
@@ -412,5 +460,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Morning. If you're here for work, say so quick—cargo won't strap itself.",
+  "refusal_reply": "Fine. Walk away clean and I won't put your name in the book.",
+  "repeat_reply": "Told you already. Go check the hull yourself if you don't like my wording.",
+  "wake_reply": "She comes halfway out of her bunk already reaching for her boots before registering the dark. 'What broke? Nothing? Then let me catch two more hours.'"
 }

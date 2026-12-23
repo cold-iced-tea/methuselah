@@ -155,7 +155,7 @@
       ]
     }
   ],
-  "appearance": "A weary man of thirty behind a row of charging racks, grease-ringed knuckles tapping a cracked payment slate.",
+  "appearance": "A weary man of thirty with grease-ringed knuckles, tapping a cracked payment slate.",
   "topics": [
     {
       "ask": [
@@ -164,7 +164,8 @@
         "name",
         "you",
         "work",
-        "bot"
+        "payments",
+        "own"
       ],
       "says": "Emeka Sorensen. Sign out bots, swap packs, keep the charging racks blinking on Deck 1.",
       "when": [
@@ -205,10 +206,10 @@
         "name",
         "you",
         "work",
-        "bot",
-        "payments"
+        "payments",
+        "own"
       ],
-      "says": "Emeka Sorensen. Sign out bots, swap packs, rent shifts in my own body when I'm short. Nine payments left before I own a unit outright.",
+      "says": "Emeka Sorensen. Sign out bots, swap packs, rent shifts in my own body when I'm short. Nine payments left—1,260 scrip at 140 a week—before I own a loader unit outright.",
       "when": [
         {
           "type": "any",
@@ -239,14 +240,47 @@
     },
     {
       "ask": [
-        "prices",
+        "bot",
+        "bot price",
+        "bot rate",
+        "bot shift",
+        "rent bot",
+        "loader bot",
+        "how much"
+      ],
+      "says": "A loader-bot shift rents for 22 scrip for four hours, or 40 for a full eight-hour day. Late return adds a 30-scrip penalty. Buying a used loader outright runs 4,200—140 a week if financed.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "battery",
+        "pack",
+        "swap",
+        "charge",
+        "late fee"
+      ],
+      "says": "Suit battery swap is 4 scrip at the rack. Bring a pack back past shift end and the company slaps a 12-scrip late fee on your slate.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "prices",
         "rent",
         "bunk",
         "deck 1",
         "deck 3"
       ],
-      "says": "Deck 3 bunks are 18 a night. Battery swaps are cheap unless you bring a dead pack back past shift—then the company adds a penalty nobody warns you about.",
+      "says": "Deck 3 bunks are 18 a night, paid ahead. Bot shift is 22 for four hours, 40 full day, battery swap 4. Keep your return slips straight.",
       "when": [
         {
           "type": "always"
@@ -288,14 +322,48 @@
     },
     {
       "ask": [
-        "earth",
+        "earth"
+      ],
+      "says": "Never seen Earth. Just see the financing contracts stamped under their rules.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "long life",
-        "copies",
+        "long-life"
+      ],
+      "says": "Long life's priced for people who own machines instead of renting shifts off them.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "copy",
+        "copies"
+      ],
+      "says": "You don't buy a copy when you're short on a second-hand loader bot. I just want my shifts back in my own hands.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "heir",
         "heirs"
       ],
-      "says": "You don't buy a copy when you're short on a second-hand loader bot. I just want my shifts back in my own hands.",
+      "says": "Name someone at the registry so the finance house doesn't grab your locker before your friends can.",
       "when": [
         {
           "type": "always"
@@ -317,5 +385,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Morning. Bringing a pack back or signing one out?",
+  "refusal_reply": "Suit yourself. Saves me charging another slip on this slate.",
+  "repeat_reply": "Rates haven't moved since you last asked—I'm looking right at the board.",
+  "wake_reply": "He gropes blindly toward the dead chime of a battery rack before finding your shadow instead. 'Shift bell isn't for hours. Put the pack on the return rail.'"
 }

@@ -176,18 +176,31 @@
       ]
     }
   ],
-  "appearance": "A composed woman around forty sitting on the plaza bench with a worn printed photograph held flat against her knee.",
+  "appearance": "A composed woman around forty in a clean wool cardigan, a worn printed photograph tucked inside her coat pocket.",
   "topics": [
     {
       "ask": [
         "self",
         "leocadia",
         "name",
-        "you",
-        "copy",
-        "copies"
+        "you"
       ],
       "says": "Leocadia Nwosu. Eight months awake in a fresh body, forty-one years remembered. Under Ceres law that makes me a newcomer.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": "leocadia-same-legal-person"
+    },
+    {
+      "ask": [
+        "copy",
+        "copies",
+        "law",
+        "same person"
+      ],
+      "says": "Under Ceres law, a copy starts from zero—a new legal person, even with forty-one years of memories intact. Nobody wants to hire someone whose former name still sits in probate.",
       "when": [
         {
           "type": "always"
@@ -279,11 +292,22 @@
         "naomi",
         "daughter",
         "family",
-        "photo",
+        "photo"
+      ],
+      "says": "Naomi won't see me. I understand why the Mourners bury who we were, even while I remember braiding her hair. I'd settle for one quiet cup of tea.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "heir",
         "heirs"
       ],
-      "says": "Naomi won't see me. I understand why the Mourners bury who we were, even while I remember braiding her hair. I'd settle for one quiet cup of tea.",
+      "says": "Register someone you love while you're still standing at the desk. Under Ceres law, the estate goes to the heirs and the copy starts clean.",
       "when": [
         {
           "type": "always"
@@ -324,13 +348,61 @@
     },
     {
       "ask": [
-        "earth",
-        "long life",
-        "mars",
-        "ships",
-        "places"
+        "earth"
       ],
-      "says": "On Earth I'd have kept the flat and the debts. On Mars we'd spend three years arguing in court. On Ceres it takes ten days and a signature.",
+      "says": "On Earth I'd have kept the flat, the debts, and the old name. Everything there assumes one continuous line.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "mars"
+      ],
+      "says": "On Mars a copy spends years arguing in probate hearings before anything settles.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "long life",
+        "long-life"
+      ],
+      "says": "Centrifuge months keep the wealthy in one body. The rest of us gamble on what happens after a scan.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "places",
+        "rings",
+        "plaza"
+      ],
+      "says": "Middle Rings Plaza is quiet in the afternoons. Good bench for watching people hurry somewhere they still belong.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "ships",
+        "dock"
+      ],
+      "says": "I watch the Mars carrier manifests sometimes, mostly just checking dates.",
       "when": [
         {
           "type": "always"
@@ -338,5 +410,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Good morning. You look new off the lift—may I help you find something?",
+  "refusal_reply": "I understand completely. Please don't feel pressed on my account.",
+  "repeat_reply": "I already gave you what I know on that. It's a habit from keeping books—I don't pad a blank column.",
+  "wake_reply": "She wakes gently, fingers brushing automatically inside her coat sleeve where she keeps her photograph. 'Oh—sorry, I didn't hear the door. What's happened?'"
 }

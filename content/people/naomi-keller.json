@@ -200,8 +200,6 @@
       "ask": [
         "mother",
         "funeral",
-        "copy",
-        "copies",
         "leocadia",
         "grief"
       ],
@@ -236,10 +234,21 @@
     },
     {
       "ask": [
+        "copy",
+        "copies"
+      ],
+      "says": "Ceres law says a copy is someone else. I wish people would stop expecting my face to disagree with the statute.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "mother",
         "funeral",
-        "copy",
-        "copies",
         "leocadia",
         "grief"
       ],
@@ -333,10 +342,7 @@
         "kestrel",
         "ravi",
         "debt",
-        "farid",
-        "earth",
-        "long life",
-        "heir"
+        "farid"
       ],
       "says": "Escrow files stay closed until closing day.",
       "when": [
@@ -364,13 +370,48 @@
     },
     {
       "ask": [
+        "earth"
+      ],
+      "says": "Earth escrow filings run on thicker paper and longer deadlines. Same rules about closing day.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "long life",
+        "long-life"
+      ],
+      "says": "I'm twenty-two. I don't think in centuries yet.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs"
+      ],
+      "says": "Estates settle through the registry before my desk ever touches a claim split.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "kestrel",
         "ravi",
         "debt",
-        "farid",
-        "earth",
-        "long life",
-        "heir"
+        "farid"
       ],
       "says": "Ravi's stake has a 1,200 scrip note hanging behind the escrow queue. Everything else stays in the folder until closing day.",
       "when": [
@@ -393,5 +434,9 @@
       ],
       "reveals": "kestrel4-ravi-default"
     }
-  ]
+  ],
+  "greeting": "Morning. If you've got an escrow slip, slide it under the divider.",
+  "refusal_reply": "Fine. I'll leave the packet open in the tray until closing.",
+  "repeat_reply": "You already asked me that. The answer isn't going to soften the second time.",
+  "wake_reply": "She pulls the blanket up to her collarbone and stares straight past you. 'Leave it at the escrow counter in the morning. Please.'"
 }

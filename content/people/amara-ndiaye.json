@@ -335,15 +335,61 @@
     },
     {
       "ask": [
-        "earth",
-        "long life",
-        "copies",
-        "copy",
-        "heir",
-        "heirs",
-        "ships"
+        "earth"
       ],
-      "says": "Every courier packet bound for Earth takes weeks in a pouch. Makes me glad my whole life fits inside one satchel.",
+      "says": "Every courier packet bound for Earth takes weeks in a pouch. Light lag eats live talk anyway.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "long life",
+        "long-life"
+      ],
+      "says": "Not on a courier's pay. I'd settle for one clean cabin berth out on a scheduled loop.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "copy",
+        "copies"
+      ],
+      "says": "Weird thought, waking up with no satchel and no route list. Hope Ceres law stays neat about it.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs"
+      ],
+      "says": "My whole life fits inside one canvas satchel. Still worth scribbling a friend's name at the registry, I guess.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "ships",
+        "dock"
+      ],
+      "says": "North Berths stay busy when carriers stack up. Fast packets tip best if you don't crease the wax.",
       "when": [
         {
           "type": "always"
@@ -351,5 +397,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Hey—if it's sealed and under two kilos, I'm listening. What's up?",
+  "refusal_reply": "No hard feelings. Plenty of other boots on the concourse.",
+  "repeat_reply": "Already told you that one while I was strapping the pouch. Catch up.",
+  "wake_reply": "She rolls onto one elbow, checks the strap of her satchel beside the pad, and squints. 'My run isn't up yet. Leave a slip on the board.'"
 }

@@ -217,14 +217,48 @@
     },
     {
       "ask": [
-        "earth",
+        "earth"
+      ],
+      "says": "Earth ships want ice and silence. Their buyers send specs by mail lag and never walk the line.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "long life",
-        "copies",
+        "long-life"
+      ],
+      "says": "Extra decades sit with Outer Ring contracts. My crew cares about keeping the next shift safe.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "copy",
+        "copies"
+      ],
+      "says": "Never worked beside a copy on the refinery line. Wouldn't mind if they remembered which valves stick.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "heir",
         "heirs"
       ],
-      "says": "Earth ships want ice and silence. Their managers keep their money under Earth law so nobody ever waits on an inheritance.",
+      "says": "Earth managers keep assets under trust law so nobody waits on probate. Down here, register an heir before you take a heavy shift.",
       "when": [
         {
           "type": "always"
@@ -247,5 +281,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Morning. Keep your badge clear of the intake line and say what you need.",
+  "refusal_reply": "Understood. I'll pull your name off that slate—come back if your hours open up.",
+  "repeat_reply": "I gave you the same reading a minute ago. It hasn't changed.",
+  "wake_reply": "She checks the wall clock first, then blinks at you from her doorway. 'Unless an intake alarm is ringing, this waits until six.'"
 }

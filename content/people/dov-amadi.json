@@ -234,7 +234,7 @@
       ]
     }
   ],
-  "appearance": "A lean man about fifty sitting with his back to the bunk bulkhead, mending a cargo strap with slow, even stitches.",
+  "appearance": "A lean man about fifty in a worn canvas vest, mending a cargo strap with slow, even stitches.",
   "topics": [
     {
       "ask": [
@@ -757,14 +757,48 @@
     },
     {
       "ask": [
-        "earth",
+        "earth"
+      ],
+      "says": "Never been. Only heard rich folks brag about breathing without a valve check.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "long life",
-        "copies",
+        "long-life"
+      ],
+      "says": "Rich people buy extra decades. Crewmen settle for a door that holds pressure.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "copy",
+        "copies"
+      ],
+      "says": "Grown bodies don't fix bad steel. Same cheap captains either way.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "heir",
         "heirs"
       ],
-      "says": "Rich people buy extra decades and grown bodies. Crewmen settle for a door that holds pressure.",
+      "says": "Put down a name you trust before you take a bunk on a thin-margin boat.",
       "when": [
         {
           "type": "always"
@@ -772,5 +806,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Keep your voice down past the curtains. What do you want?",
+  "refusal_reply": "Smart. Nobody gets hurt turning down a bad contract.",
+  "repeat_reply": "Said what I meant already. Don't make me repeat it in a hallway.",
+  "wake_reply": "He opens one eye fast, hand already gripping the folded strap under his blanket, then exhales when he sees a stranger. 'You've got the wrong curtain.'"
 }

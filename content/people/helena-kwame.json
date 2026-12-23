@@ -185,13 +185,35 @@
     {
       "ask": [
         "long life",
-        "long-life",
-        "copies",
+        "long-life"
+      ],
+      "says": "On Earth the treatment is clean and predictable. Out here, months in a drum price out most dockers.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "copy",
+        "copies"
+      ],
+      "says": "Most of our paying passengers never quite adjust to how fast Ceres resets a person's ledger.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "heir",
         "heirs"
       ],
-      "says": "On Earth the treatment is clean and estates stay put. Most of our paying passengers never quite adjust to how fast Ceres forgets a name.",
+      "says": "Earth estates stay put across generations; Ceres expects you to keep a current line in the registry book.",
       "when": [
         {
           "type": "always"
@@ -215,5 +237,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Good morning. Mail window closes promptly; state your business.",
+  "refusal_reply": "Noted. I will return the slot to the queue without comment.",
+  "repeat_reply": "I do not revise a quoted schedule because the question came around twice.",
+  "wake_reply": "The steel chain on her wrist clinks softly as she draws her sleeve back from the pillow. 'Unless a pouch seal broke, wait for morning call.'"
 }

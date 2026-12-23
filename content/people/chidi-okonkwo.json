@@ -164,7 +164,7 @@
       ]
     }
   ],
-  "appearance": "A broad-shouldered man in his fifties leaning near the job boards, a rolled manifest tucked behind his belt.",
+  "appearance": "A broad-shouldered man in his fifties in a collared utility jacket, a rolled manifest tucked behind his belt.",
   "topics": [
     {
       "ask": [
@@ -172,11 +172,75 @@
         "chidi",
         "name",
         "you",
-        "work",
-        "hiring hall",
-        "berth"
+        "hiring hall"
       ],
-      "says": "Chidi Okonkwo. I post berths, check safety certs, and keep track of who owes dock fees before a ship slips its collar.",
+      "says": "Chidi Okonkwo. I post berths, book day shifts, track safety cert dates, and keep an eye on dock fees before a ship slips its collar.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "jobs",
+        "day work",
+        "day rate",
+        "station work",
+        "non-ship",
+        "loading",
+        "sorting"
+      ],
+      "says": "Non-ship station shifts pay once a day: 24 for Deck 3 sweep (3h), 32 concourse loading (4h), 36 freight sorting here in the hall (4h), 38 plus a meal at Wanjiru's counter (4h), 44 air-plant filter scrubbing (4h), 48 repair yard gasket prep (4h).",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "certificate",
+        "cert",
+        "vacuum cert",
+        "safety cert",
+        "exam"
+      ],
+      "says": "Vacuum safety certificate costs 280 scrip—two days of suit drills and an exam right out of this hall. Clean ships won't sign you on without one.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "berth",
+        "what is a berth",
+        "crew share"
+      ],
+      "says": "A berth is a signed working bunk and share aboard an outgoing vessel for the whole voyage. Basic rations come with it; pay clears on return—950 to 1,400 independent, 1,100 to 2,200 on scheduled carriers.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "refuse",
+        "decline",
+        "say no",
+        "have to",
+        "pass"
+      ],
+      "says": "Nobody forces a signature at my board. Turn down a shift or a berth and there's no fee and no black mark.",
       "when": [
         {
           "type": "always"
@@ -187,10 +251,11 @@
     {
       "ask": [
         "concession",
-        "earth",
-        "berth",
+        "north berths",
         "kofi",
-        "dock"
+        "dock sale",
+        "lease",
+        "patrol"
       ],
       "says": "Council sets berth leases, not me. If you're looking for work, read the scrolling board.",
       "when": [
@@ -223,10 +288,11 @@
     {
       "ask": [
         "concession",
-        "earth",
-        "berth",
+        "north berths",
         "kofi",
-        "dock"
+        "dock sale",
+        "lease",
+        "patrol"
       ],
       "says": "Off-world money has been sniffing around North Berth capacity. Keep your voice low if you're asking whose office it goes through.",
       "when": [
@@ -271,13 +337,76 @@
     {
       "ask": [
         "prices",
+        "pay",
+        "rates"
+      ],
+      "says": "Independent hands run 950 to 1,400 depending on risk and weeks out; scheduled berths hit 1,100 to 2,200. Station day work pays 24 to 48 a shift; a vacuum cert runs 280.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "ships",
         "iron lantern",
         "patient margin",
-        "long life",
-        "heir"
+        "dock"
       ],
-      "says": "Independent hands run 950 to 1,400 depending on risk and weeks out. Always check who signs the certificate before signing the berth.",
+      "says": "Always check who signs the certificate before signing the berth. Iron Lantern and Patient Margin are both short a hand this week.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth"
+      ],
+      "says": "Earth money moves slowly up here, through agents and committee leases rather than men in dirty boots.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "long life",
+        "long-life"
+      ],
+      "says": "Decades cost Outer Ring money. Most brokers sell hours, not centuries.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs"
+      ],
+      "says": "Name someone at the Civic Registry before you climb into an airlock. Makes clearing unpaid tabs cleaner for everyone.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "copy",
+        "copies"
+      ],
+      "says": "Ceres treats a copy as a brand-new hire—no old licenses, no old bank account, just a fresh line on the board.",
       "when": [
         {
           "type": "always"
@@ -285,5 +414,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Morning. Looking for a board posting, a day shift, or a cert date?",
+  "refusal_reply": "No mark against you. I take your name off the line and keep the board moving.",
+  "repeat_reply": "Same numbers as I just read you—they don't shift until the morning post.",
+  "wake_reply": "He drags a palm down his jaw and glares at the empty watch face on his wrist. 'Hall opens at six. Come back when the board's lit.'"
 }

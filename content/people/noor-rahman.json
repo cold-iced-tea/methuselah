@@ -260,15 +260,61 @@
     },
     {
       "ask": [
-        "earth",
-        "long life",
-        "copies",
-        "copy",
-        "heir",
-        "heirs",
-        "places"
+        "earth"
       ],
-      "says": "Pallas was colder and smaller than Ceres. Never seen Earth—just drawings of clouds.",
+      "says": "Never seen Earth—just drawings of clouds taped inside a bunk lid.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "long life",
+        "long-life"
+      ],
+      "says": "Saving for my own vacuum harness first. Decades can wait.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "copy",
+        "copies"
+      ],
+      "says": "No idea what I'd say if I met another me. Probably ask if he owes Emeka too.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs"
+      ],
+      "says": "Haven't got enough gear yet to worry about leaving it behind.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "places",
+        "pallas"
+      ],
+      "says": "Pallas was colder and smaller than Ceres. Better tea here, too.",
       "when": [
         {
           "type": "always"
@@ -276,5 +322,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Morning. Need a hand spotting something on the manifest?",
+  "refusal_reply": "Sure, no worry. Saves me erasing a line later.",
+  "repeat_reply": "Uh—same thing I told you just now, I think.",
+  "wake_reply": "He jerks awake dropping his grease pencil behind the frame and mutters a quick apology. 'Wait—is it watch already? No? Oh, good.'"
 }

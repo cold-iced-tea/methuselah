@@ -204,11 +204,23 @@
         "concession",
         "dock",
         "sale",
-        "earth",
         "north berths",
-        "berth"
+        "berth",
+        "lease"
       ],
       "says": "We review infrastructure leases every quarter. Nothing has gone before the public floor yet.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth"
+      ],
+      "says": "Earth remains our largest external trading partner, though light lag makes every negotiation deliberate and formal.",
       "when": [
         {
           "type": "always"
@@ -250,13 +262,48 @@
     {
       "ask": [
         "long life",
-        "copies",
-        "copy",
-        "heir",
-        "heirs",
-        "ships"
+        "long-life"
       ],
-      "says": "Ceres chose a clear line on copies: a new person starts clean, estates pass to heirs. Earth prefers keeping old balances intact forever—we are still deciding how much of that we can afford.",
+      "says": "Extending lifespan changes how a station finances air, debt, and leases—we are still deciding how much of that we can afford.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "copy",
+        "copies"
+      ],
+      "says": "Ceres chose a clear line on copies: a new person starts clean, without inheriting old assets or old liabilities.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs"
+      ],
+      "says": "Estates pass strictly to registered heirs under Ceres statute—unless a will names someone explicitly.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "ships",
+        "dock"
+      ],
+      "says": "Scheduled carriers pay for the bulk of our port upkeep; independents keep the relay depots supplied.",
       "when": [
         {
           "type": "always"
@@ -264,5 +311,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Good morning. I have a few minutes before my next sitting—how may I help?",
+  "refusal_reply": "Of course. No one is obligated to accept a committee assignment or a dock contract.",
+  "repeat_reply": "As I stated a moment ago, my position on that point has not shifted.",
+  "wake_reply": "He sits up smoothing a crease that isn't there, voice crisp despite the hour. 'Leave any petition with my clerk when the office opens.'"
 }

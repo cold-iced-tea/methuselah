@@ -214,7 +214,7 @@
       ]
     }
   ],
-  "appearance": "An anxious man in his early thirties tapping a stack of folded receipts against his palm, dusty boots from the exchange floor.",
+  "appearance": "An anxious man in his early thirties tapping a stack of folded receipts against his palm, dusty scuffed boots.",
   "topics": [
     {
       "ask": [
@@ -434,10 +434,7 @@
       "ask": [
         "drift",
         "orbit",
-        "farid",
-        "earth",
-        "long life",
-        "heir"
+        "farid"
       ],
       "says": "Farid keeps the orbital charts up on the exchange wall—he'll tell you straight if you ask him.",
       "when": [
@@ -482,12 +479,47 @@
     },
     {
       "ask": [
+        "earth"
+      ],
+      "says": "Earth syndicates can wait out a twelve-year drift without sweating. Small holders can't.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "long life",
+        "long-life"
+      ],
+      "says": "I'd trade forty extra years just to clear a 1,200 note by Friday.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs"
+      ],
+      "says": "Put down my cousin in case something goes sideways—don't want an empty claim sold for pennies.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "drift",
         "orbit",
-        "farid",
-        "earth",
-        "long life",
-        "heir"
+        "farid"
       ],
       "says": "Farid says Kestrel-4 drifts out of Ceres's protection in twelve years. Twelve years sounds long until you're trying to sell it in two weeks.",
       "when": [
@@ -527,5 +559,9 @@
       ],
       "reveals": "kestrel4-drift-date"
     }
-  ]
+  ],
+  "greeting": "Oh—morning. Sorry, I was counting slips. Are you buying, or just passing through?",
+  "refusal_reply": "Yeah, okay, I get it. Everyone's careful with their scrip right now.",
+  "repeat_reply": "Right, I already read that part off the sheet. Did I skip a line?",
+  "wake_reply": "He shoots straight up clutching a loose stack of folded receipts off his chest. 'Who—did the exchange move the closing? No? God, don't do that.'"
 }

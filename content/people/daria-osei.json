@@ -201,12 +201,61 @@
         "neighbours",
         "neighbors",
         "emeka",
-        "chidi",
-        "earth",
-        "long life",
-        "heir"
+        "chidi"
       ],
-      "says": "I owe Emeka 140 on batteries from last turn—gets paid before we cast off. Give me honest Belt ports over Earth customs any day.",
+      "says": "I owe Emeka 140 on rental batteries from last turn—gets cleared before we cast off. Chidi posts our open slot straight.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth"
+      ],
+      "says": "Give me honest Belt ports over Earth customs seals any day.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "long life",
+        "long-life"
+      ],
+      "says": "Ship crews pay for spares and good air, not decades in a clinic drum.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs"
+      ],
+      "says": "Always update your registry sheet before leaving berth—standard purser advice.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "berth",
+        "what is a berth",
+        "refuse"
+      ],
+      "says": "Our open cargo-hand berth is a signed loop turn: bunk, rations, share on return. You're free to pass—no fee, no grudge.",
       "when": [
         {
           "type": "always"
@@ -214,5 +263,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Morning. Keep it short—we turn cargo fast on this loop.",
+  "refusal_reply": "Fine by me. I'd rather fill a berth from someone who actually wants the turn.",
+  "repeat_reply": "Already stamped that answer once today. Nothing new on my sheet.",
+  "wake_reply": "She props herself up with her watch-strap coiled round two fingers. 'Customs doesn't open till daylight, and neither do I.'"
 }

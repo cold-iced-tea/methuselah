@@ -460,12 +460,20 @@
     },
     {
       "ask": [
-        "earth",
+        "earth"
+      ],
+      "says": "Earth? Just a blue dot on the manifest stamp to me.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "long life",
-        "copies",
-        "copy",
-        "heir",
-        "heirs"
+        "long-life"
       ],
       "says": "Long life's for Outer Ring money. I just want to make it home with my share.",
       "when": [
@@ -474,6 +482,36 @@
         }
       ],
       "reveals": null
+    },
+    {
+      "ask": [
+        "copy",
+        "copies"
+      ],
+      "says": "Only heard about copies from the clinic corridor. Sounds weird.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs"
+      ],
+      "says": "Haven't named anyone. I barely own a spare jacket.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
-  ]
+  ],
+  "greeting": "Morning. Keep clear of the cargo net if you're stepping past.",
+  "refusal_reply": "Okay. Honestly, I don't blame you for thinking it over.",
+  "repeat_reply": "I told you everything I know about that already.",
+  "wake_reply": "He pulls his thin blanket up to his chin and glances nervously toward the passage. 'Don't wake the captain—what time is it?'"
 }

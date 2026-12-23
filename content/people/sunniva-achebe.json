@@ -168,10 +168,9 @@
       "ask": [
         "long life",
         "long-life",
-        "earth",
         "treatment",
-        "prices",
-        "centrifuge"
+        "centrifuge",
+        "prices"
       ],
       "says": "The medicine was built for 1 g bodies. Here at 0.03 g you need months inside a big centrifuge drum—that's why it costs more than most people earn in a lifetime.",
       "when": [
@@ -183,12 +182,25 @@
     },
     {
       "ask": [
-        "copy",
-        "copies",
+        "earth"
+      ],
+      "says": "Earth sends the sealed vials up on the Cinnabar Express. At 1 g down there, nobody needs the drum.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "leocadia",
         "wake",
         "waking",
-        "naomi"
+        "naomi",
+        "intake",
+        "copy",
+        "copies"
       ],
       "says": "Intake logs are private. I don't talk about patients at the desk.",
       "when": [
@@ -220,12 +232,13 @@
     },
     {
       "ask": [
-        "copy",
-        "copies",
         "leocadia",
         "wake",
         "waking",
-        "naomi"
+        "naomi",
+        "intake",
+        "copy",
+        "copies"
       ],
       "says": "I logged Leocadia's intake the morning she woke in the fresh body. First thing she did was ask for Naomi by a childhood name. Some days I hate this desk.",
       "when": [
@@ -285,12 +298,36 @@
       "ask": [
         "neighbours",
         "neighbors",
-        "ishaan",
-        "heir",
-        "heirs",
-        "ships"
+        "ishaan"
       ],
-      "says": "Ishaan drops off old rain recordings when he swaps shifts. I don't own enough to worry about heirs yet, and the Cinnabar Express brings our sealed Earth vials.",
+      "says": "Ishaan drops off old rain recordings when he swaps shifts. Quietest friend on the station.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs"
+      ],
+      "says": "I don't own enough to worry about heirs yet—mostly scrub tops and spare earbuds.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "ships",
+        "cinnabar express",
+        "dock"
+      ],
+      "says": "The Cinnabar Express brings our sealed Earth vials every cycle. Clinic turns frantic the afternoon she docks.",
       "when": [
         {
           "type": "always"
@@ -298,5 +335,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Good morning. Sign in at the desk if it's medical, otherwise speak softly.",
+  "refusal_reply": "That's completely fine. Nobody has to rush a shift or a delivery here.",
+  "repeat_reply": "I gave you what I'm allowed to share already. I'm sorry if it wasn't much.",
+  "wake_reply": "She blinks awake touching the soft band at her forehead, voice immediately careful. 'Is someone dizzy off the centrifuge? Oh—no. Let me rest until shift.'"
 }

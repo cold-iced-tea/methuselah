@@ -363,14 +363,48 @@
     },
     {
       "ask": [
-        "earth",
+        "earth"
+      ],
+      "says": "Earth's too far down the well for my budget. Mars is plenty far enough for one family.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "long life",
-        "copies",
+        "long-life"
+      ],
+      "says": "Not chasing extra decades—just chasing my brother's Mars tuition balance.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "copy",
+        "copies"
+      ],
+      "says": "Law says a copy starts fresh. Sounds lonely, even without debt.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "heir",
         "heirs"
       ],
-      "says": "Mars is expensive enough for my brother's books without dreaming of Earth clinics. Named him my heir last cycle—figured he might as well get my tea tin.",
+      "says": "Named my younger brother my heir last cycle—figured he might as well get my tea tin.",
       "when": [
         {
           "type": "always"
@@ -378,5 +412,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Morning. Tea's lukewarm, valves are tight—what can I do for you?",
+  "refusal_reply": "All right, fair answer. I'll cross your name off without grumbling.",
+  "repeat_reply": "Still the same answer from five minutes ago. My memory's sharper than my kettle.",
+  "wake_reply": "She blinks awake instantly, thumb finding the tin of spiced tea clipped beside her bunk rail. 'If Harun didn't send you with valve readings, go back to your own deck.'"
 }

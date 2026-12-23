@@ -192,10 +192,8 @@
       "ask": [
         "mars",
         "hearings",
-        "copy",
-        "copies",
-        "law",
-        "probate"
+        "probate",
+        "law"
       ],
       "says": "Mars courts take months to decide whether a copy is the same person. Keeps our courier bags heavy and lawyers fed on both rocks.",
       "when": [
@@ -207,10 +205,10 @@
     },
     {
       "ask": [
+        "copy",
+        "copies",
         "ceres",
         "estate",
-        "heir",
-        "heirs",
         "same person"
       ],
       "says": "Don't mix up the jurisdictions. On Ceres a copy does not automatically inherit a thing—it starts from zero unless named in the will.",
@@ -220,6 +218,44 @@
         }
       ],
       "reveals": "leocadia-same-legal-person"
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs"
+      ],
+      "says": "Don't mix up the jurisdictions. On Ceres, name an heir in the registry or your estate goes to public auction after debts.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth"
+      ],
+      "says": "Earth mail goes out on the Cinnabar window—different pouches, different customs.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "long life",
+        "long-life"
+      ],
+      "says": "Most Mars packets argue about estate law, not clinic years.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     },
     {
       "ask": [
@@ -237,5 +273,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Morning. Bags are sealed and weighed on the hour—how can I help?",
+  "refusal_reply": "Fair enough. Better you step clear before I ink the roster.",
+  "repeat_reply": "Same timetable, same terms as before. Mars doesn't move closer if you ask again.",
+  "wake_reply": "He eases upright without a flicker of rush and folds his hands over his knees. 'We sail on the nineteenth, not tonight. Let the cabin stay quiet.'"
 }

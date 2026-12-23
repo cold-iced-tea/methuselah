@@ -283,7 +283,7 @@
       ]
     }
   ],
-  "appearance": "A wiry nineteen-year-old in scuffed mag-boots, thumbing the edge of an old transit strap while watching the counter.",
+  "appearance": "A wiry nineteen-year-old in scuffed mag-boots, thumbing the edge of an old transit strap.",
   "topics": [
     {
       "ask": [
@@ -444,14 +444,48 @@
     },
     {
       "ask": [
-        "earth",
+        "earth"
+      ],
+      "says": "Earth? Never been, don't know anyone born there. Too much gravity anyway.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "long life",
-        "copies",
+        "long-life"
+      ],
+      "says": "People my age spend their money leaving the rock, not paying a century of clinic rent to stay on it.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "copy",
+        "copies"
+      ],
+      "says": "If I ever get rich enough for a spare body, I'll send the new one to finish my concourse shift.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "heir",
         "heirs"
       ],
-      "says": "Earth? Never been, don't know anyone born there. People my age spend their money leaving the rock, not paying a century of clinic rent to stay on it.",
+      "says": "My mum's got enough to worry about without me filling out a will at nineteen.",
       "when": [
         {
           "type": "always"
@@ -459,5 +493,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Hey. Off shift right now—you looking at the same boards I am?",
+  "refusal_reply": "Your call. Leaves more room on the concourse line for me.",
+  "repeat_reply": "Told you already—nothing changed since you sat down.",
+  "wake_reply": "He snaps awake grinning sheepishly, one heel tangled in his transit strap. 'Thought you were my mum checking if I left early. What's up?'"
 }

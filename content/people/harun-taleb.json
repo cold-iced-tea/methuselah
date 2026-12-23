@@ -254,13 +254,35 @@
     },
     {
       "ask": [
-        "earth",
+        "prices",
+        "pay",
+        "berth",
+        "what is a berth"
+      ],
+      "says": "My open deckhand berth is a signed working bunk, rations included, share on return. Station shifts pay less per month, less risk—your pick, no penalty to walk.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth"
+      ],
+      "says": "Earth freight pays better when you can catch a contract, mostly it just takes months to clear paperwork.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "long life",
-        "copies",
-        "copy",
-        "heir",
-        "heirs",
-        "prices"
+        "long-life"
       ],
       "says": "Keep my money in spare gaskets and berth fees, not centuries of clinic spin.",
       "when": [
@@ -269,6 +291,36 @@
         }
       ],
       "reveals": null
+    },
+    {
+      "ask": [
+        "copy",
+        "copies"
+      ],
+      "says": "Long as they pull a strap and read a gauge, I don't ask how old their papers are.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs"
+      ],
+      "says": "Left my sister's name at the port office. Easy enough.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
-  ]
+  ],
+  "greeting": "Yeah? Speak up—the deck fan swallows half the words down here.",
+  "refusal_reply": "Good. No use carrying a reluctant hand past the outer beacon.",
+  "repeat_reply": "Same rate, same departure. Asking twice won't add scrip to the pot.",
+  "wake_reply": "He boots up on one elbow, squinting as if trying to read a manifest in the dark. 'If the dock master wants fees at this hour, he can send a clerk.'"
 }

@@ -318,11 +318,7 @@
     {
       "ask": [
         "tunde",
-        "son",
-        "heir",
-        "prices",
-        "places",
-        "long life"
+        "son"
       ],
       "says": "My son Tunde is working concourse shifts until he saves for a proper certificate. I'd rather he kept his boots on Ceres another year.",
       "when": [
@@ -331,6 +327,64 @@
         }
       ],
       "reveals": null
+    },
+    {
+      "ask": [
+        "prices",
+        "certificate",
+        "cert"
+      ],
+      "says": "Vacuum certificate is 280 scrip at the Hiring Hall. Worth every credit compared to sailing raw.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "places",
+        "docks",
+        "archive"
+      ],
+      "says": "Port Office archive stays dry and quiet after four. Best place on the docks to read straight.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs"
+      ],
+      "says": "I named Tunde the day he turned eighteen. Simple form, no fuss.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "long life",
+        "long-life"
+      ],
+      "says": "I don't need a hundred years, just one son who comes back off shift on time.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
-  ]
+  ],
+  "greeting": "Good morning. State a manifest number or a plain question—I've got a stack waiting.",
+  "refusal_reply": "Good. Not every offer on these docks deserves a signature.",
+  "repeat_reply": "I already answered that clearly. The filing hasn't sprouted extra lines since.",
+  "wake_reply": "She pulls her spectacles off the bedside hook and peers sharply over the top rim. 'Archive hours are posted on the door. Read them in daylight.'"
 }

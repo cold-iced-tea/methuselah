@@ -211,7 +211,7 @@
       ]
     }
   ],
-  "appearance": "A watchful woman in her forties behind the kettle, apron wiped clean, a stylus tucked beside her ear.",
+  "appearance": "A watchful woman in her forties, apron wiped clean, a stylus tucked beside her ear.",
   "topics": [
     {
       "ask": [
@@ -220,10 +220,75 @@
         "jobs",
         "offers",
         "shift",
-        "parcel",
-        "berth"
+        "parcel"
       ],
-      "says": "Three clocks open this morning. Four hours here for 38 and a meal, starting now. A parcel for the spinning-ward clinic in the Rings by 09:00, pays 15. Or a general hand's berth on a hauler leaving Friday—nine weeks out, 1,400 on return.",
+      "says": "Three clocks open this morning if you need scrip: four hours here for 38 and a hot meal (once a day while open); a parcel for the spinning-ward clinic due Tuesday 09:00 for 15; or an open hand's berth on a hauler leaving Friday, nine weeks for 1,400 on return. Plenty of station day shifts run 24 to 48 too.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "berth",
+        "what is a berth",
+        "crew share"
+      ],
+      "says": "A berth is a signed working bed and crew share aboard an outgoing ship—rations included, pay on return. Independent haulers pay 950 to 1,400 depending on weeks and risk; scheduled carriers pay 1,100 to 2,200. Check the contract and the hull before you sign.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "refuse",
+        "decline",
+        "say no",
+        "have to",
+        "obligated",
+        "drop it",
+        "pass",
+        "not interested"
+      ],
+      "says": "You don't owe anyone a yes on this dock. Say no to a shift, a parcel, or a berth and there's no penalty—I drop it until you ask again.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "day work",
+        "day rate",
+        "station work",
+        "non-ship",
+        "steady work",
+        "other work"
+      ],
+      "says": "Steady station work doesn't need a ship: Deck 3 sweep runs 24 for three hours, concourse loading 32 for four, hiring hall sorting 36, my morning shift 38 plus a meal, air-plant filters 44, repair yard bolt prep 48. Each runs once a day.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "certificate",
+        "cert",
+        "vacuum cert",
+        "safety cert",
+        "license"
+      ],
+      "says": "A vacuum safety certificate runs 280 scrip—two days of drills and a practical exam at the Hiring Hall. Chidi posts the dates.",
       "when": [
         {
           "type": "always"
@@ -243,6 +308,21 @@
         "cost"
       ],
       "says": "Noodles are 6 scrip, tea's 2 if you're polite. A bunk on Deck 3 is 18 a night, paid ahead. Keep an eye on what a week of sleep costs before you call 1,400 rich.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "nights left",
+        "prepaid",
+        "bunk balance",
+        "how many nights"
+      ],
+      "says": "Deck 3 bunks are 18 a night—126 a week—deducted from your prepaid nights each evening. You get a warning at one night left; check your status or ledger for the exact count, and talk to Jorgen on Deck 3 for upkeep.",
       "when": [
         {
           "type": "always"
@@ -533,15 +613,51 @@
     },
     {
       "ask": [
-        "earth",
+        "earth"
+      ],
+      "says": "Earth keeps the deep gravity and the old money. Packets take weeks in a carrier pouch, and their companies buy things up here slowly.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "long life",
         "long-life",
-        "copies",
-        "copy",
-        "heir",
-        "heirs"
+        "centrifuge",
+        "treatment"
       ],
-      "says": "Earth keeps the good medicine and the old money. Up here you work, you save, or you rent your bones to the centrifuge. Name an heir at the Civic Registry if you plan on leaving more than a tab.",
+      "says": "Up here the medicine needs months inside a spinning drum because of 0.03 g. You work, you save, or you rent your bones to the centrifuge—most folks at this counter don't live to afford it.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "copy",
+        "copies"
+      ],
+      "says": "Ceres calls a copy a new person—clean slate, zero estate unless named in a will. Hard on the ones who remember every breakfast.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs",
+        "will"
+      ],
+      "says": "Declare an heir anywhere and register them at the Civic Registry or Port Office. No heir named, and whatever's left after debts goes to public auction.",
       "when": [
         {
           "type": "always"
@@ -567,5 +683,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Morning. Bowl's six scrip if you're hungry, water's free.",
+  "refusal_reply": "Fair enough. I won't push it—ask again if you change your mind.",
+  "repeat_reply": "Already gave you what I have on that. Ask something new or order a bowl.",
+  "wake_reply": "She cracks the door an inch, apron folded over one arm, voice flat as cold broth. 'If you're knocking before five-thirty, it better be water or a fire.'"
 }

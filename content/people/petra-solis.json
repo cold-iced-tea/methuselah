@@ -150,7 +150,7 @@
       ]
     }
   ],
-  "appearance": "A broad woman in her forties with weld-scarred forearms, chalk dust across her apron, standing beside a manifold bench.",
+  "appearance": "A broad woman in her forties with weld-scarred forearms, chalk dust across her apron, brass calipers clipped at her belt.",
   "topics": [
     {
       "ask": [
@@ -277,15 +277,62 @@
     },
     {
       "ask": [
-        "earth",
-        "long life",
-        "copies",
-        "copy",
-        "heir",
-        "heirs",
-        "places"
+        "earth"
       ],
-      "says": "Old steel lasts longer than most contracts. If a seal looks tired, you replace it before vacuum asks twice.",
+      "says": "Earth specs assume nice thick hulls and zero rush. Cute on paper.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "long life",
+        "long-life"
+      ],
+      "says": "Old steel lasts longer than most contracts—and costs less than a clinic drum.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "copy",
+        "copies"
+      ],
+      "says": "Long as they keep their gloves dry near a hot torch, I'll hire them.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs"
+      ],
+      "says": "Left the bay tools to my apprentice on paper at the registry. Done.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "places",
+        "yard",
+        "repair yard"
+      ],
+      "says": "Repair yard's open six to twenty-two, five minutes past Berth 14. Bolt prep shifts run 48 a day if you've got steady hands.",
       "when": [
         {
           "type": "always"
@@ -293,5 +340,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Morning. Don't lean on the red valve—what do you need?",
+  "refusal_reply": "No sweat. I've got more bolts than hours anyway.",
+  "repeat_reply": "Already told you once. Metal doesn't bend faster when you repeat yourself.",
+  "wake_reply": "She folds one scarred forearm over her eyes and groans without opening them. 'Unless a hull bay just popped a weld, come back after six.'"
 }

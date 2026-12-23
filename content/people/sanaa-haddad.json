@@ -251,15 +251,62 @@
     },
     {
       "ask": [
-        "earth",
-        "long life",
-        "copies",
-        "copy",
-        "heir",
-        "heirs",
-        "places"
+        "earth"
       ],
-      "says": "Independent salvage isn't glamorous, just honest. Better to own one working tug than wait on a century of Earth dividends.",
+      "says": "Better to own one working tug than wait on a century of Earth dividends.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "long life",
+        "long-life"
+      ],
+      "says": "I'm forty-eight and my winch still pulls straight. Good enough.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "copy",
+        "copies"
+      ],
+      "says": "A fresh body won't remember where the hull pinches, though maybe it won't ache either.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs"
+      ],
+      "says": "Put your tug on a clean registry line—salvage courts chew up estates fast.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "places",
+        "berths",
+        "north berths"
+      ],
+      "says": "Independent berths sit along the south arm; scheduled giants hog the North Berths.",
       "when": [
         {
           "type": "always"
@@ -267,5 +314,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Morning. Watch your shins on the winch line and say what you came for.",
+  "refusal_reply": "Fair call. Better than dragging dead weight on a three-week charter.",
+  "repeat_reply": "Already gave it to you straight. I don't keep a softer version hidden in my locker.",
+  "wake_reply": "She swings both bare feet to the deck, brass wrench clinking against the bed rail as she checks the hatch. 'No salvage call? Then turn out the strip.'"
 }

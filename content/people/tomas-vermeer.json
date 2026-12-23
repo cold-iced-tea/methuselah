@@ -333,13 +333,61 @@
       "ask": [
         "meera",
         "neighbours",
-        "neighbors",
-        "prices",
-        "earth",
-        "long life",
-        "heir"
+        "neighbors"
       ],
-      "says": "Meera keeps the archive from turning into soup. Everything else—Earth carriers, heirs, Mars packets—gets filed in the next tray.",
+      "says": "Meera keeps the archive from turning into soup. Quietest pair of eyes in the building.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "prices",
+        "fee",
+        "fees"
+      ],
+      "says": "Port filings carry flat stamp fees—nothing extravagant, just plenty of waiting.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth"
+      ],
+      "says": "Earth carriers come in with double-sealed folders and twice the paperwork.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "long life",
+        "long-life"
+      ],
+      "says": "Never budgeted for a drum cycle. Barely budget for decent tea.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "heir",
+        "heirs"
+      ],
+      "says": "Same form as at the Civic Registry—file it once, sleep better.",
       "when": [
         {
           "type": "always"
@@ -347,5 +395,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Morning. Carbon slip on top, blue copy underneath—what do you need checked?",
+  "refusal_reply": "Fine by me. One fewer signature to chase before Friday.",
+  "repeat_reply": "I read straight off the docket the first time. Nothing changed between then and now.",
+  "wake_reply": "He fumbles blindly for his spectacles, squinting until the doorframe comes back into focus. 'Inspectorate opens at seven. Put it in the red tray.'"
 }

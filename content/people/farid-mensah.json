@@ -370,14 +370,48 @@
     },
     {
       "ask": [
-        "earth",
+        "earth"
+      ],
+      "says": "Old Earth families buy rock claims they won't mine for forty years. Gives the market slow, deep pockets.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "long life",
-        "copies",
+        "long-life"
+      ],
+      "says": "Time looks very different when your treatment calendar stays open. Changes how you price a lease.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "copy",
+        "copies"
+      ],
+      "says": "On Ceres, a copy inherits nothing automatically. Keeps my title sheets cleaner than Mars's, thank heavens.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "heir",
         "heirs"
       ],
-      "says": "Old Earth families buy claims they won't mine for forty years. Time looks different when your treatment calendar stays open.",
+      "says": "Always register a named heir before you buy equity. Unclaimed stakes stall the whole exchange.",
       "when": [
         {
           "type": "always"
@@ -385,5 +419,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Good day. Pull up a chair if you're looking at filings, not rumours.",
+  "refusal_reply": "Quite alright. A claim left unsigned carries no obligation.",
+  "repeat_reply": "My answer stands as recorded. I don't embellish a sheet on the second reading.",
+  "wake_reply": "He tightens the collar of his sleeping shirt with irritating neatness. 'The exchange opens at eight, and I do not quote charts from a bed.'"
 }

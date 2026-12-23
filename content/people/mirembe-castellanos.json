@@ -248,10 +248,24 @@
         "heirs",
         "will",
         "register",
-        "death",
-        "prices"
+        "death"
       ],
-      "says": "You can declare an heir anywhere, and make it legal here or at the port office. Name a real resident—relative, friend, crewmate. No heir, and whatever is left after debts goes to public auction.",
+      "says": "You can declare an heir anywhere, and make it legal here or at the Port Office. Name a real resident—relative, friend, crewmate. No heir, and whatever is left after debts goes to public auction.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "prices",
+        "fee",
+        "fees",
+        "cost"
+      ],
+      "says": "Standard registry entry is minimal; probate closes ten days after a registered death notice.",
       "when": [
         {
           "type": "always"
@@ -264,11 +278,33 @@
         "copy",
         "copies",
         "law",
-        "ceres",
-        "earth",
+        "ceres"
+      ],
+      "says": "Under Ceres law, a copy is a new person. The estate goes to the heirs and the copy starts with nothing unless named in the will.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "earth"
+      ],
+      "says": "Earth treats a copy as the same legal person, keeping debts and estates intact across bodies.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "mars"
       ],
-      "says": "Under Ceres law, a copy is a new person. The estate goes to the heirs and the copy starts with nothing unless named in the will. Earth calls them the same person; Mars holds a hearing that lasts forever.",
+      "says": "Mars holds a probate hearing that can drag on for months or years whenever a claim crosses worlds.",
       "when": [
         {
           "type": "always"
@@ -436,11 +472,36 @@
       "ask": [
         "neighbours",
         "neighbors",
-        "kofi",
-        "ships",
-        "long life"
+        "kofi"
       ],
-      "says": "Council member Venkataraman chairs our ethics desk. Mars packets leave on the Salt Ledger whenever there's a hearing contested across worlds.",
+      "says": "Council member Venkataraman chairs our ethics desk. Careful man with a tight agenda.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "ships",
+        "salt ledger",
+        "dock"
+      ],
+      "says": "Mars packets leave on the Salt Ledger whenever there's a hearing contested across worlds.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "long life",
+        "long-life"
+      ],
+      "says": "Long life lengthens the queue at my desk, nothing more. Everyone eventually signs a closing sheet.",
       "when": [
         {
           "type": "always"
@@ -448,5 +509,9 @@
       ],
       "reveals": null
     }
-  ]
+  ],
+  "greeting": "Good morning. Registry window's open—state whether you're filing, declaring, or asking.",
+  "refusal_reply": "That is your right. Nothing is entered in this ledger without your signature.",
+  "repeat_reply": "I gave you the rule verbatim. Repeating the question will not amend the statute.",
+  "wake_reply": "She pulls her hairnet straight with calm irritation before speaking. 'The dead wait until seven-thirty. So can you.'"
 }
