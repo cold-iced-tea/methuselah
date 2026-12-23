@@ -12,6 +12,7 @@ Run every turn in this order:
 4. **Propose, never decide.** Translate what the player asked into engine commands:
    - Free queries and movement: `look`, `people`, `move`, `talk`, `history`, `why`, `ledger`, `wait`.
    - Player commitments (spending money, signing, promising, taking a job, disclosing a fact, naming an heir, `act ID`, `attempt`): create the proposal, tell the player plainly what it costs in scrip, time, and risk, and wait for their answer.
+   - If the player already asked for exactly this and the cost is trivial or already known to them, their message is the answer: propose and confirm in one go. Ask again only when there is a price, a long stretch of time or a risk they have not heard. Never make them say yes twice.
    - Apply only after the player answers: `confirm ID --by-player "<exact player words>"` or `decline ID`.
 5. **Handle refusals in the world.** If the engine exits `2` (`{"ok": false, "reason": "..."}`), narrate the refusal plainly without softening or working around it. Do not reveal whether a refused fact ID is hidden or nonexistent.
 6. **Record flavour only when needed.** Use `record --with PERSON --text TEXT` for conversation worth keeping in the transcript. Remember `record` never moves money, changes facts, or edits contracts.
@@ -91,18 +92,14 @@ Public view: 08:20, noodle counter. A crew member from a berthed hauler put thre
 python3 -m methuselah --save game.db talk ines-barrow --topic "last hand" --json
 python3 -m methuselah --save game.db act check-counter-slate --json
 ```
-Suppose `talk` returns only Ines's willing line (*"didn't like a door; it was inspected"*) and `act` proposes a 10-minute check of the slate (`proposal_id: prop-14`).
+Suppose `talk` returns only Ines's willing line (*"didn't like a door; it was inspected"*) and `act` proposes a ten-minute check of the slate (`prop-14`). The player asked for it and ten minutes is a small cost, so confirm it at once:
+```sh
+python3 -m methuselah --save game.db confirm prop-14 --by-player "I look at the slate when I pass the rag" --json
+```
 
 **Storyteller:**
 > She says the last hand *"didn't like a door,"* and that it was inspected. The younger one looks away at *inspected*.
 >
-> Looking closely at the credit slate takes about ten minutes while the kettle is busy. Want to read it?
+> You take your time with the rag. The crew's line on the slate says 640. Nothing has been paid against it.
 
-**Player:**
-> "Yeah, read it."
-
-**Engine call:**
-```sh
-python3 -m methuselah --save game.db confirm prop-14 --by-player "Yeah, read it." --json
-```
-Then narrate only the exact line the engine returned on the slate, and wait.
+Then wait. If the same player had offered to pay that tab, you would name the sum and ask first.
