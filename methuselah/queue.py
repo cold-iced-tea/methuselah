@@ -22,6 +22,7 @@ def register_queue_handlers(event_log: EventLog) -> None:
     event_log.register("due_event_scheduled", _apply_due_event_scheduled)
     event_log.register("due_event_fired", _apply_due_event_fired)
     event_log.register("due_event_cancelled", _apply_due_event_cancelled)
+    event_log.register("due_event_failed", _apply_due_event_failed)
 
 
 def _apply_due_event_scheduled(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -58,6 +59,14 @@ def _apply_due_event_cancelled(conn: sqlite3.Connection, event: dict[str, Any]) 
     p = event["payload"]
     conn.execute(
         "UPDATE due_events SET status = 'cancelled' WHERE id = ? AND status = 'pending'",
+        (p["due_id"],),
+    )
+
+
+def _apply_due_event_failed(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    conn.execute(
+        "UPDATE due_events SET status = 'failed' WHERE id = ? AND status = 'pending'",
         (p["due_id"],),
     )
 
@@ -122,6 +131,23 @@ def cancel_due_event(
         actor_id="system",
         visibility="system",
         payload={"due_id": due_id, "reason": reason},
+    )
+
+
+def mark_due_event_failed(
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    due_id: str,
+    kind: str = "",
+    reason: str = "",
+) -> dict[str, Any]:
+    return event_log.append(
+        sim_time=sim_time,
+        event_type="due_event_failed",
+        actor_id="system",
+        visibility="system",
+        payload={"due_id": due_id, "kind": kind, "reason": reason},
     )
 
 

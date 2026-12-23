@@ -1026,8 +1026,20 @@ def view_jobs(
     *,
     storyteller: bool = False,
 ) -> dict[str, Any]:
-    """Return open public jobs and viewer's own active jobs."""
-    avail = conn.execute("SELECT * FROM jobs WHERE status = 'open' ORDER BY id ASC").fetchall()
+    """Return open public jobs (local jobs first) and viewer's own active jobs."""
+    p_row = conn.execute("SELECT location_id FROM people WHERE id = ?", (viewer_id,)).fetchone()
+    here = p_row["location_id"] if p_row is not None else ""
+    avail = conn.execute(
+        """
+        SELECT * FROM jobs
+        WHERE status = 'open'
+        ORDER BY
+            CASE WHEN location_id = ? THEN 0 ELSE 1 END,
+            CASE WHEN job_kind = 'shift' THEN 0 WHEN job_kind = 'delivery' THEN 1 ELSE 2 END,
+            id ASC
+        """,
+        (here,),
+    ).fetchall()
     if storyteller:
         active = conn.execute("SELECT * FROM jobs WHERE status = 'active' ORDER BY id ASC").fetchall()
     else:

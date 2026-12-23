@@ -569,11 +569,29 @@ def sign_contract_now(
     if row["status"] != "offered":
         raise RefusalError(f"Contract {contract_id} cannot be signed in state '{row['status']}'")
 
-    # Reject unauthorized strangers trying to sign and release held funds!
+    # Reject unauthorized strangers or non-living signers trying to sign and release held funds!
     parties = set(json.loads(row["parties_json"] or "[]"))
     authorized = {row["counterparty_id"]} | (parties - {row["proposer_id"]})
-    if signer_id != "system" and signer_id not in authorized:
-        raise RefusalError(f"{signer_id} is not authorized to sign contract {contract_id}")
+    if signer_id != "system":
+        if signer_id not in authorized:
+            raise RefusalError(f"{signer_id} is not authorized to sign contract {contract_id}")
+        s_row = conn.execute("SELECT status FROM people WHERE id = ?", (signer_id,)).fetchone()
+        if s_row is not None and s_row["status"] != "alive":
+            raise RefusalError(f"{signer_id} is not alive and cannot sign contract {contract_id}")
+
+    hold_account_id = row["hold_account_id"]
+    payee_account_id = row["payee_account_id"] or row["counterparty_id"]
+    contributors = json.loads(row["contributors_json"])
+
+    # Verify exact hold deposits are intact before signing!
+    expected_hold = sum(int(c["amount"]) for c in contributors) if contributors else (int(row["amount"]) if hold_account_id else 0)
+    if hold_account_id and expected_hold > 0:
+        acc_row = conn.execute("SELECT balance FROM accounts WHERE id = ?", (hold_account_id,)).fetchone()
+        held = int(acc_row["balance"]) if acc_row else 0
+        if held != expected_hold:
+            raise RefusalError(
+                f"Hold account {hold_account_id} has {held} scrip, expected exact deposit of {expected_hold}"
+            )
 
     event_log.append(
         sim_time=sim_time,
@@ -590,10 +608,6 @@ def sign_contract_now(
         due_id=f"contract:{contract_id}:expire",
         reason="contract_signed",
     )
-
-    hold_account_id = row["hold_account_id"]
-    payee_account_id = row["payee_account_id"] or row["counterparty_id"]
-    contributors = json.loads(row["contributors_json"])
 
     if hold_account_id and conn.execute("SELECT 1 FROM accounts WHERE id = ?", (hold_account_id,)).fetchone():
         held = account_balance(conn, hold_account_id)
@@ -722,6 +736,34 @@ def cancel_contract_now(
     return dict(conn.execute("SELECT * FROM contracts WHERE id = ?", (contract_id,)).fetchone())
 
 
+def cancel_offered_ship_contracts(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    ship_id: str,
+    reason: str = "ship_departed",
+) -> list[str]:
+    """Cancel and 100% refund all unsigned offered contracts linked to ship_id."""
+    offered_all = conn.execute(
+        "SELECT id, subject_id, contingent_on_ship_id, parties_json FROM contracts WHERE status = 'offered' ORDER BY created_event_seq ASC"
+    ).fetchall()
+    cancelled: list[str] = []
+    for row in offered_all:
+        parties = json.loads(row["parties_json"] or "[]")
+        if row["subject_id"] == ship_id or row["contingent_on_ship_id"] == ship_id or ship_id in parties:
+            cancel_contract_now(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                contract_id=row["id"],
+                actor_id="system",
+                reason=reason,
+            )
+            cancelled.append(row["id"])
+    return cancelled
+
+
 def settle_ship_return_contracts(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -731,6 +773,9 @@ def settle_ship_return_contracts(
     condition: str = "nominal",
 ) -> None:
     """Settle cargo repayment contracts and ship debts when a ship returns."""
+    ship_row = conn.execute("SELECT status FROM ships WHERE id = ?", (ship_id,)).fetchone()
+    if ship_row is not None and ship_row["status"] == "lost":
+        return
     ensure_account(
         conn,
         event_log,
@@ -934,6 +979,19 @@ def breach_ship_loss_contracts(
             payload={"debt_id": d["id"], "reason": "ship_lost"},
         )
 
+    berth_jobs = conn.execute(
+        "SELECT id FROM jobs WHERE status = 'active' AND job_kind = 'berth' AND subject_id = ? ORDER BY created_event_seq ASC",
+        (ship_id,),
+    ).fetchall()
+    for bj in berth_jobs:
+        event_log.append(
+            sim_time=sim_time,
+            event_type="job_ended",
+            actor_id="system",
+            visibility="public",
+            payload={"job_id": bj["id"], "status": "ended", "reason": "ship_lost"},
+        )
+
 
 def process_person_death(
     conn: sqlite3.Connection,
@@ -974,6 +1032,9 @@ def process_person_death(
         (person_id,),
     ).fetchall()
     for j in held_jobs:
+        cancel_pending_by_prefix(
+            conn, event_log, sim_time=sim_time, prefix=f"job:{j['id']}:shift:", reason="holder_died"
+        )
         event_log.append(
             sim_time=sim_time,
             event_type="job_ended",
