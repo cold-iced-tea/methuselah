@@ -1566,7 +1566,7 @@ class Engine:
                 {"command": "talk <person> --topic <text>", "description": "Ask someone present about a topic in your own words."},
                 {"command": "tell <person> --fact <id>", "description": "Share a fact you know with someone present (creates a proposal)."},
                 {"command": "act [action]", "description": "List actions you can take here now, or propose one by ID or plain words."},
-                {"command": "attempt --text <text> --acts <json>", "description": "Propose an improvised action from ordinary acts: pay, give, tell, walk, ask, take, leave, spend_time, change_trust, damage, repair, hurt, or die."},
+                {"command": "attempt --text <text> --acts <json>", "description": "Propose an improvised action from ordinary acts: pay, give, tell, walk, ask, take, steal, leave, spend_time, change_trust, damage, repair, hurt, or die."},
                 {"command": "pay <person> <amount> --for <reason>", "description": "Propose paying scrip to someone."},
                 {"command": "job list|take|work|quit", "description": "Inspect, accept, work, or leave jobs."},
                 {"command": "contract show|offer|sign", "description": "Inspect, offer, or sign contracts."},

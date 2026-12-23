@@ -70,13 +70,58 @@ PLAIN_ATTEMPT_GUIDE = (
     "You can attempt ordinary acts with --acts '[...]': "
     "pay (to, amount, for), give (to, object), tell (to, fact), walk (to), "
     "ask (who, request, optional to or meet_place + meet_in), "
-    "take (object), leave (object), spend_time (duration), "
+    "take (object), steal (object), leave (object), spend_time (duration), "
     "change_trust (who, delta), damage or repair (target, key, amount), "
     "hurt (hazard: vacuum|machine|fight|neglect, severity: minor|moderate|severe|fatal, cause), "
     "or die (cause or hazard). "
     "You never need internal IDs—for example, to risk a fatal vacuum accident, use "
     "--acts '[{\"act\":\"die\",\"cause\":\"stepped into an open airlock\"}]'."
 )
+
+# Existing physical objects by place: (slug, label, owner_id_or_None, portable)
+PLACE_OBJECT_CATALOG: dict[str, list[tuple[str, str, str | None, bool]]] = {
+    "wanjiru-counter": [
+        ("broth-crates", "broth crates", None, True),
+        ("dock-chalk", "dock chalk", None, True),
+        ("credit-slate", "credit slate", "wanjiru-lindqvist", True),
+        ("soup-kettle", "soup kettle", "wanjiru-lindqvist", False),
+    ],
+    "docks-counter": [
+        ("broth-crates", "broth crates", None, True),
+        ("dock-chalk", "dock chalk", None, True),
+        ("credit-slate", "credit slate", "wanjiru-lindqvist", True),
+        ("soup-kettle", "soup kettle", "wanjiru-lindqvist", False),
+    ],
+    "docks-concourse": [
+        ("packing-strap", "packing strap", None, True),
+        ("dock-clipboard", "dock clipboard", "amara-ndiaye", True),
+    ],
+    "old-company-decks-3": [
+        ("bunk-ledger", "bunk ledger", "jorgen-maki", True),
+        ("spare-blanket", "spare blanket", None, True),
+    ],
+    "old-company-decks": [
+        ("bunk-ledger", "bunk ledger", "jorgen-maki", True),
+        ("spare-blanket", "spare blanket", None, True),
+    ],
+    "repair-yard": [
+        ("torque-wrench", "torque wrench", "petra-solis", True),
+        ("spare-gasket", "spare gasket", None, True),
+    ],
+    "port-office": [
+        ("port-stamp", "port stamp", "meera-bhatt", True),
+    ],
+    "civic-registry": [
+        ("registry-seal", "registry seal", "mirembe-castellanos", True),
+    ],
+    "clinic-spinning-ward": [
+        ("intake-clipboard", "intake clipboard", "sunniva-achebe", True),
+        ("bandage-kit", "bandage kit", None, True),
+    ],
+    "berth-14": [
+        ("mooring-pin", "mooring pin", None, True),
+    ],
+}
 
 # Declared physical value specifications: (min, max, default, worse_direction, ships_only)
 # worse_direction = +1 means higher is worse (damage adds, repair subtracts)
@@ -114,6 +159,7 @@ ALLOWED_ACTS = {
     "walk",
     "ask",
     "take",
+    "steal",
     "leave",
     "spend_time",
     "wait",
@@ -132,6 +178,7 @@ _ACT_ALLOWED_KEYS: dict[str, set[str]] = {
     "walk": {"act", "to"},
     "ask": {"act", "who", "request", "to", "meet_place", "meet_in"},
     "take": {"act", "object"},
+    "steal": {"act", "object"},
     "leave": {"act", "object"},
     "spend_time": {"act", "duration", "minutes"},
     "change_trust": {"act", "who", "delta", "note"},
@@ -394,11 +441,135 @@ class _SimContext:
     object_states: dict[str, dict[str, str] | None] = field(default_factory=dict)
 
 
-def _get_sim_object_state(conn: sqlite3.Connection, ctx: _SimContext, slug: str) -> dict[str, str] | None:
+def _seed_world_objects(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+    """Build the default catalog of existing objects from live places, people, and situation bindings."""
+    objs: dict[str, dict[str, Any]] = {}
+    existing_places = {r["id"] for r in conn.execute("SELECT id FROM places").fetchall()}
+    existing_people = {r["id"] for r in conn.execute("SELECT id FROM people").fetchall()}
+
+    for place_id, entries in PLACE_OBJECT_CATALOG.items():
+        if place_id not in existing_places:
+            continue
+        for slug, label, owner_id, portable in entries:
+            if slug in objs:
+                continue
+            resolved_owner = owner_id if (owner_id and owner_id in existing_people) else None
+            objs[slug] = {
+                "slug": slug,
+                "label": label,
+                "owner_id": resolved_owner,
+                "holder_type": "place",
+                "holder_id": place_id,
+                "portable": portable,
+                "requires_fact": None,
+            }
+
+    # Include situation-bound physical objects (with owners and visibility guards)
+    for row in conn.execute("SELECT bindings_json FROM situations").fetchall():
+        bindings = json.loads(row["bindings_json"])
+        for role, b in bindings.items():
+            if not isinstance(b, dict) or b.get("type") != "object":
+                continue
+            oid = str(b.get("id") or "").strip()
+            if not oid:
+                continue
+            slug = _slugify_object(oid)
+            label = str(b.get("label") or oid.replace("-", " "))
+            if role == "readings":
+                bunks = (bindings.get("bunks") or {}).get("id")
+                former = (bindings.get("former_hand") or {}).get("id")
+                rfact = (bindings.get("readings_fact") or {}).get("id")
+                if bunks in existing_places:
+                    objs[slug] = {
+                        "slug": slug,
+                        "label": label,
+                        "owner_id": former if former in existing_people else None,
+                        "holder_type": "place",
+                        "holder_id": bunks,
+                        "portable": True,
+                        "requires_fact": rfact,
+                    }
+            elif role in ("ledger", "note"):
+                reg = (bindings.get("registry") or {}).get("id")
+                clerk = (bindings.get("clerk") or {}).get("id")
+                nfact = (bindings.get("note_fact") or {}).get("id") if role == "note" else None
+                if reg in existing_places:
+                    objs[slug] = {
+                        "slug": slug,
+                        "label": label,
+                        "owner_id": clerk if clerk in existing_people else None,
+                        "holder_type": "place",
+                        "holder_id": reg,
+                        "portable": True,
+                        "requires_fact": nfact,
+                    }
+            else:
+                # Non-portable structural/world objects (seals, claims, rigs)
+                loc = (
+                    (bindings.get("berth") or {}).get("id")
+                    or (bindings.get("exchange") or {}).get("id")
+                    or next(iter(sorted(existing_places)), "")
+                )
+                objs[slug] = {
+                    "slug": slug,
+                    "label": label,
+                    "owner_id": None,
+                    "holder_type": "place",
+                    "holder_id": loc,
+                    "portable": False,
+                    "requires_fact": None,
+                }
+    return objs
+
+
+def _get_sim_object_state(conn: sqlite3.Connection, ctx: _SimContext, slug: str) -> dict[str, Any] | None:
     if slug not in ctx.object_states:
         raw = get_attribute(conn, f"object:{slug}", "state", None)
-        ctx.object_states[slug] = dict(raw) if isinstance(raw, dict) else None
+        if isinstance(raw, dict):
+            ctx.object_states[slug] = dict(raw)
+        else:
+            seeded = _seed_world_objects(conn)
+            ctx.object_states[slug] = dict(seeded[slug]) if slug in seeded else None
     return ctx.object_states[slug]
+
+
+def _resolve_existing_object(
+    conn: sqlite3.Connection,
+    ctx: _SimContext,
+    query: str,
+) -> tuple[str, dict[str, Any]]:
+    """Resolve an existing object by slug or plain label; refuses nonexistent or hidden unlearned objects."""
+    if not isinstance(query, str) or not query.strip():
+        raise RefusalError("Object cannot be empty")
+    q = query.strip()
+    slug = _slugify_object(q)
+    if _is_existing_entity_id(conn, slug):
+        raise RefusalError("That is not a portable object")
+
+    st = _get_sim_object_state(conn, ctx, slug)
+    if st is None:
+        # Try loose label match against seeded & tracked objects at current place or carried by player
+        ql = q.lower()
+        seeded = _seed_world_objects(conn)
+        for s_slug, s_info in seeded.items():
+            cur = _get_sim_object_state(conn, ctx, s_slug) or s_info
+            if ql == str(cur.get("label", "")).lower() or ql in str(cur.get("label", "")).lower():
+                slug, st = s_slug, cur
+                break
+
+    if st is None:
+        raise RefusalError(f"No such object is here: {q}")
+
+    req_fact = st.get("requires_fact")
+    if req_fact and not person_knows(conn, ctx.player_id, str(req_fact)):
+        raise RefusalError(f"No such object is here: {q}")
+
+    return slug, st
+
+
+def _is_person_awake(activity: str) -> bool:
+    act = (activity or "").strip().lower()
+    return not (act.startswith("sleeping") or act.startswith("asleep"))
 
 
 def validate_and_plan_acts(
@@ -521,9 +692,7 @@ def validate_and_plan_acts(
                 raise RefusalError("give requires a non-empty 'to' recipient")
             if not isinstance(obj_name, str) or not obj_name.strip():
                 raise RefusalError("give requires a non-empty 'object' (or 'amount' for scrip)")
-            slug = _slugify_object(obj_name)
-            if _is_existing_entity_id(engine.conn, slug):
-                raise RefusalError("That is not a portable object")
+            slug, st = _resolve_existing_object(engine.conn, ctx, obj_name)
             recipient = _resolve_person_at(
                 engine,
                 to_q,
@@ -534,20 +703,19 @@ def validate_and_plan_acts(
                 met_ids=ctx.met_ids,
                 allow_self=False,
             )
-            st = _get_sim_object_state(engine.conn, ctx, slug)
-            if st is None or st.get("holder_type") != "person" or st.get("holder_id") != ctx.player_id:
+            if st.get("holder_type") != "person" or st.get("holder_id") != ctx.player_id:
                 raise RefusalError(f"You are not carrying '{obj_name.strip()}'")
-            ctx.object_states[slug] = {
-                "label": st.get("label") or obj_name.strip(),
-                "holder_type": "person",
-                "holder_id": str(recipient["id"]),
-            }
+            updated = dict(st)
+            updated["holder_type"] = "person"
+            updated["holder_id"] = str(recipient["id"])
+            updated["owner_id"] = str(recipient["id"])
+            ctx.object_states[slug] = updated
             plan.append(
                 {
                     "act": "give",
                     "to_person_id": str(recipient["id"]),
                     "object_slug": slug,
-                    "object_label": st.get("label") or obj_name.strip(),
+                    "object_label": str(st.get("label") or obj_name.strip()),
                 }
             )
 
@@ -686,41 +854,72 @@ def validate_and_plan_acts(
             obj_name = raw_act.get("object")
             if not isinstance(obj_name, str) or not obj_name.strip():
                 raise RefusalError("take requires a non-empty 'object'")
-            slug = _slugify_object(obj_name)
-            if _is_existing_entity_id(engine.conn, slug):
-                raise RefusalError("That is not a portable object")
-            st = _get_sim_object_state(engine.conn, ctx, slug)
-            if st is not None:
-                if st.get("holder_type") == "person":
-                    if st.get("holder_id") == ctx.player_id:
-                        raise RefusalError(f"You are already carrying '{obj_name.strip()}'")
-                    raise RefusalError("Someone else is holding that object")
-                if st.get("holder_type") == "place" and st.get("holder_id") != ctx.place_id:
-                    raise RefusalError("That object is not here")
-            label = (st.get("label") if st else None) or obj_name.strip()
-            ctx.object_states[slug] = {
-                "label": label,
-                "holder_type": "person",
-                "holder_id": ctx.player_id,
-            }
+            slug, st = _resolve_existing_object(engine.conn, ctx, obj_name)
+            if not st.get("portable", True):
+                raise RefusalError(f"'{st.get('label', obj_name)}' cannot be carried away")
+            if st.get("holder_type") == "person":
+                if st.get("holder_id") == ctx.player_id:
+                    raise RefusalError(f"You are already carrying '{st.get('label', obj_name)}'")
+                raise RefusalError("Someone else is holding that object")
+            if st.get("holder_type") == "place" and st.get("holder_id") != ctx.place_id:
+                raise RefusalError(f"No such object is here: {obj_name.strip()}")
+            owner_id = st.get("owner_id")
+            if owner_id and owner_id != ctx.player_id:
+                raise RefusalError(
+                    "That belongs to someone else; ask for it or use 'steal' if you mean to take it without permission"
+                )
+            label = str(st.get("label") or obj_name.strip())
+            updated = dict(st)
+            updated["holder_type"] = "person"
+            updated["holder_id"] = ctx.player_id
+            ctx.object_states[slug] = updated
             plan.append({"act": "take", "object_slug": slug, "object_label": label})
+
+        elif verb == "steal":
+            obj_name = raw_act.get("object")
+            if not isinstance(obj_name, str) or not obj_name.strip():
+                raise RefusalError("steal requires a non-empty 'object'")
+            slug, st = _resolve_existing_object(engine.conn, ctx, obj_name)
+            if not st.get("portable", True):
+                raise RefusalError(f"'{st.get('label', obj_name)}' cannot be carried away")
+            if st.get("holder_type") == "person" and st.get("holder_id") == ctx.player_id:
+                raise RefusalError(f"You are already carrying '{st.get('label', obj_name)}'")
+            # Object must be here (either at sim_place or held by someone present at sim_place)
+            if st.get("holder_type") == "place" and st.get("holder_id") != ctx.place_id:
+                raise RefusalError(f"No such object is here: {obj_name.strip()}")
+            if st.get("holder_type") == "person":
+                present_ids = {r["id"] for r, _, _ in people_at_place(engine.conn, ctx.place_id, ctx.sim_time)}
+                if st.get("holder_id") not in present_ids:
+                    raise RefusalError(f"No such object is here: {obj_name.strip()}")
+            owner_id = st.get("owner_id")
+            if not owner_id or owner_id == ctx.player_id:
+                raise RefusalError("That does not belong to someone else; use 'take' instead")
+            label = str(st.get("label") or obj_name.strip())
+            updated = dict(st)
+            updated["holder_type"] = "person"
+            updated["holder_id"] = ctx.player_id
+            ctx.object_states[slug] = updated
+            plan.append(
+                {
+                    "act": "steal",
+                    "object_slug": slug,
+                    "object_label": label,
+                    "owner_id": str(owner_id),
+                }
+            )
 
         elif verb == "leave":
             obj_name = raw_act.get("object")
             if not isinstance(obj_name, str) or not obj_name.strip():
                 raise RefusalError("leave requires a non-empty 'object'")
-            slug = _slugify_object(obj_name)
-            if _is_existing_entity_id(engine.conn, slug):
-                raise RefusalError("That is not a portable object")
-            st = _get_sim_object_state(engine.conn, ctx, slug)
-            if st is None or st.get("holder_type") != "person" or st.get("holder_id") != ctx.player_id:
+            slug, st = _resolve_existing_object(engine.conn, ctx, obj_name)
+            if st.get("holder_type") != "person" or st.get("holder_id") != ctx.player_id:
                 raise RefusalError(f"You are not carrying '{obj_name.strip()}'")
-            label = st.get("label") or obj_name.strip()
-            ctx.object_states[slug] = {
-                "label": label,
-                "holder_type": "place",
-                "holder_id": ctx.place_id,
-            }
+            label = str(st.get("label") or obj_name.strip())
+            updated = dict(st)
+            updated["holder_type"] = "place"
+            updated["holder_id"] = ctx.place_id
+            ctx.object_states[slug] = updated
             plan.append({"act": "leave", "object_slug": slug, "object_label": label})
 
         elif verb == "spend_time":
@@ -1044,6 +1243,10 @@ def confirm_attempt(
             st = get_attribute(engine.conn, f"object:{slug}", "state", None)
             if not isinstance(st, dict) or st.get("holder_type") != "person" or st.get("holder_id") != cur_player["id"]:
                 raise RefusalError(f"You are no longer carrying '{item['object_label']}'")
+            updated_give = dict(st)
+            updated_give["holder_type"] = "person"
+            updated_give["holder_id"] = npc["id"]
+            updated_give["owner_id"] = npc["id"]
             engine.log.append(
                 sim_time=cur_time,
                 event_type="attribute_set",
@@ -1053,11 +1256,7 @@ def confirm_attempt(
                 payload={
                     "subject_id": f"object:{slug}",
                     "key": "state",
-                    "value": {
-                        "label": item["object_label"],
-                        "holder_type": "person",
-                        "holder_id": npc["id"],
-                    },
+                    "value": updated_give,
                 },
             )
             outcomes.append({"act": "give", "to": _person_safe_ref(npc, met_ids), "object": item["object_label"]})
@@ -1294,13 +1493,26 @@ def confirm_attempt(
         elif verb == "take":
             slug = item["object_slug"]
             st = get_attribute(engine.conn, f"object:{slug}", "state", None)
-            if isinstance(st, dict):
-                if st.get("holder_type") == "person":
-                    if st.get("holder_id") == cur_player["id"]:
-                        raise RefusalError(f"You are already carrying '{item['object_label']}'")
-                    raise RefusalError("Someone else is holding that object")
-                if st.get("holder_type") == "place" and st.get("holder_id") != cur_player["location_id"]:
-                    raise RefusalError("That object is not here")
+            if not isinstance(st, dict):
+                st = _seed_world_objects(engine.conn).get(slug)
+            if not isinstance(st, dict):
+                raise RefusalError(f"No such object is here: {item['object_label']}")
+            if not st.get("portable", True):
+                raise RefusalError(f"'{item['object_label']}' cannot be carried away")
+            if st.get("holder_type") == "person":
+                if st.get("holder_id") == cur_player["id"]:
+                    raise RefusalError(f"You are already carrying '{item['object_label']}'")
+                raise RefusalError("Someone else is holding that object")
+            if st.get("holder_type") == "place" and st.get("holder_id") != cur_player["location_id"]:
+                raise RefusalError("That object is not here")
+            if st.get("owner_id") and st.get("owner_id") != cur_player["id"]:
+                raise RefusalError(
+                    "That belongs to someone else; ask for it or use 'steal' if you mean to take it without permission"
+                )
+            updated_take = dict(st)
+            updated_take["label"] = item["object_label"]
+            updated_take["holder_type"] = "person"
+            updated_take["holder_id"] = cur_player["id"]
             engine.log.append(
                 sim_time=cur_time,
                 event_type="attribute_set",
@@ -1310,20 +1522,174 @@ def confirm_attempt(
                 payload={
                     "subject_id": f"object:{slug}",
                     "key": "state",
-                    "value": {
-                        "label": item["object_label"],
-                        "holder_type": "person",
-                        "holder_id": cur_player["id"],
-                    },
+                    "value": updated_take,
                 },
             )
             outcomes.append({"act": "take", "object": item["object_label"]})
+
+        elif verb == "steal":
+            slug = item["object_slug"]
+            st = get_attribute(engine.conn, f"object:{slug}", "state", None)
+            if not isinstance(st, dict):
+                st = _seed_world_objects(engine.conn).get(slug)
+            if not isinstance(st, dict):
+                raise RefusalError(f"No such object is here: {item['object_label']}")
+            if not st.get("portable", True):
+                raise RefusalError(f"'{item['object_label']}' cannot be carried away")
+            owner_id = st.get("owner_id")
+            if not owner_id or owner_id == cur_player["id"]:
+                raise RefusalError("That does not belong to someone else; use 'take' instead")
+            if st.get("holder_type") == "place" and st.get("holder_id") != cur_player["location_id"]:
+                raise RefusalError("That object is not here")
+
+            awake_present = [
+                p_row
+                for p_row, _loc, act_str in people_at_place(engine.conn, cur_player["location_id"], cur_time)
+                if p_row["id"] != cur_player["id"] and _is_person_awake(act_str)
+            ]
+            awake_ids = {p["id"] for p in awake_present}
+            owner_awake_here = owner_id in awake_ids
+            noticed_refs = [_person_safe_ref(p, met_ids) for p in awake_present]
+
+            if owner_awake_here:
+                # Caught red-handed by the awake owner: theft fails, trust drops, witness trace posted.
+                engine.log.append(
+                    sim_time=cur_time,
+                    event_type="relationship_updated",
+                    actor_id=owner_id,
+                    location_id=cur_player["location_id"],
+                    visibility="private",
+                    payload={
+                        "person_id": owner_id,
+                        "target_id": cur_player["id"],
+                        "trust_delta": -15,
+                        "note": f"Caught {cur_player['name']} trying to steal {item['object_label']}",
+                    },
+                )
+                for bystander in awake_present:
+                    if bystander["id"] == owner_id:
+                        continue
+                    engine.log.append(
+                        sim_time=cur_time,
+                        event_type="relationship_updated",
+                        actor_id=bystander["id"],
+                        location_id=cur_player["location_id"],
+                        visibility="private",
+                        payload={
+                            "person_id": bystander["id"],
+                            "target_id": cur_player["id"],
+                            "trust_delta": -5,
+                            "note": f"Saw {cur_player['name']} try to steal {item['object_label']}",
+                        },
+                    )
+                next_tr = int(get_meta(engine.conn, "next_trace_num", "1") or "1")
+                engine.log.append(
+                    sim_time=cur_time,
+                    event_type="trace_added",
+                    actor_id="system",
+                    location_id=cur_player["location_id"],
+                    visibility="public",
+                    payload={
+                        "trace_id": f"trace-{next_tr:04d}",
+                        "place_id": cur_player["location_id"],
+                        "channel": "witness",
+                        "visibility": "public",
+                        "title": "Caught reaching for someone's property",
+                        "summary": f"{cur_player['name']} was caught reaching for {item['object_label']} here.",
+                        "increment_counter": True,
+                    },
+                )
+                outcomes.append(
+                    {
+                        "act": "steal",
+                        "object": item["object_label"],
+                        "stolen": False,
+                        "caught": True,
+                        "noticed_by": noticed_refs,
+                    }
+                )
+            else:
+                # Owner is absent or asleep: object is taken, keeping its original owner_id!
+                updated_steal = dict(st)
+                updated_steal["label"] = item["object_label"]
+                updated_steal["holder_type"] = "person"
+                updated_steal["holder_id"] = cur_player["id"]
+                engine.log.append(
+                    sim_time=cur_time,
+                    event_type="attribute_set",
+                    actor_id=cur_player["id"],
+                    location_id=cur_player["location_id"],
+                    visibility="public",
+                    payload={
+                        "subject_id": f"object:{slug}",
+                        "key": "state",
+                        "value": updated_steal,
+                    },
+                )
+                if awake_present:
+                    for witness in awake_present:
+                        engine.log.append(
+                            sim_time=cur_time,
+                            event_type="relationship_updated",
+                            actor_id=witness["id"],
+                            location_id=cur_player["location_id"],
+                            visibility="private",
+                            payload={
+                                "person_id": witness["id"],
+                                "target_id": cur_player["id"],
+                                "trust_delta": -5,
+                                "note": f"Witnessed {cur_player['name']} taking {item['object_label']}",
+                            },
+                        )
+                    engine.log.append(
+                        sim_time=cur_time,
+                        event_type="relationship_updated",
+                        actor_id=owner_id,
+                        location_id=cur_player["location_id"],
+                        visibility="private",
+                        payload={
+                            "person_id": owner_id,
+                            "target_id": cur_player["id"],
+                            "trust_delta": -10,
+                            "note": f"Word got back that {cur_player['name']} took {item['object_label']}",
+                        },
+                    )
+                    next_tr = int(get_meta(engine.conn, "next_trace_num", "1") or "1")
+                    engine.log.append(
+                        sim_time=cur_time,
+                        event_type="trace_added",
+                        actor_id="system",
+                        location_id=cur_player["location_id"],
+                        visibility="public",
+                        payload={
+                            "trace_id": f"trace-{next_tr:04d}",
+                            "place_id": cur_player["location_id"],
+                            "channel": "witness",
+                            "visibility": "public",
+                            "title": "Witnessed theft",
+                            "summary": f"Witnesses saw {cur_player['name']} walk off with {item['object_label']}.",
+                            "increment_counter": True,
+                        },
+                    )
+                outcomes.append(
+                    {
+                        "act": "steal",
+                        "object": item["object_label"],
+                        "stolen": True,
+                        "caught": False,
+                        "noticed_by": noticed_refs,
+                    }
+                )
 
         elif verb == "leave":
             slug = item["object_slug"]
             st = get_attribute(engine.conn, f"object:{slug}", "state", None)
             if not isinstance(st, dict) or st.get("holder_type") != "person" or st.get("holder_id") != cur_player["id"]:
                 raise RefusalError(f"You are not carrying '{item['object_label']}'")
+            updated_leave = dict(st)
+            updated_leave["label"] = item["object_label"]
+            updated_leave["holder_type"] = "place"
+            updated_leave["holder_id"] = cur_player["location_id"]
             engine.log.append(
                 sim_time=cur_time,
                 event_type="attribute_set",
@@ -1333,11 +1699,7 @@ def confirm_attempt(
                 payload={
                     "subject_id": f"object:{slug}",
                     "key": "state",
-                    "value": {
-                        "label": item["object_label"],
-                        "holder_type": "place",
-                        "holder_id": cur_player["location_id"],
-                    },
+                    "value": updated_leave,
                 },
             )
             outcomes.append({"act": "leave", "object": item["object_label"], "place": cur_player["location_id"]})

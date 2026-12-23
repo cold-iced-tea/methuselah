@@ -36,7 +36,7 @@ When the player tries something not listed in `act`, translate it into a short l
 - `tell` (`to`, `fact`, optional `reveal_source`)
 - `walk` (`to`)
 - `ask` (`who`, `request`, optional `to` to walk somewhere, or `meet_place` + `meet_in` to arrange a meeting — they may refuse)
-- `take` (`object`) or `leave` (`object`)
+- `take` (`object`), `steal` (`object`), or `leave` (`object`) — works on objects that exist here; stealing owned property is noticed by anyone awake in the room
 - `spend_time` (`duration` or `minutes`)
 - `change_trust` (`who`, `delta` within `-10` to `+10`, optional `note`)
 - `damage` or `repair` (`target`, optional `key`, `amount` — only declared physical values within their range, where you stand)

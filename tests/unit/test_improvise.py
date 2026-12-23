@@ -224,13 +224,13 @@ class TestImproviseOrdinaryActs(unittest.TestCase):
         self.assertEqual(rc2, 0, d2)
         self.assertFalse(d2["data"]["result"]["acts"][1]["accepted"])
 
-        # 4) Take an object and give it to Wanjiru; get hurt (minor injury); tell known fact
+        # 4) Take an existing unowned object and give it to Wanjiru; get hurt (minor injury); tell known fact
         self.assertEqual(_cli(self.save, "talk", "tunde-bhatt", "--topic", "door")[0], 0)
         rc, d, rc2, d2 = self._attempt(
-            "Pass a brass token, relay door news, and scrape knuckles",
+            "Pass dock chalk, relay door news, and scrape knuckles",
             [
-                {"act": "take", "object": "brass token"},
-                {"act": "give", "to": "Wanjiru Lindqvist", "object": "brass token"},
+                {"act": "take", "object": "dock chalk"},
+                {"act": "give", "to": "Wanjiru Lindqvist", "object": "dock chalk"},
                 {"act": "tell", "to": "Wanjiru Lindqvist", "fact": "pm-door-inspected-clean"},
                 {"act": "hurt", "who": "$player", "severity": "minor", "cause": "scraped knuckles on latch"},
             ],
@@ -239,7 +239,7 @@ class TestImproviseOrdinaryActs(unittest.TestCase):
         self.assertEqual(rc2, 0, d2)
         with Engine(self.save) as eng:
             self.assertEqual(get_attribute(eng.conn, "kash", "health"), 90)
-            tok = get_attribute(eng.conn, "object:brass-token", "state")
+            tok = get_attribute(eng.conn, "object:dock-chalk", "state")
             self.assertEqual(tok["holder_id"], "wanjiru-lindqvist")
 
         # 5) Check rebuild + integrity pass completely
@@ -392,6 +392,61 @@ class TestImproviseOrdinaryActs(unittest.TestCase):
         self.assertEqual(bals["kash"], 0)
         self.assertEqual(bals["public-auction"], 212)
         self.assertNotEqual(_cli(self.save, "brief")[1]["data"]["public"]["player"]["id"], "dov-amadi")
+        self.assertTrue(_cli(self.save, "check", storyteller=True)[1]["data"]["ok"])
+
+    def test_taking_and_stealing_require_existing_objects_owners_and_witness_reactions(self) -> None:
+        # 1) Cannot take or steal a nonexistent object or a non-portable fixture
+        rc_none, d_none, _, _ = self._attempt("Take imaginary gold", [{"act": "take", "object": "imaginary gold"}], confirm=False)
+        self.assertEqual(rc_none, 2, d_none)
+        rc_fix, d_fix, _, _ = self._attempt("Steal bolted kettle", [{"act": "steal", "object": "soup kettle"}], confirm=False)
+        self.assertEqual(rc_fix, 2, d_fix)
+
+        # 2) Owned object (Wanjiru's credit slate) cannot be peacefully taken without permission
+        rc_own, d_own, _, _ = self._attempt("Take Wanjiru's slate", [{"act": "take", "object": "credit slate"}], confirm=False)
+        self.assertEqual(rc_own, 2, d_own)
+        self.assertIn("steal", d_own["reason"].lower())
+
+        # 3) Stealing Wanjiru's credit slate right in front of awake Wanjiru & Tunde -> caught, trust drops, witness trace posted!
+        rc_s, d_s, rc_sc, d_sc = self._attempt("Snatch the credit slate", [{"act": "steal", "object": "credit slate"}])
+        self.assertEqual(rc_s, 0, d_s)
+        self.assertEqual(rc_sc, 0, d_sc)
+        out = d_sc["data"]["result"]["acts"][0]
+        self.assertFalse(out["stolen"], out)
+        self.assertTrue(out["caught"], out)
+        self.assertTrue(len(out["noticed_by"]) >= 2, out)  # Wanjiru + Tunde
+        with Engine(self.save) as eng:
+            w_rel = eng.conn.execute(
+                "SELECT trust FROM relationships WHERE person_id='wanjiru-lindqvist' AND target_id='kash'"
+            ).fetchone()
+            t_rel = eng.conn.execute(
+                "SELECT trust FROM relationships WHERE person_id='tunde-bhatt' AND target_id='kash'"
+            ).fetchone()
+            self.assertEqual(int(w_rel["trust"]), -15)
+            self.assertEqual(int(t_rel["trust"]), -5)
+        look_traces = [tr["text"] for tr in _cli(self.save, "look")[1]["data"].get("traces", [])]
+        self.assertTrue(any("credit slate" in t.lower() for t in look_traces), look_traces)
+
+        # 4) Hidden situation object (pressure-reading recording) cannot be stolen before learning it exists!
+        self.assertEqual(_cli(self.save, "move", "old-company-decks-3")[0], 0)
+        rc_hid, d_hid, _, _ = self._attempt(
+            "Steal hidden recording",
+            [{"act": "steal", "object": "pressure-reading-recording"}],
+            confirm=False,
+        )
+        self.assertEqual(rc_hid, 2, d_hid)
+
+        # 5) Stealing Jorgen's bunk ledger at 06:50 while Deck 3 residents are sleeping -> succeeds unnoticed!
+        rc_sl, d_sl, rc_slc, d_slc = self._attempt("Slip away with bunk ledger", [{"act": "steal", "object": "bunk ledger"}])
+        self.assertEqual(rc_sl, 0, d_sl)
+        self.assertEqual(rc_slc, 0, d_slc)
+        out2 = d_slc["data"]["result"]["acts"][0]
+        self.assertTrue(out2["stolen"], out2)
+        self.assertFalse(out2["caught"], out2)
+        self.assertEqual(out2["noticed_by"], [], out2)
+        with Engine(self.save) as eng:
+            st = get_attribute(eng.conn, "object:bunk-ledger", "state")
+            self.assertEqual(st["holder_id"], "kash")
+            self.assertEqual(st["owner_id"], "jorgen-maki")
         self.assertTrue(_cli(self.save, "check", storyteller=True)[1]["data"]["ok"])
 
 
