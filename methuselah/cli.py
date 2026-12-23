@@ -491,6 +491,12 @@ def _format_text(cmd: str, data: Any) -> str:
         status = "OK" if data.get("ok") else "FAILED"
         return f"Rebuild: {status} (replayed {data.get('replayed_events', 0)} events, errors={len(data.get('errors') or [])})"
 
+    if cmd == "backup":
+        line = f"Backup saved to {data['destination']} ({data.get('event_count', 0)} events)."
+        if data.get("checkpoint_busy"):
+            line += f"\nNote: {data.get('warning', 'WAL checkpoint was busy because another reader is open.')}"
+        return line
+
     return _format_prose_fallback(data)
 
 
@@ -634,6 +640,11 @@ def _build_parser() -> argparse.ArgumentParser:
     sub.add_parser("check")
     sub.add_parser("rebuild")
 
+    p_bak = sub.add_parser("backup")
+    p_bak.add_argument("dest", nargs="?")
+    p_bak.add_argument("--to", dest="dest_flag", default=None)
+    p_bak.add_argument("--force", action="store_true")
+
     return parser
 
 
@@ -772,6 +783,11 @@ def main(argv: list[str] | None = None) -> int:
                 data = eng.check(storyteller=storyteller)
             elif cmd == "rebuild":
                 data = eng.rebuild()
+            elif cmd == "backup":
+                dest = args.dest_flag or args.dest
+                if not dest:
+                    return _emit(False, "Usage: backup <destination>", json_mode=json_mode, exit_code=1)
+                data = eng.backup(dest)
             else:
                 return _emit(False, f"Unknown command: {cmd}", json_mode=json_mode, exit_code=1)
 

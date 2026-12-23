@@ -67,7 +67,7 @@ from methuselah.queue import (
     register_queue_handlers,
     schedule_due_event,
 )
-from methuselah import improvise
+from methuselah import improvise, saves
 from methuselah.situations import (
     _required_facts_for_action,
     evaluate_all_conditions,
@@ -1156,10 +1156,23 @@ class Engine:
         sp_name = "sp_due_event"
         self.conn.execute(f"SAVEPOINT {sp_name}")
         try:
+            if not isinstance(p, dict):
+                raise ValueError("Malformed queued event payload (expected object)")
+            if "_malformed_payload_error" in p:
+                raise ValueError(str(p["_malformed_payload_error"]))
             mark_due_event_fired(self.log, sim_time=due_time, due_id=ev["id"])
             self._execute_due_event_body(ev, due_time, kind, p)
             self.conn.execute(f"RELEASE SAVEPOINT {sp_name}")
-        except (RefusalError, ValueError) as exc:
+        except (
+            RefusalError,
+            ValueError,
+            KeyError,
+            TypeError,
+            AttributeError,
+            LookupError,
+            ArithmeticError,
+            sqlite3.IntegrityError,
+        ) as exc:
             self.conn.execute(f"ROLLBACK TO SAVEPOINT {sp_name}")
             self.conn.execute(f"RELEASE SAVEPOINT {sp_name}")
             mark_due_event_failed(
@@ -1561,6 +1574,7 @@ class Engine:
                 {"command": "heir name <person>", "description": "Declare your heir (takes legal effect at the civic registry or port office)."},
                 {"command": "confirm <id> / decline <id>", "description": "Approve or drop a pending proposal."},
                 {"command": "history / why <fact> / ledger", "description": "Review what happened, how you learned a fact, and your accounts."},
+                {"command": "backup <dest>", "description": "Make a safe SQLite backup copy of this save file."},
             ],
         }
 
@@ -3244,26 +3258,10 @@ class Engine:
             }
             return view_check(full_result, storyteller=storyteller)
 
-    def rebuild(self) -> dict[str, Any]:
-        """Wipe all derived tables and reconstruct state strictly from the append-only event log."""
-        ev_tbl = self.conn.execute(
-            "SELECT name FROM sqlite_master WHERE type='table' AND name='events'"
-        ).fetchone()
-        if ev_tbl is None:
-            raise RefusalError("Save file has no events table; cannot rebuild")
-        has_campaign = self.conn.execute(
-            "SELECT 1 FROM events WHERE event_type = 'campaign_created' LIMIT 1"
-        ).fetchone()
-        if has_campaign is None:
-            raise RefusalError("Event log has no campaign_created event; cannot rebuild")
+    def backup(self, destination: str | Path) -> dict[str, Any]:
+        """Create a complete SQLite backup copy of the save file."""
+        return saves.backup_save(self.conn, self.save_path, destination)
 
-        init_schema(self.conn)
-        with self._write_tx():
-            reset_derived_tables(self.conn)
-            count = self.log.replay_all()
-        chk = self.check(storyteller=True)
-        return {
-            "replayed_events": count,
-            "ok": chk["ok"],
-            "errors": chk["errors"],
-        }
+    def rebuild(self) -> dict[str, Any]:
+        """Verify chain first, rebuild on a copy, validate, and replace the save only if valid."""
+        return saves.safe_rebuild(self.conn, self.save_path, build_event_log_fn=build_event_log)
