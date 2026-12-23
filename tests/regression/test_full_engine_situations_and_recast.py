@@ -130,8 +130,14 @@ class TestFullEngineSituationsAndRecast(RegressionTestCase):
         self.assertEqual(bal_held["kash"], 12)
         self.assertEqual(bal_held["wanjiru-lindqvist"], 0)
 
-        # Leave unsigned for 64 days (well past 3-day departure!).
-        self.assertEqual(_cli(save, "wait", "64d", "--through").returncode, 0)
+        # Leave unsigned past the 3-day departure deadline, then across the full 64-day voyage.
+        self.assertEqual(_cli(save, "wait", "4d", "--through").returncode, 0)
+        bal_expired = extract_balances(_cli(save, "ledger", storyteller=True).data)
+        self.assertEqual(bal_expired["hold:contract-patient-margin-repair-loan"], 0)
+        self.assertEqual(bal_expired["kash"], 212)
+        self.assertEqual(bal_expired["wanjiru-lindqvist"], 1700)
+
+        self.assertEqual(_cli(save, "wait", "60d", "--through").returncode, 0)
 
         bal_after = extract_balances(_cli(save, "ledger", storyteller=True).data)
         self.assertEqual(
@@ -140,7 +146,8 @@ class TestFullEngineSituationsAndRecast(RegressionTestCase):
             f"Unsigned 1,900 repair loan remained trapped in hold after 64 days! balances={bal_after}",
         )
         self.assertEqual(bal_after["kash"], 212)
-        self.assertEqual(bal_after["wanjiru-lindqvist"], 1700)
+        # On seed 1 Patient Margin returns on day 63 and now settles Wanjiru's 640 crew tab (1700 + 640 = 2340).
+        self.assertEqual(bal_after["wanjiru-lindqvist"], 1700 + 640)
 
     def test_full_10b_lost_ship_after_signing_loan_must_not_still_arrive_and_repay(self) -> None:
         """Full Finding #10 (CRITICAL): If Patient Margin is lost after signing the repair loan, it must not still arrive and repay."""

@@ -220,7 +220,7 @@
       ],
       "effects": [
         {"type": "set_fact", "fact": "$lapse_fact", "truth": false, "hidden": false},
-        {"type": "contract_set", "contract": "$rig_charter", "status": "fulfilled", "parties": ["$holder", "$charter_pilot"], "amount": 600, "terms": "Short run on $charter_ship to restart the $rig on $claim."},
+        {"type": "contract_set", "contract": "$rig_charter", "status": "active", "parties": ["$holder", "$charter_pilot"], "amount": 600, "terms": "Short run on $charter_ship to restart the $rig on $claim."},
         {"type": "adjust_trust", "person": "$holder", "other": "$player", "delta": 30, "note": "Saved $holder's occupation layer ahead of the audit."},
         {"type": "emit_trace", "where": "$port_office", "fact": "$lapse_fact", "text": "Telemetry resumed from the $rig on $claim after a service visit by $charter_ship.", "visibility": "public"},
         {
@@ -285,9 +285,9 @@
       "summary": "Escrow closes at the asking price before the quarterly audit flags the silent $rig. $holder clears the debt, while the buyer absorbs the devaluation.",
       "effects": [
         {"type": "set_value", "subject": "$claim", "key": "sale_closed", "value": true},
+        {"type": "contract_set", "contract": "$claim_sale", "status": "active", "parties": ["$holder", "$broker"], "amount": 1200, "terms": "Sale of $holder's stake in $claim closed ahead of quarterly audit."},
         {"type": "money_transfer", "from": "external:claim-buyer", "to": "$holder", "amount": 1200, "memo": "Stake sale proceeds cleared through $escrow_clerk.", "allow_debt": true},
         {"type": "set_fact", "fact": "$lapse_fact", "hidden": false},
-        {"type": "contract_set", "contract": "$claim_sale", "status": "fulfilled", "parties": ["$holder", "$broker"], "amount": 1200, "terms": "Sale of $holder's stake in $claim closed ahead of quarterly audit."},
         {"type": "emit_trace", "where": "$port_office", "fact": "$lapse_fact", "text": "Quarterly audit at $port_office flagged the dead $rig on $claim two days after escrow cleared.", "visibility": "public"},
         {"type": "resolve_situation", "situation": "drifting-claim-sale", "outcome": "sale-closes-before-audit", "summary": "$broker closed the $claim sale before the audit exposed the silent $rig."}
       ]

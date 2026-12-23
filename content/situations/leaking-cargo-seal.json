@@ -329,38 +329,33 @@
       "effects": [
         {"type": "money_transfer", "from": "hold:$repair_loan", "to": "$fitter", "amount": 1900, "memo": "Payment for replacement of $seal on $ship."},
         {"type": "contract_set", "contract": "$repair_loan", "status": "active", "parties": ["$creditor", "$ship"], "amount": 1900, "terms": "1,900 scrip paid directly to $fitter; repaid at 108 percent from $ship cargo in nine weeks."},
+        {"type": "contract_set", "contract": "$crew_tab", "status": "active", "parties": ["$ship", "$creditor"], "amount": 640, "terms": "Galley tab owed to $creditor by $ship crew, settled on return."},
         {"type": "set_value", "subject": "$ship", "key": "seal_repaired", "value": true},
         {"type": "set_value", "subject": "$ship", "key": "seal_leak_kpa_hr", "value": 0.0},
+        {"type": "contract_set", "contract": "$silence_clause", "status": "active", "parties": ["$ship", "$former_hand"], "amount": 1400, "terms": "Final voyage pay settled for $former_hand on $ship."},
         {"type": "money_transfer", "from": "$ship", "to": "$former_hand", "amount": 1400, "memo": "Final voyage pay released by $captain.", "allow_debt": true},
-        {"type": "contract_set", "contract": "$silence_clause", "status": "fulfilled", "parties": ["$ship", "$former_hand"], "amount": 1400, "terms": "Final voyage pay settled for $former_hand on $ship."},
         {"type": "adjust_trust", "person": "$former_hand", "other": "$player", "delta": 25, "note": "Kept $former_hand's name out of it."},
         {"type": "emit_trace", "where": "$yard", "fact": "$quote_fact", "text": "$fitter started replacing the $seal on $ship at $berth with funds cleared from hold.", "visibility": "public"},
         {
           "type": "schedule",
-          "after": "63d",
+          "after": "2d",
           "if": [
-            {"type": "not", "cond": {"type": "ship_status", "ship": "$ship", "status": "lost"}}
+            {"type": "ship_status", "ship": "$ship", "status": "berthed"}
           ],
           "effects": [
-            {"type": "ship_status", "ship": "$ship", "status": "arrived", "note": "$ship returned intact after the nine-week voyage with a sound $seal."},
-            {"type": "money_transfer", "from": "$ship", "to": "$creditor", "amount": 1836, "memo": "108 percent repayment of $creditor's 1,700 scrip repair loan share.", "allow_debt": true},
-            {"type": "money_transfer", "from": "$ship", "to": "$player", "amount": 216, "memo": "108 percent repayment of player's 200 scrip repair loan share.", "allow_debt": true},
-            {"type": "contract_set", "contract": "$repair_loan", "status": "fulfilled"},
-            {"type": "money_transfer", "from": "$ship", "to": "$creditor", "amount": 640, "memo": "Crew galley tab settled on return.", "allow_debt": true},
-            {"type": "contract_set", "contract": "$crew_tab", "status": "fulfilled", "parties": ["$ship", "$creditor"], "amount": 640, "terms": "Galley tab owed to $creditor by $ship crew, settled on return."},
-            {"type": "emit_trace", "where": "$port_office", "fact": "$quote_fact", "text": "$ship arrived at $berth and repaid the repair loan at 108 percent from cargo proceeds.", "visibility": "public"}
+            {"type": "ship_status", "ship": "$ship", "status": "departed", "note": "$ship cleared $berth outward bound with a newly fitted $seal."},
+            {"type": "emit_trace", "where": "$port_office", "fact": "$quote_fact", "text": "$ship cleared $berth outward bound after replacing the $seal.", "visibility": "public"}
           ]
         },
         {
           "type": "schedule",
           "after": "63d",
           "if": [
-            {"type": "not", "cond": {"type": "ship_status", "ship": "$ship", "status": "lost"}},
-            {"type": "value_compare", "subject": "$ship", "key": "applicant_signed", "op": "==", "value": true}
+            {"type": "ship_status", "ship": "$ship", "status": "departed"}
           ],
           "effects": [
-            {"type": "money_transfer", "from": "$ship", "to": "$applicant", "amount": 1400, "memo": "Voyage wage paid to $applicant on return of $ship.", "allow_debt": true},
-            {"type": "contract_set", "contract": "$applicant_berth", "status": "fulfilled", "parties": ["$ship", "$applicant"], "amount": 1400, "terms": "General-hand wage on $ship paid on return."}
+            {"type": "ship_status", "ship": "$ship", "status": "arrived", "note": "$ship returned intact after the nine-week voyage with a sound $seal."},
+            {"type": "emit_trace", "where": "$port_office", "fact": "$quote_fact", "text": "$ship arrived at $berth and repaid the repair loan at 108 percent from cargo proceeds.", "visibility": "public"}
           ]
         },
         {"type": "resolve_situation", "situation": "leaking-cargo-seal", "outcome": "repair-loan-source-protected", "summary": "$captain took the loan without naming $former_hand; $fitter replaced the $seal before departure and $former_hand was paid."}
@@ -376,6 +371,7 @@
       "effects": [
         {"type": "money_transfer", "from": "hold:$repair_loan", "to": "$fitter", "amount": 1900, "memo": "Payment for replacement of $seal on $ship."},
         {"type": "contract_set", "contract": "$repair_loan", "status": "active", "parties": ["$creditor", "$ship"], "amount": 1900, "terms": "1,900 scrip paid directly to $fitter; repaid at 108 percent from $ship cargo in nine weeks."},
+        {"type": "contract_set", "contract": "$crew_tab", "status": "active", "parties": ["$ship", "$creditor"], "amount": 640, "terms": "Galley tab owed to $creditor by $ship crew, settled on return."},
         {"type": "set_value", "subject": "$ship", "key": "seal_repaired", "value": true},
         {"type": "set_value", "subject": "$ship", "key": "seal_leak_kpa_hr", "value": 0.0},
         {"type": "contract_set", "contract": "$silence_clause", "status": "breached", "parties": ["$ship", "$former_hand"], "amount": 1400, "terms": "Non-disclosure clause invoked against $former_hand regarding $ship defects."},
@@ -383,30 +379,24 @@
         {"type": "emit_trace", "where": "$bunks", "fact": "$clause_fact", "text": "$former_hand lost back pay after being named as the source of $readings.", "visibility": "public"},
         {
           "type": "schedule",
-          "after": "63d",
+          "after": "2d",
           "if": [
-            {"type": "not", "cond": {"type": "ship_status", "ship": "$ship", "status": "lost"}}
+            {"type": "ship_status", "ship": "$ship", "status": "berthed"}
           ],
           "effects": [
-            {"type": "ship_status", "ship": "$ship", "status": "arrived", "note": "$ship returned intact after the nine-week voyage with a sound $seal."},
-            {"type": "money_transfer", "from": "$ship", "to": "$creditor", "amount": 1836, "memo": "108 percent repayment of $creditor's 1,700 scrip repair loan share.", "allow_debt": true},
-            {"type": "money_transfer", "from": "$ship", "to": "$player", "amount": 216, "memo": "108 percent repayment of player's 200 scrip repair loan share.", "allow_debt": true},
-            {"type": "contract_set", "contract": "$repair_loan", "status": "fulfilled"},
-            {"type": "money_transfer", "from": "$ship", "to": "$creditor", "amount": 640, "memo": "Crew galley tab settled on return.", "allow_debt": true},
-            {"type": "contract_set", "contract": "$crew_tab", "status": "fulfilled", "parties": ["$ship", "$creditor"], "amount": 640, "terms": "Galley tab owed to $creditor by $ship crew, settled on return."},
-            {"type": "emit_trace", "where": "$port_office", "fact": "$quote_fact", "text": "$ship arrived at $berth and repaid the repair loan at 108 percent from cargo proceeds.", "visibility": "public"}
+            {"type": "ship_status", "ship": "$ship", "status": "departed", "note": "$ship cleared $berth outward bound with a newly fitted $seal."},
+            {"type": "emit_trace", "where": "$port_office", "fact": "$quote_fact", "text": "$ship cleared $berth outward bound after replacing the $seal.", "visibility": "public"}
           ]
         },
         {
           "type": "schedule",
           "after": "63d",
           "if": [
-            {"type": "not", "cond": {"type": "ship_status", "ship": "$ship", "status": "lost"}},
-            {"type": "value_compare", "subject": "$ship", "key": "applicant_signed", "op": "==", "value": true}
+            {"type": "ship_status", "ship": "$ship", "status": "departed"}
           ],
           "effects": [
-            {"type": "money_transfer", "from": "$ship", "to": "$applicant", "amount": 1400, "memo": "Voyage wage paid to $applicant on return of $ship.", "allow_debt": true},
-            {"type": "contract_set", "contract": "$applicant_berth", "status": "fulfilled", "parties": ["$ship", "$applicant"], "amount": 1400, "terms": "General-hand wage on $ship paid on return."}
+            {"type": "ship_status", "ship": "$ship", "status": "arrived", "note": "$ship returned intact after the nine-week voyage with a sound $seal."},
+            {"type": "emit_trace", "where": "$port_office", "fact": "$quote_fact", "text": "$ship arrived at $berth and repaid the repair loan at 108 percent from cargo proceeds.", "visibility": "public"}
           ]
         },
         {"type": "resolve_situation", "situation": "leaking-cargo-seal", "outcome": "repair-loan-source-exposed", "summary": "The $seal on $ship is replaced, but $captain invoked the silence clause against $former_hand."}

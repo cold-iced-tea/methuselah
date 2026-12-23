@@ -25,6 +25,7 @@ DERIVED_TABLES = [
     "facts",
     "knowledge_claims",
     "attributes",
+    "obligations",
     "debts",
     "contracts",
     "hold_deposits",
@@ -260,6 +261,33 @@ CREATE TABLE IF NOT EXISTS attributes (
     updated_event_seq INTEGER NOT NULL,
     PRIMARY KEY (subject_id, key)
 );
+
+CREATE TABLE IF NOT EXISTS obligations (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    contract_id TEXT,
+    job_id TEXT,
+    payer_id TEXT NOT NULL,
+    payee_id TEXT NOT NULL,
+    estate_owner_id TEXT,
+    amount INTEGER NOT NULL,
+    paid_amount INTEGER NOT NULL DEFAULT 0,
+    due_kind TEXT NOT NULL DEFAULT 'manual',
+    due_ship_id TEXT,
+    due_at TEXT,
+    status TEXT NOT NULL DEFAULT 'open',
+    reason TEXT NOT NULL DEFAULT '',
+    situation_id TEXT,
+    debt_id TEXT,
+    created_at TEXT NOT NULL,
+    settled_at TEXT,
+    created_event_seq INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_obligations_contract ON obligations(contract_id);
+CREATE INDEX IF NOT EXISTS idx_obligations_ship ON obligations(due_ship_id, status);
+CREATE INDEX IF NOT EXISTS idx_obligations_payer ON obligations(payer_id, status);
+CREATE INDEX IF NOT EXISTS idx_obligations_payee ON obligations(payee_id, status);
 
 CREATE TABLE IF NOT EXISTS debts (
     id TEXT PRIMARY KEY,
@@ -500,6 +528,7 @@ def reset_derived_tables(conn: sqlite3.Connection) -> None:
         "hold_deposits",
         "contracts",
         "debts",
+        "obligations",
         "attributes",
         "knowledge_claims",
         "facts",

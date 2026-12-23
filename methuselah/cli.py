@@ -574,6 +574,9 @@ def _build_parser() -> argparse.ArgumentParser:
     c_show = c_sub.add_parser("show")
     c_show.add_argument("contract_id", nargs="?")
 
+    c_cancel = c_sub.add_parser("cancel")
+    c_cancel.add_argument("contract_id")
+
     p_job = sub.add_parser("job")
     j_sub = p_job.add_subparsers(dest="job_cmd")
     j_sub.add_parser("list")
@@ -705,8 +708,10 @@ def main(argv: list[str] | None = None) -> int:
                     data = eng.contract_sign(args.contract_id, by=args.by)
                 elif args.contract_cmd == "show":
                     data = eng.contract_show(args.contract_id, storyteller=storyteller)
+                elif args.contract_cmd == "cancel":
+                    data = eng.contract_cancel(args.contract_id)
                 else:
-                    return _emit(False, "Usage: contract offer|sign|show", json_mode=json_mode, exit_code=1)
+                    return _emit(False, "Usage: contract offer|sign|show|cancel", json_mode=json_mode, exit_code=1)
             elif cmd == "job":
                 if args.job_cmd == "list":
                     data = eng.job_list(storyteller=storyteller)

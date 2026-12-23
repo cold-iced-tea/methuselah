@@ -39,17 +39,28 @@ from methuselah.knowledge import (
     verify_knowledge,
 )
 from methuselah.ledger import account_balance, register_ledger_handlers, verify_ledger
-from methuselah.operations import (
-    RefusalError,
-    breach_ship_loss_contracts,
-    cancel_contract_now,
-    ensure_account,
-    grant_claim,
+from methuselah.obligations import (
+    assert_valid_payee,
+    book_ship_berth,
+    cancel_player_contract_offer,
+    complete_shift_wage,
+    handle_carrier_arrive,
+    handle_carrier_depart,
+    handle_contract_expiry,
+    handle_estate_release,
+    handle_voyage_depart,
+    handle_voyage_outcome,
     offer_contract_now,
     process_person_death,
-    refund_hold_account,
-    settle_ship_return_contracts,
+    register_ship_contract_obligations,
+    release_ship_berth,
     sign_contract_now,
+    verify_obligations,
+)
+from methuselah.operations import (
+    RefusalError,
+    ensure_account,
+    grant_claim,
     transfer_money,
 )
 from methuselah.queue import (
@@ -995,6 +1006,18 @@ class Engine:
                             "increment_counter": False,
                         },
                     )
+                    register_ship_contract_obligations(
+                        self.conn,
+                        self.log,
+                        sim_time=start_time,
+                        ship_id=sid,
+                        contract_id=cid,
+                        parties=c.get("parties") or [proposer, counterparty],
+                        amount=int(c.get("amount", 0)),
+                        terms_text=c.get("terms", ""),
+                        contract_type=c_kind,
+                        status=c_status,
+                    )
 
             # 5. Seed Jobs (explicit content jobs + standard dock counter shift / open ship berths)
             seeded_job_ids: set[str] = set()
@@ -1200,177 +1223,27 @@ class Engine:
             return
 
         if kind == "ship_carrier_depart":
-            sid = p["ship_id"]
-            cycle_hours = int(p["cycle_hours"])
-            in_dock_hours = int(p["in_dock_hours"])
-            voyage_h = max(24, cycle_hours - in_dock_hours)
-            arrive_time = add_duration(due_time, hours=voyage_h)
-            self.log.append(
-                sim_time=due_time,
-                event_type="ship_departed",
-                actor_id="system",
-                visibility="public",
-                payload={"ship_id": sid, "expected_return_at": arrive_time},
-            )
-            schedule_due_event(
-                self.log,
-                sim_time=due_time,
-                due_id=f"ship:{sid}:arrive:{p['cycle_index']}",
-                due_time=arrive_time,
-                priority=PRIORITY_SHIP,
-                kind="ship_carrier_arrive",
-                payload=p,
-            )
+            handle_carrier_depart(self.conn, self.log, due_time=due_time, payload=p)
             return
 
         if kind == "ship_carrier_arrive":
-            sid = p["ship_id"]
-            next_idx = int(p["cycle_index"]) + 1
-            next_dep = add_duration(due_time, hours=int(p["in_dock_hours"]))
-            self.log.append(
-                sim_time=due_time,
-                event_type="ship_arrived",
-                actor_id="system",
-                visibility="public",
-                payload={"ship_id": sid, "status": "berthed", "condition": "nominal"},
-            )
-            schedule_due_event(
-                self.log,
-                sim_time=due_time,
-                due_id=f"ship:{sid}:depart:{next_idx}",
-                due_time=next_dep,
-                priority=PRIORITY_SHIP,
-                kind="ship_carrier_depart",
-                payload={
-                    "ship_id": sid,
-                    "cycle_index": next_idx,
-                    "cycle_hours": int(p["cycle_hours"]),
-                    "in_dock_hours": int(p["in_dock_hours"]),
-                },
-            )
+            handle_carrier_arrive(self.conn, self.log, due_time=due_time, payload=p)
+            return
+
+        if kind == "ship_voyage_depart":
+            handle_voyage_depart(self.conn, self.log, due_time=due_time, payload=p)
             return
 
         if kind == "contract_expiry":
-            cid = p["contract_id"]
-            row = self.conn.execute("SELECT status FROM contracts WHERE id = ?", (cid,)).fetchone()
-            if row and row["status"] == "offered":
-                cancel_contract_now(
-                    self.conn,
-                    self.log,
-                    sim_time=due_time,
-                    contract_id=cid,
-                    actor_id="system",
-                    reason="offer_expired",
-                )
+            handle_contract_expiry(self.conn, self.log, due_time=due_time, contract_id=p["contract_id"])
             return
 
         if kind == "estate_release":
-            hold_acc = p["hold_account_id"]
-            heir_id = p["heir_id"]
-            bal = account_balance(self.conn, hold_acc)
-            if bal > 0:
-                heir_row = self.conn.execute(
-                    "SELECT status FROM people WHERE id = ?",
-                    (heir_id,),
-                ).fetchone()
-                dest = heir_id if (heir_row and heir_row["status"] == "alive") else "public-auction"
-                transfer_money(
-                    self.conn,
-                    self.log,
-                    sim_time=due_time,
-                    from_account=hold_acc,
-                    to_account=dest,
-                    amount=bal,
-                    description=f"Delayed 10-day probate estate release from {p['deceased_name']}",
-                    entry_type="inheritance",
-                    actor_id="system",
-                )
+            handle_estate_release(self.conn, self.log, due_time=due_time, payload=p)
             return
 
         if kind == "voyage_outcome":
-            sid = p["ship_id"]
-            ship = self.conn.execute("SELECT * FROM ships WHERE id = ?", (sid,)).fetchone()
-            if ship is None or ship["status"] in ("grounded", "lost"):
-                return
-            seed = int(get_meta(self.conn, "seed", "1") or "1")
-            repaired = bool(p.get("repaired"))
-            roll = deterministic_float(seed, sid, "voyage_outcome", "repaired" if repaired else "unrepaired")
-            threshold = 0.80 if repaired else 0.50
-            returned = roll < threshold
-            outcome = "returned" if returned else "overdue"
-            self.log.append(
-                sim_time=due_time,
-                event_type="chance_rolled",
-                actor_id="system",
-                visibility="system",
-                payload={
-                    "domain": "voyage_outcome",
-                    "ship_id": sid,
-                    "seed": seed,
-                    "roll": roll,
-                    "repaired": repaired,
-                    "selected_outcome": outcome,
-                },
-            )
-            berth = p.get("berth_place_id") or ship["berth_place_id"]
-            port_place = "port-office" if self.conn.execute("SELECT 1 FROM places WHERE id = 'port-office'").fetchone() else berth
-            if returned:
-                self.log.append(
-                    sim_time=due_time,
-                    event_type="ship_arrived",
-                    actor_id="system",
-                    location_id=berth,
-                    visibility="public",
-                    payload={"ship_id": sid, "berth_place_id": berth, "condition": "nominal", "status": "arrived", "outcome": "returned"},
-                )
-                settle_ship_return_contracts(self.conn, self.log, sim_time=due_time, ship_id=sid, condition="nominal")
-                if self.conn.execute("SELECT 1 FROM facts WHERE id = 'trace-margin-returned'").fetchone():
-                    self.log.append(
-                        sim_time=due_time,
-                        event_type="trace_added",
-                        actor_id="system",
-                        location_id=port_place,
-                        visibility="public",
-                        payload={
-                            "trace_id": f"trace-{sid}-returned",
-                            "situation_id": p.get("situation_id"),
-                            "place_id": port_place,
-                            "channel": "filing",
-                            "visibility": "public",
-                            "title": f"Arrival logged: {ship['name']}",
-                            "summary": f"{ship['name']} returned to Ceres after its nine-week run.",
-                            "reveals_fact_id": "trace-margin-returned",
-                        },
-                    )
-            else:
-                self.log.append(
-                    sim_time=due_time,
-                    event_type="ship_lost",
-                    actor_id="system",
-                    visibility="public",
-                    payload={"ship_id": sid, "reason": "Failed to return from voyage", "outcome": "overdue"},
-                )
-                from methuselah.situations import _kill_aboard_player_if_any
-                _kill_aboard_player_if_any(self.conn, self.log, sim_time=due_time, ship_id=sid)
-                breach_ship_loss_contracts(self.conn, self.log, sim_time=due_time, ship_id=sid)
-                if self.conn.execute("SELECT 1 FROM facts WHERE id = 'trace-margin-overdue'").fetchone():
-                    self.log.append(
-                        sim_time=due_time,
-                        event_type="trace_added",
-                        actor_id="system",
-                        location_id=port_place,
-                        visibility="public",
-                        payload={
-                            "trace_id": f"trace-{sid}-overdue",
-                            "situation_id": p.get("situation_id"),
-                            "place_id": port_place,
-                            "channel": "filing",
-                            "visibility": "public",
-                            "title": f"Overdue notice: {ship['name']}",
-                            "summary": f"{ship['name']} is overdue and presumed lost in transit.",
-                            "reveals_fact_id": "trace-margin-overdue",
-                        },
-                    )
+            handle_voyage_outcome(self.conn, self.log, due_time=due_time, payload=p)
             return
 
         if kind == "situation_pressure":
@@ -1421,47 +1294,12 @@ class Engine:
             return
 
         if kind == "job_shift_complete":
-            jid = p["job_id"]
-            pid = p["person_id"]
-            job = self.conn.execute("SELECT * FROM jobs WHERE id = ?", (jid,)).fetchone()
-            holder = self.conn.execute("SELECT * FROM people WHERE id = ?", (pid,)).fetchone()
-            if (
-                job is None
-                or holder is None
-                or job["status"] != "active"
-                or job["holder_id"] != pid
-                or holder["status"] != "alive"
-            ):
-                return
-            if holder["location_id"] != job["location_id"]:
-                return
-            pay = int(job["pay"])
-            if pay > 0:
-                transfer_money(
-                    self.conn,
-                    self.log,
-                    sim_time=due_time,
-                    from_account=job["employer_id"],
-                    to_account=pid,
-                    amount=pay,
-                    description=f"Wages for {job['title']}",
-                    entry_type="wages",
-                    actor_id=job["employer_id"],
-                    location_id=job["location_id"],
-                    allow_default=True,
-                )
-            self.log.append(
+            complete_shift_wage(
+                self.conn,
+                self.log,
                 sim_time=due_time,
-                event_type="job_worked",
-                actor_id=pid,
-                location_id=job["location_id"],
-                visibility="public",
-                payload={
-                    "job_id": jid,
-                    "hours": int(job["duration_hours"]),
-                    "pay": pay,
-                    "complete_job": not bool(job["repeatable"]),
-                },
+                job_id=p["job_id"],
+                person_id=p["person_id"],
             )
             return
 
@@ -2346,42 +2184,36 @@ class Engine:
                 ).fetchone()
             if row is None:
                 raise RefusalError("You have no active job to quit")
-            if row["job_kind"] == "berth" and row["subject_id"] and player["ship_id"] == row["subject_id"]:
-                raise RefusalError("You cannot quit a berth while already underway aboard ship")
             now = self._current_time()
             cancel_pending_by_prefix(
                 self.conn, self.log, sim_time=now, prefix=f"job:{row['id']}:shift:", reason="job_quit"
             )
-            self.log.append(
-                sim_time=now,
-                event_type="job_ended",
-                actor_id=player["id"],
-                location_id=player["location_id"],
-                visibility="public",
-                payload={"job_id": row["id"], "status": "open", "reason": "quit"},
-            )
-            if row["job_kind"] == "berth" and row["subject_id"]:
+            if row["job_kind"] == "berth":
+                release_ship_berth(
+                    self.conn,
+                    self.log,
+                    sim_time=now,
+                    job_id=row["id"],
+                    person_id=player["id"],
+                    reason="quit",
+                    location_id=player["location_id"],
+                )
+            else:
                 self.log.append(
                     sim_time=now,
-                    event_type="ship_crew_removed",
+                    event_type="job_ended",
+                    actor_id=player["id"],
+                    location_id=player["location_id"],
+                    visibility="public",
+                    payload={"job_id": row["id"], "status": "open", "reason": "quit"},
+                )
+                self.log.append(
+                    sim_time=now,
+                    event_type="person_job_changed",
                     actor_id=player["id"],
                     visibility="public",
-                    payload={"ship_id": row["subject_id"], "person_id": player["id"]},
+                    payload={"person_id": player["id"], "title": None, "place_id": None, "pay": 0},
                 )
-                self.log.append(
-                    sim_time=now,
-                    event_type="attribute_set",
-                    actor_id="system",
-                    visibility="system",
-                    payload={"subject_id": row["subject_id"], "key": "applicant_signed", "value": False},
-                )
-            self.log.append(
-                sim_time=now,
-                event_type="person_job_changed",
-                actor_id=player["id"],
-                visibility="public",
-                payload={"person_id": player["id"], "title": None, "place_id": None, "pay": 0},
-            )
             return {"job_id": row["id"], "status": "quit", "time": now}
 
     def job_work(self, job_id: str | None = None) -> dict[str, Any]:
@@ -2474,34 +2306,19 @@ class Engine:
             cancel_pending_by_prefix(
                 self.conn, self.log, sim_time=self._current_time(), prefix=f"job:{row['id']}:shift:", reason="worked_explicitly"
             )
+            started_seq = self.log.last_seq()
             hours = int(row["duration_hours"])
             target_time = add_duration(self._current_time(), hours=hours)
             self._advance_to(target_time, through=True, reason=f"job_work:{row['id']}")
             now = self._current_time()
-            pay = int(row["pay"])
-            if pay > 0:
-                transfer_money(
-                    self.conn,
-                    self.log,
-                    sim_time=now,
-                    from_account=row["employer_id"],
-                    to_account=player["id"],
-                    amount=pay,
-                    description=f"Wages for {row['title']}",
-                    entry_type="wages",
-                    actor_id=row["employer_id"],
-                    location_id=player["location_id"],
-                    allow_default=True,
-                )
-            self.log.append(
+            return complete_shift_wage(
+                self.conn,
+                self.log,
                 sim_time=now,
-                event_type="job_worked",
-                actor_id=player["id"],
-                location_id=player["location_id"],
-                visibility="public",
-                payload={"job_id": row["id"], "hours": hours, "pay": pay, "complete_job": not bool(row["repeatable"])},
+                job_id=row["id"],
+                person_id=player["id"],
+                started_seq=started_seq,
             )
-            return {"job_id": row["id"], "hours": hours, "pay": pay, "time": now}
 
     def job_list(self, *, storyteller: bool = False) -> dict[str, Any]:
         self._sync_real_clock_for_read()
@@ -2583,6 +2400,8 @@ class Engine:
             if not counterparty or not title:
                 raise RefusalError("Specify an existing contract ID or --with and --title")
             cp = self._resolve_person(counterparty, prefer_here=True)
+            if payee is not None:
+                assert_valid_payee(self.conn, payee)
             if amount > 0 and account_balance(self.conn, player["id"]) < amount:
                 raise RefusalError(f"Insufficient funds: have {account_balance(self.conn, player['id'])}, need {amount}")
             due_at = add_duration_spec(now, due) if due else None
@@ -2653,6 +2472,27 @@ class Engine:
 
     def _format_contract(self, row: sqlite3.Row) -> dict[str, Any]:
         return format_contract(self.conn, row, viewer_id=self._player_id())
+
+    def contract_cancel(self, contract_id: str) -> dict[str, Any]:
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            lookup_visible_contract(self.conn, player["id"], contract_id)
+            now = self._current_time()
+            cancel_player_contract_offer(
+                self.conn,
+                self.log,
+                sim_time=now,
+                contract_id=contract_id,
+                player_id=player["id"],
+                location_id=player["location_id"],
+            )
+            return {
+                "contract": self._format_contract(
+                    self.conn.execute("SELECT * FROM contracts WHERE id = ?", (contract_id,)).fetchone()
+                )
+            }
 
     def contract_show(self, contract_id: str | None = None, *, storyteller: bool = False) -> dict[str, Any]:
         self._sync_real_clock_for_read()
@@ -2851,55 +2691,47 @@ class Engine:
                 if job is None or job["status"] != "open":
                     raise RefusalError(f"Job '{jid}' is no longer open")
                 if job["job_kind"] == "berth" and job["subject_id"]:
-                    ship = self.conn.execute("SELECT status, name FROM ships WHERE id = ?", (job["subject_id"],)).fetchone()
-                    if ship is not None and ship["status"] not in ("berthed", "docked"):
-                        raise RefusalError(f"{ship['name']} is no longer berthed")
-                self.log.append(
-                    sim_time=now,
-                    event_type="job_taken",
-                    actor_id=player["id"],
-                    location_id=player["location_id"],
-                    visibility="public",
-                    payload={"job_id": jid, "person_id": player["id"]},
-                )
-                if job["job_kind"] == "shift" and int(job["duration_hours"]) > 0:
-                    schedule_due_event(
+                    book_ship_berth(
+                        self.conn,
                         self.log,
                         sim_time=now,
-                        due_id=f"job:{jid}:shift:{now}",
-                        due_time=add_duration(now, hours=int(job["duration_hours"])),
-                        priority=PRIORITY_OBLIGATION,
-                        kind="job_shift_complete",
+                        ship_id=job["subject_id"],
+                        person_id=player["id"],
+                        job_id=jid,
+                        location_id=job["location_id"],
+                    )
+                else:
+                    self.log.append(
+                        sim_time=now,
+                        event_type="job_taken",
+                        actor_id=player["id"],
+                        location_id=player["location_id"],
+                        visibility="public",
                         payload={"job_id": jid, "person_id": player["id"]},
                     )
-                if job["job_kind"] == "berth" and job["subject_id"]:
+                    if job["job_kind"] == "shift" and int(job["duration_hours"]) > 0:
+                        schedule_due_event(
+                            self.log,
+                            sim_time=now,
+                            due_id=f"job:{jid}:shift:{now}",
+                            due_time=add_duration(now, hours=int(job["duration_hours"])),
+                            priority=PRIORITY_OBLIGATION,
+                            kind="job_shift_complete",
+                            payload={"job_id": jid, "person_id": player["id"]},
+                        )
                     self.log.append(
                         sim_time=now,
-                        event_type="ship_crew_added",
+                        event_type="person_job_changed",
                         actor_id=player["id"],
+                        location_id=job["location_id"],
                         visibility="public",
-                        payload={"ship_id": job["subject_id"], "person_id": player["id"]},
+                        payload={
+                            "person_id": player["id"],
+                            "title": job["title"],
+                            "place_id": job["location_id"],
+                            "pay": int(job["pay"]),
+                        },
                     )
-                    self.log.append(
-                        sim_time=now,
-                        event_type="attribute_set",
-                        actor_id="system",
-                        visibility="system",
-                        payload={"subject_id": job["subject_id"], "key": "applicant_signed", "value": True},
-                    )
-                self.log.append(
-                    sim_time=now,
-                    event_type="person_job_changed",
-                    actor_id=player["id"],
-                    location_id=job["location_id"],
-                    visibility="public",
-                    payload={
-                        "person_id": player["id"],
-                        "title": job["title"],
-                        "place_id": job["location_id"],
-                        "pay": int(job["pay"]),
-                    },
-                )
                 loc_row = self.conn.execute("SELECT name FROM places WHERE id = ?", (job["location_id"],)).fetchone()
                 loc_name = loc_row["name"] if loc_row else job["location_id"]
                 if job["job_kind"] == "shift":
@@ -3069,6 +2901,17 @@ class Engine:
                 if row is None or row["status"] not in ("offered", "available"):
                     raise RefusalError(f"Contract '{cid}' cannot be signed")
                 if row["status"] == "available":
+                    if row["contract_type"] == "crew-berth" and row["subject_id"]:
+                        book_ship_berth(
+                            self.conn,
+                            self.log,
+                            sim_time=now,
+                            ship_id=row["subject_id"],
+                            person_id=player["id"],
+                            contract_id=cid,
+                            pay=int(row["amount"] or 0),
+                            location_id=player["location_id"],
+                        )
                     self.log.append(
                         sim_time=now,
                         event_type="contract_signed",
@@ -3077,14 +2920,6 @@ class Engine:
                         visibility="public",
                         payload={"contract_id": cid, "signer_id": player["id"]},
                     )
-                    if row["contract_type"] == "crew-berth" and row["subject_id"]:
-                        self.log.append(
-                            sim_time=now,
-                            event_type="ship_crew_added",
-                            actor_id=player["id"],
-                            visibility="public",
-                            payload={"ship_id": row["subject_id"], "person_id": player["id"]},
-                        )
                 else:
                     sign_contract_now(
                         self.conn,
@@ -3266,6 +3101,7 @@ class Engine:
             chain_errors = self.log.verify_chain()
             ledger_errors = verify_ledger(self.conn)
             knowledge_errors = verify_knowledge(self.conn)
+            obligation_errors = verify_obligations(self.conn)
 
             # Rebuild into a fresh in-memory SQLite DB and compare every derived table row-for-row!
             live_snap = snapshot_derived_state(self.conn)
@@ -3287,7 +3123,7 @@ class Engine:
                         f"(live={len(live_rows)} rows, rebuilt={len(rebuilt_snap.get(table, []))} rows)"
                     )
 
-            all_errors = chain_errors + ledger_errors + knowledge_errors + rebuild_errors
+            all_errors = chain_errors + ledger_errors + knowledge_errors + obligation_errors + rebuild_errors
             full_result = {
                 "ok": len(all_errors) == 0,
                 "event_count": self.log.last_seq(),
@@ -3295,6 +3131,7 @@ class Engine:
                     "event_chain": len(chain_errors) == 0,
                     "ledger": len(ledger_errors) == 0,
                     "knowledge": len(knowledge_errors) == 0,
+                    "obligations": len(obligation_errors) == 0,
                     "rebuild_matches_live": len(rebuild_errors) == 0,
                 },
                 "errors": all_errors,
