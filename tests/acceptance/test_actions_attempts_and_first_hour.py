@@ -182,6 +182,7 @@ class TestActionsAttemptsAndFirstHour(MethuselahTestCase):
         # Resolution 1: repair-loan-source-protected (loan signed, Dov NOT named)
         save_1 = self.new_game(seed=42, save_name="res-protected.db")
         self.execute_authoritative(save_1, "contract", "offer", "margin-seal-loan")
+        self.assert_ok(self.cli(save_1, "move", "berth-14"))
         self.assert_ok(self.cli(save_1, "contract", "sign", "margin-seal-loan", "--by", "oyelaran"))
         st_1 = self.assert_ok(self.cli(save_1, "brief", storyteller=True))
         self.assertEqual(

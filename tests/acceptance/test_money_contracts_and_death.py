@@ -16,6 +16,7 @@ class TestMoneyContractsAndDeath(MethuselahTestCase):
         for seed in range(1, 50):
             save = self.new_game(seed=seed, save_name=f"probe-{want_outcome}-{seed}.db")
             self.execute_authoritative(save, "contract", "offer", "margin-seal-loan")
+            self.assert_ok(self.cli(save, "move", "berth-14"))
             self.assert_ok(self.cli(save, "contract", "sign", "margin-seal-loan", "--by", "oyelaran"))
             self.assert_ok(self.cli(save, "wait", "12w", "--through"))
             st = self.assert_ok(self.cli(save, "brief", storyteller=True))
@@ -76,6 +77,7 @@ class TestMoneyContractsAndDeath(MethuselahTestCase):
         self.assertEqual(c_offered["hold_balance"], 1900)
 
         # 2) Oyelaran signs -> full 1,900 released from hold to fitter.
+        self.assert_ok(self.cli(save, "move", "berth-14"))
         self.assert_ok(self.cli(save, "contract", "sign", "margin-seal-loan", "--by", "oyelaran"))
         b_signed = extract_balances(self.assert_ledger_balanced(save, "signed"))
         self.assertEqual(b_signed["hold:margin-seal-loan"], 0)
@@ -98,6 +100,7 @@ class TestMoneyContractsAndDeath(MethuselahTestCase):
         save = self.new_game(seed=seed)
 
         self.execute_authoritative(save, "contract", "offer", "margin-seal-loan")
+        self.assert_ok(self.cli(save, "move", "berth-14"))
         self.assert_ok(self.cli(save, "contract", "sign", "margin-seal-loan", "--by", "oyelaran"))
         self.assert_ok(self.cli(save, "wait", "12w", "--through"))
 
