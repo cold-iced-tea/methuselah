@@ -305,20 +305,20 @@ class ObligationsAndVoyagesTests(unittest.TestCase):
 
     def test_part_g_heir_location_preserved_on_switch_and_replay(self) -> None:
         with self._new_engine("part-g-heir-loc") as eng:
-            p_heir = eng.propose_heir_name("dov-amadi")
+            p_heir = eng.propose_heir_name("wanjiru-lindqvist")
             eng.confirm(p_heir["proposal_id"], by_player="yes")
             eng.wait("9h", through=True)
-            # Dov's schedule puts him at wanjiru-counter (away from his home on Deck 3)
-            talk_res = eng.talk("dov-amadi", topic="hi")
-            self.assertEqual(talk_res["person"]["id"], "dov-amadi")
+            # Wanjiru is working at her counter, away from her home in the Middle Rings.
+            talk_res = eng.talk("wanjiru-lindqvist", topic="hi")
+            self.assertEqual(talk_res["person"]["id"], "wanjiru-lindqvist")
             with eng._write_tx():
                 process_person_death(eng.conn, eng.log, sim_time=eng._current_time(), person_id="kash", cause="accident")
             live_brief = eng.brief()["public"]
-            self.assertEqual(live_brief["player"]["id"], "dov-amadi")
+            self.assertEqual(live_brief["player"]["id"], "wanjiru-lindqvist")
             self.assertEqual(live_brief["place"]["id"], "wanjiru-counter")
             self.assertTrue(eng.rebuild()["ok"])
             rebuilt_brief = eng.brief()["public"]
-            self.assertEqual(rebuilt_brief["player"]["id"], "dov-amadi")
+            self.assertEqual(rebuilt_brief["player"]["id"], "wanjiru-lindqvist")
             self.assertEqual(rebuilt_brief["place"]["id"], "wanjiru-counter")
             self.assertTrue(eng.check(storyteller=True)["ok"])
 
