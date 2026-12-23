@@ -17,6 +17,11 @@ class TestSlowCampaignIntegrity(MethuselahTestCase):
 
         action_count = 0
 
+        # Meet Tunde while he is present at the counter on Day 0 so later remote named
+        # payment proposals to him satisfy Finding 5's prior-acquaintance payee policy.
+        self.assert_ok(self.cli(save, "talk", "tunde-bhatt", "--topic", "hello"))
+        action_count += 1
+
         # Run 520+ diverse CLI actions across fresh subprocess invocations.
         # Cycle: move <-> docks-counter / old-company-decks / berth-14, record, talk, pay+confirm, decline, promise, wait.
         for cycle in range(52):

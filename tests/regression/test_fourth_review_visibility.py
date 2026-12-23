@@ -203,6 +203,22 @@ class TestFourthReviewVisibility(unittest.TestCase):
         self._confirm(save, att_remote)
         self.assertEqual(_ok_data(_cli(save, "ledger"))["balances"]["kash"], 201)
 
+        # Explicit lodging purchase ALSO enforces the same payee policy (refused when Jorgen is unmet & remote,
+        # allowed once Jorgen is met)
+        r_lodg_unmet = _cli(save, "pay", "jorgen-maki", "18", "--for", "bunk", "--product", "lodging")
+        self.assertEqual(r_lodg_unmet.returncode, 2, f"Unmet remote lodging purchase was not refused: {r_lodg_unmet.stdout}")
+        self.assertNotIn("person-", r_lodg_unmet.stdout)
+        r_lodg_sys = _cli(save, "pay", "system:opening-equity", "18", "--for", "bunk", "--product", "lodging")
+        self.assertEqual(r_lodg_sys.returncode, 2)
+
+        _ok_data(_cli(save, "move", "wanjiru-counter"))
+        _ok_data(_cli(save, "move", "old-company-decks-3"))
+        _ok_data(_cli(save, "talk", "jorgen", "--topic", "hello"))
+        _ok_data(_cli(save, "move", "wanjiru-counter"))
+        p_lodg_met = _ok_data(_cli(save, "pay", "jorgen-maki", "18", "--for", "bunk night", "--product", "lodging"))
+        c_lodg_met = self._confirm(save, p_lodg_met)
+        self.assertEqual(c_lodg_met["result"].get("bunk_nights_added"), 1)
+
     # ---------- Finding 11: History search & echoed player text ----------
 
     def test_11_history_search_uses_projected_refs_and_echoed_text_never_maps_names(self) -> None:
