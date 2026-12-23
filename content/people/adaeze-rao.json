@@ -285,5 +285,27 @@
   "greeting": "Morning. Keep your badge clear of the intake line and say what you need.",
   "refusal_reply": "Understood. I'll pull your name off that slate—come back if your hours open up.",
   "repeat_reply": "I gave you the same reading a minute ago. It hasn't changed.",
-  "wake_reply": "She checks the wall clock first, then blinks at you from her doorway. 'Unless an intake alarm is ringing, this waits until six.'"
+  "wake_reply": "She checks the wall clock first, then blinks at you from her doorway. 'Unless an intake alarm is ringing, this waits until six.'",
+  "reactions": {
+    "threat": {
+      "kind": "call_port_office",
+      "trust_delta": -30,
+      "says": "Try that near my intake line again and I'll have port security pull your badge before the tram clears."
+    },
+    "lie": {
+      "kind": "challenge",
+      "trust_delta": -15,
+      "says": "Those numbers don't match my board. Come back with the actual sheet or don't waste a shift."
+    },
+    "insult": {
+      "kind": "dismiss",
+      "trust_delta": -10,
+      "says": "Talk like that to someone with spare time. My line stays on schedule."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": 5,
+      "says": "Flattering, stranger, though I barely know your face. Name someone who shares your air when you're off shift."
+    }
+  }
 }

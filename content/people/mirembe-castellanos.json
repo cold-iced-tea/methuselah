@@ -234,7 +234,7 @@
         "name",
         "you"
       ],
-      "says": "Mirembe Castellanos. Thirty years stamping entries in this room. Quiet work, if you keep your dates straight.",
+      "says": "Mirembe Castellanos. Thirty years stamping entries at the Civic Registry. Quiet work, if you keep your dates straight.",
       "when": [
         {
           "type": "always"
@@ -622,5 +622,27 @@
   "greeting": "Good morning. Registry window's open—state whether you're filing, declaring, or asking.",
   "refusal_reply": "That is your right. Nothing is entered in this ledger without your signature.",
   "repeat_reply": "I gave you the rule verbatim. Repeating the question will not amend the statute.",
-  "wake_reply": "She pulls her hairnet straight with calm irritation before speaking. 'The dead wait until seven-thirty. So can you.'"
+  "wake_reply": "She pulls her hairnet straight with calm irritation before speaking. 'The dead wait until seven-thirty. So can you.'",
+  "reactions": {
+    "threat": {
+      "kind": "call_port_office",
+      "trust_delta": -35,
+      "says": "She pulls the ledger squarely beneath her palms. 'Threaten the Registrar and you'll explain yourself to Council security before the ink dries.'"
+    },
+    "lie": {
+      "kind": "call_port_office",
+      "trust_delta": -25,
+      "says": "Misstating facts to this desk is a statutory offence. I am making a note of your name and the hour."
+    },
+    "insult": {
+      "kind": "call_port_office",
+      "trust_delta": -15,
+      "says": "Mind your conduct in the Registry. I can close this window to you for the week with one line."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": -5,
+      "says": "I register wills; I do not inherit from strangers who walk up to my counter. Name a living friend, relative, or crewmate."
+    }
+  }
 }

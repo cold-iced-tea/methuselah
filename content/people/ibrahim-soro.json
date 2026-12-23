@@ -349,5 +349,27 @@
   "greeting": "Morning. Bags are sealed and weighed on the hour—how can I help?",
   "refusal_reply": "Fair enough. Better you step clear before I ink the roster.",
   "repeat_reply": "Same timetable, same terms as before. Mars doesn't move closer if you ask again.",
-  "wake_reply": "He eases upright without a flicker of rush and folds his hands over his knees. 'We sail on the nineteenth, not tonight. Let the cabin stay quiet.'"
+  "wake_reply": "He eases upright without a flicker of rush and folds his hands over his knees. 'We sail on the nineteenth, not tonight. Let the cabin stay quiet.'",
+  "reactions": {
+    "threat": {
+      "kind": "stand_firm",
+      "trust_delta": -25,
+      "says": "Raise your voice on my collar again and we finish this conversation with the harbour watch standing beside us."
+    },
+    "lie": {
+      "kind": "refuse",
+      "trust_delta": -15,
+      "says": "We carry court bags for Mars. I do not take passengers or partners who bend the truth."
+    },
+    "insult": {
+      "kind": "dismiss",
+      "trust_delta": -10,
+      "says": "Words weigh nothing in 0.03 g. Take your temper somewhere else."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": 5,
+      "says": "Kind of you to think of me, though I spend half the year in transit between worlds. Choose someone steady ashore."
+    }
+  }
 }

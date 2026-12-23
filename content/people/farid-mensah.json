@@ -479,5 +479,27 @@
   "greeting": "Good day. Pull up a chair if you're looking at filings, not rumours.",
   "refusal_reply": "Quite alright. A claim left unsigned carries no obligation.",
   "repeat_reply": "My answer stands as recorded. I don't embellish a sheet on the second reading.",
-  "wake_reply": "He tightens the collar of his sleeping shirt with irritating neatness. 'The exchange opens at eight, and I do not quote charts from a bed.'"
+  "wake_reply": "He tightens the collar of his sleeping shirt with irritating neatness. 'The exchange opens at eight, and I do not quote charts from a bed.'",
+  "reactions": {
+    "threat": {
+      "kind": "call_port_office",
+      "trust_delta": -30,
+      "says": "Threats against a licensed broker go straight into the exchange record—and onto the port magistrate's morning tray."
+    },
+    "lie": {
+      "kind": "call_port_office",
+      "trust_delta": -20,
+      "says": "A deliberate misrepresentation in this hall is worth noting in the public file. Mind your phrasing."
+    },
+    "insult": {
+      "kind": "dismiss",
+      "trust_delta": -10,
+      "says": "How charming. Do you have a filing number, or only adjectives?"
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": -5,
+      "says": "I decline formally. My brokerage license bars taking estates from acquaintances I haven't vetted."
+    }
+  }
 }

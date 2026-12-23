@@ -318,5 +318,27 @@
   "greeting": "Morning. Watch your shins on the winch line and say what you came for.",
   "refusal_reply": "Fair call. Better than dragging dead weight on a three-week charter.",
   "repeat_reply": "Already gave it to you straight. I don't keep a softer version hidden in my locker.",
-  "wake_reply": "She swings both bare feet to the deck, brass wrench clinking against the bed rail as she checks the hatch. 'No salvage call? Then turn out the strip.'"
+  "wake_reply": "She swings both bare feet to the deck, brass wrench clinking against the bed rail as she checks the hatch. 'No salvage call? Then turn out the strip.'",
+  "reactions": {
+    "threat": {
+      "kind": "stand_firm",
+      "trust_delta": -30,
+      "says": "Her palm lands flat on the brass wrench at her belt. 'Take one more step and we test whether salvage steel bends before your ribs do.'"
+    },
+    "lie": {
+      "kind": "challenge",
+      "trust_delta": -15,
+      "says": "Don't spin stories on my collar. I check every strap and every signature myself."
+    },
+    "insult": {
+      "kind": "spread_word",
+      "trust_delta": -15,
+      "says": "Keep that attitude and see how hard it is to catch an independent berth on this arm."
+    },
+    "named_heir": {
+      "accepts": true,
+      "trust_delta": 10,
+      "says": "Hah—bold choice picking a tug pilot. If you trust me not to spend it on winch cable, I'll look after it straight."
+    }
+  }
 }

@@ -58,7 +58,8 @@
       "from": "00:00",
       "to": "08:30",
       "place": "middle-rings-plaza",
-      "activity": "Sleeping in rented room (8 months awake, 41 remembered)"
+      "activity": "Sleeping in rented room (8 months awake, 41 remembered)",
+      "seen_as": "Sleeping in a rented room"
     },
     {
       "days": [
@@ -525,5 +526,27 @@
   "greeting": "Good morning. You look new off the lift—may I help you find something?",
   "refusal_reply": "I understand completely. Please don't feel pressed on my account.",
   "repeat_reply": "I already gave you what I know on that. It's a habit from keeping books—I don't pad a blank column.",
-  "wake_reply": "She wakes gently, fingers brushing automatically inside her coat sleeve where she keeps her photograph. 'Oh—sorry, I didn't hear the door. What's happened?'"
+  "wake_reply": "She wakes gently, fingers brushing automatically inside her coat sleeve where she keeps her photograph. 'Oh—sorry, I didn't hear the door. What's happened?'",
+  "reactions": {
+    "threat": {
+      "kind": "stand_firm",
+      "trust_delta": -25,
+      "says": "Her voice drops steady and flat. 'I have already lost an entire life once. You cannot frighten me with loud words.'"
+    },
+    "lie": {
+      "kind": "challenge",
+      "trust_delta": -15,
+      "says": "I kept freight books for twenty years. I know when someone is rounding off the truth."
+    },
+    "insult": {
+      "kind": "refuse",
+      "trust_delta": -15,
+      "says": "I don't owe polite conversation to cruelty. Excuse me."
+    },
+    "named_heir": {
+      "accepts": true,
+      "trust_delta": 20,
+      "says": "I know what it feels like to wake up with nothing and no one left to remember your name. Yes—I would honor it carefully."
+    }
+  }
 }

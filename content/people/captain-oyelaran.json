@@ -892,5 +892,27 @@
   "greeting": "Afternoon. Step clear of the hatch cables and speak plain.",
   "refusal_reply": "Fair. Better a man says no on the dock than regrets it three weeks out.",
   "repeat_reply": "You heard my answer the first time. My mind's not a ledger you flip back and forth.",
-  "wake_reply": "He sits upright slowly to spare his knees and steadies a hand on the doorframe. 'If the mooring clamps aren't slipping, let an old man sleep.'"
+  "wake_reply": "He sits upright slowly to spare his knees and steadies a hand on the doorframe. 'If the mooring clamps aren't slipping, let an old man sleep.'",
+  "reactions": {
+    "threat": {
+      "kind": "stand_firm",
+      "trust_delta": -30,
+      "says": "Step off my collar before I show you how far sixty-year-old knuckles still reach. Nobody bullies a captain on his own dock."
+    },
+    "lie": {
+      "kind": "refuse",
+      "trust_delta": -20,
+      "says": "You just lost my ear. Bring clean papers next time, or walk down another arm."
+    },
+    "insult": {
+      "kind": "refuse",
+      "trust_delta": -15,
+      "says": "I've taken worse from solar flares and port wardens. Take your mouth off my berth."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": 5,
+      "says": "I've got a hull and a crew to carry already. Find someone ashore who'll stay put to answer the registry clerk."
+    }
+  }
 }

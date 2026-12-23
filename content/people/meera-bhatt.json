@@ -483,5 +483,27 @@
   "greeting": "Good morning. State a manifest number or a plain question—I've got a stack waiting.",
   "refusal_reply": "Good. Not every offer on these docks deserves a signature.",
   "repeat_reply": "I already answered that clearly. The filing hasn't sprouted extra lines since.",
-  "wake_reply": "She pulls her spectacles off the bedside hook and peers sharply over the top rim. 'Archive hours are posted on the door. Read them in daylight.'"
+  "wake_reply": "She pulls her spectacles off the bedside hook and peers sharply over the top rim. 'Archive hours are posted on the door. Read them in daylight.'",
+  "reactions": {
+    "threat": {
+      "kind": "call_port_office",
+      "trust_delta": -30,
+      "says": "One more threat at a filing window and I stamp a security flag straight onto your dock pass."
+    },
+    "lie": {
+      "kind": "call_port_office",
+      "trust_delta": -20,
+      "says": "False declarations at the Port Office carry a docket entry. Say the truth or step back from the counter."
+    },
+    "insult": {
+      "kind": "dismiss",
+      "trust_delta": -10,
+      "says": "I've got three stacks of manifests waiting and zero patience for rudeness. Next."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": 0,
+      "says": "I already keep one son's name on my form and half the station's filings on my desk. Choose someone who isn't your records clerk."
+    }
+  }
 }

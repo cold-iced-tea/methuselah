@@ -389,5 +389,27 @@
   "greeting": "Morning. Bringing a pack back or signing one out?",
   "refusal_reply": "Suit yourself. Saves me charging another slip on this slate.",
   "repeat_reply": "Rates haven't moved since you last asked—I'm looking right at the board.",
-  "wake_reply": "He gropes blindly toward the dead chime of a battery rack before finding your shadow instead. 'Shift bell isn't for hours. Put the pack on the return rail.'"
+  "wake_reply": "He gropes blindly toward the dead chime of a battery rack before finding your shadow instead. 'Shift bell isn't for hours. Put the pack on the return rail.'",
+  "reactions": {
+    "threat": {
+      "kind": "yield_once",
+      "trust_delta": -25,
+      "says": "He flinches back against the kiosk rail, knuckles white on his slate. 'Fine—take what you're pushing for this once, just don't wreck the racks. I won't forget it.'"
+    },
+    "lie": {
+      "kind": "challenge",
+      "trust_delta": -15,
+      "says": "That's not what the return slate says. Don't dump your late fees on my head."
+    },
+    "insult": {
+      "kind": "dismiss",
+      "trust_delta": -10,
+      "says": "Yeah, well, tell it to the guy holding the loan contract. I'm just working the window."
+    },
+    "named_heir": {
+      "accepts": true,
+      "trust_delta": 15,
+      "says": "Honestly? Nobody's ever trusted me with anything that wasn't bolted to a charging rack. I'll do right by it."
+    }
+  }
 }

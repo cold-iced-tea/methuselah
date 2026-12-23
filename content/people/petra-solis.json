@@ -574,5 +574,27 @@
   "greeting": "Morning. Don't lean on the red valve—what do you need?",
   "refusal_reply": "No sweat. I've got more bolts than hours anyway.",
   "repeat_reply": "Already told you once. Metal doesn't bend faster when you repeat yourself.",
-  "wake_reply": "She folds one scarred forearm over her eyes and groans without opening them. 'Unless a hull bay just popped a weld, come back after six.'"
+  "wake_reply": "She folds one scarred forearm over her eyes and groans without opening them. 'Unless a hull bay just popped a weld, come back after six.'",
+  "reactions": {
+    "threat": {
+      "kind": "stand_firm",
+      "trust_delta": -30,
+      "says": "She hefts her brass calipers lazily. 'Try intimidating a welder inside her own bay and see how hot a torch stays after shutoff.'"
+    },
+    "lie": {
+      "kind": "refuse",
+      "trust_delta": -15,
+      "says": "Steel doesn't lie and neither do my gauges. Walk out till you're ready to speak straight."
+    },
+    "insult": {
+      "kind": "refuse",
+      "trust_delta": -15,
+      "says": "You're off my bay list. Fix your own leaks."
+    },
+    "named_heir": {
+      "accepts": true,
+      "trust_delta": 10,
+      "says": "Alright, weird vote of confidence—long as you leave me decent tools and no surprise liens, I won't let the auction clerk touch it."
+    }
+  }
 }

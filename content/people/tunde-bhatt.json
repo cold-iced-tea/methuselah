@@ -334,14 +334,6 @@
           "status": "berthed"
         },
         {
-          "type": "not",
-          "cond": {
-            "type": "person_knows",
-            "person": "tunde-bhatt",
-            "fact": "pm-seal-leaking-vacuum"
-          }
-        },
-        {
           "type": "fact_visible",
           "fact": "pm-seal-leaking-vacuum",
           "hidden": true
@@ -366,19 +358,9 @@
           "status": "berthed"
         },
         {
-          "type": "any",
-          "conds": [
-            {
-              "type": "person_knows",
-              "person": "tunde-bhatt",
-              "fact": "pm-seal-leaking-vacuum"
-            },
-            {
-              "type": "fact_visible",
-              "fact": "pm-seal-leaking-vacuum",
-              "hidden": false
-            }
-          ]
+          "type": "fact_visible",
+          "fact": "pm-seal-leaking-vacuum",
+          "hidden": false
         }
       ],
       "reveals": null
@@ -682,5 +664,27 @@
   "greeting": "Hey. Off shift right now—you looking at the same boards I am?",
   "refusal_reply": "Your call. Leaves more room on the concourse line for me.",
   "repeat_reply": "Told you already—nothing changed since you sat down.",
-  "wake_reply": "He snaps awake grinning sheepishly, one heel tangled in his transit strap. 'Thought you were my mum checking if I left early. What's up?'"
+  "wake_reply": "He snaps awake grinning sheepishly, one heel tangled in his transit strap. 'Thought you were my mum checking if I left early. What's up?'",
+  "reactions": {
+    "threat": {
+      "kind": "stand_firm",
+      "trust_delta": -25,
+      "says": "He squares up on the balls of his mag-boots. 'You don't scare me—my mum hits harder with a clipboard. Back off.'"
+    },
+    "lie": {
+      "kind": "challenge",
+      "trust_delta": -15,
+      "says": "Nice try, I work these docks every morning. Tell me straight next time."
+    },
+    "insult": {
+      "kind": "spread_word",
+      "trust_delta": -15,
+      "says": "Keep mouthing off and watch how slow your luggage moves on the concourse."
+    },
+    "named_heir": {
+      "accepts": true,
+      "trust_delta": 15,
+      "says": "Ha—seriously? Guess if you trust me with your scrip, I'll finally stop begging for a cert fee. No promises I stay on the rock, though!"
+    }
+  }
 }

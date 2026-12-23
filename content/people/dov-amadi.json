@@ -1056,5 +1056,27 @@
   "greeting": "Keep your voice down past the curtains. What do you want?",
   "refusal_reply": "Smart. Nobody gets hurt turning down a bad contract.",
   "repeat_reply": "Said what I meant already. Don't make me repeat it in a hallway.",
-  "wake_reply": "He opens one eye fast, hand already gripping the folded strap under his blanket, then exhales when he sees a stranger. 'You've got the wrong curtain.'"
+  "wake_reply": "He opens one eye fast, hand already gripping the folded strap under his blanket, then exhales when he sees a stranger. 'You've got the wrong curtain.'",
+  "reactions": {
+    "threat": {
+      "kind": "stand_firm",
+      "trust_delta": -30,
+      "says": "His hand tightens on the cargo strap. 'You think you're the first cheap mouth to try leaning on me? Step back from the curtain.'"
+    },
+    "lie": {
+      "kind": "refuse",
+      "trust_delta": -20,
+      "says": "Don't play cute with me. I've heard cleaner lies from captains. Leave me alone."
+    },
+    "insult": {
+      "kind": "refuse",
+      "trust_delta": -15,
+      "says": "Say what you like. I'm done talking to you."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": 0,
+      "says": "Keep my name off your registry paper. I've got enough owed to me already without carrying a stranger's debts."
+    }
+  }
 }

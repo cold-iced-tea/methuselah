@@ -616,5 +616,27 @@
   "greeting": "Morning. If you've got an escrow slip, slide it under the divider.",
   "refusal_reply": "Fine. I'll leave the packet open in the tray until closing.",
   "repeat_reply": "You already asked me that. The answer isn't going to soften the second time.",
-  "wake_reply": "She pulls the blanket up to her collarbone and stares straight past you. 'Leave it at the escrow counter in the morning. Please.'"
+  "wake_reply": "She pulls the blanket up to her collarbone and stares straight past you. 'Leave it at the escrow counter in the morning. Please.'",
+  "reactions": {
+    "threat": {
+      "kind": "call_port_office",
+      "trust_delta": -30,
+      "says": "She reaches straight for the counter buzzer. 'Say that again and security walks you out of the exchange.'"
+    },
+    "lie": {
+      "kind": "call_port_office",
+      "trust_delta": -20,
+      "says": "Don't lie across an escrow divider. I log discrepancies automatically."
+    },
+    "insult": {
+      "kind": "refuse",
+      "trust_delta": -15,
+      "says": "Window's closed to you until you learn basic manners."
+    },
+    "named_heir": {
+      "accepts": false,
+      "trust_delta": -5,
+      "says": "I handle other people's closings; I don't want another dead person's things tied to my name."
+    }
+  }
 }

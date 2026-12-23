@@ -513,5 +513,27 @@
   "greeting": "Morning. Keep clear of the cargo net if you're stepping past.",
   "refusal_reply": "Okay. Honestly, I don't blame you for thinking it over.",
   "repeat_reply": "I told you everything I know about that already.",
-  "wake_reply": "He pulls his thin blanket up to his chin and glances nervously toward the passage. 'Don't wake the captain—what time is it?'"
+  "wake_reply": "He pulls his thin blanket up to his chin and glances nervously toward the passage. 'Don't wake the captain—what time is it?'",
+  "reactions": {
+    "threat": {
+      "kind": "yield_once",
+      "trust_delta": -25,
+      "says": "He curls his shoulders in and whispers fast. 'Okay—stop, alright? Just this once, please don't make a scene near the captain. I'll remember this.'"
+    },
+    "lie": {
+      "kind": "refuse",
+      "trust_delta": -15,
+      "says": "That's not true. Please don't drag me into whatever you're doing."
+    },
+    "insult": {
+      "kind": "dismiss",
+      "trust_delta": -10,
+      "says": "Fine. Just leave me alone."
+    },
+    "named_heir": {
+      "accepts": true,
+      "trust_delta": 15,
+      "says": "Wait—really? Nobody's ever put my name on anything important. I'd look after it, I promise."
+    }
+  }
 }
