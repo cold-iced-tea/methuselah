@@ -269,20 +269,15 @@ object has a `"type"` field:
 | `type` | Fields | Meaning |
 |---|---|---|
 | `always` | — | Always evaluates to `true`. |
-| `never` | — | Always evaluates to `false`. |
 | `not` | `cond` | Logical negation of `cond`. |
 | `any` | `conds` | True if at least one condition in `conds` is true. |
-| `fact_is` | `fact`, `truth` | True if `fact`'s current world `truth` equals boolean `truth`. |
 | `fact_visible` | `fact`, `hidden` | True if `fact`'s current `hidden` flag equals boolean `hidden`. |
 | `person_knows` | `person`, `fact` | True if `person` holds any knowledge claim for `fact`. |
 | `asked_about` | `topic` | During `talk`, true if player's `--topic` matches `topic` (case-insensitive substring or tag). Outside `talk`, false. |
 | `trust_at_least` | `person`, `other`, `min` | True if `person`'s trust score toward `other` is `>= min` (`-100..100`, default `0`). |
-| `money_at_least` | `person`, `amount` | True if `person`'s ledger balance is `>= amount` scrip. |
 | `contract_status` | `contract`, `status` | True if `contract`'s status equals `status` (`offered`, `signed`, `active`, `fulfilled`, `breached`, `cancelled`). |
 | `value_compare` | `subject`, `key`, `op`, `value` | Compares tracked attribute `subject.key` using `op` (`==`, `!=`, `<`, `<=`, `>`, `>=`). |
 | `ship_status` | `ship`, `status` | True if ship status equals `status` (`berthed`, `departed`, `in_transit`, `arrived`, `grounded`, `lost`). |
-| `elapsed_at_least` | `duration` | True if elapsed simulation time since `starts_at` is `>= duration`. |
-| `person_at` | `person`, `place` | True if `person` is currently at `place`. |
 
 ---
 
@@ -294,9 +289,7 @@ Effects execute sequentially in list order:
 |---|---|---|
 | `money_transfer` | `from`, `to`, `amount`, `memo`, optional `allow_debt` | Double-entry ledger transfer of `amount` scrip from `from` to `to`. Use `hold:<contract_id>` to hold unsigned-contract funds, release to payee on sign, or refund on cancel. Refuses if balance insufficient unless `allow_debt: true`. |
 | `contract_set` | `contract`, `status`, optional `parties`, optional `amount`, optional `terms` | Creates or updates a contract (`offered`, `signed`, `active`, `fulfilled`, `breached`, `cancelled`). |
-| `person_move` | `person`, `to`, optional `note` | Moves `person` to place `to`. |
 | `person_job` | `person`, `title`, `place`, `pay` | Updates `person`'s job (`title: null`, `place: null`, `pay: 0` sets unemployed). |
-| `learn_fact` | `person`, `fact`, `source`, optional `belief`, optional `keep_source_private` | Appends an immutable knowledge claim to `person` from `source`; `belief` defaults to the fact's current `truth`, `keep_source_private` defaults to `false`. |
 | `set_fact` | `fact`, optional `truth`, optional `hidden` | Sets `fact`'s `truth` and/or `hidden` flag in world truth. |
 | `set_value` | `subject`, `key`, `value` | Sets a tracked numeric, string, or boolean attribute on `subject`. |
 | `add_value` | `subject`, `key`, `delta` | Adds numeric `delta` to `subject.key` (initialized to `0` if unset). |

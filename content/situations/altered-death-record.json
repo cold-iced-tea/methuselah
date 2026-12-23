@@ -1,6 +1,6 @@
 {
   "id": "altered-death-record",
-  "summary": "An unsigned inquiry ($note) surfaced at $registry naming a death date altered in $ledger years ago by $registrar. At the same time, $petitioner awaits final settlement of an estate claimed by $heir under Ceres copy law, leaving ten days before the file closes.",
+  "summary": "An $note surfaced at $registry naming a death date altered in $ledger years ago by $registrar. At the same time, $petitioner awaits final settlement of an estate claimed by $heir under Ceres copy law, leaving ten days before the file closes.",
   "starts_at": "2260-08-14T06:50",
   "roles": [
     {"role": "registrar", "type": "person", "requires": {"skills": ["records", "civic-law"], "traits": ["careful"]}, "cast": "mirembe-castellanos"},
@@ -120,7 +120,7 @@
     {
       "id": "anonymous-note-triggers-audit",
       "chance": 0.4,
-      "summary": "The unsigned inquiry ($note) reaches $oversight's desk. $registrar is suspended pending audit of $ledger and the estate remains frozen for months.",
+      "summary": "The $note reaches $oversight's desk. $registrar is suspended pending audit of $ledger and the estate remains frozen for months.",
       "effects": [
         {"type": "person_job", "person": "$registrar", "title": null, "place": null, "pay": 0},
         {"type": "set_fact", "fact": "$altered_fact", "hidden": false},
@@ -139,7 +139,7 @@
   ],
   "ways_in": [
     {"id": "way-talk-petitioner", "label": "Speak with the petitioner", "where_or_who": "$plaza", "fact": "$estate_fact", "description": "Meet $petitioner at $plaza and hear about the ten-day estate closing deadline and estrangement from $heir."},
-    {"id": "way-check-registry", "label": "Visit the registry desk", "where_or_who": "$registry", "fact": "$note_fact", "description": "Inspect the probate board at $registry or question $registrar about $ledger and the unsigned inquiry ($note)."},
+    {"id": "way-check-registry", "label": "Visit the registry desk", "where_or_who": "$registry", "fact": "$note_fact", "description": "Inspect the probate board at $registry or question $registrar about $ledger and the $note."},
     {"id": "way-clinic-witness", "label": "Ask the intake witness", "where_or_who": "$clinic", "fact": "$witness_fact", "description": "Talk with $witness at $clinic about the day $petitioner woke and the memories carried over."},
     {"id": "way-approach-heir", "label": "Approach the heir", "where_or_who": "$heir_desk", "fact": "$grief_fact", "description": "Talk with $heir at $heir_desk about the redirected mail and why meeting $petitioner feels harder than the money."}
   ]

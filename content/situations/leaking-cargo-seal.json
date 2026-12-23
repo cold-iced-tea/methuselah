@@ -176,8 +176,8 @@
   ],
   "ways_in": [
     {"id": "way-counter-talk", "label": "Overhear or press at the counter", "where_or_who": "$counter", "fact": "$tab_fact", "description": "Read the slate or talk with $creditor and $first_mate at $counter about the unpaid tab and why the last hand walked off."},
-    {"id": "way-port-office-filing", "label": "Inspect public filings", "where_or_who": "$port_office", "fact": "$inspection_fact", "description": "Pull $ship's docket at $port_office and notice the filing predates the last run and tested the bay pressurized."},
+    {"id": "way-public-filing", "label": "Inspect public filings", "where_or_who": "$port_office", "fact": "$inspection_fact", "description": "Pull $ship's docket at $port_office and notice the filing predates the last run and tested the bay pressurized."},
     {"id": "way-former-hand-bunks", "label": "Find the former hand", "where_or_who": "$bunks", "fact": "$readings_fact", "description": "Track down $former_hand at $bunks and hear about $readings and the silence clause tied to $ship."},
-    {"id": "way-repair-yard-quote", "label": "Ask at the repair yard", "where_or_who": "$yard", "fact": "$quote_fact", "description": "Ask $fitter at $yard which hull jobs were deferred this week and learn $captain pushed off replacing the $seal."}
+    {"id": "way-deferred-quote", "label": "Ask at the repair yard", "where_or_who": "$yard", "fact": "$quote_fact", "description": "Ask $fitter at $yard which hull jobs were deferred this week and learn $captain pushed off replacing the $seal."}
   ]
 }
