@@ -105,3 +105,26 @@ The first content set checks flags such as `audit_filed`, `self_disclosed`, `rig
 - A death shows as a public notice: name, date, and cause only if officially stated.
 - `check` gives a player "ok" or not. Counts and details need `--storyteller`.
 - Tests that read other people's balances must pass `--storyteller`.
+
+# Seventh additions (2026-12-23), from Grok's first real sessions (docs/playtests/round-2/dee.md, cole.md)
+Two ways to play must both work: with an AI storyteller (the main one, who phrases things and picks topics) and with commands alone.
+
+**Work happens in time.** (engine)
+- A job is played, not skipped. `job work` and `wait` stop at anything the player would notice where they are, such as the 08:20 mutter at the counter, then can be resumed.
+- A shift ends when its hours are done, pays once, and includes what it promised: the meal is recorded. Each job has slots: Wanjiru has one morning shift a day. No shift runs while the place is closed.
+- Offers expire. A parcel due at 09:00 is gone at 09:01, and the person who offered it knows how it ended.
+
+**Say what happened.** (engine)
+- Every action, payment and job prints its result in words, including any fact learned. "Succeeded: True" is never an answer.
+- Bunk nights are a real balance: charged each night, shown in `look` at home and in `ledger`, with a warning when one night is left and a consequence at zero.
+- `status` prints one screen: time, place, money, nights paid, jobs, promises, debts, what is due next. `next` and `what can I do` show it with three plain suggestions of verbs, never of plot.
+- `new` asks for or accepts a player name, and nothing says kash unless that is the name.
+
+**Conversation.** (engine and content)
+- Answer the best single topic, two at most, not every match. Do not repeat an answer already given in the same talk; have the person say they have told you, or move on. Do not add the job list unless work was asked about.
+- `talk` never shows a fact id, a truth value or "Believes false". A person's belief is given as what they say. Facts go to the player's notes with who said so.
+- A greeting gets a greeting. Refusals of an offer stick: that person stops offering it until asked.
+- Each resident gets topics for the obvious questions about their own trade, with real numbers: day rates, a certificate, a bot shift, nights left on a bunk. Each waking person reacts in their own way.
+- People can be named by any clear phrase from their description or place ("the loader", "the woman behind the counter").
+
+**The opening** (content) must not say the player already asked for work. She offers because of the new boots, or the player asks.
