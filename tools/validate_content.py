@@ -479,6 +479,7 @@ def validate_condition(
     ships: dict[str, dict[str, Any]],
     facts: dict[str, dict[str, Any]],
     role_map: dict[str, dict[str, Any]] | None = None,
+    objects: set[str] | None = None,
 ) -> None:
     if not isinstance(cond, dict):
         errors.append(f"{ctx}: condition must be an object")
@@ -510,19 +511,21 @@ def validate_condition(
             return
         if "fact" in allowed and val in facts:
             return
+        if "object" in allowed and objects and val in objects:
+            return
         errors.append(f"{ctx}: unresolved {label} '{val}'")
 
     if ctype == "always":
         return
     if ctype == "not":
-        validate_condition(cond.get("cond"), f"{ctx}.not", errors, used_conditions, people, places, ships, facts, role_map)
+        validate_condition(cond.get("cond"), f"{ctx}.not", errors, used_conditions, people, places, ships, facts, role_map, objects)
     elif ctype == "any":
         conds = cond.get("conds")
         if not isinstance(conds, list) or not conds:
             errors.append(f"{ctx}: 'any' requires non-empty conds list")
         else:
             for i, sub in enumerate(conds):
-                validate_condition(sub, f"{ctx}.any[{i}]", errors, used_conditions, people, places, ships, facts, role_map)
+                validate_condition(sub, f"{ctx}.any[{i}]", errors, used_conditions, people, places, ships, facts, role_map, objects)
     elif ctype == "fact_visible":
         check_ref(cond.get("fact"), {"fact"}, "fact")
         if not isinstance(cond.get("hidden"), bool):
@@ -1137,6 +1140,7 @@ def validate_person_topics(
     used_conditions: set[str],
     errors: list[str],
     wake_seen: dict[str, str] | None = None,
+    objects: set[str] | None = None,
 ) -> None:
     app = pe.get("appearance")
     if not isinstance(app, str) or not app.strip():
@@ -1202,6 +1206,7 @@ def validate_person_topics(
                     places,
                     ships,
                     facts,
+                    objects=objects,
                 )
         reveals = topic.get("reveals")
         if reveals is not None:
@@ -1461,6 +1466,12 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
     known_by_person: dict[str, set[str]] = {}
     told_edges: list[tuple[str, str, str]] = []
 
+    known_objects = {
+        str(r["cast"])
+        for sit in situations.values()
+        for r in sit.get("roles", [])
+        if r.get("type") == "object" and r.get("cast")
+    }
     wake_seen: dict[str, str] = {}
     for pid, pe in people.items():
         if pe.get("home") not in places:
@@ -1608,6 +1619,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
             used_conditions,
             errors,
             wake_seen,
+            known_objects,
         )
 
     for listener, speaker, fid in told_edges:
@@ -1812,6 +1824,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
             _validate_default_meeting_schedules(sid, sit, default_bindings, people, errors, notes)
 
     validate_vocabulary_doc(content_dir, used_conditions, used_effects, errors)
+    _validate_topic_freshness(people, ships, facts, errors, notes)
     notes.extend(validate_recasts(situations, people, places, ships, facts, player_start, errors))
     notes.insert(
         0,
@@ -1945,6 +1958,175 @@ def _validate_default_meeting_schedules(
                         f"at '{place_id}' before +{horizon}m"
                     )
     notes.append(f"PASS meetings [{sid} default]: {checked} meeting check(s) scheduled before deadline.")
+
+
+def _eval_topic_cond(cond: dict[str, Any], state: dict[str, Any]) -> bool:
+    ctype = cond["type"]
+    if ctype in ("asked_about", "trust_at_least"):
+        return True
+    if ctype == "not":
+        return not _eval_topic_cond(cond["cond"], state)
+    if ctype == "any":
+        return any(_eval_topic_cond(c, state) for c in cond["conds"])
+    return _eval_cond(cond, state)
+
+
+def _validate_topic_freshness(
+    people: dict[str, dict[str, Any]],
+    ships: dict[str, dict[str, Any]],
+    facts: dict[str, dict[str, Any]],
+    errors: list[str],
+    notes: list[str],
+) -> None:
+    """Ninth additions: verify people's topics carry `when` guards and do not contradict post-ending / 12w states."""
+    unconditional_stale_phrases = (
+        "leaves friday",
+        "leaving friday",
+        "fills her last spot",
+        "tied up at berth 14",
+        "due tuesday 09:00",
+        "nineteen days",
+        "closes in ten days",
+        "24 august",
+        "19 august",
+        "28 august",
+        "after this run",
+        "after the next voyage",
+        "in good standing",
+        "by friday",
+        "in two weeks",
+        "next friday's manifest",
+        "my open deckhand berth",
+        "cargo-hand berth open",
+    )
+
+    for pid, pe in sorted(people.items()):
+        for tidx, topic in enumerate(pe.get("topics", [])):
+            when = topic.get("when", [])
+            is_uncond = not when or all(isinstance(c, dict) and c.get("type") == "always" for c in when)
+            if not is_uncond:
+                continue
+            low = topic.get("says", "").lower()
+            for phrase in unconditional_stale_phrases:
+                if phrase in low:
+                    errors.append(
+                        f"person '{pid}': topics[{tidx}] uses time-bound phrase '{phrase}' without a `when` guard"
+                    )
+
+    base_ships = {sid: "berthed" for sid in ships}
+    base_hidden = {fid: bool(fa.get("hidden", True)) for fid, fa in facts.items()}
+    base_values = {
+        ("patient-margin", "seal_repaired"): False,
+        ("kestrel-4", "rig_online"): False,
+        ("kestrel-4", "disclosed"): False,
+        ("kestrel-4", "sale_closed"): False,
+        ("civic-registry", "self_disclosed"): False,
+        ("civic-registry", "meeting_held"): False,
+        ("civic-registry", "audit_filed"): False,
+    }
+
+    def mk_state(
+        *,
+        ship_overrides: dict[str, str] | None = None,
+        val_overrides: dict[tuple[str, str], Any] | None = None,
+        hidden_overrides: dict[str, bool] | None = None,
+    ) -> dict[str, Any]:
+        sh = dict(base_ships)
+        if ship_overrides:
+            sh.update(ship_overrides)
+        vs = dict(base_values)
+        if val_overrides:
+            vs.update(val_overrides)
+        hi = dict(base_hidden)
+        if hidden_overrides:
+            hi.update(hidden_overrides)
+        return {
+            "money": 212,
+            "hidden": hi,
+            "knows": {},
+            "contracts": {},
+            "ships": sh,
+            "values": vs,
+            "trust": {},
+            "balances": {},
+        }
+
+    scenarios = [
+        ("leaking-cargo-seal/repaired", mk_state(val_overrides={("patient-margin", "seal_repaired"): True}), [
+            "after this run", "after the next voyage", "until after this run", "pushed it off until after",
+        ]),
+        ("leaking-cargo-seal/grounded", mk_state(
+            ship_overrides={"patient-margin": "grounded"},
+            hidden_overrides={"pm-seal-leaking-vacuum": False},
+        ), [
+            "leaves friday", "leaving friday", "fills her last spot", "open hand's berth",
+            "ready to seal once the crew list closes", "thinking of putting my name down",
+            "telling her about friday", "after this run", "after the next voyage",
+            "open berth is a general hand",
+        ]),
+        ("leaking-cargo-seal/12w-lost", mk_state(
+            ship_overrides={
+                "patient-margin": "lost",
+                "veridian-loop": "arrived",
+                "cinnabar-express": "departed",
+                "salt-ledger": "departed",
+                "iron-lantern": "in_transit",
+            },
+        ), [
+            "leaves friday", "leaving friday", "fills her last spot", "tied up at berth 14",
+            "open hand's berth", "open berth is a general hand", "after this run",
+            "after the next voyage", "only see that money if the ship sails",
+            "only collect that 640 tab if she makes it back", "28 august", "24 august",
+            "19 august", "my open deckhand berth", "cargo-hand berth open",
+            "nineteen days", "due tuesday 09:00", "closes in ten days",
+        ]),
+        ("leaking-cargo-seal/12w-departed", mk_state(
+            ship_overrides={
+                "patient-margin": "in_transit",
+                "veridian-loop": "in_transit",
+                "cinnabar-express": "in_transit",
+                "salt-ledger": "in_transit",
+            },
+        ), [
+            "leaves friday", "leaving friday", "fills her last spot", "tied up at berth 14",
+            "28 august", "24 august", "19 august", "cargo-hand berth open",
+        ]),
+        ("drifting-claim-sale/rig-restarted", mk_state(val_overrides={("kestrel-4", "rig_online"): True}), [
+            "stopped calling home", "has gone silent", "nineteen days",
+        ]),
+        ("drifting-claim-sale/disclosed", mk_state(val_overrides={("kestrel-4", "disclosed"): True}), [
+            "in good standing", "prospectus sits right there",
+        ]),
+        ("drifting-claim-sale/12w-sale-closed", mk_state(val_overrides={("kestrel-4", "sale_closed"): True}), [
+            "in good standing", "prospectus sits right there", "trying to scrape up a short charter",
+            "waiting until closing day", "nineteen days", "until closing day",
+        ]),
+        ("altered-death-record/voluntary-correction", mk_state(val_overrides={("civic-registry", "self_disclosed"): True}), [
+            "closes in ten days",
+        ]),
+        ("altered-death-record/meeting-held", mk_state(val_overrides={("civic-registry", "meeting_held"): True}), [
+            "closes in ten days", "still waiting on her signature", "still needs my signature",
+        ]),
+        ("altered-death-record/audit-frozen", mk_state(val_overrides={("civic-registry", "audit_filed"): True}), [
+            "closes in ten days",
+        ]),
+    ]
+
+    checked = 0
+    for sc_name, state, forbidden in scenarios:
+        for pid, pe in sorted(people.items()):
+            for tidx, topic in enumerate(pe.get("topics", [])):
+                when = topic.get("when", [])
+                if not all(_eval_topic_cond(c, state) for c in when):
+                    continue
+                checked += 1
+                low = topic.get("says", "").lower()
+                for phrase in forbidden:
+                    if phrase in low:
+                        errors.append(
+                            f"freshness [{sc_name}] person '{pid}' topics[{tidx}] says stale phrase '{phrase}'"
+                        )
+    notes.append(f"PASS freshness: {len(scenarios)} post-ending/12w states checked ({checked} topic evaluations).")
 
 
 def main() -> int:
