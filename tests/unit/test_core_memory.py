@@ -118,6 +118,7 @@ class CoreMemoryTests(unittest.TestCase):
         self.conn.rollback()
 
         # Re-seed clean DB for hold + release test
+        self.conn.close()
         self.setUp()
         for acc in [
             {"account_id": "sys:equity", "owner_type": "system", "name": "Equity", "allow_negative": True},
