@@ -258,8 +258,119 @@
         "ceres",
         "prices"
       ],
-      "says": "Ceres gave the estate—3,800 scrip residual and the flat—to my daughter. Final release closes in ten days. I am living on whatever clerking scraps keep me in a rented room.",
+      "says": "Ceres gave the estate—3,800 scrip residual and the flat—to my daughter. The final release is still waiting on her signature.",
       "when": [
+        {
+          "type": "value_compare",
+          "subject": "civic-registry",
+          "key": "meeting_held",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "value_compare",
+          "subject": "civic-registry",
+          "key": "audit_filed",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "leocadia-nwosu",
+              "other": "$player",
+              "min": 10
+            },
+            {
+              "type": "asked_about",
+              "topic": "estate"
+            },
+            {
+              "type": "asked_about",
+              "topic": "probate"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "leocadia-estate-frozen"
+            }
+          ]
+        }
+      ],
+      "reveals": "leocadia-estate-frozen"
+    },
+    {
+      "ask": [
+        "estate",
+        "probate",
+        "money",
+        "law",
+        "ceres",
+        "prices"
+      ],
+      "says": "We finally spoke face to face. It didn't undo the funeral, though it broke the silence.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "civic-registry",
+          "key": "meeting_held",
+          "op": "==",
+          "value": true
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "leocadia-nwosu",
+              "other": "$player",
+              "min": 10
+            },
+            {
+              "type": "asked_about",
+              "topic": "estate"
+            },
+            {
+              "type": "asked_about",
+              "topic": "probate"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "leocadia-estate-frozen"
+            }
+          ]
+        }
+      ],
+      "reveals": "leocadia-estate-frozen"
+    },
+    {
+      "ask": [
+        "estate",
+        "probate",
+        "money",
+        "law",
+        "ceres",
+        "prices"
+      ],
+      "says": "The ethics review put the registry filings on hold.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "civic-registry",
+          "key": "audit_filed",
+          "op": "==",
+          "value": true
+        },
+        {
+          "type": "value_compare",
+          "subject": "civic-registry",
+          "key": "meeting_held",
+          "op": "==",
+          "value": false
+        },
         {
           "type": "any",
           "conds": [

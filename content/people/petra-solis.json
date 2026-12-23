@@ -229,6 +229,236 @@
       "says": "Quoted the Patient Margin 1,900 scrip fitted, two days' work. Oyelaran pushed it off until after this run. Not my first deferred gasket this month.",
       "when": [
         {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "berthed"
+        },
+        {
+          "type": "value_compare",
+          "subject": "patient-margin",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "deferred"
+            },
+            {
+              "type": "asked_about",
+              "topic": "patient margin"
+            },
+            {
+              "type": "asked_about",
+              "topic": "quote"
+            },
+            {
+              "type": "trust_at_least",
+              "person": "petra-solis",
+              "other": "$player",
+              "min": 10
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-seal-quote-deferred"
+    },
+    {
+      "ask": [
+        "seal",
+        "quote",
+        "patient margin",
+        "patient-margin",
+        "oyelaran",
+        "1900",
+        "deferred"
+      ],
+      "says": "Did the seal swap—1,900 scrip fitted, two days' work. Clean bead, holds vacuum.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "patient-margin",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": true
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "deferred"
+            },
+            {
+              "type": "asked_about",
+              "topic": "patient margin"
+            },
+            {
+              "type": "asked_about",
+              "topic": "quote"
+            },
+            {
+              "type": "trust_at_least",
+              "person": "petra-solis",
+              "other": "$player",
+              "min": 10
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-seal-quote-deferred"
+    },
+    {
+      "ask": [
+        "seal",
+        "quote",
+        "patient margin",
+        "patient-margin",
+        "oyelaran",
+        "1900",
+        "deferred"
+      ],
+      "says": "Quoted 1,900 fitted, two days' work. Port put her on hold before I touched a wrench—now the bay waits on whoever pays.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "grounded"
+        },
+        {
+          "type": "value_compare",
+          "subject": "patient-margin",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "deferred"
+            },
+            {
+              "type": "asked_about",
+              "topic": "patient margin"
+            },
+            {
+              "type": "asked_about",
+              "topic": "quote"
+            },
+            {
+              "type": "trust_at_least",
+              "person": "petra-solis",
+              "other": "$player",
+              "min": 10
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-seal-quote-deferred"
+    },
+    {
+      "ask": [
+        "seal",
+        "quote",
+        "patient margin",
+        "patient-margin",
+        "oyelaran",
+        "1900",
+        "deferred"
+      ],
+      "says": "Quoted 1,900 fitted to save the hull. She sailed anyway, and the port posted her overdue.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "lost"
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "deferred"
+            },
+            {
+              "type": "asked_about",
+              "topic": "patient margin"
+            },
+            {
+              "type": "asked_about",
+              "topic": "quote"
+            },
+            {
+              "type": "trust_at_least",
+              "person": "petra-solis",
+              "other": "$player",
+              "min": 10
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-seal-quote-deferred"
+    },
+    {
+      "ask": [
+        "seal",
+        "quote",
+        "patient margin",
+        "patient-margin",
+        "oyelaran",
+        "1900",
+        "deferred"
+      ],
+      "says": "Quoted 1,900 fitted, two days' work. She cleared berth without the swap.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "departed"
+            },
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "in_transit"
+            }
+          ]
+        },
+        {
+          "type": "value_compare",
+          "subject": "patient-margin",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": false
+        },
+        {
           "type": "any",
           "conds": [
             {

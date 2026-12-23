@@ -225,8 +225,105 @@
         "claim",
         "outage"
       ],
-      "says": "Kestrel-4's automated extraction rig stopped reporting nineteen days ago. Logged in the public telemetry gap file, plain as day.",
+      "says": "Kestrel-4's automated extraction rig has gone silent—logged in the public telemetry gap file at the port office. Pull the docket for the exact last ping date.",
       "when": [
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "rig_online",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "sale_closed",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "kestrel"
+            },
+            {
+              "type": "asked_about",
+              "topic": "telemetry"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "kestrel4-occupation-lapse"
+            }
+          ]
+        }
+      ],
+      "reveals": "kestrel4-occupation-lapse"
+    },
+    {
+      "ask": [
+        "kestrel",
+        "telemetry",
+        "rig",
+        "claim",
+        "outage"
+      ],
+      "says": "Kestrel-4's rig came back online after the charter run. Telemetry file's been updated.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "rig_online",
+          "op": "==",
+          "value": true
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "kestrel"
+            },
+            {
+              "type": "asked_about",
+              "topic": "telemetry"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "kestrel4-occupation-lapse"
+            }
+          ]
+        }
+      ],
+      "reveals": "kestrel4-occupation-lapse"
+    },
+    {
+      "ask": [
+        "kestrel",
+        "telemetry",
+        "rig",
+        "claim",
+        "outage"
+      ],
+      "says": "Quarterly audit flagged that silent Kestrel-4 rig right after escrow cleared.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "sale_closed",
+          "op": "==",
+          "value": true
+        },
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "rig_online",
+          "op": "==",
+          "value": false
+        },
         {
           "type": "any",
           "conds": [

@@ -218,7 +218,10 @@ berths auto-exposed from `content/ships/*.json`):
     concrete numbers (day rates, certificate cost, bot shift rate, bunk balance,
     what a berth is, refusal rules).
   - `when`: list of condition objects (implicit AND; same vocabulary as
-    `willing_when`).
+    `willing_when`). Any line naming a date, a ship's plans, an open offer, a
+    count of days, or a dispute **must** carry a `when` guard plus a post-change
+    variant so speakers stay consistent after ships depart, ground, arrive, or
+    are lost, and after situations resolve or 12 weeks pass.
   - `reveals`: optional `fact_id` or `null`. When non-null, must reference a
     fact that the speaker already knows in `knows`.
 - `job.title`: string or `null` (unemployed); `job.place`: place id or `null`;

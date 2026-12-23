@@ -191,7 +191,70 @@
       "says": "One cargo-hand berth open for the 28 August turn. 1,100 scrip, eleven weeks, and bring a valid vacuum safety certificate.",
       "when": [
         {
-          "type": "always"
+          "type": "ship_status",
+          "ship": "veridian-loop",
+          "status": "berthed"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "berth",
+        "hire",
+        "cargo-hand",
+        "hand"
+      ],
+      "says": "We're out on the Belt loop—no open berth till next docking.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "ship_status",
+              "ship": "veridian-loop",
+              "status": "departed"
+            },
+            {
+              "type": "ship_status",
+              "ship": "veridian-loop",
+              "status": "in_transit"
+            }
+          ]
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "berth",
+        "hire",
+        "cargo-hand",
+        "hand"
+      ],
+      "says": "Veridian Loop is off the schedule—no berth open.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "veridian-loop",
+          "status": "lost"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "berth",
+        "hire",
+        "cargo-hand",
+        "hand"
+      ],
+      "says": "We're back in port turning cargo. Check the board when the next turn opens.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "veridian-loop",
+          "status": "arrived"
         }
       ],
       "reveals": null
@@ -255,7 +318,7 @@
         "what is a berth",
         "refuse"
       ],
-      "says": "Our open cargo-hand berth is a signed loop turn: bunk, rations, share on return. You're free to pass—no fee, no grudge.",
+      "says": "A cargo-hand berth on the loop is a signed turn: bunk, rations, share on return. You're always free to pass—no fee, no grudge.",
       "when": [
         {
           "type": "always"

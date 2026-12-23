@@ -262,7 +262,29 @@
       "says": "My open deckhand berth is a signed working bunk, rations included, share on return. Station shifts pay less per month, less risk—your pick, no penalty to walk.",
       "when": [
         {
-          "type": "always"
+          "type": "ship_status",
+          "ship": "iron-lantern",
+          "status": "berthed"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "prices",
+        "pay",
+        "berth",
+        "what is a berth"
+      ],
+      "says": "Berth's filled or we're already under way—check back next docking.",
+      "when": [
+        {
+          "type": "not",
+          "cond": {
+            "type": "ship_status",
+            "ship": "iron-lantern",
+            "status": "berthed"
+          }
         }
       ],
       "reveals": null

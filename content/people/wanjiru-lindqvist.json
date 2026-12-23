@@ -222,10 +222,98 @@
         "shift",
         "parcel"
       ],
-      "says": "Three clocks open this morning if you need scrip: four hours here for 38 and a hot meal (once a day while open); a parcel for the spinning-ward clinic due Tuesday 09:00 for 15; or an open hand's berth on a hauler leaving Friday, nine weeks for 1,400 on return. Plenty of station day shifts run 24 to 48 too.",
+      "says": "Three clocks open this morning if you need scrip: four hours here for 38 and a hot meal (once a day while open); check at the counter before nine if a clinic parcel needs running for 15; or an open hand's berth on a hauler tied up at Berth 14, nine weeks for 1,400 on return. Plenty of station day shifts run 24 to 48 too.",
       "when": [
         {
-          "type": "always"
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "berthed"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "jobs",
+        "offers",
+        "shift",
+        "parcel"
+      ],
+      "says": "Counter shift pays 38 and a hot meal for four hours (once a day while open), and station day shifts run 24 to 48. The hauler at Berth 14 is under a port hold, so there's no berth open there.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "grounded"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "jobs",
+        "offers",
+        "shift",
+        "parcel"
+      ],
+      "says": "Counter shift pays 38 and a hot meal for four hours (once a day while open), and station day shifts run 24 to 48. The hauler at Berth 14 already cleared outward.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "departed"
+            },
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "in_transit"
+            }
+          ]
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "jobs",
+        "offers",
+        "shift",
+        "parcel"
+      ],
+      "says": "Counter shift pays 38 and a hot meal for four hours (once a day while open), and station day shifts run 24 to 48. The hauler from Berth 14 was posted lost—no berth there.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "lost"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "jobs",
+        "offers",
+        "shift",
+        "parcel"
+      ],
+      "says": "Counter shift pays 38 and a hot meal for four hours (once a day while open), and station day shifts run 24 to 48. Berth 14's hauler is back in port—ask the captain if she's posting another turn.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "arrived"
         }
       ],
       "reveals": null
@@ -379,6 +467,225 @@
       "says": "She's tied up at Berth 14, leaves Friday if she fills her last spot. Go look her over yourself before signing anything.",
       "when": [
         {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "berthed"
+        },
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "wanjiru-lindqvist",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "tab"
+              },
+              {
+                "type": "asked_about",
+                "topic": "credit"
+              },
+              {
+                "type": "asked_about",
+                "topic": "slate"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-crew-tab-unpaid"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "hauler",
+        "ship",
+        "tab",
+        "credit",
+        "slate"
+      ],
+      "says": "Port office put her under a hold at Berth 14. She's not sailing anywhere until the seal paperwork clears.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "grounded"
+        },
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "wanjiru-lindqvist",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "tab"
+              },
+              {
+                "type": "asked_about",
+                "topic": "credit"
+              },
+              {
+                "type": "asked_about",
+                "topic": "slate"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-crew-tab-unpaid"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "hauler",
+        "ship",
+        "tab",
+        "credit",
+        "slate"
+      ],
+      "says": "She cleared Berth 14 outward bound. Nothing left to inspect at the collar.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "departed"
+            },
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "in_transit"
+            }
+          ]
+        },
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "wanjiru-lindqvist",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "tab"
+              },
+              {
+                "type": "asked_about",
+                "topic": "credit"
+              },
+              {
+                "type": "asked_about",
+                "topic": "slate"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-crew-tab-unpaid"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "hauler",
+        "ship",
+        "tab",
+        "credit",
+        "slate"
+      ],
+      "says": "Port Office posted her overdue and presumed lost. Berth 14's empty.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "lost"
+        },
+        {
+          "type": "not",
+          "cond": {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "wanjiru-lindqvist",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "tab"
+              },
+              {
+                "type": "asked_about",
+                "topic": "credit"
+              },
+              {
+                "type": "asked_about",
+                "topic": "slate"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-crew-tab-unpaid"
+              }
+            ]
+          }
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "hauler",
+        "ship",
+        "tab",
+        "credit",
+        "slate"
+      ],
+      "says": "She made it back to port. Clearing cargo and accounts now.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "arrived"
+        },
+        {
           "type": "not",
           "cond": {
             "type": "any",
@@ -424,6 +731,213 @@
       ],
       "says": "She's tied up at Berth 14, leaves Friday if she fills her last spot. I carry their crew tab on my slate—640 unpaid—so take my advice knowing I only see that money if the ship sails.",
       "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "berthed"
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "wanjiru-lindqvist",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "tab"
+            },
+            {
+              "type": "asked_about",
+              "topic": "credit"
+            },
+            {
+              "type": "asked_about",
+              "topic": "slate"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-crew-tab-unpaid"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-crew-tab-unpaid"
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "hauler",
+        "ship",
+        "tab",
+        "credit",
+        "slate"
+      ],
+      "says": "Port office put her under a hold at Berth 14. Their 640 crew tab is still sitting on my slate until they sort it out.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "grounded"
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "wanjiru-lindqvist",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "tab"
+            },
+            {
+              "type": "asked_about",
+              "topic": "credit"
+            },
+            {
+              "type": "asked_about",
+              "topic": "slate"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-crew-tab-unpaid"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-crew-tab-unpaid"
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "hauler",
+        "ship",
+        "tab",
+        "credit",
+        "slate"
+      ],
+      "says": "She cleared Berth 14 outward bound. I only collect that 640 tab if she makes it back.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "departed"
+            },
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "in_transit"
+            }
+          ]
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "wanjiru-lindqvist",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "tab"
+            },
+            {
+              "type": "asked_about",
+              "topic": "credit"
+            },
+            {
+              "type": "asked_about",
+              "topic": "slate"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-crew-tab-unpaid"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-crew-tab-unpaid"
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "hauler",
+        "ship",
+        "tab",
+        "credit",
+        "slate"
+      ],
+      "says": "Port Office posted her overdue and presumed lost. I wrote off the 640 crew tab—no point chasing a ghost.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "lost"
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "wanjiru-lindqvist",
+              "other": "$player",
+              "min": 15
+            },
+            {
+              "type": "asked_about",
+              "topic": "tab"
+            },
+            {
+              "type": "asked_about",
+              "topic": "credit"
+            },
+            {
+              "type": "asked_about",
+              "topic": "slate"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-crew-tab-unpaid"
+            }
+          ]
+        }
+      ],
+      "reveals": "pm-crew-tab-unpaid"
+    },
+    {
+      "ask": [
+        "patient margin",
+        "patient-margin",
+        "hauler",
+        "ship",
+        "tab",
+        "credit",
+        "slate"
+      ],
+      "says": "She made it back to port. I can finally settle that 640 crew tab off the slate.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "arrived"
+        },
         {
           "type": "any",
           "conds": [

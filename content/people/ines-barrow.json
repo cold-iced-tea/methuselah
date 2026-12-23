@@ -278,7 +278,95 @@
       "says": "Open berth is a general hand's bunk and working share—nine weeks out, rations included, 1,400 scrip when we tie back up Friday nine weeks out. Bring a clean cert if you've got one.",
       "when": [
         {
-          "type": "always"
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "berthed"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "berth",
+        "hand",
+        "hire",
+        "what is a berth"
+      ],
+      "says": "Berth's closed for now—port office put us under a hold.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "grounded"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "berth",
+        "hand",
+        "hire",
+        "what is a berth"
+      ],
+      "says": "We're already outward bound. No open berth.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "departed"
+            },
+            {
+              "type": "ship_status",
+              "ship": "patient-margin",
+              "status": "in_transit"
+            }
+          ]
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "berth",
+        "hand",
+        "hire",
+        "what is a berth"
+      ],
+      "says": "Ship's lost. No berth left to fill.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "lost"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "work",
+        "job",
+        "berth",
+        "hand",
+        "hire",
+        "what is a berth"
+      ],
+      "says": "We just got back—ask once the captain settles the turn.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "patient-margin",
+          "status": "arrived"
         }
       ],
       "reveals": null
@@ -426,7 +514,7 @@
         "long life",
         "long-life"
       ],
-      "says": "I worry about next Friday's manifest, not buying extra decades.",
+      "says": "I worry about this week's manifest, not buying extra decades.",
       "when": [
         {
           "type": "always"

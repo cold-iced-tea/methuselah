@@ -217,7 +217,63 @@
       "says": "Kestrel-4's prospectus sits right there on the board—beacon and filing in good standing. Read it closely before making an offer.",
       "when": [
         {
-          "type": "always"
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "disclosed",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "sale_closed",
+          "op": "==",
+          "value": false
+        }
+      ],
+      "reveals": "kestrel4-prospectus-vague"
+    },
+    {
+      "ask": [
+        "kestrel",
+        "claim",
+        "prospectus",
+        "rock"
+      ],
+      "says": "The amended Kestrel-4 notice is posted on the board now—drift cutoff and telemetry outage both listed.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "disclosed",
+          "op": "==",
+          "value": true
+        },
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "sale_closed",
+          "op": "==",
+          "value": false
+        }
+      ],
+      "reveals": "kestrel4-prospectus-vague"
+    },
+    {
+      "ask": [
+        "kestrel",
+        "claim",
+        "prospectus",
+        "rock"
+      ],
+      "says": "Escrow on Kestrel-4 has already closed. Any inquiry into the filing goes through the audit desk now.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "kestrel-4",
+          "key": "sale_closed",
+          "op": "==",
+          "value": true
         }
       ],
       "reveals": "kestrel4-prospectus-vague"

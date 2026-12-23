@@ -360,8 +360,117 @@
         "settlement",
         "naomi"
       ],
-      "says": "The Nwosu probate file closes in ten days. Residual estate is 3,800 scrip plus flat equity, waiting on the daughter's final signature.",
+      "says": "The Nwosu probate file is open—residual estate of 3,800 scrip plus flat equity, waiting on the daughter's final signature.",
       "when": [
+        {
+          "type": "value_compare",
+          "subject": "civic-registry",
+          "key": "self_disclosed",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "value_compare",
+          "subject": "civic-registry",
+          "key": "audit_filed",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "mirembe-castellanos",
+              "other": "$player",
+              "min": 10
+            },
+            {
+              "type": "asked_about",
+              "topic": "nwosu"
+            },
+            {
+              "type": "asked_about",
+              "topic": "leocadia"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "leocadia-estate-frozen"
+            }
+          ]
+        }
+      ],
+      "reveals": "leocadia-estate-frozen"
+    },
+    {
+      "ask": [
+        "leocadia",
+        "estate",
+        "probate",
+        "settlement",
+        "naomi"
+      ],
+      "says": "I filed a formal correction on the old ledger entry. The Nwosu probate still waits on the daughter's signature.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "civic-registry",
+          "key": "self_disclosed",
+          "op": "==",
+          "value": true
+        },
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "trust_at_least",
+              "person": "mirembe-castellanos",
+              "other": "$player",
+              "min": 10
+            },
+            {
+              "type": "asked_about",
+              "topic": "nwosu"
+            },
+            {
+              "type": "asked_about",
+              "topic": "leocadia"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "leocadia-estate-frozen"
+            }
+          ]
+        }
+      ],
+      "reveals": "leocadia-estate-frozen"
+    },
+    {
+      "ask": [
+        "leocadia",
+        "estate",
+        "probate",
+        "settlement",
+        "naomi"
+      ],
+      "says": "An ethics review is looking at the archive. Linked probate files are paused until it clears.",
+      "when": [
+        {
+          "type": "value_compare",
+          "subject": "civic-registry",
+          "key": "audit_filed",
+          "op": "==",
+          "value": true
+        },
+        {
+          "type": "value_compare",
+          "subject": "civic-registry",
+          "key": "self_disclosed",
+          "op": "==",
+          "value": false
+        },
         {
           "type": "any",
           "conds": [

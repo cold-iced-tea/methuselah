@@ -183,7 +183,79 @@
       "says": "Ibrahim Soro. Fourteen weeks to Mars, sailing 19 August. Steady burn, water ice below, sealed court bags above.",
       "when": [
         {
-          "type": "always"
+          "type": "ship_status",
+          "ship": "salt-ledger",
+          "status": "berthed"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "self",
+        "ibrahim",
+        "name",
+        "you",
+        "work",
+        "salt ledger",
+        "ship"
+      ],
+      "says": "Ibrahim Soro. We're out on the Mars run—fourteen weeks each way.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "ship_status",
+              "ship": "salt-ledger",
+              "status": "departed"
+            },
+            {
+              "type": "ship_status",
+              "ship": "salt-ledger",
+              "status": "in_transit"
+            }
+          ]
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "self",
+        "ibrahim",
+        "name",
+        "you",
+        "work",
+        "salt ledger",
+        "ship"
+      ],
+      "says": "Ibrahim Soro. Back from Mars with the court bags cleared.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "salt-ledger",
+          "status": "arrived"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "self",
+        "ibrahim",
+        "name",
+        "you",
+        "work",
+        "salt ledger",
+        "ship"
+      ],
+      "says": "Ibrahim Soro. Salt Ledger is off the schedule.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "salt-ledger",
+          "status": "lost"
         }
       ],
       "reveals": null

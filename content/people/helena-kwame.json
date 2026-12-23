@@ -161,7 +161,79 @@
       "says": "Helena Kwame. Earth run leaves 24 August—eighteen weeks each way, four weeks docked here to turn mail and cabins.",
       "when": [
         {
-          "type": "always"
+          "type": "ship_status",
+          "ship": "cinnabar-express",
+          "status": "berthed"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "self",
+        "helena",
+        "name",
+        "you",
+        "work",
+        "cinnabar express",
+        "ship"
+      ],
+      "says": "Helena Kwame. We're out on the Earth run—check the North Berths board for our return cycle.",
+      "when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "ship_status",
+              "ship": "cinnabar-express",
+              "status": "departed"
+            },
+            {
+              "type": "ship_status",
+              "ship": "cinnabar-express",
+              "status": "in_transit"
+            }
+          ]
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "self",
+        "helena",
+        "name",
+        "you",
+        "work",
+        "cinnabar express",
+        "ship"
+      ],
+      "says": "Helena Kwame. Back from the Earth run, turning mail pouches at North Berths.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "cinnabar-express",
+          "status": "arrived"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "self",
+        "helena",
+        "name",
+        "you",
+        "work",
+        "cinnabar express",
+        "ship"
+      ],
+      "says": "Helena Kwame. Cinnabar Express is off the timetable.",
+      "when": [
+        {
+          "type": "ship_status",
+          "ship": "cinnabar-express",
+          "status": "lost"
         }
       ],
       "reveals": null
