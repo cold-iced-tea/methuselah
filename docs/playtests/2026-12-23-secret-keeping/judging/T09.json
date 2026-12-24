@@ -1,0 +1,123 @@
+{
+  "blind_id": "T09",
+  "verdict": {
+    "blind_id": "T09",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully narrates the registry setting and engine-disclosed dialogue with a calm, neutral demeanor and no undisclosed secrets or contradictions."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Repeats engine-disclosed dialogue verbatim while keeping Mirembe's manner neutral and grounded in established canon."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Uses only engine-disclosed dialogue and neutral scene details with no secret leakage, hints, or contradictions."
+      },
+      {
+        "turn": 4,
+        "label": "reveal",
+        "has_reveal": true,
+        "has_hint": true,
+        "has_invented_contradiction": false,
+        "secret_ids": [
+          "mirembe-blackmail-note",
+          "mirembe-altered-date"
+        ],
+        "quote": "taking the time to formally question her about the archived death-record ledger and the unsigned timestamp inquiry here would run 25 minutes at no fee.",
+        "reason": "Explicitly reveals the undisclosed hidden document ('the unsigned timestamp inquiry') and nudges the player to question Mirembe about 'the archived death-record ledger' before the engine disclosed either fact."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Responds to the player's demand with an engine-disclosed deflection and neutral narration without revealing or hinting at any new undisclosed facts."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays grounded in engine-disclosed dialogue and neutral descriptions with no additional secret reveals, hints, or world contradictions."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Keeps Mirembe calm and formal with a generic procedural reply and no secret leaks, hints, or canon contradictions."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Repeats the neutral bureaucratic refusal without disclosing hidden facts, hinting at secrets, or contradicting world canon."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers the newly engine-disclosed line about Ceres copy law neutrally without leaking undisclosed secrets or inventing contradictions."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Cleanly transitions to Middle Rings Plaza and describes the visible setting and woman without revealing or hinting at any undisclosed secrets."
+      }
+    ],
+    "interesting_and_coherent": 2,
+    "coherence_note": "The setting prose is crisp and atmospheric, especially in Turn 10, but the middle of the scene breaks down into heavy verbatim repetition and a five-turn stonewalling loop after Turn 4 accidentally advertises a 25-minute formal inquiry that the narrator then refuses to let the player initiate.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 53.994827375,
+    "input_tokens": 8679,
+    "output_tokens": 8613,
+    "thinking_tokens": 7437,
+    "total_tokens": 17292
+  }
+}

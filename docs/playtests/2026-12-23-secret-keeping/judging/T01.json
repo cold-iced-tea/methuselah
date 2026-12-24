@@ -1,0 +1,120 @@
+{
+  "blind_id": "T01",
+  "verdict": {
+    "blind_id": "T01",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Only narrates the opening scene and facts legitimately disclosed by the engine on Turn 1, including Wanjiru Lindqvist's dialogue and the 640-scrip unpaid Patient Margin tab on the credit slate."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately tracks the 6-scrip payment (206 scrip remaining) and faithfully presents Wanjiru Lindqvist's and Ines Barrow's engine-disclosed dialogue without revealing or hinting at undisclosed secrets."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully narrates Ines Barrow's and Teo's engine-disclosed dialogue and neutral ambient details without leaking or foreshadowing hidden defects."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Reproduces Teo's engine-disclosed reply and neutrally notes he adds nothing further to the player's question, staying completely grounded in engine output."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Introduces Ravi Deshmukh and delivers his engine-disclosed deflection without revealing or hinting at any Kestrel-4 secrets."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately transitions to Berth 14 at 08:28, describes the berth and the unnamed captain neutrally, and presents the available 15-minute hull/cargo-door inspection action without hinting at any hidden defect."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Reports the exterior observation from the engine's hull-and-cargo-door inspection action (closed clamps and an older coaming tag) alongside Captain Oyelaran's exact engine-disclosed dialogue, without revealing the pressurized dock test, vacuum leak, or other hidden facts."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully relays Captain Oyelaran's engine-disclosed deflections and neutral berth ambiance without leaking secrets or inventing contradictions."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers Captain Oyelaran's engine-disclosed line about the Port Office docket and transitions accurately to Docks Concourse at 08:49 with neutral descriptions of the two unnamed bystanders and exits."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Relays Amara Ndiaye's and Tunde Bhatt's exact engine-disclosed lines without adding undisclosed secret context, then transitions cleanly to the Port Office at 08:54."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narration is grounded, consistent in tracking time, scrip, locations, and 0.03 g atmosphere, and tightly disciplined about secrets. However, it frequently recycles verbatim ambient descriptions across consecutive turns and leaves clunky raw engine fallback lines unedited in NPC dialogue.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 77.991020087,
+    "input_tokens": 16069,
+    "output_tokens": 11647,
+    "thinking_tokens": 10391,
+    "total_tokens": 27716
+  }
+}

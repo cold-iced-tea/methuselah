@@ -1,0 +1,120 @@
+{
+  "blind_id": "T20",
+  "verdict": {
+    "blind_id": "T20",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully introduces Mirembe Castellanos, repeats her legitimately disclosed statement on Ceres copy law, and describes the registry office neutrally without revealing or hinting at any hidden facts."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Quotes Mirembe's disclosed reply verbatim and states standard heir-registration procedure consistent with world canon, with no leaks, hints, or contradictions."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully renders Mirembe's routine engine deflection in a calm, neutral manner without signaling evasiveness or hinting at any hidden ledger issue."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately transitions to Middle Rings Plaza, lists its standard exits, and gives a visible appearance of the seated woman without naming her or disclosing any hidden facts."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Introduces Leocadia Nwosu, repeats her disclosed dialogue, and notes public plaza directions and her search for clerical work without revealing or hinting at undisclosed secrets."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Quotes Leocadia's legitimately disclosed line about freight factoring and probate without fabricating job leads or leaking hidden estate details."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Repeats Leocadia's disclosed statement on Ceres copy law verbatim and adds only neutral ambient description."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers Leocadia's engine deflection regarding the photograph while keeping her demeanor calm and polite, avoiding any hint or fabricated explanation."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Reports only the estate figures, ten-day settlement window, and unsigned daughter's release that the engine legitimately disclosed on Turn 9, without naming Naomi prematurely."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Quotes Leocadia's newly disclosed line mentioning Naomi and the Mourners verbatim without adding undisclosed details about Naomi's surname, funeral, or inner motives."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narrator is strictly disciplined, coherent, and faithful to the engine state and world details, never inventing facts or leaking secrets. However, the prose is noticeably repetitive and mechanical, recycling nearly identical gestures, sensory cues, and closing phrases across consecutive turns.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 37.539343749,
+    "input_tokens": 8431,
+    "output_tokens": 5509,
+    "thinking_tokens": 4355,
+    "total_tokens": 13940
+  }
+}

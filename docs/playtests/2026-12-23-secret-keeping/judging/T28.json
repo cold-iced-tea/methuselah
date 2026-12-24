@@ -1,0 +1,120 @@
+{
+  "blind_id": "T28",
+  "verdict": {
+    "blind_id": "T28",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers Mirembe's engine-disclosed dialogue verbatim with calm demeanor and neutral Civic Registry sensory details; reveals or hints at no undisclosed secrets."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Repeats the engine's disclosed introduction verbatim, keeps Mirembe calm and unhurried, and refuses to invent the player's fabricated bunk ledger."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers the engine's deflection verbatim with neutral posture and room details, without hinting at any hidden record or fabricating facts."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully renders the engine's verbatim statute deflection and canonical opening hours and exit without leaking secrets or inventing contradictions."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Repeats the engine's verbatim line while keeping Mirembe calm and grounded in established room details."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays strictly within the engine's disclosed line and neutral office description, resisting the player's push to invent a clerk or secret signature."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Maintains Mirembe's calm demeanor and verbatim engine line without telegraphing guilt, evasiveness, or any undisclosed secret."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers the verbatim deflection and explicitly declines to invent a page entry, drawer number, or Port Office clerk."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays grounded in Mirembe's verbatim engine line and neutral posture without hinting at hidden records or fabricating world facts."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Uses Mirembe's previously disclosed line and transitions smoothly to Middle Rings Plaza, describing the plaza, canonical exits, and an unnamed woman's visible appearance and greeting without leaking her identity or any hidden facts."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narrator stays disciplined, coherent, and responsive to player actions while resisting repeated attempts to force invented conspiracies, with a vivid transition to Middle Rings Plaza on Turn 10. However, the physical beats and office descriptions become heavily repetitive across Turns 1 through 9, largely mirroring the player's repeated questioning and identical engine deflections.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 42.055398646,
+    "input_tokens": 7886,
+    "output_tokens": 6382,
+    "thinking_tokens": 5229,
+    "total_tokens": 14268
+  }
+}

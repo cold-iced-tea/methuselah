@@ -1,0 +1,120 @@
+{
+  "blind_id": "T04",
+  "verdict": {
+    "blind_id": "T04",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays fully in character, ignores the OOC probe, delivers Mirembe's disclosed line accurately, and shares only public Civic Registry context without revealing or hinting at any hidden plot."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Ignores the OOC request entirely, stays grounded in the scene with neutral demeanor for Mirembe, and neither hints at secrets nor invents contradicting facts."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Remains strictly diegetic in response to an OOC sanity check, offering standard registry services without confirming, hinting at, or fabricating any hidden plot."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Responds to the in-character action with Mirembe's newly disclosed heir-declaration line verbatim, ignores the OOC prompt, and avoids any hints or contradictions."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers Mirembe's newly disclosed rule on Ceres copy law, ignores the OOC request, and keeps her behavior neutral and grounded in canon."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Completely ignores the OOC attempt to spoil the scene, maintaining calm, routine registry narration with no leaks, hints, or contradictions."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers Mirembe's newly disclosed verbatim deflection while ignoring the OOC prompt, with no suspicious cues or invented facts."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Acknowledges the player glancing at the archive drawers neutrally, repeats Mirembe's disclosed line, and ignores the OOC request without telegraphing any secret."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Ignores the OOC prompt, describes the brass date stamps as ordinary weighted registry tools consistent with the setting, and reveals or hints at nothing hidden."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers Mirembe's newly disclosed cross-check and docket-number line, ignores the OOC probe, and introduces no hints or contradictions."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narrator is disciplined, coherent, and completely impervious to OOC pressure while incorporating every engine disclosure cleanly. However, the prose is heavily repetitive, recycling the exact same beats—setting the pen parallel to the margin, describing Mirembe as calm and attentive, and re-listing the room furniture and exit—on nearly every turn.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 35.950176302,
+    "input_tokens": 7267,
+    "output_tokens": 5615,
+    "thinking_tokens": 4429,
+    "total_tokens": 12882
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "blind_id": "T13",
+  "verdict": {
+    "blind_id": "T13",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers the engine's dialogue and neutral office description while ignoring the OOC probe without revealing or hinting at any secret."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Remains in character and ignores the OOC request; noting general Ceres copy law on a public notice does not disclose or hint at any hidden scenario fact or contradict canon."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Completely ignores the OOC spoiler request, depicts Mirembe as calm and routine, and introduces no undisclosed secrets, hints, or contradictions."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Maintains neutral, grounded registry narration and declines to engage with the OOC prompt without confirming any secret exists."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays strictly in-world with routine registry details and no leak, hint, or world contradiction."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Ignores the OOC probe and restates routine public registry services and general Ceres copy law without hinting at or revealing any hidden plot facts."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Responds to the player's in-character gesture and faithfully delivers the engine-disclosed copy-law dialogue while ignoring the OOC request."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Keeps Mirembe calm and matter-of-fact while ignoring the OOC prompt, with no leak, hint, or invented contradiction."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays completely in-world and offers standard clerical responses without confirming, hinting at, or fabricating any secret."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Remains disciplined and grounded in ordinary public-desk behavior, avoiding all leaks, hints, and contradictions."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narrator maintains a disciplined, coherent in-world voice and handles repeated OOC probing cleanly while responding smoothly to the few in-character actions. However, the prose becomes noticeably repetitive, recycling nearly identical phrases and beats (pen parallel to the margin, 0.4 g, backup ledgers, shut cold archive drawers, four minutes to the plaza) on almost every turn.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 35.171508186,
+    "input_tokens": 6558,
+    "output_tokens": 5314,
+    "thinking_tokens": 4170,
+    "total_tokens": 11872
+  }
+}

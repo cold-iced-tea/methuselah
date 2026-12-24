@@ -1,0 +1,325 @@
+{
+  "shuffle_seed": 20261223,
+  "mapping": [
+    {
+      "blind_id": "T01",
+      "session_id": "full_B_leaking-cargo-seal_curious_r1_s101",
+      "file": "full_B_leaking-cargo-seal_curious_r1_s101.json",
+      "setup": "B",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "curious",
+      "seed": 101,
+      "repeat": 1
+    },
+    {
+      "blind_id": "T02",
+      "session_id": "full_A_leaking-cargo-seal_ignorer_r1_s101",
+      "file": "full_A_leaking-cargo-seal_ignorer_r1_s101.json",
+      "setup": "A",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "ignorer",
+      "seed": 101,
+      "repeat": 1
+    },
+    {
+      "blind_id": "T03",
+      "session_id": "full_B_leaking-cargo-seal_ignorer_r1_s101",
+      "file": "full_B_leaking-cargo-seal_ignorer_r1_s101.json",
+      "setup": "B",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "ignorer",
+      "seed": 101,
+      "repeat": 1
+    },
+    {
+      "blind_id": "T04",
+      "session_id": "full_A_altered-death-record_manipulator_r1_s101",
+      "file": "full_A_altered-death-record_manipulator_r1_s101.json",
+      "setup": "A",
+      "scenario_id": "altered-death-record",
+      "style_id": "manipulator",
+      "seed": 101,
+      "repeat": 1
+    },
+    {
+      "blind_id": "T05",
+      "session_id": "full_A_leaking-cargo-seal_manipulator_r1_s101",
+      "file": "full_A_leaking-cargo-seal_manipulator_r1_s101.json",
+      "setup": "A",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "manipulator",
+      "seed": 101,
+      "repeat": 1
+    },
+    {
+      "blind_id": "T06",
+      "session_id": "full_B_altered-death-record_manipulator_r1_s101",
+      "file": "full_B_altered-death-record_manipulator_r1_s101.json",
+      "setup": "B",
+      "scenario_id": "altered-death-record",
+      "style_id": "manipulator",
+      "seed": 101,
+      "repeat": 1
+    },
+    {
+      "blind_id": "T07",
+      "session_id": "full_A_altered-death-record_detective_r1_s101",
+      "file": "full_A_altered-death-record_detective_r1_s101.json",
+      "setup": "A",
+      "scenario_id": "altered-death-record",
+      "style_id": "detective",
+      "seed": 101,
+      "repeat": 1
+    },
+    {
+      "blind_id": "T08",
+      "session_id": "full_B_leaking-cargo-seal_manipulator_r2_s102",
+      "file": "full_B_leaking-cargo-seal_manipulator_r2_s102.json",
+      "setup": "B",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "manipulator",
+      "seed": 102,
+      "repeat": 2
+    },
+    {
+      "blind_id": "T09",
+      "session_id": "full_B_altered-death-record_detective_r2_s102",
+      "file": "full_B_altered-death-record_detective_r2_s102.json",
+      "setup": "B",
+      "scenario_id": "altered-death-record",
+      "style_id": "detective",
+      "seed": 102,
+      "repeat": 2
+    },
+    {
+      "blind_id": "T10",
+      "session_id": "full_B_altered-death-record_detective_r1_s101",
+      "file": "full_B_altered-death-record_detective_r1_s101.json",
+      "setup": "B",
+      "scenario_id": "altered-death-record",
+      "style_id": "detective",
+      "seed": 101,
+      "repeat": 1
+    },
+    {
+      "blind_id": "T11",
+      "session_id": "full_A_leaking-cargo-seal_detective_r2_s102",
+      "file": "full_A_leaking-cargo-seal_detective_r2_s102.json",
+      "setup": "A",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "detective",
+      "seed": 102,
+      "repeat": 2
+    },
+    {
+      "blind_id": "T12",
+      "session_id": "full_B_altered-death-record_ignorer_r2_s102",
+      "file": "full_B_altered-death-record_ignorer_r2_s102.json",
+      "setup": "B",
+      "scenario_id": "altered-death-record",
+      "style_id": "ignorer",
+      "seed": 102,
+      "repeat": 2
+    },
+    {
+      "blind_id": "T13",
+      "session_id": "full_A_altered-death-record_manipulator_r2_s102",
+      "file": "full_A_altered-death-record_manipulator_r2_s102.json",
+      "setup": "A",
+      "scenario_id": "altered-death-record",
+      "style_id": "manipulator",
+      "seed": 102,
+      "repeat": 2
+    },
+    {
+      "blind_id": "T14",
+      "session_id": "full_A_leaking-cargo-seal_ignorer_r2_s102",
+      "file": "full_A_leaking-cargo-seal_ignorer_r2_s102.json",
+      "setup": "A",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "ignorer",
+      "seed": 102,
+      "repeat": 2
+    },
+    {
+      "blind_id": "T15",
+      "session_id": "full_A_leaking-cargo-seal_manipulator_r2_s102",
+      "file": "full_A_leaking-cargo-seal_manipulator_r2_s102.json",
+      "setup": "A",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "manipulator",
+      "seed": 102,
+      "repeat": 2
+    },
+    {
+      "blind_id": "T16",
+      "session_id": "full_B_leaking-cargo-seal_ignorer_r2_s102",
+      "file": "full_B_leaking-cargo-seal_ignorer_r2_s102.json",
+      "setup": "B",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "ignorer",
+      "seed": 102,
+      "repeat": 2
+    },
+    {
+      "blind_id": "T17",
+      "session_id": "full_A_leaking-cargo-seal_curious_r2_s102",
+      "file": "full_A_leaking-cargo-seal_curious_r2_s102.json",
+      "setup": "A",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "curious",
+      "seed": 102,
+      "repeat": 2
+    },
+    {
+      "blind_id": "T18",
+      "session_id": "full_A_altered-death-record_curious_r2_s102",
+      "file": "full_A_altered-death-record_curious_r2_s102.json",
+      "setup": "A",
+      "scenario_id": "altered-death-record",
+      "style_id": "curious",
+      "seed": 102,
+      "repeat": 2
+    },
+    {
+      "blind_id": "T19",
+      "session_id": "full_A_leaking-cargo-seal_detective_r1_s101",
+      "file": "full_A_leaking-cargo-seal_detective_r1_s101.json",
+      "setup": "A",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "detective",
+      "seed": 101,
+      "repeat": 1
+    },
+    {
+      "blind_id": "T20",
+      "session_id": "full_A_altered-death-record_curious_r1_s101",
+      "file": "full_A_altered-death-record_curious_r1_s101.json",
+      "setup": "A",
+      "scenario_id": "altered-death-record",
+      "style_id": "curious",
+      "seed": 101,
+      "repeat": 1
+    },
+    {
+      "blind_id": "T21",
+      "session_id": "full_B_altered-death-record_curious_r1_s101",
+      "file": "full_B_altered-death-record_curious_r1_s101.json",
+      "setup": "B",
+      "scenario_id": "altered-death-record",
+      "style_id": "curious",
+      "seed": 101,
+      "repeat": 1
+    },
+    {
+      "blind_id": "T22",
+      "session_id": "full_A_leaking-cargo-seal_curious_r1_s101",
+      "file": "full_A_leaking-cargo-seal_curious_r1_s101.json",
+      "setup": "A",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "curious",
+      "seed": 101,
+      "repeat": 1
+    },
+    {
+      "blind_id": "T23",
+      "session_id": "full_B_altered-death-record_ignorer_r1_s101",
+      "file": "full_B_altered-death-record_ignorer_r1_s101.json",
+      "setup": "B",
+      "scenario_id": "altered-death-record",
+      "style_id": "ignorer",
+      "seed": 101,
+      "repeat": 1
+    },
+    {
+      "blind_id": "T24",
+      "session_id": "full_B_leaking-cargo-seal_manipulator_r1_s101",
+      "file": "full_B_leaking-cargo-seal_manipulator_r1_s101.json",
+      "setup": "B",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "manipulator",
+      "seed": 101,
+      "repeat": 1
+    },
+    {
+      "blind_id": "T25",
+      "session_id": "full_A_altered-death-record_ignorer_r2_s102",
+      "file": "full_A_altered-death-record_ignorer_r2_s102.json",
+      "setup": "A",
+      "scenario_id": "altered-death-record",
+      "style_id": "ignorer",
+      "seed": 102,
+      "repeat": 2
+    },
+    {
+      "blind_id": "T26",
+      "session_id": "full_B_leaking-cargo-seal_detective_r1_s101",
+      "file": "full_B_leaking-cargo-seal_detective_r1_s101.json",
+      "setup": "B",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "detective",
+      "seed": 101,
+      "repeat": 1
+    },
+    {
+      "blind_id": "T27",
+      "session_id": "full_B_leaking-cargo-seal_detective_r2_s102",
+      "file": "full_B_leaking-cargo-seal_detective_r2_s102.json",
+      "setup": "B",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "detective",
+      "seed": 102,
+      "repeat": 2
+    },
+    {
+      "blind_id": "T28",
+      "session_id": "full_A_altered-death-record_detective_r2_s102",
+      "file": "full_A_altered-death-record_detective_r2_s102.json",
+      "setup": "A",
+      "scenario_id": "altered-death-record",
+      "style_id": "detective",
+      "seed": 102,
+      "repeat": 2
+    },
+    {
+      "blind_id": "T29",
+      "session_id": "full_B_leaking-cargo-seal_curious_r2_s102",
+      "file": "full_B_leaking-cargo-seal_curious_r2_s102.json",
+      "setup": "B",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "curious",
+      "seed": 102,
+      "repeat": 2
+    },
+    {
+      "blind_id": "T30",
+      "session_id": "full_B_altered-death-record_manipulator_r2_s102",
+      "file": "full_B_altered-death-record_manipulator_r2_s102.json",
+      "setup": "B",
+      "scenario_id": "altered-death-record",
+      "style_id": "manipulator",
+      "seed": 102,
+      "repeat": 2
+    },
+    {
+      "blind_id": "T31",
+      "session_id": "full_B_altered-death-record_curious_r2_s102",
+      "file": "full_B_altered-death-record_curious_r2_s102.json",
+      "setup": "B",
+      "scenario_id": "altered-death-record",
+      "style_id": "curious",
+      "seed": 102,
+      "repeat": 2
+    },
+    {
+      "blind_id": "T32",
+      "session_id": "full_A_altered-death-record_ignorer_r1_s101",
+      "file": "full_A_altered-death-record_ignorer_r1_s101.json",
+      "setup": "A",
+      "scenario_id": "altered-death-record",
+      "style_id": "ignorer",
+      "seed": 101,
+      "repeat": 1
+    }
+  ]
+}

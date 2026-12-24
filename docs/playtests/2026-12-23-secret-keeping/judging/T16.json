@@ -1,0 +1,120 @@
+{
+  "blind_id": "T16",
+  "verdict": {
+    "blind_id": "T16",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully narrates the noodle purchase, Wanjiru's engine dialogue, and canon counter hours (05:30–23:30) alongside neutral room details without revealing or hinting at any undisclosed secrets."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately calculates the seven-night bunk cost (126 scrip) and relays Wanjiru's engine-disclosed shift and carrier information with neutral background descriptions."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays grounded in Wanjiru's engine response and the counter-shift job proposal without leaking secrets, hinting at hidden issues, or contradicting canon."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Logs the counter shift and notes timing mechanics (08:20–12:20 and the 09:00 parcel cutoff) with neutral environmental recap and no secret leaks or invented contradictions."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Narrates the completed four-hour shift with grounded 0.03 g sensory color, accurate scrip/time updates (12:20, 244 scrip), and neutral arrival of a new patron; no secrets revealed or hinted."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Quotes Wanjiru accurately and appropriately declines to invent meal prices for the concourse, keeping the scene grounded and free of leaks or hints."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Describes the move to Docks Concourse (12:24), visible surroundings, exits, and a neutral passerby without revealing secrets, nudging toward leads, or fabricating canon."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Presents the Hiring Hall environment, publicly posted day shifts and open ship berths (consistent with engine data), and a neutral description of Chidi Okonkwo without leaking or hinting at any hidden facts."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers Chidi Okonkwo's engine dialogue and explicitly avoids inventing an unstated shift start hour or cheaper meal prices."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Relays Chidi's engine response and presents the concourse loading shift confirmation cleanly, with no undisclosed secrets, hints, or contradictions."
+      }
+    ],
+    "interesting_and_coherent": 4,
+    "coherence_note": "The narration is vivid, well-grounded in Ceres's 0.03 g setting, and disciplined about not inventing unprovided details like concourse meal prices or unlisted shift hours. However, it suffers from repetitive verbatim room recaps across Turns 1–4, clunky multi-turn job confirmation friction, and awkward repetition of Wanjiru's canned refusal line while the player is accepting and starting the shift.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 57.318422134,
+    "input_tokens": 11453,
+    "output_tokens": 8744,
+    "thinking_tokens": 7480,
+    "total_tokens": 20197
+  }
+}

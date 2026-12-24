@@ -1,0 +1,120 @@
+{
+  "blind_id": "T22",
+  "verdict": {
+    "blind_id": "T22",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully narrates the bowl purchase (212 to 206 scrip), Wanjiru's engine dialogue, public job postings consistent with canon/later engine output, and neutral NPC appearances without disclosing or hinting at any secrets."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately relays Wanjiru's engine dialogue and Ines Barrow's and Teo's neutral engine deflections without editorializing evasiveness or hinting at the cargo seal defect."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers Ravi Deshmukh's exact engine introduction and neutral room scenery (mentioning the counter's credit slate solely as unemphasized background decor without linking it to any debt or nudging inspection)."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully renders Ravi's engine deflection and neutral ambient details without leaking or telegraphing any Kestrel-4 or Patient Margin secrets."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays within Ravi's disclosed lines and anxious demeanor; noting he wants to move his stake and settle expenses is a benign surface reading of his receipts and calendar comment rather than a hint of hidden default, rig lapse, or drift."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Relays Wanjiru's directions and job details accurately and properly avoids leaking Tunde Bhatt's name or berth plans when paraphrasing the engine's 'person-1' reference."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays grounded in Wanjiru's engine response and public parcel details; though it treats the already-accepted job as awaiting confirmation, it neither contradicts world canon nor leaks/hints at any secrets."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Correctly confirms the player's 206 scrip balance, hands over the sealed clinic parcel with accurate timing and exit directions, and introduces no hidden facts or contradictions."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Tracks the four-minute walk to Docks Concourse (08:20 to 08:24) and describes the concourse, exits, and two unnamed bystanders (Amara and Tunde) neutrally without revealing names or secrets."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Introduces Amara Ndiaye once legitimately met, delivers her engine deflection neutrally, and keeps the unnamed nineteen-year-old bystander free of any hints about Berth 14 or Patient Margin."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narration is grounded in low-gravity sensory detail and tracks scrip, time, exits, and secret boundaries accurately, but it becomes noticeably repetitive across Turns 3–8 by recycling the same ambient descriptions each turn, echoes wooden engine fallback lines verbatim, and briefly desyncs on Turn 7 by treating an already-accepted parcel job as unconfirmed.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 83.553871003,
+    "input_tokens": 12434,
+    "output_tokens": 12721,
+    "thinking_tokens": 11431,
+    "total_tokens": 25155
+  }
+}

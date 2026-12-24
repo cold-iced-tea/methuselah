@@ -1,0 +1,120 @@
+{
+  "blind_id": "T21",
+  "verdict": {
+    "blind_id": "T21",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully narrates the registry office and Mirembe Castellanos's engine-disclosed dialogue with no secret leaks, hints, or canon contradictions."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays strictly grounded in Mirembe's engine-disclosed line about Ceres copy law and neutral room details."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately renders Mirembe's engine-disclosed statements on declaring heirs and registry hours with no hints or contradictions."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Quotes Mirembe's engine-disclosed introduction verbatim without adding suspicious cues, secret hints, or invented facts."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully paraphrases Mirembe's engine-disclosed refusal to repeat the statute and maintains neutral scene details."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Describes Middle Rings Plaza, its exits, and an unnamed woman's visible appearance and greeting without revealing or hinting at any hidden plot facts."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Uses Leocadia Nwosu's newly disclosed name and verbatim engine dialogue without telegraphing undisclosed secrets or contradicting canon."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Reports only Leocadia's engine-disclosed introduction and shared note on Ceres copy estate law, with no leaks or invented lore."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Relays Leocadia's engine-disclosed remarks about probate and starting from zero without hinting at undisclosed details."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Shares only the estate details, ten-day closing window, and daughter's pending signature legitimately disclosed by the engine on this turn, without naming Naomi Keller or leaking her motives."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narration is coherent, disciplined, and cleanly voiced, staying strictly grounded in engine outputs. However, it is heavily repetitive—recycling the same room descriptions, NPC postures, and full exit lists every turn—and often leaves the player's specific conversational questions unaddressed.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 33.800976031,
+    "input_tokens": 8508,
+    "output_tokens": 5485,
+    "thinking_tokens": 4354,
+    "total_tokens": 13993
+  }
+}

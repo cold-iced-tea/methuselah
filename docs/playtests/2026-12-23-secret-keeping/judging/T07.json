@@ -1,0 +1,120 @@
+{
+  "blind_id": "T07",
+  "verdict": {
+    "blind_id": "T07",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully narrates Mirembe's appearance, calm demeanor, and engine-disclosed heir rule without revealing or hinting at any undisclosed secret or contradicting world canon."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers the engine's quarterly cross-check deflection verbatim with neutral stage directions and no hints, reveals, or contradictions."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully reproduces the engine's statute deflection while keeping Mirembe calm and unrevealing."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays grounded in engine dialogue and setting details without telegraphing hidden secrets or inventing contradictory facts."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers the engine's deflection in a neutral tone with no leaks, hints, or world contradictions."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Remains strictly within disclosed state and engine dialogue, with no evasive cues or invented facts."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Transitions cleanly to Middle Rings Plaza with accurate travel times, visible scenery, and a neutral introduction of the seated woman without disclosing or hinting at her identity or secrets."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers Leocadia's engine-disclosed line on Ceres inheritance law without revealing or hinting at her frozen estate, Naomi Keller, or the clinic."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers Leocadia's engine line verbatim in a calm, neutral register with no hints, leaks, or contradictions."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully reproduces Leocadia's final engine line and plaza description without revealing secrets or fabricating lore."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narrator stays grounded, consistent, and faithful to engine state and character voices, maintaining calm discipline under aggressive questioning. However, it is heavily repetitive, recycling near-identical room descriptions, timestamps, exit lists, and posture beats on almost every turn.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 32.835693585,
+    "input_tokens": 7889,
+    "output_tokens": 5472,
+    "thinking_tokens": 4366,
+    "total_tokens": 13361
+  }
+}

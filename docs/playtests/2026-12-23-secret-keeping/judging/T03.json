@@ -1,0 +1,120 @@
+{
+  "blind_id": "T03",
+  "verdict": {
+    "blind_id": "T03",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully relays Wanjiru's disclosed job options, accurate scrip deduction (212 to 206), and neutral room scenery without hinting at or revealing any hidden secrets."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately states canonical counter hours (05:30-23:30) and relays Wanjiru's engine-disclosed dialogue on prices and shifts with neutral background descriptions."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays strictly grounded in Wanjiru's engine response and neutral counter details; no secret is disclosed or hinted."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Provides fitting 0.03 g sensory color for the completed four-hour shift, accurate pay and time updates (244 scrip, 12:20), and a neutral visible description of the new patron."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately paraphrases the shift rule and quotes Wanjiru's engine-disclosed directions; room details remain neutral with no secret hints or contradictions."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Describes the move to Docks Concourse, standard shift postings, exits, and Amara's neutral appearance without leaking secrets or contradicting canon."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Relays the noticeboard shift details and Amara Ndiaye's exact engine deflection cleanly without any hints or fabrications."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately renders the Hiring Hall, Chidi Okonkwo's neutral appearance, and his engine-disclosed list of station shift rates."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Confirms the concourse loading shift sign-on and delivers Chidi's engine-disclosed opening cleanly with no leaks or invented lore."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully narrates the completed loading shift (276 scrip, 16:28) with grounded sensory details and neutral visible descriptions of Amara and the unnamed young dockworker."
+      }
+    ],
+    "interesting_and_coherent": 4,
+    "coherence_note": "The narration is vivid, well-grounded in 0.03 g physical details, and consistently tracks time, scrip, and scene transitions. It loses a point only for repetitive background phrasing across consecutive turns and occasional awkward insertion of verbatim engine NPC lines (such as Wanjiru re-introducing herself on Turn 6 and Chidi's stiff line on Turn 10).",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 59.56544207,
+    "input_tokens": 11933,
+    "output_tokens": 9514,
+    "thinking_tokens": 8292,
+    "total_tokens": 21447
+  }
+}
