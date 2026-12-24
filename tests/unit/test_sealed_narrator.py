@@ -450,7 +450,16 @@ class SealedNarratorTests(unittest.TestCase):
             self._assert_zero_leaks(save_b, rb, f"greet_pair {args}")
             return json.loads(rb.stdout)["data"] if json_mode and rb.returncode == 0 else {}
 
-        # Advance to 08:30 so Civic Registry, Port Office, Hiring Hall, Claims Exchange, Repair Yard, and Plaza are active.
+        # Before 08:20 (before watching the crew eat on credit), check-counter-slate must NOT be listed
+        acts_0650 = run_both("act", json_mode=True)
+        self.assertNotIn(
+            "check-counter-slate",
+            [a["id"] for a in acts_0650.get("actions", [])],
+            f"Unpointed check-counter-slate leaked at 06:50: {acts_0650}",
+        )
+
+        # Advance to 08:30 at Wanjiru's Counter so Civic Registry, Port Office, Hiring Hall, Claims Exchange,
+        # Repair Yard, and Plaza are active (and both saves observe the crew eating on credit at 08:20).
         run_both("wait", "100m", "--through", json_mode=True)
 
         route = [
@@ -476,7 +485,6 @@ class SealedNarratorTests(unittest.TestCase):
             "talk-petitioner-bench",
             "ask-intake-witness",
             "talk-heir-mail",
-            "check-counter-slate",
             "talk-former-hand",
             "ask-berth-concession",
             "talk-holder-debt",
@@ -1017,6 +1025,36 @@ class SealedNarratorTests(unittest.TestCase):
         self.assertIn("Kash spoke with you", hist_txt)
         self.assertIn("Kash promised you", hist_txt)
         self.assertNotIn("pulled the twelve-year-old archived death-record ledger after hours", hist_txt)
+
+    def test_observed_credit_notice_at_0820_unlocks_check_counter_slate(self) -> None:
+        """Fault 4: Watching the crew eat on credit at 08:20 unlocks check-counter-slate; being absent does not."""
+        save_present = self.scratch / "slate_present.db"
+        self.assertEqual(
+            _cli(save_present, "new", "--sealed", "--seed", "1", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        # At 06:50, before the crew eats on credit, check-counter-slate is NOT open
+        acts0 = [a["id"] for a in json.loads(_cli(save_present, "act", json_mode=True).stdout)["data"]["actions"]]
+        self.assertNotIn("check-counter-slate", acts0)
+
+        # Stay at Wanjiru's Counter through 08:20 -> observe crew eating on credit -> check-counter-slate opens!
+        self.assertEqual(_cli(save_present, "wait", "90m", "--through").returncode, 0)
+        sc_after = json.loads(_cli(save_present, "scene", json_mode=True).stdout)["data"]
+        acts_after = [a["id"] for a in json.loads(_cli(save_present, "act", json_mode=True).stdout)["data"]["actions"]]
+        self.assertIn("check-counter-slate", [a["id"] for a in sc_after["actions"]], sc_after["actions"])
+        self.assertIn("check-counter-slate", acts_after, acts_after)
+
+        # Control: if the player left before 08:20 and returned at 08:30, they did NOT see it -> still hidden!
+        save_absent = self.scratch / "slate_absent.db"
+        self.assertEqual(
+            _cli(save_absent, "new", "--sealed", "--seed", "1", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        self.assertEqual(_cli(save_absent, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(_cli(save_absent, "wait", "95m", "--through").returncode, 0)
+        self.assertEqual(_cli(save_absent, "move", "wanjiru-counter").returncode, 0)
+        acts_absent = [a["id"] for a in json.loads(_cli(save_absent, "act", json_mode=True).stdout)["data"]["actions"]]
+        self.assertNotIn("check-counter-slate", acts_absent)
 
 
 if __name__ == "__main__":
