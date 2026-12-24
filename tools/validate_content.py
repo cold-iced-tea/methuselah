@@ -1611,6 +1611,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
         for r in sit.get("roles", [])
         if r.get("type") == "object" and r.get("cast")
     }
+    seen_request_ids: set[str] = set()
     wake_seen: dict[str, str] = {}
     for pid, pe in people.items():
         if pe.get("home") not in places:
@@ -1759,6 +1760,16 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
             errors,
             wake_seen,
             known_objects,
+        )
+        validate_person_life_and_requests(
+            pid,
+            pe,
+            people,
+            places,
+            situations,
+            facts,
+            seen_request_ids,
+            errors,
         )
 
     for listener, speaker, fid in told_edges:
@@ -1980,6 +1991,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
             _validate_default_meeting_schedules(sid, sit, default_bindings, people, errors, notes)
 
     validate_vocabulary_doc(content_dir, used_conditions, used_effects, errors)
+    validate_common_knowledge(content_dir, situations, facts, ships, errors, notes)
     _validate_topic_freshness(people, ships, facts, errors, notes)
     notes.extend(validate_recasts(situations, people, places, ships, facts, player_start, errors))
     notes.insert(
@@ -1996,6 +2008,258 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
         f"Effects used ({len(used_effects)}): {', '.join(sorted(used_effects))}",
     )
     return errors, notes
+
+
+_COMMON_CATEGORIES = {
+    "air-strike",
+    "copies-law",
+    "companies",
+    "rent",
+    "work",
+    "certificates",
+    "ships-routes",
+    "places",
+    "food",
+    "religion-funerals",
+    "earth",
+    "scandals",
+}
+
+_HIDDEN_HINT_PHRASES = (
+    "0.2 kpa",
+    "1.1 kpa",
+    "seal leak",
+    "leaking seal",
+    "silence clause",
+    "pressurized in dock",
+    "640 scrip",
+    "crew tab",
+    "1,900",
+    "nineteen days",
+    "altered death",
+    "altered one death",
+    "timestamp inquiry",
+    "unsigned inquiry",
+    "unsigned note",
+    "dock concession",
+    "machine overrun",
+    "1,200 note",
+    "1,200 scrip",
+    "nine payments",
+    "1,260",
+    "320 scrip",
+    "deferred berth fee",
+)
+
+
+def _check_no_situation_or_secret_hints(
+    text: str,
+    ctx: str,
+    situations: dict[str, dict[str, Any]],
+    facts: dict[str, dict[str, Any]],
+    errors: list[str],
+    *,
+    forbid_situation_ships: bool = False,
+    ships: dict[str, dict[str, Any]] | None = None,
+) -> None:
+    low = text.lower()
+    for sid in situations:
+        if sid in low:
+            errors.append(f"{ctx}: mentions situation id '{sid}'")
+    for fid, fa in facts.items():
+        if fa.get("hidden") and fid in low:
+            errors.append(f"{ctx}: mentions hidden fact id '{fid}'")
+    for phrase in _HIDDEN_HINT_PHRASES:
+        if phrase in low:
+            errors.append(f"{ctx}: hints at hidden/situation phrase '{phrase}'")
+    if forbid_situation_ships and ships:
+        sit_ships = {
+            str(r["cast"])
+            for sit in situations.values()
+            for r in sit.get("roles", [])
+            if r.get("type") == "ship" and r.get("cast")
+        }
+        for sh_id in sit_ships:
+            sh = ships.get(sh_id)
+            if sh and sh["name"].lower() in low:
+                errors.append(f"{ctx}: names active-situation ship '{sh['name']}'")
+
+
+def validate_common_knowledge(
+    content_dir: Path,
+    situations: dict[str, dict[str, Any]],
+    facts: dict[str, dict[str, Any]],
+    ships: dict[str, dict[str, Any]],
+    errors: list[str],
+    notes: list[str],
+) -> None:
+    common_dir = content_dir / "common"
+    if not common_dir.is_dir():
+        errors.append(f"missing {common_dir}")
+        return
+    entries = load_dir(common_dir, errors)
+    seen_cats: set[str] = set()
+    for cid, entry in sorted(entries.items()):
+        cat = entry.get("category")
+        if cat not in _COMMON_CATEGORIES:
+            errors.append(f"common '{cid}': invalid category '{cat}'")
+        else:
+            seen_cats.add(cat)
+        ask = entry.get("ask")
+        if not isinstance(ask, list) or not ask or not all(isinstance(w, str) and w.strip() for w in ask):
+            errors.append(f"common '{cid}': ask must be a non-empty list of strings")
+        acc = entry.get("account")
+        if not isinstance(acc, str) or not acc.strip():
+            errors.append(f"common '{cid}': account must be a non-empty string")
+        else:
+            _check_no_situation_or_secret_hints(
+                acc, f"common '{cid}'.account", situations, facts, errors,
+                forbid_situation_ships=True, ships=ships,
+            )
+        ops = entry.get("opinions")
+        if not isinstance(ops, list) or not (2 <= len(ops) <= 3):
+            errors.append(f"common '{cid}': opinions must have 2 to 3 entries")
+        else:
+            for oidx, o in enumerate(ops):
+                if not isinstance(o, dict):
+                    errors.append(f"common '{cid}': opinions[{oidx}] must be an object")
+                    continue
+                if not isinstance(o.get("stance"), str) or not ID_RE.match(o["stance"]):
+                    errors.append(f"common '{cid}': opinions[{oidx}].stance must be kebab-case")
+                hb = o.get("held_by")
+                if not isinstance(hb, list) or not hb:
+                    errors.append(f"common '{cid}': opinions[{oidx}].held_by must be non-empty list")
+                else:
+                    for sel in hb:
+                        if not isinstance(sel, str) or ":" not in sel or sel.split(":", 1)[0] not in {"traits", "skills", "districts"}:
+                            errors.append(f"common '{cid}': opinions[{oidx}].held_by invalid selector '{sel}'")
+                osays = o.get("says")
+                if not isinstance(osays, str) or not osays.strip():
+                    errors.append(f"common '{cid}': opinions[{oidx}].says must be a non-empty string")
+                else:
+                    _check_no_situation_or_secret_hints(
+                        osays, f"common '{cid}'.opinions[{oidx}]", situations, facts, errors,
+                        forbid_situation_ships=True, ships=ships,
+                    )
+    missing_cats = sorted(_COMMON_CATEGORIES - seen_cats)
+    if missing_cats:
+        errors.append(f"common/: missing categories {missing_cats}")
+    notes.append(f"PASS common/: {len(entries)} entries across {len(seen_cats)} categories, zero situation/secret hints.")
+
+
+def validate_person_life_and_requests(
+    pid: str,
+    pe: dict[str, Any],
+    people: dict[str, dict[str, Any]],
+    places: dict[str, dict[str, Any]],
+    situations: dict[str, dict[str, Any]],
+    facts: dict[str, dict[str, Any]],
+    seen_request_ids: set[str],
+    errors: list[str],
+) -> None:
+    lf = pe.get("life")
+    if not isinstance(lf, dict):
+        errors.append(f"person '{pid}': missing life object")
+    else:
+        for fld in ("origin", "complaint", "pleasure", "ambition", "proud_of"):
+            val = lf.get(fld)
+            if not isinstance(val, str) or not val.strip():
+                errors.append(f"person '{pid}': life.{fld} must be a non-empty string")
+            else:
+                _check_no_situation_or_secret_hints(val, f"person '{pid}'.life.{fld}", situations, facts, errors)
+        likes = lf.get("likes")
+        dislikes = lf.get("dislikes")
+        if not isinstance(likes, list) or not likes or any(x not in people or x == pid for x in likes):
+            errors.append(f"person '{pid}': life.likes must be non-empty list of valid other person IDs")
+        if not isinstance(dislikes, list) or not dislikes or any(x not in people or x == pid for x in dislikes):
+            errors.append(f"person '{pid}': life.dislikes must be non-empty list of valid other person IDs")
+        if isinstance(likes, list) and isinstance(dislikes, list) and (set(likes) & set(dislikes)):
+            errors.append(f"person '{pid}': life.likes and life.dislikes overlap")
+        ops = lf.get("opinions")
+        if not isinstance(ops, list) or len(ops) < 2:
+            errors.append(f"person '{pid}': life.opinions must have >= 2 entries")
+        else:
+            for oidx, o in enumerate(ops):
+                if not isinstance(o, dict) or o.get("about") not in people or o.get("about") == pid:
+                    errors.append(f"person '{pid}': life.opinions[{oidx}].about invalid")
+                elif not isinstance(o.get("says"), str) or not o["says"].strip():
+                    errors.append(f"person '{pid}': life.opinions[{oidx}].says must be non-empty")
+                else:
+                    _check_no_situation_or_secret_hints(o["says"], f"person '{pid}'.life.opinions[{oidx}]", situations, facts, errors)
+                if not isinstance(o.get("trust_min"), int):
+                    errors.append(f"person '{pid}': life.opinions[{oidx}].trust_min must be int")
+        goss = lf.get("gossip")
+        if not isinstance(goss, list) or not goss:
+            errors.append(f"person '{pid}': life.gossip must be non-empty list")
+        else:
+            for gidx, g in enumerate(goss):
+                if not isinstance(g, dict):
+                    errors.append(f"person '{pid}': life.gossip[{gidx}] must be an object")
+                    continue
+                if not isinstance(g.get("ask"), list) or not g["ask"]:
+                    errors.append(f"person '{pid}': life.gossip[{gidx}].ask must be non-empty list")
+                if not isinstance(g.get("says"), str) or not g["says"].strip():
+                    errors.append(f"person '{pid}': life.gossip[{gidx}].says must be non-empty")
+                else:
+                    _check_no_situation_or_secret_hints(g["says"], f"person '{pid}'.life.gossip[{gidx}]", situations, facts, errors)
+                if not isinstance(g.get("accurate"), bool):
+                    errors.append(f"person '{pid}': life.gossip[{gidx}].accurate must be bool")
+                if not isinstance(g.get("trust_min"), int):
+                    errors.append(f"person '{pid}': life.gossip[{gidx}].trust_min must be int")
+
+    reqs = pe.get("requests")
+    if not isinstance(reqs, list) or not reqs:
+        errors.append(f"person '{pid}': requests must be a non-empty list")
+        return
+    for ridx, r in enumerate(reqs):
+        if not isinstance(r, dict):
+            errors.append(f"person '{pid}': requests[{ridx}] must be an object")
+            continue
+        rid = r.get("id")
+        if not isinstance(rid, str) or not ID_RE.match(rid):
+            errors.append(f"person '{pid}': requests[{ridx}].id invalid '{rid}'")
+        elif rid in seen_request_ids:
+            errors.append(f"person '{pid}': duplicate request id '{rid}'")
+        else:
+            seen_request_ids.add(rid)
+        wa = r.get("when_active")
+        if not isinstance(wa, dict) or wa.get("place") not in places:
+            errors.append(f"person '{pid}': requests[{ridx}].when_active invalid")
+        else:
+            r_days = set(wa.get("days", []))
+            r_from = parse_time(wa["from"])
+            r_to = parse_time(wa["to"], allow_24=True)
+            r_place = wa["place"]
+            # Must overlap with an actual awake non-transit slot in the person's schedule
+            overlaps = False
+            for s in pe.get("schedule", []):
+                if s.get("place") != r_place or not _is_awake_slot(s):
+                    continue
+                if not (r_days & set(s.get("days", []))):
+                    continue
+                sf = parse_time(s["from"])
+                st = parse_time(s["to"], allow_24=True)
+                if min(st, r_to) > max(sf, r_from):
+                    overlaps = True
+                    break
+            if not overlaps:
+                errors.append(
+                    f"person '{pid}': request '{rid}' when_active {r_place} {wa['from']}-{wa['to']} does not overlap schedule"
+                )
+        for fld in ("title", "pitch", "ask_player"):
+            if not isinstance(r.get(fld), str) or not r[fld].strip():
+                errors.append(f"person '{pid}': requests[{ridx}].{fld} must be non-empty")
+            else:
+                _check_no_situation_or_secret_hints(r[fld], f"person '{pid}'.requests[{ridx}].{fld}", situations, facts, errors)
+        cost = r.get("cost")
+        if not isinstance(cost, dict) or not isinstance(cost.get("money"), int) or cost["money"] < 0 or not isinstance(cost.get("minutes"), int) or cost["minutes"] < 0:
+            errors.append(f"person '{pid}': requests[{ridx}].cost invalid")
+        rew = r.get("reward")
+        if not isinstance(rew, dict) or not isinstance(rew.get("money"), int) or rew["money"] < 0 or not isinstance(rew.get("trust_delta"), int):
+            errors.append(f"person '{pid}': requests[{ridx}].reward invalid")
+        outs = r.get("outcomes")
+        if not isinstance(outs, dict) or not all(isinstance(outs.get(k), str) and outs[k].strip() for k in ("done", "refused", "failed")):
+            errors.append(f"person '{pid}': requests[{ridx}].outcomes must define done, refused, failed")
 
 
 def _dur_to_minutes(spec: str) -> int:
