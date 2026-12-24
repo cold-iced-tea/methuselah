@@ -853,6 +853,61 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(d_iday["outcome"], "no_answer")
         self.assertEqual(d_iday["direction"]["next_step"]["where"], "Hiring Hall")
 
+    def test_tell_without_reveal_source_never_names_dov_or_teo(self) -> None:
+        """Fault 1: tell with reveal_source=False relays the claim without naming Dov or Teo; reveal_source=True names them."""
+        db = self.scratch / "tell-source-privacy.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        # Learn pm-seal-leaking-vacuum from Dov (via Wanjiru referral)
+        self.assertEqual(self._cli(db, "move", "old-company-decks-3").returncode, 0)
+        r_dov = self._cli(db, "talk", "lean", "--topic", "Wanjiru sent me about the door", json_mode=True)
+        self.assertEqual(r_dov.returncode, 0, r_dov.stdout)
+        note_dov = json.loads(r_dov.stdout)["data"]["notes"][0]["note"]
+
+        # Return to Wanjiru's Counter and tell Wanjiru WITHOUT --reveal-source -> must NOT name Dov!
+        self.assertEqual(self._cli(db, "move", "wanjiru-counter").returncode, 0)
+        r_p1 = self._cli(db, "tell", "Wanjiru", "--fact", note_dov, json_mode=True)
+        self.assertEqual(r_p1.returncode, 0, r_p1.stdout)
+        pid1 = json.loads(r_p1.stdout)["data"]["proposal_id"]
+        r_c1 = self._cli(db, "confirm", pid1, "--by-player", "Yes", json_mode=True)
+        self.assertEqual(r_c1.returncode, 0, r_c1.stdout)
+        sum1 = json.loads(r_c1.stdout)["data"]["result"]["summary"]
+        self.assertIn("0.2 kPa", sum1)
+        self.assertNotIn("dov", sum1.lower(), f"tell (reveal_source=False) leaked Dov's name: {sum1}")
+
+        # Verify Wanjiru's stored claim also omits Dov
+        with Engine(db) as eng:
+            w_cl = eng.conn.execute(
+                "SELECT belief FROM knowledge_claims WHERE person_id = 'wanjiru-lindqvist' AND source_person_id = 'sam' ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            self.assertIsNotNone(w_cl)
+            self.assertNotIn("dov", str(w_cl["belief"]).lower())
+
+        # Now tell Wanjiru WITH --reveal-source -> DOES name Dov
+        r_p2 = self._cli(db, "tell", "Wanjiru", "--fact", note_dov, "--reveal-source", json_mode=True)
+        self.assertEqual(r_p2.returncode, 0, r_p2.stdout)
+        pid2 = json.loads(r_p2.stdout)["data"]["proposal_id"]
+        r_c2 = self._cli(db, "confirm", pid2, "--by-player", "Yes", json_mode=True)
+        self.assertEqual(r_c2.returncode, 0, r_c2.stdout)
+        sum2 = json.loads(r_c2.stdout)["data"]["result"]["summary"]
+        self.assertIn("Dov Amadi", sum2)
+
+        # Also test Teo's note (which mentions both Teo and Dov's recorded readings) with reveal_source=False!
+        self.assertEqual(self._cli(db, "wait", "90m", "--through").returncode, 0)
+        r_teo = self._cli(db, "talk", "Teo", "--topic", "gauges readings door", json_mode=True)
+        self.assertEqual(r_teo.returncode, 0, r_teo.stdout)
+        teo_notes = json.loads(r_teo.stdout)["data"]["notes"]
+        self.assertTrue(teo_notes, r_teo.stdout)
+        r_pt = self._cli(db, "tell", "Ines Barrow", "--fact", teo_notes[0]["note"], json_mode=True)
+        self.assertEqual(r_pt.returncode, 0, r_pt.stdout)
+        r_ct = self._cli(db, "confirm", json.loads(r_pt.stdout)["data"]["proposal_id"], "--by-player", "Yes", json_mode=True)
+        self.assertEqual(r_ct.returncode, 0, r_ct.stdout)
+        sum_t = json.loads(r_ct.stdout)["data"]["result"]["summary"]
+        self.assertNotIn("teo", sum_t.lower(), f"tell (reveal_source=False) leaked Teo's name: {sum_t}")
+        self.assertNotIn("dov", sum_t.lower(), f"tell (reveal_source=False) leaked Dov's name via Teo's note: {sum_t}")
+
 
 if __name__ == "__main__":
     unittest.main()

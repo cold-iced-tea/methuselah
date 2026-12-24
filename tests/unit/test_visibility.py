@@ -470,7 +470,9 @@ class VisibilityTests(unittest.TestCase):
         st_why = _cli(save, "why", "pm-door-inspected-clean", storyteller=True).data
         w_claims = [c for c in st_why["claims_by_person"]["wanjiru-lindqvist"] if c["source_person"] == "kash"]
         self.assertEqual(len(w_claims), 1)
-        self.assertEqual(w_claims[0]["belief"], kash_belief)
+        self.assertFalse(w_claims[0]["belief"].startswith("Believes false:"))
+        self.assertIn("door passed inspection", w_claims[0]["belief"].lower())
+        self.assertNotIn("tunde", w_claims[0]["belief"].lower())
 
         # 2) Direct grant_claim(told_by:..., belief=None) also relays speaker's belief & preserves privacy changes
         with Engine(save) as eng:

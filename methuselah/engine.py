@@ -2926,7 +2926,8 @@ class Engine:
                     payload={"to_person_id": npc_id, "fact_id": fid, "reveal_source": bool(params.get("reveal_source"))},
                 )
                 # Claim transferred to recipient cites the player and relays the player's own belief
-                relayed = latest_belief_for_relay(self.conn, player["id"], fid)
+                reveal_src = bool(params.get("reveal_source"))
+                relayed = latest_belief_for_relay(self.conn, player["id"], fid, reveal_source=reveal_src)
                 if relayed is None:
                     raise RefusalError("Unknown fact")
                 grant_claim(

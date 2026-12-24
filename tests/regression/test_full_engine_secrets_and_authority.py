@@ -239,11 +239,13 @@ class TestFullEngineSecretsAndAuthority(RegressionTestCase):
             if c.get("source_person") == "kash" or "kash" in str(c.get("source", ""))
         ]
         self.assertTrue(w_claims, f"Expected Wanjiru to have a claim from Kash: {st_why.data}")
-        self.assertEqual(
-            w_claims[-1].get("belief"),
-            kash_belief,
-            f"Repeating Kash's false belief passed ground truth instead of Kash's belief! kash={kash_belief!r}, wanjiru={w_claims[-1]!r}",
+        w_belief = str(w_claims[-1].get("belief") or "")
+        self.assertFalse(
+            w_belief.startswith("Believes false:"),
+            f"Repeating Kash's false belief passed ground truth instead of Kash's belief! wanjiru={w_claims[-1]!r}",
         )
+        self.assertIn("door passed inspection", w_belief.lower())
+        self.assertNotIn("tunde", w_belief.lower())
 
     def test_full_08_heir_after_death_cannot_read_dead_conversations_or_keep_dead_promises(self) -> None:
         """Full Finding #8 (HIGH): After death, heir must not read deceased's private transcripts or keep deceased's promises."""

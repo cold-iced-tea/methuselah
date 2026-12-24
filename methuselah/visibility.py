@@ -425,18 +425,105 @@ def can_person_disclose_fact(
     return True, ""
 
 
+def _strip_source_from_relay_text(
+    conn: sqlite3.Connection,
+    fact_id: str,
+    text: str,
+    source_person_ids: set[str],
+) -> str:
+    """Remove source speaker names from relayed claim text when the player tells a fact with reveal_source=False."""
+    out = str(text or "").strip()
+    if not out or not source_person_ids:
+        return out
+
+    # Collect full names and distinct first names for all source speakers (plus private-source holders of this fact)
+    names_to_strip: list[str] = []
+    for spid in sorted(source_person_ids):
+        row = conn.execute("SELECT name FROM people WHERE id = ?", (spid,)).fetchone()
+        if row is None or not row["name"]:
+            continue
+        full = str(row["name"]).strip()
+        if full:
+            names_to_strip.append(full)
+            parts = full.split()
+            if len(parts) > 1 and len(parts[0]) >= 3 and parts[0].lower() not in ("captain", "doctor"):
+                names_to_strip.append(parts[0])
+    # Longest names first so "Dov Amadi" matches before "Dov"
+    names_to_strip = sorted(set(names_to_strip), key=len, reverse=True)
+    if not names_to_strip:
+        return out
+
+    # 1. Strip leading attribution "<Name> said/heard/confirmed/reported/told ... [that]"
+    for nm in names_to_strip:
+        m = re.match(
+            rf"^(?i:{re.escape(nm)})\s+(?:said|heard|confirmed|reported|mentioned|claimed|claims|told\s+\w+)\s+(?:that\s+)?(.+)$",
+            out,
+        )
+        if m:
+            rest = m.group(1).strip()
+            if rest:
+                out = rest[0].upper() + rest[1:]
+                break
+
+    # 2. Replace any remaining possessive or bare occurrences of source names (e.g. "Teo watched...", "Dov's recorded readings")
+    for nm in names_to_strip:
+        out = re.sub(rf"(?i)\b{re.escape(nm)}'s\s+recorded\b", "the recorded", out)
+        out = re.sub(rf"(?i)\b{re.escape(nm)}'s\b", "a source's", out)
+        def _repl_bare(match: re.Match[str]) -> str:
+            prefix = match.string[: match.start()].rstrip()
+            return "A source" if (not prefix or prefix[-1] in '.!?"\'\n') else "a source"
+        out = re.sub(rf"(?i)\b{re.escape(nm)}\b", _repl_bare, out)
+
+    return out
+
+
 def latest_belief_for_relay(
     conn: sqlite3.Connection,
     teller_id: str,
     fact_id: str,
+    *,
+    reveal_source: bool = False,
 ) -> tuple[Any, str] | None:
-    """Return (belief_arg_for_grant_claim, belief_text) from teller's latest claim on fact_id."""
+    """Return (belief_arg_for_grant_claim, belief_text) from teller's latest claim on fact_id.
+
+    When `reveal_source` is False, strips any source speaker name from the relayed text so
+    `tell` never exposes Dov, Teo, or another informant unless the player chose to reveal them.
+    """
     claims = person_claims(conn, teller_id, fact_id)
     if not claims:
         return None
     latest = claims[-1]
+    raw_text = str(latest["belief"])
+    if reveal_source:
+        belief_arg = latest["belief_bool"] if latest["belief_bool"] is not None else latest["belief"]
+        return belief_arg, raw_text
+
+    source_ids: set[str] = set()
+    for cl in claims:
+        if cl.get("source_person_id"):
+            source_ids.add(str(cl["source_person_id"]))
+        st = str(cl.get("source_type") or "")
+        if st.startswith("conversation:"):
+            source_ids.add(st.split(":", 1)[1].strip())
+    # Also strip any resident who holds a confidential (keep_source_private) claim on this fact
+    # (for instance Teo's note referring to Dov's confidential readings).
+    for priv_row in conn.execute(
+        """
+        SELECT DISTINCT person_id, source_person_id FROM knowledge_claims
+        WHERE fact_id = ? AND keep_source_private = 1
+        """,
+        (fact_id,),
+    ).fetchall():
+        if priv_row["person_id"] and priv_row["person_id"] != teller_id:
+            source_ids.add(str(priv_row["person_id"]))
+        if priv_row["source_person_id"] and priv_row["source_person_id"] != teller_id:
+            source_ids.add(str(priv_row["source_person_id"]))
+
+    cleaned = _strip_source_from_relay_text(conn, fact_id, raw_text, source_ids)
+    if cleaned != raw_text:
+        return cleaned, cleaned
     belief_arg = latest["belief_bool"] if latest["belief_bool"] is not None else latest["belief"]
-    return belief_arg, str(latest["belief"])
+    return belief_arg, raw_text
 
 
 def known_facts_for_viewer(conn: sqlite3.Connection, viewer_id: str) -> list[dict[str, Any]]:
