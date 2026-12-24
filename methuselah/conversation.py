@@ -2077,6 +2077,85 @@ def _is_friendly_or_personal_utterance(positive_text: str, norm_act: str | None)
     return bool(_FRIENDLY_PERSONAL_RE.search(text))
 
 
+_EXPLICIT_PRICE_QUERY_RE = re.compile(
+    r"\b(?:price|prices|cost|costs|how\s+much|charge|charges|rate|rates|tariff|fee|fees|owe|payment|payments)\b",
+    re.IGNORECASE,
+)
+
+_EXPLICIT_COMMON_QUERY_RE = re.compile(
+    r"(?:\?|\b(?:what\s+(?:is|are|does|do)|how\s+(?:much|does|do|long)|where\s+(?:is|are|can|do)|"
+    r"explain|tell\s+me\s+about|what's\s+the\s+(?:rule|law|deal|price|cost)|cost|costs|price|prices|fee|fees|rate|rates)\b)",
+    re.IGNORECASE,
+)
+
+
+def _player_told_common_keys(conn: sqlite3.Connection, player_id: str) -> set[str]:
+    """Return all `common:<id>` keys already delivered to `player_id` by ANY resident."""
+    if not player_id:
+        return set()
+    return {
+        str(r["topic_key"])
+        for r in conn.execute(
+            "SELECT DISTINCT topic_key FROM conversation_topics WHERE player_id = ? AND topic_key LIKE 'common:%'",
+            (player_id,),
+        ).fetchall()
+    }
+
+
+def _player_has_event(conn: sqlite3.Connection, player_id: str, event_type: str) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM events WHERE event_type = ? AND actor_id = ? LIMIT 1",
+            (event_type, player_id),
+        ).fetchone()
+        is not None
+    )
+
+
+def _is_common_knowledge_overtaken(
+    conn: sqlite3.Connection,
+    player_id: str,
+    ck_id: str,
+    sim_time: str,
+) -> bool:
+    """Return True if a `common_knowledge` entry has been overtaken by what `player_id` already did."""
+    if not player_id:
+        return False
+    # Course/certificate pitches are overtaken once enrolled, certified, or after paying for that course
+    if ck_id in ("vacuum-safety-cert", "bot-operator-check", "medical-fitness-stamp", "piloting-ticket", "course-exam-schedule"):
+        if ck_id == "course-exam-schedule":
+            has_any = conn.execute(
+                "SELECT 1 FROM course_enrollments WHERE person_id = ? LIMIT 1",
+                (player_id,),
+            ).fetchone()
+            return has_any is not None
+        enr = conn.execute(
+            "SELECT 1 FROM course_enrollments WHERE person_id = ? AND course_id = ? LIMIT 1",
+            (player_id, ck_id),
+        ).fetchone()
+        if enr is not None:
+            return True
+        cert = conn.execute(
+            "SELECT 1 FROM certificates WHERE holder_id = ? AND certificate_id = ? LIMIT 1",
+            (player_id, ck_id),
+        ).fetchone()
+        if cert is not None:
+            return True
+    # Everyday bunk/counter/shift basics are overtaken once the player has lived them
+    if ck_id in ("deck-3-bunks", "daily-living-essentials"):
+        visited_d3 = conn.execute(
+            "SELECT 1 FROM events WHERE event_type = 'person_moved' AND actor_id = ? AND location_id = 'old-company-decks-3' LIMIT 1",
+            (player_id,),
+        ).fetchone()
+        if visited_d3 is not None and _player_has_event(conn, player_id, "bunk_nights_added"):
+            return True
+    if ck_id == "noodle-counter-staples" and _player_has_event(conn, player_id, "meal_received"):
+        return True
+    if ck_id in ("station-day-shifts", "hiring-hall-board") and _player_has_event(conn, player_id, "job_worked"):
+        return True
+    return False
+
+
 def _match_common_knowledge(
     conn: sqlite3.Connection,
     npc_row: sqlite3.Row,
@@ -2084,9 +2163,15 @@ def _match_common_knowledge(
     positive_text: str,
     raw_topic: str,
     norm_act: str | None = None,
+    player_id: str = "",
+    sim_time: str = "",
 ) -> dict[str, Any] | None:
-    """Match a genuine question against public `common_knowledge` and colour it with this NPC's stance (1-2 sentences)."""
-    if norm_act in ("sit_quietly", "say_goodbye", "comfort", "joke", "invite"):
+    """Match a genuine question against public `common_knowledge` and colour it with this NPC's stance (1-2 sentences).
+
+    Common knowledge already told to this player (by ANY resident) or overtaken by events
+    is not offered again unless the player explicitly asks for it.
+    """
+    if norm_act in ("sit_quietly", "say_goodbye", "comfort", "joke", "invite", "tell"):
         return None
     if not positive_text or _PROCEDURAL_FILING_QUERY_RE.search(positive_text):
         return None
@@ -2100,9 +2185,22 @@ def _match_common_knowledge(
     if not rows:
         return None
 
+    told_to_player = _player_told_common_keys(conn, player_id) if player_id else set()
+    explicit_ask = (norm_act in (None, "ask")) and bool(
+        _EXPLICIT_COMMON_QUERY_RE.search(raw_topic) or _EXPLICIT_COMMON_QUERY_RE.search(positive_text)
+    )
+
     best: dict[str, Any] | None = None
     best_rank = (0, 0, "")
     for row in rows:
+        ck_id = str(row["id"])
+        ck_key = f"common:{ck_id}"
+        overtaken = _is_common_knowledge_overtaken(conn, player_id, ck_id, sim_time) if player_id else False
+        already_told_any = ck_key in told_to_player
+        # Never re-offer already-told or overtaken common knowledge unless explicitly asked for price/rules!
+        if already_told_any or overtaken:
+            if not explicit_ask or not _EXPLICIT_PRICE_QUERY_RE.search(cleaned_pos):
+                continue
         asks = [str(w) for w in json.loads(row["ask_json"] or "[]")]
         matched: list[str] = []
         best_by_stem: dict[str, int] = {}
@@ -3115,6 +3213,33 @@ def execute_talk(
         if pure_greeting or small_talk:
             continue
 
+        # Suppress starter price/tariff speeches (like Wanjiru's 1,400 price rundown) once already told
+        # or overtaken by visiting Deck 3 / eating a meal, unless the player explicitly asks about prices/cost.
+        if (
+            rev is None
+            and not _EXPLICIT_PRICE_QUERY_RE.search(positive_text)
+            and ({"price", "prices"} & {a.strip().lower() for a in asks})
+        ):
+            says_low = str(entry.get("says") or "").lower()
+            if "1,400" in says_low or ("noodles" in says_low and "18" in says_low):
+                ever_said = (
+                    conn.execute(
+                        "SELECT 1 FROM conversation_topics WHERE player_id = ? AND npc_id = ? AND topic_key = ? LIMIT 1",
+                        (player_row["id"], npc["id"], _topic_key(entry)),
+                    ).fetchone()
+                    is not None
+                )
+                overtaken_prices = (
+                    _player_has_event(conn, player_row["id"], "meal_received")
+                    or conn.execute(
+                        "SELECT 1 FROM events WHERE event_type = 'person_moved' AND actor_id = ? AND location_id = 'old-company-decks-3' LIMIT 1",
+                        (player_row["id"],),
+                    ).fetchone()
+                    is not None
+                )
+                if ever_said or overtaken_prices:
+                    continue
+
         matched_triggers: list[str] = []
         best_by_stem: dict[str, int] = {}
         substantive_hits = 0
@@ -3529,7 +3654,15 @@ def execute_talk(
             else:
                 own_stems.add(tn)
         if not own_has_multiword and len(own_stems) <= 1:
-            cm_override = _match_common_knowledge(conn, npc, positive_text=positive_text, raw_topic=topic, norm_act=norm_act)
+            cm_override = _match_common_knowledge(
+                conn,
+                npc,
+                positive_text=positive_text,
+                raw_topic=topic,
+                norm_act=norm_act,
+                player_id=str(player_row["id"]),
+                sim_time=sim_time,
+            )
             if cm_override is not None:
                 cm_has_multiword = any(" " in str(t) for t in cm_override["matched_triggers"])
                 if (cm_has_multiword or len(cm_override["matched_triggers"]) >= 2) and cm_override["score"] > int(own_t.get("score") or 0):
@@ -3567,7 +3700,15 @@ def execute_talk(
                 outcome = "answered"
 
     if outcome == "no_answer" and not pure_greeting and not small_talk and not newly_refused and positive_text:
-        cm_hit = _match_common_knowledge(conn, npc, positive_text=positive_text, raw_topic=topic, norm_act=norm_act)
+        cm_hit = _match_common_knowledge(
+            conn,
+            npc,
+            positive_text=positive_text,
+            raw_topic=topic,
+            norm_act=norm_act,
+            player_id=str(player_row["id"]),
+            sim_time=sim_time,
+        )
         if cm_hit is not None:
             cm_key = cm_hit["key"]
             if cm_key in already_said_keys and _is_same_subject_repeat(

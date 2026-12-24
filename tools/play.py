@@ -2897,9 +2897,11 @@ class PlaySession:
                     if not det_res.get("rejected") and det_res.get("rc") == 0:
                         saved_any_detail = True
 
-                # Fifteenth Part 1: record both sides of every spoken exchange via one command (`record`)
+                # Fifteenth Part 1 + Bystander memory: record both sides of every spoken exchange
+                # (for named residents AND small invented crowd bystanders!) via `record`.
                 already_recorded_with: set[str] = set()
                 spoken_targets: list[tuple[str, str, str]] = []
+                touched_bystander = False
                 for cr in command_results:
                     cmd = cr.get("command") or []
                     out = cr.get("output") or {}
@@ -2907,6 +2909,8 @@ class PlaySession:
                         continue
                     if cmd[0] == "record" and out["data"].get("exchange_id"):
                         already_recorded_with.add(str(out["data"].get("with") or ""))
+                    elif cmd[0] == "detail" and len(cmd) >= 3 and cmd[1] == "add" and cmd[2].lower() in ("bystander", "crowd", "passerby"):
+                        touched_bystander = True
                     elif cmd[0] == "talk":
                         pinfo = out["data"].get("person") or {}
                         pid = str(pinfo.get("id") or "")
@@ -2916,6 +2920,14 @@ class PlaySession:
                                 str(out["data"].get("act") or ""),
                                 str(out["data"].get("topic") or ""),
                             ))
+                crowd_now = scene_json.get("crowd") if isinstance(scene_json.get("crowd"), dict) else None
+                narration_has_dialogue = ('"' in narration or "\u201c" in narration)
+                if (
+                    crowd_now is not None
+                    and (touched_bystander or (not spoken_targets and narration_has_dialogue and crowd_now.get("bystanders")))
+                    and not any(w.startswith("bystander") for w in already_recorded_with)
+                ):
+                    spoken_targets.append(("bystander", "ask", "bystander conversation"))
                 recorded_any_ex = False
                 for pid, act_val, subj_val in spoken_targets[:3]:
                     rec_cmd = [

@@ -82,6 +82,11 @@ def _name_for_entity(conn: sqlite3.Connection, entity_id: str | None) -> str:
     if not entity_id:
         return "someone"
     s = str(entity_id).strip()
+    if s.startswith("bystander:"):
+        pid = s.split(":", 1)[1].strip()
+        prow = conn.execute("SELECT name FROM places WHERE id = ?", (pid,)).fetchone()
+        pname = str(prow["name"]) if (prow is not None and prow["name"]) else pid.replace("-", " ")
+        return f"a bystander at {pname}"
     if s.startswith(("person-", "note-")) and s.split("-", 1)[1].isdigit():
         return s
     p_row = conn.execute("SELECT id FROM people WHERE id = ?", (s,)).fetchone()

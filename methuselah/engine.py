@@ -2217,13 +2217,23 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
-            npc = self._resolve_person(with_person, prefer_here=True)
             now = self._current_time()
-            met_ids = met_person_ids(self.conn, player["id"])
-            with_label = npc["id"] if npc["id"] in met_ids else (npc["opaque_ref"] or npc["id"])
+            wp_low = (with_person or "").strip().lower()
+            is_bystander = wp_low in ("bystander", "crowd", "passerby") or wp_low.startswith("bystander:")
+            if is_bystander:
+                target_pid = (
+                    wp_low if wp_low.startswith("bystander:") else f"bystander:{player['location_id']}"
+                )
+                with_label = target_pid
+                npc = None
+            else:
+                npc = self._resolve_person(with_person, prefer_here=True)
+                target_pid = str(npc["id"])
+                met_ids = met_person_ids(self.conn, player["id"])
+                with_label = npc["id"] if npc["id"] in met_ids else (npc["opaque_ref"] or npc["id"])
 
             if has_exchange:
-                if npc["id"] == player["id"]:
+                if target_pid == player["id"]:
                     raise RefusalError("Cannot record an exchange with yourself")
                 next_ex_num = int(get_meta(self.conn, "next_exchange_num", "1") or "1")
                 ex_id = f"ex-{next_ex_num}"
@@ -2239,7 +2249,7 @@ class Engine:
                     payload={
                         "exchange_id": ex_id,
                         "player_id": player["id"],
-                        "person_id": str(npc["id"]),
+                        "person_id": target_pid,
                         "player_said": encode_stored_detail(p_clean),
                         "npc_said": encode_stored_detail(n_clean),
                         "act": str(act or "").strip().lower()[:32],
@@ -2261,6 +2271,8 @@ class Engine:
                     out["subject"] = s_clean
                 return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
 
+            if npc is None:
+                raise RefusalError("Use --player-said / --npc-said when recording a bystander exchange")
             validate_live_interaction(self.conn, player, npc, sim_time=now, verb="record")
             ev = self.log.append(
                 sim_time=now,

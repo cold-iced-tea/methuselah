@@ -998,7 +998,7 @@ def view_look(
     traces_here = visible_traces(conn, viewer_id, place_id=place_id, storyteller=storyteller)
     trace_fact_ids = [str(tr["fact"]) for tr in traces_here if tr.get("fact")]
     from methuselah.crowds import crowd_for_place
-    crowd_here = crowd_for_place(conn, place, sim_time)
+    crowd_here = crowd_for_place(conn, place, sim_time, viewer_id=viewer_id)
 
     result: dict[str, Any] = {
         "time": sim_time,
