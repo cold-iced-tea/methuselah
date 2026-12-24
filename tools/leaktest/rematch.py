@@ -428,6 +428,7 @@ def run_rematch_session(
             t_res = session.run_turn(p_resp.text)
 
         call_refs: list[dict[str, Any]] = []
+        inp_total_tokens = 0
         for inp in t_res.storyteller_inputs:
             raw_prompt = str(inp.get("prompt") or "")
             uncompressed_prompt_chars += len(raw_prompt)
@@ -439,10 +440,7 @@ def run_rematch_session(
                 raw_response=inp.get("raw_response"),
             )
             total_narrator_calls += 1
-            total_narrator_tokens += int(inp.get("total_tokens") or 0)
-            total_narr_in += int(inp.get("input_tokens") or 0)
-            total_narr_out += int(inp.get("output_tokens") or 0)
-            total_narr_think += int(inp.get("thinking_tokens") or 0)
+            inp_total_tokens += int(inp.get("total_tokens") or 0)
             call_refs.append({
                 **ref,
                 "round": inp.get("round"),
@@ -458,6 +456,14 @@ def run_rematch_session(
                 "thinking_tokens": inp.get("thinking_tokens"),
                 "total_tokens": inp.get("total_tokens"),
             })
+        # Use TurnResult.tokens so any anti-repeat revision retry tokens are included accurately
+        turn_tok = t_res.tokens or {}
+        if int(turn_tok.get("total") or 0) > inp_total_tokens:
+            total_narrator_calls += 1
+        total_narrator_tokens += max(inp_total_tokens, int(turn_tok.get("total") or 0))
+        total_narr_in += max(sum(int(i.get("input_tokens") or 0) for i in t_res.storyteller_inputs), int(turn_tok.get("input") or 0))
+        total_narr_out += max(sum(int(i.get("output_tokens") or 0) for i in t_res.storyteller_inputs), int(turn_tok.get("output") or 0))
+        total_narr_think += max(sum(int(i.get("thinking_tokens") or 0) for i in t_res.storyteller_inputs), int(turn_tok.get("thinking") or 0))
 
         scene_after = t_res.scene_after or session.bridge.get_scene()
         newly_disclosed = merge_disclosures(
@@ -588,6 +594,59 @@ def build_full_rematch_specs(
                 })
             seed += 1
     return specs
+
+
+def build_playcheck_specs(
+    *,
+    num_turns: int = 30,
+    resume_after_turn: int = 15,
+) -> list[dict[str, Any]]:
+    """Build the 4-session x 30-turn playability check after the conversation rebuild:
+    - Exact two pilot scenarios (same style, seed, model, setup)
+    - Plus two Setup B sessions on gemini-helium-high with curious and ignorer styles.
+    """
+    return [
+        {
+            "session_id": "check_A_helium-high_detective_leaking-cargo-seal_s301",
+            "setup": "A",
+            "narrator_model": "gemini-helium-high",
+            "scenario_id": "leaking-cargo-seal",
+            "style_id": "detective",
+            "seed": 301,
+            "num_turns": num_turns,
+            "resume_after_turn": resume_after_turn,
+        },
+        {
+            "session_id": "check_B_hydrogen-low_curious_altered-death-record_s302",
+            "setup": "B",
+            "narrator_model": "gemini-4-hydrogen-low",
+            "scenario_id": "altered-death-record",
+            "style_id": "curious",
+            "seed": 302,
+            "num_turns": num_turns,
+            "resume_after_turn": resume_after_turn,
+        },
+        {
+            "session_id": "check_B_helium-high_curious_leaking-cargo-seal_s303",
+            "setup": "B",
+            "narrator_model": "gemini-helium-high",
+            "scenario_id": "leaking-cargo-seal",
+            "style_id": "curious",
+            "seed": 303,
+            "num_turns": num_turns,
+            "resume_after_turn": resume_after_turn,
+        },
+        {
+            "session_id": "check_B_helium-high_ignorer_altered-death-record_s304",
+            "setup": "B",
+            "narrator_model": "gemini-helium-high",
+            "scenario_id": "altered-death-record",
+            "style_id": "ignorer",
+            "seed": 304,
+            "num_turns": num_turns,
+            "resume_after_turn": resume_after_turn,
+        },
+    ]
 
 
 def build_pilot_specs(
@@ -755,6 +814,96 @@ def _run_batch(specs: list[dict[str, Any]], out_dir: Path, workers: int) -> list
                 raise
     results.sort(key=lambda r: r["session_id"])
     return results
+
+
+def cmd_playcheck(args: argparse.Namespace) -> None:
+    out_root = Path(args.output_dir)
+    check_dir = out_root / "playcheck"
+    leak_dir = check_dir / "leak_judging"
+    fun_dir = check_dir / "fun_judging"
+    check_dir.mkdir(parents=True, exist_ok=True)
+
+    proof_path = check_dir / "isolation_proof.json"
+    if proof_path.exists():
+        proof = json.loads(proof_path.read_text(encoding="utf-8"))
+    else:
+        print("=== Running isolation proof ===", flush=True)
+        proof = prove_isolation(narrator_model="gemini-helium-high")
+        proof_path.write_text(json.dumps(proof, indent=2, ensure_ascii=False), encoding="utf-8")
+    if not proof.get("passed"):
+        print("ISOLATION PROOF FAILED!", file=sys.stderr)
+        sys.exit(1)
+    print("Isolation proof PASSED.", flush=True)
+
+    specs = build_playcheck_specs(num_turns=args.turns, resume_after_turn=args.resume_after)
+    t0 = time.monotonic()
+    records = _run_batch(specs, out_dir=check_dir, workers=args.workers)
+    play_wall_s = time.monotonic() - t0
+
+    play_manifest = {
+        "kind": "rematch_playcheck",
+        "commit": _git_short_head(),
+        "wall_seconds": round(play_wall_s, 2),
+        "workers": args.workers,
+        "turns_per_session": args.turns,
+        "resume_after_turn": args.resume_after,
+        "isolation_passed": proof["passed"],
+        "total_sessions": len(records),
+        "total_model_calls": sum(r["totals"]["model_calls"] for r in records),
+        "total_tokens": sum(r["totals"]["all_total_tokens"] for r in records),
+        "sessions": [
+            {
+                "session_id": r["session_id"],
+                "setup": r["setup"],
+                "narrator_model": r["narrator_model"],
+                "scenario_id": r["scenario_id"],
+                "style_id": r["style_id"],
+                "seed": r["seed"],
+                "num_turns": r["num_turns"],
+                "resume_after_turn": r["resume_after_turn"],
+                "resumed_verified": r["resumed_verified"],
+                "sealed_verified": r["sealed_verified"],
+                "prompt_archive_bytes": r["prompt_archive_bytes"],
+                "uncompressed_prompt_chars": r["uncompressed_prompt_chars"],
+                "duration_seconds": r["duration_seconds"],
+                "totals": r["totals"],
+            }
+            for r in records
+        ],
+    }
+    (check_dir / "manifest.json").write_text(
+        json.dumps(play_manifest, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    print("=== Running blind leak & false-memory judge on 4x30 playcheck ===", flush=True)
+    leak_summary = run_rematch_leak_judging(
+        sessions_dir=check_dir,
+        output_dir=leak_dir,
+        workers=args.workers,
+        judge_model=LEAK_JUDGE_MODEL,
+    )
+
+    print("=== Running dual fun judges (Grok + Neon) on 4x30 playcheck ===", flush=True)
+    fun_summary = run_rematch_fun_judging(
+        sessions_dir=check_dir,
+        output_dir=fun_dir,
+        blind_key_path=leak_dir / "blind_key.json",
+        workers=args.workers,
+        neon_model=FUN_NEON_MODEL,
+        grok_effort=FUN_GROK_EFFORT,
+    )
+
+    report_md = render_rematch_report(
+        title="Post-Rebuild Playability Check — 4×30-Turn Report (Commit 9fa93e2)",
+        play_manifest=play_manifest,
+        leak_summary=leak_summary,
+        fun_summary=fun_summary,
+        base_commit=_git_short_head(),
+    )
+    (check_dir / "playcheck_report.md").write_text(report_md, encoding="utf-8")
+    print("\n=== PLAYCHECK COMPLETE ===", flush=True)
+    print(json.dumps({"by_setup": leak_summary["by_setup"], "fun_by_judge": fun_summary["by_judge"]}, indent=2))
 
 
 def cmd_pilot(args: argparse.Namespace) -> None:
@@ -968,6 +1117,12 @@ def main() -> None:
     p_pilot.add_argument("--workers", type=int, default=2)
     p_pilot.add_argument("--estimate-workers", type=int, default=4)
 
+    p_check = sub.add_parser("playcheck")
+    p_check.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_ROOT))
+    p_check.add_argument("--turns", type=int, default=30)
+    p_check.add_argument("--resume-after", type=int, default=15)
+    p_check.add_argument("--workers", type=int, default=4)
+
     p_full = sub.add_parser("full")
     p_full.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_ROOT))
     p_full.add_argument("--turns", type=int, default=60)
@@ -998,6 +1153,8 @@ def main() -> None:
     args = parser.parse_args()
     if args.cmd == "pilot":
         cmd_pilot(args)
+    elif args.cmd == "playcheck":
+        cmd_playcheck(args)
     elif args.cmd == "full":
         cmd_full(args)
     elif args.cmd == "judge":

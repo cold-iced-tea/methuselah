@@ -168,7 +168,7 @@
         "owe",
         "prices"
       ],
-      "says": "Deck 3 is 18 scrip a night—126 a week—deducted from prepaid nights as each night passes. New arrivals start with six paid. At one night left you get a warning; at zero you're out on the rail. Check status or ledger for your exact balance, or sweep the corridor evenings for 24 (3h).",
+      "says": "Bunks on this deck run 18 scrip nightly, 126 for seven, ticked straight off whatever you paid ahead. New arrivals start with six paid. At one night left you get a warning; at zero you're out on the rail. Check status or ledger for your exact balance, or sweep the corridor evenings for 24 (3h).",
       "when": [
         {
           "type": "always"
@@ -252,6 +252,23 @@
       "when": [
         {
           "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "book box",
+        "swap shelf",
+        "paperback"
+      ],
+      "says": "Thinking of bolting a proper two-shelf swap box beside the Deck 3 tea rail. Keep bringing thick mysteries and I'll save you the top corner.",
+      "when": [
+        {
+          "type": "trust_at_least",
+          "person": "jorgen-maki",
+          "other": "$player",
+          "min": 15
         }
       ],
       "reveals": null
@@ -350,7 +367,7 @@
   "requests": [
     {
       "id": "jorgen-paper-book",
-      "title": "Swap a worn paper book at the plaza",
+      "title": "Swap a worn paperback from the plaza shelf",
       "when_active": {
         "days": [
           "mon",
@@ -365,20 +382,20 @@
         "to": "10:00",
         "place": "old-company-decks-3"
       },
-      "pitch": "Finished this detective novel twice and my eyes are bored of it. Grab me any thick paperback from the swap shelf by the plaza benches and I'll pay 14 scrip.",
-      "ask_player": "You read much, or are you strictly a working-your-hands sort?",
+      "pitch": "Finished this detective paperback twice and the spine's shedding glue. Bring anything thick off the swap shelf by the plaza benches—2 scrip if they charge a coin, 4 back and my pick of the bunk box.",
+      "ask_player": "You read much, or prefer keeping your hands busy?",
       "cost": {
         "money": 2,
         "minutes": 25
       },
       "reward": {
-        "money": 14,
-        "trust_delta": 15
+        "money": 4,
+        "trust_delta": 16
       },
       "outcomes": {
-        "done": "He flips the spine and smiles faintly. 'Real glue, missing page two—perfect. Here's fourteen.'",
-        "refused": "He marks his page calmly. 'No rush. I've got the index left to reread.'",
-        "failed": "He peers at the shiny pamphlet. 'That's a ferry brochure from 2254. Nice pictures, though.'"
+        "done": "He flips the cover and smiles faintly. 'Dog-eared, missing page two—perfect. Four scrip, fair trade.'",
+        "refused": "He marks his page calmly. 'No rush. I've still got the glossary.'",
+        "failed": "He peers at the shiny transit brochure. 'Nice photos, no plot. Good try.'"
       }
     }
   ]

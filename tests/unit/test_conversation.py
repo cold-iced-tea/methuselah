@@ -1050,42 +1050,41 @@ class ConversationTests(unittest.TestCase):
             self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Alex").returncode,
             0,
         )
-        self.assertEqual(self._cli(db, "wait", "40m", "--through").returncode, 0)
+        # Wait until Tuesday 08:30 so Amara is on Docks Concourse (08:10-12:00) with her fair-favour request.
+        self.assertEqual(self._cli(db, "wait", "1h40m", "--through").returncode, 0)
         self.assertEqual(self._cli(db, "move", "docks-concourse").returncode, 0)
-        self.assertEqual(self._cli(db, "move", "inner-rings-commons").returncode, 0)
-        self.assertEqual(self._cli(db, "move", "air-plant-annex").returncode, 0)
 
-        # Greeting Ishaan during 07:00-15:30 raises his personal request and asks the player a question
-        r_hi = self._cli(db, "talk", "earphones", "--topic", "hello", json_mode=True)
+        # Greeting Amara raises her personal request and asks the player a question
+        r_hi = self._cli(db, "talk", "satchel", "--topic", "hello", json_mode=True)
         self.assertEqual(r_hi.returncode, 0, r_hi.stdout)
         d_hi = json.loads(r_hi.stdout)["data"]
         self.assertIsNotNone(d_hi["request"])
-        self.assertEqual(d_hi["request"]["id"], "ishaan-find-rain-tape")
+        self.assertEqual(d_hi["request"]["id"], "amara-lift-parcel-swap")
         self.assertTrue(d_hi["request"]["ask_player"])
 
-        # Answer Ishaan's question -> remembered in scene & talk
+        # Answer Amara's question -> remembered in scene & talk
         r_ans = self._cli(
-            db, "request", "answer", "Ishaan Okafor", "--text", "Once in a dome greenhouse back on Mars.", json_mode=True
+            db, "request", "answer", "Amara Ndiaye", "--text", "A jar of crickets that sang through spin-up.", json_mode=True
         )
         self.assertEqual(r_ans.returncode, 0, r_ans.stdout)
         sc = json.loads(self._cli(db, "scene", json_mode=True).stdout)["data"]
-        ishaan_sc = next(p for p in sc["people"] if p.get("id") == "ishaan-okafor")
-        self.assertEqual(ishaan_sc["remembered_answers"][0]["answer"], "Once in a dome greenhouse back on Mars.")
-        self.assertEqual(ishaan_sc["requests"][0]["id"], "ishaan-find-rain-tape")
+        amara_sc = next(p for p in sc["people"] if p.get("id") == "amara-ndiaye")
+        self.assertEqual(amara_sc["remembered_answers"][0]["answer"], "A jar of crickets that sang through spin-up.")
+        self.assertEqual(amara_sc["requests"][0]["id"], "amara-lift-parcel-swap")
 
-        # Complete Ishaan's request via request do -> confirm -> pays 35 scrip, advances 45m, remembers done
-        r_do = self._cli(db, "request", "do", "ishaan-find-rain-tape", json_mode=True)
+        # Complete Amara's request via request do -> confirm -> pays fair favour 4 scrip, advances 15m, remembers done
+        r_do = self._cli(db, "request", "do", "amara-lift-parcel-swap", json_mode=True)
         self.assertEqual(r_do.returncode, 0, r_do.stdout)
         pid = json.loads(r_do.stdout)["data"]["proposal_id"]
-        r_conf = self._cli(db, "confirm", pid, "--by-player", "Sure, I'll track down that weather tape.", json_mode=True)
+        r_conf = self._cli(db, "confirm", pid, "--by-player", "Sure, I'll watch the crate.", json_mode=True)
         self.assertEqual(r_conf.returncode, 0, r_conf.stdout)
         d_conf = json.loads(r_conf.stdout)["data"]["result"]
         self.assertEqual(d_conf["status"], "done")
-        self.assertEqual(d_conf["reward"]["money"], 35)
-        self.assertEqual(d_conf["balance"], 247)
+        self.assertEqual(d_conf["reward"]["money"], 4)
+        self.assertEqual(d_conf["balance"], 216)
 
-        # Asking Ishaan about the weather tape again returns his remembered done outcome
-        r_again = self._cli(db, "talk", "Ishaan Okafor", "--topic", "How is that weather recording chip?", json_mode=True)
+        # Asking Amara about the Lift B crate again returns her remembered done outcome
+        r_again = self._cli(db, "talk", "Amara Ndiaye", "--topic", "How did keeping the crate and incoming lockers go?", json_mode=True)
         self.assertEqual(r_again.returncode, 0, r_again.stdout)
         self.assertEqual(json.loads(r_again.stdout)["data"]["request"]["status"], "done")
 
@@ -1099,9 +1098,11 @@ class ConversationTests(unittest.TestCase):
             self._cli(db2, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Alex").returncode,
             0,
         )
+        # Wanjiru raises her evening chili favour during 15:00-19:30 (not every morning greeting).
+        self.assertEqual(self._cli(db2, "wait", "9h", "--through").returncode, 0)
         self.assertEqual(self._cli(db2, "talk", "kettle", "--topic", "hello").returncode, 0)
         reqs2 = json.loads(self._cli(db2, "request", "list", json_mode=True).stdout)["data"]["requests"]
-        self.assertTrue(reqs2, "Expected Wanjiru to raise an active morning request")
+        self.assertTrue(reqs2, "Expected Wanjiru to raise an active evening request")
         r_ref = self._cli(db2, "request", "refuse", reqs2[0]["id"], json_mode=True)
         self.assertEqual(r_ref.returncode, 0, r_ref.stdout)
         self.assertEqual(json.loads(r_ref.stdout)["data"]["status"], "refused")

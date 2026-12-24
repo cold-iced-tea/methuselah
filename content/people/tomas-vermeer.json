@@ -202,6 +202,22 @@
         }
       ],
       "reveals": null
+    },
+    {
+      "ask": [
+        "piloting ticket",
+        "pilot exam",
+        "pilot cert",
+        "helm cert",
+        "tug job"
+      ],
+      "says": "Ceres Port Piloting Ticket runs here at Port Office (07:00-19:00): 950 scrip (180 retake), two four-hour simulator drills plus a three-hour examiner test, valid three years. Needs a valid Vacuum Safety Cert and seasoned zero-g rigging; unlocks dock-tug positioning at 145 scrip.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ],
   "greeting": "Morning. Carbon slip on top, blue copy underneath—what do you need checked?",
@@ -294,39 +310,5 @@
       }
     ]
   },
-  "requests": [
-    {
-      "id": "tomas-peppermint-tea",
-      "title": "Bring peppermint tea to clear his afternoon slump",
-      "when_active": {
-        "days": [
-          "mon",
-          "tue",
-          "wed",
-          "thu",
-          "fri",
-          "sat",
-          "sun"
-        ],
-        "from": "07:30",
-        "to": "17:00",
-        "place": "port-office"
-      },
-      "pitch": "My desk tray is towering over my head and my kettle died. Fetch a hot cup of peppermint tea from the concourse counter and I'll hand you 14 scrip.",
-      "ask_player": "You ever take a job purely because the chair looked quieter than the last one?",
-      "cost": {
-        "money": 2,
-        "minutes": 15
-      },
-      "reward": {
-        "money": 14,
-        "trust_delta": 12
-      },
-      "outcomes": {
-        "done": "He takes a cautious sip, spectacles fogging happily. 'Oh, heaven. Fourteen scrip, gratefully paid.'",
-        "refused": "He sighs softly. 'Understood. Warm tap water builds character.'",
-        "failed": "He blinks at the strong black tea. 'Too much caffeine—I'll shake right through the carbon sheet.'"
-      }
-    }
-  ]
+  "requests": []
 }

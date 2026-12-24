@@ -1,0 +1,29 @@
+{
+  "id": "course-exam-schedule",
+  "category": "certificates",
+  "ask": [
+    "exam times",
+    "when exam",
+    "course schedule",
+    "courses",
+    "retake fee",
+    "all certificates"
+  ],
+  "account": "Ceres runs four open credential tracks daily during office hours: Vacuum Safety Certificate (280 scrip, 60 retake, 2x4h drills + 2h exam, valid 2y, Hiring Hall 06:00-20:00, Chidi Okonkwo); Medical Fitness Stamp (45 scrip, 20 retake, 30m check, valid 1y, Spinning Ward Clinic 24h, Sunniva Achebe); Loader-Bot Operator Check (160 scrip, 40 retake, 4h drill + 90m check, valid 2y, Deck 1 24h, Emeka Sorensen); and Piloting Ticket (950 scrip, 180 retake, 2x4h sim + 3h test, valid 3y, requires Vacuum Cert + seasoned zero-g rigging, Port Office 07:00-19:00, Tomas Vermeer).",
+  "opinions": [
+    {
+      "stance": "start-cheap",
+      "held_by": [
+        "traits:careful,practical,methodical,fair"
+      ],
+      "says": "Grab the 45-scrip medical stamp first if you're tight—opens ward shifts at 64 right away."
+    },
+    {
+      "stance": "aim-for-vacuum",
+      "held_by": [
+        "traits:eager,ambitious,proud,direct"
+      ],
+      "says": "Vacuum cert at 280 is the real gate. Everything serious on the yard and carriers sits behind it."
+    }
+  ]
+}

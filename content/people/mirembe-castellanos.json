@@ -385,38 +385,5 @@
       }
     ]
   },
-  "requests": [
-    {
-      "id": "mirembe-blotting-paper",
-      "title": "Pick up clean cotton blotting sheets",
-      "when_active": {
-        "days": [
-          "mon",
-          "tue",
-          "wed",
-          "thu",
-          "fri",
-          "sat"
-        ],
-        "from": "08:15",
-        "to": "16:30",
-        "place": "civic-registry"
-      },
-      "pitch": "My supplier shorted me a pack of cotton blotting paper and the damp ring air smudges wet ink. Bring ten sheets from the plaza stationery tray for 16 scrip.",
-      "ask_player": "Have you given any thought to whose name you'd leave behind if you had to?",
-      "cost": {
-        "money": 3,
-        "minutes": 20
-      },
-      "reward": {
-        "money": 16,
-        "trust_delta": 12
-      },
-      "outcomes": {
-        "done": "She squares the pack neatly beside her pen. 'Fine grain. Sixteen scrip, exact.'",
-        "refused": "She nods smoothly. 'Quite alright. Wet ink dries eventually.'",
-        "failed": "She sets the glossy paper aside. 'Coated stock smears worse than bare fingers. Thank you anyway.'"
-      }
-    }
-  ]
+  "requests": []
 }

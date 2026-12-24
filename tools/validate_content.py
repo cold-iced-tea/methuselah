@@ -2510,6 +2510,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
     validate_vocabulary_doc(content_dir, used_conditions, used_effects, errors)
     validate_common_knowledge(content_dir, situations, facts, ships, errors, notes)
     validate_usable_skills_courses_and_jobs(content_dir, places, people, errors, notes)
+    validate_no_duplicate_spoken_lines(people, content_dir, errors, notes)
     _validate_topic_freshness(people, ships, facts, errors, notes, extra_topics_by_person)
     notes.extend(validate_recasts(situations, people, places, ships, facts, player_start, errors))
     notes.insert(
@@ -2665,7 +2666,7 @@ def validate_common_knowledge(
     notes.append(f"PASS common/: {len(entries)} entries across {len(seen_cats)} categories, zero situation/secret hints.")
 
 
-_CERT_LORE_ONLY_IDS = frozenset({"dock-pass-flags"})
+_CERT_LORE_ONLY_IDS = frozenset({"dock-pass-flags", "course-exam-schedule"})
 _SCRIP_PRICE_RE = re.compile(r"\b(\d{2,4})\s+scrip\b", re.IGNORECASE)
 _NAMED_COURSE_RE = re.compile(r"\b(certificate|cert|course|exam|stamp|ticket)\b", re.IGNORECASE)
 _NAMED_JOB_RE = re.compile(r"\b(shift|job)\b", re.IGNORECASE)
@@ -2950,8 +2951,10 @@ def validate_person_life_and_requests(
                     errors.append(f"person '{pid}': life.gossip[{gidx}].trust_min must be int")
 
     reqs = pe.get("requests")
-    if not isinstance(reqs, list) or not reqs:
-        errors.append(f"person '{pid}': requests must be a non-empty list")
+    if not isinstance(reqs, list):
+        errors.append(f"person '{pid}': requests must be a list")
+        return
+    if not reqs:
         return
     for ridx, r in enumerate(reqs):
         if not isinstance(r, dict):
@@ -2988,20 +2991,143 @@ def validate_person_life_and_requests(
                 errors.append(
                     f"person '{pid}': request '{rid}' when_active {r_place} {wa['from']}-{wa['to']} does not overlap schedule"
                 )
-        for fld in ("title", "pitch", "ask_player"):
+        for fld in ("title", "pitch"):
             if not isinstance(r.get(fld), str) or not r[fld].strip():
                 errors.append(f"person '{pid}': requests[{ridx}].{fld} must be non-empty")
             else:
                 _check_no_situation_or_secret_hints(r[fld], f"person '{pid}'.requests[{ridx}].{fld}", situations, facts, errors)
+        ap = r.get("ask_player", "")
+        if not isinstance(ap, str):
+            errors.append(f"person '{pid}': requests[{ridx}].ask_player must be a string")
+        elif ap.strip():
+            _check_no_situation_or_secret_hints(ap, f"person '{pid}'.requests[{ridx}].ask_player", situations, facts, errors)
         cost = r.get("cost")
         if not isinstance(cost, dict) or not isinstance(cost.get("money"), int) or cost["money"] < 0 or not isinstance(cost.get("minutes"), int) or cost["minutes"] < 0:
             errors.append(f"person '{pid}': requests[{ridx}].cost invalid")
         rew = r.get("reward")
         if not isinstance(rew, dict) or not isinstance(rew.get("money"), int) or rew["money"] < 0 or not isinstance(rew.get("trust_delta"), int):
             errors.append(f"person '{pid}': requests[{ridx}].reward invalid")
+        elif isinstance(cost, dict) and isinstance(cost.get("money"), int):
+            if rew["money"] > 12:
+                errors.append(f"person '{pid}': request '{rid}' pays {rew['money']} scrip (max 12 for a favour)")
+            if rew["money"] - cost["money"] > 8:
+                errors.append(
+                    f"person '{pid}': request '{rid}' nets {rew['money'] - cost['money']} scrip (max 8 net for a favour)"
+                )
         outs = r.get("outcomes")
         if not isinstance(outs, dict) or not all(isinstance(outs.get(k), str) and outs[k].strip() for k in ("done", "refused", "failed")):
             errors.append(f"person '{pid}': requests[{ridx}].outcomes must define done, refused, failed")
+
+
+_DUP_STOPWORDS = {
+    "the", "a", "an", "is", "are", "to", "of", "in", "on", "at", "for", "and",
+    "or", "but", "with", "you", "your", "i", "my", "me", "it", "that", "this",
+    "not", "no", "be", "if", "as", "so", "by", "from", "up", "out", "off",
+    "get", "got", "have", "has", "had", "will", "would", "can", "just",
+}
+
+
+def validate_no_duplicate_spoken_lines(
+    people: dict[str, dict[str, Any]],
+    content_dir: Path,
+    errors: list[str],
+    notes: list[str],
+) -> None:
+    """Refuse exact or near-duplicate spoken lines across different residents (and common/ opinions)."""
+    from collections import defaultdict
+
+    with_reqs = sum(1 for pe in people.values() if pe.get("requests"))
+    if with_reqs > len(people) // 2:
+        errors.append(
+            f"requests: {with_reqs}/{len(people)} residents carry open requests (most people should want nothing from a stranger)"
+        )
+
+    def _norm(s: str) -> str:
+        return " ".join(re.findall(r"[a-z0-9]+", s.lower()))
+
+    def _toks(s: str) -> set[str]:
+        return {w for w in re.findall(r"[a-z0-9]+", s.lower()) if w not in _DUP_STOPWORDS and len(w) >= 3}
+
+    sents: list[tuple[str, str, str, str, set[str]]] = []
+    for pid, d in sorted(people.items()):
+        blobs: list[tuple[str, str]] = [(f"topic[{i}]", str(t.get("says", ""))) for i, t in enumerate(d.get("topics", []))]
+        for k in ("greeting", "refusal_reply", "repeat_reply", "wake_reply"):
+            blobs.append((k, str(d.get(k, ""))))
+        for rk, rv in (d.get("reactions") or {}).items():
+            if isinstance(rv, dict):
+                blobs.append((f"rx.{rk}", str(rv.get("says", ""))))
+        lf = d.get("life") or {}
+        for i, o in enumerate(lf.get("opinions", [])):
+            blobs.append((f"life.op[{i}]", str(o.get("says", ""))))
+        for i, g in enumerate(lf.get("gossip", [])):
+            blobs.append((f"life.gos[{i}]", str(g.get("says", ""))))
+        for i, r in enumerate(d.get("requests", [])):
+            blobs.append((f"req[{i}].pitch", str(r.get("pitch", ""))))
+            if r.get("ask_player"):
+                blobs.append((f"req[{i}].ask", str(r.get("ask_player", ""))))
+            for ok, ov in (r.get("outcomes") or {}).items():
+                blobs.append((f"req[{i}].{ok}", str(ov)))
+        for loc, txt in blobs:
+            for s in re.split(r"(?<=[.!?])\s+", txt.strip()):
+                ns = _norm(s)
+                ts = _toks(s)
+                if len(ns) >= 25 and len(ts) >= 4:
+                    sents.append((pid, loc, s, ns, ts))
+
+    seen_exact: dict[str, tuple[str, str, str]] = {}
+    for pid, loc, s, ns, _ in sents:
+        prev = seen_exact.get(ns)
+        if prev is not None and prev[0] != pid:
+            errors.append(f"duplicate spoken line: {pid}.{loc} matches {prev[0]}.{prev[1]}: '{s}'")
+        elif prev is None:
+            seen_exact[ns] = (pid, loc, s)
+
+    inv: dict[str, list[int]] = defaultdict(list)
+    for idx, (_, _, _, _, ts) in enumerate(sents):
+        for w in ts:
+            inv[w].append(idx)
+
+    reported: set[tuple[str, str]] = set()
+    for i, (aw, al, as_, na, ta) in enumerate(sents):
+        if len(ta) < 5:
+            continue
+        cands: dict[int, int] = defaultdict(int)
+        for w in ta:
+            for j in inv[w]:
+                if j > i:
+                    cands[j] += 1
+        for j, ov in cands.items():
+            bw, bl, bs_, nb, tb = sents[j]
+            if aw == bw or na == nb or len(tb) < 5:
+                continue
+            jacc = ov / len(ta | tb)
+            if jacc >= 0.72:
+                pair = (f"{aw}.{al}", f"{bw}.{bl}")
+                if pair not in reported:
+                    reported.add(pair)
+                    errors.append(
+                        f"near-duplicate spoken line (Jaccard {jacc:.2f}): {aw}.{al} ~ {bw}.{bl}: '{as_}' vs '{bs_}'"
+                    )
+
+    common_dir = content_dir / "common"
+    common_seen: dict[str, str] = {}
+    if common_dir.is_dir():
+        for cp in sorted(common_dir.glob("*.json")):
+            cd = json.loads(cp.read_text(encoding="utf-8"))
+            cid = cd.get("id", cp.stem)
+            for oi, o in enumerate(cd.get("opinions", [])):
+                ns = _norm(str(o.get("says", "")))
+                if not ns:
+                    continue
+                if ns in common_seen:
+                    errors.append(f"duplicate common opinion: {cid}.opinions[{oi}] matches {common_seen[ns]}")
+                else:
+                    common_seen[ns] = f"{cid}.opinions[{oi}]"
+
+    notes.append(
+        f"PASS voice-uniqueness: {len(sents)} spoken sentences across {len(people)} residents "
+        f"({with_reqs} with open requests), {len(common_seen)} common opinions, 0 exact/near duplicates."
+    )
 
 
 def _dur_to_minutes(spec: str) -> int:

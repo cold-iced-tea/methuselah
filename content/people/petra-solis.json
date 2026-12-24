@@ -317,7 +317,7 @@
   "requests": [
     {
       "id": "petra-chalk-sticks",
-      "title": "Bring dry welding chalk sticks",
+      "title": "Grab dry marking chalk for the bay",
       "when_active": {
         "days": [
           "mon",
@@ -328,24 +328,24 @@
           "sat",
           "sun"
         ],
-        "from": "07:00",
+        "from": "14:00",
         "to": "18:00",
         "place": "repair-yard"
       },
-      "pitch": "My apprentice snapped the last three chalk sticks on a rusty collar. Fetch a box of white marking chalk from the concourse stall and I'll pay 20 scrip.",
-      "ask_player": "You trust your eyes first, or what the guy holding the clipboard wrote down?",
+      "pitch": "Apprentice snapped my last chalk stubs before the afternoon weld. Toss a box of white marking chalk on the bench next time you pass the stall—costs 2, I'll hand you 6.",
+      "ask_player": "",
       "cost": {
-        "money": 3,
+        "money": 2,
         "minutes": 20
       },
       "reward": {
-        "money": 20,
-        "trust_delta": 12
+        "money": 6,
+        "trust_delta": 16
       },
       "outcomes": {
-        "done": "She scratches a sharp white arc on the bench edge. 'Clean line. Twenty scrip, no fuss.'",
-        "refused": "She wipes chalk dust off her apron. 'Suit yourself. I've got soapstone stubs.'",
-        "failed": "She flicks the soft pastel stick in half. 'Kids' drawing chalk. Melts in five seconds next to a torch.'"
+        "done": "She scratches a sharp white arc on the steel table. 'Clean line. Six scrip, straight.'",
+        "refused": "She brushes dust off her apron. 'Soapstone stubs still mark steel.'",
+        "failed": "She flicks the pastel stick in half. 'Kids' chalk. Melts in two seconds near a torch.'"
       }
     }
   ]

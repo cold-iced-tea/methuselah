@@ -412,6 +412,21 @@
         }
       ],
       "reveals": null
+    },
+    {
+      "ask": [
+        "certificate",
+        "cert",
+        "vacuum cert",
+        "exam"
+      ],
+      "says": "Our deckhand spot doesn't need the vacuum cert. If you want exam times and the 280-scrip drill schedule, ask Chidi at the Hiring Hall—open six to eight daily.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ],
   "greeting": "Morning. Tea's lukewarm, valves are tight—what can I do for you?",
@@ -508,35 +523,33 @@
   "requests": [
     {
       "id": "mariam-cardamom-pods",
-      "title": "Pick up a small tin of cardamom pods",
+      "title": "Pick up green cardamom pods for her tin",
       "when_active": {
         "days": [
           "mon",
           "tue",
           "wed",
           "thu",
-          "fri",
-          "sat",
-          "sun"
+          "fri"
         ],
         "from": "10:00",
-        "to": "17:30",
+        "to": "14:00",
         "place": "berths-north"
       },
-      "pitch": "My tea tin's down to dust and I won't sail nine weeks on plain boiled water. Grab a small packet of green pods from the concourse spice tray and I'll pay you 18 scrip.",
-      "ask_player": "You got family waiting somewhere, or just a bunk curtain and a toothbrush?",
+      "pitch": "My tea tin's down to dust and I hate boiling plain leaves. Small packet from the concourse spice bin runs 3 scrip; I'll give you 6 and share the first steep.",
+      "ask_player": "",
       "cost": {
-        "money": 4,
+        "money": 3,
         "minutes": 20
       },
       "reward": {
-        "money": 18,
-        "trust_delta": 15
+        "money": 6,
+        "trust_delta": 16
       },
       "outcomes": {
-        "done": "She cracks a pod open and sighs happily. 'Now that smells like home. Eighteen scrip, clean.'",
-        "refused": "She snaps her tin shut with a grin. 'Fair enough. Plain water keeps you humble anyway.'",
-        "failed": "She blinks at the cinnamon sticks. 'Wrong bark, friend—makes tea taste like a bakery. Keep them.'"
+        "done": "She cracks a pod open and grins. 'Smells like home. Six scrip, clean.'",
+        "refused": "She snaps the tin shut. 'Plain water keeps me humble.'",
+        "failed": "She blinks at the cinnamon sticks. 'Wrong bark—tastes like a bakery. Keep them.'"
       }
     }
   ]

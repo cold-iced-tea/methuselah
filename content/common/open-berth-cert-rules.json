@@ -1,0 +1,28 @@
+{
+  "id": "open-berth-cert-rules",
+  "category": "ships-routes",
+  "ask": [
+    "do haulers require cert",
+    "berth requirements",
+    "need vacuum cert",
+    "which ships need cert",
+    "independent cert"
+  ],
+  "account": "Scheduled carrier cargo-hand berths on the Belt circuit strictly require a valid Vacuum Safety Certificate (280 scrip at the Hiring Hall, Chidi Okonkwo). Smaller independent haulers and short salvage charters generally hire hands without one, though pay is lower and paid on return. Ask the ship's own master or purser—or Chidi at the Hiring Hall—for the live berth list.",
+  "opinions": [
+    {
+      "stance": "get-it-anyway",
+      "held_by": [
+        "traits:careful,protective,experienced,steady"
+      ],
+      "says": "Whether a captain asks for the card or not, vacuum doesn't check who skipped the drill."
+    },
+    {
+      "stance": "learn-on-deck",
+      "held_by": [
+        "traits:eager,proud,direct,ambitious"
+      ],
+      "says": "Independent berths are how broke hands earn the 280 to buy the card in the first place."
+    }
+  ]
+}

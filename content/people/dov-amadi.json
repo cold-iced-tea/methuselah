@@ -321,39 +321,5 @@
       }
     ]
   },
-  "requests": [
-    {
-      "id": "dov-waxed-twine",
-      "title": "Grab a spool of waxed harness twine",
-      "when_active": {
-        "days": [
-          "mon",
-          "tue",
-          "wed",
-          "thu",
-          "fri",
-          "sat",
-          "sun"
-        ],
-        "from": "08:00",
-        "to": "15:00",
-        "place": "old-company-decks-3"
-      },
-      "pitch": "My strap needle's fine, just out of waxed cord. If you're heading near the concourse lockers, bring back a small spool and I'll give you 15 scrip—keeps me from borrowing Jorgen's fishing line.",
-      "ask_player": "You plan on staying down on the Decks, or just passing through?",
-      "cost": {
-        "money": 4,
-        "minutes": 20
-      },
-      "reward": {
-        "money": 15,
-        "trust_delta": 15
-      },
-      "outcomes": {
-        "done": "He pulls an inch of cord through his thumb and nods once. 'Good wax. Holds straight. Here's fifteen.'",
-        "refused": "He shrugs and goes back to his stitch. 'Suit yourself. Plenty of frayed thread left.'",
-        "failed": "He sniffs the bare string and hands it back. 'Unwaxed. Tears right through canvas. Forget it.'"
-      }
-    }
-  ]
+  "requests": []
 }

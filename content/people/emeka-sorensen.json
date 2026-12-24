@@ -281,7 +281,7 @@
         "deck 1",
         "deck 3"
       ],
-      "says": "Deck 3 bunks are 18 a night, paid ahead. Bot shift is 22 for four hours, 40 full day, battery swap 4. Keep your return slips straight.",
+      "says": "Up on Deck 3 a curtain pad costs 18 each night, prepaid at the desk. Bot shift is 22 for four hours, 40 full day, battery swap 4. Keep your return slips straight.",
       "when": [
         {
           "type": "always"
@@ -385,6 +385,22 @@
         }
       ],
       "reveals": null
+    },
+    {
+      "ask": [
+        "operator check",
+        "bot check",
+        "bot cert",
+        "bot exam",
+        "bot license"
+      ],
+      "says": "Loader-Bot Operator Check runs right here on Deck 1: 160 scrip (40 retake), one four-hour bench drill plus a ninety-minute check, good for two years. Unlocks bot-bay diagnostics at 66 scrip per four hours.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ],
   "greeting": "Morning. Bringing a pack back or signing one out?",
@@ -480,7 +496,7 @@
   "requests": [
     {
       "id": "emeka-rack-dust-wipe",
-      "title": "Help clear charger rack contacts",
+      "title": "Help clear sparking contacts on bay four",
       "when_active": {
         "days": [
           "mon",
@@ -491,24 +507,24 @@
           "sat",
           "sun"
         ],
-        "from": "07:00",
-        "to": "17:00",
+        "from": "18:30",
+        "to": "22:00",
         "place": "old-company-decks-1"
       },
-      "pitch": "I've got six dusty rack slots sparking lightly and two hands. Give me twenty-five minutes wiping contacts with alcohol pads and I'll drop 24 scrip in your palm.",
-      "ask_player": "Ever owe money on something that takes up half your living room?",
+      "pitch": "Bay four keeps spitting sparks after lights-down. Give me twenty minutes holding the alcohol pads while I scrub the back pins—4 scrip and a warm word if you ever need a late battery waived.",
+      "ask_player": "",
       "cost": {
         "money": 0,
-        "minutes": 25
+        "minutes": 20
       },
       "reward": {
-        "money": 24,
-        "trust_delta": 15
+        "money": 4,
+        "trust_delta": 18
       },
       "outcomes": {
-        "done": "He flips the main switch and all six green lights steady instantly. 'Clean as new. Twenty-four, honest.'",
-        "refused": "He sighs, rubbing his grease-ringed knuckles. 'No worry—I'll do it after lights-out.'",
-        "failed": "He squints at a smudged pad left behind. 'Missed the back pins—still blinking yellow. Good try anyway.'"
+        "done": "He flips the main switch and bay four hums steady green. 'Clean as new. Four scrip, and I remember who helped.'",
+        "refused": "He rubs his grease-ringed knuckles. 'No worry—I'll tackle it solo.'",
+        "failed": "A damp pad left streaks across pin three. 'Still blinking yellow—we'll pull the fuse tomorrow.'"
       }
     }
   ]
