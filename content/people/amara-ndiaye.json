@@ -205,30 +205,7 @@
       "activity": "Off shift near Deck 1"
     }
   ],
-  "knows": [
-    {
-      "fact": "mirembe-blackmail-note",
-      "belief": true,
-      "source": "overheard:civic-registry",
-      "learned_at": "2260-08-13T15:10",
-      "keep_source_private": true,
-      "willing_when": [
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "asked_about",
-              "topic": "registry"
-            },
-            {
-              "type": "asked_about",
-              "topic": "note"
-            }
-          ]
-        }
-      ]
-    }
-  ],
+  "knows": [],
   "appearance": "A quick-moving woman in her mid-twenties with a canvas satchel strapped across her chest and bright tape on her cuffs.",
   "topics": [
     {
@@ -247,76 +224,6 @@
         }
       ],
       "reveals": null
-    },
-    {
-      "ask": [
-        "note",
-        "registry",
-        "civic registry",
-        "gossip",
-        "rumour"
-      ],
-      "says": "I carry sealed envelopes and forget what the lobbies sound like. Keeps me working.",
-      "when": [
-        {
-          "type": "not",
-          "cond": {
-            "type": "any",
-            "conds": [
-              {
-                "type": "trust_at_least",
-                "person": "amara-ndiaye",
-                "other": "$player",
-                "min": 15
-              },
-              {
-                "type": "asked_about",
-                "topic": "timestamp"
-              },
-              {
-                "type": "person_knows",
-                "person": "$player",
-                "fact": "mirembe-blackmail-note"
-              }
-            ]
-          }
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "note",
-        "registry",
-        "civic registry",
-        "gossip",
-        "rumour"
-      ],
-      "says": "Wait long enough by the Registry counter and you hear things you shouldn't—heard someone slipped an unsigned note in the drop-box about an old timestamp.",
-      "when": [
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "amara-ndiaye",
-              "other": "$player",
-              "min": 15
-            },
-            {
-              "type": "asked_about",
-              "topic": "timestamp"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "mirembe-blackmail-note"
-            }
-          ]
-        }
-      ],
-      "reveals": "mirembe-blackmail-note",
-      "conveys": "Amara Ndiaye heard someone slipped an unsigned note into the Registry drop-box about an old timestamp."
     },
     {
       "ask": [

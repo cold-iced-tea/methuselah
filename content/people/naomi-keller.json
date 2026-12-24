@@ -121,62 +121,7 @@
       "activity": "Quiet evening at home"
     }
   ],
-  "knows": [
-    {
-      "fact": "naomi-grief-reason",
-      "belief": true,
-      "source": "personal:mourners-funeral",
-      "learned_at": "2259-12-10T15:00",
-      "keep_source_private": true,
-      "willing_when": [
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "asked_about",
-              "topic": "mother"
-            },
-            {
-              "type": "asked_about",
-              "topic": "funeral"
-            },
-            {
-              "type": "trust_at_least",
-              "person": "naomi-keller",
-              "other": "$player",
-              "min": 25
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "fact": "leocadia-estate-frozen",
-      "belief": true,
-      "source": "document:civic-registry:probate-nwosu",
-      "learned_at": "2260-08-10T12:00",
-      "keep_source_private": false,
-      "willing_when": [
-        {
-          "type": "asked_about",
-          "topic": "estate"
-        }
-      ]
-    },
-    {
-      "fact": "kestrel4-ravi-default",
-      "belief": true,
-      "source": "document:claims-exchange:escrow-kestrel4",
-      "learned_at": "2260-08-09T14:20",
-      "keep_source_private": true,
-      "willing_when": [
-        {
-          "type": "asked_about",
-          "topic": "escrow"
-        }
-      ]
-    }
-  ],
+  "knows": [],
   "appearance": "A slight woman of twenty-two with dark hair clipped flat, sorting crisp escrow packets with guarded, precise hands.",
   "topics": [
     {
@@ -192,318 +137,6 @@
       "when": [
         {
           "type": "always"
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "mother",
-        "funeral",
-        "leocadia",
-        "grief"
-      ],
-      "says": "I don't discuss family across an escrow counter.",
-      "when": [
-        {
-          "type": "not",
-          "cond": {
-            "type": "any",
-            "conds": [
-              {
-                "type": "trust_at_least",
-                "person": "naomi-keller",
-                "other": "$player",
-                "min": 20
-              },
-              {
-                "type": "person_knows",
-                "person": "$player",
-                "fact": "sunniva-scan-witness"
-              },
-              {
-                "type": "person_knows",
-                "person": "$player",
-                "fact": "naomi-grief-reason"
-              }
-            ]
-          }
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "copy",
-        "copies"
-      ],
-      "says": "Ceres law says a copy is someone else. I wish people would stop expecting my face to disagree with the statute.",
-      "when": [
-        {
-          "type": "always"
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "mother",
-        "funeral",
-        "leocadia",
-        "grief"
-      ],
-      "says": "We held a Mourner's funeral for my mother. I buried her. I don't want someone walking out of a clinic with her voice asking why I won't open the door.",
-      "when": [
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "naomi-keller",
-              "other": "$player",
-              "min": 20
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "sunniva-scan-witness"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "naomi-grief-reason"
-            }
-          ]
-        }
-      ],
-      "reveals": "naomi-grief-reason",
-      "conveys": "Naomi Keller said she held a Mourner's funeral for her mother and does not want someone walking out of a clinic with her voice."
-    },
-    {
-      "ask": [
-        "estate",
-        "probate",
-        "settlement",
-        "registry"
-      ],
-      "says": "Probate questions go to the Civic Registry, not here.",
-      "when": [
-        {
-          "type": "not",
-          "cond": {
-            "type": "any",
-            "conds": [
-              {
-                "type": "trust_at_least",
-                "person": "naomi-keller",
-                "other": "$player",
-                "min": 15
-              },
-              {
-                "type": "person_knows",
-                "person": "$player",
-                "fact": "leocadia-estate-frozen"
-              }
-            ]
-          }
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "estate",
-        "probate",
-        "settlement",
-        "registry"
-      ],
-      "says": "The estate file hasn't closed yet under Ceres law—final release still needs my signature. It isn't about rushing the money.",
-      "when": [
-        {
-          "type": "value_compare",
-          "subject": "civic-registry",
-          "key": "meeting_held",
-          "op": "==",
-          "value": false
-        },
-        {
-          "type": "value_compare",
-          "subject": "civic-registry",
-          "key": "audit_filed",
-          "op": "==",
-          "value": false
-        },
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "naomi-keller",
-              "other": "$player",
-              "min": 15
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "leocadia-estate-frozen"
-            }
-          ]
-        }
-      ],
-      "reveals": "leocadia-estate-frozen",
-      "conveys": "Naomi Keller said the estate file has not closed yet under Ceres law and the final release still needs her signature."
-    },
-    {
-      "ask": [
-        "estate",
-        "probate",
-        "settlement",
-        "registry"
-      ],
-      "says": "We sat down and talked. I still haven't decided how I feel, though the file isn't stuck on silence anymore.",
-      "when": [
-        {
-          "type": "value_compare",
-          "subject": "civic-registry",
-          "key": "meeting_held",
-          "op": "==",
-          "value": true
-        },
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "naomi-keller",
-              "other": "$player",
-              "min": 15
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "leocadia-estate-frozen"
-            }
-          ]
-        }
-      ],
-      "reveals": "leocadia-estate-frozen",
-      "conveys": "Naomi Keller said they sat down and talked, though she has not decided how she feels."
-    },
-    {
-      "ask": [
-        "estate",
-        "probate",
-        "settlement",
-        "registry"
-      ],
-      "says": "The ethics review froze the registry files—nothing moves until they sort it out.",
-      "when": [
-        {
-          "type": "value_compare",
-          "subject": "civic-registry",
-          "key": "audit_filed",
-          "op": "==",
-          "value": true
-        },
-        {
-          "type": "value_compare",
-          "subject": "civic-registry",
-          "key": "meeting_held",
-          "op": "==",
-          "value": false
-        },
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "naomi-keller",
-              "other": "$player",
-              "min": 15
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "leocadia-estate-frozen"
-            }
-          ]
-        }
-      ],
-      "reveals": "leocadia-estate-frozen",
-      "conveys": "Naomi Keller said the ethics review froze the registry files until they sort it out."
-    },
-    {
-      "ask": [
-        "kestrel",
-        "ravi",
-        "debt",
-        "farid"
-      ],
-      "says": "Escrow files stay closed until closing day.",
-      "when": [
-        {
-          "type": "value_compare",
-          "subject": "kestrel-4",
-          "key": "sale_closed",
-          "op": "==",
-          "value": false
-        },
-        {
-          "type": "not",
-          "cond": {
-            "type": "any",
-            "conds": [
-              {
-                "type": "trust_at_least",
-                "person": "naomi-keller",
-                "other": "$player",
-                "min": 15
-              },
-              {
-                "type": "person_knows",
-                "person": "$player",
-                "fact": "kestrel4-ravi-default"
-              }
-            ]
-          }
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "kestrel",
-        "ravi",
-        "debt",
-        "farid"
-      ],
-      "says": "Kestrel-4's escrow already closed. Anything raised after that goes to the audit desk.",
-      "when": [
-        {
-          "type": "value_compare",
-          "subject": "kestrel-4",
-          "key": "sale_closed",
-          "op": "==",
-          "value": true
-        },
-        {
-          "type": "not",
-          "cond": {
-            "type": "any",
-            "conds": [
-              {
-                "type": "trust_at_least",
-                "person": "naomi-keller",
-                "other": "$player",
-                "min": 15
-              },
-              {
-                "type": "person_knows",
-                "person": "$player",
-                "fact": "kestrel4-ravi-default"
-              }
-            ]
-          }
         }
       ],
       "reveals": null
@@ -548,75 +181,46 @@
     },
     {
       "ask": [
-        "kestrel",
-        "ravi",
-        "debt",
-        "farid"
+        "copy",
+        "copies"
       ],
-      "says": "Ravi's stake has a 1,200 scrip note hanging behind the escrow queue. Everything else stays in the folder until closing day.",
+      "says": "Ceres law says a copy is someone else. People ought to respect what that means.",
       "when": [
         {
-          "type": "value_compare",
-          "subject": "kestrel-4",
-          "key": "sale_closed",
-          "op": "==",
-          "value": false
-        },
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "naomi-keller",
-              "other": "$player",
-              "min": 15
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "kestrel4-ravi-default"
-            }
-          ]
+          "type": "always"
         }
       ],
-      "reveals": "kestrel4-ravi-default",
-      "conveys": "Naomi Keller said Ravi's stake has a 1,200 scrip note hanging behind the escrow queue."
+      "reveals": null
     },
     {
       "ask": [
-        "kestrel",
-        "ravi",
-        "debt",
-        "farid"
+        "places",
+        "claims exchange",
+        "middle rings",
+        "hours"
       ],
-      "says": "Kestrel-4's escrow closed with that 1,200 note in the file—now the audit desk owns it.",
+      "says": "The Claims Exchange runs eight to six. Quiet desk if you like clean columns and stamped receipts.",
       "when": [
         {
-          "type": "value_compare",
-          "subject": "kestrel-4",
-          "key": "sale_closed",
-          "op": "==",
-          "value": true
-        },
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "naomi-keller",
-              "other": "$player",
-              "min": 15
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "kestrel4-ravi-default"
-            }
-          ]
+          "type": "always"
         }
       ],
-      "reveals": "kestrel4-ravi-default",
-      "conveys": "Naomi Keller said Kestrel-4's escrow closed with the 1,200 note in the file and the audit desk now owns it."
+      "reveals": null
+    },
+    {
+      "ask": [
+        "prices",
+        "fee",
+        "fees",
+        "escrow"
+      ],
+      "says": "Escrow holds carry a flat filing stamp—money stays locked until every listed signature lands or the deadline expires.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ],
   "greeting": "Morning. If you've got an escrow slip, slide it under the divider.",

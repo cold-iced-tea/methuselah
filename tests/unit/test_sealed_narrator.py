@@ -364,13 +364,17 @@ class SealedNarratorTests(unittest.TestCase):
         fact_data["statement"] = "Patient Margin's cargo-bay inner door seal held steady at zero pressure loss in vacuum."
         fact_path.write_text(json.dumps(fact_data, indent=2), encoding="utf-8")
 
-        dov_path = content_sound / "people" / "dov-amadi.json"
-        dov = json.loads(dov_path.read_text(encoding="utf-8"))
-        for t in dov.get("topics", []):
-            if t.get("reveals") == "pm-seal-leaking-vacuum":
-                t["says"] = "Wanjiru sent you? All right—look at my gauge strip. Zero pressure drop under vacuum; the door is sound."
-                t["conveys"] = "Dov Amadi said his gauge strip shows zero pressure drop under vacuum and the door is sound."
-        dov_path.write_text(json.dumps(dov, indent=2), encoding="utf-8")
+        sit_path = content_sound / "situations" / "leaking-cargo-seal.json"
+        sit = json.loads(sit_path.read_text(encoding="utf-8"))
+        if "leak_fact" in sit.get("fact_templates", {}):
+            sit["fact_templates"]["leak_fact"]["statement"] = (
+                "$ship's $seal held steady at zero pressure loss in vacuum."
+            )
+        for t in sit.get("role_topics", {}).get("former_hand", []):
+            if t.get("reveals") == "$leak_fact":
+                t["says"] = "$creditor sent you? All right—look at my gauge strip. Zero pressure drop under vacuum; the door is sound."
+                t["conveys"] = "$former_hand said his gauge strip shows zero pressure drop under vacuum and the door is sound."
+        sit_path.write_text(json.dumps(sit, indent=2), encoding="utf-8")
 
         save_a = self.scratch / "pair2_leak.db"
         save_b = self.scratch / "pair2_sound.db"

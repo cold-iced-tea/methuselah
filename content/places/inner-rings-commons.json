@@ -5,13 +5,34 @@
   "gravity_g": 0.15,
   "description": "A curved corridor street under gentle spin. Cheap flats stack low over repair shops and schoolrooms. People raised here move with long, unhurried strides and carry the light frame of inner-deck bone.",
   "exits": [
-    {"to": "docks-concourse", "minutes": 14},
-    {"to": "air-plant-annex", "minutes": 5},
-    {"to": "middle-rings-plaza", "minutes": 10}
+    {
+      "to": "docks-concourse",
+      "minutes": 14
+    },
+    {
+      "to": "air-plant-annex",
+      "minutes": 5
+    },
+    {
+      "to": "middle-rings-plaza",
+      "minutes": 10
+    }
   ],
   "open_hours": {
-    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    "days": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri",
+      "sat",
+      "sun"
+    ],
     "from": "00:00",
     "to": "24:00"
-  }
+  },
+  "tags": [
+    "commons",
+    "public-square"
+  ]
 }

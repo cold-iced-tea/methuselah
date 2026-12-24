@@ -29,6 +29,7 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("place_added", _apply_place_added)
     event_log.register("route_added", _apply_route_added)
     event_log.register("person_added", _apply_person_added)
+    event_log.register("person_topics_added", _apply_person_topics_added)
     event_log.register("person_met", _apply_person_met)
     event_log.register("person_moved", _apply_person_moved)
     event_log.register("person_override_set", _apply_person_override_set)
@@ -354,6 +355,24 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
                 rel.get("note", ""),
             ),
         )
+
+
+def _apply_person_topics_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    """Append situation-rendered role topics after a resident's baseline `topics_json`."""
+    p = event["payload"]
+    pid = p["person_id"]
+    new_topics = p.get("topics") or []
+    if not new_topics:
+        return
+    row = conn.execute("SELECT topics_json FROM people WHERE id = ?", (pid,)).fetchone()
+    if row is None:
+        return
+    existing = json.loads(row["topics_json"] or "[]")
+    existing.extend(new_topics)
+    conn.execute(
+        "UPDATE people SET topics_json = ? WHERE id = ?",
+        (canonical_json(existing), pid),
+    )
 
 
 def _apply_person_met(conn: sqlite3.Connection, event: dict[str, Any]) -> None:

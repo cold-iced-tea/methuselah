@@ -60,7 +60,123 @@ from methuselah.world import (
     shortest_path,
 )
 
-_PROSE_VAR_RE = re.compile(r"\$([a-zA-Z0-9_]+)(?:\.(id|name))?")
+_PROSE_VAR_RE = re.compile(r"\$([a-zA-Z0-9_]+)(?:\.(id|name|first_name|berth_pay|berth_weeks))?")
+
+_WEEKS_WORDS = {
+    1: "one week",
+    2: "two weeks",
+    3: "three weeks",
+    4: "four weeks",
+    5: "five weeks",
+    6: "six weeks",
+    7: "seven weeks",
+    8: "eight weeks",
+    9: "nine weeks",
+    10: "ten weeks",
+    11: "eleven weeks",
+    12: "twelve weeks",
+    14: "fourteen weeks",
+    18: "eighteen weeks",
+}
+
+
+def _ship_berth_display(conn: sqlite3.Connection, ship_id: str) -> tuple[str, str]:
+    """Return `(formatted_pay, weeks_phrase)` for a ship's open/primary berth."""
+    job = conn.execute(
+        "SELECT pay, duration_hours FROM jobs WHERE job_kind = 'berth' AND subject_id = ? ORDER BY created_event_seq ASC LIMIT 1",
+        (ship_id,),
+    ).fetchone()
+    pay = int(job["pay"]) if job is not None else 0
+    hours = int(job["duration_hours"]) if job is not None else 0
+    if pay <= 0 or hours <= 0:
+        srow = conn.execute("SELECT berths_json FROM ships WHERE id = ?", (ship_id,)).fetchone()
+        if srow is not None:
+            for b in json.loads(srow["berths_json"] or "[]"):
+                if isinstance(b, dict):
+                    pay = pay or int(b.get("pay") or 0)
+                    vd = str(b.get("voyage_duration") or "")
+                    if not hours and vd.endswith("w") and vd[:-1].isdigit():
+                        hours = int(vd[:-1]) * 7 * 24
+                    break
+    weeks = max(1, round(hours / (7 * 24))) if hours > 0 else 9
+    pay_str = f"{pay:,}" if pay > 0 else "1,400"
+    weeks_str = _WEEKS_WORDS.get(weeks, f"{weeks} weeks")
+    return pay_str, weeks_str
+
+
+def _role_ask_keywords(
+    conn: sqlite3.Connection,
+    role_ref: str,
+    bindings: dict[str, dict[str, str]],
+) -> list[str]:
+    """Expand a `$role` token in topic `ask` lists or `asked_about.topic` into matchable keywords."""
+    if not role_ref.startswith("$"):
+        return [role_ref]
+    rname = role_ref[1:]
+    b = bindings.get(rname)
+    if b is None:
+        return [role_ref]
+    bid = str(b["id"])
+    btype = str(b["type"])
+    display = _display_name_for_binding(conn, b)
+    out: list[str] = []
+
+    def _add(tok: str) -> None:
+        t = tok.strip().lower()
+        if t and t not in out:
+            out.append(t)
+
+    _add(display)
+    _add(bid)
+    if btype == "person":
+        words = [w for w in display.split() if w]
+        if words:
+            if words[0].lower() in ("captain", "dr", "dr.") and len(words) > 1:
+                _add(words[1])
+            else:
+                _add(words[0])
+            if len(words) >= 2 and words[-1].lower() not in ("captain", "dr", "dr."):
+                _add(words[-1])
+    return out
+
+
+def _resolve_condition_refs(
+    cond: Any,
+    bindings: dict[str, dict[str, str]],
+    conn: sqlite3.Connection,
+    player_id: str | None = None,
+) -> Any:
+    """Resolve every `$role` reference inside a condition tree (preserving `$player`)."""
+    if isinstance(cond, list):
+        return [_resolve_condition_refs(c, bindings, conn, player_id) for c in cond]
+    if not isinstance(cond, dict):
+        return cond
+    out = dict(cond)
+    ctype = out.get("type")
+    if ctype == "any" and isinstance(out.get("conds"), list):
+        resolved_conds: list[Any] = []
+        for sub in out["conds"]:
+            rc = _resolve_condition_refs(sub, bindings, conn, player_id)
+            if isinstance(rc, dict) and rc.get("type") == "any" and isinstance(rc.get("conds"), list):
+                resolved_conds.extend(rc["conds"])
+            else:
+                resolved_conds.append(rc)
+        out["conds"] = resolved_conds
+        return out
+    if ctype == "not" and "cond" in out:
+        out["cond"] = _resolve_condition_refs(out["cond"], bindings, conn, player_id)
+        return out
+    if ctype == "asked_about" and isinstance(out.get("topic"), str) and out["topic"].startswith("$"):
+        kws = _role_ask_keywords(conn, out["topic"], bindings)
+        if len(kws) == 1:
+            out["topic"] = kws[0]
+            return out
+        return {"type": "any", "conds": [{"type": "asked_about", "topic": k} for k in kws]}
+    for field in ("person", "other", "fact", "ship", "contract", "subject"):
+        val = out.get(field)
+        if isinstance(val, str) and val.startswith("$") and val != "$player":
+            out[field] = resolve_ref(val, bindings, player_id)
+    return out
 
 
 def register_situation_handlers(event_log: EventLog) -> None:
@@ -457,11 +573,30 @@ def bind_situation_roles(
 
         return assigned if _bt() else None
 
+    def _person_satisfies_dependents(role_name: str, person_id: str) -> bool:
+        trial = {role_name: {"type": "person", "id": person_id}}
+        for dspec in person_grouped_specs:
+            sel = str(dspec.get("from", ""))
+            if not sel.startswith(f"${role_name}."):
+                continue
+            cid = _resolve_grouped_from(conn, sel, trial)
+            if not cid:
+                return False
+            dreq = dspec.get("requires", {}) or {}
+            plrow = next((p for p in all_places if p["id"] == cid), None)
+            if plrow is None or not _matches_place_requires(plrow, dreq):
+                return False
+        return True
+
     def _person_candidates_for(spec: dict[str, Any]) -> list[str]:
         role_name = spec["role"]
         req = spec.get("requires", {}) or {}
         preferred = spec.get("cast") or spec.get("preferred")
-        cands = [r["id"] for r in all_people if _matches_person_requires(r, req, conn)]
+        cands = [
+            r["id"]
+            for r in all_people
+            if _matches_person_requires(r, req, conn) and _person_satisfies_dependents(role_name, r["id"])
+        ]
         if preferred and not recast and preferred in cands:
             return [preferred] + [c for c in cands if c != preferred]
         rng = deterministic_rng(seed, situation_id, "bind", role_name)
@@ -704,9 +839,8 @@ def bind_situation_roles(
         bindings[role_name] = {"type": "fact", "id": chosen["id"]}
         used_by_type["fact"].add(chosen["id"])
 
-    # Second pass: build rendered_fact_claims AFTER all fact roles are bound, and bind
-    # any speaker topic `when` guards onto the recast claim (Finding 13) with remapped IDs!
-    if rendered_fact_jobs:
+    # Second pass: build rendered_fact_claims ONLY for legacy templates that lack explicit `role_claims`.
+    if rendered_fact_jobs and not template.get("role_claims"):
         default_fact_to_new: dict[str, str] = {}
         for spec in fact_specs:
             pref_f = spec.get("cast") or spec.get("preferred")
@@ -891,6 +1025,16 @@ def render_prose(
         b = bindings[role]
         if attr == "id":
             return b["id"]
+        if attr == "berth_pay" and b["type"] == "ship":
+            return _ship_berth_display(conn, b["id"])[0]
+        if attr == "berth_weeks" and b["type"] == "ship":
+            return _ship_berth_display(conn, b["id"])[1]
+        if attr == "first_name" and b["type"] == "person":
+            full = _display_name_for_binding(conn, b)
+            parts = full.split()
+            if len(parts) >= 2 and parts[0].lower() == "captain":
+                return parts[1]
+            return parts[0] if parts else full
         return _display_name_for_binding(conn, b)
 
     return _PROSE_VAR_RE.sub(_repl, text)
@@ -940,6 +1084,124 @@ def instantiate_situation(
             keep_source_private=cmeta.get("keep_source_private", False),
             willing_when=cmeta.get("willing_when"),
         )
+
+    # Seed role-authored situation claims (`role_claims`) using ONE path for both default and recast casts!
+    # Process direct sources first, then `told_by:$role` chains iteratively in topological order.
+    pending_role_told: list[dict[str, Any]] = []
+    for rc in template.get("role_claims", []):
+        who_id = resolve_ref(rc["who"], bindings, player_id)
+        fid = resolve_ref(rc["fact"], bindings, player_id)
+        if conn.execute("SELECT 1 FROM facts WHERE id = ?", (fid,)).fetchone() is None:
+            continue
+        if conn.execute("SELECT 1 FROM people WHERE id = ?", (who_id,)).fetchone() is None:
+            continue
+        src = str(resolve_ref(rc.get("source", "personal"), bindings, player_id))
+        ww = (
+            _resolve_condition_refs(rc["willing_when"], bindings, conn, player_id)
+            if rc.get("willing_when") is not None
+            else None
+        )
+        learned_at = rc.get("learned_at")
+        if learned_at:
+            learned_at = format_sim_time(parse_sim_time(learned_at))
+        entry_resolved = {
+            "who_id": who_id,
+            "fact_id": fid,
+            "source": src,
+            "belief": rc.get("belief"),
+            "keep_source_private": bool(rc.get("keep_source_private", False)),
+            "willing_when": ww,
+            "learned_at": learned_at or sim_time,
+        }
+        if src.startswith("told_by:"):
+            pending_role_told.append(entry_resolved)
+        else:
+            grant_claim(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                person_id=who_id,
+                fact_id=fid,
+                source_type=src,
+                belief=entry_resolved["belief"],
+                keep_source_private=entry_resolved["keep_source_private"],
+                willing_when=ww,
+                visibility="system",
+                learned_at=entry_resolved["learned_at"],
+            )
+
+    for _ in range(max(1, len(pending_role_told) + 1)):
+        if not pending_role_told:
+            break
+        still_waiting: list[dict[str, Any]] = []
+        progressed = False
+        for item in pending_role_told:
+            speaker = item["source"].split(":", 1)[1].strip()
+            if person_knows(conn, speaker, item["fact_id"]):
+                grant_claim(
+                    conn,
+                    event_log,
+                    sim_time=sim_time,
+                    person_id=item["who_id"],
+                    fact_id=item["fact_id"],
+                    source_type=item["source"],
+                    belief=item["belief"],
+                    keep_source_private=item["keep_source_private"],
+                    willing_when=item["willing_when"],
+                    visibility="system",
+                    learned_at=item["learned_at"],
+                )
+                progressed = True
+            else:
+                still_waiting.append(item)
+        pending_role_told = still_waiting
+        if not progressed:
+            break
+
+    # Attach role-authored situation dialogue (`role_topics`) onto whoever fills each role!
+    role_topics_map = template.get("role_topics") or {}
+    if isinstance(role_topics_map, dict):
+        for role_name, t_list in role_topics_map.items():
+            if role_name not in bindings or not isinstance(t_list, list):
+                continue
+            target_pid = bindings[role_name]["id"]
+            rendered_topics: list[dict[str, Any]] = []
+            for t_entry in t_list:
+                if not isinstance(t_entry, dict):
+                    continue
+                ask_out: list[str] = []
+                for kw in t_entry.get("ask", []):
+                    for expanded in _role_ask_keywords(conn, str(kw), bindings):
+                        if expanded not in ask_out:
+                            ask_out.append(expanded)
+                rendered_topic: dict[str, Any] = {
+                    "ask": ask_out,
+                    "says": render_prose(str(t_entry.get("says", "")), bindings, conn, player_id),
+                    "when": _resolve_condition_refs(
+                        t_entry.get("when", [{"type": "always"}]),
+                        bindings,
+                        conn,
+                        player_id,
+                    ),
+                    "reveals": (
+                        resolve_ref(t_entry["reveals"], bindings, player_id)
+                        if t_entry.get("reveals") is not None
+                        else None
+                    ),
+                }
+                if t_entry.get("conveys") is not None:
+                    rendered_topic["conveys"] = render_prose(
+                        str(t_entry["conveys"]), bindings, conn, player_id
+                    )
+                rendered_topics.append(rendered_topic)
+            if rendered_topics:
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="person_topics_added",
+                    actor_id="system",
+                    visibility="system",
+                    payload={"person_id": target_pid, "situation_id": situation_id, "topics": rendered_topics},
+                )
 
     linked_fact_ids: list[str] = []
     for hf in template.get("hidden_facts", []):

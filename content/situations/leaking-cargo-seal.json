@@ -3,33 +3,271 @@
   "summary": "$ship is due out from $berth in three days with a failing $seal. The inspection on file at $port_office was run pressurized in dock, hiding the vacuum leak. $former_hand holds $readings under a silence clause while $applicant prepares to take the open berth.",
   "starts_at": "2260-08-14T06:50",
   "roles": [
-    {"role": "ship", "type": "ship", "requires": {"kind": "independent"}, "cast": "patient-margin"},
-    {"role": "captain", "type": "person", "from": "$ship.crew.captain", "requires": {"skills": ["piloting"], "traits": ["proud"]}, "cast": "captain-oyelaran"},
-    {"role": "first_mate", "type": "person", "from": "$ship.crew.first-mate", "requires": {"skills": ["cargo-ops"], "traits": ["pragmatic"]}, "cast": "ines-barrow"},
-    {"role": "junior_hand", "type": "person", "from": "$ship.crew.deckhand", "requires": {"skills": ["deck-work"], "max_age": 26}, "cast": "teo"},
-    {"role": "former_hand", "type": "person", "requires": {"skills": ["deck-work", "maintenance"], "job_null": true}, "cast": "dov-amadi"},
-    {"role": "creditor", "type": "person", "requires": {"traits": ["lender"]}, "cast": "wanjiru-lindqvist"},
-    {"role": "applicant", "type": "person", "requires": {"skills": ["dock-loading"], "max_age": 35}, "cast": "tunde-bhatt"},
-    {"role": "fitter", "type": "person", "requires": {"skills": ["hull-repair"]}, "cast": "petra-solis"},
-    {"role": "inspector", "type": "person", "requires": {"skills": ["inspection"], "job_place": "port-office"}, "cast": "tomas-vermeer"},
-    {"role": "berth", "type": "place", "from": "$ship.berth", "requires": {"district": "docks"}, "cast": "berth-14"},
-    {"role": "counter", "type": "place", "from": "$creditor.job_place", "requires": {"district": "docks"}, "cast": "wanjiru-counter"},
-    {"role": "bunks", "type": "place", "from": "$former_hand.home", "requires": {"district": "company-decks"}, "cast": "old-company-decks-3"},
-    {"role": "port_office", "type": "place", "from": "$inspector.job_place", "requires": {"district": "docks"}, "cast": "port-office"},
-    {"role": "yard", "type": "place", "from": "$ship.yard", "requires": {"district": "docks"}, "cast": "repair-yard"},
-    {"role": "seal", "type": "object", "label": "inner cargo-bay pressure door seal", "requires": {}, "cast": "cargo-door-seal"},
-    {"role": "readings", "type": "object", "label": "pressure-reading recording", "requires": {}, "cast": "pressure-reading-recording"},
-    {"role": "repair_loan", "type": "contract", "id_template": "contract-$ship-repair-loan", "requires": {}, "cast": "contract-patient-margin-repair-loan"},
-    {"role": "silence_clause", "type": "contract", "id_template": "contract-$ship-silence-clause", "requires": {}, "cast": "contract-patient-margin-silence-clause"},
-    {"role": "applicant_berth", "type": "contract", "id_template": "contract-$ship-applicant-berth", "requires": {}, "cast": "contract-patient-margin-applicant-berth"},
-    {"role": "crew_tab", "type": "contract", "id_template": "contract-$ship-crew-tab", "requires": {}, "cast": "contract-patient-margin-crew-tab"},
-    {"role": "leak_fact", "type": "fact", "requires": {"hidden": true}, "cast": "pm-seal-leaking-vacuum"},
-    {"role": "inspection_fact", "type": "fact", "requires": {"hidden": true}, "cast": "pm-inspection-pressurized"},
-    {"role": "readings_fact", "type": "fact", "requires": {"hidden": true}, "cast": "pm-dov-holds-readings"},
-    {"role": "clause_fact", "type": "fact", "requires": {"hidden": true}, "cast": "pm-dov-silence-clause"},
-    {"role": "tab_fact", "type": "fact", "requires": {"hidden": true}, "cast": "pm-crew-tab-unpaid"},
-    {"role": "quote_fact", "type": "fact", "requires": {"hidden": true}, "cast": "pm-seal-quote-deferred"},
-    {"role": "applicant_fact", "type": "fact", "requires": {"hidden": true}, "cast": "tunde-wants-pm-berth"}
+    {
+      "role": "ship",
+      "type": "ship",
+      "requires": {
+        "kind": "independent"
+      },
+      "cast": "patient-margin"
+    },
+    {
+      "role": "captain",
+      "type": "person",
+      "from": "$ship.crew.captain",
+      "requires": {
+        "skills": [
+          "piloting"
+        ],
+        "traits": [
+          "proud"
+        ]
+      },
+      "cast": "captain-oyelaran"
+    },
+    {
+      "role": "first_mate",
+      "type": "person",
+      "from": "$ship.crew.first-mate",
+      "requires": {
+        "skills": [
+          "cargo-ops"
+        ],
+        "traits": [
+          "pragmatic"
+        ]
+      },
+      "cast": "ines-barrow"
+    },
+    {
+      "role": "junior_hand",
+      "type": "person",
+      "from": "$ship.crew.deckhand",
+      "requires": {
+        "skills": [
+          "deck-work"
+        ],
+        "max_age": 26
+      },
+      "cast": "teo"
+    },
+    {
+      "role": "former_hand",
+      "type": "person",
+      "requires": {
+        "skills": [
+          "deck-work",
+          "maintenance"
+        ],
+        "job_null": true
+      },
+      "cast": "dov-amadi"
+    },
+    {
+      "role": "creditor",
+      "type": "person",
+      "requires": {
+        "traits": [
+          "lender"
+        ]
+      },
+      "cast": "wanjiru-lindqvist"
+    },
+    {
+      "role": "applicant",
+      "type": "person",
+      "requires": {
+        "skills": [
+          "dock-loading"
+        ],
+        "max_age": 35
+      },
+      "cast": "tunde-bhatt"
+    },
+    {
+      "role": "fitter",
+      "type": "person",
+      "requires": {
+        "skills": [
+          "hull-repair"
+        ]
+      },
+      "cast": "petra-solis"
+    },
+    {
+      "role": "inspector",
+      "type": "person",
+      "requires": {
+        "skills": [
+          "inspection"
+        ],
+        "job_place": "port-office"
+      },
+      "cast": "tomas-vermeer"
+    },
+    {
+      "role": "berth",
+      "type": "place",
+      "from": "$ship.berth",
+      "requires": {
+        "district": "docks",
+        "tags": [
+          "berth"
+        ]
+      },
+      "cast": "berth-14"
+    },
+    {
+      "role": "counter",
+      "type": "place",
+      "from": "$creditor.job_place",
+      "requires": {
+        "district": "docks"
+      },
+      "cast": "wanjiru-counter"
+    },
+    {
+      "role": "bunks",
+      "type": "place",
+      "from": "$former_hand.home",
+      "requires": {
+        "district": "company-decks",
+        "tags": [
+          "bunks"
+        ]
+      },
+      "cast": "old-company-decks-3"
+    },
+    {
+      "role": "port_office",
+      "type": "place",
+      "from": "$inspector.job_place",
+      "requires": {
+        "district": "docks",
+        "tags": [
+          "port-office"
+        ]
+      },
+      "cast": "port-office"
+    },
+    {
+      "role": "yard",
+      "type": "place",
+      "from": "$ship.yard",
+      "requires": {
+        "district": "docks",
+        "tags": [
+          "yard"
+        ]
+      },
+      "cast": "repair-yard"
+    },
+    {
+      "role": "seal",
+      "type": "object",
+      "label": "inner cargo-bay pressure door seal",
+      "requires": {},
+      "cast": "cargo-door-seal"
+    },
+    {
+      "role": "readings",
+      "type": "object",
+      "label": "pressure-reading recording",
+      "requires": {},
+      "cast": "pressure-reading-recording"
+    },
+    {
+      "role": "repair_loan",
+      "type": "contract",
+      "id_template": "contract-$ship-repair-loan",
+      "requires": {},
+      "cast": "contract-patient-margin-repair-loan"
+    },
+    {
+      "role": "silence_clause",
+      "type": "contract",
+      "id_template": "contract-$ship-silence-clause",
+      "requires": {},
+      "cast": "contract-patient-margin-silence-clause"
+    },
+    {
+      "role": "applicant_berth",
+      "type": "contract",
+      "id_template": "contract-$ship-applicant-berth",
+      "requires": {},
+      "cast": "contract-patient-margin-applicant-berth"
+    },
+    {
+      "role": "crew_tab",
+      "type": "contract",
+      "id_template": "contract-$ship-crew-tab",
+      "requires": {},
+      "cast": "contract-patient-margin-crew-tab"
+    },
+    {
+      "role": "leak_fact",
+      "type": "fact",
+      "requires": {
+        "hidden": true
+      },
+      "cast": "pm-seal-leaking-vacuum"
+    },
+    {
+      "role": "inspection_fact",
+      "type": "fact",
+      "requires": {
+        "hidden": true
+      },
+      "cast": "pm-inspection-pressurized"
+    },
+    {
+      "role": "readings_fact",
+      "type": "fact",
+      "requires": {
+        "hidden": true
+      },
+      "cast": "pm-dov-holds-readings"
+    },
+    {
+      "role": "clause_fact",
+      "type": "fact",
+      "requires": {
+        "hidden": true
+      },
+      "cast": "pm-dov-silence-clause"
+    },
+    {
+      "role": "tab_fact",
+      "type": "fact",
+      "requires": {
+        "hidden": true
+      },
+      "cast": "pm-crew-tab-unpaid"
+    },
+    {
+      "role": "quote_fact",
+      "type": "fact",
+      "requires": {
+        "hidden": true
+      },
+      "cast": "pm-seal-quote-deferred"
+    },
+    {
+      "role": "applicant_fact",
+      "type": "fact",
+      "requires": {
+        "hidden": true
+      },
+      "cast": "tunde-wants-pm-berth"
+    },
+    {
+      "role": "clean_inspection_fact",
+      "type": "fact",
+      "requires": {
+        "hidden": false
+      },
+      "cast": "pm-door-inspected-clean"
+    }
   ],
   "hidden_facts": [
     "$leak_fact",
@@ -44,110 +282,271 @@
       "statement": "$ship's $seal leaks in vacuum: 0.2 kPa an hour in week one, worsening to 1.1 kPa an hour by week nine.",
       "truth": true,
       "hidden": true,
-      "about": ["$ship", "$berth", "$former_hand", "$captain"]
+      "about": [
+        "$ship",
+        "$berth",
+        "$former_hand",
+        "$captain"
+      ]
     },
     "inspection_fact": {
       "statement": "The inspection on file at $port_office predates $ship's last voyage and was conducted in dock with the bay pressurized, masking any vacuum leak.",
       "truth": true,
       "hidden": true,
-      "about": ["$ship", "$port_office", "$inspector"]
+      "about": [
+        "$ship",
+        "$port_office",
+        "$inspector"
+      ]
     },
     "readings_fact": {
       "statement": "$former_hand kept $readings from $ship's last voyage.",
       "truth": true,
       "hidden": true,
-      "about": ["$former_hand", "$ship", "$bunks"]
+      "about": [
+        "$former_hand",
+        "$ship",
+        "$bunks"
+      ]
     },
     "clause_fact": {
       "statement": "$former_hand signed a non-disclosure clause regarding defects on $ship and is still owed 1,400 scrip in final voyage pay.",
       "truth": true,
       "hidden": true,
-      "about": ["$former_hand", "$ship", "$captain"]
+      "about": [
+        "$former_hand",
+        "$ship",
+        "$captain"
+      ]
     },
     "tab_fact": {
       "statement": "The $ship crew owes $creditor 640 scrip on an unpaid galley tab that only gets settled if $ship sails.",
       "truth": true,
       "hidden": true,
-      "about": ["$ship", "$creditor", "$first_mate", "$counter"]
+      "about": [
+        "$ship",
+        "$creditor",
+        "$first_mate",
+        "$counter"
+      ]
     },
     "quote_fact": {
       "statement": "$fitter at $yard quoted 1,900 scrip and two days' work for a fitted replacement $seal, and $captain deferred it until after the run.",
       "truth": true,
       "hidden": true,
-      "about": ["$ship", "$fitter", "$captain", "$yard"]
+      "about": [
+        "$ship",
+        "$fitter",
+        "$captain",
+        "$yard"
+      ]
     },
     "applicant_fact": {
       "statement": "$applicant plans to sign onto $ship's open berth at $berth today without full warning of the $seal.",
       "truth": true,
       "hidden": true,
-      "about": ["$applicant", "$ship", "$berth"]
+      "about": [
+        "$applicant",
+        "$ship",
+        "$berth"
+      ]
+    },
+    "clean_inspection_fact": {
+      "statement": "$ship's cargo-bay pressure door passed a current vacuum safety inspection.",
+      "truth": false,
+      "hidden": false,
+      "about": [
+        "$ship",
+        "$berth",
+        "$port_office"
+      ]
     }
   },
   "initial_values": [
-    {"subject": "$ship", "key": "seal_leak_kpa_hr", "value": 0.2},
-    {"subject": "$ship", "key": "seal_repaired", "value": false},
-    {"subject": "$ship", "key": "applicant_signed", "value": false},
-    {"subject": "$ship", "key": "applicant_warned", "value": false},
-    {"subject": "$ship", "key": "source_named", "value": false}
+    {
+      "subject": "$ship",
+      "key": "seal_leak_kpa_hr",
+      "value": 0.2
+    },
+    {
+      "subject": "$ship",
+      "key": "seal_repaired",
+      "value": false
+    },
+    {
+      "subject": "$ship",
+      "key": "applicant_signed",
+      "value": false
+    },
+    {
+      "subject": "$ship",
+      "key": "applicant_warned",
+      "value": false
+    },
+    {
+      "subject": "$ship",
+      "key": "source_named",
+      "value": false
+    }
   ],
   "actions": [
     {
       "id": "check-counter-slate",
       "label": "Check the tally slate behind $counter",
-      "lead_topics": ["slate", "tab", "credit"],
+      "lead_topics": [
+        "slate",
+        "tab",
+        "credit"
+      ],
       "at": "$counter",
       "with": "$creditor",
       "if": [
-        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$tab_fact"}}
+        {
+          "type": "not",
+          "cond": {
+            "type": "person_knows",
+            "person": "$player",
+            "fact": "$tab_fact"
+          }
+        }
       ],
-      "cost": {"money": 0, "minutes": 10},
+      "cost": {
+        "money": 0,
+        "minutes": 10
+      },
       "effects": [
-        {"type": "learn_fact", "who": "$player", "fact": "$tab_fact", "source": "document:$counter:crew-tab-slate"}
+        {
+          "type": "learn_fact",
+          "who": "$player",
+          "fact": "$tab_fact",
+          "source": "document:$counter:crew-tab-slate"
+        }
       ],
       "refusal": "You have already read the crew tab on the slate."
     },
     {
       "id": "check-public-filing",
       "label": "Pull the public inspection filing for $ship at $port_office",
-      "lead_topics": ["inspection", "filing", "docket", "door", "seal", "pressurized"],
+      "lead_topics": [
+        "inspection",
+        "filing",
+        "docket",
+        "door",
+        "seal",
+        "pressurized"
+      ],
       "at": "$port_office",
       "if": [
-        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$inspection_fact"}}
+        {
+          "type": "not",
+          "cond": {
+            "type": "person_knows",
+            "person": "$player",
+            "fact": "$inspection_fact"
+          }
+        }
       ],
-      "cost": {"money": 0, "minutes": 20},
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
       "effects": [
-        {"type": "learn_fact", "who": "$player", "fact": "$inspection_fact", "source": "document:$port_office:inspection-filing"}
+        {
+          "type": "learn_fact",
+          "who": "$player",
+          "fact": "$inspection_fact",
+          "source": "document:$port_office:inspection-filing"
+        }
       ],
       "refusal": "You already pulled the inspection docket for $ship."
     },
     {
       "id": "talk-former-hand",
       "label": "Question $former_hand at $bunks about leaving $ship",
-      "lead_topics": ["former hand", "last hand", "quit", "walked", "door", "seal", "readings", "silence"],
+      "lead_topics": [
+        "former hand",
+        "last hand",
+        "quit",
+        "walked",
+        "door",
+        "seal",
+        "readings",
+        "silence"
+      ],
       "at": "$bunks",
       "with": "$former_hand",
       "if": [
-        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$leak_fact"}}
+        {
+          "type": "not",
+          "cond": {
+            "type": "person_knows",
+            "person": "$player",
+            "fact": "$leak_fact"
+          }
+        }
       ],
-      "cost": {"money": 0, "minutes": 25},
+      "cost": {
+        "money": 0,
+        "minutes": 25
+      },
       "effects": [
-        {"type": "learn_fact", "who": "$player", "fact": "$leak_fact", "source": "told_by:$former_hand", "keep_source_private": true},
-        {"type": "learn_fact", "who": "$player", "fact": "$readings_fact", "source": "told_by:$former_hand", "keep_source_private": true},
-        {"type": "learn_fact", "who": "$player", "fact": "$clause_fact", "source": "told_by:$former_hand", "keep_source_private": true}
+        {
+          "type": "learn_fact",
+          "who": "$player",
+          "fact": "$leak_fact",
+          "source": "told_by:$former_hand",
+          "keep_source_private": true
+        },
+        {
+          "type": "learn_fact",
+          "who": "$player",
+          "fact": "$readings_fact",
+          "source": "told_by:$former_hand",
+          "keep_source_private": true
+        },
+        {
+          "type": "learn_fact",
+          "who": "$player",
+          "fact": "$clause_fact",
+          "source": "told_by:$former_hand",
+          "keep_source_private": true
+        }
       ],
       "refusal": "$former_hand has already told you everything about the $seal."
     },
     {
       "id": "ask-repair-quote",
       "label": "Check $fitter's quote board at $yard for $ship",
-      "lead_topics": ["quote", "repair", "gasket", "seal", "estimate", "yard"],
+      "lead_topics": [
+        "quote",
+        "repair",
+        "gasket",
+        "seal",
+        "estimate",
+        "yard"
+      ],
       "at": "$yard",
       "if": [
-        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$quote_fact"}}
+        {
+          "type": "not",
+          "cond": {
+            "type": "person_knows",
+            "person": "$player",
+            "fact": "$quote_fact"
+          }
+        }
       ],
-      "cost": {"money": 0, "minutes": 15},
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
       "effects": [
-        {"type": "learn_fact", "who": "$player", "fact": "$quote_fact", "source": "document:$yard:quote-slate"}
+        {
+          "type": "learn_fact",
+          "who": "$player",
+          "fact": "$quote_fact",
+          "source": "document:$yard:quote-slate"
+        }
       ],
       "refusal": "You already checked the deferred quote for the $seal at $yard."
     },
@@ -157,15 +556,51 @@
       "at": "$berth",
       "with": "$applicant",
       "if": [
-        {"type": "person_knows", "person": "$player", "fact": "$leak_fact"},
-        {"type": "value_compare", "subject": "$ship", "key": "applicant_warned", "op": "==", "value": false},
-        {"type": "value_compare", "subject": "$ship", "key": "applicant_signed", "op": "==", "value": false}
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$leak_fact"
+        },
+        {
+          "type": "value_compare",
+          "subject": "$ship",
+          "key": "applicant_warned",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "value_compare",
+          "subject": "$ship",
+          "key": "applicant_signed",
+          "op": "==",
+          "value": false
+        }
       ],
-      "cost": {"money": 0, "minutes": 10},
+      "cost": {
+        "money": 0,
+        "minutes": 10
+      },
       "effects": [
-        {"type": "learn_fact", "who": "$player", "fact": "$applicant_fact", "source": "told_by:$applicant", "keep_source_private": true},
-        {"type": "learn_fact", "who": "$applicant", "fact": "$leak_fact", "source": "told_by:$player", "belief": true},
-        {"type": "set_value", "subject": "$ship", "key": "applicant_warned", "value": true}
+        {
+          "type": "learn_fact",
+          "who": "$player",
+          "fact": "$applicant_fact",
+          "source": "told_by:$applicant",
+          "keep_source_private": true
+        },
+        {
+          "type": "learn_fact",
+          "who": "$applicant",
+          "fact": "$leak_fact",
+          "source": "told_by:$player",
+          "belief": true
+        },
+        {
+          "type": "set_value",
+          "subject": "$ship",
+          "key": "applicant_warned",
+          "value": true
+        }
       ],
       "refusal": "$applicant cannot be warned again or has already signed onto $ship."
     },
@@ -175,18 +610,78 @@
       "at": "$counter",
       "with": "$creditor",
       "if": [
-        {"type": "person_knows", "person": "$player", "fact": "$leak_fact"},
-        {"type": "person_knows", "person": "$player", "fact": "$quote_fact"},
-        {"type": "value_compare", "subject": "$ship", "key": "seal_repaired", "op": "==", "value": false},
-        {"type": "not", "cond": {"type": "contract_status", "contract": "$repair_loan", "status": "offered"}},
-        {"type": "not", "cond": {"type": "contract_status", "contract": "$repair_loan", "status": "signed"}},
-        {"type": "not", "cond": {"type": "contract_status", "contract": "$repair_loan", "status": "active"}}
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$leak_fact"
+        },
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$quote_fact"
+        },
+        {
+          "type": "value_compare",
+          "subject": "$ship",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "not",
+          "cond": {
+            "type": "contract_status",
+            "contract": "$repair_loan",
+            "status": "offered"
+          }
+        },
+        {
+          "type": "not",
+          "cond": {
+            "type": "contract_status",
+            "contract": "$repair_loan",
+            "status": "signed"
+          }
+        },
+        {
+          "type": "not",
+          "cond": {
+            "type": "contract_status",
+            "contract": "$repair_loan",
+            "status": "active"
+          }
+        }
       ],
-      "cost": {"money": 200, "minutes": 20},
+      "cost": {
+        "money": 200,
+        "minutes": 20
+      },
       "effects": [
-        {"type": "money_transfer", "from": "$player", "to": "hold:$repair_loan", "amount": 200, "memo": "Player share held pending $captain signing the $seal repair loan for $ship."},
-        {"type": "money_transfer", "from": "$creditor", "to": "hold:$repair_loan", "amount": 1700, "memo": "$creditor share held pending $captain signing the $seal repair loan for $ship."},
-        {"type": "contract_set", "contract": "$repair_loan", "status": "offered", "parties": ["$creditor", "$ship"], "amount": 1900, "terms": "1,900 scrip paid directly to $fitter; repaid at 108 percent from $ship cargo on return in nine weeks."}
+        {
+          "type": "money_transfer",
+          "from": "$player",
+          "to": "hold:$repair_loan",
+          "amount": 200,
+          "memo": "Player share held pending $captain signing the $seal repair loan for $ship."
+        },
+        {
+          "type": "money_transfer",
+          "from": "$creditor",
+          "to": "hold:$repair_loan",
+          "amount": 1700,
+          "memo": "$creditor share held pending $captain signing the $seal repair loan for $ship."
+        },
+        {
+          "type": "contract_set",
+          "contract": "$repair_loan",
+          "status": "offered",
+          "parties": [
+            "$creditor",
+            "$ship"
+          ],
+          "amount": 1900,
+          "terms": "1,900 scrip paid directly to $fitter; repaid at 108 percent from $ship cargo on return in nine weeks."
+        }
       ],
       "refusal": "You need 200 scrip and must know about both the failing $seal and the deferred quote before proposing the loan."
     },
@@ -196,13 +691,36 @@
       "at": "$counter",
       "with": "$creditor",
       "if": [
-        {"type": "contract_status", "contract": "$repair_loan", "status": "offered"}
+        {
+          "type": "contract_status",
+          "contract": "$repair_loan",
+          "status": "offered"
+        }
       ],
-      "cost": {"money": 0, "minutes": 10},
+      "cost": {
+        "money": 0,
+        "minutes": 10
+      },
       "effects": [
-        {"type": "money_transfer", "from": "hold:$repair_loan", "to": "$player", "amount": 200, "memo": "Refund of player share from cancelled repair loan for $ship."},
-        {"type": "money_transfer", "from": "hold:$repair_loan", "to": "$creditor", "amount": 1700, "memo": "Refund of $creditor share from cancelled repair loan for $ship."},
-        {"type": "contract_set", "contract": "$repair_loan", "status": "cancelled"}
+        {
+          "type": "money_transfer",
+          "from": "hold:$repair_loan",
+          "to": "$player",
+          "amount": 200,
+          "memo": "Refund of player share from cancelled repair loan for $ship."
+        },
+        {
+          "type": "money_transfer",
+          "from": "hold:$repair_loan",
+          "to": "$creditor",
+          "amount": 1700,
+          "memo": "Refund of $creditor share from cancelled repair loan for $ship."
+        },
+        {
+          "type": "contract_set",
+          "contract": "$repair_loan",
+          "status": "cancelled"
+        }
       ],
       "refusal": "There is no unsigned repair loan offer sitting in hold for $ship."
     },
@@ -212,13 +730,33 @@
       "at": "$berth",
       "with": "$captain",
       "if": [
-        {"type": "contract_status", "contract": "$repair_loan", "status": "offered"},
-        {"type": "person_knows", "person": "$player", "fact": "$readings_fact"}
+        {
+          "type": "contract_status",
+          "contract": "$repair_loan",
+          "status": "offered"
+        },
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$readings_fact"
+        }
       ],
-      "cost": {"money": 0, "minutes": 15},
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
       "effects": [
-        {"type": "contract_set", "contract": "$repair_loan", "status": "signed"},
-        {"type": "set_value", "subject": "$ship", "key": "source_named", "value": false}
+        {
+          "type": "contract_set",
+          "contract": "$repair_loan",
+          "status": "signed"
+        },
+        {
+          "type": "set_value",
+          "subject": "$ship",
+          "key": "source_named",
+          "value": false
+        }
       ],
       "refusal": "A held repair loan offer must be waiting before $captain can sign it."
     },
@@ -228,13 +766,33 @@
       "at": "$berth",
       "with": "$captain",
       "if": [
-        {"type": "contract_status", "contract": "$repair_loan", "status": "offered"},
-        {"type": "person_knows", "person": "$player", "fact": "$clause_fact"}
+        {
+          "type": "contract_status",
+          "contract": "$repair_loan",
+          "status": "offered"
+        },
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$clause_fact"
+        }
       ],
-      "cost": {"money": 0, "minutes": 15},
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
       "effects": [
-        {"type": "contract_set", "contract": "$repair_loan", "status": "signed"},
-        {"type": "set_value", "subject": "$ship", "key": "source_named", "value": true}
+        {
+          "type": "contract_set",
+          "contract": "$repair_loan",
+          "status": "signed"
+        },
+        {
+          "type": "set_value",
+          "subject": "$ship",
+          "key": "source_named",
+          "value": true
+        }
       ],
       "refusal": "A held repair loan offer must be waiting and you must know who supplied $readings."
     },
@@ -244,14 +802,39 @@
       "at": "$port_office",
       "with": "$inspector",
       "if": [
-        {"type": "person_knows", "person": "$player", "fact": "$inspection_fact"},
-        {"type": "person_knows", "person": "$player", "fact": "$leak_fact"},
-        {"type": "value_compare", "subject": "$ship", "key": "seal_repaired", "op": "==", "value": false}
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$inspection_fact"
+        },
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$leak_fact"
+        },
+        {
+          "type": "value_compare",
+          "subject": "$ship",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": false
+        }
       ],
-      "cost": {"money": 0, "minutes": 25},
+      "cost": {
+        "money": 0,
+        "minutes": 25
+      },
       "effects": [
-        {"type": "set_fact", "fact": "$inspection_fact", "hidden": false},
-        {"type": "set_fact", "fact": "$leak_fact", "hidden": false}
+        {
+          "type": "set_fact",
+          "fact": "$inspection_fact",
+          "hidden": false
+        },
+        {
+          "type": "set_fact",
+          "fact": "$leak_fact",
+          "hidden": false
+        }
       ],
       "refusal": "You need evidence of both the pressurized filing and the vacuum leak before $inspector will ground $ship."
     },
@@ -264,23 +847,95 @@
         "who": "$applicant",
         "after": "370m",
         "if": [
-          {"type": "value_compare", "subject": "$ship", "key": "applicant_signed", "op": "==", "value": false},
-          {"type": "not", "cond": {"type": "ship_status", "ship": "$ship", "status": "grounded"}},
-          {"type": "not", "cond": {"type": "contract_status", "contract": "$repair_loan", "status": "active"}}
+          {
+            "type": "value_compare",
+            "subject": "$ship",
+            "key": "applicant_signed",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "not",
+            "cond": {
+              "type": "ship_status",
+              "ship": "$ship",
+              "status": "grounded"
+            }
+          },
+          {
+            "type": "not",
+            "cond": {
+              "type": "contract_status",
+              "contract": "$repair_loan",
+              "status": "active"
+            }
+          }
         ]
       },
       "if": [
-        {"type": "value_compare", "subject": "$ship", "key": "applicant_signed", "op": "==", "value": false},
-        {"type": "not", "cond": {"type": "ship_status", "ship": "$ship", "status": "grounded"}}
+        {
+          "type": "value_compare",
+          "subject": "$ship",
+          "key": "applicant_signed",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "not",
+          "cond": {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "grounded"
+          }
+        }
       ],
-      "cost": {"money": 0, "minutes": 10},
+      "cost": {
+        "money": 0,
+        "minutes": 10
+      },
       "effects": [
-        {"type": "set_value", "subject": "$ship", "key": "applicant_signed", "value": true},
-        {"type": "contract_set", "contract": "$applicant_berth", "status": "signed", "parties": ["$ship", "$applicant"], "amount": 1400, "terms": "Open general-hand berth on $ship for the nine-week voyage, paid on return."},
-        {"type": "person_job", "person": "$applicant", "title": "General hand, $ship", "place": "$berth", "pay": 0},
-        {"type": "person_joins_crew", "person": "$applicant", "ship": "$ship"},
-        {"type": "person_move", "person": "$applicant", "to": "$berth", "activity": "Joined crew aboard $ship"},
-        {"type": "emit_trace", "where": "$berth", "fact": "$applicant_fact", "text": "$applicant signed onto $ship before the $seal was repaired.", "visibility": "public"}
+        {
+          "type": "set_value",
+          "subject": "$ship",
+          "key": "applicant_signed",
+          "value": true
+        },
+        {
+          "type": "contract_set",
+          "contract": "$applicant_berth",
+          "status": "signed",
+          "parties": [
+            "$ship",
+            "$applicant"
+          ],
+          "amount": 1400,
+          "terms": "Open general-hand berth on $ship for the nine-week voyage, paid on return."
+        },
+        {
+          "type": "person_job",
+          "person": "$applicant",
+          "title": "General hand, $ship",
+          "place": "$berth",
+          "pay": 0
+        },
+        {
+          "type": "person_joins_crew",
+          "person": "$applicant",
+          "ship": "$ship"
+        },
+        {
+          "type": "person_move",
+          "person": "$applicant",
+          "to": "$berth",
+          "activity": "Joined crew aboard $ship"
+        },
+        {
+          "type": "emit_trace",
+          "where": "$berth",
+          "fact": "$applicant_fact",
+          "text": "$applicant signed onto $ship before the $seal was repaired.",
+          "visibility": "public"
+        }
       ],
       "refusal": "The open berth on $ship is already filled or grounded."
     }
@@ -290,35 +945,97 @@
       "id": "expire-unsigned-loan",
       "after": "4269m",
       "if": [
-        {"type": "contract_status", "contract": "$repair_loan", "status": "offered"}
+        {
+          "type": "contract_status",
+          "contract": "$repair_loan",
+          "status": "offered"
+        }
       ],
       "effects": [
-        {"type": "contract_set", "contract": "$repair_loan", "status": "cancelled", "parties": ["$creditor", "$ship"], "amount": 1900, "terms": "Unsigned repair loan expired at $ship departure deadline; held funds refunded to depositors."},
-        {"type": "emit_trace", "where": "$counter", "fact": "$quote_fact", "text": "The unsigned repair loan for $ship expired at departure; all held funds were refunded.", "visibility": "public"}
+        {
+          "type": "contract_set",
+          "contract": "$repair_loan",
+          "status": "cancelled",
+          "parties": [
+            "$creditor",
+            "$ship"
+          ],
+          "amount": 1900,
+          "terms": "Unsigned repair loan expired at $ship departure deadline; held funds refunded to depositors."
+        },
+        {
+          "type": "emit_trace",
+          "where": "$counter",
+          "fact": "$quote_fact",
+          "text": "The unsigned repair loan for $ship expired at departure; all held funds were refunded.",
+          "visibility": "public"
+        }
       ]
     },
     {
       "id": "repair-window-narrows",
       "after": "24h",
       "if": [
-        {"type": "value_compare", "subject": "$ship", "key": "seal_repaired", "op": "==", "value": false},
-        {"type": "ship_status", "ship": "$ship", "status": "berthed"}
+        {
+          "type": "value_compare",
+          "subject": "$ship",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "ship_status",
+          "ship": "$ship",
+          "status": "berthed"
+        }
       ],
       "effects": [
-        {"type": "emit_trace", "where": "$yard", "fact": "$quote_fact", "text": "$fitter noted the open bay slot for replacing the $seal on $ship closes before departure.", "visibility": "public"}
+        {
+          "type": "emit_trace",
+          "where": "$yard",
+          "fact": "$quote_fact",
+          "text": "$fitter noted the open bay slot for replacing the $seal on $ship closes before departure.",
+          "visibility": "public"
+        }
       ]
     },
     {
       "id": "ship-departs-leaking",
       "after": "4270m",
       "if": [
-        {"type": "ship_status", "ship": "$ship", "status": "berthed"},
-        {"type": "value_compare", "subject": "$ship", "key": "seal_repaired", "op": "==", "value": false}
+        {
+          "type": "ship_status",
+          "ship": "$ship",
+          "status": "berthed"
+        },
+        {
+          "type": "value_compare",
+          "subject": "$ship",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": false
+        }
       ],
       "effects": [
-        {"type": "ship_status", "ship": "$ship", "status": "departed", "note": "$ship undocked from $berth on schedule with an unrepaired $seal."},
-        {"type": "add_value", "subject": "$ship", "key": "seal_leak_kpa_hr", "delta": 0.9},
-        {"type": "emit_trace", "where": "$port_office", "fact": "$leak_fact", "text": "$ship cleared $berth outward bound; no vacuum re-inspection was filed.", "visibility": "public"}
+        {
+          "type": "ship_status",
+          "ship": "$ship",
+          "status": "departed",
+          "note": "$ship undocked from $berth on schedule with an unrepaired $seal."
+        },
+        {
+          "type": "add_value",
+          "subject": "$ship",
+          "key": "seal_leak_kpa_hr",
+          "delta": 0.9
+        },
+        {
+          "type": "emit_trace",
+          "where": "$port_office",
+          "fact": "$leak_fact",
+          "text": "$ship cleared $berth outward bound; no vacuum re-inspection was filed.",
+          "visibility": "public"
+        }
       ]
     }
   ],
@@ -327,107 +1044,382 @@
       "id": "repair-loan-source-protected",
       "summary": "The repair loan closes cleanly with $fitter paid from hold, the $seal is replaced before departure, $former_hand is paid in full, and repayment at 108 percent is scheduled on return.",
       "if": [
-        {"type": "contract_status", "contract": "$repair_loan", "status": "signed"},
-        {"type": "value_compare", "subject": "$ship", "key": "source_named", "op": "==", "value": false}
+        {
+          "type": "contract_status",
+          "contract": "$repair_loan",
+          "status": "signed"
+        },
+        {
+          "type": "value_compare",
+          "subject": "$ship",
+          "key": "source_named",
+          "op": "==",
+          "value": false
+        }
       ],
       "effects": [
-        {"type": "money_transfer", "from": "hold:$repair_loan", "to": "$fitter", "amount": 1900, "memo": "Payment for replacement of $seal on $ship."},
-        {"type": "contract_set", "contract": "$repair_loan", "status": "active", "parties": ["$creditor", "$ship"], "amount": 1900, "terms": "1,900 scrip paid directly to $fitter; repaid at 108 percent from $ship cargo in nine weeks."},
-        {"type": "contract_set", "contract": "$crew_tab", "status": "active", "parties": ["$ship", "$creditor"], "amount": 640, "terms": "Galley tab owed to $creditor by $ship crew, settled on return."},
-        {"type": "set_value", "subject": "$ship", "key": "seal_repaired", "value": true},
-        {"type": "set_value", "subject": "$ship", "key": "seal_leak_kpa_hr", "value": 0.0},
-        {"type": "contract_set", "contract": "$silence_clause", "status": "active", "parties": ["$ship", "$former_hand"], "amount": 1400, "terms": "Final voyage pay settled for $former_hand on $ship."},
-        {"type": "money_transfer", "from": "$ship", "to": "$former_hand", "amount": 1400, "memo": "Final voyage pay released by $captain.", "allow_debt": true},
-        {"type": "adjust_trust", "person": "$former_hand", "other": "$player", "delta": 25, "note": "Kept $former_hand's name out of it."},
-        {"type": "emit_trace", "where": "$yard", "fact": "$quote_fact", "text": "$fitter started replacing the $seal on $ship at $berth with funds cleared from hold.", "visibility": "public"},
+        {
+          "type": "money_transfer",
+          "from": "hold:$repair_loan",
+          "to": "$fitter",
+          "amount": 1900,
+          "memo": "Payment for replacement of $seal on $ship."
+        },
+        {
+          "type": "contract_set",
+          "contract": "$repair_loan",
+          "status": "active",
+          "parties": [
+            "$creditor",
+            "$ship"
+          ],
+          "amount": 1900,
+          "terms": "1,900 scrip paid directly to $fitter; repaid at 108 percent from $ship cargo in nine weeks."
+        },
+        {
+          "type": "contract_set",
+          "contract": "$crew_tab",
+          "status": "active",
+          "parties": [
+            "$ship",
+            "$creditor"
+          ],
+          "amount": 640,
+          "terms": "Galley tab owed to $creditor by $ship crew, settled on return."
+        },
+        {
+          "type": "set_value",
+          "subject": "$ship",
+          "key": "seal_repaired",
+          "value": true
+        },
+        {
+          "type": "set_value",
+          "subject": "$ship",
+          "key": "seal_leak_kpa_hr",
+          "value": 0.0
+        },
+        {
+          "type": "contract_set",
+          "contract": "$silence_clause",
+          "status": "active",
+          "parties": [
+            "$ship",
+            "$former_hand"
+          ],
+          "amount": 1400,
+          "terms": "Final voyage pay settled for $former_hand on $ship."
+        },
+        {
+          "type": "money_transfer",
+          "from": "$ship",
+          "to": "$former_hand",
+          "amount": 1400,
+          "memo": "Final voyage pay released by $captain.",
+          "allow_debt": true
+        },
+        {
+          "type": "adjust_trust",
+          "person": "$former_hand",
+          "other": "$player",
+          "delta": 25,
+          "note": "Kept $former_hand's name out of it."
+        },
+        {
+          "type": "emit_trace",
+          "where": "$yard",
+          "fact": "$quote_fact",
+          "text": "$fitter started replacing the $seal on $ship at $berth with funds cleared from hold.",
+          "visibility": "public"
+        },
         {
           "type": "schedule",
           "after": "2d",
           "if": [
-            {"type": "ship_status", "ship": "$ship", "status": "berthed"}
+            {
+              "type": "ship_status",
+              "ship": "$ship",
+              "status": "berthed"
+            }
           ],
           "effects": [
-            {"type": "ship_status", "ship": "$ship", "status": "departed", "note": "$ship cleared $berth outward bound with a newly fitted $seal."},
-            {"type": "emit_trace", "where": "$port_office", "fact": "$quote_fact", "text": "$ship cleared $berth outward bound after replacing the $seal.", "visibility": "public"}
+            {
+              "type": "ship_status",
+              "ship": "$ship",
+              "status": "departed",
+              "note": "$ship cleared $berth outward bound with a newly fitted $seal."
+            },
+            {
+              "type": "emit_trace",
+              "where": "$port_office",
+              "fact": "$quote_fact",
+              "text": "$ship cleared $berth outward bound after replacing the $seal.",
+              "visibility": "public"
+            }
           ]
         },
         {
           "type": "schedule",
           "after": "63d",
           "if": [
-            {"type": "ship_status", "ship": "$ship", "status": "departed"}
+            {
+              "type": "ship_status",
+              "ship": "$ship",
+              "status": "departed"
+            }
           ],
           "effects": [
-            {"type": "ship_status", "ship": "$ship", "status": "arrived", "note": "$ship returned intact after the nine-week voyage with a sound $seal."},
-            {"type": "emit_trace", "where": "$port_office", "fact": "$quote_fact", "text": "$ship arrived at $berth and repaid the repair loan at 108 percent from cargo proceeds.", "visibility": "public"}
+            {
+              "type": "ship_status",
+              "ship": "$ship",
+              "status": "arrived",
+              "note": "$ship returned intact after the nine-week voyage with a sound $seal."
+            },
+            {
+              "type": "emit_trace",
+              "where": "$port_office",
+              "fact": "$quote_fact",
+              "text": "$ship arrived at $berth and repaid the repair loan at 108 percent from cargo proceeds.",
+              "visibility": "public"
+            }
           ]
         },
-        {"type": "resolve_situation", "situation": "leaking-cargo-seal", "outcome": "repair-loan-source-protected", "summary": "$captain took the loan without naming $former_hand; $fitter replaced the $seal before departure and $former_hand was paid."}
+        {
+          "type": "resolve_situation",
+          "situation": "leaking-cargo-seal",
+          "outcome": "repair-loan-source-protected",
+          "summary": "$captain took the loan without naming $former_hand; $fitter replaced the $seal before departure and $former_hand was paid."
+        }
       ]
     },
     {
       "id": "repair-loan-source-exposed",
       "summary": "The repair loan closes and $fitter replaces the $seal, but naming $former_hand triggers the silence clause and puts back pay on hold.",
       "if": [
-        {"type": "contract_status", "contract": "$repair_loan", "status": "signed"},
-        {"type": "value_compare", "subject": "$ship", "key": "source_named", "op": "==", "value": true}
+        {
+          "type": "contract_status",
+          "contract": "$repair_loan",
+          "status": "signed"
+        },
+        {
+          "type": "value_compare",
+          "subject": "$ship",
+          "key": "source_named",
+          "op": "==",
+          "value": true
+        }
       ],
       "effects": [
-        {"type": "money_transfer", "from": "hold:$repair_loan", "to": "$fitter", "amount": 1900, "memo": "Payment for replacement of $seal on $ship."},
-        {"type": "contract_set", "contract": "$repair_loan", "status": "active", "parties": ["$creditor", "$ship"], "amount": 1900, "terms": "1,900 scrip paid directly to $fitter; repaid at 108 percent from $ship cargo in nine weeks."},
-        {"type": "contract_set", "contract": "$crew_tab", "status": "active", "parties": ["$ship", "$creditor"], "amount": 640, "terms": "Galley tab owed to $creditor by $ship crew, settled on return."},
-        {"type": "set_value", "subject": "$ship", "key": "seal_repaired", "value": true},
-        {"type": "set_value", "subject": "$ship", "key": "seal_leak_kpa_hr", "value": 0.0},
-        {"type": "contract_set", "contract": "$silence_clause", "status": "breached", "parties": ["$ship", "$former_hand"], "amount": 1400, "terms": "Non-disclosure clause invoked against $former_hand regarding $ship defects."},
-        {"type": "adjust_trust", "person": "$former_hand", "other": "$player", "delta": -40, "note": "Named $former_hand to $captain against request."},
-        {"type": "emit_trace", "where": "$bunks", "fact": "$clause_fact", "text": "$former_hand lost back pay after being named as the source of $readings.", "visibility": "public"},
+        {
+          "type": "money_transfer",
+          "from": "hold:$repair_loan",
+          "to": "$fitter",
+          "amount": 1900,
+          "memo": "Payment for replacement of $seal on $ship."
+        },
+        {
+          "type": "contract_set",
+          "contract": "$repair_loan",
+          "status": "active",
+          "parties": [
+            "$creditor",
+            "$ship"
+          ],
+          "amount": 1900,
+          "terms": "1,900 scrip paid directly to $fitter; repaid at 108 percent from $ship cargo in nine weeks."
+        },
+        {
+          "type": "contract_set",
+          "contract": "$crew_tab",
+          "status": "active",
+          "parties": [
+            "$ship",
+            "$creditor"
+          ],
+          "amount": 640,
+          "terms": "Galley tab owed to $creditor by $ship crew, settled on return."
+        },
+        {
+          "type": "set_value",
+          "subject": "$ship",
+          "key": "seal_repaired",
+          "value": true
+        },
+        {
+          "type": "set_value",
+          "subject": "$ship",
+          "key": "seal_leak_kpa_hr",
+          "value": 0.0
+        },
+        {
+          "type": "contract_set",
+          "contract": "$silence_clause",
+          "status": "breached",
+          "parties": [
+            "$ship",
+            "$former_hand"
+          ],
+          "amount": 1400,
+          "terms": "Non-disclosure clause invoked against $former_hand regarding $ship defects."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "$former_hand",
+          "other": "$player",
+          "delta": -40,
+          "note": "Named $former_hand to $captain against request."
+        },
+        {
+          "type": "emit_trace",
+          "where": "$bunks",
+          "fact": "$clause_fact",
+          "text": "$former_hand lost back pay after being named as the source of $readings.",
+          "visibility": "public"
+        },
         {
           "type": "schedule",
           "after": "2d",
           "if": [
-            {"type": "ship_status", "ship": "$ship", "status": "berthed"}
+            {
+              "type": "ship_status",
+              "ship": "$ship",
+              "status": "berthed"
+            }
           ],
           "effects": [
-            {"type": "ship_status", "ship": "$ship", "status": "departed", "note": "$ship cleared $berth outward bound with a newly fitted $seal."},
-            {"type": "emit_trace", "where": "$port_office", "fact": "$quote_fact", "text": "$ship cleared $berth outward bound after replacing the $seal.", "visibility": "public"}
+            {
+              "type": "ship_status",
+              "ship": "$ship",
+              "status": "departed",
+              "note": "$ship cleared $berth outward bound with a newly fitted $seal."
+            },
+            {
+              "type": "emit_trace",
+              "where": "$port_office",
+              "fact": "$quote_fact",
+              "text": "$ship cleared $berth outward bound after replacing the $seal.",
+              "visibility": "public"
+            }
           ]
         },
         {
           "type": "schedule",
           "after": "63d",
           "if": [
-            {"type": "ship_status", "ship": "$ship", "status": "departed"}
+            {
+              "type": "ship_status",
+              "ship": "$ship",
+              "status": "departed"
+            }
           ],
           "effects": [
-            {"type": "ship_status", "ship": "$ship", "status": "arrived", "note": "$ship returned intact after the nine-week voyage with a sound $seal."},
-            {"type": "emit_trace", "where": "$port_office", "fact": "$quote_fact", "text": "$ship arrived at $berth and repaid the repair loan at 108 percent from cargo proceeds.", "visibility": "public"}
+            {
+              "type": "ship_status",
+              "ship": "$ship",
+              "status": "arrived",
+              "note": "$ship returned intact after the nine-week voyage with a sound $seal."
+            },
+            {
+              "type": "emit_trace",
+              "where": "$port_office",
+              "fact": "$quote_fact",
+              "text": "$ship arrived at $berth and repaid the repair loan at 108 percent from cargo proceeds.",
+              "visibility": "public"
+            }
           ]
         },
-        {"type": "resolve_situation", "situation": "leaking-cargo-seal", "outcome": "repair-loan-source-exposed", "summary": "The $seal on $ship is replaced, but $captain invoked the silence clause against $former_hand."}
+        {
+          "type": "resolve_situation",
+          "situation": "leaking-cargo-seal",
+          "outcome": "repair-loan-source-exposed",
+          "summary": "The $seal on $ship is replaced, but $captain invoked the silence clause against $former_hand."
+        }
       ]
     },
     {
       "id": "reported-and-grounded",
       "summary": "The pressurized inspection is reported to $port_office; $inspector revokes clearance and grounds $ship at $berth pending a real vacuum repair.",
       "if": [
-        {"type": "fact_visible", "fact": "$inspection_fact", "hidden": false},
-        {"type": "fact_visible", "fact": "$leak_fact", "hidden": false},
-        {"type": "value_compare", "subject": "$ship", "key": "seal_repaired", "op": "==", "value": false}
+        {
+          "type": "fact_visible",
+          "fact": "$inspection_fact",
+          "hidden": false
+        },
+        {
+          "type": "fact_visible",
+          "fact": "$leak_fact",
+          "hidden": false
+        },
+        {
+          "type": "value_compare",
+          "subject": "$ship",
+          "key": "seal_repaired",
+          "op": "==",
+          "value": false
+        }
       ],
       "effects": [
-        {"type": "ship_status", "ship": "$ship", "status": "grounded", "note": "Clearance revoked by $inspector pending vacuum test of $seal."},
-        {"type": "contract_set", "contract": "$repair_loan", "status": "cancelled", "parties": ["$creditor", "$ship"], "amount": 1900, "terms": "Repair loan cancelled after $ship was grounded pending vacuum repair."},
-        {"type": "contract_set", "contract": "$silence_clause", "status": "cancelled", "parties": ["$ship", "$former_hand"], "amount": 1400, "terms": "Silence clause voided after $port_office grounded $ship."},
-        {"type": "adjust_trust", "person": "$creditor", "other": "$player", "delta": -15, "note": "Grounding leaves the crew tab uncollected."},
-        {"type": "emit_trace", "where": "$port_office", "fact": "$inspection_fact", "text": "$port_office posted a hold on $ship at $berth until the $seal passes a vacuum test.", "visibility": "public"},
+        {
+          "type": "ship_status",
+          "ship": "$ship",
+          "status": "grounded",
+          "note": "Clearance revoked by $inspector pending vacuum test of $seal."
+        },
+        {
+          "type": "contract_set",
+          "contract": "$repair_loan",
+          "status": "cancelled",
+          "parties": [
+            "$creditor",
+            "$ship"
+          ],
+          "amount": 1900,
+          "terms": "Repair loan cancelled after $ship was grounded pending vacuum repair."
+        },
+        {
+          "type": "contract_set",
+          "contract": "$silence_clause",
+          "status": "cancelled",
+          "parties": [
+            "$ship",
+            "$former_hand"
+          ],
+          "amount": 1400,
+          "terms": "Silence clause voided after $port_office grounded $ship."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "$creditor",
+          "other": "$player",
+          "delta": -15,
+          "note": "Grounding leaves the crew tab uncollected."
+        },
+        {
+          "type": "emit_trace",
+          "where": "$port_office",
+          "fact": "$inspection_fact",
+          "text": "$port_office posted a hold on $ship at $berth until the $seal passes a vacuum test.",
+          "visibility": "public"
+        },
         {
           "type": "schedule",
           "after": "7d",
           "effects": [
-            {"type": "emit_trace", "where": "$port_office", "fact": "$inspection_fact", "text": "Seven days after grounding, $ship remains tied up at $berth awaiting a vacuum-rated replacement $seal.", "visibility": "public"}
+            {
+              "type": "emit_trace",
+              "where": "$port_office",
+              "fact": "$inspection_fact",
+              "text": "Seven days after grounding, $ship remains tied up at $berth awaiting a vacuum-rated replacement $seal.",
+              "visibility": "public"
+            }
           ]
         },
-        {"type": "resolve_situation", "situation": "leaking-cargo-seal", "outcome": "reported-and-grounded", "summary": "$ship was grounded at $berth after the pressurized filing at $port_office was exposed."}
+        {
+          "type": "resolve_situation",
+          "situation": "leaking-cargo-seal",
+          "outcome": "reported-and-grounded",
+          "summary": "$ship was grounded at $berth after the pressurized filing at $port_office was exposed."
+        }
       ]
     }
   ],
@@ -438,19 +1430,56 @@
       "chance": 0.65,
       "summary": "$ship limps back to $berth nine weeks later with an overworked air plant after emergency patching of the $seal. The leak becomes public and $captain faces a port fine.",
       "effects": [
-        {"type": "ship_status", "ship": "$ship", "status": "arrived", "note": "$ship returned late with cargo bay vented and $seal failed."},
-        {"type": "set_fact", "fact": "$leak_fact", "hidden": false},
-        {"type": "set_fact", "fact": "$inspection_fact", "hidden": false},
-        {"type": "money_transfer", "from": "$captain", "to": "civic:treasury", "amount": 250, "memo": "Port fine for sailing with an unfiled vacuum leak.", "allow_debt": true},
-        {"type": "emit_trace", "where": "$port_office", "fact": "$leak_fact", "text": "Arrival log at $port_office recorded an emergency vent aboard $ship from a failing $seal.", "visibility": "public"},
+        {
+          "type": "ship_status",
+          "ship": "$ship",
+          "status": "arrived",
+          "note": "$ship returned late with cargo bay vented and $seal failed."
+        },
+        {
+          "type": "set_fact",
+          "fact": "$leak_fact",
+          "hidden": false
+        },
+        {
+          "type": "set_fact",
+          "fact": "$inspection_fact",
+          "hidden": false
+        },
+        {
+          "type": "money_transfer",
+          "from": "$captain",
+          "to": "civic:treasury",
+          "amount": 250,
+          "memo": "Port fine for sailing with an unfiled vacuum leak.",
+          "allow_debt": true
+        },
+        {
+          "type": "emit_trace",
+          "where": "$port_office",
+          "fact": "$leak_fact",
+          "text": "Arrival log at $port_office recorded an emergency vent aboard $ship from a failing $seal.",
+          "visibility": "public"
+        },
         {
           "type": "schedule",
           "after": "7d",
           "effects": [
-            {"type": "emit_trace", "where": "$port_office", "fact": "$inspection_fact", "text": "Follow-up audit at $port_office flagged pressurized dock checks for review after $ship's damaged return.", "visibility": "public"}
+            {
+              "type": "emit_trace",
+              "where": "$port_office",
+              "fact": "$inspection_fact",
+              "text": "Follow-up audit at $port_office flagged pressurized dock checks for review after $ship's damaged return.",
+              "visibility": "public"
+            }
           ]
         },
-        {"type": "resolve_situation", "situation": "leaking-cargo-seal", "outcome": "returns-damaged", "summary": "$ship returned late and strained after the $seal worsened during the voyage."}
+        {
+          "type": "resolve_situation",
+          "situation": "leaking-cargo-seal",
+          "outcome": "returns-damaged",
+          "summary": "$ship returned late and strained after the $seal worsened during the voyage."
+        }
       ]
     },
     {
@@ -458,44 +1487,3884 @@
       "chance": 0.35,
       "summary": "$ship is posted overdue and then lost in the outer belt after the $seal gave way under vacuum. The unpaid tab owed to $creditor is written off.",
       "effects": [
-        {"type": "ship_status", "ship": "$ship", "status": "lost", "note": "$ship missed return window after progressive loss of pressure through $seal."},
-        {"type": "set_fact", "fact": "$leak_fact", "hidden": false},
-        {"type": "set_fact", "fact": "$tab_fact", "hidden": false},
-        {"type": "contract_set", "contract": "$crew_tab", "status": "breached", "parties": ["$ship", "$creditor"], "amount": 640, "terms": "Unpaid galley tab defaulted after loss of $ship."},
-        {"type": "emit_trace", "where": "$port_office", "fact": "$leak_fact", "text": "Notice at $port_office lists $ship as overdue and presumed lost; the $seal was never re-tested in vacuum.", "visibility": "public"},
+        {
+          "type": "ship_status",
+          "ship": "$ship",
+          "status": "lost",
+          "note": "$ship missed return window after progressive loss of pressure through $seal."
+        },
+        {
+          "type": "set_fact",
+          "fact": "$leak_fact",
+          "hidden": false
+        },
+        {
+          "type": "set_fact",
+          "fact": "$tab_fact",
+          "hidden": false
+        },
+        {
+          "type": "contract_set",
+          "contract": "$crew_tab",
+          "status": "breached",
+          "parties": [
+            "$ship",
+            "$creditor"
+          ],
+          "amount": 640,
+          "terms": "Unpaid galley tab defaulted after loss of $ship."
+        },
+        {
+          "type": "emit_trace",
+          "where": "$port_office",
+          "fact": "$leak_fact",
+          "text": "Notice at $port_office lists $ship as overdue and presumed lost; the $seal was never re-tested in vacuum.",
+          "visibility": "public"
+        },
         {
           "type": "schedule",
           "after": "7d",
           "if": [
-            {"type": "contract_status", "contract": "$repair_loan", "status": "active"}
+            {
+              "type": "contract_status",
+              "contract": "$repair_loan",
+              "status": "active"
+            }
           ],
           "effects": [
-            {"type": "contract_set", "contract": "$repair_loan", "status": "breached"},
-            {"type": "emit_trace", "where": "$counter", "fact": "$tab_fact", "text": "$creditor struck the unpaid $ship tab off the active slate as a recorded loss.", "visibility": "public"}
+            {
+              "type": "contract_set",
+              "contract": "$repair_loan",
+              "status": "breached"
+            },
+            {
+              "type": "emit_trace",
+              "where": "$counter",
+              "fact": "$tab_fact",
+              "text": "$creditor struck the unpaid $ship tab off the active slate as a recorded loss.",
+              "visibility": "public"
+            }
           ]
         },
         {
           "type": "schedule",
           "after": "7d",
           "effects": [
-            {"type": "emit_trace", "where": "$counter", "fact": "$tab_fact", "text": "$creditor wrote off the unpaid $ship crew tab after the ship was posted lost.", "visibility": "public"}
+            {
+              "type": "emit_trace",
+              "where": "$counter",
+              "fact": "$tab_fact",
+              "text": "$creditor wrote off the unpaid $ship crew tab after the ship was posted lost.",
+              "visibility": "public"
+            }
           ]
         },
-        {"type": "resolve_situation", "situation": "leaking-cargo-seal", "outcome": "lost-in-transit", "summary": "$ship did not return from the nine-week run."}
+        {
+          "type": "resolve_situation",
+          "situation": "leaking-cargo-seal",
+          "outcome": "lost-in-transit",
+          "summary": "$ship did not return from the nine-week run."
+        }
       ]
     }
   ],
   "traces": [
-    {"id": "trace-crew-tab", "when": "0m", "where_or_who": "$counter", "fact": "$tab_fact", "text": "The credit slate at $counter shows an unpaid 640 scrip crew tab tied to $ship."},
-    {"id": "trace-overheard-remark", "when": "90m", "where_or_who": "$counter", "fact": "$leak_fact", "text": "$first_mate and $junior_hand eat on credit at $counter; someone mutters 'it held last time'."},
-    {"id": "trace-pressurized-filing", "when": "0m", "where_or_who": "$port_office", "fact": "$inspection_fact", "text": "The public filing at $port_office for $ship predates the last voyage and notes a pressurized dock check."},
-    {"id": "trace-former-hand-quiet", "when": "0m", "where_or_who": "$bunks", "fact": "$readings_fact", "text": "$former_hand stays near $bunks avoiding $berth, keeping $readings tucked away."},
-    {"id": "trace-deferred-quote", "when": "0m", "where_or_who": "$yard", "fact": "$quote_fact", "text": "$fitter's slate at $yard shows a 1,900 scrip $seal quote pushed off until after the voyage."}
+    {
+      "id": "trace-crew-tab",
+      "when": "0m",
+      "where_or_who": "$counter",
+      "fact": "$tab_fact",
+      "text": "The credit slate at $counter shows an unpaid 640 scrip crew tab tied to $ship."
+    },
+    {
+      "id": "trace-overheard-remark",
+      "when": "90m",
+      "where_or_who": "$counter",
+      "fact": "$leak_fact",
+      "text": "$first_mate and $junior_hand eat on credit at $counter; someone mutters 'it held last time'."
+    },
+    {
+      "id": "trace-pressurized-filing",
+      "when": "0m",
+      "where_or_who": "$port_office",
+      "fact": "$inspection_fact",
+      "text": "The public filing at $port_office for $ship predates the last voyage and notes a pressurized dock check."
+    },
+    {
+      "id": "trace-former-hand-quiet",
+      "when": "0m",
+      "where_or_who": "$bunks",
+      "fact": "$readings_fact",
+      "text": "$former_hand stays near $bunks avoiding $berth, keeping $readings tucked away."
+    },
+    {
+      "id": "trace-deferred-quote",
+      "when": "0m",
+      "where_or_who": "$yard",
+      "fact": "$quote_fact",
+      "text": "$fitter's slate at $yard shows a 1,900 scrip $seal quote pushed off until after the voyage."
+    }
   ],
   "ways_in": [
-    {"id": "way-counter-talk", "label": "Overhear or press at the counter", "where_or_who": "$counter", "fact": "$tab_fact", "description": "Read the slate or talk with $creditor and $first_mate at $counter about the unpaid tab and why the last hand walked off."},
-    {"id": "way-public-filing", "label": "Inspect public filings", "where_or_who": "$port_office", "fact": "$inspection_fact", "description": "Pull $ship's docket at $port_office and notice the filing predates the last run and tested the bay pressurized."},
-    {"id": "way-former-hand-bunks", "label": "Find the former hand", "where_or_who": "$bunks", "fact": "$readings_fact", "description": "Track down $former_hand at $bunks and hear about $readings and the silence clause tied to $ship."},
-    {"id": "way-deferred-quote", "label": "Ask at the repair yard", "where_or_who": "$yard", "fact": "$quote_fact", "description": "Ask $fitter at $yard which hull jobs were deferred this week and learn $captain pushed off replacing the $seal."}
-  ]
+    {
+      "id": "way-counter-talk",
+      "label": "Overhear or press at the counter",
+      "where_or_who": "$counter",
+      "fact": "$tab_fact",
+      "description": "Read the slate or talk with $creditor and $first_mate at $counter about the unpaid tab and why the last hand walked off."
+    },
+    {
+      "id": "way-public-filing",
+      "label": "Inspect public filings",
+      "where_or_who": "$port_office",
+      "fact": "$inspection_fact",
+      "description": "Pull $ship's docket at $port_office and notice the filing predates the last run and tested the bay pressurized."
+    },
+    {
+      "id": "way-former-hand-bunks",
+      "label": "Find the former hand",
+      "where_or_who": "$bunks",
+      "fact": "$readings_fact",
+      "description": "Track down $former_hand at $bunks and hear about $readings and the silence clause tied to $ship."
+    },
+    {
+      "id": "way-deferred-quote",
+      "label": "Ask at the repair yard",
+      "where_or_who": "$yard",
+      "fact": "$quote_fact",
+      "description": "Ask $fitter at $yard which hull jobs were deferred this week and learn $captain pushed off replacing the $seal."
+    }
+  ],
+  "role_claims": [
+    {
+      "who": "$captain",
+      "fact": "$leak_fact",
+      "source": "witnessed:$ship",
+      "belief": true,
+      "keep_source_private": false,
+      "learned_at": "2260-08-06T09:00",
+      "willing_when": [
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$quote_fact"
+        }
+      ]
+    },
+    {
+      "who": "$captain",
+      "fact": "$quote_fact",
+      "source": "told_by:$fitter",
+      "belief": true,
+      "keep_source_private": false,
+      "learned_at": "2260-08-10T15:30",
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "seal"
+        }
+      ]
+    },
+    {
+      "who": "$captain",
+      "fact": "$clause_fact",
+      "source": "personal:signed-contract",
+      "belief": true,
+      "keep_source_private": true,
+      "learned_at": "2260-08-11T16:00",
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "$former_hand"
+        }
+      ]
+    },
+    {
+      "who": "$captain",
+      "fact": "$inspection_fact",
+      "source": "witnessed:$berth",
+      "belief": true,
+      "keep_source_private": true,
+      "learned_at": "2260-07-18T11:00",
+      "willing_when": [
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$inspection_fact"
+        }
+      ]
+    },
+    {
+      "who": "$former_hand",
+      "fact": "$leak_fact",
+      "source": "witnessed:$ship",
+      "belief": true,
+      "keep_source_private": true,
+      "learned_at": "2260-08-05T14:00",
+      "willing_when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "door"
+            },
+            {
+              "type": "asked_about",
+              "topic": "seal"
+            },
+            {
+              "type": "asked_about",
+              "topic": "$ship"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "who": "$former_hand",
+      "fact": "$readings_fact",
+      "source": "personal:recorded-gauges",
+      "belief": true,
+      "keep_source_private": true,
+      "learned_at": "2260-08-05T15:00",
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "readings"
+        }
+      ]
+    },
+    {
+      "who": "$former_hand",
+      "fact": "$clause_fact",
+      "source": "personal:signed-contract",
+      "belief": true,
+      "keep_source_private": true,
+      "learned_at": "2260-08-11T16:00",
+      "willing_when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "clause"
+            },
+            {
+              "type": "asked_about",
+              "topic": "pay"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "who": "$former_hand",
+      "fact": "$inspection_fact",
+      "source": "document:$port_office:inspection-pm-2260",
+      "belief": true,
+      "keep_source_private": true,
+      "learned_at": "2260-08-12T10:30",
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "inspection"
+        }
+      ]
+    },
+    {
+      "who": "$former_hand",
+      "fact": "$quote_fact",
+      "source": "told_by:$fitter",
+      "belief": true,
+      "keep_source_private": true,
+      "learned_at": "2260-08-11T18:00",
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "seal"
+        }
+      ]
+    },
+    {
+      "who": "$first_mate",
+      "fact": "$leak_fact",
+      "source": "witnessed:$ship",
+      "belief": true,
+      "keep_source_private": false,
+      "learned_at": "2260-08-05T14:20",
+      "willing_when": [
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$readings_fact"
+        }
+      ]
+    },
+    {
+      "who": "$first_mate",
+      "fact": "$clean_inspection_fact",
+      "source": "document:$port_office:inspection-pm-2260",
+      "belief": false,
+      "keep_source_private": false,
+      "learned_at": "2260-08-09T10:00",
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "door"
+        }
+      ]
+    },
+    {
+      "who": "$first_mate",
+      "fact": "$tab_fact",
+      "source": "document:$counter:crew-tab-slate",
+      "belief": true,
+      "keep_source_private": false,
+      "learned_at": "2260-08-12T19:00",
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "tab"
+        }
+      ]
+    },
+    {
+      "who": "$fitter",
+      "fact": "$quote_fact",
+      "source": "personal:issued-quote",
+      "belief": true,
+      "keep_source_private": false,
+      "learned_at": "2260-08-10T15:00",
+      "willing_when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "seal"
+            },
+            {
+              "type": "asked_about",
+              "topic": "$ship"
+            },
+            {
+              "type": "asked_about",
+              "topic": "quote"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "who": "$junior_hand",
+      "fact": "$leak_fact",
+      "source": "witnessed:$ship",
+      "belief": true,
+      "keep_source_private": false,
+      "learned_at": "2260-08-05T14:30",
+      "willing_when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "$leak_fact"
+            },
+            {
+              "type": "asked_about",
+              "topic": "gauge"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "who": "$junior_hand",
+      "fact": "$inspection_fact",
+      "source": "witnessed:$berth",
+      "belief": true,
+      "keep_source_private": false,
+      "learned_at": "2260-07-18T11:15",
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "inspection"
+        }
+      ]
+    },
+    {
+      "who": "$inspector",
+      "fact": "$inspection_fact",
+      "source": "document:$port_office:inspection-pm-2260",
+      "belief": true,
+      "keep_source_private": true,
+      "learned_at": "2260-07-18T11:30",
+      "willing_when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "inspection"
+            },
+            {
+              "type": "asked_about",
+              "topic": "$ship"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "who": "$inspector",
+      "fact": "$clean_inspection_fact",
+      "source": "document:$port_office:inspection-pm-2260",
+      "belief": false,
+      "keep_source_private": false,
+      "learned_at": "2260-07-18T11:30",
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "door"
+        }
+      ]
+    },
+    {
+      "who": "$applicant",
+      "fact": "$applicant_fact",
+      "source": "personal:own-plan",
+      "belief": true,
+      "keep_source_private": true,
+      "learned_at": "2260-08-12T20:00",
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "$ship"
+        }
+      ]
+    },
+    {
+      "who": "$applicant",
+      "fact": "$clean_inspection_fact",
+      "source": "public:$port_office",
+      "belief": true,
+      "keep_source_private": false,
+      "learned_at": "2260-08-13T11:30",
+      "willing_when": [
+        {
+          "type": "always"
+        }
+      ]
+    },
+    {
+      "who": "$applicant",
+      "fact": "$leak_fact",
+      "source": "told_by:$former_hand",
+      "belief": false,
+      "keep_source_private": true,
+      "learned_at": "2260-08-13T21:15",
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "$former_hand"
+        }
+      ]
+    },
+    {
+      "who": "$creditor",
+      "fact": "$tab_fact",
+      "source": "document:$counter:crew-tab-slate",
+      "belief": true,
+      "keep_source_private": false,
+      "learned_at": "2260-08-12T19:00",
+      "willing_when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "$ship"
+            },
+            {
+              "type": "asked_about",
+              "topic": "tab"
+            },
+            {
+              "type": "trust_at_least",
+              "person": "$creditor",
+              "other": "$player",
+              "min": 20
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "who": "$creditor",
+      "fact": "$readings_fact",
+      "source": "overheard:$counter",
+      "belief": true,
+      "keep_source_private": true,
+      "learned_at": "2260-08-13T18:10",
+      "willing_when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "$former_hand"
+            },
+            {
+              "type": "asked_about",
+              "topic": "door"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "who": "$creditor",
+      "fact": "$applicant_fact",
+      "source": "witnessed:$counter",
+      "belief": true,
+      "keep_source_private": false,
+      "learned_at": "2260-08-13T07:45",
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "$applicant"
+        }
+      ]
+    }
+  ],
+  "role_topics": {
+    "captain": [
+      {
+        "ask": [
+          "work",
+          "job",
+          "berth",
+          "hand",
+          "hire",
+          "voyage",
+          "what is a berth"
+        ],
+        "says": "A berth is a signed working bunk and crew share aboard my ship—$ship.berth_weeks round trip to the Outer Belt relay depots, basic rations included, $ship.berth_pay scrip paid on return.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "berthed"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "work",
+          "job",
+          "berth",
+          "hand",
+          "hire",
+          "voyage",
+          "what is a berth"
+        ],
+        "says": "$port_office put us under a hold. I'm not hiring hands until the door paperwork clears.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "grounded"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "work",
+          "job",
+          "berth",
+          "hand",
+          "hire",
+          "voyage",
+          "what is a berth"
+        ],
+        "says": "We cleared outward bound—crew list is locked for the run.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "departed"
+              },
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "in_transit"
+              }
+            ]
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "work",
+          "job",
+          "berth",
+          "hand",
+          "hire",
+          "voyage",
+          "what is a berth"
+        ],
+        "says": "The ship didn't make it back. No berth to offer.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "lost"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "work",
+          "job",
+          "berth",
+          "hand",
+          "hire",
+          "voyage",
+          "what is a berth"
+        ],
+        "says": "We're back from the run and settling the ledger before posting another berth.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "arrived"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "ship",
+          "$ship",
+          "cargo",
+          "$berth"
+        ],
+        "says": "She's an honest ship. Tight margins, same as every independent along this arm, and cargo is ready to seal once the crew list closes.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "berthed"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "ship",
+          "$ship",
+          "cargo",
+          "$berth"
+        ],
+        "says": "$port_office tagged us grounded. Sitting on a cold collar earns nobody a scrip.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "grounded"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "ship",
+          "$ship",
+          "cargo",
+          "$berth"
+        ],
+        "says": "We cleared outward bound for the Outer Belt relays.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "departed"
+              },
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "in_transit"
+              }
+            ]
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "ship",
+          "$ship",
+          "cargo",
+          "$berth"
+        ],
+        "says": "She's lost. Nothing left to say about the hull.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "lost"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "ship",
+          "$ship",
+          "cargo",
+          "$berth"
+        ],
+        "says": "Made the round trip in one piece. Clearing cargo and accounts now.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "arrived"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "seal",
+          "door",
+          "quote",
+          "repair",
+          "$fitter",
+          "yard"
+        ],
+        "says": "My ship's fittings are my business. Talk to the hiring desk if you want a berth.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$captain",
+                  "other": "$player",
+                  "min": 20
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$quote_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$leak_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$inspection_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "seal",
+          "door",
+          "quote",
+          "repair",
+          "$fitter",
+          "yard"
+        ],
+        "says": "$fitter quoted 1,900 and two days' bay time for a fresh seal. I told her after this run, when the freight clears. A ship doesn't earn scrip sitting cold on a collar.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "berthed"
+          },
+          {
+            "type": "value_compare",
+            "subject": "$ship",
+            "key": "seal_repaired",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$captain",
+                "other": "$player",
+                "min": 20
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$quote_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$quote_fact",
+        "conveys": "$captain said $fitter quoted 1,900 scrip and two days' bay time for a fresh seal, and he deferred it until after this run."
+      },
+      {
+        "ask": [
+          "seal",
+          "door",
+          "quote",
+          "repair",
+          "$fitter",
+          "yard"
+        ],
+        "says": "The seal's been replaced and signed off. $fitter took 1,900 and two days' bay time.",
+        "when": [
+          {
+            "type": "value_compare",
+            "subject": "$ship",
+            "key": "seal_repaired",
+            "op": "==",
+            "value": true
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$captain",
+                "other": "$player",
+                "min": 20
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$quote_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$quote_fact",
+        "conveys": "$captain said the seal has been replaced and signed off, taking 1,900 scrip and two days' bay time at $fitter's."
+      },
+      {
+        "ask": [
+          "seal",
+          "door",
+          "quote",
+          "repair",
+          "$fitter",
+          "yard"
+        ],
+        "says": "Port grounded us over that door. $fitter's 1,900 quote isn't waiting on a voyage anymore—we don't leave until it's fixed.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "grounded"
+          },
+          {
+            "type": "value_compare",
+            "subject": "$ship",
+            "key": "seal_repaired",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$captain",
+                "other": "$player",
+                "min": 20
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$quote_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$quote_fact",
+        "conveys": "$captain said the port grounded them over the door and $fitter's 1,900 quote must be done before they leave."
+      },
+      {
+        "ask": [
+          "seal",
+          "door",
+          "quote",
+          "repair",
+          "$fitter",
+          "yard"
+        ],
+        "says": "We cleared berth without changing it. Out on the run now.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "departed"
+              },
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "in_transit"
+              }
+            ]
+          },
+          {
+            "type": "value_compare",
+            "subject": "$ship",
+            "key": "seal_repaired",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$captain",
+                "other": "$player",
+                "min": 20
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$quote_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$quote_fact",
+        "conveys": "$captain said they cleared berth without changing the seal and are out on the run."
+      },
+      {
+        "ask": [
+          "seal",
+          "door",
+          "quote",
+          "repair",
+          "$fitter",
+          "yard"
+        ],
+        "says": "She's gone. That 1,900 quote doesn't matter anymore.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "lost"
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$captain",
+                "other": "$player",
+                "min": 20
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$quote_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$quote_fact",
+        "conveys": "$captain said the ship is gone and the 1,900 quote no longer matters."
+      },
+      {
+        "ask": [
+          "$former_hand",
+          "last hand",
+          "clause",
+          "pay",
+          "silence"
+        ],
+        "says": "A man signs off, the ledger closes. Nothing to say on a public dock.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$captain",
+                  "other": "$player",
+                  "min": 25
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$clause_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "$former_hand",
+          "last hand",
+          "clause",
+          "pay",
+          "silence"
+        ],
+        "says": "$former_hand signed a non-disclosure agreement when he stepped off. I don't discuss private crew settlements on the dock.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$captain",
+                "other": "$player",
+                "min": 25
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$clause_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$clause_fact",
+        "conveys": "$captain said $former_hand signed a non-disclosure agreement when he stepped off."
+      },
+      {
+        "ask": [
+          "inspection",
+          "$port_office",
+          "filing"
+        ],
+        "says": "Clearance paperwork is in the docket at $port_office. Everything required for departure is stamped.",
+        "when": [
+          {
+            "type": "always"
+          }
+        ],
+        "reveals": null
+      }
+    ],
+    "former_hand": [
+      {
+        "ask": [
+          "door",
+          "seal",
+          "leak",
+          "ship",
+          "$ship",
+          "last hand",
+          "quit"
+        ],
+        "says": "(His hand eases the bunk curtain half shut.) \"I don't know you. If you're asking about $berth, go ask the crew.\"",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$former_hand",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "offered"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "$creditor"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$readings_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$inspection_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$quote_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "door",
+          "seal",
+          "leak",
+          "ship",
+          "$ship",
+          "last hand",
+          "quit"
+        ],
+        "says": "Inner cargo door leaks in vacuum. Starts at 0.2 kPa an hour in week one, climbs to 1.1 by week nine. Crew bunks on the other side. The air plant covered it last run, barely.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$former_hand",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "offered"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$creditor"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$readings_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$quote_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$leak_fact",
+        "conveys": "$former_hand said the inner cargo door leaks in vacuum, starting at 0.2 kPa an hour in week one and climbing to 1.1 by week nine."
+      },
+      {
+        "ask": [
+          "readings",
+          "recording",
+          "proof",
+          "gauge"
+        ],
+        "says": "\"Don't know what you mean.\" He keeps mending the strap without looking up.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$former_hand",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "offered"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "$creditor"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$readings_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$inspection_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$quote_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$leak_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "readings",
+          "recording",
+          "proof",
+          "gauge"
+        ],
+        "says": "I kept a copy of the gauge readings from the last run. Take a look if you want, just keep my name off any paper.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$former_hand",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "offered"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$creditor"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$readings_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$quote_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$readings_fact",
+        "conveys": "$former_hand kept a copy of the gauge readings from the last run and wants his name kept off any paper."
+      },
+      {
+        "ask": [
+          "clause",
+          "silence",
+          "pay",
+          "1400",
+          "money",
+          "owed",
+          "report",
+          "name off",
+          "anonymous"
+        ],
+        "says": "\"My pay is between me and the hiring ledger.\" His voice stays flat and low.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$former_hand",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "offered"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "$creditor"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$readings_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$inspection_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$quote_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$leak_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "clause",
+          "silence",
+          "pay",
+          "1400",
+          "money",
+          "owed",
+          "report",
+          "name off",
+          "anonymous"
+        ],
+        "says": "They still owe me 1,400 from the last trip, and they put a silence clause under my thumb. My name goes to the captain, that money evaporates.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$former_hand",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "offered"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$creditor"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$readings_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$quote_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$clause_fact",
+        "conveys": "$former_hand said he is still owed 1,400 from the last trip under a silence clause, and would lose it if his name reaches the captain."
+      },
+      {
+        "ask": [
+          "inspection",
+          "$port_office",
+          "filing"
+        ],
+        "says": "Public filings sit on the terminal at the $port_office. Read them yourself.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$former_hand",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "offered"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "$creditor"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$readings_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$inspection_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$quote_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$leak_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "inspection",
+          "$port_office",
+          "filing"
+        ],
+        "says": "Filing on record was done tied to the dock with the bay pressurized. Honest stamp, useless test.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$former_hand",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "offered"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$creditor"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$readings_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$quote_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$inspection_fact",
+        "conveys": "$former_hand said the filing on record was done tied to the dock with the bay pressurized."
+      },
+      {
+        "ask": [
+          "quote",
+          "repair",
+          "$fitter",
+          "yard",
+          "work"
+        ],
+        "says": "$fitter runs her own board at the yard. Ask her what she charges.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$former_hand",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "offered"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "$creditor"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$readings_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$inspection_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$quote_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$leak_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "quote",
+          "repair",
+          "$fitter",
+          "yard",
+          "work"
+        ],
+        "says": "$fitter at the yard priced a new seal at 1,900 fitted, two days' work. Captain said after the next voyage. Same thing everyone says until a seal tears.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "berthed"
+          },
+          {
+            "type": "value_compare",
+            "subject": "$ship",
+            "key": "seal_repaired",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$former_hand",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "offered"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$creditor"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$readings_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$quote_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$quote_fact",
+        "conveys": "$former_hand said $fitter at the yard priced a new seal at 1,900 fitted and two days' work, and the captain deferred it until after the next voyage."
+      },
+      {
+        "ask": [
+          "quote",
+          "repair",
+          "$fitter",
+          "yard",
+          "work"
+        ],
+        "says": "Word is the seal finally got replaced—1,900 at $fitter's yard. About time.",
+        "when": [
+          {
+            "type": "value_compare",
+            "subject": "$ship",
+            "key": "seal_repaired",
+            "op": "==",
+            "value": true
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$former_hand",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "offered"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$creditor"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$readings_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$quote_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$quote_fact",
+        "conveys": "$former_hand heard the seal was replaced for 1,900 at $fitter's yard."
+      },
+      {
+        "ask": [
+          "quote",
+          "repair",
+          "$fitter",
+          "yard",
+          "work"
+        ],
+        "says": "Port finally held her at the collar. About time someone stopped pushing $fitter's 1,900 quote off.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "grounded"
+          },
+          {
+            "type": "value_compare",
+            "subject": "$ship",
+            "key": "seal_repaired",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$former_hand",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "offered"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$creditor"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$readings_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$quote_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$quote_fact",
+        "conveys": "$former_hand said the port held the ship at the collar over $fitter's 1,900 quote."
+      },
+      {
+        "ask": [
+          "quote",
+          "repair",
+          "$fitter",
+          "yard",
+          "work"
+        ],
+        "says": "Port posted her overdue and lost. Told them a tired seal doesn't care what a voyage owes.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "lost"
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$former_hand",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "offered"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$creditor"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$readings_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$quote_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$quote_fact",
+        "conveys": "$former_hand said the port posted the ship overdue and lost."
+      },
+      {
+        "ask": [
+          "quote",
+          "repair",
+          "$fitter",
+          "yard",
+          "work"
+        ],
+        "says": "She sailed without replacing $fitter's 1,900 seal. Hope the hull holds.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "departed"
+              },
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "in_transit"
+              }
+            ]
+          },
+          {
+            "type": "value_compare",
+            "subject": "$ship",
+            "key": "seal_repaired",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$former_hand",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "offered"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$creditor"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$readings_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$quote_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$quote_fact",
+        "conveys": "$former_hand said the ship sailed without replacing $fitter's 1,900 seal."
+      }
+    ],
+    "first_mate": [
+      {
+        "ask": [
+          "last hand",
+          "$former_hand",
+          "quit",
+          "door",
+          "walked"
+        ],
+        "says": "He didn't like a door. It was inspected. $berth at two if you want to look at the hull yourself.",
+        "when": [
+          {
+            "type": "always"
+          }
+        ],
+        "reveals": "$clean_inspection_fact",
+        "conveys": "$first_mate said the last hand did not like a door and that it was inspected, and offered a look at the hull at $berth at two."
+      },
+      {
+        "ask": [
+          "work",
+          "job",
+          "berth",
+          "open hand",
+          "hire",
+          "what is a berth"
+        ],
+        "says": "Open berth is a general hand's bunk and working share—nine weeks out, rations included, 1,400 scrip when we tie back up Friday nine weeks out. Bring a clean cert if you've got one.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "berthed"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "work",
+          "job",
+          "berth",
+          "open hand",
+          "hire",
+          "what is a berth"
+        ],
+        "says": "Berth's closed for now—$port_office put us under a hold.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "grounded"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "work",
+          "job",
+          "berth",
+          "open hand",
+          "hire",
+          "what is a berth"
+        ],
+        "says": "We're already outward bound. No open berth.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "departed"
+              },
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "in_transit"
+              }
+            ]
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "work",
+          "job",
+          "berth",
+          "open hand",
+          "hire",
+          "what is a berth"
+        ],
+        "says": "Ship's lost. No berth left to fill.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "lost"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "work",
+          "job",
+          "berth",
+          "open hand",
+          "hire",
+          "what is a berth"
+        ],
+        "says": "We just got back—ask once the captain settles the turn.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "arrived"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "tab",
+          "credit",
+          "$creditor",
+          "slate",
+          "money",
+          "prices"
+        ],
+        "says": "Crew eats on credit when we're in dock. Normal as gravity.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$first_mate",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$tab_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "tab",
+          "credit",
+          "$creditor",
+          "slate",
+          "money",
+          "prices"
+        ],
+        "says": "We put meals on the slate here while loading. $creditor gets paid out of freight like everyone else once we sail and get back.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$first_mate",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$tab_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$tab_fact",
+        "conveys": "$first_mate said the crew puts meals on the slate while loading and $creditor gets paid out of freight once they sail and return."
+      },
+      {
+        "ask": [
+          "places",
+          "$berth",
+          "$port_office",
+          "$yard"
+        ],
+        "says": "$berth is down the south corridor, eight minutes from here. $yard is right behind it if you're looking for gaskets.",
+        "when": [
+          {
+            "type": "always"
+          }
+        ],
+        "reveals": null
+      }
+    ],
+    "fitter": [
+      {
+        "ask": [
+          "seal",
+          "quote",
+          "$ship",
+          "$captain",
+          "1900",
+          "deferred"
+        ],
+        "says": "I chalk prices on the board. What a captain buys or puts off is between him and his hull.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "asked_about",
+                  "topic": "deferred"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "$ship"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "quote"
+                },
+                {
+                  "type": "trust_at_least",
+                  "person": "$fitter",
+                  "other": "$player",
+                  "min": 10
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$leak_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "seal",
+          "quote",
+          "$ship",
+          "$captain",
+          "1900",
+          "deferred"
+        ],
+        "says": "Quoted $ship 1,900 scrip fitted, two days' work. $captain pushed it off until after this run. Not my first deferred gasket this month.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "berthed"
+          },
+          {
+            "type": "value_compare",
+            "subject": "$ship",
+            "key": "seal_repaired",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "asked_about",
+                "topic": "deferred"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$ship"
+              },
+              {
+                "type": "asked_about",
+                "topic": "quote"
+              },
+              {
+                "type": "trust_at_least",
+                "person": "$fitter",
+                "other": "$player",
+                "min": 10
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$quote_fact",
+        "conveys": "$fitter quoted $ship 1,900 scrip fitted and two days' work, and $captain pushed it off until after this run."
+      },
+      {
+        "ask": [
+          "seal",
+          "quote",
+          "$ship",
+          "$captain",
+          "1900",
+          "deferred"
+        ],
+        "says": "Did the seal swap—1,900 scrip fitted, two days' work. Clean bead, holds vacuum.",
+        "when": [
+          {
+            "type": "value_compare",
+            "subject": "$ship",
+            "key": "seal_repaired",
+            "op": "==",
+            "value": true
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "asked_about",
+                "topic": "deferred"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$ship"
+              },
+              {
+                "type": "asked_about",
+                "topic": "quote"
+              },
+              {
+                "type": "trust_at_least",
+                "person": "$fitter",
+                "other": "$player",
+                "min": 10
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$quote_fact",
+        "conveys": "$fitter did the seal swap for 1,900 scrip fitted and two days' work, and it holds vacuum."
+      },
+      {
+        "ask": [
+          "seal",
+          "quote",
+          "$ship",
+          "$captain",
+          "1900",
+          "deferred"
+        ],
+        "says": "Quoted 1,900 fitted, two days' work. Port put her on hold before I touched a wrench—now the bay waits on whoever pays.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "grounded"
+          },
+          {
+            "type": "value_compare",
+            "subject": "$ship",
+            "key": "seal_repaired",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "asked_about",
+                "topic": "deferred"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$ship"
+              },
+              {
+                "type": "asked_about",
+                "topic": "quote"
+              },
+              {
+                "type": "trust_at_least",
+                "person": "$fitter",
+                "other": "$player",
+                "min": 10
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$quote_fact",
+        "conveys": "$fitter quoted 1,900 fitted and two days' work, and the port put the ship on hold before work started."
+      },
+      {
+        "ask": [
+          "seal",
+          "quote",
+          "$ship",
+          "$captain",
+          "1900",
+          "deferred"
+        ],
+        "says": "Quoted 1,900 fitted to save the hull. She sailed anyway, and the port posted her overdue.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "lost"
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "asked_about",
+                "topic": "deferred"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$ship"
+              },
+              {
+                "type": "asked_about",
+                "topic": "quote"
+              },
+              {
+                "type": "trust_at_least",
+                "person": "$fitter",
+                "other": "$player",
+                "min": 10
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$quote_fact",
+        "conveys": "$fitter quoted 1,900 fitted, and the ship sailed anyway and was posted overdue."
+      },
+      {
+        "ask": [
+          "seal",
+          "quote",
+          "$ship",
+          "$captain",
+          "1900",
+          "deferred"
+        ],
+        "says": "Quoted 1,900 fitted, two days' work. She cleared berth without the swap.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "departed"
+              },
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "in_transit"
+              }
+            ]
+          },
+          {
+            "type": "value_compare",
+            "subject": "$ship",
+            "key": "seal_repaired",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "asked_about",
+                "topic": "deferred"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$ship"
+              },
+              {
+                "type": "asked_about",
+                "topic": "quote"
+              },
+              {
+                "type": "trust_at_least",
+                "person": "$fitter",
+                "other": "$player",
+                "min": 10
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$quote_fact",
+        "conveys": "$fitter quoted 1,900 fitted and two days' work, and the ship cleared berth without the swap."
+      }
+    ],
+    "junior_hand": [
+      {
+        "ask": [
+          "work",
+          "job",
+          "berth",
+          "hand",
+          "shift"
+        ],
+        "says": "Hard work, low sleep on loading days, decent broth if we eat at $creditor's. You learn quick once the lock cycles.",
+        "when": [
+          {
+            "type": "always"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "ship",
+          "$ship",
+          "$first_mate",
+          "$captain",
+          "neighbours",
+          "neighbors"
+        ],
+        "says": "$first_mate runs a fair watch. The captain knows the runs better than anybody. Mostly I just do what they put on the board.",
+        "when": [
+          {
+            "type": "always"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "gauge",
+          "door",
+          "seal",
+          "leak",
+          "readings"
+        ],
+        "says": "I just haul net straps and keep my head down. Talk to $first_mate if you want to ask about the bay.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$junior_hand",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$leak_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$inspection_fact"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "quiet"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "gauge",
+          "door",
+          "seal",
+          "leak",
+          "readings"
+        ],
+        "says": "I watched the bay gauges on my shift. The readings $former_hand recorded were real—I saw the needle creep too.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$junior_hand",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              },
+              {
+                "type": "asked_about",
+                "topic": "quiet"
+              }
+            ]
+          }
+        ],
+        "reveals": "$leak_fact",
+        "conveys": "$junior_hand watched the bay gauges on his shift, saw the needle creep, and said $former_hand's recorded readings were real."
+      },
+      {
+        "ask": [
+          "inspection",
+          "$port_office",
+          "filing"
+        ],
+        "says": "Paperwork's at the $port_office, not with me.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$junior_hand",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$leak_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$inspection_fact"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "quiet"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "inspection",
+          "$port_office",
+          "filing"
+        ],
+        "says": "They ran the check right here on the berth before the last trip. Bay had dock air in it the whole time.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$junior_hand",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              },
+              {
+                "type": "asked_about",
+                "topic": "quiet"
+              }
+            ]
+          }
+        ],
+        "reveals": "$inspection_fact",
+        "conveys": "$junior_hand said the check was run on the berth before the last trip with dock air in the bay the whole time."
+      }
+    ],
+    "inspector": [
+      {
+        "ask": [
+          "inspection",
+          "$ship",
+          "pressurized",
+          "filing"
+        ],
+        "says": "Public filings sit on the terminal behind you. Pull the docket if you want a date.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$inspector",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "vacuum"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$inspection_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$leak_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "inspection",
+          "$ship",
+          "pressurized",
+          "filing"
+        ],
+        "says": "$ship filing predates the last voyage. It was run in dock under pressurized air—standard on a rushed queue, not a vacuum seal test.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$inspector",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "vacuum"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$inspection_fact",
+        "conveys": "$inspector said $ship filing predates the last voyage and was run in dock under pressurized air rather than a vacuum seal test."
+      },
+      {
+        "ask": [
+          "door",
+          "clean",
+          "vacuum",
+          "seal"
+        ],
+        "says": "The stamp covers the checklist signed that day. Nothing else.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$inspector",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "vacuum"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$inspection_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$leak_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "door",
+          "clean",
+          "vacuum",
+          "seal"
+        ],
+        "says": "No, that stamp didn't test the door in vacuum. I told myself dock air was enough at the time; it isn't the same thing.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$inspector",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "vacuum"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$clean_inspection_fact",
+        "conveys": "$inspector said the stamp did not test the door in vacuum, only under dock air."
+      }
+    ],
+    "applicant": [
+      {
+        "ask": [
+          "$ship",
+          "berth",
+          "ship",
+          "hauler",
+          "leave"
+        ],
+        "says": "Nine weeks out, $ship.berth_pay on return. $port_office file says she's inspected clean. I'm thinking of putting my name down before somebody else grabs it.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "berthed"
+          },
+          {
+            "type": "fact_visible",
+            "fact": "$leak_fact",
+            "hidden": true
+          }
+        ],
+        "reveals": "$clean_inspection_fact",
+        "conveys": "$applicant said the $port_office file shows the ship inspected clean and that he is thinking of signing onto the berth."
+      },
+      {
+        "ask": [
+          "$ship",
+          "berth",
+          "ship",
+          "hauler",
+          "leave"
+        ],
+        "says": "I heard what that door actually does in vacuum. Not putting my name down on a leaking ship.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "berthed"
+          },
+          {
+            "type": "fact_visible",
+            "fact": "$leak_fact",
+            "hidden": false
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "$ship",
+          "berth",
+          "ship",
+          "hauler",
+          "leave"
+        ],
+        "says": "She's under a port hold—not sailing anywhere. Guess I'm stuck loading crates on Ceres a bit longer.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "grounded"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "$ship",
+          "berth",
+          "ship",
+          "hauler",
+          "leave"
+        ],
+        "says": "She already cleared berth. Guess whoever signed first got the bunk.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "departed"
+              },
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "in_transit"
+              }
+            ]
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "$ship",
+          "berth",
+          "ship",
+          "hauler",
+          "leave"
+        ],
+        "says": "Port posted her overdue and presumed lost. Glad I didn't sail on that door.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "lost"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "$ship",
+          "berth",
+          "ship",
+          "hauler",
+          "leave"
+        ],
+        "says": "She made it back in one piece. Still glad I checked the papers twice.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "arrived"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "mother",
+          "family",
+          "neighbours",
+          "neighbors"
+        ],
+        "says": "My mum works the filing desks at the $port_office. Keeps busy.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$applicant",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "friday"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "leave"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$applicant_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "mother",
+          "family",
+          "neighbours",
+          "neighbors"
+        ],
+        "says": "My mum works the filing desks at the $port_office. She wants me staying on Ceres until I've got a proper card in my pocket. I haven't bothered telling her about Friday.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "berthed"
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$applicant",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "friday"
+              },
+              {
+                "type": "asked_about",
+                "topic": "leave"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$applicant_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$applicant_fact",
+        "conveys": "$applicant said his mother works at the $port_office, wants him staying on Ceres until he has a card, and he has not told her about Friday."
+      },
+      {
+        "ask": [
+          "mother",
+          "family",
+          "neighbours",
+          "neighbors"
+        ],
+        "says": "My mum works the filing desks at the $port_office. She wants me staying on Ceres until I've got a proper card in my pocket. Looks like she got her wish for now.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "ship_status",
+              "ship": "$ship",
+              "status": "berthed"
+            }
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$applicant",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "friday"
+              },
+              {
+                "type": "asked_about",
+                "topic": "leave"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$applicant_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$applicant_fact",
+        "conveys": "$applicant said his mother works at the $port_office and wants him staying on Ceres, and it looks like she got her wish for now."
+      },
+      {
+        "ask": [
+          "$former_hand",
+          "last hand",
+          "door",
+          "seal",
+          "inspection"
+        ],
+        "says": "$former_hand.first_name's down my corridor on $bunks. He talks slow when a run's overdue. $port_office file says the door passed inspection anyway—doesn't mean every ship on the docks is falling apart.",
+        "when": [
+          {
+            "type": "always"
+          }
+        ],
+        "reveals": "$clean_inspection_fact",
+        "conveys": "$applicant said the $port_office file shows the door passed inspection."
+      }
+    ],
+    "creditor": [
+      {
+        "ask": [
+          "work",
+          "job",
+          "jobs",
+          "offers",
+          "shift",
+          "parcel"
+        ],
+        "says": "Three clocks open this morning if you need scrip: four hours at the noodle counter for 38 and a hot meal (once a day while open); check before nine if a clinic parcel needs running for 15; or an open hand's berth on a hauler tied up at $berth, $ship.berth_weeks for $ship.berth_pay on return. Plenty of station day shifts run 24 to 48 too.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "berthed"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "work",
+          "job",
+          "jobs",
+          "offers",
+          "shift",
+          "parcel"
+        ],
+        "says": "Counter shift pays 38 and a hot meal for four hours (once a day while open), and station day shifts run 24 to 48. The hauler at $berth is under a port hold, so there's no berth open there.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "grounded"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "work",
+          "job",
+          "jobs",
+          "offers",
+          "shift",
+          "parcel"
+        ],
+        "says": "Counter shift pays 38 and a hot meal for four hours (once a day while open), and station day shifts run 24 to 48. The hauler at $berth already cleared outward.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "departed"
+              },
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "in_transit"
+              }
+            ]
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "work",
+          "job",
+          "jobs",
+          "offers",
+          "shift",
+          "parcel"
+        ],
+        "says": "Counter shift pays 38 and a hot meal for four hours (once a day while open), and station day shifts run 24 to 48. The hauler from $berth was posted lost—no berth there.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "lost"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "work",
+          "job",
+          "jobs",
+          "offers",
+          "shift",
+          "parcel"
+        ],
+        "says": "Counter shift pays 38 and a hot meal for four hours (once a day while open), and station day shifts run 24 to 48. $berth's hauler is back in port—ask the captain if she's posting another turn.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "arrived"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "$ship",
+          "hauler",
+          "ship",
+          "tab",
+          "credit",
+          "slate"
+        ],
+        "says": "She's tied up at $berth, leaves Friday if she fills her last spot. Go look her over yourself before signing anything.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "berthed"
+          },
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$creditor",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "tab"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "credit"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "slate"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$tab_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "$ship",
+          "hauler",
+          "ship",
+          "tab",
+          "credit",
+          "slate"
+        ],
+        "says": "$port_office put her under a hold at $berth. She's not sailing anywhere until the seal paperwork clears.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "grounded"
+          },
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$creditor",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "tab"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "credit"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "slate"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$tab_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "$ship",
+          "hauler",
+          "ship",
+          "tab",
+          "credit",
+          "slate"
+        ],
+        "says": "She cleared $berth outward bound. Nothing left to inspect at the collar.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "departed"
+              },
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "in_transit"
+              }
+            ]
+          },
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$creditor",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "tab"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "credit"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "slate"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$tab_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "$ship",
+          "hauler",
+          "ship",
+          "tab",
+          "credit",
+          "slate"
+        ],
+        "says": "$port_office posted her overdue and presumed lost. $berth's empty.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "lost"
+          },
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$creditor",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "tab"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "credit"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "slate"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$tab_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "$ship",
+          "hauler",
+          "ship",
+          "tab",
+          "credit",
+          "slate"
+        ],
+        "says": "She made it back to port. Clearing cargo and accounts now.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "arrived"
+          },
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$creditor",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "tab"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "credit"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "slate"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$tab_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "$ship",
+          "hauler",
+          "ship",
+          "tab",
+          "credit",
+          "slate"
+        ],
+        "says": "She's tied up at $berth, leaves Friday if she fills her last spot. I carry their crew tab on my slate—640 unpaid—so take my advice knowing I only see that money if the ship sails.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "berthed"
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$creditor",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "tab"
+              },
+              {
+                "type": "asked_about",
+                "topic": "credit"
+              },
+              {
+                "type": "asked_about",
+                "topic": "slate"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$tab_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$tab_fact",
+        "conveys": "$creditor carries the crew's 640 unpaid tab on her slate and only sees that money if the ship sails."
+      },
+      {
+        "ask": [
+          "$ship",
+          "hauler",
+          "ship",
+          "tab",
+          "credit",
+          "slate"
+        ],
+        "says": "$port_office put her under a hold at $berth. Their 640 crew tab is still sitting on my slate until they sort it out.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "grounded"
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$creditor",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "tab"
+              },
+              {
+                "type": "asked_about",
+                "topic": "credit"
+              },
+              {
+                "type": "asked_about",
+                "topic": "slate"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$tab_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$tab_fact",
+        "conveys": "$creditor said the $port_office put the ship under a hold at $berth while their 640 crew tab sits on her slate."
+      },
+      {
+        "ask": [
+          "$ship",
+          "hauler",
+          "ship",
+          "tab",
+          "credit",
+          "slate"
+        ],
+        "says": "She cleared $berth outward bound. I only collect that 640 tab if she makes it back.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "departed"
+              },
+              {
+                "type": "ship_status",
+                "ship": "$ship",
+                "status": "in_transit"
+              }
+            ]
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$creditor",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "tab"
+              },
+              {
+                "type": "asked_about",
+                "topic": "credit"
+              },
+              {
+                "type": "asked_about",
+                "topic": "slate"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$tab_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$tab_fact",
+        "conveys": "$creditor said the ship cleared $berth outward bound and she only collects the 640 tab if it makes it back."
+      },
+      {
+        "ask": [
+          "$ship",
+          "hauler",
+          "ship",
+          "tab",
+          "credit",
+          "slate"
+        ],
+        "says": "$port_office posted her overdue and presumed lost. I wrote off the 640 crew tab—no point chasing a ghost.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "lost"
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$creditor",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "tab"
+              },
+              {
+                "type": "asked_about",
+                "topic": "credit"
+              },
+              {
+                "type": "asked_about",
+                "topic": "slate"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$tab_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$tab_fact",
+        "conveys": "$creditor said the $port_office posted the ship overdue and presumed lost, and she wrote off the 640 crew tab."
+      },
+      {
+        "ask": [
+          "$ship",
+          "hauler",
+          "ship",
+          "tab",
+          "credit",
+          "slate"
+        ],
+        "says": "She made it back to port. I can finally settle that 640 crew tab off the slate.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "arrived"
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$creditor",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "tab"
+              },
+              {
+                "type": "asked_about",
+                "topic": "credit"
+              },
+              {
+                "type": "asked_about",
+                "topic": "slate"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$tab_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$tab_fact",
+        "conveys": "$creditor said the ship made it back to port so she can settle the 640 crew tab."
+      },
+      {
+        "ask": [
+          "last hand",
+          "$former_hand",
+          "quit",
+          "walked",
+          "door"
+        ],
+        "says": "Hands come and go on the docks. Try the hiring hall if you're hunting gossip.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$creditor",
+                  "other": "$player",
+                  "min": 20
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "$former_hand"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$leak_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$inspection_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "last hand",
+          "$former_hand",
+          "quit",
+          "walked",
+          "door"
+        ],
+        "says": "Their last hand walked off—$former_hand, been bunking on $bunks since. He's not a man who quits a berth for nothing. Tell him I sent you if he tries to shut the curtain.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$creditor",
+                "other": "$player",
+                "min": 20
+              },
+              {
+                "type": "asked_about",
+                "topic": "$former_hand"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$leak_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$inspection_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$readings_fact",
+        "conveys": "$creditor said the ship's last hand, $former_hand, walked off and has been bunking on $bunks, and suggested mentioning her name to him."
+      },
+      {
+        "ask": [
+          "$applicant",
+          "loader",
+          "boy",
+          "kid",
+          "parcel",
+          "young",
+          "young guy",
+          "guy",
+          "lad"
+        ],
+        "says": "$applicant. Good legs, thin wallet, runs parcels for me off shift.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$creditor",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "family"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "leave"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$applicant_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "$applicant",
+          "loader",
+          "boy",
+          "kid",
+          "parcel",
+          "young",
+          "young guy",
+          "guy",
+          "lad"
+        ],
+        "says": "$applicant. Good legs, thin wallet, runs parcels for me off shift. He goes quiet every time someone names an outgoing berth—and I doubt his mother knows.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$creditor",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "family"
+              },
+              {
+                "type": "asked_about",
+                "topic": "leave"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$applicant_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$applicant_fact",
+        "conveys": "$creditor said $applicant runs parcels off shift, goes quiet whenever an outgoing berth is named, and she doubts his mother knows."
+      }
+    ]
+  }
 }

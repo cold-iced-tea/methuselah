@@ -123,47 +123,7 @@
       "activity": "Evening at home"
     }
   ],
-  "knows": [
-    {
-      "fact": "dock-sale-proposal",
-      "belief": true,
-      "source": "told_by:kofi-venkataraman",
-      "learned_at": "2260-08-06T13:30",
-      "keep_source_private": true,
-      "willing_when": [
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "asked_about",
-              "topic": "concession"
-            },
-            {
-              "type": "asked_about",
-              "topic": "earth"
-            },
-            {
-              "type": "asked_about",
-              "topic": "berth"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "fact": "kestrel4-prospectus-vague",
-      "belief": true,
-      "source": "public:claims-exchange",
-      "learned_at": "2260-08-03T11:00",
-      "keep_source_private": false,
-      "willing_when": [
-        {
-          "type": "asked_about",
-          "topic": "kestrel"
-        }
-      ]
-    }
-  ],
+  "knows": [],
   "appearance": "A broad-shouldered man in his fifties in a collared utility jacket, a rolled manifest tucked behind his belt.",
   "topics": [
     {
@@ -204,22 +164,6 @@
     },
     {
       "ask": [
-        "certificate",
-        "cert",
-        "vacuum cert",
-        "safety cert",
-        "exam"
-      ],
-      "says": "Vacuum safety certificate costs 280 scrip—two days of suit drills and an exam right out of this hall. Clean ships won't sign you on without one.",
-      "when": [
-        {
-          "type": "always"
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
         "berth",
         "what is a berth",
         "crew share"
@@ -250,94 +194,6 @@
     },
     {
       "ask": [
-        "concession",
-        "north berths",
-        "kofi",
-        "dock sale",
-        "lease",
-        "patrol"
-      ],
-      "says": "Council sets berth leases, not me. If you're looking for work, read the scrolling board.",
-      "when": [
-        {
-          "type": "not",
-          "cond": {
-            "type": "any",
-            "conds": [
-              {
-                "type": "trust_at_least",
-                "person": "chidi-okonkwo",
-                "other": "$player",
-                "min": 20
-              },
-              {
-                "type": "asked_about",
-                "topic": "patrol"
-              },
-              {
-                "type": "person_knows",
-                "person": "$player",
-                "fact": "dock-sale-proposal"
-              }
-            ]
-          }
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "concession",
-        "north berths",
-        "kofi",
-        "dock sale",
-        "lease",
-        "patrol"
-      ],
-      "says": "Off-world money has been sniffing around North Berth capacity. Keep your voice low if you're asking whose office it goes through.",
-      "when": [
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "chidi-okonkwo",
-              "other": "$player",
-              "min": 20
-            },
-            {
-              "type": "asked_about",
-              "topic": "patrol"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "dock-sale-proposal"
-            }
-          ]
-        }
-      ],
-      "reveals": "dock-sale-proposal",
-      "conveys": "Chidi Okonkwo said off-world money has been looking into North Berth capacity."
-    },
-    {
-      "ask": [
-        "kestrel",
-        "farid",
-        "claim",
-        "prospectus"
-      ],
-      "says": "Farid's Kestrel-4 sheet is posted neat enough—just notice what dates it leaves blank before putting scrip down.",
-      "when": [
-        {
-          "type": "always"
-        }
-      ],
-      "reveals": "kestrel4-prospectus-vague",
-      "conveys": "Chidi Okonkwo said Farid's posted Kestrel-4 sheet leaves dates blank."
-    },
-    {
-      "ask": [
         "prices",
         "pay",
         "rates"
@@ -354,10 +210,9 @@
       "ask": [
         "ships",
         "iron lantern",
-        "patient margin",
         "dock"
       ],
-      "says": "Always check who signs the certificate before signing the berth. Iron Lantern and Patient Margin are both short a hand this week.",
+      "says": "Always check who signs the certificate before signing the berth. Independent haulers along the south and north berths are almost always short a hand.",
       "when": [
         {
           "type": "always"
@@ -409,6 +264,22 @@
         "copies"
       ],
       "says": "Ceres treats a copy as a brand-new hire—no old licenses, no old bank account, just a fresh line on the board.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "certificate",
+        "cert",
+        "vacuum cert",
+        "safety cert",
+        "exam"
+      ],
+      "says": "Vacuum safety certificate costs 280 scrip—two days of suit drills and an exam right out of this hall. Clean ships won't sign you on without one.",
       "when": [
         {
           "type": "always"

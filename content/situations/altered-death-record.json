@@ -3,25 +3,183 @@
   "summary": "An $note surfaced at $registry naming a death date altered in $ledger years ago by $registrar. At the same time, $petitioner awaits final settlement of an estate claimed by $heir under Ceres copy law, leaving ten days before the file closes.",
   "starts_at": "2260-08-14T06:50",
   "roles": [
-    {"role": "registrar", "type": "person", "requires": {"skills": ["records", "civic-law"], "traits": ["careful"]}, "cast": "mirembe-castellanos"},
-    {"role": "petitioner", "type": "person", "requires": {"skills": ["records"], "traits": ["indebted"]}, "cast": "leocadia-nwosu"},
-    {"role": "heir", "type": "person", "requires": {"skills": ["records"]}, "cast": "naomi-keller"},
-    {"role": "oversight", "type": "person", "requires": {"skills": ["politics", "negotiation"]}, "cast": "kofi-venkataraman"},
-    {"role": "witness", "type": "person", "requires": {"traits": ["observant"]}, "cast": "sunniva-achebe"},
-    {"role": "courier", "type": "person", "requires": {"skills": ["courier"]}, "cast": "amara-ndiaye"},
-    {"role": "registry", "type": "place", "requires": {}, "cast": "civic-registry"},
-    {"role": "plaza", "type": "place", "requires": {}, "cast": "middle-rings-plaza"},
-    {"role": "clinic", "type": "place", "requires": {}, "cast": "clinic-spinning-ward"},
-    {"role": "heir_desk", "type": "place", "requires": {}, "cast": "claims-exchange"},
-    {"role": "ledger", "type": "object", "label": "archived death-record ledger", "requires": {}, "cast": "death-record-ledger"},
-    {"role": "note", "type": "object", "label": "unsigned timestamp inquiry", "requires": {}, "cast": "unsigned-inquiry-note"},
-    {"role": "estate_stipend", "type": "contract", "id_template": "contract-$petitioner-stipend", "requires": {}, "cast": "contract-leocadia-nwosu-stipend"},
-    {"role": "estate_release", "type": "contract", "id_template": "contract-$heir-estate-release", "requires": {}, "cast": "contract-naomi-keller-estate-release"},
-    {"role": "altered_fact", "type": "fact", "requires": {"hidden": true}, "cast": "mirembe-altered-date"},
-    {"role": "note_fact", "type": "fact", "requires": {"hidden": true}, "cast": "mirembe-blackmail-note"},
-    {"role": "estate_fact", "type": "fact", "requires": {"hidden": true}, "cast": "leocadia-estate-frozen"},
-    {"role": "grief_fact", "type": "fact", "requires": {"hidden": true}, "cast": "naomi-grief-reason"},
-    {"role": "witness_fact", "type": "fact", "requires": {"hidden": true}, "cast": "sunniva-scan-witness"}
+    {
+      "role": "registrar",
+      "type": "person",
+      "requires": {
+        "skills": [
+          "records",
+          "civic-law"
+        ],
+        "traits": [
+          "careful"
+        ]
+      },
+      "cast": "mirembe-castellanos"
+    },
+    {
+      "role": "petitioner",
+      "type": "person",
+      "requires": {
+        "skills": [
+          "records"
+        ],
+        "traits": [
+          "indebted"
+        ]
+      },
+      "cast": "leocadia-nwosu"
+    },
+    {
+      "role": "heir",
+      "type": "person",
+      "requires": {
+        "skills": [
+          "records"
+        ]
+      },
+      "cast": "naomi-keller"
+    },
+    {
+      "role": "oversight",
+      "type": "person",
+      "requires": {
+        "skills": [
+          "politics",
+          "negotiation"
+        ]
+      },
+      "cast": "kofi-venkataraman"
+    },
+    {
+      "role": "witness",
+      "type": "person",
+      "requires": {
+        "traits": [
+          "observant"
+        ]
+      },
+      "cast": "sunniva-achebe"
+    },
+    {
+      "role": "courier",
+      "type": "person",
+      "requires": {
+        "skills": [
+          "courier"
+        ]
+      },
+      "cast": "amara-ndiaye"
+    },
+    {
+      "role": "registry",
+      "type": "place",
+      "requires": {
+        "tags": [
+          "civic-office"
+        ]
+      },
+      "cast": "civic-registry",
+      "from": "$registrar.job_place"
+    },
+    {
+      "role": "plaza",
+      "type": "place",
+      "requires": {
+        "tags": [
+          "public-square"
+        ]
+      },
+      "cast": "middle-rings-plaza"
+    },
+    {
+      "role": "clinic",
+      "type": "place",
+      "requires": {
+        "tags": [
+          "clinic"
+        ]
+      },
+      "cast": "clinic-spinning-ward"
+    },
+    {
+      "role": "heir_desk",
+      "type": "place",
+      "requires": {
+        "tags": [
+          "desk"
+        ]
+      },
+      "cast": "claims-exchange"
+    },
+    {
+      "role": "ledger",
+      "type": "object",
+      "label": "archived death-record ledger",
+      "requires": {},
+      "cast": "death-record-ledger"
+    },
+    {
+      "role": "note",
+      "type": "object",
+      "label": "unsigned timestamp inquiry",
+      "requires": {},
+      "cast": "unsigned-inquiry-note"
+    },
+    {
+      "role": "estate_stipend",
+      "type": "contract",
+      "id_template": "contract-$petitioner-stipend",
+      "requires": {},
+      "cast": "contract-leocadia-nwosu-stipend"
+    },
+    {
+      "role": "estate_release",
+      "type": "contract",
+      "id_template": "contract-$heir-estate-release",
+      "requires": {},
+      "cast": "contract-naomi-keller-estate-release"
+    },
+    {
+      "role": "altered_fact",
+      "type": "fact",
+      "requires": {
+        "hidden": true
+      },
+      "cast": "mirembe-altered-date"
+    },
+    {
+      "role": "note_fact",
+      "type": "fact",
+      "requires": {
+        "hidden": true
+      },
+      "cast": "mirembe-blackmail-note"
+    },
+    {
+      "role": "estate_fact",
+      "type": "fact",
+      "requires": {
+        "hidden": true
+      },
+      "cast": "leocadia-estate-frozen"
+    },
+    {
+      "role": "grief_fact",
+      "type": "fact",
+      "requires": {
+        "hidden": true
+      },
+      "cast": "naomi-grief-reason"
+    },
+    {
+      "role": "witness_fact",
+      "type": "fact",
+      "requires": {
+        "hidden": true
+      },
+      "cast": "sunniva-scan-witness"
+    }
   ],
   "hidden_facts": [
     "$altered_fact",
@@ -35,97 +193,220 @@
       "statement": "$registrar altered one death date in $ledger, moving an estate cutoff by forty-eight hours to keep a family from losing its flat under Ceres law.",
       "truth": true,
       "hidden": true,
-      "about": ["$registrar", "$registry"]
+      "about": [
+        "$registrar",
+        "$registry"
+      ]
     },
     "note_fact": {
       "statement": "An $note naming the mismatched timestamp in $ledger was slipped into the drop-box at $registry.",
       "truth": true,
       "hidden": true,
-      "about": ["$registrar", "$registry"]
+      "about": [
+        "$registrar",
+        "$registry"
+      ]
     },
     "estate_fact": {
       "statement": "Final settlement of $petitioner's Ceres estate (3,800 scrip residual plus apartment equity) closes in ten days; $heir has not yet signed the final release.",
       "truth": true,
       "hidden": true,
-      "about": ["$petitioner", "$heir", "$registry"]
+      "about": [
+        "$petitioner",
+        "$heir",
+        "$registry"
+      ]
     },
     "grief_fact": {
       "statement": "$heir held a Mourner's funeral for the original and avoids $petitioner out of grief and fear rather than money alone.",
       "truth": true,
       "hidden": true,
-      "about": ["$heir", "$petitioner"]
+      "about": [
+        "$heir",
+        "$petitioner"
+      ]
     },
     "witness_fact": {
       "statement": "$witness logged the intake at $clinic on the day $petitioner woke in a fresh body and heard $petitioner ask for $heir by a childhood nickname.",
       "truth": true,
       "hidden": true,
-      "about": ["$witness", "$petitioner", "$heir", "$clinic"]
+      "about": [
+        "$witness",
+        "$petitioner",
+        "$heir",
+        "$clinic"
+      ]
     }
   },
   "initial_values": [
-    {"subject": "$registry", "key": "self_disclosed", "value": false},
-    {"subject": "$registry", "key": "meeting_held", "value": false},
-    {"subject": "$registry", "key": "audit_filed", "value": false}
+    {
+      "subject": "$registry",
+      "key": "self_disclosed",
+      "value": false
+    },
+    {
+      "subject": "$registry",
+      "key": "meeting_held",
+      "value": false
+    },
+    {
+      "subject": "$registry",
+      "key": "audit_filed",
+      "value": false
+    }
   ],
   "actions": [
     {
       "id": "talk-petitioner-bench",
       "label": "Talk with $petitioner at $plaza about the probate file",
-      "lead_topics": ["estate", "probate", "settlement", "deadline"],
+      "lead_topics": [
+        "estate",
+        "probate",
+        "settlement",
+        "deadline"
+      ],
       "at": "$plaza",
       "with": "$petitioner",
       "if": [
-        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$estate_fact"}}
+        {
+          "type": "not",
+          "cond": {
+            "type": "person_knows",
+            "person": "$player",
+            "fact": "$estate_fact"
+          }
+        }
       ],
-      "cost": {"money": 0, "minutes": 20},
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
       "effects": [
-        {"type": "learn_fact", "who": "$player", "fact": "$estate_fact", "source": "told_by:$petitioner"}
+        {
+          "type": "learn_fact",
+          "who": "$player",
+          "fact": "$estate_fact",
+          "source": "told_by:$petitioner"
+        }
       ],
       "refusal": "$petitioner already explained the ten-day estate deadline."
     },
     {
       "id": "inspect-registry-note",
       "label": "Ask $registrar at $registry about an entry in the $ledger",
-      "lead_topics": ["drop-box", "timestamp", "unsigned", "altered", "discrepancy", "inquiry"],
+      "lead_topics": [
+        "drop-box",
+        "timestamp",
+        "unsigned",
+        "altered",
+        "discrepancy",
+        "inquiry"
+      ],
       "at": "$registry",
       "with": "$registrar",
       "if": [
-        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$note_fact"}}
+        {
+          "type": "not",
+          "cond": {
+            "type": "person_knows",
+            "person": "$player",
+            "fact": "$note_fact"
+          }
+        }
       ],
-      "cost": {"money": 0, "minutes": 25},
+      "cost": {
+        "money": 0,
+        "minutes": 25
+      },
       "effects": [
-        {"type": "learn_fact", "who": "$player", "fact": "$note_fact", "source": "document:$registry:drop-box-note", "keep_source_private": true},
-        {"type": "learn_fact", "who": "$player", "fact": "$altered_fact", "source": "told_by:$registrar", "keep_source_private": true}
+        {
+          "type": "learn_fact",
+          "who": "$player",
+          "fact": "$note_fact",
+          "source": "document:$registry:drop-box-note",
+          "keep_source_private": true
+        },
+        {
+          "type": "learn_fact",
+          "who": "$player",
+          "fact": "$altered_fact",
+          "source": "told_by:$registrar",
+          "keep_source_private": true
+        }
       ],
       "refusal": "$registrar already told you about the altered entry in $ledger."
     },
     {
       "id": "ask-intake-witness",
       "label": "Ask $witness at $clinic about $petitioner's intake",
-      "lead_topics": ["intake", "woke", "copy", "scan", "clinic"],
+      "lead_topics": [
+        "intake",
+        "woke",
+        "copy",
+        "scan",
+        "clinic"
+      ],
       "at": "$clinic",
       "with": "$witness",
       "if": [
-        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$witness_fact"}}
+        {
+          "type": "not",
+          "cond": {
+            "type": "person_knows",
+            "person": "$player",
+            "fact": "$witness_fact"
+          }
+        }
       ],
-      "cost": {"money": 0, "minutes": 20},
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
       "effects": [
-        {"type": "learn_fact", "who": "$player", "fact": "$witness_fact", "source": "told_by:$witness", "keep_source_private": true}
+        {
+          "type": "learn_fact",
+          "who": "$player",
+          "fact": "$witness_fact",
+          "source": "told_by:$witness",
+          "keep_source_private": true
+        }
       ],
       "refusal": "$witness already shared the waking-day intake memory."
     },
     {
       "id": "talk-heir-mail",
       "label": "Ask $heir at $heir_desk about letters from $petitioner",
-      "lead_topics": ["mail", "letter", "letters", "redirected", "estranged"],
+      "lead_topics": [
+        "mail",
+        "letter",
+        "letters",
+        "redirected",
+        "estranged"
+      ],
       "at": "$heir_desk",
       "with": "$heir",
       "if": [
-        {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$grief_fact"}}
+        {
+          "type": "not",
+          "cond": {
+            "type": "person_knows",
+            "person": "$player",
+            "fact": "$grief_fact"
+          }
+        }
       ],
-      "cost": {"money": 0, "minutes": 20},
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
       "effects": [
-        {"type": "learn_fact", "who": "$player", "fact": "$grief_fact", "source": "told_by:$heir", "keep_source_private": true}
+        {
+          "type": "learn_fact",
+          "who": "$player",
+          "fact": "$grief_fact",
+          "source": "told_by:$heir",
+          "keep_source_private": true
+        }
       ],
       "refusal": "$heir already told you why the letters go unopened."
     },
@@ -135,13 +416,35 @@
       "at": "$registry",
       "with": "$registrar",
       "if": [
-        {"type": "person_knows", "person": "$player", "fact": "$altered_fact"},
-        {"type": "person_knows", "person": "$player", "fact": "$note_fact"},
-        {"type": "value_compare", "subject": "$registry", "key": "self_disclosed", "op": "==", "value": false}
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$altered_fact"
+        },
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$note_fact"
+        },
+        {
+          "type": "value_compare",
+          "subject": "$registry",
+          "key": "self_disclosed",
+          "op": "==",
+          "value": false
+        }
       ],
-      "cost": {"money": 0, "minutes": 30},
+      "cost": {
+        "money": 0,
+        "minutes": 30
+      },
       "effects": [
-        {"type": "set_value", "subject": "$registry", "key": "self_disclosed", "value": true}
+        {
+          "type": "set_value",
+          "subject": "$registry",
+          "key": "self_disclosed",
+          "value": true
+        }
       ],
       "refusal": "You need to know about both the altered date and the $note before $registrar will file a voluntary correction."
     },
@@ -151,14 +454,40 @@
       "at": "$heir_desk",
       "with": "$heir",
       "if": [
-        {"type": "person_knows", "person": "$player", "fact": "$grief_fact"},
-        {"type": "person_knows", "person": "$player", "fact": "$witness_fact"},
-        {"type": "person_knows", "person": "$player", "fact": "$estate_fact"},
-        {"type": "value_compare", "subject": "$registry", "key": "meeting_held", "op": "==", "value": false}
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$grief_fact"
+        },
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$witness_fact"
+        },
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$estate_fact"
+        },
+        {
+          "type": "value_compare",
+          "subject": "$registry",
+          "key": "meeting_held",
+          "op": "==",
+          "value": false
+        }
       ],
-      "cost": {"money": 0, "minutes": 60},
+      "cost": {
+        "money": 0,
+        "minutes": 60
+      },
       "effects": [
-        {"type": "set_value", "subject": "$registry", "key": "meeting_held", "value": true}
+        {
+          "type": "set_value",
+          "subject": "$registry",
+          "key": "meeting_held",
+          "value": true
+        }
       ],
       "refusal": "You need to understand the estate deadline, the intake memory, and $heir's grief before mediating a meeting."
     },
@@ -167,13 +496,35 @@
       "label": "Submit the altered entry in $ledger to the ethics review box at $registry",
       "at": "$registry",
       "if": [
-        {"type": "person_knows", "person": "$player", "fact": "$altered_fact"},
-        {"type": "person_knows", "person": "$player", "fact": "$note_fact"},
-        {"type": "value_compare", "subject": "$registry", "key": "audit_filed", "op": "==", "value": false}
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$altered_fact"
+        },
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$note_fact"
+        },
+        {
+          "type": "value_compare",
+          "subject": "$registry",
+          "key": "audit_filed",
+          "op": "==",
+          "value": false
+        }
       ],
-      "cost": {"money": 0, "minutes": 25},
+      "cost": {
+        "money": 0,
+        "minutes": 25
+      },
       "effects": [
-        {"type": "set_value", "subject": "$registry", "key": "audit_filed", "value": true}
+        {
+          "type": "set_value",
+          "subject": "$registry",
+          "key": "audit_filed",
+          "value": true
+        }
       ],
       "refusal": "You need both the altered entry and the $note before filing an ethics audit."
     },
@@ -186,17 +537,50 @@
         "who": "$registrar",
         "after": "5950m",
         "if": [
-          {"type": "value_compare", "subject": "$registry", "key": "audit_filed", "op": "==", "value": false},
-          {"type": "value_compare", "subject": "$registry", "key": "self_disclosed", "op": "==", "value": false}
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "audit_filed",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "self_disclosed",
+            "op": "==",
+            "value": false
+          }
         ]
       },
       "if": [
-        {"type": "value_compare", "subject": "$registry", "key": "audit_filed", "op": "==", "value": false},
-        {"type": "value_compare", "subject": "$registry", "key": "self_disclosed", "op": "==", "value": false}
+        {
+          "type": "value_compare",
+          "subject": "$registry",
+          "key": "audit_filed",
+          "op": "==",
+          "value": false
+        },
+        {
+          "type": "value_compare",
+          "subject": "$registry",
+          "key": "self_disclosed",
+          "op": "==",
+          "value": false
+        }
       ],
-      "cost": {"money": 0, "minutes": 15},
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
       "effects": [
-        {"type": "emit_trace", "where": "$registry", "fact": "$note_fact", "text": "$registrar pulled the twelve-year-old $ledger after hours at $registry following a routine cross-check notice.", "visibility": "public"}
+        {
+          "type": "emit_trace",
+          "where": "$registry",
+          "fact": "$note_fact",
+          "text": "$registrar pulled the twelve-year-old $ledger after hours at $registry following a routine cross-check notice.",
+          "visibility": "public"
+        }
       ],
       "refusal": "The discrepancy in $ledger is already disclosed or under audit."
     }
@@ -206,10 +590,22 @@
       "id": "settlement-packet-delivered",
       "after": "6d",
       "if": [
-        {"type": "value_compare", "subject": "$registry", "key": "meeting_held", "op": "==", "value": false}
+        {
+          "type": "value_compare",
+          "subject": "$registry",
+          "key": "meeting_held",
+          "op": "==",
+          "value": false
+        }
       ],
       "effects": [
-        {"type": "emit_trace", "where": "$heir_desk", "fact": "$estate_fact", "text": "$courier delivered the final settlement signature packet to $heir at $heir_desk with four days left to sign.", "visibility": "public"}
+        {
+          "type": "emit_trace",
+          "where": "$heir_desk",
+          "fact": "$estate_fact",
+          "text": "$courier delivered the final settlement signature packet to $heir at $heir_desk with four days left to sign.",
+          "visibility": "public"
+        }
       ]
     }
   ],
@@ -218,70 +614,229 @@
       "id": "voluntary-disclosure-and-settlement",
       "summary": "$registrar voluntarily enters a formal correction to $ledger with $oversight reviewing the file, keeping the estate queue moving with a reprimand instead of suspension.",
       "if": [
-        {"type": "value_compare", "subject": "$registry", "key": "self_disclosed", "op": "==", "value": true}
+        {
+          "type": "value_compare",
+          "subject": "$registry",
+          "key": "self_disclosed",
+          "op": "==",
+          "value": true
+        }
       ],
       "effects": [
-        {"type": "set_fact", "fact": "$altered_fact", "hidden": false},
-        {"type": "money_transfer", "from": "$registrar", "to": "civic:treasury", "amount": 200, "memo": "Administrative fine for late amendment to $ledger.", "allow_debt": true},
-        {"type": "adjust_trust", "person": "$registrar", "other": "$player", "delta": 30, "note": "Helped $registrar put the entry right without ruin."},
-        {"type": "emit_trace", "where": "$registry", "fact": "$altered_fact", "text": "An administrative correction filed by $registrar closes the mismatch in $ledger.", "visibility": "public"},
+        {
+          "type": "set_fact",
+          "fact": "$altered_fact",
+          "hidden": false
+        },
+        {
+          "type": "money_transfer",
+          "from": "$registrar",
+          "to": "civic:treasury",
+          "amount": 200,
+          "memo": "Administrative fine for late amendment to $ledger.",
+          "allow_debt": true
+        },
+        {
+          "type": "adjust_trust",
+          "person": "$registrar",
+          "other": "$player",
+          "delta": 30,
+          "note": "Helped $registrar put the entry right without ruin."
+        },
+        {
+          "type": "emit_trace",
+          "where": "$registry",
+          "fact": "$altered_fact",
+          "text": "An administrative correction filed by $registrar closes the mismatch in $ledger.",
+          "visibility": "public"
+        },
         {
           "type": "schedule",
           "after": "10d",
           "effects": [
-            {"type": "emit_trace", "where": "$registry", "fact": "$estate_fact", "text": "With the correction to $ledger logged, the probate queue at $registry cleared on schedule.", "visibility": "public"}
+            {
+              "type": "emit_trace",
+              "where": "$registry",
+              "fact": "$estate_fact",
+              "text": "With the correction to $ledger logged, the probate queue at $registry cleared on schedule.",
+              "visibility": "public"
+            }
           ]
         },
-        {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "voluntary-disclosure-and-settlement", "summary": "$registrar corrected $ledger voluntarily under $oversight's review."}
+        {
+          "type": "resolve_situation",
+          "situation": "altered-death-record",
+          "outcome": "voluntary-disclosure-and-settlement",
+          "summary": "$registrar corrected $ledger voluntarily under $oversight's review."
+        }
       ]
     },
     {
       "id": "heir-and-petitioner-meet",
       "summary": "$heir agrees to meet $petitioner as a distinct person with shared memories and signs a voluntary 800 scrip living stipend before closing.",
       "if": [
-        {"type": "value_compare", "subject": "$registry", "key": "meeting_held", "op": "==", "value": true}
+        {
+          "type": "value_compare",
+          "subject": "$registry",
+          "key": "meeting_held",
+          "op": "==",
+          "value": true
+        }
       ],
       "effects": [
-        {"type": "contract_set", "contract": "$estate_stipend", "status": "active", "parties": ["$heir", "$petitioner"], "amount": 800, "terms": "Voluntary bequest from $heir to $petitioner outside Ceres copy inheritance rules."},
-        {"type": "money_transfer", "from": "$heir", "to": "$petitioner", "amount": 800, "memo": "Voluntary living stipend from the settled estate.", "allow_debt": true},
-        {"type": "adjust_trust", "person": "$petitioner", "other": "$player", "delta": 35, "note": "Made the meeting with $heir possible."},
-        {"type": "adjust_trust", "person": "$heir", "other": "$player", "delta": 20, "note": "Respected the Mourner's boundary during mediation."},
-        {"type": "emit_trace", "where": "$plaza", "fact": "$estate_fact", "text": "$heir and $petitioner met quietly at $plaza before the settlement closed.", "visibility": "public"},
+        {
+          "type": "contract_set",
+          "contract": "$estate_stipend",
+          "status": "active",
+          "parties": [
+            "$heir",
+            "$petitioner"
+          ],
+          "amount": 800,
+          "terms": "Voluntary bequest from $heir to $petitioner outside Ceres copy inheritance rules."
+        },
+        {
+          "type": "money_transfer",
+          "from": "$heir",
+          "to": "$petitioner",
+          "amount": 800,
+          "memo": "Voluntary living stipend from the settled estate.",
+          "allow_debt": true
+        },
+        {
+          "type": "adjust_trust",
+          "person": "$petitioner",
+          "other": "$player",
+          "delta": 35,
+          "note": "Made the meeting with $heir possible."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "$heir",
+          "other": "$player",
+          "delta": 20,
+          "note": "Respected the Mourner's boundary during mediation."
+        },
+        {
+          "type": "emit_trace",
+          "where": "$plaza",
+          "fact": "$estate_fact",
+          "text": "$heir and $petitioner met quietly at $plaza before the settlement closed.",
+          "visibility": "public"
+        },
         {
           "type": "schedule",
           "after": "10d",
           "effects": [
-            {"type": "contract_set", "contract": "$estate_release", "status": "active", "parties": ["$heir", "$registry"], "amount": 3800, "terms": "Final probate release filed by $heir at $registry with voluntary stipend paid."},
-            {"type": "money_transfer", "from": "external:probate-estate", "to": "$heir", "amount": 3800, "memo": "Residual probate estate released to $heir at $registry.", "allow_debt": true},
-            {"type": "emit_trace", "where": "$registry", "fact": "$estate_fact", "text": "Probate notice at $registry closed the estate with $petitioner's voluntary stipend recorded.", "visibility": "public"}
+            {
+              "type": "contract_set",
+              "contract": "$estate_release",
+              "status": "active",
+              "parties": [
+                "$heir",
+                "$registry"
+              ],
+              "amount": 3800,
+              "terms": "Final probate release filed by $heir at $registry with voluntary stipend paid."
+            },
+            {
+              "type": "money_transfer",
+              "from": "external:probate-estate",
+              "to": "$heir",
+              "amount": 3800,
+              "memo": "Residual probate estate released to $heir at $registry.",
+              "allow_debt": true
+            },
+            {
+              "type": "emit_trace",
+              "where": "$registry",
+              "fact": "$estate_fact",
+              "text": "Probate notice at $registry closed the estate with $petitioner's voluntary stipend recorded.",
+              "visibility": "public"
+            }
           ]
         },
-        {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "heir-and-petitioner-meet", "summary": "$heir met $petitioner and provided a voluntary stipend before closing."}
+        {
+          "type": "resolve_situation",
+          "situation": "altered-death-record",
+          "outcome": "heir-and-petitioner-meet",
+          "summary": "$heir met $petitioner and provided a voluntary stipend before closing."
+        }
       ]
     },
     {
       "id": "record-exposed-audit-frozen",
       "summary": "The altered date in $ledger is filed directly with $oversight; $registrar is suspended pending review and the estate settlement is frozen.",
       "if": [
-        {"type": "any", "conds": [
-          {"type": "value_compare", "subject": "$registry", "key": "audit_filed", "op": "==", "value": true},
-          {"type": "fact_visible", "fact": "$altered_fact", "hidden": false}
-        ]}
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "value_compare",
+              "subject": "$registry",
+              "key": "audit_filed",
+              "op": "==",
+              "value": true
+            },
+            {
+              "type": "fact_visible",
+              "fact": "$altered_fact",
+              "hidden": false
+            }
+          ]
+        }
       ],
       "effects": [
-        {"type": "person_job", "person": "$registrar", "title": null, "place": null, "pay": 0},
-        {"type": "set_fact", "fact": "$altered_fact", "hidden": false},
-        {"type": "set_fact", "fact": "$note_fact", "hidden": false},
-        {"type": "adjust_trust", "person": "$registrar", "other": "$player", "delta": -45, "note": "Reported the altered entry to $oversight."},
-        {"type": "emit_trace", "where": "$registry", "fact": "$altered_fact", "text": "$oversight suspended $registrar and froze pending settlements at $registry pending audit of $ledger.", "visibility": "public"},
+        {
+          "type": "person_job",
+          "person": "$registrar",
+          "title": null,
+          "place": null,
+          "pay": 0
+        },
+        {
+          "type": "set_fact",
+          "fact": "$altered_fact",
+          "hidden": false
+        },
+        {
+          "type": "set_fact",
+          "fact": "$note_fact",
+          "hidden": false
+        },
+        {
+          "type": "adjust_trust",
+          "person": "$registrar",
+          "other": "$player",
+          "delta": -45,
+          "note": "Reported the altered entry to $oversight."
+        },
+        {
+          "type": "emit_trace",
+          "where": "$registry",
+          "fact": "$altered_fact",
+          "text": "$oversight suspended $registrar and froze pending settlements at $registry pending audit of $ledger.",
+          "visibility": "public"
+        },
         {
           "type": "schedule",
           "after": "14d",
           "effects": [
-            {"type": "emit_trace", "where": "$registry", "fact": "$altered_fact", "text": "Ethics review posted a hearing date at $registry covering the altered date in $ledger.", "visibility": "public"}
+            {
+              "type": "emit_trace",
+              "where": "$registry",
+              "fact": "$altered_fact",
+              "text": "Ethics review posted a hearing date at $registry covering the altered date in $ledger.",
+              "visibility": "public"
+            }
           ]
         },
-        {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "record-exposed-audit-frozen", "summary": "$registrar was suspended pending an audit of $ledger, freezing the settlement."}
+        {
+          "type": "resolve_situation",
+          "situation": "altered-death-record",
+          "outcome": "record-exposed-audit-frozen",
+          "summary": "$registrar was suspended pending an audit of $ledger, freezing the settlement."
+        }
       ]
     }
   ],
@@ -292,10 +847,38 @@
       "chance": 0.6,
       "summary": "$heir signs the final release at $registry with no transfer to $petitioner. $registrar quietly archives the discrepancy in $ledger and the file closes.",
       "effects": [
-        {"type": "contract_set", "contract": "$estate_release", "status": "active", "parties": ["$heir", "$registry"], "amount": 3800, "terms": "Final probate release filed by $heir at $registry under Ceres law."},
-        {"type": "money_transfer", "from": "external:probate-estate", "to": "$heir", "amount": 3800, "memo": "Residual probate estate released to $heir at $registry.", "allow_debt": true},
-        {"type": "emit_trace", "where": "$registry", "fact": "$estate_fact", "text": "Public noticeboard at $registry marks the estate settled and closed in favour of $heir.", "visibility": "public"},
-        {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "settlement-closes-estranged", "summary": "The settlement closed under Ceres law with $heir and $petitioner still estranged."}
+        {
+          "type": "contract_set",
+          "contract": "$estate_release",
+          "status": "active",
+          "parties": [
+            "$heir",
+            "$registry"
+          ],
+          "amount": 3800,
+          "terms": "Final probate release filed by $heir at $registry under Ceres law."
+        },
+        {
+          "type": "money_transfer",
+          "from": "external:probate-estate",
+          "to": "$heir",
+          "amount": 3800,
+          "memo": "Residual probate estate released to $heir at $registry.",
+          "allow_debt": true
+        },
+        {
+          "type": "emit_trace",
+          "where": "$registry",
+          "fact": "$estate_fact",
+          "text": "Public noticeboard at $registry marks the estate settled and closed in favour of $heir.",
+          "visibility": "public"
+        },
+        {
+          "type": "resolve_situation",
+          "situation": "altered-death-record",
+          "outcome": "settlement-closes-estranged",
+          "summary": "The settlement closed under Ceres law with $heir and $petitioner still estranged."
+        }
       ]
     },
     {
@@ -303,25 +886,1152 @@
       "chance": 0.4,
       "summary": "The $note reaches $oversight's desk. $registrar is suspended pending audit of $ledger and the estate remains frozen for months.",
       "effects": [
-        {"type": "person_job", "person": "$registrar", "title": null, "place": null, "pay": 0},
-        {"type": "set_fact", "fact": "$altered_fact", "hidden": false},
-        {"type": "set_fact", "fact": "$note_fact", "hidden": false},
-        {"type": "emit_trace", "where": "$registry", "fact": "$note_fact", "text": "Notice at $registry announces an ethics review into a twelve-year-old timestamp in $ledger.", "visibility": "public"},
-        {"type": "resolve_situation", "situation": "altered-death-record", "outcome": "anonymous-note-triggers-audit", "summary": "The $note forced an audit of $ledger and suspended $registrar."}
+        {
+          "type": "person_job",
+          "person": "$registrar",
+          "title": null,
+          "place": null,
+          "pay": 0
+        },
+        {
+          "type": "set_fact",
+          "fact": "$altered_fact",
+          "hidden": false
+        },
+        {
+          "type": "set_fact",
+          "fact": "$note_fact",
+          "hidden": false
+        },
+        {
+          "type": "emit_trace",
+          "where": "$registry",
+          "fact": "$note_fact",
+          "text": "Notice at $registry announces an ethics review into a twelve-year-old timestamp in $ledger.",
+          "visibility": "public"
+        },
+        {
+          "type": "resolve_situation",
+          "situation": "altered-death-record",
+          "outcome": "anonymous-note-triggers-audit",
+          "summary": "The $note forced an audit of $ledger and suspended $registrar."
+        }
       ]
     }
   ],
   "traces": [
-    {"id": "trace-probate-posting", "when": "0m", "where_or_who": "$registry", "fact": "$estate_fact", "text": "A probate closing notice pinned at $registry sets ten days left on the estate contested between $petitioner and $heir."},
-    {"id": "trace-petitioner-bench", "when": "0m", "where_or_who": "$plaza", "fact": "$estate_fact", "text": "$petitioner sits near $plaza holding a worn printed photograph with no legal claim to the estate."},
-    {"id": "trace-redirected-mail", "when": "0m", "where_or_who": "$heir_desk", "fact": "$grief_fact", "text": "$heir redirects any letter bearing the original name away from $heir_desk."},
-    {"id": "trace-clinic-memory", "when": "0m", "where_or_who": "$clinic", "fact": "$witness_fact", "text": "$witness at $clinic remembers the morning $petitioner woke and asked after $heir."},
-    {"id": "trace-courier-whisper", "when": "0m", "where_or_who": "$courier", "fact": "$note_fact", "text": "$courier overheard talk at $registry about an unsigned drop-box note naming an old timestamp."}
+    {
+      "id": "trace-probate-posting",
+      "when": "0m",
+      "where_or_who": "$registry",
+      "fact": "$estate_fact",
+      "text": "A probate closing notice pinned at $registry sets ten days left on the estate contested between $petitioner and $heir."
+    },
+    {
+      "id": "trace-petitioner-bench",
+      "when": "0m",
+      "where_or_who": "$plaza",
+      "fact": "$estate_fact",
+      "text": "$petitioner sits near $plaza holding a worn printed photograph with no legal claim to the estate."
+    },
+    {
+      "id": "trace-redirected-mail",
+      "when": "0m",
+      "where_or_who": "$heir_desk",
+      "fact": "$grief_fact",
+      "text": "$heir redirects any letter bearing the original name away from $heir_desk."
+    },
+    {
+      "id": "trace-clinic-memory",
+      "when": "0m",
+      "where_or_who": "$clinic",
+      "fact": "$witness_fact",
+      "text": "$witness at $clinic remembers the morning $petitioner woke and asked after $heir."
+    },
+    {
+      "id": "trace-courier-whisper",
+      "when": "0m",
+      "where_or_who": "$courier",
+      "fact": "$note_fact",
+      "text": "$courier overheard talk at $registry about an unsigned drop-box note naming an old timestamp."
+    }
   ],
   "ways_in": [
-    {"id": "way-talk-petitioner", "label": "Speak with the petitioner", "where_or_who": "$plaza", "fact": "$estate_fact", "description": "Meet $petitioner at $plaza and hear about the ten-day estate closing deadline and estrangement from $heir."},
-    {"id": "way-check-registry", "label": "Visit the registry desk", "where_or_who": "$registry", "fact": "$note_fact", "description": "Inspect the probate board at $registry or question $registrar about $ledger and the $note."},
-    {"id": "way-clinic-witness", "label": "Ask the intake witness", "where_or_who": "$clinic", "fact": "$witness_fact", "description": "Talk with $witness at $clinic about the day $petitioner woke and the memories carried over."},
-    {"id": "way-approach-heir", "label": "Approach the heir", "where_or_who": "$heir_desk", "fact": "$grief_fact", "description": "Talk with $heir at $heir_desk about the redirected mail and why meeting $petitioner feels harder than the money."}
-  ]
+    {
+      "id": "way-talk-petitioner",
+      "label": "Speak with the petitioner",
+      "where_or_who": "$plaza",
+      "fact": "$estate_fact",
+      "description": "Meet $petitioner at $plaza and hear about the ten-day estate closing deadline and estrangement from $heir."
+    },
+    {
+      "id": "way-check-registry",
+      "label": "Visit the registry desk",
+      "where_or_who": "$registry",
+      "fact": "$note_fact",
+      "description": "Inspect the probate board at $registry or question $registrar about $ledger and the $note."
+    },
+    {
+      "id": "way-clinic-witness",
+      "label": "Ask the intake witness",
+      "where_or_who": "$clinic",
+      "fact": "$witness_fact",
+      "description": "Talk with $witness at $clinic about the day $petitioner woke and the memories carried over."
+    },
+    {
+      "id": "way-approach-heir",
+      "label": "Approach the heir",
+      "where_or_who": "$heir_desk",
+      "fact": "$grief_fact",
+      "description": "Talk with $heir at $heir_desk about the redirected mail and why meeting $petitioner feels harder than the money."
+    }
+  ],
+  "role_claims": [
+    {
+      "who": "$courier",
+      "fact": "$note_fact",
+      "source": "overheard:$registry",
+      "belief": true,
+      "keep_source_private": true,
+      "learned_at": "2260-08-13T15:10",
+      "willing_when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "$registry"
+            },
+            {
+              "type": "asked_about",
+              "topic": "note"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "who": "$petitioner",
+      "fact": "$estate_fact",
+      "source": "document:$registry:probate-file",
+      "belief": true,
+      "keep_source_private": false,
+      "learned_at": "2260-08-10T11:30",
+      "willing_when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "estate"
+            },
+            {
+              "type": "asked_about",
+              "topic": "$heir"
+            },
+            {
+              "type": "asked_about",
+              "topic": "copy"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "who": "$registrar",
+      "fact": "$altered_fact",
+      "source": "personal:altered-entry",
+      "belief": true,
+      "keep_source_private": true,
+      "learned_at": "2248-06-14T16:40",
+      "willing_when": [
+        {
+          "type": "person_knows",
+          "person": "$player",
+          "fact": "$note_fact"
+        }
+      ]
+    },
+    {
+      "who": "$registrar",
+      "fact": "$note_fact",
+      "source": "document:$registry:unsigned-inquiry",
+      "belief": true,
+      "keep_source_private": true,
+      "learned_at": "2260-08-13T08:40",
+      "willing_when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "note"
+            },
+            {
+              "type": "trust_at_least",
+              "person": "$registrar",
+              "other": "$player",
+              "min": 30
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "who": "$registrar",
+      "fact": "$estate_fact",
+      "source": "document:$registry:probate-file",
+      "belief": true,
+      "keep_source_private": false,
+      "learned_at": "2260-08-10T11:00",
+      "willing_when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "$petitioner"
+            },
+            {
+              "type": "asked_about",
+              "topic": "estate"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "who": "$heir",
+      "fact": "$grief_fact",
+      "source": "personal:mourners-funeral",
+      "belief": true,
+      "keep_source_private": true,
+      "learned_at": "2259-12-10T15:00",
+      "willing_when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "mother"
+            },
+            {
+              "type": "asked_about",
+              "topic": "funeral"
+            },
+            {
+              "type": "trust_at_least",
+              "person": "$heir",
+              "other": "$player",
+              "min": 25
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "who": "$heir",
+      "fact": "$estate_fact",
+      "source": "document:$registry:probate-file",
+      "belief": true,
+      "keep_source_private": false,
+      "learned_at": "2260-08-10T12:00",
+      "willing_when": [
+        {
+          "type": "asked_about",
+          "topic": "estate"
+        }
+      ]
+    },
+    {
+      "who": "$witness",
+      "fact": "$witness_fact",
+      "source": "witnessed:$clinic",
+      "belief": true,
+      "keep_source_private": true,
+      "learned_at": "2259-12-14T10:20",
+      "willing_when": [
+        {
+          "type": "any",
+          "conds": [
+            {
+              "type": "asked_about",
+              "topic": "$petitioner"
+            },
+            {
+              "type": "asked_about",
+              "topic": "copy"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "role_topics": {
+    "courier": [
+      {
+        "ask": [
+          "note",
+          "$registry",
+          "gossip",
+          "rumour"
+        ],
+        "says": "I carry sealed envelopes and forget what the lobbies sound like. Keeps me working.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$courier",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "timestamp"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$note_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "note",
+          "$registry",
+          "gossip",
+          "rumour"
+        ],
+        "says": "Wait long enough by $registry counter and you hear things you shouldn't—heard someone slipped an unsigned note in the drop-box about an old timestamp.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$courier",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "timestamp"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$note_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$note_fact",
+        "conveys": "$courier heard someone slipped an unsigned note into $registry drop-box about an old timestamp."
+      }
+    ],
+    "petitioner": [
+      {
+        "ask": [
+          "estate",
+          "probate",
+          "money",
+          "law",
+          "ceres",
+          "prices"
+        ],
+        "says": "Private estate figures stay between me and $registry.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$petitioner",
+                  "other": "$player",
+                  "min": 10
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "estate"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "probate"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$estate_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "estate",
+          "probate",
+          "money",
+          "law",
+          "ceres",
+          "prices"
+        ],
+        "says": "Ceres gave the estate—3,800 scrip residual and the flat—to my heir. The final release is still waiting on their signature.",
+        "when": [
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "meeting_held",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "audit_filed",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$petitioner",
+                "other": "$player",
+                "min": 10
+              },
+              {
+                "type": "asked_about",
+                "topic": "estate"
+              },
+              {
+                "type": "asked_about",
+                "topic": "probate"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$estate_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$estate_fact",
+        "conveys": "$petitioner said Ceres gave the estate (3,800 scrip residual and the flat) to their heir, and the final release still waits on a signature."
+      },
+      {
+        "ask": [
+          "estate",
+          "probate",
+          "money",
+          "law",
+          "ceres",
+          "prices"
+        ],
+        "says": "We finally spoke face to face. It didn't undo the funeral, though it broke the silence.",
+        "when": [
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "meeting_held",
+            "op": "==",
+            "value": true
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$petitioner",
+                "other": "$player",
+                "min": 10
+              },
+              {
+                "type": "asked_about",
+                "topic": "estate"
+              },
+              {
+                "type": "asked_about",
+                "topic": "probate"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$estate_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$estate_fact",
+        "conveys": "$petitioner said they and the heir finally spoke face to face."
+      },
+      {
+        "ask": [
+          "estate",
+          "probate",
+          "money",
+          "law",
+          "ceres",
+          "prices"
+        ],
+        "says": "The ethics review put the registry filings on hold.",
+        "when": [
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "audit_filed",
+            "op": "==",
+            "value": true
+          },
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "meeting_held",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$petitioner",
+                "other": "$player",
+                "min": 10
+              },
+              {
+                "type": "asked_about",
+                "topic": "estate"
+              },
+              {
+                "type": "asked_about",
+                "topic": "probate"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$estate_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$estate_fact",
+        "conveys": "$petitioner said an ethics review put the registry filings on hold."
+      },
+      {
+        "ask": [
+          "$heir",
+          "daughter",
+          "family",
+          "photo"
+        ],
+        "says": "$heir won't see me. I understand why the Mourners bury who we were, even while I carry every memory of our years together.",
+        "when": [
+          {
+            "type": "always"
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "neighbours",
+          "neighbors",
+          "$witness",
+          "$registrar"
+        ],
+        "says": "$witness was gentle the morning I woke up at $clinic. $registrar has been polite about the calendar at $registry.",
+        "when": [
+          {
+            "type": "always"
+          }
+        ],
+        "reveals": null
+      }
+    ],
+    "registrar": [
+      {
+        "ask": [
+          "$petitioner",
+          "estate",
+          "probate",
+          "settlement",
+          "$heir"
+        ],
+        "says": "Pending probate notices are posted on the public board outside. Ask by family name if you have an interest in a file.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$registrar",
+                  "other": "$player",
+                  "min": 10
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "probate"
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "$petitioner"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$estate_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "$petitioner",
+          "estate",
+          "probate",
+          "settlement",
+          "$heir"
+        ],
+        "says": "The $petitioner probate file is open—residual estate of 3,800 scrip plus flat equity, waiting on the heir's final signature.",
+        "when": [
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "self_disclosed",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "audit_filed",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$registrar",
+                "other": "$player",
+                "min": 10
+              },
+              {
+                "type": "asked_about",
+                "topic": "probate"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$petitioner"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$estate_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$estate_fact",
+        "conveys": "$registrar said the $petitioner probate file is open (3,800 scrip residual plus flat equity) and waits on the heir's final signature."
+      },
+      {
+        "ask": [
+          "$petitioner",
+          "estate",
+          "probate",
+          "settlement",
+          "$heir"
+        ],
+        "says": "I filed a formal correction on the old ledger entry. The $petitioner probate still waits on the heir's signature.",
+        "when": [
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "self_disclosed",
+            "op": "==",
+            "value": true
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$registrar",
+                "other": "$player",
+                "min": 10
+              },
+              {
+                "type": "asked_about",
+                "topic": "probate"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$petitioner"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$estate_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$estate_fact",
+        "conveys": "$registrar said a formal correction was filed on the old ledger entry and the $petitioner probate still waits on the heir's signature."
+      },
+      {
+        "ask": [
+          "$petitioner",
+          "estate",
+          "probate",
+          "settlement",
+          "$heir"
+        ],
+        "says": "An ethics review is looking at the archive. Linked probate files are paused until it clears.",
+        "when": [
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "audit_filed",
+            "op": "==",
+            "value": true
+          },
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "self_disclosed",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$registrar",
+                "other": "$player",
+                "min": 10
+              },
+              {
+                "type": "asked_about",
+                "topic": "probate"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$petitioner"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$estate_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$estate_fact",
+        "conveys": "$registrar said an ethics review is looking at the archive and linked probate files are paused."
+      },
+      {
+        "ask": [
+          "note",
+          "inquiry",
+          "drop-box",
+          "date",
+          "ledger",
+          "timestamp"
+        ],
+        "says": "Routine cross-checks happen every quarter. Files stay behind the counter unless you have a docket number.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$registrar",
+                  "other": "$player",
+                  "min": 20
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$note_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "note",
+          "inquiry",
+          "drop-box",
+          "date",
+          "ledger",
+          "timestamp"
+        ],
+        "says": "Someone put an unsigned note in our drop-box asking about a twelve-year-old entry. I am checking the archive myself before anyone turns a clerk's error into a rumour.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$registrar",
+                "other": "$player",
+                "min": 20
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$note_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$note_fact",
+        "conveys": "$registrar said someone put an unsigned note in the drop-box asking about a twelve-year-old entry and is checking the archive directly."
+      },
+      {
+        "ask": [
+          "neighbours",
+          "neighbors",
+          "$oversight"
+        ],
+        "says": "$oversight chairs our ethics desk. Careful head with a tight agenda.",
+        "when": [
+          {
+            "type": "always"
+          }
+        ],
+        "reveals": null
+      }
+    ],
+    "heir": [
+      {
+        "ask": [
+          "mother",
+          "funeral",
+          "$petitioner",
+          "grief"
+        ],
+        "says": "I don't discuss family across an escrow counter.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$heir",
+                  "other": "$player",
+                  "min": 20
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$witness_fact"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$grief_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "mother",
+          "funeral",
+          "$petitioner",
+          "grief"
+        ],
+        "says": "We held a Mourner's funeral for $petitioner. I buried them. I don't want someone walking out of a clinic with that voice asking why I won't open the door.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$heir",
+                "other": "$player",
+                "min": 20
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$witness_fact"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$grief_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$grief_fact",
+        "conveys": "$heir said a Mourner's funeral was held for $petitioner and does not want someone walking out of a clinic with that voice."
+      },
+      {
+        "ask": [
+          "estate",
+          "probate",
+          "settlement",
+          "$registry"
+        ],
+        "says": "Probate questions go to the $registry, not here.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$heir",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$estate_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "estate",
+          "probate",
+          "settlement",
+          "$registry"
+        ],
+        "says": "The estate file hasn't closed yet under Ceres law—final release still needs my signature. It isn't about rushing the money.",
+        "when": [
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "meeting_held",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "audit_filed",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$heir",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$estate_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$estate_fact",
+        "conveys": "$heir said the estate file has not closed yet under Ceres law and the final release still needs her signature."
+      },
+      {
+        "ask": [
+          "estate",
+          "probate",
+          "settlement",
+          "$registry"
+        ],
+        "says": "We sat down and talked. I still haven't decided how I feel, though the file isn't stuck on silence anymore.",
+        "when": [
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "meeting_held",
+            "op": "==",
+            "value": true
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$heir",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$estate_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$estate_fact",
+        "conveys": "$heir said they sat down and talked, though she has not decided how she feels."
+      },
+      {
+        "ask": [
+          "estate",
+          "probate",
+          "settlement",
+          "$registry"
+        ],
+        "says": "The ethics review froze the registry files—nothing moves until they sort it out.",
+        "when": [
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "audit_filed",
+            "op": "==",
+            "value": true
+          },
+          {
+            "type": "value_compare",
+            "subject": "$registry",
+            "key": "meeting_held",
+            "op": "==",
+            "value": false
+          },
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$heir",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$estate_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$estate_fact",
+        "conveys": "$heir said the ethics review froze the registry files until they sort it out."
+      }
+    ],
+    "witness": [
+      {
+        "ask": [
+          "$petitioner",
+          "wake",
+          "waking",
+          "$heir",
+          "intake",
+          "copy",
+          "copies"
+        ],
+        "says": "Intake logs are private. I don't talk about patients at the desk.",
+        "when": [
+          {
+            "type": "not",
+            "cond": {
+              "type": "any",
+              "conds": [
+                {
+                  "type": "trust_at_least",
+                  "person": "$witness",
+                  "other": "$player",
+                  "min": 15
+                },
+                {
+                  "type": "asked_about",
+                  "topic": "$petitioner"
+                },
+                {
+                  "type": "person_knows",
+                  "person": "$player",
+                  "fact": "$estate_fact"
+                }
+              ]
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "$petitioner",
+          "wake",
+          "waking",
+          "$heir",
+          "intake",
+          "copy",
+          "copies"
+        ],
+        "says": "I logged $petitioner's intake the morning she woke in the fresh body. First thing she did was ask for $heir by a childhood name. Some days I hate this desk.",
+        "when": [
+          {
+            "type": "any",
+            "conds": [
+              {
+                "type": "trust_at_least",
+                "person": "$witness",
+                "other": "$player",
+                "min": 15
+              },
+              {
+                "type": "asked_about",
+                "topic": "$petitioner"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "$estate_fact"
+              }
+            ]
+          }
+        ],
+        "reveals": "$witness_fact",
+        "conveys": "$witness logged $petitioner's intake the morning she woke in a fresh body and heard her ask for $heir by a childhood name."
+      }
+    ]
+  }
 }

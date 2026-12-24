@@ -154,66 +154,7 @@
       "seen_as": "Sitting on Deck 3 reading a pocket slate"
     }
   ],
-  "knows": [
-    {
-      "fact": "kestrel4-ravi-default",
-      "belief": true,
-      "source": "personal:signed-contract",
-      "learned_at": "2260-07-15T12:00",
-      "keep_source_private": true,
-      "willing_when": [
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "asked_about",
-              "topic": "debt"
-            },
-            {
-              "type": "asked_about",
-              "topic": "kestrel"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "fact": "kestrel4-occupation-lapse",
-      "belief": true,
-      "source": "told_by:meera-bhatt",
-      "learned_at": "2260-08-02T11:30",
-      "keep_source_private": true,
-      "willing_when": [
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "asked_about",
-              "topic": "rig"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "kestrel4-occupation-lapse"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "fact": "kestrel4-drift-date",
-      "belief": true,
-      "source": "told_by:farid-mensah",
-      "learned_at": "2260-07-10T10:00",
-      "keep_source_private": false,
-      "willing_when": [
-        {
-          "type": "asked_about",
-          "topic": "orbit"
-        }
-      ]
-    }
-  ],
+  "knows": [],
   "appearance": "An anxious man in his early thirties tapping a stack of folded receipts against his palm, dusty scuffed boots.",
   "topics": [
     {
@@ -222,388 +163,12 @@
         "ravi",
         "name",
         "you",
-        "work",
-        "claim",
-        "kestrel"
+        "work"
       ],
-      "says": "Ravi Deshmukh. Small claim-holder trying to sell a clean slice of Kestrel-4 before the calendar eats me alive.",
+      "says": "Ravi Deshmukh. Independent prospector working small Belt claims out of Ceres. Always chasing assay numbers and fuel margins.",
       "when": [
         {
           "type": "always"
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "debt",
-        "note",
-        "1200",
-        "default",
-        "money",
-        "prices",
-        "buy",
-        "stake"
-      ],
-      "says": "Just sorting receipts like half the exchange floor. Ask Farid if you're looking to bid on a share.",
-      "when": [
-        {
-          "type": "not",
-          "cond": {
-            "type": "any",
-            "conds": [
-              {
-                "type": "trust_at_least",
-                "person": "ravi-deshmukh",
-                "other": "$player",
-                "min": 10
-              },
-              {
-                "type": "asked_about",
-                "topic": "buy"
-              },
-              {
-                "type": "asked_about",
-                "topic": "note"
-              },
-              {
-                "type": "asked_about",
-                "topic": "stake"
-              },
-              {
-                "type": "person_knows",
-                "person": "$player",
-                "fact": "kestrel4-ravi-default"
-              },
-              {
-                "type": "person_knows",
-                "person": "$player",
-                "fact": "kestrel4-occupation-lapse"
-              }
-            ]
-          }
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "debt",
-        "note",
-        "1200",
-        "default",
-        "money",
-        "prices",
-        "buy",
-        "stake"
-      ],
-      "says": "I owe 1,200 on the claim note due at month's end. If escrow doesn't close or the rig doesn't wake, the bank takes the whole rock.",
-      "when": [
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "ravi-deshmukh",
-              "other": "$player",
-              "min": 10
-            },
-            {
-              "type": "asked_about",
-              "topic": "buy"
-            },
-            {
-              "type": "asked_about",
-              "topic": "note"
-            },
-            {
-              "type": "asked_about",
-              "topic": "stake"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "kestrel4-ravi-default"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "kestrel4-occupation-lapse"
-            }
-          ]
-        }
-      ],
-      "reveals": "kestrel4-ravi-default",
-      "conveys": "Ravi Deshmukh owes 1,200 on the claim note due at month's end and risks losing the rock to the bank if escrow does not close or the rig does not wake."
-    },
-    {
-      "ask": [
-        "rig",
-        "telemetry",
-        "outage",
-        "occupation",
-        "sanaa"
-      ],
-      "says": "Equipment runs out there on its own cycle. Port office keeps the telemetry board.",
-      "when": [
-        {
-          "type": "not",
-          "cond": {
-            "type": "any",
-            "conds": [
-              {
-                "type": "trust_at_least",
-                "person": "ravi-deshmukh",
-                "other": "$player",
-                "min": 10
-              },
-              {
-                "type": "asked_about",
-                "topic": "buy"
-              },
-              {
-                "type": "asked_about",
-                "topic": "note"
-              },
-              {
-                "type": "asked_about",
-                "topic": "stake"
-              },
-              {
-                "type": "person_knows",
-                "person": "$player",
-                "fact": "kestrel4-ravi-default"
-              },
-              {
-                "type": "person_knows",
-                "person": "$player",
-                "fact": "kestrel4-occupation-lapse"
-              }
-            ]
-          }
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "rig",
-        "telemetry",
-        "outage",
-        "occupation",
-        "sanaa"
-      ],
-      "says": "Automated rig stopped calling home—Meera logged the gap at the port office. I'm trying to scrape up a short charter to restart it.",
-      "when": [
-        {
-          "type": "value_compare",
-          "subject": "kestrel-4",
-          "key": "rig_online",
-          "op": "==",
-          "value": false
-        },
-        {
-          "type": "value_compare",
-          "subject": "kestrel-4",
-          "key": "sale_closed",
-          "op": "==",
-          "value": false
-        },
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "ravi-deshmukh",
-              "other": "$player",
-              "min": 10
-            },
-            {
-              "type": "asked_about",
-              "topic": "buy"
-            },
-            {
-              "type": "asked_about",
-              "topic": "note"
-            },
-            {
-              "type": "asked_about",
-              "topic": "stake"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "kestrel4-ravi-default"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "kestrel4-occupation-lapse"
-            }
-          ]
-        }
-      ],
-      "reveals": "kestrel4-occupation-lapse",
-      "conveys": "Ravi Deshmukh said the automated rig stopped calling home, Meera logged the gap at the port office, and he is trying to arrange a charter to restart it."
-    },
-    {
-      "ask": [
-        "rig",
-        "telemetry",
-        "outage",
-        "occupation",
-        "sanaa"
-      ],
-      "says": "The charter got the rig talking again. At least the occupation layer's back up.",
-      "when": [
-        {
-          "type": "value_compare",
-          "subject": "kestrel-4",
-          "key": "rig_online",
-          "op": "==",
-          "value": true
-        },
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "ravi-deshmukh",
-              "other": "$player",
-              "min": 10
-            },
-            {
-              "type": "asked_about",
-              "topic": "buy"
-            },
-            {
-              "type": "asked_about",
-              "topic": "note"
-            },
-            {
-              "type": "asked_about",
-              "topic": "stake"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "kestrel4-ravi-default"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "kestrel4-occupation-lapse"
-            }
-          ]
-        }
-      ],
-      "reveals": "kestrel4-occupation-lapse",
-      "conveys": "Ravi Deshmukh said the charter got the rig talking again and the occupation layer is back up."
-    },
-    {
-      "ask": [
-        "rig",
-        "telemetry",
-        "outage",
-        "occupation",
-        "sanaa"
-      ],
-      "says": "Escrow closed before the rig woke up—now the audit desk's asking questions about that gap.",
-      "when": [
-        {
-          "type": "value_compare",
-          "subject": "kestrel-4",
-          "key": "sale_closed",
-          "op": "==",
-          "value": true
-        },
-        {
-          "type": "value_compare",
-          "subject": "kestrel-4",
-          "key": "rig_online",
-          "op": "==",
-          "value": false
-        },
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "ravi-deshmukh",
-              "other": "$player",
-              "min": 10
-            },
-            {
-              "type": "asked_about",
-              "topic": "buy"
-            },
-            {
-              "type": "asked_about",
-              "topic": "note"
-            },
-            {
-              "type": "asked_about",
-              "topic": "stake"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "kestrel4-ravi-default"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "kestrel4-occupation-lapse"
-            }
-          ]
-        }
-      ],
-      "reveals": "kestrel4-occupation-lapse",
-      "conveys": "Ravi Deshmukh said escrow closed before the rig woke up and the audit desk is asking about the gap."
-    },
-    {
-      "ask": [
-        "drift",
-        "orbit",
-        "farid"
-      ],
-      "says": "Farid keeps the orbital charts up on the exchange wall—he'll tell you straight if you ask him.",
-      "when": [
-        {
-          "type": "not",
-          "cond": {
-            "type": "any",
-            "conds": [
-              {
-                "type": "trust_at_least",
-                "person": "ravi-deshmukh",
-                "other": "$player",
-                "min": 10
-              },
-              {
-                "type": "asked_about",
-                "topic": "buy"
-              },
-              {
-                "type": "asked_about",
-                "topic": "note"
-              },
-              {
-                "type": "asked_about",
-                "topic": "stake"
-              },
-              {
-                "type": "person_knows",
-                "person": "$player",
-                "fact": "kestrel4-ravi-default"
-              },
-              {
-                "type": "person_knows",
-                "person": "$player",
-                "fact": "kestrel4-occupation-lapse"
-              }
-            ]
-          }
         }
       ],
       "reveals": null
@@ -612,20 +177,7 @@
       "ask": [
         "earth"
       ],
-      "says": "Earth syndicates can wait out a twelve-year drift without sweating. Small holders can't.",
-      "when": [
-        {
-          "type": "always"
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "long life",
-        "long-life"
-      ],
-      "says": "I'd trade forty extra years just to clear a 1,200 note before it hits default.",
+      "says": "Earth syndicates can wait out decades-long orbital swings without sweating. Small holders can't.",
       "when": [
         {
           "type": "always"
@@ -648,48 +200,43 @@
     },
     {
       "ask": [
-        "drift",
-        "orbit",
-        "farid"
+        "bunk",
+        "deck 3",
+        "prices"
       ],
-      "says": "Farid says Kestrel-4 drifts out of Ceres's protection in twelve years. Twelve years sounds long until you're trying to sell before closing.",
+      "says": "Deck 3 runs 18 a night. Keeps a roof over my charts while I sort out my next run.",
       "when": [
         {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "ravi-deshmukh",
-              "other": "$player",
-              "min": 10
-            },
-            {
-              "type": "asked_about",
-              "topic": "buy"
-            },
-            {
-              "type": "asked_about",
-              "topic": "note"
-            },
-            {
-              "type": "asked_about",
-              "topic": "stake"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "kestrel4-ravi-default"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "kestrel4-occupation-lapse"
-            }
-          ]
+          "type": "always"
         }
       ],
-      "reveals": "kestrel4-drift-date",
-      "conveys": "Ravi Deshmukh said Farid told him Kestrel-4 drifts out of Ceres's protection in twelve years."
+      "reveals": null
+    },
+    {
+      "ask": [
+        "long life",
+        "long-life"
+      ],
+      "says": "Long-life clinics cost more than most small prospectors clear in a decade. I just want to stay solvent.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "copy",
+        "copies"
+      ],
+      "says": "A fresh copy wouldn't inherit my claim filings anyway—Ceres law treats them as a new person.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ],
   "greeting": "Oh—morning. Sorry, I was counting slips. Are you buying, or just passing through?",
