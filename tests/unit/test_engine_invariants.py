@@ -46,6 +46,11 @@ class EngineInvariantsTests(unittest.TestCase):
         save_delay = self.scratch / "death-delay.db"
         with Engine(save_delay) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT_DIR, clock_mode="test")
+            eng.move("docks-concourse")
+            eng.move("inner-rings-commons")
+            eng.move("middle-rings-plaza")
+            eng.move("clinic-spinning-ward")
+            eng.talk("Sunniva Achebe", topic="hello")
             p_heir = eng.propose_heir_name("Sunniva Achebe")
             eng.confirm(p_heir["proposal_id"], by_player="Name Sunniva")
 
@@ -75,7 +80,13 @@ class EngineInvariantsTests(unittest.TestCase):
         save_reg = self.scratch / "death-reg.db"
         with Engine(save_reg) as eng:
             eng.new_campaign(seed=42, content_dir=REAL_CONTENT_DIR, clock_mode="test")
-            eng.wait("15m")
+            eng.move("docks-concourse")
+            eng.move("inner-rings-commons")
+            eng.move("middle-rings-plaza")
+            eng.move("clinic-spinning-ward")
+            eng.talk("Sunniva Achebe", topic="hello")
+            eng.move("middle-rings-plaza")
+            eng.move("inner-rings-commons")
             eng.move("docks-concourse")
             eng.move("port-office")
             p_heir = eng.propose_heir_name("Sunniva Achebe")

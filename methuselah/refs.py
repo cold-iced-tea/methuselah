@@ -16,7 +16,25 @@ import sqlite3
 from typing import Any
 
 PERSON_REF_RE = re.compile(r"\[\[person:([a-zA-Z0-9_\-]+)\]\]")
+_PROTECTED_TOKEN_RE = re.compile(r"\[\[(\\*)(person:)")
 _BELIEVES_FALSE_RE = re.compile(r"(?i)\bbelieves false:\s*([^\n]+)")
+
+
+def protect_player_text(text: str) -> str:
+    """Escape literal `[[person:` sequences in player-written text so only engine-written tokens expand."""
+    if not text or "[[" not in text:
+        return text
+    return _PROTECTED_TOKEN_RE.sub(lambda m: f"[[{m.group(1)}\\{m.group(2)}", text)
+
+
+def unprotect_player_text(text: str) -> str:
+    """Restore player-written `[[person:` sequences escaped by `protect_player_text`."""
+    if not text or "[[\\" not in text:
+        return text
+    return _PROTECTED_TOKEN_RE.sub(
+        lambda m: f"[[{m.group(1)[1:]}{m.group(2)}" if m.group(1) else m.group(0),
+        text,
+    )
 
 
 def person_ref_token(person_id: str | None) -> str:
@@ -84,9 +102,11 @@ def resolve_person_tokens_in_text(
     people_map: dict[str, tuple[str, str, str]] | None = None,
     mask_ref_override: str | None = None,
 ) -> str:
-    """Expand every `[[person:<id>]]` token in `text` for the current viewer."""
-    if not text or "[[person:" not in text:
+    """Expand every unescaped engine `[[person:<id>]]` token in `text` for the current viewer."""
+    if not text:
         return text
+    if "[[person:" not in text:
+        return unprotect_player_text(text)
     if met_ids is None or people_map is None:
         loaded_met, loaded_map = load_people_projection_cache(conn, viewer_id)
         if met_ids is None:
@@ -104,7 +124,7 @@ def resolve_person_tokens_in_text(
             return name or pid
         return mask_ref_override or opaque_ref or "someone"
 
-    return PERSON_REF_RE.sub(_repl, text)
+    return unprotect_player_text(PERSON_REF_RE.sub(_repl, text))
 
 
 def resolve_person_tokens(

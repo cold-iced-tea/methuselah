@@ -230,8 +230,18 @@ def resolve_person_query(
         raise RefusalError("Unknown person")
     q_low = q.lower()
     here = player_row["location_id"]
-    rows = conn.execute("SELECT * FROM people ORDER BY id ASC").fetchall()
+    all_people = conn.execute("SELECT * FROM people ORDER BY id ASC").fetchall()
     met_ids = met_person_ids(conn, player_row["id"])
+    # Single lookup boundary: knows ONLY people the player has met, living people currently
+    # visible in the same room, and self. Any absent unmet stranger yields the exact same
+    # `RefusalError("Unknown person")` as a name that does not exist.
+    rows = [
+        r
+        for r in all_people
+        if r["id"] == player_row["id"]
+        or r["id"] in met_ids
+        or (r["status"] == "alive" and effective_person_location(conn, r, sim_time)[0] == here)
+    ]
     opening_descs = _opening_descriptions_map(conn)
 
     place_row = conn.execute("SELECT id, name FROM places WHERE id = ?", (here,)).fetchone()
@@ -242,20 +252,12 @@ def resolve_person_query(
             return f"{r['name']} ({r['appearance']})" if r["appearance"] else r["name"]
         return r["appearance"] or f"a resident in their {(int(r['age']) // 10) * 10}s"
 
-    # 1. Exact ID or save-stable opaque ref (e.g. 'person-3').
-    # Finding 12: An opaque ref only resolves if the person is met or currently present here,
-    # so guessing an unseen ref like 'person-10' never identifies an absent stranger.
+    # 1. Exact ID or save-stable opaque ref (e.g. 'person-3') among known/visible people only.
     for r in rows:
         if r["id"] == q or r["id"].lower() == q_low:
             return r
         if r["opaque_ref"] and r["opaque_ref"].lower() == q_low:
-            is_present = (
-                r["status"] == "alive"
-                and effective_person_location(conn, r, sim_time)[0] == here
-            )
-            if r["id"] in met_ids or is_present:
-                return r
-            raise RefusalError("Unknown person")
+            return r
 
     # 2. Exact name
     for r in rows:

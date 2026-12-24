@@ -34,6 +34,7 @@ from methuselah.refs import (
     load_people_projection_cache,
     resolve_person_tokens,
     resolve_person_tokens_in_text,
+    unprotect_player_text,
 )
 from methuselah.situations import (
     _extract_unlearned_target_facts,
@@ -559,10 +560,12 @@ def person_ref_for_viewer(
     *,
     storyteller: bool = False,
 ) -> str:
-    """Return person_id if met (or storyteller), else their stable opaque ref."""
+    """Return person_id if met, deceased/missing, or storyteller; else their stable opaque ref."""
     if storyteller or person_id in met_ids:
         return person_id
-    row = conn.execute("SELECT opaque_ref FROM people WHERE id = ?", (person_id,)).fetchone()
+    row = conn.execute("SELECT opaque_ref, status FROM people WHERE id = ?", (person_id,)).fetchone()
+    if row is not None and row["status"] != "alive":
+        return person_id
     if row is not None and row["opaque_ref"]:
         return str(row["opaque_ref"])
     return person_id
@@ -1831,8 +1834,7 @@ def _project_event_for_viewer(
     vis_accounts: set[str],
     vis_contracts: set[str],
     vis_promise_ids: set[str],
-    visited_places: set[str] | None = None,
-    claimed_facts: set[str] | None = None,
+    visited_windows: list[tuple[int, int, str]] | None = None,
 ) -> dict[str, Any] | None:
     """Filter one event row and strip private/storyteller fields BEFORE search or about matching."""
     etype = row["event_type"]
@@ -1939,7 +1941,11 @@ def _project_event_for_viewer(
         safe_payload = {k: v for k, v in payload.items() if k != "situation_id"}
 
     elif etype == "heir_named":
-        if payload.get("person_id") != viewer_id and payload.get("heir_id") != viewer_id:
+        if (
+            payload.get("person_id") != viewer_id
+            and payload.get("heir_id") != viewer_id
+            and payload.get("named_person_id") != viewer_id
+        ):
             return None
         safe_payload = payload
 
@@ -2003,14 +2009,16 @@ def _project_event_for_viewer(
         rfid = payload.get("reveals_fact_id")
         if rfid and rfid not in vis_facts:
             return None
-        # Only show traces the viewer actually saw (at a place they visited), personally learned,
-        # or public death notices.
+        # Only show traces the viewer was actually in the room to witness (or public death notices).
         trace_place = payload.get("place_id") or row["location_id"]
+        trace_seq = int(row["seq"])
         is_death_notice = payload.get("channel") == "death_notice"
-        if visited_places is not None and not is_death_notice:
-            saw_place = trace_place in visited_places
-            learned_fact = bool(rfid and claimed_facts is not None and rfid in claimed_facts)
-            if not saw_place and not learned_fact:
+        if visited_windows is not None and not is_death_notice:
+            was_in_room = any(
+                pl == trace_place and w_start <= trace_seq <= w_end
+                for w_start, w_end, pl in visited_windows
+            )
+            if not was_in_room:
                 return None
         safe_payload = {
             k: payload[k]
@@ -2105,28 +2113,39 @@ def view_history(
                 (viewer_id, viewer_id),
             ).fetchall()
         }
-        visited_places: set[str] = set()
+        switch_row = conn.execute(
+            """
+            SELECT MAX(seq) AS s FROM events
+            WHERE event_type = ?
+              AND json_extract(payload_json, '$.new_player_id') = ?
+            """,
+            ("player_switched", viewer_id),
+        ).fetchone()
+        active_from_seq = int(switch_row["s"]) if (switch_row and switch_row["s"] is not None) else 0
         viewer_row = conn.execute("SELECT location_id FROM people WHERE id = ?", (viewer_id,)).fetchone()
-        if viewer_row and viewer_row["location_id"]:
-            visited_places.add(viewer_row["location_id"])
-        for mr in conn.execute(
-            "SELECT location_id, payload_json FROM events WHERE event_type = 'person_moved' AND actor_id = ?",
-            (viewer_id,),
-        ).fetchall():
-            if mr["location_id"]:
-                visited_places.add(mr["location_id"])
-            mp = json.loads(mr["payload_json"])
-            if mp.get("from_place_id"):
-                visited_places.add(mp["from_place_id"])
-            if mp.get("to_place_id"):
-                visited_places.add(mp["to_place_id"])
-        claimed_facts = {
-            r["fact_id"]
-            for r in conn.execute(
-                "SELECT fact_id FROM knowledge_claims WHERE person_id = ?",
-                (viewer_id,),
-            ).fetchall()
-        }
+        move_rows = conn.execute(
+            """
+            SELECT seq, payload_json FROM events
+            WHERE event_type = 'person_moved' AND actor_id = ? AND seq >= ?
+            ORDER BY seq ASC
+            """,
+            (viewer_id, active_from_seq),
+        ).fetchall()
+        visited_windows: list[tuple[int, int, str]] = []
+        inf_seq = 10**12
+        if move_rows:
+            first_from = json.loads(move_rows[0]["payload_json"]).get("from_place_id")
+            if first_from:
+                visited_windows.append((active_from_seq, int(move_rows[0]["seq"]), str(first_from)))
+            for idx, mr in enumerate(move_rows):
+                mp = json.loads(mr["payload_json"])
+                to_pid = mp.get("to_place_id")
+                w_start = int(mr["seq"])
+                w_end = int(move_rows[idx + 1]["seq"]) if idx + 1 < len(move_rows) else inf_seq
+                if to_pid:
+                    visited_windows.append((w_start, w_end, str(to_pid)))
+        elif viewer_row and viewer_row["location_id"]:
+            visited_windows.append((active_from_seq, inf_seq, str(viewer_row["location_id"])))
 
         for r in rows:
             entry = _project_event_for_viewer(
@@ -2138,15 +2157,13 @@ def view_history(
                 vis_accounts=vis_accounts,
                 vis_contracts=vis_contracts,
                 vis_promise_ids=vis_promise_ids,
-                visited_places=visited_places,
-                claimed_facts=claimed_facts,
+                visited_windows=visited_windows,
             )
             if entry is None:
                 continue
             # Fourth review Finding 11: finalize viewer projection BEFORE matching --about / --search
             # so hidden unmet IDs/names never match and displayed opaque refs DO match.
             entry = project_output_for_viewer(conn, viewer_id, entry, storyteller=False)
-            entry = resolve_person_tokens(conn, viewer_id, entry, storyteller=True)
             blob = json.dumps(entry).lower()
             if about and about.lower() not in blob:
                 continue
@@ -2799,34 +2816,79 @@ _SPOKEN_PROSE_KEYS = frozenset(
 )
 
 
-def _is_player_authored_field(parent_obj: dict[str, Any], key: str, parent_key: str) -> bool:
-    """Return True when (parent_obj, key) holds player-authored text that must never be mapped to opaque refs."""
+def _is_pure_player_authored_field(parent_obj: dict[str, Any], key: str, parent_key: str) -> bool:
+    """Return True when (parent_obj, key) holds purely player-written text that must NEVER be scanned for refs."""
     if key in _PLAYER_ECHO_KEYS:
         return True
     if key == "text":
-        # Transcripts (`record` / `transcript_recorded`), player promises, and improvised attempt text
+        # Transcripts (`record` / `transcript_recorded`) and improvised attempt text
         if (
             "with" in parent_obj
             or "with_person_id" in parent_obj
-            or "promise_id" in parent_obj
-            or ("by" in parent_obj and "to" in parent_obj and "status" in parent_obj)
-            or parent_key == "promises"
             or "acts" in parent_obj
             or "step_count" in parent_obj
+            or parent_obj.get("type") == "improvised_attempt_applied"
         ):
             return True
+    if key == "note" and "promise_id" in parent_obj and "status" in parent_obj:
+        return True
     if key == "description":
-        # Player payment memos in ledger/history
-        if parent_obj.get("type") == "payment" or parent_obj.get("entry_type") == "payment":
-            return True
-    if key == "summary":
-        # Proposals and pay/promise confirmations whose entity labels were already safely formatted by the engine
+        # Player payment memos and custom-contract hold/refund memos in ledger/history/meal_received
         if (
-            "proposal_id" in parent_obj
-            and parent_obj.get("action") in ("pay", "promise_add", "attempt")
-        ) or ("paid" in parent_obj and "reason" in parent_obj) or ("promise_id" in parent_obj and "text" in parent_obj):
+            parent_obj.get("type") == "payment"
+            or parent_obj.get("entry_type") == "payment"
+            or ("vendor_id" in parent_obj and "paid" in parent_obj)
+            or (
+                (
+                    parent_obj.get("type") in ("contract_hold", "contract_refund")
+                    or parent_obj.get("entry_type") in ("contract_hold", "contract_refund")
+                )
+                and bool(re.search(r"\bcontract-\d+\b", str(parent_obj.get("description") or "")))
+            )
+        ):
+            return True
+    if key in ("title", "terms", "terms_text"):
+        # Player-authored custom contract titles and terms (id like contract-0001)
+        cid = str(parent_obj.get("id") or parent_obj.get("contract_id") or "")
+        if re.match(r"^contract-\d+$", cid):
             return True
     return False
+
+
+def _is_mixed_engine_and_player_field(parent_obj: dict[str, Any], key: str, parent_key: str) -> bool:
+    """Return True when a field mixes engine-authored `[[person:...]]` tokens with protected player text."""
+    if key == "text":
+        if (
+            "promise_id" in parent_obj
+            or ("by" in parent_obj and "to" in parent_obj and "status" in parent_obj)
+            or parent_key == "promises"
+        ):
+            return True
+    if key == "summary":
+        if (
+            ("proposal_id" in parent_obj and parent_obj.get("action") in ("pay", "promise_add", "attempt", "contract_offer"))
+            or ("paid" in parent_obj and "reason" in parent_obj)
+            or ("promise_id" in parent_obj and "text" in parent_obj)
+            or ("promiser_id" in parent_obj and "promisee_id" in parent_obj)
+            or ("action" in parent_obj and parent_obj.get("action") in ("pay", "promise_add", "attempt", "contract_offer"))
+        ):
+            return True
+    return False
+
+
+class _ProjectedDict(dict):
+    """Dict subclass marking an output structure already projected for `(viewer_id, storyteller)`.
+
+    Behaves identically to `dict` for JSON serialization, equality, and indexing, while making
+    `project_output_for_viewer` strictly idempotent so already-projected player text is never
+    re-scanned on a second exit pass.
+    """
+
+    __slots__ = ("_projected_for",)
+
+    def __init__(self, data: dict[str, Any], projected_for: tuple[str, bool]) -> None:
+        super().__init__(data)
+        self._projected_for = projected_for
 
 
 def project_output_for_viewer(
@@ -2841,8 +2903,12 @@ def project_output_for_viewer(
     estate/cause fields from death results, and on sealed saves also removes raw event counts,
     sequence numbers, and internal fact IDs so paired saves remain indistinguishable.
     """
+    proj_key = (str(viewer_id or ""), bool(storyteller))
+    if isinstance(data, _ProjectedDict) and getattr(data, "_projected_for", None) == proj_key:
+        return data
     if storyteller:
-        return resolve_person_tokens(conn, viewer_id, data, storyteller=True)
+        res_st = resolve_person_tokens(conn, viewer_id, data, storyteller=True)
+        return _ProjectedDict(res_st, proj_key) if isinstance(res_st, dict) else res_st
     if not viewer_id:
         return data
     sealed = is_save_sealed(conn)
@@ -2865,6 +2931,8 @@ def project_output_for_viewer(
             return s
 
     def _walk(obj: Any, *, key_name: str = "") -> Any:
+        if isinstance(obj, _ProjectedDict) and getattr(obj, "_projected_for", None) == proj_key:
+            return obj
         if isinstance(obj, dict):
             # Preserve public death notices while stripping private estate/unofficial cause fields.
             if (
@@ -2893,8 +2961,30 @@ def project_output_for_viewer(
                     # `talk` response: the player just met this person.
                     out[k] = v
                     continue
-                if isinstance(v, str) and _is_player_authored_field(obj, str(k), key_name):
-                    # Keep player-authored text verbatim while still expanding engine `[[person:...]]` refs!
+                if isinstance(v, list) and k in ("doing", "promises", "obligations", "sentences") and "sentences" in obj:
+                    # Recap lists combine engine `[[person:...]]` tokens with protected player text:
+                    # expand only engine tokens without rewriting player-typed IDs/names into opaque refs.
+                    out[k] = [
+                        resolve_person_tokens_in_text(
+                            conn,
+                            viewer_id,
+                            item,
+                            storyteller=False,
+                            met_ids=met_ids,
+                            people_map=people_map,
+                        )
+                        if isinstance(item, str)
+                        else _walk(item, key_name=str(k))
+                        for item in v
+                    ]
+                    continue
+                if isinstance(v, str) and _is_pure_player_authored_field(obj, str(k), key_name):
+                    # Pure player-written text: NEVER scan for person tokens or unmet names!
+                    out[k] = unprotect_player_text(v)
+                    continue
+                if isinstance(v, str) and _is_mixed_engine_and_player_field(obj, str(k), key_name):
+                    # Mixed engine+player text: expand ONLY unescaped engine `[[person:...]]` tokens,
+                    # leaving protected player text verbatim without rewriting unmet names.
                     out[k] = resolve_person_tokens_in_text(
                         conn,
                         viewer_id,
@@ -2934,9 +3024,9 @@ def project_output_for_viewer(
                         }
                         if not sealed:
                             obs_entry["fact"] = obs_fid
-                        out["facts_learned"] = [obs_entry]
+                        out["facts_learned"] = [_ProjectedDict(obs_entry, proj_key)]
                         break
-            return out
+            return _ProjectedDict(out, proj_key)
         if isinstance(obj, list):
             return [_walk(item, key_name=key_name) for item in obj]
         if isinstance(obj, str):
@@ -2948,7 +3038,7 @@ def project_output_for_viewer(
                 met_ids=met_ids,
                 people_map=people_map,
             )
-            val = _strip_believes_false_prefix(val) if sealed else val
+            val = _strip_believes_false_prefix(val)
             if key_name in _SPOKEN_PROSE_KEYS:
                 return _replace_unmet_with_natural(val, id_to_desc, name_to_desc)
             return _replace_unmet_in_text(val, id_to_ref, name_to_ref)

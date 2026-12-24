@@ -23,7 +23,7 @@ class TestAuthorityAndTranscripts(MethuselahTestCase):
             ("promise", "add", "--to", "wanjiru-lindqvist", "--text", "I will pay tomorrow"),
             ("job", "take", "counter-shift"),
             ("tell", "tunde-bhatt", "--fact", "margin-crew-tab"),
-            ("heir", "name", "sunniva-achebe"),
+            ("heir", "name", "wanjiru-lindqvist"),
             ("contract", "offer", "margin-seal-loan"),
         ]
 

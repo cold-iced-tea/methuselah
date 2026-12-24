@@ -86,12 +86,23 @@ def _pretty_id(raw: Any) -> str:
     return s.replace("-", " ").replace("_", " ").strip()
 
 
-def _format_history_sentence(ev: dict[str, Any]) -> str | None:
+def _pretty_person_name(raw: Any) -> str:
+    s = _pretty_id(raw)
+    if not s:
+        return "Someone"
+    if s.startswith(("person-", "note-")) and s.split("-", 1)[1].isdigit():
+        return s
+    return " ".join(w.capitalize() for w in s.split())
+
+
+def _format_history_sentence(ev: dict[str, Any], *, viewer_id: str = "") -> str | None:
     """Turn one history event into a plain English sentence for players (no internal ids or event names)."""
     etype = ev.get("type", "")
     p = ev.get("payload") or {}
-    actor = ev.get("actor") or ""
+    actor = str(ev.get("actor") or "")
     place = ev.get("place") or ""
+    is_self = (not viewer_id) or (actor == viewer_id)
+    actor_label = _pretty_person_name(actor)
 
     if etype == "proposal_confirmed":
         # The actual resulting event (ledger_posted, job_taken, promise_created, etc.) carries the story.
@@ -99,53 +110,63 @@ def _format_history_sentence(ev: dict[str, Any]) -> str | None:
     if etype == "person_moved":
         dest = _pretty_id(p.get("to_place_id") or place)
         mins = p.get("minutes")
-        return f"You walked to {dest} ({mins}m)." if mins else f"You walked to {dest}."
+        subj = "You" if is_self else actor_label
+        return f"{subj} walked to {dest} ({mins}m)." if mins else f"{subj} walked to {dest}."
     if etype == "dialogue_talked":
-        who = _pretty_id(p.get("person_id"))
         topic = (p.get("topic") or "").strip()
-        return f"You spoke with {who} about {topic}." if topic else f"You spoke with {who}."
+        if is_self:
+            who = _pretty_id(p.get("person_id"))
+            return f"You spoke with {who} about {topic}." if topic else f"You spoke with {who}."
+        return f"{actor_label} spoke with you about {topic}." if topic else f"{actor_label} spoke with you."
     if etype == "dialogue_told":
-        who = _pretty_id(p.get("to_person_id"))
         fact = p.get("note") or _pretty_id(p.get("fact_id"))
-        return f"You told {who} about {fact}."
+        if is_self:
+            who = _pretty_id(p.get("to_person_id"))
+            return f"You told {who} about {fact}."
+        return f"{actor_label} told you about {fact}."
     if etype == "transcript_recorded":
-        who = _pretty_id(p.get("with_person_id"))
+        who = _pretty_id(p.get("with_person_id")) if is_self else actor_label
         text = p.get("text", "")
         return f"Conversation with {who}: {text}"
     if etype == "person_woken":
         who = _pretty_id(p.get("person_id"))
-        return f"You woke {who}."
+        subj = "You" if is_self else actor_label
+        return f"{subj} woke {who}."
     if etype == "ledger_posted":
         entry_type = p.get("entry_type", "")
         desc = p.get("description", "")
         lines = p.get("lines") or []
         if entry_type == "opening":
             pos = [int(l["delta"]) for l in lines if int(l.get("delta", 0)) > 0]
-            if pos:
+            if pos and ((not viewer_id) or any(l.get("account_id") == viewer_id for l in lines)):
                 return f"You arrived with {pos[0]} scrip."
         if len(lines) == 2:
             out_l = next((l for l in lines if int(l.get("delta", 0)) < 0), None)
             in_l = next((l for l in lines if int(l.get("delta", 0)) > 0), None)
             if out_l and in_l:
                 amt = int(in_l["delta"])
-                if out_l["account_id"] == actor:
+                if (viewer_id and out_l["account_id"] == viewer_id) or (not viewer_id and out_l["account_id"] == actor):
                     return f"You paid {amt} scrip to {_pretty_id(in_l['account_id'])} ({desc})."
                 return f"{amt} scrip moved from {_pretty_id(out_l['account_id'])} to {_pretty_id(in_l['account_id'])} ({desc})."
         return f"{desc}." if desc else "Scrip changed hands."
     if etype == "job_taken":
-        return f"You took the job {_pretty_id(p.get('job_id'))}."
+        subj = "You" if is_self else actor_label
+        return f"{subj} took the job {_pretty_id(p.get('job_id'))}."
     if etype == "job_worked":
         pay = int(p.get("pay", 0))
         meal = " and a hot meal" if p.get("meal_included") else ""
-        return f"You completed work on {_pretty_id(p.get('job_id'))} and earned {pay} scrip{meal}."
+        subj = "You" if is_self else actor_label
+        return f"{subj} completed work on {_pretty_id(p.get('job_id'))} and earned {pay} scrip{meal}."
     if etype == "job_progress":
         worked = int(p.get("minutes_worked", 0))
         rem = int(p.get("remaining_minutes", 0))
-        return f"You paused {_pretty_id(p.get('job_id'))} ({worked}m worked, {rem}m remaining)."
+        subj = "You" if is_self else actor_label
+        return f"{subj} paused {_pretty_id(p.get('job_id'))} ({worked}m worked, {rem}m remaining)."
     if etype == "job_ended":
         if p.get("status") == "expired":
             return f"The offer {_pretty_id(p.get('job_id'))} expired."
-        return f"You left the job {_pretty_id(p.get('job_id'))}."
+        subj = "You" if is_self else actor_label
+        return f"{subj} left the job {_pretty_id(p.get('job_id'))}."
     if etype == "meal_received":
         return f"Meal: {p.get('description') or 'You had a hot meal.'}"
     if etype == "notice_observed":
@@ -160,19 +181,30 @@ def _format_history_sentence(ev: dict[str, Any]) -> str | None:
         left = int(p.get("nights_after", 0))
         return f"Paid for {added} bunk {'night' if added == 1 else 'nights'} ({left} paid)."
     if etype == "promise_created":
-        return f"You promised {_pretty_id(p.get('promisee_id'))}: {p.get('summary', '')}"
+        promiser = str(p.get("promiser_id") or actor or "")
+        if (not viewer_id) or promiser == viewer_id:
+            return f"You promised {_pretty_id(p.get('promisee_id'))}: {p.get('summary', '')}"
+        return f"{_pretty_person_name(promiser)} promised you: {p.get('summary', '')}"
     if etype == "promise_resolved":
-        return f"Your promise ({p.get('promise_id', '')}) was marked {p.get('status', '')}."
+        if is_self:
+            return f"Your promise ({p.get('promise_id', '')}) was marked {p.get('status', '')}."
+        return f"Promise ({p.get('promise_id', '')}) was marked {p.get('status', '')}."
     if etype in ("contract_offered", "contract_signed", "contract_activated", "contract_ended", "contract_upserted"):
         cid = _pretty_id(p.get("contract_id"))
         st = p.get("status") or etype.replace("contract_", "")
         return f"Contract {cid} was {st}."
     if etype == "heir_named":
-        who = _pretty_id(p.get("named_person_id") or p.get("heir_id"))
-        if p.get("accepted") is False:
-            return f"You named {who} as your heir, and they declined."
+        raw_heir = str(p.get("named_person_id") or p.get("heir_id") or "")
         reg = "registered at the office" if p.get("registered") else "declared as intent"
-        return f"You named {who} as your heir ({reg})."
+        if is_self:
+            who = _pretty_id(raw_heir)
+            if p.get("accepted") is False:
+                return f"You named {who} as your heir, and they declined."
+            return f"You named {who} as your heir ({reg})."
+        target = "you" if (viewer_id and raw_heir == viewer_id) else _pretty_id(raw_heir)
+        if p.get("accepted") is False:
+            return f"{actor_label} named {target} as their heir, and it was declined."
+        return f"{actor_label} named {target} as their heir ({reg})."
     if etype == "person_died":
         name = p.get("name") or _pretty_id(p.get("person_id"))
         cause = p.get("cause")
@@ -185,17 +217,21 @@ def _format_history_sentence(ev: dict[str, Any]) -> str | None:
         return f"Ship {ship} {st}."
     if etype == "trace_added":
         summary = p.get("summary") or p.get("title") or "a notice"
+        if p.get("channel") == "death_notice":
+            return f"Public notice: {summary}"
         return f"You noticed: {summary}"
     if etype == "action_executed":
-        return f"You carried out {_pretty_id(p.get('action_id'))}."
+        subj = "You" if is_self else actor_label
+        return f"{subj} carried out {_pretty_id(p.get('action_id'))}."
     if etype == "improvised_attempt_applied":
-        return f"You tried: {p.get('text', '')}"
+        subj = "You" if is_self else actor_label
+        return f"{subj} tried: {p.get('text', '')}"
     if etype == "campaign_unsealed":
         return "This campaign save was permanently unsealed."
     return None
 
 
-def _format_text(cmd: str, data: Any) -> str:
+def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
     """Render command data as concise, player-safe readable prose or tables (never raw JSON)."""
     if not isinstance(data, dict):
         return str(data)
@@ -681,10 +717,11 @@ def _format_text(cmd: str, data: Any) -> str:
         evs = data.get("events") or []
         if not evs:
             return "Nothing recorded yet."
+        eff_viewer = viewer_id or str(data.get("viewer") or "")
         by_day: list[tuple[str, list[str]]] = []
         day_index: dict[str, int] = {}
         for ev in evs:
-            sentence = _format_history_sentence(ev)
+            sentence = _format_history_sentence(ev, viewer_id=eff_viewer)
             if not sentence:
                 continue
             ts = ev.get("time", "")
@@ -788,7 +825,7 @@ def _format_text(cmd: str, data: Any) -> str:
     return _format_prose_fallback(data)
 
 
-def _emit(ok: bool, payload: Any, *, json_mode: bool, cmd: str = "", exit_code: int = 0) -> int:
+def _emit(ok: bool, payload: Any, *, json_mode: bool, cmd: str = "", exit_code: int = 0, viewer_id: str = "") -> int:
     if json_mode:
         if ok:
             print(json.dumps({"ok": True, "data": payload}, ensure_ascii=True))
@@ -796,7 +833,7 @@ def _emit(ok: bool, payload: Any, *, json_mode: bool, cmd: str = "", exit_code: 
             print(json.dumps({"ok": False, "reason": str(payload)}, ensure_ascii=True))
     else:
         if ok:
-            print(_format_text(cmd, payload))
+            print(_format_text(cmd, payload, viewer_id=viewer_id))
         else:
             print(f"Refused: {payload}" if exit_code == 2 else f"Error: {payload}")
     return exit_code
@@ -1217,7 +1254,7 @@ def main(argv: list[str] | None = None) -> int:
                 viewer_id = ""
             if viewer_id or storyteller:
                 data = project_output_for_viewer(eng.conn, viewer_id, data, storyteller=storyteller)
-            return _emit(True, data, json_mode=json_mode, cmd=cmd, exit_code=0)
+            return _emit(True, data, json_mode=json_mode, cmd=cmd, exit_code=0, viewer_id=viewer_id)
 
     except RefusalError as exc:
         msg = str(exc)

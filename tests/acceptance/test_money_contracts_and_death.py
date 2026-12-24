@@ -150,6 +150,10 @@ class TestMoneyContractsAndDeath(MethuselahTestCase):
         self.assert_ok(self.cli(save, "talk", "dov-amadi", "--topic", "door seal"))
         # Verify Kash knows seal-leak-hidden before death.
         self.assert_ok(self.cli(save, "why", "seal-leak-hidden"))
+        # Meet Sunniva Achebe at the clinic before registering her as heir at the port office.
+        self.assert_ok(self.cli(save, "move", "rings-clinic"))
+        self.assert_ok(self.cli(save, "talk", "sunniva-achebe", "--topic", "hello"))
+        self.assert_ok(self.cli(save, "move", "old-company-decks"))
 
         self.assert_ok(self.cli(save, "move", "docks-counter"))
         self.execute_authoritative(save, "job", "take", "counter-shift")

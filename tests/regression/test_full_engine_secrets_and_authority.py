@@ -130,6 +130,9 @@ class TestFullEngineSecretsAndAuthority(RegressionTestCase):
     def test_full_05a_hold_money_cannot_be_drained_via_attempt_before_signing(self) -> None:
         """Full Finding #5 (HIGH): Only contract operations may touch hold accounts; attempt must not drain a hold."""
         save = self._new_save("full-05a.db")
+        self.assertEqual(_cli(save, "move", "berth-14").returncode, 0)
+        self.assertEqual(_cli(save, "talk", "captain-oyelaran", "--topic", "hello").returncode, 0)
+        self.assertEqual(_cli(save, "move", "wanjiru-counter").returncode, 0)
         r_off = self._confirm_proposal(
             save,
             _cli(
@@ -182,6 +185,9 @@ class TestFullEngineSecretsAndAuthority(RegressionTestCase):
     def test_full_05b_distant_captain_cannot_sign_contract_from_another_place(self) -> None:
         """Full Finding #5 (HIGH): Signing requires both parties present; a distant captain must not sign from afar."""
         save = self._new_save("full-05b.db")
+        self.assertEqual(_cli(save, "move", "berth-14").returncode, 0)
+        self.assertEqual(_cli(save, "talk", "captain-oyelaran", "--topic", "hello").returncode, 0)
+        self.assertEqual(_cli(save, "move", "wanjiru-counter").returncode, 0)
         # Player is at wanjiru-counter; captain-oyelaran is at berth-14!
         r_off = self._confirm_proposal(
             save,
@@ -255,7 +261,13 @@ class TestFullEngineSecretsAndAuthority(RegressionTestCase):
         self.assertEqual(r_prom.returncode, 0, r_prom)
         prom_id = _cli(save, "promise", "list").data["promises"][0]["id"]
 
-        self.assertEqual(_cli(save, "wait", "2h", "--through").returncode, 0)
+        self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(_cli(save, "move", "inner-rings-commons").returncode, 0)
+        self.assertEqual(_cli(save, "move", "middle-rings-plaza").returncode, 0)
+        self.assertEqual(_cli(save, "move", "clinic-spinning-ward").returncode, 0)
+        self.assertEqual(_cli(save, "talk", "sunniva-achebe", "--topic", "hello").returncode, 0)
+        self.assertEqual(_cli(save, "move", "middle-rings-plaza").returncode, 0)
+        self.assertEqual(_cli(save, "move", "inner-rings-commons").returncode, 0)
         self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
         self.assertEqual(_cli(save, "move", "port-office").returncode, 0)
         self.assertEqual(

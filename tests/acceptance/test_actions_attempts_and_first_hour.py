@@ -360,6 +360,7 @@ class TestActionsAttemptsAndFirstHour(MethuselahTestCase):
 
         # Interact using ONLY plain names/descriptions (and the opaque ref from look) — zero hardcoded kebab-case IDs!
         self.assert_ok(self.cli(save, "talk", "young dock loader", "--topic", "hello"))
+        self.assert_ok(self.cli(save, "talk", "Wanjiru Lindqvist", "--topic", "hello"))
         self.execute_authoritative(save, "pay", "Wanjiru Lindqvist", "6", "--for", "bowl of noodles")
         self.assert_ok(self.cli(save, "move", "Old Company Decks, Deck 3"))
         self.assert_ok(self.cli(save, "move", "Wanjiru's Noodle Counter"))

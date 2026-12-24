@@ -331,11 +331,17 @@ class VisibilityTests(unittest.TestCase):
             present_npcs=["wanjiru-lindqvist", "tunde-bhatt"],
         )
 
-        # State 5: Kash learns Dov's secrets (introduced via Wanjiru), dies with an UNSTATED private cause, control switches to heir Sunniva
+        # State 5: Kash learns Dov's secrets (introduced via Wanjiru), meets Sunniva, dies with an UNSTATED private cause, control switches to heir Sunniva
         save5 = self._new_save("sweep-state5.db", seed=1)
         self.assertEqual(_cli(save5, "talk", "wanjiru-lindqvist", "--topic", "dov").returncode, 0)
         self.assertEqual(_cli(save5, "move", "old-company-decks-3").returncode, 0)
         self.assertEqual(self._confirm(save5, _cli(save5, "act", "talk-former-hand")).returncode, 0)
+        self.assertEqual(_cli(save5, "move", "wanjiru-counter").returncode, 0)
+        self.assertEqual(_cli(save5, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(_cli(save5, "move", "inner-rings-commons").returncode, 0)
+        self.assertEqual(_cli(save5, "move", "middle-rings-plaza").returncode, 0)
+        self.assertEqual(_cli(save5, "move", "clinic-spinning-ward").returncode, 0)
+        self.assertEqual(_cli(save5, "talk", "sunniva-achebe", "--topic", "hello").returncode, 0)
         self.assertEqual(self._confirm(save5, _cli(save5, "heir", "name", "sunniva-achebe")).returncode, 0)
         secret_death_cause = "UNSTATED-PRIVATE-DEATH-CAUSE-919"
         self.assertEqual(
@@ -537,23 +543,23 @@ class VisibilityTests(unittest.TestCase):
             0,
         )
         self.assertEqual(
-            self._confirm(save, _cli(save, "promise", "add", "--to", "sunniva-achebe", "--text", "KASH-PROM-SUNNIVA")).returncode,
-            0,
-        )
-        self.assertEqual(
             self._confirm(save, _cli(save, "pay", "wanjiru-lindqvist", "6", "--for", "KASH-NOODLES-777")).returncode,
             0,
         )
-        kash_promises = _cli(save, "promise", "list").data["promises"]
-        p_wanjiru = next(p["id"] for p in kash_promises if p.get("text", p.get("summary")) == "KASH-PROM-WANJIRU")
-        p_sunniva = next(p["id"] for p in kash_promises if p.get("text", p.get("summary")) == "KASH-PROM-SUNNIVA")
 
-        # Walk to clinic and record one conversation WITH Sunniva so Sunniva IS a participant in that one.
+        # Walk to clinic, meet Sunniva, make a promise to her, and record one conversation WITH Sunniva so Sunniva IS a participant in those.
         self.assertEqual(_cli(save, "wait", "15m", "--through").returncode, 0)
         self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
         self.assertEqual(_cli(save, "move", "inner-rings-commons").returncode, 0)
         self.assertEqual(_cli(save, "move", "middle-rings-plaza").returncode, 0)
         self.assertEqual(_cli(save, "move", "clinic-spinning-ward").returncode, 0)
+        self.assertEqual(
+            self._confirm(save, _cli(save, "promise", "add", "--to", "sunniva-achebe", "--text", "KASH-PROM-SUNNIVA")).returncode,
+            0,
+        )
+        kash_promises = _cli(save, "promise", "list").data["promises"]
+        p_wanjiru = next(p["id"] for p in kash_promises if p.get("text", p.get("summary")) == "KASH-PROM-WANJIRU")
+        p_sunniva = next(p["id"] for p in kash_promises if p.get("text", p.get("summary")) == "KASH-PROM-SUNNIVA")
         self.assertEqual(
             _cli(save, "record", "--with", "sunniva-achebe", "--text", "SHARED-WITH-SUNNIVA-777").returncode,
             0,
@@ -832,6 +838,11 @@ class VisibilityTests(unittest.TestCase):
         """Sixth additions: death posts public notice (cause only if officially stated); check gives ok only."""
         # Case A: Unstated private cause -> notice has name and date ONLY
         save_a = self._new_save("sixth-death-private.db", seed=1)
+        self.assertEqual(_cli(save_a, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(_cli(save_a, "move", "inner-rings-commons").returncode, 0)
+        self.assertEqual(_cli(save_a, "move", "middle-rings-plaza").returncode, 0)
+        self.assertEqual(_cli(save_a, "move", "clinic-spinning-ward").returncode, 0)
+        self.assertEqual(_cli(save_a, "talk", "sunniva-achebe", "--topic", "hello").returncode, 0)
         self.assertEqual(self._confirm(save_a, _cli(save_a, "heir", "name", "sunniva-achebe")).returncode, 0)
         self.assertEqual(
             self._confirm(

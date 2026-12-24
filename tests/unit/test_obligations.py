@@ -94,6 +94,7 @@ class ObligationsAndVoyagesTests(unittest.TestCase):
 
     def test_stale_offer_refused_and_custom_offer_expiry_and_cancel(self) -> None:
         with self._new_engine("offer-expiry-cancel") as eng:
+            eng.talk("tunde-bhatt", topic="hello")
             # 1) Past deadline rejected on confirm
             p_stale = eng.propose_contract_offer(counterparty="tunde-bhatt", title="Stale", amount=100, due="1h")
             eng.wait("2h", through=True)
@@ -257,6 +258,7 @@ class ObligationsAndVoyagesTests(unittest.TestCase):
     def test_estate_receivable_during_and_after_probate_and_heir_chain(self) -> None:
         # Unregistered heir (10-day probate delay): receivable arrives at day 63 (after probate) -> goes to Amara
         with self._new_engine("estate-after-probate") as eng:
+            eng.talk("amara-ndiaye", topic="hello")
             self._complete_repair_loan_sign(eng)
             p_heir = eng.propose_heir_name("amara-ndiaye")
             eng.confirm(p_heir["proposal_id"], by_player="yes")
