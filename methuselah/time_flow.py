@@ -27,6 +27,14 @@ from methuselah.ledger import account_balance
 from methuselah.lodging import next_morning_0600, verify_lodging
 from methuselah.obligations import check_berth_conflict, create_obligation, pay_obligation
 from methuselah.operations import RefusalError
+from methuselah.skills import (
+    check_job_proof,
+    effective_skill_rank,
+    maybe_grant_reference,
+    record_skill_practice,
+    select_shift_events,
+    skill_pay_multiplier,
+)
 from methuselah.queue import (
     PRIORITY_OBLIGATION,
     cancel_due_event,
@@ -181,6 +189,11 @@ def validate_job_take(
         raise RefusalError(f"Job '{jid}' is no longer open")
     pid = str(player_row["id"])
     check_job_slot_and_window(conn, job, sim_time, person_id=pid)
+    proof_ok, missing_proof = check_job_proof(conn, job, pid, sim_time)
+    if not proof_ok:
+        raise RefusalError(
+            f"You lack the required proof for '{job['title']}': needs {'; '.join(missing_proof)}"
+        )
     if job["job_kind"] == "shift":
         if player_row["ship_id"] is not None:
             raise RefusalError(f"Cannot take station shift '{job['title']}' while aboard ship")
@@ -652,7 +665,11 @@ def complete_shift(
         )
         return None
 
-    pay = int(job["pay"])
+    base_pay = int(job["pay"])
+    skill_id = job["skill_id"] if "skill_id" in job.keys() else None
+    difficulty = int(job["difficulty"] or 1) if "difficulty" in job.keys() else 1
+    rank_before = effective_skill_rank(conn, person_id, str(skill_id), sim_time) if skill_id else "novice"
+    pay = int(round(base_pay * skill_pay_multiplier(rank_before))) if skill_id else base_pay
     meal_included = bool(job["meal_included"])
     if pay_wages_hook is not None:
         pay_wages_hook(conn, event_log, job=job, person_id=person_id, sim_time=sim_time)
@@ -682,6 +699,32 @@ def complete_shift(
             allow_default=True,
         )
 
+    shift_events = select_shift_events(
+        conn,
+        event_log,
+        person_id=person_id,
+        job_id=job_id,
+        skill_id=str(skill_id) if skill_id else None,
+        rank=rank_before,
+        sim_time=sim_time,
+        location_id=workplace,
+        count=2,
+    )
+    skill_progress = None
+    if skill_id:
+        skill_progress = record_skill_practice(
+            conn,
+            event_log,
+            person_id=person_id,
+            skill_id=str(skill_id),
+            difficulty=difficulty,
+            hours=float(job["duration_hours"]),
+            sim_time=sim_time,
+            location_id=workplace,
+            source=f"shift:{job_id}",
+            employer_id=job["employer_id"],
+        )
+
     if meal_included:
         event_log.append(
             sim_time=sim_time,
@@ -705,12 +748,25 @@ def complete_shift(
             "job_id": job_id,
             "hours": int(job["duration_hours"]),
             "pay": pay,
+            "base_pay": base_pay,
             "meal_included": meal_included,
             "completed_day": today,
             "reset_to_open": bool(job["repeatable"]),
             "complete_job": not bool(job["repeatable"]),
             "outcome_note": f"Completed at {format_human_time(sim_time)}.",
+            "shift_events": shift_events,
+            "skill_progress": skill_progress,
         },
+    )
+    reference_granted = maybe_grant_reference(
+        conn,
+        event_log,
+        person_id=person_id,
+        issuer_id=str(job["employer_id"]),
+        skill_id=str(skill_id) if skill_id else None,
+        job_id=job_id,
+        sim_time=sim_time,
+        location_id=workplace,
     )
     event_log.append(
         sim_time=sim_time,
@@ -736,15 +792,20 @@ def complete_shift(
     )
     bal = account_balance(conn, person_id)
     meal_part = " and got a hot meal" if meal_included else ""
+    merit_part = f" (includes {pay - base_pay} scrip skill merit)" if pay > base_pay else ""
     summary = (
         f"Finished {job['title']} ({int(job['duration_hours'])}h). "
-        f"You were paid {pay} scrip{meal_part} (balance: {bal} scrip)."
+        f"You were paid {pay} scrip{merit_part}{meal_part} (balance: {bal} scrip)."
     )
     return {
         "job_id": job_id,
         "pay": pay,
+        "base_pay": base_pay,
         "meal_included": meal_included,
         "balance": bal,
+        "shift_events": shift_events,
+        "skill_progress": skill_progress,
+        "reference_granted": reference_granted,
         "summary": summary,
     }
 

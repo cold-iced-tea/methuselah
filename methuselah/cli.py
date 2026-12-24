@@ -275,7 +275,8 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
         if bk.get("place_id"):
             nights = int(bk.get("nights_left", 0))
             n_word = "night" if nights == 1 else "nights"
-            b_line = f"Bunk: {nights} paid {n_word} at {bk.get('place_name') or bk['place_id']} ({bk.get('nightly_rate', 18)} scrip/night)"
+            unit_part = f"{bk['unit']}, " if bk.get("unit") else ""
+            b_line = f"Bunk: {nights} paid {n_word} at {bk.get('place_name') or bk['place_id']} ({unit_part}{bk.get('nightly_rate', 18)} scrip/night)"
             if bk.get("warning"):
                 b_line += f" — {bk['warning']}"
             lines.append(b_line)
@@ -330,6 +331,8 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
         lines.append(
             f"You: {pinfo.get('name', '')} | {pinfo.get('money', 0)} scrip | Bunk nights left: {pinfo.get('bunk_nights_left', 0)}"
         )
+        if data.get("your_bunk"):
+            lines.append(str(data["your_bunk"]["summary"]))
         if data.get("people"):
             lines.append("Here:")
             for p in data["people"]:
@@ -399,7 +402,9 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
             for kp in data["known_places"]:
                 mins = f"{kp['minutes']}m" if kp.get("minutes") is not None else "?"
                 lines.append(f"  - {kp['name']} ({mins}, open {kp['open_hours']})")
-        if data.get("bunk"):
+        if data.get("your_bunk"):
+            lines.append(str(data["your_bunk"]["summary"]))
+        elif data.get("bunk"):
             bk = data["bunk"]
             nights = int(bk.get("nights_left", 0))
             n_word = "night" if nights == 1 else "nights"
@@ -633,7 +638,10 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
                 for j in avail:
                     dest = f" -> {j['destination']}" if j.get("destination") else ""
                     due = f" (due {format_human_time(j['due_at'])})" if j.get("due_at") else ""
-                    lines.append(f"  - {j['id']}: {j['title']} ({j['pay']} scrip, {j['duration_hours']}h, {j['kind']} at {j['place']}{dest}{due})")
+                    proof = ""
+                    if j.get("requires_proof") and not j.get("qualified", True) and j.get("missing_proof"):
+                        proof = f" [needs: {'; '.join(j['missing_proof'])}]"
+                    lines.append(f"  - {j['id']}: {j['title']} ({j['pay']} scrip, {j['duration_hours']}h, {j['kind']} at {j['place']}{dest}{due}){proof}")
             return "\n".join(lines) if lines else "No open or active jobs."
         if data.get("status") == "quit":
             return f"Quit job {data['job_id']} at {format_human_time(data['time'])}."
@@ -648,14 +656,106 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
             return "\n".join(lines)
         if data.get("summary"):
             lines = []
+            for se in data.get("shift_events") or []:
+                lines.append(f"  - {se['text']}")
+                if se.get("noticed"):
+                    lines.append(f"    ({se['noticed']})")
             for b in data.get("beats") or []:
                 lines.append(f"  {b['text']}")
             lines.append(str(data["summary"]))
+            sp = data.get("skill_progress")
+            if isinstance(sp, dict):
+                rank_note = f"{sp['skill_name']}: {sp['rank']}"
+                if sp.get("ranked_up"):
+                    rank_note += f" (improved from {sp['previous_rank']})"
+                lines.append(f"  Skill: {rank_note}")
+                if sp.get("better_than_last"):
+                    lines.append(f"  {sp['better_than_last']}")
+                if sp.get("coworker_remark"):
+                    lines.append(f"  {sp['coworker_remark']}")
+            if data.get("reference_granted"):
+                lines.append(f"  Reference: {data['reference_granted'].get('note', 'Written reference granted.')}")
             return "\n".join(lines)
         if data.get("delivered_to"):
             return f"Delivered {data['job_id']} to {data['delivered_to']} (+{data['pay']} scrip). Time is now {format_human_time(data['time'])}."
         if "hours" in data:
             return f"Worked {data['job_id']} for {data['hours']}h (+{data['pay']} scrip). Time is now {format_human_time(data['time'])}."
+
+    if cmd == "course":
+        if "courses" in data:
+            courses = data.get("courses") or []
+            if not courses:
+                return "No courses listed."
+            lines = ["Courses & certificates:"]
+            for c in courses:
+                tag = " [certified]" if c.get("certified") else ""
+                enr = c.get("enrollment")
+                if enr:
+                    tag = f" [enrolled: {enr['drills_done']}/{enr['drills_required']} drills]"
+                lines.append(
+                    f"  - {c['id']}: {c['name']} — {c['price']} scrip at {c['location_name']} "
+                    f"({c['drills_required']} drill days, retake {c['retake_fee']} scrip){tag}"
+                )
+            return "\n".join(lines)
+        if data.get("summary"):
+            lines = [str(data["summary"])]
+            if data.get("next_step"):
+                lines.append(f"Next: {data['next_step']}")
+            return "\n".join(lines)
+
+    if cmd == "skills":
+        lines = []
+        sks = data.get("skills") or []
+        if sks:
+            lines.append("Your standing:")
+            for s in sks:
+                stale = f", {s['staleness']}" if s.get("staleness") and s["staleness"] != "sharp" else ""
+                lines.append(f"  - {s['name']}: {s['rank']}{stale}")
+        else:
+            lines.append("Your standing: novice (no trades practiced yet).")
+        certs = data.get("certificates") or []
+        if certs:
+            lines.append("Certificates:")
+            for c in certs:
+                exp = f", valid until {c['expires_at'][:10]}" if c.get("expires_at") else ""
+                lines.append(f"  - {c['name']} ({c['card_number']}, issued {c['issued_at'][:10]}{exp}) [{c['status']}]")
+        refs = data.get("references") or []
+        if refs:
+            lines.append("References:")
+            for r in refs:
+                lines.append(f"  - {r['from']}: {r['note']}")
+        apprs = data.get("apprenticeships") or []
+        if apprs:
+            lines.append("Apprenticeships:")
+            for a in apprs:
+                lines.append(f"  - [{a['status']}] {a['id']}: {a['role']} in {a['skill_name']} with {a['other']} ({a['sessions_done']} sessions)")
+        return "\n".join(lines)
+
+    if cmd == "masters":
+        ms = data.get("masters") or []
+        if not ms:
+            return "No recognized masters listed."
+        lines = ["Recognized specialists & masters on Ceres:"]
+        for m in ms:
+            where = f" at {m['workplace']}" if m.get("workplace") else ""
+            lines.append(f"  - {m['display']} — {m['skill_name']} ({m['rank']}){where}, typical fee {m['typical_fee']} scrip")
+            if m.get("reputation"):
+                lines.append(f"    {m['reputation']}")
+        return "\n".join(lines)
+
+    if cmd == "apprentice":
+        if "apprenticeships" in data:
+            apprs = data.get("apprenticeships") or []
+            if not apprs:
+                return "No apprenticeships on record."
+            lines = ["Apprenticeships:"]
+            for a in apprs:
+                lines.append(
+                    f"  - [{a['status']}] {a['id']}: {a['role']} in {a['skill_name']} with {a['other']} ({a['sessions_done']} sessions)"
+                )
+            return "\n".join(lines)
+        if data.get("summary"):
+            return str(data["summary"])
 
     if cmd == "contract":
         if "contract" in data:
@@ -869,6 +969,10 @@ _KNOWN_TOP_COMMANDS = frozenset(
         "pay",
         "contract",
         "job",
+        "course",
+        "skills",
+        "masters",
+        "apprentice",
         "promise",
         "heir",
         "act",
@@ -907,6 +1011,10 @@ def _friendly_cli_error(cleaned: list[str], raw_message: str) -> str:
         "pay": "Use: pay <person> <amount> --for <reason>.",
         "contract": "Use: contract offer|sign|show (for example: contract show, or contract sign <id>).",
         "job": "Use: job list|take <id>|work [id]|quit [id].",
+        "course": "Use: course list|enroll <id>|drill <id>|exam <id>.",
+        "skills": "Use: skills.",
+        "masters": "Use: masters [--skill <id>].",
+        "apprentice": "Use: apprentice list|ask <person> --skill <id> [--fee N]|take <person> --skill <id>|train [id]|end <id>.",
         "promise": "Use: promise list, promise add --to <person> --text <words>, or promise keep|break <id>.",
         "heir": "Use: heir name <person>.",
         "confirm": "Use: confirm <proposal-id> [--by-player <words>].",
@@ -1005,6 +1113,36 @@ def _build_parser() -> argparse.ArgumentParser:
     j_quit.add_argument("job_id", nargs="?")
     j_work = j_sub.add_parser("work")
     j_work.add_argument("job_id", nargs="?")
+
+    p_course = sub.add_parser("course")
+    co_sub = p_course.add_subparsers(dest="course_cmd")
+    co_sub.add_parser("list")
+    co_enr = co_sub.add_parser("enroll")
+    co_enr.add_argument("course_id")
+    co_dr = co_sub.add_parser("drill")
+    co_dr.add_argument("course_id")
+    co_ex = co_sub.add_parser("exam")
+    co_ex.add_argument("course_id")
+
+    sub.add_parser("skills")
+
+    p_mast = sub.add_parser("masters")
+    p_mast.add_argument("--skill", default=None)
+
+    p_appr = sub.add_parser("apprentice")
+    ap_sub = p_appr.add_subparsers(dest="apprentice_cmd")
+    ap_sub.add_parser("list")
+    ap_ask = ap_sub.add_parser("ask")
+    ap_ask.add_argument("person", nargs="+")
+    ap_ask.add_argument("--skill", required=True)
+    ap_ask.add_argument("--fee", type=int, default=0)
+    ap_take = ap_sub.add_parser("take")
+    ap_take.add_argument("person", nargs="+")
+    ap_take.add_argument("--skill", required=True)
+    ap_tr = ap_sub.add_parser("train")
+    ap_tr.add_argument("apprenticeship_id", nargs="?")
+    ap_end = ap_sub.add_parser("end")
+    ap_end.add_argument("apprenticeship_id")
 
     p_prom = sub.add_parser("promise")
     pr_sub = p_prom.add_subparsers(dest="promise_cmd")
@@ -1183,6 +1321,34 @@ def main(argv: list[str] | None = None) -> int:
                     data = eng.job_work(args.job_id)
                 else:
                     return _emit(False, "Usage: job list|take|quit|work", json_mode=json_mode, exit_code=1)
+            elif cmd == "course":
+                if args.course_cmd == "list":
+                    data = eng.course_list()
+                elif args.course_cmd == "enroll":
+                    data = eng.propose_course_enroll(args.course_id)
+                elif args.course_cmd == "drill":
+                    data = eng.course_drill(args.course_id)
+                elif args.course_cmd == "exam":
+                    data = eng.course_exam(args.course_id)
+                else:
+                    return _emit(False, "Usage: course list|enroll|drill|exam", json_mode=json_mode, exit_code=1)
+            elif cmd == "skills":
+                data = eng.skills_view(storyteller=storyteller)
+            elif cmd == "masters":
+                data = eng.masters_list(skill_id=args.skill)
+            elif cmd == "apprentice":
+                if args.apprentice_cmd == "list":
+                    data = eng.skills_view(storyteller=storyteller)
+                elif args.apprentice_cmd == "ask":
+                    data = eng.propose_apprentice_ask(" ".join(args.person), args.skill, fee=args.fee)
+                elif args.apprentice_cmd == "take":
+                    data = eng.propose_apprentice_take(" ".join(args.person), args.skill)
+                elif args.apprentice_cmd == "train":
+                    data = eng.apprentice_train(args.apprenticeship_id)
+                elif args.apprentice_cmd == "end":
+                    data = eng.apprentice_end(args.apprenticeship_id)
+                else:
+                    return _emit(False, "Usage: apprentice list|ask|take|train|end", json_mode=json_mode, exit_code=1)
             elif cmd == "promise":
                 if args.promise_cmd == "add":
                     data = eng.propose_promise_add(to_person=args.to, text=args.text, due=args.due)

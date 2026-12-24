@@ -283,10 +283,10 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
         INSERT OR REPLACE INTO people (
             id, opaque_ref, name, age, remembered_age, role, job_title, job_place_id, job_pay,
             district, home_place_id, location_id, activity, status, died_at, ship_id,
-            is_player, bunk_place_id, bunk_paid_until, bunk_nights_left, bunk_nightly_rate, bunk_overdue_nights, heir_id,
+            is_player, bunk_place_id, bunk_unit, bunk_paid_until, bunk_nights_left, bunk_nightly_rate, bunk_overdue_nights, heir_id,
             public_bio, appearance, greeting, refusal_reply, repeat_reply, wake_reply,
             private_notes, traits_json, wants_json, skills_json, tags_json, topics_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             p["id"],
@@ -306,6 +306,7 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
             p.get("ship_id"),
             1 if p.get("is_player", False) else 0,
             p.get("bunk_place_id"),
+            str(p.get("bunk_unit") or ("Pod 3-14" if p.get("bunk_place_id") else "")),
             p.get("bunk_paid_until"),
             int(p.get("bunk_nights_left", 0) or 0),
             int(p.get("bunk_nightly_rate", 18) or 18),
@@ -844,9 +845,10 @@ def _apply_job_created(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
         INSERT OR REPLACE INTO jobs (
             id, title, employer_id, location_id, pay, duration_hours, minutes_worked, job_kind,
             repeatable, meal_included, slot, max_per_day, completed_today_count, open_hours_required,
-            events_json, last_completed_day, due_at, destination_place_id, recipient_id, subject_id,
+            events_json, skill_id, difficulty, requires_json, last_completed_day, due_at,
+            destination_place_id, recipient_id, subject_id,
             situation_id, status, holder_id, notes, outcome_note, created_event_seq
-        ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 0, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
         """,
         (
             p["job_id"],
@@ -862,6 +864,9 @@ def _apply_job_created(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
             int(p.get("max_per_day", 1) or 1),
             1 if open_req else 0,
             canonical_json(p.get("events", [])),
+            p.get("skill_id"),
+            int(p.get("difficulty", 1) or 1),
+            canonical_json(p.get("requires", {})),
             p.get("due_at"),
             p.get("destination_place_id"),
             p.get("recipient_id"),

@@ -1,0 +1,23 @@
+{
+  "id": "manifest-audit-desk",
+  "title": "Carrier manifest discrepancy audit",
+  "employer_id": "chidi-okonkwo",
+  "location_id": "hiring-hall",
+  "pay": 72,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "audit",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": true,
+  "skill_id": "manifest-and-ledger",
+  "difficulty": 2,
+  "requires": {
+    "or_proof": [
+      {"skill": {"id": "manifest-and-ledger", "min_rank": "competent"}},
+      {"reference_from": "chidi-okonkwo"}
+    ]
+  },
+  "notes": "Auditing disputed carrier weight tallies and tariff slips at the hiring hall. Requires competent manifest accounting or Chidi Okonkwo's reference. Four hours while open (06:00-20:00), 72 scrip."
+}

@@ -1,0 +1,23 @@
+{
+  "id": "concourse-rigging-lead",
+  "title": "Concourse heavy-rigging lead shift",
+  "employer_id": "chidi-okonkwo",
+  "location_id": "docks-concourse",
+  "pay": 68,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "lead",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": false,
+  "skill_id": "cargo-handling",
+  "difficulty": 2,
+  "requires": {
+    "or_proof": [
+      {"skill": {"id": "cargo-handling", "min_rank": "competent"}},
+      {"min_completed_jobs": {"job_id": "dock-loading-shift", "count": 5}}
+    ]
+  },
+  "notes": "Lead loading shift balancing heavy off-axis pallets and directing junior loaders along the concourse. Requires competent cargo handling or at least five completed concourse loading shifts. Four hours, 68 scrip."
+}

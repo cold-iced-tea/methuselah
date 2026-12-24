@@ -1,0 +1,72 @@
+{
+  "id": "vacuum-operations",
+  "name": "Vacuum & Airlock Operations",
+  "family": "hull-and-systems",
+  "supports": [
+    "hull-and-seals",
+    "zero-g-rigging"
+  ],
+  "apprentice_fee": 280,
+  "description": "Working safely in hard-shell suits, cycling airlocks, reading differential pressure gauges, and troubleshooting cold-soak seals.",
+  "masters": [
+    {
+      "person_id": "petra-solis",
+      "level": 840,
+      "reputation": "Has logged thousands of suited hours checking cargo doors and dock locks without a single depressurization incident."
+    }
+  ],
+  "practitioners": [
+    {
+      "person_id": "ishaan-okafor",
+      "level": 460
+    },
+    {
+      "person_id": "ines-barrow",
+      "level": 420
+    }
+  ],
+  "noticed_cues": {
+    "novice": [
+      "Your breathing fogs the visor whenever a lock valve hisses."
+    ],
+    "hand": [
+      "Your fingers run through cuff-ring and tether checks without looking down."
+    ],
+    "competent": [
+      "You pace your air use cleanly and catch sticky relief valves before the cycle stalls."
+    ],
+    "seasoned": [
+      "You read suit telemetry by rhythm and spot frost-bridging on outer lock dogs immediately."
+    ],
+    "expert": [
+      "You work three-hour vacuum checks on two-thirds the standard oxygen draw."
+    ],
+    "master": [
+      "Calm as a corridor stroll even with hard vacuum on the far side of the glass."
+    ]
+  },
+  "improvement_cues": {
+    "hand": [
+      "Your suit-up time drops by ten minutes and every seal clicks true."
+    ],
+    "competent": [
+      "You cycle locks smoothly with zero wasted atmosphere bleed."
+    ],
+    "seasoned": [
+      "Dock leads put you on exterior airlock audits without a shadow partner."
+    ],
+    "expert": [
+      "Your air margins beat every benchmark on the Hiring Hall board."
+    ],
+    "master": [
+      "Examiners cite your lock procedures when training new cohorts."
+    ]
+  },
+  "coworker_remarks": {
+    "hand": "Good habit\u2014checked the neck ring twice before reaching for the cycle lever.",
+    "competent": "You're steady in a hard suit now; oxygen draw barely moved.",
+    "seasoned": "You heard that sticky relief valve before the panel blinked.",
+    "expert": "I'd trust you behind my lock door any day.",
+    "master": "Textbook vacuum discipline from seal-up to green light."
+  }
+}

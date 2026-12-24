@@ -37,6 +37,12 @@ DERIVED_TABLES = [
     "situations",
     "traces",
     "due_events",
+    "person_skills",
+    "certificates",
+    "course_enrollments",
+    "apprenticeships",
+    "person_references",
+    "shift_event_history",
 ]
 
 EVENT_LOG_SCHEMA = """
@@ -134,6 +140,7 @@ CREATE TABLE IF NOT EXISTS people (
     ship_id TEXT,
     is_player INTEGER NOT NULL DEFAULT 0,
     bunk_place_id TEXT,
+    bunk_unit TEXT NOT NULL DEFAULT '',
     bunk_paid_until TEXT,
     bunk_nights_left INTEGER NOT NULL DEFAULT 0,
     bunk_nightly_rate INTEGER NOT NULL DEFAULT 18,
@@ -389,6 +396,9 @@ CREATE TABLE IF NOT EXISTS jobs (
     completed_today_count INTEGER NOT NULL DEFAULT 0,
     open_hours_required INTEGER NOT NULL DEFAULT 0,
     events_json TEXT NOT NULL DEFAULT '[]',
+    skill_id TEXT,
+    difficulty INTEGER NOT NULL DEFAULT 1,
+    requires_json TEXT NOT NULL DEFAULT '{}',
     last_completed_day TEXT,
     due_at TEXT,
     destination_place_id TEXT,
@@ -478,6 +488,88 @@ CREATE TABLE IF NOT EXISTS due_events (
 );
 
 CREATE INDEX IF NOT EXISTS idx_due_events_order ON due_events(status, due_time, priority, id);
+
+CREATE TABLE IF NOT EXISTS person_skills (
+    person_id TEXT NOT NULL,
+    skill_id TEXT NOT NULL,
+    level REAL NOT NULL DEFAULT 0.0,
+    peak_level REAL NOT NULL DEFAULT 0.0,
+    floor_level REAL NOT NULL DEFAULT 0.0,
+    practice_count INTEGER NOT NULL DEFAULT 0,
+    last_practiced_at TEXT,
+    PRIMARY KEY (person_id, skill_id)
+);
+
+CREATE TABLE IF NOT EXISTS certificates (
+    id TEXT PRIMARY KEY,
+    certificate_id TEXT NOT NULL,
+    holder_id TEXT NOT NULL,
+    card_number TEXT NOT NULL,
+    issuer_place_id TEXT NOT NULL,
+    examiner_id TEXT,
+    issued_at TEXT NOT NULL,
+    expires_at TEXT,
+    status TEXT NOT NULL DEFAULT 'valid'
+);
+
+CREATE INDEX IF NOT EXISTS idx_certificates_holder ON certificates(holder_id, certificate_id);
+
+CREATE TABLE IF NOT EXISTS course_enrollments (
+    id TEXT PRIMARY KEY,
+    course_id TEXT NOT NULL,
+    person_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'enrolled',
+    drills_done INTEGER NOT NULL DEFAULT 0,
+    drills_required INTEGER NOT NULL DEFAULT 0,
+    last_drill_day TEXT,
+    exam_attempts INTEGER NOT NULL DEFAULT 0,
+    last_exam_note TEXT NOT NULL DEFAULT '',
+    enrolled_at TEXT NOT NULL,
+    completed_at TEXT,
+    fee_paid INTEGER NOT NULL DEFAULT 0
+);
+
+CREATE INDEX IF NOT EXISTS idx_course_enrollments_person ON course_enrollments(person_id, course_id);
+
+CREATE TABLE IF NOT EXISTS apprenticeships (
+    id TEXT PRIMARY KEY,
+    master_id TEXT NOT NULL,
+    apprentice_id TEXT NOT NULL,
+    skill_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'active',
+    reason_kind TEXT NOT NULL DEFAULT 'trust',
+    fee_paid INTEGER NOT NULL DEFAULT 0,
+    sessions_done INTEGER NOT NULL DEFAULT 0,
+    last_session_day TEXT,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    owed_note TEXT NOT NULL DEFAULT ''
+);
+
+CREATE INDEX IF NOT EXISTS idx_apprenticeships_apprentice ON apprenticeships(apprentice_id, status);
+CREATE INDEX IF NOT EXISTS idx_apprenticeships_master ON apprenticeships(master_id, status);
+
+CREATE TABLE IF NOT EXISTS person_references (
+    id TEXT PRIMARY KEY,
+    person_id TEXT NOT NULL,
+    issuer_id TEXT NOT NULL,
+    skill_id TEXT,
+    job_id TEXT,
+    note TEXT NOT NULL DEFAULT '',
+    issued_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_person_references_person ON person_references(person_id);
+
+CREATE TABLE IF NOT EXISTS shift_event_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    person_id TEXT NOT NULL,
+    job_id TEXT NOT NULL,
+    event_id TEXT NOT NULL,
+    seen_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_shift_event_history_lookup ON shift_event_history(person_id, job_id, seen_at);
 """
 
 
@@ -562,6 +654,12 @@ def reset_derived_tables(conn: sqlite3.Connection) -> None:
         conn.execute("BEGIN IMMEDIATE")
     # Child tables first so deletion succeeds with PRAGMA foreign_keys = ON.
     delete_order = [
+        "shift_event_history",
+        "person_references",
+        "apprenticeships",
+        "course_enrollments",
+        "certificates",
+        "person_skills",
         "due_events",
         "traces",
         "situations",

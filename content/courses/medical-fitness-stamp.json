@@ -1,0 +1,29 @@
+{
+  "id": "medical-fitness-stamp",
+  "name": "Spinning Ward Medical Fitness Stamp",
+  "location_id": "clinic-spinning-ward",
+  "examiner_id": "sunniva-achebe",
+  "issuer_account": "civic:spinning-ward-clinic",
+  "issuer_name": "Spinning Ward Clinic",
+  "price": 45,
+  "retake_fee": 20,
+  "drills_required": 0,
+  "drill_hours": 0,
+  "drill_difficulty": 1,
+  "exam_minutes": 30,
+  "exam_difficulty": 1,
+  "base_pass_chance": 0.90,
+  "validity_days": 365,
+  "card_prefix": "CER-MED",
+  "skill_id": "spin-ward-care",
+  "description": "A thirty-minute Spinning Ward Clinic check of inner-ear balance, bone density, and lung capacity required for long-haul carrier work and centrifuge-ward shifts.",
+  "drill_notes": [],
+  "pass_note": "Inner-ear balance, bone-density scan, and spirometer readings clear station standards.",
+  "fail_notes": [
+    "Coriolis balance test ran high after spin-up; the technician recommends hydrating and retesting.",
+    "Lung-pressure readout showed dry-air irritation; clinic asks for a follow-up check."
+  ],
+  "unlocks_jobs": [
+    "centrifuge-ward-orderly"
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "id": "cargo-handling",
+  "name": "Cargo Handling",
+  "family": "docks-and-cargo",
+  "supports": [
+    "zero-g-rigging",
+    "manifest-and-ledger"
+  ],
+  "apprentice_fee": 200,
+  "description": "Moving strapped freight pallets, ice drums, and sealed cages through 0.03 g concourses without losing momentum or crushing latches.",
+  "masters": [
+    {
+      "person_id": "ines-barrow",
+      "level": 860,
+      "reputation": "First mate on the Patient Margin; can balance an unbalanced ten-ton stack with two ratchet straps."
+    },
+    {
+      "person_id": "mariam-abebe",
+      "level": 840,
+      "reputation": "First mate on the Iron Lantern; runs tight, injury-free loading bays across North Berths."
+    }
+  ],
+  "practitioners": [
+    {
+      "person_id": "tunde-bhatt",
+      "level": 190
+    },
+    {
+      "person_id": "dov-amadi",
+      "level": 240
+    },
+    {
+      "person_id": "daria-osei",
+      "level": 310
+    }
+  ],
+  "noticed_cues": {
+    "novice": [
+      "You brace your boots hard against the deck strips before every push."
+    ],
+    "hand": [
+      "You spot a loose strap buckle by sound before the pallet starts to yaw."
+    ],
+    "competent": [
+      "You read a pallet's center of mass from its frost line and brake it cleanly with half the effort."
+    ],
+    "seasoned": [
+      "You catch hairline frame bends and short-weighted crates in a single pass down the rail."
+    ],
+    "expert": [
+      "Other loaders clear the rail when you call a swing; you land heavy stacks on the chalk line without a bounce."
+    ],
+    "master": [
+      "You move freight in 0.03 g like it weighs nothing and still hits dead stop on the millimeter."
+    ]
+  },
+  "improvement_cues": {
+    "hand": [
+      "Your straps hold tight on the first pull and you stop chasing drifting corners."
+    ],
+    "competent": [
+      "You cut wasted stops in half and notice shifting loads before the rail clamps groan."
+    ],
+    "seasoned": [
+      "Foremen wave you onto heavy bays without hovering over your tie-downs."
+    ],
+    "expert": [
+      "Zero bruised latches all shift; crews ask you to inspect their tricky tie-downs."
+    ],
+    "master": [
+      "Whole bay runs smooth to your cadence\u2014nothing drifts, nothing scrapes, nothing waits."
+    ]
+  },
+  "coworker_remarks": {
+    "hand": "You stopped fighting the momentum today\u2014that last pallet slid right onto the chalk.",
+    "competent": "Clean rig. You're ready for lead loading if you want the extra scrip.",
+    "seasoned": "Half the concourse takes twice as long to stack that rack.",
+    "expert": "If a load won't sit right, people send for you now.",
+    "master": "Nobody on the concourse moves mass cleaner than you."
+  }
+}

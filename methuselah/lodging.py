@@ -57,6 +57,7 @@ def default_opening_lodging(
     *,
     sim_time: str,
     fallback_place_id: str,
+    arrival_num: int = 0,
 ) -> dict[str, Any]:
     """Return consistent initial bunk fields for both campaign start and new arrivals."""
     try:
@@ -67,9 +68,15 @@ def default_opening_lodging(
     nights = int(op_player.get("bunk_nights_paid", 6))
     rate = int(op_player.get("bunk_nightly_rate", 18) or 18)
     bunk_place = resolve_default_bunk_place(conn, fallback_place_id)
+    base_unit = str(op_player.get("bunk_unit") or "Pod 3-14")
+    if arrival_num > 0:
+        bunk_unit = f"Pod 3-{14 + int(arrival_num)}"
+    else:
+        bunk_unit = base_unit
     paid_until = add_duration(sim_time, days=nights) if nights > 0 else None
     return {
         "bunk_place_id": bunk_place,
+        "bunk_unit": bunk_unit,
         "bunk_nights_left": nights,
         "bunk_nightly_rate": rate,
         "bunk_paid_until": paid_until,
@@ -107,6 +114,7 @@ def bunk_status_for_person(conn: sqlite3.Connection, person_row: sqlite3.Row) ->
     """
     pid = person_row["id"]
     bunk_place_id = person_row["bunk_place_id"]
+    bunk_unit = str(person_row["bunk_unit"] or "").strip() if "bunk_unit" in person_row.keys() else ""
     nightly_rate = int(person_row["bunk_nightly_rate"] or 18)
     nights_left = int(person_row["bunk_nights_left"] or 0)
     overdue_nights = int(person_row["bunk_overdue_nights"] or 0)
@@ -115,6 +123,7 @@ def bunk_status_for_person(conn: sqlite3.Connection, person_row: sqlite3.Row) ->
         return {
             "place_id": None,
             "place_name": None,
+            "unit": None,
             "nights_left": 0,
             "nightly_rate": nightly_rate,
             "overdue_nights": 0,
@@ -133,6 +142,7 @@ def bunk_status_for_person(conn: sqlite3.Connection, person_row: sqlite3.Row) ->
     return {
         "place_id": bunk_place_id,
         "place_name": bunk_place_name,
+        "unit": bunk_unit or "Pod 3-14",
         "nights_left": nights_left,
         "nightly_rate": nightly_rate,
         "overdue_nights": overdue_nights,

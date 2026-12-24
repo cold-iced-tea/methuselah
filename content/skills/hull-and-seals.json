@@ -1,0 +1,72 @@
+{
+  "id": "hull-and-seals",
+  "name": "Hull & Seal Fitting",
+  "family": "hull-and-systems",
+  "supports": [
+    "vacuum-operations",
+    "life-support"
+  ],
+  "apprentice_fee": 340,
+  "description": "Cutting, seating, and pressure-testing bulkhead gaskets, coaming seams, and alloy pressure welds that keep Ceres and its ships airtight.",
+  "masters": [
+    {
+      "person_id": "petra-solis",
+      "level": 930,
+      "reputation": "Repair Yard seal fitter and pressure welder; captains wait days for her chalk mark on a cargo door."
+    }
+  ],
+  "practitioners": [
+    {
+      "person_id": "ishaan-okafor",
+      "level": 410
+    },
+    {
+      "person_id": "sanaa-haddad",
+      "level": 350
+    }
+  ],
+  "noticed_cues": {
+    "novice": [
+      "You measure each gasket strip twice and still trim a sliver too wide."
+    ],
+    "hand": [
+      "You spot dry-cracked elastomer by the sheen under the work lamp."
+    ],
+    "competent": [
+      "You hear the faint pitch change when a flange bolt seats evenly against the ring."
+    ],
+    "seasoned": [
+      "You catch microscopic pit-corrosion along a coaming before the soap test even foams."
+    ],
+    "expert": [
+      "You lay uniform pressure beads in 0.03 g with almost zero slag or grind-back."
+    ],
+    "master": [
+      "You trace a 0.1 kPa hair-leak to the exact clamp tooth from cold feel alone."
+    ]
+  },
+  "improvement_cues": {
+    "hand": [
+      "Less trimmed scrap at your feet and every flange torque matches the gauge."
+    ],
+    "competent": [
+      "Your gaskets pass first pressure hold without re-seating."
+    ],
+    "seasoned": [
+      "Yard hands bring leaky door frames to your bench first."
+    ],
+    "expert": [
+      "You cut rework to near zero and catch hidden frame warp before welding."
+    ],
+    "master": [
+      "Your chalk stamp on a hull seam carries as much weight as a port stamp."
+    ]
+  },
+  "coworker_remarks": {
+    "hand": "Cleaner cut on that gasket\u2014half the waste pile you left last week.",
+    "competent": "Held pressure first try. You're ready for live pressure checks.",
+    "seasoned": "You spotted that pitted lip before I even lifted the lamp.",
+    "expert": "That bead would pass a Mars-run inspection blindfolded.",
+    "master": "Nothing leaves this yard tighter than your seams."
+  }
+}

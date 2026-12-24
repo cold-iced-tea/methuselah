@@ -1,0 +1,72 @@
+{
+  "id": "bot-maintenance",
+  "name": "Bot & Actuator Maintenance",
+  "family": "hull-and-systems",
+  "supports": [
+    "life-support",
+    "cargo-handling"
+  ],
+  "apprentice_fee": 260,
+  "description": "Servicing loader-bots, battery packs, servo joints, and dead-man safety relays across the Old Company Decks.",
+  "masters": [
+    {
+      "person_id": "emeka-sorensen",
+      "level": 840,
+      "reputation": "Deck 1 bot-rental clerk; keeps thirty battered freight bots running past their rated service life."
+    }
+  ],
+  "practitioners": [
+    {
+      "person_id": "ishaan-okafor",
+      "level": 340
+    },
+    {
+      "person_id": "jorgen-maki",
+      "level": 210
+    }
+  ],
+  "noticed_cues": {
+    "novice": [
+      "You trace every harness wire twice before touching the battery latch."
+    ],
+    "hand": [
+      "You spot a swollen cell pack by the tiny bulge against the latch plate."
+    ],
+    "competent": [
+      "You isolate servo chatter from gearbox wear in minutes without tearing down the whole arm."
+    ],
+    "seasoned": [
+      "You recalibrate brake cutoffs so loaded bots stop dead on wet deck plates."
+    ],
+    "expert": [
+      "You salvage working actuator boards out of dead rentals that other shops scrap."
+    ],
+    "master": [
+      "Even the oldest chassis on Deck 1 purrs like new once it leaves your bench."
+    ]
+  },
+  "improvement_cues": {
+    "hand": [
+      "Battery swaps go quick with zero scorched contacts."
+    ],
+    "competent": [
+      "You trace electrical faults in half the bench time."
+    ],
+    "seasoned": [
+      "Rental returns stop coming back with repeat actuator trips."
+    ],
+    "expert": [
+      "Emeka sets the dead-bay problem units aside for your bench."
+    ],
+    "master": [
+      "Deck 1's downtime cuts in half whenever you work diagnostics."
+    ]
+  },
+  "coworker_remarks": {
+    "hand": "Clean contact pull\u2014no spark on the bus bar.",
+    "competent": "Found that shorted relay in ten minutes flat.",
+    "seasoned": "That loader-bot hasn't braked that straight in two years.",
+    "expert": "You just saved a chassis I had written off for scrap.",
+    "master": "Nobody on Old Company Decks knows these servos like you."
+  }
+}

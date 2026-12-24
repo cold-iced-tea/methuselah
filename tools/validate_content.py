@@ -2509,6 +2509,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
 
     validate_vocabulary_doc(content_dir, used_conditions, used_effects, errors)
     validate_common_knowledge(content_dir, situations, facts, ships, errors, notes)
+    validate_usable_skills_courses_and_jobs(content_dir, places, people, errors, notes)
     _validate_topic_freshness(people, ships, facts, errors, notes, extra_topics_by_person)
     notes.extend(validate_recasts(situations, people, places, ships, facts, player_start, errors))
     notes.insert(
@@ -2662,6 +2663,202 @@ def validate_common_knowledge(
     if missing_cats:
         errors.append(f"common/: missing categories {missing_cats}")
     notes.append(f"PASS common/: {len(entries)} entries across {len(seen_cats)} categories, zero situation/secret hints.")
+
+
+_CERT_LORE_ONLY_IDS = frozenset({"dock-pass-flags"})
+_SCRIP_PRICE_RE = re.compile(r"\b(\d{2,4})\s+scrip\b", re.IGNORECASE)
+_NAMED_COURSE_RE = re.compile(r"\b(certificate|cert|course|exam|stamp|ticket)\b", re.IGNORECASE)
+_NAMED_JOB_RE = re.compile(r"\b(shift|job)\b", re.IGNORECASE)
+
+
+def validate_usable_skills_courses_and_jobs(
+    content_dir: Path,
+    places: dict[str, dict[str, Any]],
+    people: dict[str, dict[str, Any]],
+    errors: list[str],
+    notes: list[str],
+) -> None:
+    """Sixteenth additions (Part 1 & 3): refuse content naming a price, course, job, or place with no way to use it."""
+    opening: dict[str, Any] = {}
+    opening_path = content_dir / "opening.json"
+    if opening_path.is_file():
+        try:
+            opening = json.loads(opening_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            opening = {}
+    skills = load_dir(content_dir / "skills", errors) if (content_dir / "skills").is_dir() else {}
+    courses = load_dir(content_dir / "courses", errors) if (content_dir / "courses").is_dir() else {}
+    jobs = load_dir(content_dir / "jobs", errors) if (content_dir / "jobs").is_dir() else {}
+    pools = load_dir(content_dir / "shift_events", errors) if (content_dir / "shift_events").is_dir() else {}
+
+    # 1. Opening bunk unit must be specified so a new arrival can find their own bunk.
+    op_player = opening.get("player") or {}
+    if not str(op_player.get("bunk_unit") or "").strip():
+        errors.append("opening.json: player.bunk_unit must be a non-empty bunk identifier (e.g. 'Pod 3-14')")
+
+    # 2. Validate skills & masters.
+    valid_ranks = {"novice", "hand", "competent", "seasoned", "expert", "master"}
+    for sid, sdef in sorted(skills.items()):
+        if not sdef.get("name") or not sdef.get("family"):
+            errors.append(f"skill '{sid}': must define name and family")
+        for sup in sdef.get("supports") or []:
+            if sup not in skills:
+                errors.append(f"skill '{sid}': supports unknown skill '{sup}'")
+        for m in sdef.get("masters") or []:
+            pid = m.get("person_id")
+            if pid not in people:
+                errors.append(f"skill '{sid}': master '{pid}' is not a known person")
+        for pr in sdef.get("practitioners") or []:
+            pid = pr.get("person_id")
+            if pid not in people:
+                errors.append(f"skill '{sid}': practitioner '{pid}' is not a known person")
+
+    # 3. Validate courses (location, examiner, skill, price > 0, and at least one usable unlocked job).
+    for cid, cdef in sorted(courses.items()):
+        if cdef.get("location_id") not in places:
+            errors.append(f"course '{cid}': unknown location_id '{cdef.get('location_id')}'")
+        if cdef.get("examiner_id") and cdef.get("examiner_id") not in people:
+            errors.append(f"course '{cid}': unknown examiner_id '{cdef.get('examiner_id')}'")
+        if cdef.get("skill_id") and cdef.get("skill_id") not in skills:
+            errors.append(f"course '{cid}': unknown skill_id '{cdef.get('skill_id')}'")
+        if not isinstance(cdef.get("price"), int) or int(cdef["price"]) <= 0:
+            errors.append(f"course '{cid}': price must be a positive integer")
+        unlocks = cdef.get("unlocks_jobs") or []
+        if not unlocks:
+            errors.append(f"course '{cid}': has no usable unlocked jobs")
+        for ujid in unlocks:
+            if ujid not in jobs:
+                errors.append(f"course '{cid}': unlocks unknown job '{ujid}'")
+
+    # 4. Validate jobs (place, employer, skill, proof requirements, and >= 28 distinct shift events per shift job).
+    events_by_job: dict[str, set[str]] = {}
+    for pool_id, pool in sorted(pools.items()):
+        jids = pool.get("job_ids") or []
+        evs = pool.get("events") or []
+        if not jids:
+            errors.append(f"shift_events '{pool_id}': must declare non-empty job_ids")
+        seen_in_pool: set[str] = set()
+        for ev in evs:
+            eid = ev.get("id")
+            if not isinstance(eid, str) or not eid:
+                errors.append(f"shift_events '{pool_id}': event missing id")
+                continue
+            if eid in seen_in_pool:
+                errors.append(f"shift_events '{pool_id}': duplicate event id '{eid}'")
+            seen_in_pool.add(eid)
+        for jid in jids:
+            if jid not in jobs:
+                errors.append(f"shift_events '{pool_id}': references unknown job '{jid}'")
+            else:
+                events_by_job.setdefault(jid, set()).update(seen_in_pool)
+
+    for jid, jdef in sorted(jobs.items()):
+        if jdef.get("location_id") not in places:
+            errors.append(f"job '{jid}': unknown location_id '{jdef.get('location_id')}'")
+        if jdef.get("employer_id") not in people:
+            errors.append(f"job '{jid}': unknown employer_id '{jdef.get('employer_id')}'")
+        if jdef.get("skill_id") and jdef.get("skill_id") not in skills:
+            errors.append(f"job '{jid}': unknown skill_id '{jdef.get('skill_id')}'")
+        if jdef.get("destination_place_id") and jdef.get("destination_place_id") not in places:
+            errors.append(f"job '{jid}': unknown destination_place_id '{jdef.get('destination_place_id')}'")
+        if jdef.get("recipient_id") and jdef.get("recipient_id") not in people:
+            errors.append(f"job '{jid}': unknown recipient_id '{jdef.get('recipient_id')}'")
+
+        reqs = jdef.get("requires") or {}
+        if isinstance(reqs, dict):
+            clauses = []
+            for k in ("certificate", "skill", "reference_from", "min_completed_jobs", "apprentice_of"):
+                if k in reqs:
+                    clauses.append({k: reqs[k]})
+            for cl in reqs.get("or_proof") or []:
+                if isinstance(cl, dict):
+                    clauses.append(cl)
+            for cl in clauses:
+                if "certificate" in cl and cl["certificate"] not in courses:
+                    errors.append(f"job '{jid}': requires unknown certificate '{cl['certificate']}'")
+                if "skill" in cl:
+                    sk = cl["skill"]
+                    if sk.get("id") not in skills:
+                        errors.append(f"job '{jid}': requires unknown skill '{sk.get('id')}'")
+                    if sk.get("min_rank") not in valid_ranks:
+                        errors.append(f"job '{jid}': requires invalid min_rank '{sk.get('min_rank')}'")
+                if "reference_from" in cl and cl["reference_from"] not in people:
+                    errors.append(f"job '{jid}': requires reference from unknown person '{cl['reference_from']}'")
+                if "apprentice_of" in cl and cl["apprentice_of"] not in people:
+                    errors.append(f"job '{jid}': requires apprenticeship with unknown person '{cl['apprentice_of']}'")
+                if "min_completed_jobs" in cl and cl["min_completed_jobs"].get("job_id") not in jobs:
+                    errors.append(f"job '{jid}': requires unknown prior job '{cl['min_completed_jobs'].get('job_id')}'")
+
+        if jdef.get("job_kind", "shift") == "shift" and jdef.get("repeatable"):
+            ev_count = len(events_by_job.get(jid, set()))
+            if ev_count < 28:
+                errors.append(
+                    f"job '{jid}': repeatable shift job has only {ev_count} shift events "
+                    f"(need >= 28 so two weeks never repeats)"
+                )
+
+    # 5. Cross-check common knowledge for named certificates/courses, jobs, prices, and places with no way to use them.
+    common_dir = content_dir / "common"
+    if common_dir.is_dir():
+        common_entries = load_dir(common_dir, [])
+        all_job_pays = {int(j.get("pay", 0)) for j in jobs.values()}
+        bunk_rate = int(op_player.get("bunk_nightly_rate", 18) or 18)
+        for cid, entry in sorted(common_entries.items()):
+            acc = str(entry.get("account") or "")
+            cat = entry.get("category")
+
+            # Explicit structured references (usable_course, usable_job, usable_place) must resolve.
+            if entry.get("usable_course") and entry["usable_course"] not in courses:
+                errors.append(f"common '{cid}': names course '{entry['usable_course']}' with no course file")
+            if entry.get("usable_job") and entry["usable_job"] not in jobs:
+                errors.append(f"common '{cid}': names job '{entry['usable_job']}' with no job file")
+            if entry.get("usable_place") and entry["usable_place"] not in places:
+                errors.append(f"common '{cid}': names place '{entry['usable_place']}' with no place file")
+
+            # Every described certificate/course in category 'certificates' (except conduct-flag lore) must be usable.
+            if cat == "certificates" and cid not in _CERT_LORE_ONLY_IDS:
+                if cid not in courses:
+                    errors.append(
+                        f"common '{cid}': describes a certificate/course with no usable course in content/courses/{cid}.json"
+                    )
+                else:
+                    course_price = int(courses[cid]["price"])
+                    for m in _SCRIP_PRICE_RE.finditer(acc):
+                        cited = int(m.group(1))
+                        if cited != course_price:
+                            errors.append(
+                                f"common '{cid}': cites price {cited} scrip but course '{cid}' charges {course_price} scrip"
+                            )
+
+            # Check station-day-shifts prices match real jobs, and deck-3-bunks matches bunk_nightly_rate.
+            if cid == "deck-3-bunks":
+                m = _SCRIP_PRICE_RE.search(acc)
+                if m and int(m.group(1)) != bunk_rate:
+                    errors.append(
+                        f"common '{cid}': cites {m.group(1)} scrip/night but opening bunk_nightly_rate is {bunk_rate}"
+                    )
+            if cid == "station-day-shifts":
+                for expected_pay in (24, 32, 36, 38, 44, 48):
+                    if str(expected_pay) in acc and expected_pay not in all_job_pays:
+                        errors.append(
+                            f"common '{cid}': names a {expected_pay}-scrip shift with no matching job in content/jobs/"
+                        )
+
+            # General usability check: if an entry names a specific price alongside a course/exam/certificate
+            # in any category other than historical/rent/work-lore, verify a matching course or job honors that price.
+            if cat not in ("rent", "ships-routes", "food", "scandals", "companies", "earth", "air-strike", "copies-law", "religion-funerals", "places"):
+                if _NAMED_COURSE_RE.search(acc) and _SCRIP_PRICE_RE.search(acc) and cid not in courses:
+                    prices_found = [int(m.group(1)) for m in _SCRIP_PRICE_RE.finditer(acc)]
+                    course_prices = {int(c["price"]) for c in courses.values()}
+                    if not any(p in course_prices for p in prices_found):
+                        errors.append(
+                            f"common '{cid}': names a priced course/certificate ({prices_found} scrip) with no usable course"
+                        )
+
+    notes.append(
+        f"PASS skills/courses/jobs: {len(skills)} skills, {len(courses)} courses, "
+        f"{len(jobs)} jobs, {sum(len(p.get('events') or []) for p in pools.values())} shift events."
+    )
 
 
 def validate_person_life_and_requests(
