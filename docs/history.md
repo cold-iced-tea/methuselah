@@ -72,6 +72,12 @@ Proposed ways this shows in play:
 
 (Kash) The world opens in a stable state, or nearly so. We watch what players do to it. There are no tracks to follow. If the game grows, players should be able to run for office and take over the government by means that already exist in the world.
 
+## Staying and leaving
+
+(Kash) Not every player starts on Ceres, and every place has its own situation. Ceres alone should hold years of play for someone drawn to it. Someone who thinks its family politics are rotten should be able to get a ship, leave, and find or build something better. Opportunity should feel boundless within a place and across places, and leaving is never the losing choice.
+
+Proposed: each place gives its own honest answer to one question, "how does someone with nothing get ahead here?" China's unstaffed stations are the natural places to start something new. Ceres notices when people go, because it loses their work.
+
 ## What moving to 2180 changes
 
 - Long life is younger. The first rich patients are well past 100, but most people still die at ordinary ages.
