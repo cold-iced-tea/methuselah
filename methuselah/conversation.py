@@ -389,6 +389,51 @@ def is_pure_greeting(topic: str) -> bool:
     return len(remaining) == 0
 
 
+_SMALL_TALK_EXCLUSION_RE = re.compile(
+    r"\b(?:ships?|haulers?|patient\s+margin|iron\s+lantern|salt\s+ledger|cinnabar|veridian|"
+    r"captains?|first\s+mate|crews?|berths?|doors?|seals?|gaskets?|gauges?|leaks?|inspections?|"
+    r"filings?|dockets?|manifests?|port\s+office|repair\s+yard|hiring|work(?:ing)?|jobs?|shifts?|"
+    r"pay|price|prices|cost|costs|how\s+much|scrip|tabs?|slates?|debts?|loans?|quotes?|certs?|"
+    r"certificates?|bunks?|nights?|rent|bots?|registry|archives?|ledgers?|deaths?|probate|estates?|"
+    r"wills?|heirs?|cop(?:y|ies)|law|statutes?|clinic|intake|claims?|kestrel|escrow|prospectus|"
+    r"telemetry|rigs?|drift|beacons?|concessions?|council|ethics|audits?|notes?|timestamps?|"
+    r"earth|mars|long[\s-]life|parcels?|deliver(?:y|ies)?|last\s+hand|former\s+hand|walked\s+off|quit|"
+    r"who\s+are\s+you|your\s+name|where\s+is|directions?|open\s+hours|exits?|"
+    r"dov|wanjiru|ines|teo|tunde|meera|mirembe|leocadia|naomi|petra|farid|ravi|harun|mariam|"
+    r"chidi|kofi|sunniva|amara|ishaan|emeka|jorgen|sanaa|tomas|oyelaran)\b",
+    re.IGNORECASE,
+)
+
+_SMALL_TALK_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\bdo\s+you\s+(?:like|enjoy|prefer|eat|drink|mind|miss)\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:how\s+are\s+you|how'?s\s+(?:it\s+going|your\s+(?:day|morning|afternoon|evening|week)|"
+        r"the\s+(?:broth|tea|noodles|food|soup|gravity|coffee|air)))\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:busy|quiet|slow|long|rough|good|nice|cold|warm)\s+"
+        r"(?:morning|day|afternoon|evening|night|weather|broth|tea|noodles|soup|bowl|boots|coat|mug)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:what'?s\s+your\s+favou?rite|got\s+a\s+favou?rite|sleep\s+well|keeping\s+(?:warm|busy)|"
+        r"enjoying\s+your|taste(?:s)?\s+good|hot\s+enough|too\s+salty|low\s+gravity\s+(?:treating|getting))\b",
+        re.IGNORECASE,
+    ),
+)
+
+
+def is_small_talk(positive_text: str, full_text: str) -> bool:
+    """Return True when the utterance is casual small talk with no world/investigative inquiry."""
+    text = (positive_text or full_text or "").strip()
+    if not text or is_pure_greeting(text):
+        return False
+    if _SMALL_TALK_EXCLUSION_RE.search(text):
+        return False
+    return any(pat.search(text) for pat in _SMALL_TALK_PATTERNS)
+
+
 def greeting_for_person(npc_row: sqlite3.Row, *, already_met: bool, sim_time: str) -> str:
     """Return an in-character greeting (using v7 content `greeting` when available)."""
     custom = str(npc_row["greeting"] or "").strip() if "greeting" in npc_row.keys() else ""
@@ -1244,7 +1289,7 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
         ),
     ),
     (
-        re.compile(r"\b(?:tabs?|slates?|credits?|noodles|broth|galley)\b", re.IGNORECASE),
+        re.compile(r"\b(?:tabs?|slates?|credits?)\b", re.IGNORECASE),
         (
             (
                 "wanjiru-counter",
@@ -1343,7 +1388,7 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
         ),
     ),
     (
-        re.compile(r"\b(?:ships?|haulers?|vessels?|held\s+last\s+time|rumours?|rumors?|news|concessions?|patrols?)\b", re.IGNORECASE),
+        re.compile(r"\b(?:ships?|haulers?|vessels?|held\s+last\s+time|concessions?|patrols?)\b", re.IGNORECASE),
         (
             (
                 "port-office",
@@ -1438,17 +1483,22 @@ def _build_talk_direction(
     positive_text: str,
     current_place_id: str,
     include_next_step: bool,
+    include_rather_talk_about: bool = True,
 ) -> dict[str, Any]:
     """Build uniform 6-field `direction` for `talk` from authored public stage directions."""
     from methuselah.visibility import _authored_stage_directions_map, _directions_for_person
 
     authored_sd = _authored_stage_directions_map(conn)
     dirs = _directions_for_person(npc_row, authored_sd)
-    rather = _rather_talk_about_for_person(
-        conn,
-        npc_row,
-        already_said_keys=already_said_keys,
-        open_want=dirs["open_want"],
+    rather = (
+        _rather_talk_about_for_person(
+            conn,
+            npc_row,
+            already_said_keys=already_said_keys,
+            open_want=dirs["open_want"],
+        )
+        if include_rather_talk_about
+        else []
     )
     next_step = (
         _public_next_step_for_topic(
@@ -1999,9 +2049,8 @@ def execute_talk(
     new_subject_tokens = _extract_subject_tokens(positive_text)
 
     pure_greeting = is_pure_greeting(topic) and not newly_refused
-    if not pure_greeting and positive_text:
-        mark_lead_pointed(f"topic:{positive_text.lower()}")
-    syn_tags = _synonym_tags_for_text(positive_text)
+    small_talk = (not pure_greeting) and (not newly_refused) and is_small_talk(positive_text, topic)
+    syn_tags = _synonym_tags_for_text(positive_text) if not small_talk else set()
 
     # 4. Evaluate EVERY topic (both matching and gated) so storyteller sees the full picture
     all_matching_topics: list[dict[str, Any]] = []
@@ -2041,7 +2090,7 @@ def execute_talk(
         if rev:
             passed_topic_facts.add(str(rev))
 
-        if pure_greeting:
+        if pure_greeting or small_talk:
             continue
 
         matched_triggers: list[str] = []
@@ -2119,6 +2168,8 @@ def execute_talk(
         greeting_line = greeting_for_person(npc, already_met=already_met, sim_time=sim_time)
         selected_topics.append({"says": greeting_line, "reveals": None, "kind": "greeting"})
         outcome = "greeting"
+    elif small_talk:
+        outcome = "small_talk"
     else:
         eligible = [t for t in all_matching_topics if not t["suppressed_by_refusal"]]
         unrepeated = [t for t in eligible if not t["already_said"]]
@@ -2343,15 +2394,15 @@ def execute_talk(
             )
             continue
 
-        # Never dump `always` claims on greetings or unrelated topics!
-        if pure_greeting:
+        # Never dump `always` claims on greetings, small talk, or unrelated topics!
+        if pure_greeting or small_talk:
             held_back_claims.append(
                 {
                     "fact": fid,
                     "statement": cl["belief"],
                     "keep_source_private": bool(cl["keep_source_private"]),
                     "reason": "not_asked_greeting",
-                    "why": "not volunteered during a plain greeting",
+                    "why": "not volunteered during a plain greeting or small talk",
                 }
             )
             continue
@@ -2420,6 +2471,11 @@ def execute_talk(
     if shared_full and outcome == "no_answer":
         outcome = "answered"
 
+    # Only mark topic leads as pointed when the resident actually answered on-topic
+    # (never on greetings, small talk, or unanswered lucky-word probes!).
+    if outcome == "answered" and positive_text:
+        mark_lead_pointed(f"topic:{positive_text.lower()}")
+
     place_row = conn.execute("SELECT * FROM places WHERE id = ?", (player_row["location_id"],)).fetchone()
     exit_rows = conn.execute(
         """
@@ -2445,6 +2501,7 @@ def execute_talk(
         positive_text=positive_text,
         current_place_id=player_row["location_id"],
         include_next_step=include_next_step,
+        include_rather_talk_about=(outcome != "small_talk"),
     )
 
     # 9. Auto-complete an active delivery job when talking to the recipient at the destination

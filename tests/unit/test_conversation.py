@@ -747,6 +747,58 @@ class ConversationTests(unittest.TestCase):
                         )
             self.assertGreater(checked_lines, 400)
 
+    def test_small_talk_outcome_manner_only_no_next_step_and_uniform_shape(self) -> None:
+        """Small talk ('Do you like noodles?') returns outcome='small_talk', manner only, no next step, uniform shape."""
+        db = self.scratch / "small-talk.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        self.assertEqual(self._cli(db, "wait", "90m", "--through").returncode, 0)
+
+        # Resident WITH secrets (Ines Barrow) at Wanjiru's Counter
+        r_ines = self._cli(db, "talk", "Ines Barrow", "--topic", "Do you like noodles?", json_mode=True)
+        self.assertEqual(r_ines.returncode, 0, r_ines.stdout)
+        d_ines = json.loads(r_ines.stdout)["data"]
+        self.assertEqual(d_ines["outcome"], "small_talk")
+        self.assertEqual(d_ines["topics"], [])
+        self.assertEqual(d_ines["notes"], [])
+        self.assertIsNone(d_ines["direction"]["next_step"])
+        self.assertEqual(d_ines["direction"]["rather_talk_about"], [])
+        self.assertTrue(d_ines["direction"]["manner"])
+        self.assertNotIn("Docks Concourse", json.dumps(d_ines["direction"]))
+
+        # Text mode: manner only, no "Try:" and no "Would rather talk about:"
+        r_ines_txt = self._cli(db, "talk", "Ines Barrow", "--topic", "Do you like noodles?", json_mode=False)
+        self.assertEqual(r_ines_txt.returncode, 0, r_ines_txt.stdout)
+        self.assertNotIn("Try:", r_ines_txt.stdout)
+        self.assertNotIn("Would rather talk about:", r_ines_txt.stdout)
+        self.assertNotIn("Docks Concourse", r_ines_txt.stdout)
+        self.assertIn(d_ines["direction"]["manner"], r_ines_txt.stdout)
+
+        # Compare shape against a resident WITHOUT hidden secrets (Ishaan Okafor at Air Plant Annex)
+        self.assertEqual(self._cli(db, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "inner-rings-commons").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "air-plant-annex").returncode, 0)
+        r_ishaan = self._cli(db, "talk", "Ishaan Okafor", "--topic", "Do you like noodles?", json_mode=True)
+        self.assertEqual(r_ishaan.returncode, 0, r_ishaan.stdout)
+        d_ishaan = json.loads(r_ishaan.stdout)["data"]
+        self.assertEqual(d_ishaan["outcome"], "small_talk")
+        self.assertIsNone(d_ishaan["direction"]["next_step"])
+        self.assertEqual(d_ishaan["direction"]["rather_talk_about"], [])
+        self.assertEqual(sorted(d_ines.keys()), sorted(d_ishaan.keys()))
+        self.assertEqual(sorted(d_ines["direction"].keys()), sorted(d_ishaan["direction"].keys()))
+
+        # Practical price question about noodles still answers with prices (not swallowed by small_talk)
+        self.assertEqual(self._cli(db, "move", "inner-rings-commons").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "wanjiru-counter").returncode, 0)
+        r_price = self._cli(db, "talk", "Wanjiru", "--topic", "How much are the noodles?", json_mode=True)
+        self.assertEqual(r_price.returncode, 0, r_price.stdout)
+        d_price = json.loads(r_price.stdout)["data"]
+        self.assertEqual(d_price["outcome"], "answered")
+        self.assertIn("6", d_price["topics"][0]["says"])
+
 
 if __name__ == "__main__":
     unittest.main()
