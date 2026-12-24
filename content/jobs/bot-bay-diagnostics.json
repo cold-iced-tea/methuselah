@@ -16,5 +16,6 @@
   "requires": {
     "certificate": "bot-operator-check"
   },
-  "notes": "Bench diagnostics on servo harnesses, battery buses, and brake cutoffs on Old Company Decks, deck 1. Requires a valid Loader-Bot Operator Check. Four hours while open, 66 scrip."
+  "notes": "Bench diagnostics on servo harnesses, battery buses, and brake cutoffs on Old Company Decks, deck 1. Requires a valid Loader-Bot Operator Check. Four hours while open, 66 scrip.",
+  "partial_pay": false
 }

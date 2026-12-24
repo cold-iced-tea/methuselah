@@ -15,6 +15,7 @@ from methuselah.clock import add_duration, parse_sim_time
 from methuselah.details_and_requests import (
     SAFE_INVENTION_SUBJECTS,
     TERMINAL_REQUEST_STATUSES,
+    check_request_conditions,
     consume_thread_remark,
     encode_stored_detail,
     is_request_active_now,
@@ -30,7 +31,9 @@ from methuselah.details_and_requests import (
 )
 from methuselah.events import EventLog
 from methuselah.friendship import (
+    apply_capped_trust_gain,
     auto_keep_return_promise_on_talk,
+    is_broken_promise_cooldown_active,
     maybe_vouch_or_introduce_friend,
     record_daily_visit_rapport,
     relationship_profile,
@@ -2076,6 +2079,85 @@ def _is_friendly_or_personal_utterance(positive_text: str, norm_act: str | None)
     return bool(_FRIENDLY_PERSONAL_RE.search(text))
 
 
+_EXPLICIT_PRICE_QUERY_RE = re.compile(
+    r"\b(?:price|prices|cost|costs|how\s+much|charge|charges|rate|rates|tariff|fee|fees|owe|payment|payments)\b",
+    re.IGNORECASE,
+)
+
+_EXPLICIT_COMMON_QUERY_RE = re.compile(
+    r"(?:\?|\b(?:what\s+(?:is|are|does|do)|how\s+(?:much|does|do|long)|where\s+(?:is|are|can|do)|"
+    r"explain|tell\s+me\s+about|what's\s+the\s+(?:rule|law|deal|price|cost)|cost|costs|price|prices|fee|fees|rate|rates)\b)",
+    re.IGNORECASE,
+)
+
+
+def _player_told_common_keys(conn: sqlite3.Connection, player_id: str) -> set[str]:
+    """Return all `common:<id>` keys already delivered to `player_id` by ANY resident."""
+    if not player_id:
+        return set()
+    return {
+        str(r["topic_key"])
+        for r in conn.execute(
+            "SELECT DISTINCT topic_key FROM conversation_topics WHERE player_id = ? AND topic_key LIKE 'common:%'",
+            (player_id,),
+        ).fetchall()
+    }
+
+
+def _player_has_event(conn: sqlite3.Connection, player_id: str, event_type: str) -> bool:
+    return (
+        conn.execute(
+            "SELECT 1 FROM events WHERE event_type = ? AND actor_id = ? LIMIT 1",
+            (event_type, player_id),
+        ).fetchone()
+        is not None
+    )
+
+
+def _is_common_knowledge_overtaken(
+    conn: sqlite3.Connection,
+    player_id: str,
+    ck_id: str,
+    sim_time: str,
+) -> bool:
+    """Return True if a `common_knowledge` entry has been overtaken by what `player_id` already did."""
+    if not player_id:
+        return False
+    # Course/certificate pitches are overtaken once enrolled, certified, or after paying for that course
+    if ck_id in ("vacuum-safety-cert", "bot-operator-check", "medical-fitness-stamp", "piloting-ticket", "course-exam-schedule"):
+        if ck_id == "course-exam-schedule":
+            has_any = conn.execute(
+                "SELECT 1 FROM course_enrollments WHERE person_id = ? LIMIT 1",
+                (player_id,),
+            ).fetchone()
+            return has_any is not None
+        enr = conn.execute(
+            "SELECT 1 FROM course_enrollments WHERE person_id = ? AND course_id = ? LIMIT 1",
+            (player_id, ck_id),
+        ).fetchone()
+        if enr is not None:
+            return True
+        cert = conn.execute(
+            "SELECT 1 FROM certificates WHERE holder_id = ? AND certificate_id = ? LIMIT 1",
+            (player_id, ck_id),
+        ).fetchone()
+        if cert is not None:
+            return True
+    # Everyday bunk/counter/shift basics are overtaken once the player has lived them
+    if ck_id in ("deck-3-bunks", "daily-living-essentials"):
+        visited_d3 = conn.execute(
+            "SELECT 1 FROM events WHERE event_type = 'person_moved' AND actor_id = ? AND location_id = 'old-company-decks-3' LIMIT 1",
+            (player_id,),
+        ).fetchone()
+        if visited_d3 is not None and _player_has_event(conn, player_id, "bunk_nights_added"):
+            return True
+    if ck_id == "noodle-counter-staples" and _player_has_event(conn, player_id, "meal_received"):
+        return True
+    if ck_id in ("station-day-shifts", "hiring-hall-board") and _player_has_event(conn, player_id, "job_worked"):
+        return True
+    return False
+
+
 def _match_common_knowledge(
     conn: sqlite3.Connection,
     npc_row: sqlite3.Row,
@@ -2083,9 +2165,15 @@ def _match_common_knowledge(
     positive_text: str,
     raw_topic: str,
     norm_act: str | None = None,
+    player_id: str = "",
+    sim_time: str = "",
 ) -> dict[str, Any] | None:
-    """Match a genuine question against public `common_knowledge` and colour it with this NPC's stance (1-2 sentences)."""
-    if norm_act in ("sit_quietly", "say_goodbye", "comfort", "joke", "invite"):
+    """Match a genuine question against public `common_knowledge` and colour it with this NPC's stance (1-2 sentences).
+
+    Common knowledge already told to this player (by ANY resident) or overtaken by events
+    is not offered again unless the player explicitly asks for it.
+    """
+    if norm_act in ("sit_quietly", "say_goodbye", "comfort", "joke", "invite", "tell"):
         return None
     if not positive_text or _PROCEDURAL_FILING_QUERY_RE.search(positive_text):
         return None
@@ -2099,9 +2187,22 @@ def _match_common_knowledge(
     if not rows:
         return None
 
+    told_to_player = _player_told_common_keys(conn, player_id) if player_id else set()
+    explicit_ask = (norm_act in (None, "ask")) and bool(
+        _EXPLICIT_COMMON_QUERY_RE.search(raw_topic) or _EXPLICIT_COMMON_QUERY_RE.search(positive_text)
+    )
+
     best: dict[str, Any] | None = None
     best_rank = (0, 0, "")
     for row in rows:
+        ck_id = str(row["id"])
+        ck_key = f"common:{ck_id}"
+        overtaken = _is_common_knowledge_overtaken(conn, player_id, ck_id, sim_time) if player_id else False
+        already_told_any = ck_key in told_to_player
+        # Never re-offer already-told or overtaken common knowledge unless explicitly asked for price/rules!
+        if already_told_any or overtaken:
+            if not explicit_ask or not _EXPLICIT_PRICE_QUERY_RE.search(cleaned_pos):
+                continue
         asks = [str(w) for w in json.loads(row["ask_json"] or "[]")]
         matched: list[str] = []
         best_by_stem: dict[str, int] = {}
@@ -2441,7 +2542,11 @@ def _build_refusal_beat(
             cue = "Deflect lightly with dry humor or a wry aside in voice rather than a wooden brush-off."
         elif traits & {"broker", "lender", "fair-lender", "pragmatic", "mercantile"}:
             kind = "price"
-            cue = "Name what their time or attention costs (a bowl, a favour, or coming back off-shift) instead of a flat 'no'."
+            cue = (
+                "Point to a real offer from scene.available_here, ask them to come back off-shift, "
+                "or ask for a concrete favour recorded as a real promise—never invent an off-engine "
+                "barter like trading a bowl for talk."
+            )
         elif proactive_req is not None and proactive_req[0].get("ask_player"):
             q = str(proactive_req[0]["ask_player"]).strip()
             kind = "counter_question"
@@ -2686,13 +2791,16 @@ def _small_social_trust_bump(
     sim_time: str,
     act: str,
 ) -> None:
-    """Grant at most one small +1 social rapport bump per resident per day (never farmable)."""
+    """Grant at most one small +1 social rapport bump per resident per day across all social acts."""
+    npc_id = str(npc["id"])
     rel_row = conn.execute(
         "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
-        (npc["id"], player_id),
+        (npc_id, player_id),
     ).fetchone()
     cur_trust = int(rel_row["trust"]) if rel_row is not None else 0
     if cur_trust < -10:
+        return
+    if is_broken_promise_cooldown_active(conn, player_id, npc_id):
         return
     day_prefix = sim_time[:10]
     already = conn.execute(
@@ -2701,15 +2809,15 @@ def _small_social_trust_bump(
         WHERE event_type = ? AND actor_id = ? AND sim_time LIKE ? AND payload_json LIKE ?
         LIMIT 1
         """,
-        ("relationship_updated", npc["id"], f"{day_prefix}%", f'%social:{act}%'),
+        ("relationship_updated", npc_id, f"{day_prefix}%", '%"social:%'),
     ).fetchone()
     if already is not None:
         return
-    _adjust_trust_event(
+    apply_capped_trust_gain(
         conn,
         event_log,
         sim_time=sim_time,
-        npc_id=str(npc["id"]),
+        npc_id=npc_id,
         target_id=player_id,
         delta=1,
         note=f"social:{act}",
@@ -3098,6 +3206,33 @@ def execute_talk(
 
         if pure_greeting or small_talk:
             continue
+
+        # Suppress starter price/tariff speeches (like Wanjiru's 1,400 price rundown) once already told
+        # or overtaken by visiting Deck 3 / eating a meal, unless the player explicitly asks about prices/cost.
+        if (
+            rev is None
+            and not _EXPLICIT_PRICE_QUERY_RE.search(positive_text)
+            and ({"price", "prices"} & {a.strip().lower() for a in asks})
+        ):
+            says_low = str(entry.get("says") or "").lower()
+            if "1,400" in says_low or ("noodles" in says_low and "18" in says_low):
+                ever_said = (
+                    conn.execute(
+                        "SELECT 1 FROM conversation_topics WHERE player_id = ? AND npc_id = ? AND topic_key = ? LIMIT 1",
+                        (player_row["id"], npc["id"], _topic_key(entry)),
+                    ).fetchone()
+                    is not None
+                )
+                overtaken_prices = (
+                    _player_has_event(conn, player_row["id"], "meal_received")
+                    or conn.execute(
+                        "SELECT 1 FROM events WHERE event_type = 'person_moved' AND actor_id = ? AND location_id = 'old-company-decks-3' LIMIT 1",
+                        (player_row["id"],),
+                    ).fetchone()
+                    is not None
+                )
+                if ever_said or overtaken_prices:
+                    continue
 
         matched_triggers: list[str] = []
         best_by_stem: dict[str, int] = {}
@@ -3513,7 +3648,15 @@ def execute_talk(
             else:
                 own_stems.add(tn)
         if not own_has_multiword and len(own_stems) <= 1:
-            cm_override = _match_common_knowledge(conn, npc, positive_text=positive_text, raw_topic=topic, norm_act=norm_act)
+            cm_override = _match_common_knowledge(
+                conn,
+                npc,
+                positive_text=positive_text,
+                raw_topic=topic,
+                norm_act=norm_act,
+                player_id=str(player_row["id"]),
+                sim_time=sim_time,
+            )
             if cm_override is not None:
                 cm_has_multiword = any(" " in str(t) for t in cm_override["matched_triggers"])
                 if (cm_has_multiword or len(cm_override["matched_triggers"]) >= 2) and cm_override["score"] > int(own_t.get("score") or 0):
@@ -3551,7 +3694,15 @@ def execute_talk(
                 outcome = "answered"
 
     if outcome == "no_answer" and not pure_greeting and not small_talk and not newly_refused and positive_text:
-        cm_hit = _match_common_knowledge(conn, npc, positive_text=positive_text, raw_topic=topic, norm_act=norm_act)
+        cm_hit = _match_common_knowledge(
+            conn,
+            npc,
+            positive_text=positive_text,
+            raw_topic=topic,
+            norm_act=norm_act,
+            player_id=str(player_row["id"]),
+            sim_time=sim_time,
+        )
         if cm_hit is not None:
             cm_key = cm_hit["key"]
             if cm_key in already_said_keys and _is_same_subject_repeat(
@@ -4141,6 +4292,49 @@ def execute_talk(
         resp["woken"] = woken_info
     if delivery_completed is not None:
         resp["delivery_completed"] = delivery_completed
+
+    # Surface active paused/in-progress shift terms when talking at the workplace (especially to the boss)
+    active_shift_row = conn.execute(
+        """
+        SELECT * FROM jobs
+        WHERE status = 'active' AND job_kind = 'shift' AND holder_id = ? AND location_id = ?
+        ORDER BY created_event_seq ASC LIMIT 1
+        """,
+        (str(player_row["id"]), str(player_row["location_id"])),
+    ).fetchone()
+    if active_shift_row is not None:
+        from methuselah.clock import format_human_time
+        from methuselah.time_flow import _fmt_minutes_human, shift_early_leave_terms
+
+        sh_terms = shift_early_leave_terms(conn, active_shift_row, str(player_row["id"]), sim_time)
+        if sh_terms["remaining_minutes"] > 0:
+            rem_txt = _fmt_minutes_human(sh_terms["remaining_minutes"])
+            if sh_terms["partial_pay_allowed"] and sh_terms["partial_pay_if_leave_now"] > 0:
+                leave_txt = (
+                    f"leaving now pays {sh_terms['partial_pay_if_leave_now']} scrip for "
+                    f"{sh_terms['completed_hours']}h worked instead of {sh_terms['full_pay']} scrip"
+                )
+            elif sh_terms["partial_pay_allowed"]:
+                leave_txt = f"leaving before a full hour pays 0 scrip instead of {sh_terms['full_pay']} scrip"
+            else:
+                meal_txt = " and the hot meal" if sh_terms["includes_meal"] else ""
+                leave_txt = f"leaving now forfeits all {sh_terms['full_pay']} scrip{meal_txt} (no partial pay)"
+            resp["active_shift"] = {
+                "job_id": sh_terms["job_id"],
+                "title": sh_terms["title"],
+                "employer_is_speaker": str(npc["id"]) == sh_terms["employer_id"],
+                "minutes_worked": sh_terms["worked_minutes"],
+                "minutes_remaining": sh_terms["remaining_minutes"],
+                "ends_at": sh_terms["ends_at"],
+                "full_pay": sh_terms["full_pay"],
+                "partial_pay_allowed": sh_terms["partial_pay_allowed"],
+                "partial_pay_if_leave_now": sh_terms["partial_pay_if_leave_now"],
+                "includes_meal": sh_terms["includes_meal"],
+                "reminder": (
+                    f"{sh_terms['title']} is still in progress with {rem_txt} remaining "
+                    f"(ends at {format_human_time(sh_terms['ends_at'])}); {leave_txt}."
+                ),
+            }
     if storyteller:
         rel_row = conn.execute(
             "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",

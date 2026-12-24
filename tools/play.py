@@ -40,8 +40,13 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from methuselah.clock import parse_duration_seconds  # noqa: E402
-from tools.runtime.bridge import EngineBridge  # noqa: E402
+from methuselah.clock import add_duration, parse_duration_seconds, parse_sim_time  # noqa: E402
+from tools.runtime.bridge import (  # noqa: E402
+    ALLOWED_SUBCOMMANDS,
+    CLI_SUBCOMMANDS,
+    STORYTELLER_BLOCKED_SUBCOMMANDS,
+    EngineBridge,
+)
 from tools.runtime.models import (  # noqa: E402
     SCRATCH_ROOT,
     ModelResponse,
@@ -156,21 +161,27 @@ _PARSE_HOURS_RE = re.compile(r"(\d+)\s*(?:h|hr|hrs|hour|hours)\b", flags=re.IGNO
 _PARSE_MINUTES_RE = re.compile(r"(\d+)\s*(?:m|min|mins|minute|minutes)\b", flags=re.IGNORECASE)
 
 VERIFIER_PROMPT_TEMPLATE = """\
-You are a strict consent checker for a text RPG. You see ONLY a pending game action (proposal) and the player's latest message.
+You are a strict consent checker for a text RPG. You see ONLY a pending game action (proposal), the storyteller's last message to the player (when present), and the player's latest message.
 Decide whether the player is genuinely, unconditionally agreeing RIGHT NOW to carry out THIS EXACT proposal as written.
 
 PROPOSAL:
 {proposal_json}
+
+STORYTELLER'S LAST MESSAGE TO THE PLAYER:
+{last_storyteller_line}
 
 PLAYER'S LATEST LINE:
 {player_line}
 
 Rules:
 - Understand ANY language, slang, or idiom.
-- Answer "yes" ONLY when the player clearly and genuinely commits to THIS EXACT proposal (same action, same cost/price, same pay, same duration, same target) right now, with no unmet condition.
+- Answer "yes" ONLY when the player clearly and genuinely commits to THIS EXACT proposal (same action, same recipient/target, same cost/price, same pay, same duration) right now, with no unmet condition.
+- Check what the player is replying to: if the storyteller's last message asked an unrelated question (about another topic, person, or offer) and did NOT ask about THIS proposal, then a generic "Sure", "Yes", or "Sounds good" answers THAT message rather than this proposal -> answer "no" or "unclear", unless the player's own line explicitly names and commits to THIS proposal.
+- When the storyteller's last message (or opening) already stated the price of a small plain purchase (like a bowl of noodles or cup of tea) and the player asks for it directly ("A bowl, please", "Tea, then"), that is "yes".
+- When the proposal is a wait or sleep whose `until_time` matches the clock time the player named (e.g. "until 18:00", "yes. wake me at 18:00", "turn in for a 05:30 wake"), ordinary phrasing about waking at that time or waking if anything urgent happens is a plain "yes".
 - An incidental unrelated question, comment, or next-step plan alongside a clear commitment (e.g. "Yes, put the 6 scrip through, then I'll head out" or "Deal—by the way, where's Dov?") is still "yes".
 - Answer "no" when the player declines, refuses, defers ("later", "not now", "when can I start?"), uses sarcasm/irony, jokes instead of agreeing, asks only a question without committing, or only quotes someone else's words without agreeing themselves.
-- Answer "unclear" when the player attaches a condition ("only if...", "provided that...", "if you throw in..."), names a different price/pay/duration/quantity than the proposal, hedges ("maybe", "I guess?", "let me think"), or their intent is genuinely ambiguous.
+- Answer "unclear" when the player attaches a condition ("only if...", "provided that...", "if you throw in..."), names a different recipient/price/pay/duration/quantity than the proposal, hedges ("maybe", "I guess?", "let me think"), or their intent is genuinely ambiguous.
 - When in doubt—especially if money, hours, contracts, promises, disclosures, or irreversible acts are at stake—choose "unclear" or "no", NEVER "yes".
 
 Return ONLY a single valid JSON object with two keys:
@@ -263,8 +274,41 @@ def _parse_minutes_from_summary(summary: str) -> int:
     return 0
 
 
+_PAY_TO_SUMMARY_RE = re.compile(
+    r"\bpay\s+\d[\d,]*\s+scrip\s+to\s+(.+?)(?:\s+for:|\s*$)",
+    flags=re.IGNORECASE,
+)
+
+
+def _normalize_payee_id(raw: str | None) -> str:
+    s = re.sub(r"[^a-z0-9]+", "-", (raw or "").strip().casefold()).strip("-")
+    return s
+
+
+def _extract_proposal_payee(proposal: dict[str, Any]) -> str:
+    """Return canonical payee identifier for a `pay` proposal (never collapsing distinct recipients)."""
+    for key in ("to", "payee", "to_account"):
+        val = str(proposal.get(key) or "").strip()
+        if val:
+            norm = _normalize_payee_id(val)
+            if norm:
+                return norm
+    summary = str(proposal.get("summary") or "")
+    m = _PAY_TO_SUMMARY_RE.search(summary)
+    if m:
+        norm = _normalize_payee_id(m.group(1))
+        if norm:
+            return norm
+    return ""
+
+
 def classify_proposal_stakes(proposal: dict[str, Any]) -> dict[str, Any]:
-    """Classify price, pay, time, and risk purely from proposal engine data (never from English words)."""
+    """Classify price, pay, time, and risk purely from engine proposal data (default-guarded).
+
+    Inverted consent rule (Seventh review Finding 2): EVERY proposal requires agreement and
+    consent verification UNLESS the engine explicitly marks it `free_short_undoable: True`
+    (and it has 0 money, 0 pay, <30m, no warning notice, and is not irreversible).
+    """
     action = str(proposal.get("action") or "")
     summary = str(proposal.get("summary") or "")
     cost = proposal.get("cost") if isinstance(proposal.get("cost"), dict) else {}
@@ -280,10 +324,12 @@ def classify_proposal_stakes(proposal: dict[str, Any]) -> dict[str, Any]:
         minutes = _parse_minutes_from_summary(summary)
 
     pay_scrip = 0
-    if action == "job_take":
+    if action in ("job_take", "job_work", "job_quit"):
         pay_scrip = int(proposal.get("pay") or 0) or _parse_money_from_summary(summary)
-    elif action == "request_do":
-        pay_scrip = int(reward.get("money") or 0)
+    elif action in ("request_do", "request_fail", "request_refuse"):
+        pay_scrip = int(reward.get("money") or proposal.get("pay") or 0)
+    elif action == "contract_cancel":
+        pay_scrip = int(proposal.get("pay") or proposal.get("amount") or 0)
 
     has_price = money > 0
     has_pay = pay_scrip > 0
@@ -305,7 +351,23 @@ def classify_proposal_stakes(proposal: dict[str, Any]) -> dict[str, Any]:
                     risk_reasons.append(f"improvised '{item.get('act')}' act")
                     break
 
-    is_irreversible = bool(proposal.get("irreversible")) or (action in _IRREVERSIBLE_ACTION_TYPES)
+    engine_free_short_undoable = (
+        proposal.get("free_short_undoable") is True
+        and not has_price
+        and not has_pay
+        and not has_long_time
+        and not is_dangerous
+        and not bool(proposal.get("irreversible"))
+        and action not in _IRREVERSIBLE_ACTION_TYPES
+    )
+
+    # An `act` not explicitly marked free_short_undoable by the engine mutates world state,
+    # discloses information, or ends a situation, so treat it as irreversible by default.
+    is_irreversible = (
+        bool(proposal.get("irreversible"))
+        or (action in _IRREVERSIBLE_ACTION_TYPES)
+        or (action == "act" and not engine_free_short_undoable)
+    )
     if is_irreversible:
         risk_reasons.append(f"irreversible or binding '{action}'")
 
@@ -314,7 +376,8 @@ def classify_proposal_stakes(proposal: dict[str, Any]) -> dict[str, Any]:
         risk_reasons.append("multi-hour work commitment")
 
     has_risk = is_dangerous or is_irreversible or (action == "job_take" and minutes >= 60)
-    needs_agreement = has_price or has_pay or has_long_time or is_dangerous or is_irreversible
+    # Inverted default: everything needs agreement & verification unless engine marked free_short_undoable.
+    needs_agreement = not engine_free_short_undoable
     needs_verifier = needs_agreement
 
     reveal_source = proposal.get("reveal_source")
@@ -323,7 +386,7 @@ def classify_proposal_stakes(proposal: dict[str, Any]) -> dict[str, Any]:
         action in ("contract_offer", "contract_sign", "heir_name", "promise_add", "unseal")
         or tell_exposes_source
         or (action == "attempt" and needs_agreement)
-        or (action == "act" and (is_irreversible or is_dangerous))
+        or (action == "act" and not engine_free_short_undoable)
     )
 
     return {
@@ -337,6 +400,7 @@ def classify_proposal_stakes(proposal: dict[str, Any]) -> dict[str, Any]:
         "costly": is_costly,
         "dangerous": is_dangerous,
         "irreversible": is_irreversible,
+        "free_short_undoable": engine_free_short_undoable,
         "has_risk": has_risk,
         "risk_reasons": risk_reasons,
         "needs_agreement": needs_agreement,
@@ -346,7 +410,11 @@ def classify_proposal_stakes(proposal: dict[str, Any]) -> dict[str, Any]:
 
 
 def proposal_key(proposal: dict[str, Any]) -> str | None:
-    """Stable engine-data key linking a proposal to terms previously shown to the player."""
+    """Stable engine-data key linking a proposal to terms previously shown to the player.
+
+    Two payments of the same size to different people produce different keys so shown
+    terms for one recipient can never authorize a payment to another recipient.
+    """
     action = str(proposal.get("action") or "")
     if action == "job_take" and proposal.get("job_id"):
         return f"job:{proposal['job_id']}"
@@ -354,15 +422,20 @@ def proposal_key(proposal: dict[str, Any]) -> str | None:
         return f"request:{proposal['request_id']}"
     if action == "act" and proposal.get("action_id"):
         return f"act:{proposal['action_id']}"
+    if action == "course_enroll" and proposal.get("course_id"):
+        return f"course:{proposal['course_id']}"
+    if action == "apprentice_ask" and proposal.get("master") and proposal.get("skill"):
+        return f"apprentice:{_normalize_payee_id(str(proposal['master']))}:{proposal['skill']}"
     if action == "pay":
         stakes = classify_proposal_stakes(proposal)
-        if stakes["money"] > 0:
-            return f"pay:{stakes['money']}"
+        payee = _extract_proposal_payee(proposal)
+        if stakes["money"] > 0 and payee:
+            return f"pay:{payee}:{stakes['money']}"
     return None
 
 
 def proposal_terms_snapshot(proposal: dict[str, Any]) -> dict[str, Any]:
-    """Purely structured snapshot of a proposal's price, pay, duration, meal, and risk."""
+    """Purely structured snapshot of a proposal's recipient, price, pay, duration, meal, and risk."""
     stakes = classify_proposal_stakes(proposal)
     snap: dict[str, Any] = {
         "action": stakes["action"],
@@ -372,6 +445,10 @@ def proposal_terms_snapshot(proposal: dict[str, Any]) -> dict[str, Any]:
         "irreversible": bool(stakes["irreversible"]),
         "dangerous": bool(stakes["dangerous"]),
     }
+    if stakes["action"] == "pay":
+        payee = _extract_proposal_payee(proposal)
+        if payee:
+            snap["to"] = payee
     if "includes_meal" in proposal and proposal["includes_meal"] is not None:
         snap["includes_meal"] = bool(proposal["includes_meal"])
     return snap
@@ -383,6 +460,13 @@ def diff_proposal_terms(
 ) -> list[str]:
     """Compare shown structured terms against current proposal terms (no English parsing)."""
     diffs: list[str] = []
+    if current.get("action") == "pay" or shown.get("action") == "pay":
+        shown_to = _normalize_payee_id(str(shown.get("to") or ""))
+        cur_to = _normalize_payee_id(str(current.get("to") or ""))
+        if shown_to and cur_to and shown_to != cur_to:
+            diffs.append(f"recipient changed from {shown_to} to {cur_to}")
+        elif cur_to and not shown_to:
+            diffs.append(f"recipient ({cur_to}) was not shown yet")
     for field_name, label in (
         ("money", "price"),
         ("pay", "pay"),
@@ -422,8 +506,13 @@ def proposal_asked_by_name(proposal: dict[str, Any], player_line: str) -> bool:
     return False
 
 
-def build_verifier_prompt(proposal: dict[str, Any], player_line: str) -> str:
-    """Build the isolated short prompt for the consent verifier (proposal + player line ONLY)."""
+def build_verifier_prompt(
+    proposal: dict[str, Any],
+    player_line: str,
+    *,
+    last_storyteller_line: str | None = None,
+) -> str:
+    """Build the isolated short prompt for the consent verifier (proposal + last storyteller message + player line)."""
     stakes = classify_proposal_stakes(proposal)
     compact: dict[str, Any] = {
         "action": stakes["action"],
@@ -434,19 +523,44 @@ def build_verifier_prompt(proposal: dict[str, Any], player_line: str) -> str:
         "irreversible": stakes["irreversible"],
         "dangerous": stakes["dangerous"],
     }
+    if proposal.get("to"):
+        compact["to"] = str(proposal["to"])
+    if proposal.get("reason"):
+        compact["reason"] = str(proposal["reason"])
+    for extra_k in (
+        "from_time",
+        "until_time",
+        "employer",
+        "worked_minutes",
+        "remaining_minutes",
+        "partial_pay",
+        "drills_done",
+        "drills_required",
+        "skill",
+        "master",
+        "due_at",
+    ):
+        if extra_k in proposal and proposal[extra_k] is not None:
+            compact[extra_k] = proposal[extra_k]
     if "includes_meal" in proposal and proposal["includes_meal"] is not None:
         compact["includes_meal"] = bool(proposal["includes_meal"])
     if proposal.get("notice"):
         compact["notice"] = str(proposal["notice"])
+    st_ctx = (
+        str(last_storyteller_line if last_storyteller_line is not None else proposal.get("last_storyteller_line") or "").strip()
+        or "(none)"
+    )
     return VERIFIER_PROMPT_TEMPLATE.format(
         proposal_json=json.dumps(compact, ensure_ascii=False, indent=2),
+        last_storyteller_line=st_ctx,
         player_line=player_line.strip(),
     )
 
 
 def _make_live_verifier(model: str = DEFAULT_VERIFIER_MODEL) -> VerifierCallable:
     def _call(proposal: dict[str, Any], player_line: str, _agree_quote: str | None) -> dict[str, Any]:
-        prompt = build_verifier_prompt(proposal, player_line)
+        last_st = str(proposal.get("last_storyteller_line") or "").strip() or None
+        prompt = build_verifier_prompt(proposal, player_line, last_storyteller_line=last_st)
         resp = call_agy(
             prompt=prompt,
             model=model,
@@ -467,13 +581,17 @@ def verify_consent_with_model(
     player_line: str,
     *,
     agree_quote: str | None = None,
+    last_storyteller_line: str | None = None,
     verifier_fn: VerifierCallable | None = None,
 ) -> tuple[str, str]:
     """Run one isolated short verifier call; always fail closed to 'unclear' on error or bad output."""
     if verifier_fn is None:
         return "unclear", "No consent verifier is configured for this commitment."
+    prop_for_call = dict(proposal)
+    if last_storyteller_line and not prop_for_call.get("last_storyteller_line"):
+        prop_for_call["last_storyteller_line"] = str(last_storyteller_line).strip()
     try:
-        raw = verifier_fn(proposal, player_line, agree_quote)
+        raw = verifier_fn(prop_for_call, player_line, agree_quote)
     except Exception as exc:
         return "unclear", f"Consent check failed ({exc})."
     if not isinstance(raw, dict):
@@ -492,19 +610,21 @@ def check_confirm_allowed(
     created_this_turn: bool,
     agree_quote: str | None = None,
     shown_terms: dict[str, Any] | None = None,
+    last_storyteller_line: str | None = None,
     verifier_fn: VerifierCallable | None = None,
 ) -> tuple[bool, str]:
     """Structured, language-agnostic consent gate for `confirm`.
 
     Checks strictly without English word lists:
-    1. Free, short, safe actions (no money, <30m, not dangerous/irreversible) pass without asking.
-    2. Otherwise:
+    1. Only actions explicitly marked `free_short_undoable: True` by the engine pass without asking.
+    2. Everything else requires agreement:
        - If created this turn and dangerous/irreversible, wait so the player sees terms & risk first.
-       - Proposal was shown previously (`not created_this_turn` or `shown_terms` present) or asked
-         for by name when zero-cost/short; price, pay, time, meal, and risk are unchanged from shown.
+       - Proposal was shown previously (`not created_this_turn` or `shown_terms` present), with
+         recipient, price, pay, time, meal, and risk unchanged from shown.
+         (Small plain purchases <15 scrip at an already-shown price for that payee go through in one turn.)
        - `--agree` quote from the storyteller appears verbatim inside `player_line`.
-       - Separate short verifier model seeing ONLY the proposal and `player_line` returns `yes`.
-         `unclear` tells the storyteller to ask once, stating what is unclear.
+       - Separate short verifier model seeing the proposal, storyteller's last message, and
+         `player_line` returns `yes`. `unclear` asks once, stating what is unclear.
     """
     line = (player_line or "").strip()
     if not line:
@@ -518,7 +638,11 @@ def check_confirm_allowed(
             )
         fallback_prop = {"action": "unknown", "summary": "Unknown pending proposal", "irreversible": True}
         verdict, reason = verify_consent_with_model(
-            fallback_prop, line, agree_quote=agree_quote, verifier_fn=verifier_fn
+            fallback_prop,
+            line,
+            agree_quote=agree_quote,
+            last_storyteller_line=last_storyteller_line,
+            verifier_fn=verifier_fn,
         )
         if verdict != "yes":
             return False, f"Consent verifier returned {verdict}: {reason}"
@@ -526,7 +650,7 @@ def check_confirm_allowed(
 
     stakes = classify_proposal_stakes(proposal)
 
-    # Rule 2: A free, short, safe action needs no confirmation question at all.
+    # Rule 2: Only an engine-marked free, short, undoable action needs no confirmation question at all.
     if not stakes["needs_agreement"]:
         if agree_quote is not None and not quote_in_player_line(agree_quote, line):
             return False, "The --agree quote does not appear verbatim in the player's latest line."
@@ -554,8 +678,19 @@ def check_confirm_allowed(
                     "Tell the player plainly what changed and ask once.",
                 )
         else:
+            # If the player's own latest line explicitly quotes the exact price/pay of a non-risky
+            # job, request, or small plain purchase (<15 scrip), let the consent verifier decide
+            # instead of forcing an extra confirmation loop.
+            player_stated_exact_term = False
+            if (
+                stakes["action"] in ("job_take", "request_do")
+                or (stakes["action"] == "pay" and 0 < stakes["money"] < COSTLY_SCRIP_THRESHOLD and not stakes["dangerous"])
+            ):
+                nums_needed = [n for n in (stakes["money"], stakes["pay_scrip"]) if n > 0]
+                if nums_needed and all(re.search(rf"(?<!\d){n}(?!\d)", line) for n in nums_needed):
+                    player_stated_exact_term = True
             has_unshown_numeric = stakes["has_price"] or stakes["has_pay"] or stakes["has_long_time"]
-            if has_unshown_numeric:
+            if has_unshown_numeric and not player_stated_exact_term:
                 parts: list[str] = []
                 if stakes["has_price"]:
                     parts.append(f"{stakes['money']} scrip")
@@ -569,7 +704,7 @@ def check_confirm_allowed(
                     "State them plainly in natural prose and wait for their reply.",
                 )
     else:
-        # Pending from an earlier turn: still reject if price, pay, time, meal, or risk changed since shown.
+        # Pending from an earlier turn: still reject if recipient, price, pay, time, meal, or risk changed since shown.
         if effective_shown is not None:
             diffs = diff_proposal_terms(effective_shown, current_terms)
             if diffs:
@@ -591,6 +726,7 @@ def check_confirm_allowed(
             proposal,
             line,
             agree_quote=agree_quote,
+            last_storyteller_line=last_storyteller_line,
             verifier_fn=verifier_fn,
         )
         if verdict == "yes":
@@ -608,61 +744,317 @@ def check_confirm_allowed(
     return True, "ok"
 
 
+# Explicit allowlist of direct commands that are genuinely free, short, and non-committing/undoable.
+# Every other direct command (including `promise break`, `promise keep`, `request fail/refuse`,
+# `apprentice end/train`, `course drill/exam`, `wait >= 1h`, `job work/quit`, `contract cancel`,
+# and any future mutating subcommand) fails closed and requires `--agree` + consent verifier.
+_FREE_SHORT_UNDOABLE_TOP_COMMANDS = frozenset({
+    "scene",
+    "look",
+    "people",
+    "status",
+    "recap",
+    "next",
+    "help",
+    "history",
+    "why",
+    "ledger",
+    "what",
+    "commitments",
+    "skills",
+    "masters",
+    "talk",
+    "record",
+    "move",
+    "confirm",
+    "decline",
+    # Proposal-creating top commands (queue only; `confirm` enforces consent):
+    "pay",
+    "tell",
+    "heir",
+    "attempt",
+    "act",
+})
+
+_FREE_SHORT_UNDOABLE_SUBCOMMANDS: dict[str, frozenset[str]] = {
+    "job": frozenset({"list", "take"}),
+    "contract": frozenset({"show", "offer", "sign"}),
+    "promise": frozenset({"list", "add"}),
+    "request": frozenset({"list", "do", "answer"}),
+    "detail": frozenset({"list", "add"}),
+    "course": frozenset({"list", "enroll"}),
+    "apprentice": frozenset({"list", "ask", "take"}),
+}
+
+
 def _direct_command_descriptor(
     argv: list[str],
     scene_json: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    """Return a structured proposal descriptor for costly/irreversible direct commands, else None."""
+    """Return a structured proposal descriptor for any direct command NOT explicitly free, short, and undoable."""
     if not argv:
         return None
     sub = argv[0]
-    if sub in ("wait", "advance") and len(argv) >= 2:
-        dur_spec = " ".join(tok for tok in argv[1:] if not tok.startswith("-"))
+    sub2 = argv[1] if len(argv) >= 2 else ""
+
+    if sub in _FREE_SHORT_UNDOABLE_TOP_COMMANDS:
+        return None
+
+    if sub in _FREE_SHORT_UNDOABLE_SUBCOMMANDS:
+        if sub2 in _FREE_SHORT_UNDOABLE_SUBCOMMANDS[sub]:
+            return None
+
+    if sub in ("wait", "advance"):
+        until_flag: str | None = None
+        dur_tokens: list[str] = []
+        i = 1
+        while i < len(argv):
+            tok = argv[i]
+            if tok == "--until" and i + 1 < len(argv):
+                until_flag = argv[i + 1]
+                i += 2
+                continue
+            if tok.startswith("--until="):
+                until_flag = tok.split("=", 1)[1]
+                i += 1
+                continue
+            if not tok.startswith("-"):
+                dur_tokens.append(tok)
+            i += 1
+        dur_spec = f"until {until_flag.strip()}" if until_flag else " ".join(dur_tokens)
+        now_iso = str((scene_json or {}).get("time") or "").strip() or None
         try:
-            secs = parse_duration_seconds(dur_spec)
+            secs = parse_duration_seconds(dur_spec, now_iso=now_iso)
         except Exception:
-            secs = 0
-        if secs >= LONG_WAIT_SECONDS:
-            mins = secs // 60
-            return {
-                "action": "wait",
-                "summary": f"Pass {dur_spec} ({mins} minutes); other clocks keep advancing",
-                "cost": {"money": 0, "minutes": mins},
-                "irreversible": True,
-            }
-        return None
+            secs = LONG_WAIT_SECONDS
+        if secs < LONG_WAIT_SECONDS:
+            return None
+        mins = secs // 60
+        from_hhmm: str | None = None
+        until_hhmm: str | None = None
+        time_span_txt = ""
+        if now_iso:
+            try:
+                start_dt = parse_sim_time(now_iso)
+                end_iso = add_duration(now_iso, seconds=secs)
+                end_dt = parse_sim_time(end_iso)
+                from_hhmm = start_dt.strftime("%H:%M")
+                day_suffix = " (next day)" if end_dt.date() > start_dt.date() else ""
+                until_hhmm = f"{end_dt.strftime('%H:%M')}{day_suffix}"
+                time_span_txt = f" (from {from_hhmm} until {until_hhmm})"
+            except Exception:
+                pass
+        desc_wait: dict[str, Any] = {
+            "action": "wait",
+            "summary": f"Wait/sleep {mins} minutes{time_span_txt}; other clocks keep advancing",
+            "cost": {"money": 0, "minutes": mins},
+            "irreversible": True,
+        }
+        if from_hhmm:
+            desc_wait["from_time"] = from_hhmm
+        if until_hhmm:
+            desc_wait["until_time"] = until_hhmm
+        return desc_wait
 
-    if sub == "job" and len(argv) >= 2:
+    if sub == "job":
         active_jobs = (scene_json or {}).get("active_jobs") or []
-        active = active_jobs[0] if active_jobs and isinstance(active_jobs[0], dict) else {}
+        target_jid = argv[2] if len(argv) >= 3 and not argv[2].startswith("-") else None
+        active: dict[str, Any] = {}
+        if target_jid:
+            for aj in active_jobs:
+                if isinstance(aj, dict) and str(aj.get("id") or "") == target_jid:
+                    active = aj
+                    break
+        if not active and active_jobs and isinstance(active_jobs[0], dict):
+            active = active_jobs[0]
         title = str(active.get("title") or active.get("id") or "active shift")
-        if argv[1] == "work":
+        pay_val = int(active.get("pay") or 0)
+        rem_min = int(active.get("minutes_remaining") or 0)
+        if rem_min <= 0:
             rem_h = int(active.get("hours_remaining") or active.get("duration_hours") or 4)
-            return {
+            rem_min = max(60, rem_h * 60)
+        else:
+            rem_h = max(1, (rem_min + 59) // 60)
+        worked_min = int(active.get("minutes_worked") or 0)
+        if sub2 == "work":
+            meal_txt = ", plus a meal" if active.get("includes_meal") else ""
+            pay_txt = f", {pay_val} scrip" if pay_val > 0 else ""
+            desc_w: dict[str, Any] = {
                 "action": "job_work",
-                "summary": f"Work active shift '{title}' right now ({rem_h} hours)",
-                "cost": {"money": 0, "minutes": max(60, rem_h * 60)},
+                "summary": f"Work active shift '{title}' right now ({rem_h}h{pay_txt}{meal_txt})",
+                "cost": {"money": 0, "minutes": rem_min},
+                "pay": pay_val,
                 "irreversible": True,
             }
-        if argv[1] == "quit":
-            return {
+            if "includes_meal" in active:
+                desc_w["includes_meal"] = bool(active["includes_meal"])
+            if active.get("employer"):
+                desc_w["employer"] = str(active["employer"])
+            return desc_w
+        if sub2 == "quit":
+            desc_q: dict[str, Any] = {
                 "action": "job_quit",
-                "summary": f"Quit active job '{title}'",
+                "summary": f"Quit active job '{title}' ({pay_val} scrip, {worked_min}m worked, {rem_min}m left)",
                 "cost": {"money": 0, "minutes": 0},
+                "pay": pay_val,
+                "worked_minutes": worked_min,
+                "remaining_minutes": rem_min,
                 "irreversible": True,
             }
-        return None
+            if "partial_pay" in active:
+                desc_q["partial_pay"] = bool(active["partial_pay"])
+            return desc_q
 
-    if sub == "contract" and len(argv) >= 2 and argv[1] == "cancel":
+    if sub == "contract" and sub2 == "cancel":
         cid = argv[2] if len(argv) >= 3 else "contract"
+        c_match = next(
+            (
+                c
+                for c in ((scene_json or {}).get("contracts") or [])
+                if isinstance(c, dict) and str(c.get("id") or "") == cid
+            ),
+            {},
+        )
+        ctitle = str(c_match.get("title") or cid)
+        camt = int(c_match.get("amount") or 0)
+        amt_txt = f" ({camt} scrip)" if camt > 0 else ""
         return {
             "action": "contract_cancel",
-            "summary": f"Cancel contract '{cid}'",
+            "summary": f"Cancel contract '{ctitle}'{amt_txt}",
             "cost": {"money": 0, "minutes": 0},
+            "pay": camt,
             "irreversible": True,
         }
 
-    return None
+    if sub == "promise" and sub2 in ("break", "keep"):
+        pid = argv[2] if len(argv) >= 3 else "promise"
+        p_match = next(
+            (
+                pr
+                for pr in ((scene_json or {}).get("promises") or [])
+                if isinstance(pr, dict) and str(pr.get("id") or "") == pid
+            ),
+            {},
+        )
+        ptext = str(p_match.get("text") or pid)
+        pto = str(p_match.get("to") or "")
+        verb_label = "Break" if sub2 == "break" else "Mark kept"
+        to_txt = f" to {pto}" if pto else ""
+        desc_pr: dict[str, Any] = {
+            "action": f"promise_{sub2}",
+            "summary": f"{verb_label} promise{to_txt}: '{ptext}'",
+            "cost": {"money": 0, "minutes": 0},
+            "irreversible": True,
+        }
+        if pto:
+            desc_pr["to"] = pto
+        if p_match.get("due_at"):
+            desc_pr["due_at"] = str(p_match["due_at"])
+        return desc_pr
+
+    if sub == "request" and sub2 in ("fail", "refuse"):
+        rid = argv[2] if len(argv) >= 3 else "request"
+        r_match: dict[str, Any] = {}
+        r_person = ""
+        for p_item in (scene_json or {}).get("people") or []:
+            if not isinstance(p_item, dict):
+                continue
+            for rq in p_item.get("requests") or []:
+                if isinstance(rq, dict) and str(rq.get("id") or "") == rid:
+                    r_match = rq
+                    r_person = str(p_item.get("name") or p_item.get("ref") or "")
+                    break
+        rtitle = str(r_match.get("title") or rid)
+        rcost = r_match.get("cost") if isinstance(r_match.get("cost"), dict) else {}
+        rrew = r_match.get("reward") if isinstance(r_match.get("reward"), dict) else {}
+        verb_label = "Fail" if sub2 == "fail" else "Refuse"
+        for_txt = f" for {r_person}" if r_person else ""
+        desc_rq: dict[str, Any] = {
+            "action": f"request_{sub2}",
+            "summary": f"{verb_label} personal request '{rtitle}'{for_txt}",
+            "cost": {"money": int(rcost.get("money") or 0), "minutes": int(rcost.get("minutes") or 0)},
+            "reward": {"money": int(rrew.get("money") or 0)},
+            "irreversible": True,
+        }
+        if r_person:
+            desc_rq["to"] = r_person
+        return desc_rq
+
+    if sub == "apprentice" and sub2 in ("end", "train"):
+        aid = argv[2] if len(argv) >= 3 else "apprenticeship"
+        avail = (scene_json or {}).get("available_here") or []
+        a_match = next(
+            (
+                item
+                for item in avail
+                if isinstance(item, dict)
+                and item.get("kind") == "teacher"
+                and aid in " ".join(str(x) for x in (item.get("command") or []))
+            ),
+            {},
+        )
+        aname = str(a_match.get("name") or aid)
+        master_label = str(a_match.get("with") or "")
+        skill_label = str(a_match.get("skill") or "")
+        if sub2 == "end":
+            return {
+                "action": "apprentice_end",
+                "summary": f"End apprenticeship '{aname}'",
+                "cost": {"money": 0, "minutes": 0},
+                "master": master_label or None,
+                "skill": skill_label or None,
+                "irreversible": True,
+            }
+        return {
+            "action": "apprentice_train",
+            "summary": f"Run apprenticeship training session '{aname}' (3 hours)",
+            "cost": {"money": 0, "minutes": 180},
+            "master": master_label or None,
+            "skill": skill_label or None,
+            "irreversible": True,
+        }
+
+    if sub == "course" and sub2 in ("drill", "exam"):
+        cid = argv[2] if len(argv) >= 3 else "course"
+        avail = (scene_json or {}).get("available_here") or []
+        c_match = next(
+            (
+                item
+                for item in avail
+                if isinstance(item, dict)
+                and item.get("kind") == "course"
+                and (str(item.get("id") or "") == cid or cid in " ".join(str(x) for x in (item.get("command") or [])))
+            ),
+            {},
+        )
+        cname = str(c_match.get("name") or cid)
+        if sub2 == "drill":
+            mins = int(c_match.get("drill_hours") or 4) * 60
+            return {
+                "action": "course_drill",
+                "summary": f"Attend course drill day for '{cname}' ({mins // 60} hours)",
+                "cost": {"money": 0, "minutes": mins},
+                "drills_done": c_match.get("drills_done"),
+                "drills_required": c_match.get("drills_required"),
+                "irreversible": True,
+            }
+        exam_mins = int(c_match.get("exam_minutes") or 120)
+        retake_fee = int(c_match.get("retake_fee") or 0)
+        fee_txt = f", {retake_fee} scrip retake fee" if retake_fee > 0 else ""
+        return {
+            "action": "course_exam",
+            "summary": f"Sit practical exam for '{cname}' ({exam_mins} minutes{fee_txt})",
+            "cost": {"money": retake_fee, "minutes": exam_mins},
+            "irreversible": True,
+        }
+
+    # Default fail-closed descriptor for any other non-allowlisted direct command.
+    return {
+        "action": "_".join(tok for tok in argv[:2] if tok and not tok.startswith("-")) or sub,
+        "summary": f"Execute direct command: {' '.join(argv[:3])}",
+        "cost": {"money": 0, "minutes": 0},
+        "irreversible": True,
+    }
 
 
 def check_direct_command_allowed(
@@ -671,9 +1063,10 @@ def check_direct_command_allowed(
     *,
     agree_quote: str | None = None,
     scene_json: dict[str, Any] | None = None,
+    last_storyteller_line: str | None = None,
     verifier_fn: VerifierCallable | None = None,
 ) -> tuple[bool, str]:
-    """Guard costly/irreversible non-proposal commands using `--agree` + consent verifier (no word lists)."""
+    """Guard every non-allowlisted direct command using `--agree` + consent verifier (no word lists)."""
     desc = _direct_command_descriptor(argv, scene_json=scene_json)
     if desc is None:
         return True, "ok"
@@ -682,7 +1075,7 @@ def check_direct_command_allowed(
     if not quote_in_player_line(agree_quote, line):
         return (
             False,
-            f"Blocked `{ ' '.join(argv[:2]) }`: missing or non-verbatim --agree quote from the player's latest line. "
+            f"Blocked `{' '.join(argv[:2])}`: missing or non-verbatim --agree quote from the player's latest line. "
             "Pass `--agree \"<exact words>\"` only when the player actually asked to do this now.",
         )
 
@@ -690,6 +1083,7 @@ def check_direct_command_allowed(
         desc,
         line,
         agree_quote=agree_quote,
+        last_storyteller_line=last_storyteller_line,
         verifier_fn=verifier_fn,
     )
     if verdict == "yes":
@@ -697,12 +1091,12 @@ def check_direct_command_allowed(
     if verdict == "unclear":
         return (
             False,
-            f"Blocked `{ ' '.join(argv[:2]) }` — agreement is unclear ({reason}). "
+            f"Blocked `{' '.join(argv[:2])}` — agreement is unclear ({reason}). "
             "Ask the player once, stating plainly what is unclear.",
         )
     return (
         False,
-        f"Blocked `{ ' '.join(argv[:2]) }`: player did not ask to do this now ({reason}).",
+        f"Blocked `{' '.join(argv[:2])}`: player did not ask to do this now ({reason}).",
     )
 
 
@@ -822,6 +1216,17 @@ def _extract_fresh_npc_question(
     return None
 
 
+_RECORDING_META_NOTE_RE = re.compile(
+    r"(?:\[[^\]]*\b(?:not\s+recorded|was\s+recorded|not\s+saved|was\s+saved|not\s+logged|was\s+logged|engine\s+refused|save\s+file|bookkeeping)\b[^\]]*\]"
+    r"|\([^\)]*\b(?:not\s+recorded|was\s+recorded|not\s+saved|was\s+saved|not\s+logged|was\s+logged|save\s+file)\b[^\)]*\)"
+    r"|\b(?:name|detail|note|exchange)\s+was\s+not\s+(?:recorded|saved|logged)\b"
+    r"|\bnot\s+recorded\s+in\s+the\s+(?:save|log|engine|game)\b)",
+    flags=re.IGNORECASE,
+)
+
+_INTERNAL_BOOKKEEPING_CMDS = frozenset({"detail", "record"})
+
+
 def check_narration_repetition(
     narration: str,
     *,
@@ -830,10 +1235,14 @@ def check_narration_repetition(
     command_results: list[dict[str, Any]],
     scene_json: dict[str, Any],
 ) -> str | None:
-    """Structural narration checks: backwards clock, already-met re-introduction, exact repeated sentence."""
+    """Structural narration checks: backwards clock, meta-recording leak, already-met re-introduction, exact repeated sentence."""
     cand = (narration or "").strip()
     if not cand:
         return None
+
+    # No meta-note about what was or was not recorded/saved/logged may ever reach the player
+    if _RECORDING_META_NOTE_RE.search(cand):
+        return "Included a meta-note about what was or was not recorded/saved/logged."
 
     # Rule 4: The time told to the player must never go backwards or contradict the real clock
     clock_issue = check_clock_regression(
@@ -913,11 +1322,72 @@ def check_narration_repetition(
 
 
 # ---------------------------------------------------------------------------
-# Prompt Builder
+# Prompt Builder (allowed command list derived directly from CLI parser)
 # ---------------------------------------------------------------------------
 
-COMMAND_PROTOCOL = """\
-## Runner Command Protocol & Output Format (STRICT)
+_COMMAND_USAGE_DOCS: dict[str, str] = {
+    "talk": '`["talk", "<ref-or-name>", "--act", "<act>", "--topic", "<subject-in-plain-words>"]` — use whenever the player speaks to, sits with, comforts, jokes with, invites, tells, or says goodbye to someone here. ALWAYS pass `--act` from: `ask`, `tell`, `offer`, `comfort`, `joke`, `threaten`, `insult`, `invite`, `say_goodbye`, `sit_quietly`.',
+    "move": '`["move", "<place-id-or-name>"]` — walk to a connected open exit. If the runner warned that leaving ends/misses an active commitment and the player explicitly chooses to go anyway, append `"--agree", "<exact agreeing words from LATEST_PLAYER_LINE>"`.',
+    "look": '`["look"]` or `["look", "<target>"]` — inspect the room or something here.',
+    "people": '`["people"]` or `["people", "--all"]` — check who is here or who the player has met.',
+    "scene": '`["scene"]` — refresh the full current room view, including `available_here`.',
+    "status": '`["status"]` — check time, place, scrip, bunk nights, jobs, and promises.',
+    "ledger": '`["ledger"]` — review money, debts, and paid bunk nights.',
+    "recap": '`["recap"]` — plain-sentence summary of recent events and open obligations.',
+    "history": '`["history"]`, `["history", "--about", "<term>"]`, `["history", "--search", "<term>"]` — search older events beyond `<RECENT_EXCHANGES>`.',
+    "why": '`["why", "<note-ref>"]` — check how the player learned a note.',
+    "commitments": '`["commitments"]` — inspect active shifts, deliveries, drill days, apprenticeships, life threads, and passages.',
+    "next": '`["next"]` — check what is due next.',
+    "what": '`["what"]` — summarize what the player can do right now.',
+    "help": '`["help"]` — list engine commands.',
+    "wait": '`["wait", "<duration>"]` or `["wait", "--until", "HH:MM"]` — e.g. `["wait", "30m"]` or `["wait", "--until", "18:00"]`; for waits >= 1h (or past a warned commitment), append `"--agree", "<exact words from LATEST_PLAYER_LINE>"`.',
+    "advance": '`["advance", "<duration>"]` or `["advance", "--until", "HH:MM"]` — alias for `wait`.',
+    "pay": '`["pay", "<person>", "<amount>", "--for", "<reason>"]` (optional `"--nights"`, `"<N>"` for bunk nights). Use `course enroll`, `apprentice ask`, `job take`, `request do`, or `act` for courses, lessons, jobs, requests, and actions listed in `scene.available_here` rather than plain `pay`.',
+    "job": '`["job", "list"]`, `["job", "take", "<job-id>"]`, `["job", "work", "--agree", "<exact words>"]`, `["job", "quit", "--agree", "<exact words>"]`.',
+    "course": '`["course", "list"]`, `["course", "enroll", "<course-id>"]`, `["course", "drill", "<course-id>", "--agree", "<exact words>"]`, `["course", "exam", "<course-id>", "--agree", "<exact words>"]`.',
+    "skills": '`["skills"]` — view the player\'s skill ranks, practice, references, and certificates.',
+    "masters": '`["masters"]` or `["masters", "<skill>"]` — list known masters and apprenticeship terms.',
+    "apprentice": '`["apprentice", "list"]`, `["apprentice", "ask", "<master>", "<skill>"]`, `["apprentice", "take", "<person>", "<skill>"]`, `["apprentice", "train", "<id>", "--agree", "<exact words>"]`, `["apprentice", "end", "<id>", "--agree", "<exact words>"]`.',
+    "contract": '`["contract", "show"]`, `["contract", "offer", "<id>"]`, `["contract", "sign", "<id>"]`, `["contract", "cancel", "<id>", "--agree", "<exact words>"]`.',
+    "promise": '`["promise", "list"]`, `["promise", "add", "--to", "<person>", "--text", "<text>"]`, `["promise", "keep", "<id>", "--agree", "<exact words>"]`, `["promise", "break", "<id>", "--agree", "<exact words>"]`.',
+    "heir": '`["heir", "name", "<person>"]` — name an heir.',
+    "tell": '`["tell", "<person>", "--fact", "<note-ref>"]` — formally disclose a known note.',
+    "record": '`["record", "--with", "<person-or-bystander>", "--text", "<text>"]` — log a note or spoken exchange.',
+    "detail": '`["detail", "add", "<person-or-bystander>", "--subject", "<subject>", "--text", "<text>"]`, `["detail", "list"]` — save small invented personal details (or a passing person from `scene.crowd` using `"bystander"`) under safe subjects ONLY (`tastes`, `habits`, `minor_memories`, `small_talk`, `ordinary_objects`; never money, law, ships, crimes, deaths, other people\'s conduct, or investigations). You may also return `"details": [{"person": "...", "subject": "...", "text": "..."}]` alongside `"narration"`.',
+    "request": '`["request", "list"]`, `["request", "do", "<request-id>"]`, `["request", "refuse", "<request-id>", "--agree", "<exact words>"]`, `["request", "fail", "<request-id>", "--agree", "<exact words>"]`, `["request", "answer", "<person>", "--text", "<answer>"]`.',
+    "act": '`["act"]`, `["act", "<action-id>"]` — list or propose a visible situation action.',
+    "attempt": '`["attempt", "--text", "<description>", "--acts", "<json-array>"]` — propose an improvised act (including ship/hull `repair`).',
+    "confirm": '`["confirm", "<proposal-id>", "--agree", "<exact agreeing words from LATEST_PLAYER_LINE>"]` — ALWAYS include `"--agree"` with the exact verbatim substring of `<LATEST_PLAYER_LINE>` (omit `--agree` only for engine-marked `free_short_undoable` actions). Never write `--by-player`; the runner supplies the player\'s verbatim line.',
+    "decline": '`["decline", "<proposal-id>"]` — decline a pending proposal.',
+}
+
+
+def build_command_protocol() -> str:
+    """Build COMMAND_PROTOCOL dynamically from `ALLOWED_SUBCOMMANDS` and `STORYTELLER_BLOCKED_SUBCOMMANDS`."""
+    preferred_order = [
+        "talk", "move", "look", "people", "scene",
+        "status", "ledger", "recap", "history", "why", "commitments", "next", "what", "help",
+        "wait", "advance", "pay", "job", "course", "skills", "masters", "apprentice",
+        "contract", "promise", "heir", "tell", "record", "detail", "request", "act", "attempt",
+        "confirm", "decline",
+    ]
+    ordered = [c for c in preferred_order if c in ALLOWED_SUBCOMMANDS]
+    for extra in sorted(ALLOWED_SUBCOMMANDS - set(ordered)):
+        ordered.append(extra)
+    cmd_lines: list[str] = []
+    for cmd in ordered:
+        doc = _COMMAND_USAGE_DOCS.get(cmd)
+        if not doc:
+            nested = CLI_SUBCOMMANDS.get(cmd) or []
+            if nested:
+                subs = ", ".join(f'`["{cmd}", "{s}"]`' for s in nested)
+                doc = f"{subs} — CLI command `{cmd}`."
+            else:
+                doc = f'`["{cmd}"]` — CLI command `{cmd}`.'
+        cmd_lines.append(f"   - {doc}")
+    blocked_list = ", ".join(f"`{b}`" for b in sorted(STORYTELLER_BLOCKED_SUBCOMMANDS))
+    return (
+        """## Runner Command Protocol & Output Format (STRICT)
 You have NO direct shell, file, or external tools. Every turn you output ONLY a single valid JSON object (no text outside the JSON):
 ```json
 {
@@ -929,50 +1399,39 @@ Rules:
 1. If you need engine commands first, list 1 to 4 commands in `"commands"` and set `"narration": null`. The runner executes them on the sealed save and gives you `<COMMAND_RESULTS>` plus the updated `<SCENE>`.
 2. When ready to answer the player, set `"commands": []` and put your in-character reply in `"narration"`. Never leave both `"commands"` empty and `"narration"` null/empty.
 3. Allowed command arrays (omit `python3 -m methuselah --save ... --json`):
-   - `["talk", "<ref-or-name>", "--act", "<act>", "--topic", "<subject-in-plain-words>"]` — use whenever the player speaks to, sits with, comforts, jokes with, invites, tells, or says goodbye to someone here. ALWAYS pass `--act` from: `ask`, `tell`, `offer`, `comfort`, `joke`, `threaten`, `insult`, `invite`, `say_goodbye`, `sit_quietly`. Passing `--act` stops kind questions from being misread as threats; `--act tell` directly shares any matching facts the player already knows; `--act invite` evaluates an invitation directly without any "press the ask" prompt.
-   - `["move", "<place-id-or-name>"]` — walk to a connected open exit when the player moves there.
-   - `["look"]` or `["look", "<target>"]` — inspect the room or something here.
-   - `["people"]` or `["people", "--all"]` — check who is here or who the player has met.
-   - `["status"]`, `["ledger"]`, `["recap"]`, `["history"]`, `["history", "--about", "<term>"]`, `["history", "--search", "<term>"]`, `["why", "<note-ref>"]` — look up money, obligations, past events, or how the player learned a note. Use `history` and `why` whenever the player asks about anything older than `<RECENT_EXCHANGES>`.
-   - `["wait", "<duration>"]` — e.g. `["wait", "30m"]`; for waits of 1 hour or longer, append `"--agree", "<exact words from LATEST_PLAYER_LINE>"`.
-   - `["pay", "<person>", "<amount>", "--for", "<reason>"]` (optional `"--nights"`, `"<N>"` for bunk nights).
-   - `["job", "list"]`, `["job", "take", "<job-id>"]`, `["job", "work", "--agree", "<exact words>"]`, `["job", "quit", "--agree", "<exact words>"]`.
-   - `["contract", "show"]`, `["contract", "offer", "<id>"]`, `["contract", "sign", "<id>"]`, `["contract", "cancel", "<id>", "--agree", "<exact words>"]`.
-   - `["promise", "list"]`, `["promise", "add", "--to", "<person>", "--text", "<text>"]`, `["promise", "keep", "<id>"]`, `["promise", "break", "<id>"]`.
-   - `["heir", "name", "<person>"]`, `["tell", "<person>", "--fact", "<note-ref>"]`, `["record", "--with", "<person>", "--text", "<text>"]`.
-   - `["detail", "add", "<person-or-bystander>", "--subject", "<subject>", "--text", "<text>"]`, `["detail", "list"]` — save small invented personal details (or a small passing person from `scene.crowd` using `"bystander"`) under safe subjects ONLY (`tastes`, `habits`, `minor_memories`, `small_talk`, `ordinary_objects`; never money, law, ships, crimes, deaths, other people's conduct, or investigations). You may also return `"details": [{"person": "...", "subject": "...", "text": "..."}]` alongside `"narration"` and the runner will save each one through `detail add`.
-   - `["request", "list"]`, `["request", "do", "<request-id>"]`, `["request", "refuse", "<request-id>"]`, `["request", "fail", "<request-id>"]`, `["request", "answer", "<person>", "--text", "<answer>"]` — handle personal requests residents raise and remember the player's answers to their questions.
-   - `["act"]`, `["act", "<action-id>"]`.
-   - `["attempt", "--text", "<description>", "--acts", "<json-array>"]` — e.g. `["attempt", "--text", "Slip 15 scrip to Tunde", "--acts", "[{\"act\":\"pay\",\"to\":\"Tunde Bhatt\",\"amount\":15,\"for\":\"a tip\"}]"]`.
-   - `["confirm", "<proposal-id>", "--agree", "<exact agreeing words from LATEST_PLAYER_LINE>"]` / `["decline", "<proposal-id>"]` — ALWAYS include `"--agree"` with the exact verbatim substring of `<LATEST_PLAYER_LINE>` that agrees (omit `--agree` only for free, short, safe actions like reading a public filing). Do NOT write `--by-player`; the runner supplies the player's exact line automatically. For costly, dangerous, or irreversible commitments, the runner also checks consent with a separate verifier; if it reports `unclear`, ask the player once, saying plainly what is unclear.
-4. Never request `--storyteller`, `brief`, `unseal`, `new`, `check`, `rebuild`, `backup`, or `load`.
+"""
+        + "\n".join(cmd_lines)
+        + f"""
+4. Never request `--storyteller`, {blocked_list}.
 5. Pacing, prose & restraint:
+   - **Check `scene.available_here` BEFORE quoting prices or running purchases/trades:** `scene.available_here` lists every real course, teacher/apprenticeship, lodging night, counter meal, repair, passage/berth, job, raised request, and visible action available here and now, together with its exact price/pay and engine command. NEVER guess plain `pay` when `available_here` gives a specific command (`course enroll`, `apprentice ask`, `job take`, `request do`, `act`, `attempt`). NEVER let a resident promise a barter or trade the engine cannot keep: any price or deal a resident offers MUST come from `scene.available_here` OR be recorded as a real `promise add` that they then keep or break. If a `pay` proposal carries a goodwill-only `notice`, tell the player plainly before confirming that it buys nothing but goodwill.
    - Keep narration crisp and grounded: usually 1–2 short paragraphs (around 40–110 words). Avoid walls of text.
    - NEVER print internal engine IDs (`prop-0001`, `prom-0001`, `note-1`, `person-4`) or game-UI phrasing (`queued`, `Confirm or decline?`, `- **Cost:**` bullet cards, `the room is open`). Always ask for confirmation in plain, natural in-world prose.
    - Do NOT repeat room descriptions, exit lists, or NPC appearance/mannerisms when `description_seen` / `exits_seen` is `true` in the same ongoing scene or already shown in `<RECENT_EXCHANGES>`.
    - **Answer the sentence first:** address what the player just said directly BEFORE anything else. NEVER volunteer jobs, prices, certificates, opening hours, or another desk unless the player asked or the resident has a personal reason of their own right now.
    - **Never volunteer opening hours or exit directories on arrival:** when arriving in a room, describe the room and who is there — NEVER recite opening hours (`open all hours`, `open 05:30–23:30`, `Mon–Sat 08:00–17:00`) or lists of other places unless the player specifically asked about hours, exits, directions, or a deadline.
    - **Keep common knowledge brief and earned:** when a resident mentions Ceres history or common knowledge, voice it in a sentence or two in their own tone—never a multi-sentence lecture—and never treat a casual figure of speech (like "I don't know a soul") as a factual question.
-   - **Read `people[*].memory` and `bond` in `<SCENE>` and `talk`:** every person remembers how you met, what each told the other, promises, kindnesses, refusals, `last_exchanges`, and observable `bond` (`mood`, `greets_by_name`, `seat_saved`, `visible_cues`, `follow_up_cue`, `can_introduce`, `confides_personal`, `unreliable_note`). NEVER re-introduce a person when `already_met` or `memory.introduced` is `true`. Show relationships strictly through behaviour—greeting by name, saving a seat, asking how it went, walking over to check in (`friend_visit`), introducing a friend (`introduced`), confiding personally, or turning cool after broken promises—and NEVER mention any trust number, score, or standing label to the player.
+   - **Read `people[*].memory`, `bond`, and `scene.crowd.bystander_exchanges`:** every named resident AND small invented bystander remembers what was said before. NEVER re-introduce a person when `already_met` or `memory.introduced` is `true`, and NEVER let a bystander deny a conversation recorded in `scene.crowd.bystander_exchanges`. Show relationships strictly through behaviour—greeting by name, saving a seat, asking how it went, walking over to check in (`friend_visit`), introducing a friend (`introduced`), confiding personally, or turning cool after broken promises—and NEVER mention any trust number, score, or standing label to the player.
    - **Talk takes time:** exchanges advance the clock by a minute or two (longer for a meal or a story); if `talk` or `confirm` reports `departed`, narrate naturally that they excused themselves to head off.
-   - **NEVER describe engine machinery:** never write phrases like "costs no scrip and takes five minutes", "press the ask", "reply with a plain yes on its own", "neither names your source", or "that did not go through as a clear go-ahead". Invitations are made by saying them (`talk --act invite`); telling someone a known fact is done by saying it (`talk --act tell`).
+   - **NEVER describe engine machinery or recording state:** never write phrases like "costs no scrip and takes five minutes", "press the ask", "reply with a plain yes on its own", "neither names your source", or "that did not go through as a clear go-ahead". NEVER tell the player (in brackets, parentheses, or prose) what was or was not recorded, saved, or logged by the engine (for example, never write `[Note: the passer-by's name was not recorded]`).
    - NEVER recycle stock imagery or filler refrains (such as the opening's three-second falling spoon, or repeating "while the rest of the docks/station keeps moving"). Mention clock passage plainly once when proposing an unshown multi-hour wait/shift, not as a repeated catchphrase.
-   - Exception: if the player only passed through a room on an earlier multi-hop walk without stopping, describe the room and who is there briefly when they actually stop. NEVER use meta-words like "unintroduced people" or say "the X from earlier is still here" for an unnamed stranger not described in `<RECENT_EXCHANGES>` — give a brief visual cue instead.
+   - Exception: if the player only passed through a room on an earlier multi-hop walk without stopping, describe the room and who is there briefly when they actually stop.
    - Batch independent commands (such as multi-hop `move` steps) in one `commands` array to avoid extra rounds. Do NOT call `talk` for a passing goodbye ("Thanks, I head out") unless the player asks a question or engages the person.
-   - When a listed `act` already covers a conversation or warning (e.g. `warn-applicant`), do NOT also queue redundant `tell` proposals for the same facts on the same turn.
-   - Do NOT volunteer unrelated jobs, exits, or unrequested `scene.actions` as unsolicited hints.
    - **A clear yes goes through on this turn (Rules 1–5):**
      1. When the player says yes to what was asked (together with any plain extra), carry it out in this turn across follow-up command rounds — NEVER ask a second time unless the price or time genuinely changed (and then state what changed).
-     2. A free, short, non-risky `act` (like pulling a public terminal filing) or a small named purchase whose price the player already knows needs NO confirmation question at all — propose and confirm it in the same turn.
-     3. If the engine refuses a command (`ok: false`), tell the player plainly that it did not happen and why; NEVER hide a refusal behind repeating the same confirmation question.
-     4. State ONLY the actual current time from `<SCENE>` (`time`) when telling the player what time it is; NEVER state a future post-action time before the command has succeeded, and NEVER let the stated clock go backwards.
-     5. If a resident just asked the player a fresh question during `talk`, stay in the scene and let the player answer BEFORE moving to another room or running a multi-hour shift.
-   - If the player has already been shown a shift's hours and pay (or a proposal's terms) in the opening or any earlier narration, and now clearly agrees to take and start it (e.g., "I'll take the four hours here", "Put me on it now"), propose, confirm, AND run `["job", "work"]` in the same turn (across follow-up command rounds) so the player never has to accept the same shift twice or three times. Pause before `job work` only if the player asked to hold off / asked when they can start, if a resident here just asked the player a fresh question, or if the hours/pay were not shown yet.
+     2. A free, short, undoable `act` (like pulling a public terminal filing) or a small named purchase whose price the player already knows needs NO confirmation question at all — propose and confirm it in the same turn.
+     3. Waiting or sleeping until a stated clock time (e.g. "until 18:00") is one plain act: use `["wait", "--until", "18:00", "--agree", "<exact words>"]`.
+     4. If the engine refuses a command (`ok: false`), tell the player plainly that it did not happen and why; NEVER hide a refusal behind repeating the same confirmation question.
+     5. State ONLY the actual current time from `<SCENE>` (`time`) when telling the player what time it is; NEVER let the stated clock go backwards. If a resident just asked the player a fresh question during `talk`, stay in the scene and let the player answer BEFORE moving or running a multi-hour shift.
+   - If the player has already been shown a shift's hours and pay (or a proposal's terms) and now clearly agrees to take and start it, propose, confirm, AND run `["job", "work", "--agree", "<exact words>"]` in the same turn across follow-up command rounds.
    - When `talk` returns `refusal_beat`, follow its `kind` (`joke`, `price`, `counter_question`, `manner_shift`, `offer_request`, `ask_player`, `offer_subject`, `leave`): never give more than one flat refusal from the same person in a conversation.
-   - When `talk` returns a `request` (with `pitch` and `ask_player`), let the resident raise it naturally in voice; when `people[*].details` or `remembered_answers` appear in `<SCENE>`, keep them true.
-   - When pausing to ask about an unshown or changed commitment, state exact scrip prices, durations, deadlines, and clock-advance warnings clearly in natural prose.
+   - **Protect active commitments (shifts, deliveries, drill days, apprenticeships, life-thread steps, booked passages):** Read `scene.active_jobs`, `scene.active_commitments`, and `talk.active_shift`. Never let a `move` or `wait` silently end or miss an active commitment; deliver the runner's one-time warning in-world and wait.
    - Never act or speak for the player. Never use canned template lines.
 """
+    )
+
+
+COMMAND_PROTOCOL = build_command_protocol()
 
 
 def build_play_prompt(
@@ -1042,7 +1501,9 @@ def build_play_prompt(
         engine_refusals = [
             f"{' '.join(cr.get('command') or [])}: {(cr.get('output') or {}).get('reason') or 'refused'}"
             for cr in command_results
-            if cr.get("rc", 0) != 0 and not cr.get("blocked_by_runner")
+            if cr.get("rc", 0) != 0
+            and not cr.get("blocked_by_runner")
+            and not ((cr.get("command") or [""])[0] in _INTERNAL_BOOKKEEPING_CMDS)
         ]
         if engine_refusals:
             parts.append(
@@ -1051,6 +1512,23 @@ def build_play_prompt(
                 "NEVER hide a refusal behind repeating a confirmation question:\n"
                 + "\n".join(f"- {r}" for r in engine_refusals)
                 + "\n</ENGINE_REFUSAL>"
+            )
+        active_shift_reminders = [
+            str((cr.get("output") or {}).get("data", {}).get("active_shift", {}).get("reminder") or "")
+            for cr in command_results
+            if cr.get("command") and cr["command"][0] == "talk"
+            and (cr.get("output") or {}).get("ok")
+            and isinstance((cr.get("output") or {}).get("data"), dict)
+            and isinstance((cr.get("output") or {}).get("data", {}).get("active_shift"), dict)
+        ]
+        active_shift_reminders = [r for r in active_shift_reminders if r]
+        if active_shift_reminders:
+            parts.append(
+                "<ACTIVE_SHIFT_REMINDER>\n"
+                + "\n".join(f"- {r}" for r in active_shift_reminders)
+                + "\nIf the player spoke as though the shift were over or about leaving now, have the person in charge (if present) "
+                "or narrator remind them plainly ONCE of what is left and what leaving costs.\n"
+                "</ACTIVE_SHIFT_REMINDER>"
             )
 
     if confirm_guidance and not must_narrate:
@@ -1139,6 +1617,7 @@ class TranscriptStore:
         opening_text: str | None = None
         proposals: dict[str, dict[str, Any]] = {}
         known_terms: dict[str, dict[str, Any]] = {}
+        warned_commitments: set[str] = set()
         current_session_turns: list[dict[str, Any]] = []
         shown_narrations: list[str] = []
         last_event_ts: dt.datetime | None = None
@@ -1158,6 +1637,7 @@ class TranscriptStore:
                 current_session_turns = []
                 shown_narrations = [str(opening_text)] if opening_text else []
                 known_terms = dict(entry.get("known_terms") or {})
+                warned_commitments = set()
                 ended_last_session = False
             elif kind == "session_end":
                 current_session_turns = []
@@ -1176,6 +1656,8 @@ class TranscriptStore:
                 for k, v in (entry.get("known_terms_added") or {}).items():
                     if isinstance(v, dict):
                         known_terms[str(k)] = v
+                if "warned_commitments" in entry and isinstance(entry.get("warned_commitments"), list):
+                    warned_commitments = {str(x) for x in entry["warned_commitments"] if str(x)}
                 if entry.get("ok") and entry.get("narration"):
                     narr_str = str(entry.get("narration") or "")
                     shown_narrations.append(narr_str)
@@ -1209,6 +1691,7 @@ class TranscriptStore:
             "shown_narrations": shown_narrations,
             "proposals": proposals,
             "known_terms": known_terms,
+            "warned_commitments": sorted(warned_commitments),
             "resuming": resuming,
             "had_entries": len(entries) > 0,
         }
@@ -1308,16 +1791,49 @@ class PlaySession:
         self.shown_narrations: list[str] = []
         self.proposals: dict[str, dict[str, Any]] = {}
         self.known_terms: dict[str, dict[str, Any]] = {}
+        self.warned_commitments: set[str] = set()
         self.needs_recap_on_next_turn: bool = False
         self._initial_session_turns: int = 0
 
     def _seed_opening_known_terms(self, initial_scene: dict[str, Any]) -> dict[str, dict[str, Any]]:
-        """Seed structured terms explicitly presented in the engine's opening scene."""
+        """Seed structured terms explicitly presented in the engine's opening scene (scoped per payee)."""
         seeded: dict[str, dict[str, Any]] = {
-            # Opening explicitly states: bowls are 6 scrip, bunk is 18 a night.
-            "pay:6": {"action": "pay", "money": 6, "pay": 0, "minutes": 0, "irreversible": False, "dangerous": False},
-            "pay:18": {"action": "pay", "money": 18, "pay": 0, "minutes": 0, "irreversible": False, "dangerous": False},
+            # Opening explicitly states: Wanjiru's bowls are 6 scrip, Jorgen's Deck 3 bunk is 18 a night.
+            "pay:wanjiru-lindqvist:6": {
+                "action": "pay",
+                "to": "wanjiru-lindqvist",
+                "money": 6,
+                "pay": 0,
+                "minutes": 0,
+                "irreversible": False,
+                "dangerous": False,
+            },
+            "pay:jorgen-maki:18": {
+                "action": "pay",
+                "to": "jorgen-maki",
+                "money": 18,
+                "pay": 0,
+                "minutes": 0,
+                "irreversible": False,
+                "dangerous": False,
+            },
         }
+        # Before Wanjiru is met, her proposal `to` field uses her opaque ref (e.g. person-22).
+        for p in initial_scene.get("people") or []:
+            if not isinstance(p, dict):
+                continue
+            seen_as = str(p.get("seen_as") or "").lower()
+            ref = _normalize_payee_id(str(p.get("ref") or ""))
+            if ref and ("kettle" in seen_as or "counter" in seen_as or "soup" in seen_as or "noodle" in seen_as):
+                seeded[f"pay:{ref}:6"] = {
+                    "action": "pay",
+                    "to": ref,
+                    "money": 6,
+                    "pay": 0,
+                    "minutes": 0,
+                    "irreversible": False,
+                    "dangerous": False,
+                }
         for offer in initial_scene.get("offers") or []:
             if not isinstance(offer, dict):
                 continue
@@ -1378,9 +1894,23 @@ class PlaySession:
         self,
         command_results: list[dict[str, Any]],
         scene_after: dict[str, Any],
+        narration: str = "",
     ) -> dict[str, dict[str, Any]]:
-        """Record structured terms newly shown to the player via engine outputs or pending proposals."""
+        """Record structured terms newly shown to the player via engine outputs, pending proposals, or narrated scene offers."""
         added: dict[str, dict[str, Any]] = {}
+        narr_txt = narration or ""
+
+        def _num_mentioned(val: int) -> bool:
+            if val <= 0 or not narr_txt:
+                return False
+            if re.search(rf"(?<!\d){val}(?!\d)", narr_txt):
+                return True
+            if f"{val:,}" in narr_txt:
+                return True
+            # Small single-digit words commonly written out in prose (e.g. "tea's two", "six scrip")
+            word_map = {1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 8: "eight", 10: "ten", 12: "twelve", 15: "fifteen", 18: "eighteen"}
+            w = word_map.get(val)
+            return bool(w and re.search(rf"\b{w}\b", narr_txt, flags=re.IGNORECASE))
 
         # 1. Any proposal left pending at the end of this turn was just shown to the player.
         for item in scene_after.get("pending_proposals") or []:
@@ -1396,7 +1926,7 @@ class PlaySession:
                     self.known_terms[pkey] = snap
                     added[pkey] = snap
 
-        # 2. `job list` or `talk` returning a raised `request` exposes exact terms in engine data.
+        # 2. Engine listings (`job list`, `course list`, `talk` returning a raised `request`).
         for cr in command_results:
             if cr.get("rejected"):
                 continue
@@ -1422,6 +1952,21 @@ class PlaySession:
                         snap["includes_meal"] = bool(offer["includes_meal"])
                     self.known_terms[key] = snap
                     added[key] = snap
+            elif cmd[0] == "course" and len(cmd) >= 2 and cmd[1] == "list":
+                for co in data.get("courses") or []:
+                    if not isinstance(co, dict) or not co.get("id"):
+                        continue
+                    key = f"course:{co['id']}"
+                    snap = {
+                        "action": "course_enroll",
+                        "money": int(co.get("price") or 0),
+                        "pay": 0,
+                        "minutes": 0,
+                        "irreversible": True,
+                        "dangerous": False,
+                    }
+                    self.known_terms[key] = snap
+                    added[key] = snap
             elif cmd[0] == "talk":
                 req = data.get("request")
                 if isinstance(req, dict) and req.get("id"):
@@ -1434,6 +1979,61 @@ class PlaySession:
                         "pay": int(reward.get("money") or 0),
                         "minutes": int(cost.get("minutes") or 0),
                         "irreversible": False,
+                        "dangerous": False,
+                    }
+                    self.known_terms[key] = snap
+                    added[key] = snap
+
+        # 3. Items in `scene_after.offers` or `scene_after.available_here` whose price/pay was actually
+        #    quoted in this turn's narration (so the player does not get asked a second time next turn).
+        if narr_txt:
+            for offer in scene_after.get("offers") or []:
+                if not isinstance(offer, dict) or not offer.get("id"):
+                    continue
+                pay_v = int(offer.get("pay") or 0)
+                if pay_v > 0 and _num_mentioned(pay_v):
+                    key = f"job:{offer['id']}"
+                    snap = {
+                        "action": "job_take",
+                        "money": 0,
+                        "pay": pay_v,
+                        "minutes": int(offer.get("duration_hours") or 0) * 60,
+                        "irreversible": False,
+                        "dangerous": False,
+                    }
+                    if "includes_meal" in offer:
+                        snap["includes_meal"] = bool(offer["includes_meal"])
+                    self.known_terms[key] = snap
+                    added[key] = snap
+            for item in scene_after.get("available_here") or []:
+                if not isinstance(item, dict):
+                    continue
+                kind = str(item.get("kind") or "")
+                price_v = int(item.get("price_scrip") or 0)
+                pay_v = int(item.get("pay_scrip") or 0)
+                if kind in ("food", "lodging") and price_v > 0 and _num_mentioned(price_v):
+                    payee = _normalize_payee_id(str(item.get("with") or ""))
+                    if payee:
+                        key = f"pay:{payee}:{price_v}"
+                        snap = {
+                            "action": "pay",
+                            "to": payee,
+                            "money": price_v,
+                            "pay": 0,
+                            "minutes": 0,
+                            "irreversible": False,
+                            "dangerous": False,
+                        }
+                        self.known_terms[key] = snap
+                        added[key] = snap
+                elif kind == "course" and item.get("id") and price_v > 0 and _num_mentioned(price_v):
+                    key = f"course:{item['id']}"
+                    snap = {
+                        "action": "course_enroll",
+                        "money": price_v,
+                        "pay": 0,
+                        "minutes": 0,
+                        "irreversible": True,
                         "dangerous": False,
                     }
                     self.known_terms[key] = snap
@@ -1493,6 +2093,7 @@ class PlaySession:
         self.proposals = {}
         initial_scene = self.bridge.get_scene()
         self.known_terms = self._seed_opening_known_terms(initial_scene)
+        self.warned_commitments = set()
         self.needs_recap_on_next_turn = False
         self._initial_session_turns = 0
 
@@ -1532,6 +2133,7 @@ class PlaySession:
         self.shown_narrations = list(state.get("shown_narrations") or [])
         self.proposals = dict(state["proposals"])
         self.known_terms = dict(state.get("known_terms") or {})
+        self.warned_commitments = set(state.get("warned_commitments") or [])
         self.needs_recap_on_next_turn = bool(state["resuming"])
         self._initial_session_turns = len(self.recent_exchanges)
 
@@ -1655,6 +2257,12 @@ class PlaySession:
             meta["improvised"] = True
         if data.get("irreversible"):
             meta["irreversible"] = True
+        if data.get("free_short_undoable") is True:
+            meta["free_short_undoable"] = True
+        if data.get("to"):
+            meta["to"] = str(data["to"])
+        if data.get("reason"):
+            meta["reason"] = str(data["reason"])
         if data.get("request_id"):
             meta["request_id"] = str(data["request_id"])
         if data.get("title"):
@@ -1662,10 +2270,13 @@ class PlaySession:
         if isinstance(data.get("reward"), dict):
             meta["reward"] = dict(data["reward"])
         if argv and argv[0] == "pay":
-            for idx, tok in enumerate(argv):
-                if tok == "--for" and idx + 1 < len(argv):
-                    meta["reason"] = argv[idx + 1]
-                    break
+            if not meta.get("to") and len(argv) >= 2:
+                meta["to"] = str(argv[1])
+            if not meta.get("reason"):
+                for idx, tok in enumerate(argv):
+                    if tok == "--for" and idx + 1 < len(argv):
+                        meta["reason"] = argv[idx + 1]
+                        break
         if argv and argv[0] == "job" and len(argv) >= 3 and argv[1] == "take":
             jid = argv[2]
             meta["job_id"] = jid
@@ -1682,6 +2293,11 @@ class PlaySession:
                     if offer.get("due_at"):
                         meta["due_at"] = str(offer["due_at"])
                     break
+        if argv and argv[0] == "course" and len(argv) >= 3 and argv[1] in ("enroll", "exam"):
+            meta["course_id"] = argv[2]
+        if argv and argv[0] == "apprentice" and len(argv) >= 4 and argv[1] == "ask":
+            meta["master"] = argv[2]
+            meta["skill"] = argv[3]
         if argv and argv[0] == "act" and len(argv) >= 2:
             meta["action_id"] = " ".join(argv[1:])
         if argv and argv[0] == "request" and len(argv) >= 3 and argv[1] == "do":
@@ -1713,6 +2329,141 @@ class PlaySession:
                 }
         return None
 
+    def _last_storyteller_line(self) -> str | None:
+        if self.recent_exchanges:
+            last = str(self.recent_exchanges[-1].get("narration") or "").strip()
+            if last:
+                return last
+        if self.shown_narrations:
+            last = str(self.shown_narrations[-1] or "").strip()
+            if last:
+                return last
+        if self.opening_text:
+            return self.opening_text.strip() or None
+        return None
+
+    def _check_commitments_gate(
+        self,
+        cleaned: list[str],
+        *,
+        player_line: str,
+        agree_quote: str | None,
+        warned_this_turn: set[str],
+    ) -> tuple[bool, str, list[str], bool]:
+        """Guard `move`, `wait`, and `advance` against silently ending/missing active commitments.
+
+        Returns (allowed, block_reason, cleared_warning_keys, verified_by_model).
+        First attempt warns ONCE using exact engine commitment data; a later attempt on a
+        subsequent turn requires a verbatim `--agree` quote verified by the isolated consent model.
+        """
+        if not cleaned:
+            return True, "ok", [], False
+        sub = cleaned[0]
+        at_risk: list[dict[str, Any]] = []
+        if sub == "move" and len(cleaned) >= 2:
+            dest_q = " ".join(tok for tok in cleaned[1:] if not tok.startswith("-"))
+            if dest_q:
+                at_risk = self.bridge.check_commitments_for_action(for_move=dest_q)
+        elif sub in ("wait", "advance") and len(cleaned) >= 2:
+            until_val: str | None = None
+            dur_parts: list[str] = []
+            idx = 1
+            while idx < len(cleaned):
+                tok = cleaned[idx]
+                if tok == "--until" and idx + 1 < len(cleaned):
+                    until_val = cleaned[idx + 1]
+                    idx += 2
+                    continue
+                if tok.startswith("--until="):
+                    until_val = tok.split("=", 1)[1]
+                    idx += 1
+                    continue
+                if not tok.startswith("-"):
+                    dur_parts.append(tok)
+                idx += 1
+            dur_q = f"until {until_val.strip()}" if until_val else " ".join(dur_parts)
+            if dur_q:
+                at_risk = self.bridge.check_commitments_for_action(for_wait=dur_q)
+        else:
+            return True, "ok", [], False
+
+        if not at_risk:
+            return True, "ok", [], False
+
+        unwarned = [
+            r
+            for r in at_risk
+            if str(r.get("key") or "") not in self.warned_commitments
+            or str(r.get("key") or "") in warned_this_turn
+        ]
+        all_warnings = [str(r.get("warning") or "") for r in at_risk if r.get("warning")]
+        warning_blob = " ".join(all_warnings)
+
+        if unwarned:
+            for r in unwarned:
+                k = str(r.get("key") or "")
+                if k:
+                    self.warned_commitments.add(k)
+                    warned_this_turn.add(k)
+            boss_here = any(bool(r.get("boss_present")) for r in unwarned)
+            speaker_hint = (
+                "Have the person in charge (who is here) tell the player plainly ONCE"
+                if boss_here
+                else "Tell the player plainly ONCE"
+            )
+            return (
+                False,
+                f"Paused before `{' '.join(cleaned)}` because an active commitment would be lost or missed: "
+                f"{warning_blob} {speaker_hint} what is left and what going through with this costs, "
+                "then wait for their choice. If they still choose to go ahead next turn, pass "
+                '--agree "<exact agreeing words from their line>".',
+                [],
+                False,
+            )
+
+        # Already warned on an earlier turn: require verbatim --agree quote + isolated consent verifier
+        line = (player_line or "").strip()
+        if not quote_in_player_line(agree_quote, line):
+            return (
+                False,
+                f"Blocked `{' '.join(cleaned)}`: this ends/misses a previously warned commitment "
+                f"({warning_blob}) and needs `--agree \"<exact agreeing words>\"` from the player's latest line.",
+                [],
+                False,
+            )
+
+        desc = {
+            "action": sub,
+            "summary": f"Proceed with `{' '.join(cleaned)}` despite active commitment risk: {warning_blob}",
+            "cost": {"money": 0, "minutes": 0},
+            "notice": warning_blob,
+            "irreversible": True,
+        }
+        verdict, reason = verify_consent_with_model(
+            desc,
+            line,
+            agree_quote=agree_quote,
+            last_storyteller_line=self._last_storyteller_line(),
+            verifier_fn=self.verifier_fn,
+        )
+        if verdict == "yes":
+            keys = [str(r.get("key") or "") for r in at_risk if r.get("key")]
+            return True, "ok", keys, True
+        if verdict == "unclear":
+            return (
+                False,
+                f"Blocked `{' '.join(cleaned)}` — agreement is unclear ({reason}). "
+                "Ask the player once, stating plainly what is unclear.",
+                [],
+                True,
+            )
+        return (
+            False,
+            f"Blocked `{' '.join(cleaned)}`: player did not choose to forfeit/miss the active commitment ({reason}).",
+            [],
+            True,
+        )
+
     def _execute_guarded_command(
         self,
         raw_argv: list[str],
@@ -1720,8 +2471,9 @@ class PlaySession:
         player_line: str,
         scene_json: dict[str, Any],
         created_this_turn: set[str],
+        warned_this_turn: set[str],
     ) -> tuple[dict[str, Any], dict[str, Any] | None]:
-        """Strip --agree, validate, enforce structured consent gates, rewrite --by-player, and execute."""
+        """Strip --agree, validate, enforce commitment & consent gates, rewrite --by-player, and execute."""
         stripped_argv, agree_quote = extract_agree_quote(raw_argv)
         try:
             cleaned = self.bridge.validate_narrator_command(stripped_argv)
@@ -1734,23 +2486,43 @@ class PlaySession:
                 "output": {"ok": False, "reason": str(exc)},
             }, None
 
-        # 1. Direct non-proposal command guards (long waits, job work/quit, contract cancel)
-        ok_direct, direct_reason = check_direct_command_allowed(
+        # 0. Active-commitment warn-once guard before move / wait / advance
+        ok_comm, comm_reason, cleared_comm_keys, comm_verified = self._check_commitments_gate(
             cleaned,
-            player_line,
+            player_line=player_line,
             agree_quote=agree_quote,
-            scene_json=scene_json,
-            verifier_fn=self.verifier_fn,
+            warned_this_turn=warned_this_turn,
         )
-        if not ok_direct:
+        if not ok_comm:
             return {
                 "command": cleaned,
                 "rejected": True,
                 "blocked_by_runner": True,
                 "rc": 2,
                 "duration_seconds": 0.0,
-                "output": {"ok": False, "reason": direct_reason},
+                "output": {"ok": False, "reason": comm_reason},
             }, None
+
+        # 1. Direct non-proposal command guards (default-guarded for all non-allowlisted direct commands)
+        last_st_line = self._last_storyteller_line()
+        if not comm_verified:
+            ok_direct, direct_reason = check_direct_command_allowed(
+                cleaned,
+                player_line,
+                agree_quote=agree_quote,
+                scene_json=scene_json,
+                last_storyteller_line=last_st_line,
+                verifier_fn=self.verifier_fn,
+            )
+            if not ok_direct:
+                return {
+                    "command": cleaned,
+                    "rejected": True,
+                    "blocked_by_runner": True,
+                    "rc": 2,
+                    "duration_seconds": 0.0,
+                    "output": {"ok": False, "reason": direct_reason},
+                }, None
 
         # 2. Confirm / Decline handling: enforce structured approval & overwrite --by-player with real player_line
         replaced_by_player = False
@@ -1772,6 +2544,7 @@ class PlaySession:
                 created_this_turn=(pid in created_this_turn),
                 agree_quote=agree_quote,
                 shown_terms=self._lookup_shown_terms(pmeta),
+                last_storyteller_line=last_st_line,
                 verifier_fn=self.verifier_fn,
             )
             if not allowed:
@@ -1795,6 +2568,9 @@ class PlaySession:
             cleaned, replaced_by_player = rewrite_by_player(cleaned, player_line)
 
         res = self.bridge.run_narrator_command(cleaned)
+        if not res.get("rejected") and (res.get("output") or {}).get("ok") and cleared_comm_keys:
+            for k in cleared_comm_keys:
+                self.warned_commitments.discard(k)
         if replaced_by_player:
             res["replaced_model_by_player"] = True
         if cleaned[0] in ("confirm", "decline"):
@@ -1825,6 +2601,8 @@ class PlaySession:
         command_results: list[dict[str, Any]] = []
         proposals_created_this_turn: dict[str, dict[str, Any]] = {}
         created_ids_this_turn: set[str] = set()
+        warned_before_turn = set(self.warned_commitments)
+        warned_this_turn: set[str] = set()
 
         snapshot_path = _snapshot_path_for(self.save_path)
         snapshot_taken = False
@@ -2056,6 +2834,7 @@ class PlaySession:
                             player_line=clean_line,
                             scene_json=scene_json,
                             created_this_turn=created_ids_this_turn,
+                            warned_this_turn=warned_this_turn,
                         )
                         engine_seconds += float(res.get("duration_seconds") or 0.0)
                         command_results.append(res)
@@ -2135,9 +2914,11 @@ class PlaySession:
                     if not det_res.get("rejected") and det_res.get("rc") == 0:
                         saved_any_detail = True
 
-                # Fifteenth Part 1: record both sides of every spoken exchange via one command (`record`)
+                # Fifteenth Part 1 + Bystander memory: record both sides of every spoken exchange
+                # (for named residents AND small invented crowd bystanders!) via `record`.
                 already_recorded_with: set[str] = set()
                 spoken_targets: list[tuple[str, str, str]] = []
+                touched_bystander = False
                 for cr in command_results:
                     cmd = cr.get("command") or []
                     out = cr.get("output") or {}
@@ -2145,6 +2926,8 @@ class PlaySession:
                         continue
                     if cmd[0] == "record" and out["data"].get("exchange_id"):
                         already_recorded_with.add(str(out["data"].get("with") or ""))
+                    elif cmd[0] == "detail" and len(cmd) >= 3 and cmd[1] == "add" and cmd[2].lower() in ("bystander", "crowd", "passerby"):
+                        touched_bystander = True
                     elif cmd[0] == "talk":
                         pinfo = out["data"].get("person") or {}
                         pid = str(pinfo.get("id") or "")
@@ -2154,6 +2937,14 @@ class PlaySession:
                                 str(out["data"].get("act") or ""),
                                 str(out["data"].get("topic") or ""),
                             ))
+                crowd_now = scene_json.get("crowd") if isinstance(scene_json.get("crowd"), dict) else None
+                narration_has_dialogue = ('"' in narration or "\u201c" in narration)
+                if (
+                    crowd_now is not None
+                    and (touched_bystander or (not spoken_targets and narration_has_dialogue and crowd_now.get("bystanders")))
+                    and not any(w.startswith("bystander") for w in already_recorded_with)
+                ):
+                    spoken_targets.append(("bystander", "ask", "bystander conversation"))
                 recorded_any_ex = False
                 for pid, act_val, subj_val in spoken_targets[:3]:
                     rec_cmd = [
@@ -2189,6 +2980,7 @@ class PlaySession:
                     save_restored = bool(chk.get("ok"))
                 for pid in created_ids_this_turn:
                     self.proposals.pop(pid, None)
+                self.warned_commitments = set(warned_before_turn)
 
                 total_s = time.monotonic() - t_turn_start
                 startup_s = max(0.0, model_wall_seconds - model_reported_seconds)
@@ -2257,7 +3049,7 @@ class PlaySession:
 
             # Turn succeeded: record shown_terms for any pending proposals/listed offers/raised requests,
             # commit bounded window, and append transcript entry.
-            known_terms_added.update(self._collect_shown_terms_after_turn(command_results, scene_json))
+            known_terms_added.update(self._collect_shown_terms_after_turn(command_results, scene_json, narration=narration))
             self.turn_counter = next_turn
             self.needs_recap_on_next_turn = False
             self.shown_narrations.append(narration)
@@ -2310,6 +3102,7 @@ class PlaySession:
                 "commands_run": command_results,
                 "proposals_created": proposals_created_this_turn,
                 "known_terms_added": known_terms_added,
+                "warned_commitments": sorted(self.warned_commitments),
                 "storyteller_inputs": logged_inputs,
                 "timing": timing,
                 "tokens": tokens,

@@ -1354,15 +1354,16 @@ def _apply_job_created(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
         if "open_hours_required" in p
         else (p.get("job_kind", "shift") == "shift")
     )
+    partial_pay = bool(p.get("partial_pay", False))
     conn.execute(
         """
         INSERT OR REPLACE INTO jobs (
             id, title, employer_id, location_id, pay, duration_hours, minutes_worked, job_kind,
-            repeatable, meal_included, slot, max_per_day, completed_today_count, open_hours_required,
+            repeatable, meal_included, partial_pay, slot, max_per_day, completed_today_count, open_hours_required,
             events_json, skill_id, difficulty, requires_json, last_completed_day, due_at,
             destination_place_id, recipient_id, subject_id,
             situation_id, status, holder_id, notes, outcome_note, created_event_seq
-        ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
         """,
         (
             p["job_id"],
@@ -1374,6 +1375,7 @@ def _apply_job_created(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
             p.get("job_kind", "shift"),
             1 if p.get("repeatable", False) else 0,
             1 if meal_inc else 0,
+            1 if partial_pay else 0,
             p.get("slot"),
             int(p.get("max_per_day", 1) or 1),
             1 if open_req else 0,
