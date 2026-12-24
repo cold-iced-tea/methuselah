@@ -460,6 +460,32 @@ def extract_engine_surface(
             rb = data.get("refusal_beat")
             if isinstance(rb, str) and rb.strip():
                 snippets.append(f"refusal_beat: {rb.strip()}")
+            elif isinstance(rb, dict):
+                cue = str(rb.get("cue") or "").strip()
+                q_txt = str(rb.get("question") or "").strip()
+                kind = str(rb.get("kind") or "").strip()
+                subj = str(rb.get("subject") or "").strip()
+                if cue:
+                    prefix = f"refusal_beat({kind}/{subj})" if (kind or subj) else "refusal_beat"
+                    snippets.append(f"{prefix}: {cue}")
+                if q_txt:
+                    snippets.append(f"refusal_beat.question: {q_txt}")
+            direction = data.get("direction")
+            if isinstance(direction, dict):
+                ow = str(direction.get("open_want") or "").strip()
+                if ow:
+                    snippets.append(f"direction.open_want: {ow}")
+                ns = direction.get("next_step")
+                if isinstance(ns, str) and ns.strip():
+                    snippets.append(f"direction.next_step: {ns.strip()}")
+                elif isinstance(ns, dict):
+                    ns_txt = " ".join(
+                        str(ns.get(k) or "").strip()
+                        for k in ("why", "where", "how_to_get_there")
+                        if ns.get(k)
+                    ).strip()
+                    if ns_txt:
+                        snippets.append(f"direction.next_step: {ns_txt}")
             for sh in data.get("shared") or []:
                 if isinstance(sh, dict):
                     txt = sh.get("statement") or sh.get("text") or sh.get("says") or ""

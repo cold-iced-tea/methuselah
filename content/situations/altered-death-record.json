@@ -359,9 +359,9 @@
       "lead_topics": [
         "intake",
         "woke",
-        "copy",
         "scan",
-        "clinic"
+        "$petitioner",
+        "nickname"
       ],
       "at": "$clinic",
       "with": "$witness",
@@ -1258,9 +1258,11 @@
       {
         "ask": [
           "note",
+          "unsigned",
+          "timestamp",
+          "drop-box",
           "$registry",
-          "gossip",
-          "rumour"
+          "inquiry"
         ],
         "says": "Wait long enough by $registry counter and you hear things you shouldn't—heard someone slipped an unsigned note in the drop-box about an old timestamp.",
         "when": [
@@ -1335,10 +1337,10 @@
         "ask": [
           "estate",
           "probate",
-          "money",
-          "law",
-          "ceres",
-          "prices"
+          "settlement",
+          "$heir",
+          "3800",
+          "release"
         ],
         "says": "Ceres gave the estate—3,800 scrip residual and the flat—to my heir. The final release is still waiting on their signature.",
         "when": [
@@ -1388,10 +1390,10 @@
         "ask": [
           "estate",
           "probate",
-          "money",
-          "law",
-          "ceres",
-          "prices"
+          "settlement",
+          "$heir",
+          "3800",
+          "release"
         ],
         "says": "We finally spoke face to face. It didn't undo the funeral, though it broke the silence.",
         "when": [
@@ -1434,10 +1436,10 @@
         "ask": [
           "estate",
           "probate",
-          "money",
-          "law",
-          "ceres",
-          "prices"
+          "settlement",
+          "$heir",
+          "3800",
+          "release"
         ],
         "says": "The ethics review put the registry filings on hold.",
         "when": [
