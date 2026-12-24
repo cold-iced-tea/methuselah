@@ -19,6 +19,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+from collections import deque
 import concurrent.futures
 import contextlib
 import hashlib
@@ -1212,6 +1213,424 @@ def choose_random_step(save: Path, rng: random.Random, state: dict[str, Any], st
     return candidates[-1][1]
 
 
+# ---------- Situation-Following & Authored-Ending Coverage ----------
+
+
+def list_authored_endings(content_dir: Path = CONTENT_DIR) -> list[dict[str, str]]:
+    """Read all authored (situation_id, outcome_id, kind) endings from content/situations/*.json."""
+    out: list[dict[str, str]] = []
+    sit_dir = content_dir / "situations"
+    if not sit_dir.is_dir():
+        return out
+    for p in sorted(sit_dir.glob("*.json")):
+        try:
+            tpl = json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        sid = str(tpl.get("id") or p.stem)
+        for r in tpl.get("resolutions") or []:
+            if r.get("id"):
+                out.append({"situation": sid, "outcome": str(r["id"]), "kind": "resolution"})
+        for d in tpl.get("default_outcomes") or []:
+            if d.get("id"):
+                out.append({"situation": sid, "outcome": str(d["id"]), "kind": "default_outcome"})
+    return out
+
+
+def read_resolved_endings(db_path: Path) -> list[tuple[str, str]]:
+    """Return all (situation_id, resolved_outcome) currently resolved in SQLite."""
+    conn = sqlite3.connect(str(db_path))
+    conn.row_factory = sqlite3.Row
+    try:
+        rows = conn.execute(
+            "SELECT id, resolved_outcome FROM situations WHERE resolved = 1 AND resolved_outcome IS NOT NULL ORDER BY id"
+        ).fetchall()
+        return [(str(r["id"]), str(r["resolved_outcome"])) for r in rows]
+    finally:
+        conn.close()
+
+
+def _resolve_role_ref(val: Any, bindings: dict[str, Any]) -> str | None:
+    if not isinstance(val, str) or not val:
+        return None
+    if val.startswith("$"):
+        role = val[1:]
+        b = bindings.get(role)
+        if isinstance(b, dict):
+            return str(b.get("id") or "") or None
+        if isinstance(b, str):
+            return b or None
+        return None
+    return val
+
+
+def _bfs_next_hop(conn: sqlite3.Connection, start: str, goal: str) -> str | None:
+    """Return the first exit place ID on a shortest path from `start` to `goal`."""
+    if start == goal:
+        return None
+    adj: dict[str, list[str]] = {}
+    for r in conn.execute("SELECT from_place_id, to_place_id FROM routes ORDER BY from_place_id, to_place_id").fetchall():
+        adj.setdefault(str(r["from_place_id"]), []).append(str(r["to_place_id"]))
+    q: deque[tuple[str, str | None]] = deque([(start, None)])
+    seen = {start}
+    while q:
+        cur, first = q.popleft()
+        for nxt in adj.get(cur, ()):
+            step_first = nxt if first is None else first
+            if nxt == goal:
+                return step_first
+            if nxt not in seen:
+                seen.add(nxt)
+                q.append((nxt, step_first))
+    return None
+
+
+def _minutes_until_place_open(conn: sqlite3.Connection, place_id: str, now_iso: str) -> int:
+    """Compute minutes until `place_id` opens (0 if already open)."""
+    row = conn.execute("SELECT open_hours_json FROM places WHERE id = ?", (place_id,)).fetchone()
+    if row is None or not row["open_hours_json"]:
+        return 0
+    try:
+        oh = json.loads(row["open_hours_json"])
+    except ValueError:
+        return 0
+    if not isinstance(oh, dict):
+        return 0
+    o_str = str(oh.get("from") or oh.get("open") or "00:00")
+    c_str = str(oh.get("to") or oh.get("close") or "24:00")
+    days_allowed = [str(d).lower()[:3] for d in (oh.get("days") or ["mon", "tue", "wed", "thu", "fri", "sat", "sun"])]
+    day_names = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+    oh_m = int(o_str.split(":")[0]) * 60 + int(o_str.split(":")[1])
+    ch_m = int(c_str.split(":")[0]) * 60 + int(c_str.split(":")[1])
+    dt = _parse_iso(now_iso)
+    cur_m = dt.hour * 60 + dt.minute
+    cur_day = day_names[dt.weekday()]
+    if cur_day in days_allowed and (o_str == "00:00" and c_str in ("24:00", "23:59")):
+        return 0
+    if cur_day in days_allowed and oh_m <= cur_m < max(oh_m, ch_m - 25):
+        return 0
+    # Find next allowed day/opening time
+    for offset in range(0, 8):
+        cand_dt = dt + timedelta(days=offset)
+        cand_day = day_names[cand_dt.weekday()]
+        if cand_day not in days_allowed:
+            continue
+        if offset == 0 and cur_m < oh_m:
+            return oh_m - cur_m + 2
+        if offset > 0:
+            return (1440 - cur_m) + (offset - 1) * 1440 + oh_m + 2
+    return 60
+
+
+def _minutes_until_person_at(conn: sqlite3.Connection, person_id: str, place_id: str, now_iso: str) -> int | None:
+    """Estimate minutes until `person_id` is scheduled at `place_id` (0 if currently there)."""
+    dt = _parse_iso(now_iso)
+    cur_m = dt.hour * 60 + dt.minute
+    rows = conn.execute(
+        "SELECT from_minute, to_minute FROM schedules WHERE person_id = ? AND location_id = ? ORDER BY from_minute ASC",
+        (person_id, place_id),
+    ).fetchall()
+    if not rows:
+        return None
+    best: int | None = None
+    for r in rows:
+        fm, tm = int(r["from_minute"]), int(r["to_minute"])
+        if fm <= cur_m < max(fm, tm - 20):
+            return 0
+        diff = (fm - cur_m) % 1440
+        if diff == 0:
+            diff = 1440
+        if best is None or diff < best:
+            best = diff + 2
+    return best
+
+
+def _eval_simple_cond(
+    cond: dict[str, Any],
+    *,
+    bindings: dict[str, Any],
+    known_facts: set[str],
+    contracts_status: dict[str, str],
+    attrs: dict[tuple[str, str], Any],
+    ships_status: dict[str, str],
+) -> bool:
+    ctype = str(cond.get("type") or "")
+    if ctype == "not":
+        return not _eval_simple_cond(
+            cond.get("cond") or {},
+            bindings=bindings,
+            known_facts=known_facts,
+            contracts_status=contracts_status,
+            attrs=attrs,
+            ships_status=ships_status,
+        )
+    if ctype == "person_knows":
+        fid = _resolve_role_ref(cond.get("fact"), bindings)
+        return bool(fid and fid in known_facts)
+    if ctype == "contract_status":
+        cid = _resolve_role_ref(cond.get("contract"), bindings)
+        return bool(cid and contracts_status.get(cid) == cond.get("status"))
+    if ctype == "ship_status":
+        sid = _resolve_role_ref(cond.get("ship"), bindings)
+        return bool(sid and ships_status.get(sid) == cond.get("status"))
+    if ctype == "value_compare":
+        subj = _resolve_role_ref(cond.get("subject"), bindings)
+        key = str(cond.get("key") or "")
+        op = str(cond.get("op") or "==")
+        want = cond.get("value")
+        cur = attrs.get((subj or "", key), False if isinstance(want, bool) else 0)
+        if op == "==":
+            return cur == want
+        if op == "!=":
+            return cur != want
+        return True
+    return True
+
+
+def _pick_story_step(
+    save: Path,
+    rng: random.Random,
+    state: dict[str, Any],
+    step_idx: int,
+    story_ctx: dict[str, Any],
+) -> Step | None:
+    """General situation-follower: navigates via BFS/schedules, unlocks leads, chooses among available actions.
+
+    Reads live situation templates & bindings from SQLite (works on default and recast worlds alike).
+    """
+    if state["player"]["ship_id"] is not None:
+        return Step(["wait", rng.choice(["15d", "40d", "70d"]), "--through"])
+
+    # In default-outcome mode, do a bit of ordinary play then advance time so default outcomes fire!
+    if story_ctx.get("let_default"):
+        if step_idx >= story_ctx.get("default_wait_after", 4):
+            return Step(["wait", rng.choice(["25d", "45d", "70d"]), "--through"])
+        return None
+
+    conn = sqlite3.connect(str(save))
+    conn.row_factory = sqlite3.Row
+    try:
+        sits = [
+            dict(r)
+            for r in conn.execute("SELECT id, resolved, bindings_json, template_json FROM situations ORDER BY id").fetchall()
+        ]
+        unresolved = [s for s in sits if not int(s["resolved"] or 0)]
+        if not unresolved:
+            # All situations resolved! Occasionally wait for scheduled voyage returns or fall back to random play.
+            if state["any_ship_departed"] and rng.random() < 0.6:
+                return Step(["wait", "70d", "--through"])
+            return None
+
+        focus_id = story_ctx.get("focus_situation")
+        focus = next((s for s in unresolved if s["id"] == focus_id), None)
+        if focus is None:
+            focus = rng.choice(unresolved)
+            story_ctx["focus_situation"] = focus["id"]
+            story_ctx["talked_roles"] = set()
+            story_ctx["tried_actions"] = {}
+
+        bindings = json.loads(focus["bindings_json"] or "{}")
+        tpl = json.loads(focus["template_json"] or "{}")
+        actions = [a for a in (tpl.get("actions") or []) if not a.get("npc")]
+        if not actions:
+            return None
+
+        pid = state["pid"]
+        loc = state["loc"]
+        now = state["now"]
+        bal = state["balance"]
+        known_facts = set(state["known_facts"])
+        contracts_status = {
+            str(r["id"]): str(r["status"])
+            for r in conn.execute("SELECT id, status FROM contracts").fetchall()
+        }
+        ships_status = {
+            str(r["id"]): str(r["status"])
+            for r in conn.execute("SELECT id, status FROM ships").fetchall()
+        }
+        attrs: dict[tuple[str, str], Any] = {}
+        for r in conn.execute("SELECT subject_id, key, value_json FROM attributes").fetchall():
+            try:
+                attrs[(str(r["subject_id"]), str(r["key"]))] = json.loads(r["value_json"])
+            except ValueError:
+                pass
+
+        # 1. If any situation action is available via `act` RIGHT HERE, choose among them!
+        avail_acts = _available_acts_via_cli(save)
+        sit_action_ids = {str(a["id"]) for a in actions}
+        avail_focus = [aid for aid in avail_acts if aid in sit_action_ids]
+        # Avoid cancelling a freshly offered contract unless randomly chosen with low probability
+        non_cancel = [aid for aid in avail_focus if not aid.startswith("cancel-")]
+        tried_counts: dict[str, int] = story_ctx.setdefault("tried_actions", {})
+        if non_cancel:
+            # Prefer resolution-advancing actions (those with positive person_knows / contract_status conditions)
+            # over pure lead actions, and randomly branch across competing terminal choices!
+            weighted: list[tuple[float, str]] = []
+            for aid in non_cancel:
+                if tried_counts.get(aid, 0) >= 2:
+                    continue
+                act_def = next((a for a in actions if a["id"] == aid), {})
+                cost_money = int((act_def.get("cost") or {}).get("money", 0))
+                if cost_money > bal:
+                    continue
+                has_pos_req = any(c.get("type") in ("person_knows", "contract_status") for c in (act_def.get("if") or []))
+                weighted.append((4.0 if has_pos_req else 2.0, aid))
+            if weighted:
+                tot = sum(w for w, _ in weighted)
+                pick = rng.uniform(0, tot)
+                acc = 0.0
+                chosen_aid = weighted[-1][1]
+                for w, aid in weighted:
+                    acc += w
+                    if pick <= acc:
+                        chosen_aid = aid
+                        break
+                tried_counts[chosen_aid] = tried_counts.get(chosen_aid, 0) + 1
+                return Step(["act", chosen_aid], followup="confirm")
+
+        # 2. Check all player actions whose conditions are currently satisfied (or are uncompleted leads)
+        ready_actions: list[dict[str, Any]] = []
+        for a in actions:
+            aid = str(a["id"])
+            if aid.startswith("cancel-") or tried_counts.get(aid, 0) >= 2:
+                continue
+            cost_money = int((a.get("cost") or {}).get("money", 0))
+            if cost_money > bal:
+                continue
+            conds = a.get("if") or []
+            if all(
+                _eval_simple_cond(
+                    c,
+                    bindings=bindings,
+                    known_facts=known_facts,
+                    contracts_status=contracts_status,
+                    attrs=attrs,
+                    ships_status=ships_status,
+                )
+                for c in conds
+            ):
+                ready_actions.append(a)
+
+        if not ready_actions:
+            # Nothing ready (e.g. waiting for a scheduled voyage or deadline) -> advance time
+            return Step(["wait", rng.choice(["2d", "10d", "35d", "70d"]), "--through"])
+
+        # Prefer advancing actions (terminal/non-lead) if ready, otherwise pick a random ready lead action!
+        advancing = [
+            a for a in ready_actions
+            if any(c.get("type") in ("person_knows", "contract_status") for c in (a.get("if") or []))
+        ]
+        # Randomly choose a target action (sticky across hops so we walk all the way there instead of oscillating!)
+        cur_target_aid = story_ctx.get("target_action_id")
+        pool = advancing if (advancing and rng.random() < 0.85) else ready_actions
+        target_act = next((a for a in ready_actions if a["id"] == cur_target_aid), None)
+        if target_act is None or (advancing and target_act not in advancing and rng.random() < 0.6):
+            target_act = rng.choice(pool)
+            story_ctx["target_action_id"] = target_act["id"]
+
+        target_place = _resolve_role_ref(target_act.get("at"), bindings)
+        target_with = _resolve_role_ref(target_act.get("with"), bindings)
+        if not target_place:
+            return None
+
+        # 3. Map opaque refs from `people` CLI back to person IDs (works even on sealed saves!)
+        ref_to_id = {
+            str(r["opaque_ref"]): str(r["id"])
+            for r in conn.execute("SELECT id, opaque_ref FROM people").fetchall()
+            if r["opaque_ref"]
+        }
+        here_people = _people_here_via_cli(save)
+        here_ids: set[str] = set()
+        here_by_id: dict[str, str] = {}
+        for p in here_people:
+            raw_id = str(p.get("id") or "")
+            raw_ref = str(p.get("ref") or "")
+            resolved_id = raw_id if raw_id else ref_to_id.get(raw_ref, "")
+            cli_token = raw_id or raw_ref or str(p.get("name") or "")
+            if resolved_id and cli_token:
+                here_ids.add(resolved_id)
+                here_by_id[resolved_id] = cli_token
+
+        # Run `look` once per visited room to surface public traces and unlock lead actions!
+        looked_places: set[str] = story_ctx.setdefault("looked_places", set())
+        if loc not in looked_places:
+            looked_places.add(loc)
+            return Step(["look"])
+
+        bound_person_ids = {
+            str(v["id"]): role
+            for role, v in bindings.items()
+            if isinstance(v, dict) and v.get("type") == "person" and v.get("id")
+        }
+        talked_roles: set[str] = story_ctx.setdefault("talked_roles", set())
+
+        # Collect topic words dynamically from bound people's first names & situation traces/action labels
+        sit_words_list: list[str] = []
+        for role, v in bindings.items():
+            if isinstance(v, dict) and v.get("type") == "person" and v.get("id"):
+                prow = conn.execute("SELECT name FROM people WHERE id = ?", (v["id"],)).fetchone()
+                if prow:
+                    sit_words_list.append(str(prow["name"]).split()[0].lower())
+        import re as _re
+        text_blobs = [str(t.get("text") or "") for t in (tpl.get("traces") or [])]
+        text_blobs.extend(str(a.get("label") or "") for a in actions)
+        text_blobs.extend(str(f) for f in (tpl.get("hidden_facts") or []))
+        for blob in text_blobs:
+            for tok in _re.findall(r"[a-zA-Z]{4,}", blob):
+                low = tok.lower()
+                if low not in ("about", "with", "from", "that", "this", "have", "been", "were", "before", "after", "near", "into"):
+                    sit_words_list.append(low)
+        sit_words = list(dict.fromkeys(sit_words_list))
+
+        # Talk to a bound person right here (if they are NOT the target of a lead action we haven't tried via `act` yet,
+        # so `act` can deliver all its bundled facts cleanly; otherwise talk to unlock referrals/guarded disclosures!)
+        for bpid, brole in bound_person_ids.items():
+            if bpid in here_ids and brole not in talked_roles:
+                if loc == target_place and bpid == target_with and tried_counts.get(target_act["id"], 0) == 0:
+                    continue
+                talked_roles.add(brole)
+                # Mix bound first names + sampled situation words so referrals & guarded topics unlock naturally
+                sample_extra = rng.sample(sit_words, k=min(10, len(sit_words)))
+                topic = " ".join(dict.fromkeys(sit_words[:6] + sample_extra))
+                return Step(["talk", here_by_id[bpid], "--topic", topic])
+
+        # 4. If we're already at `target_place`:
+        if loc == target_place:
+            if target_with and target_with not in here_ids:
+                # Wait until `target_with` arrives at `target_place`
+                wait_m = _minutes_until_person_at(conn, target_with, target_place, now)
+                if wait_m is not None and wait_m > 0:
+                    return Step(["wait", f"{min(wait_m, 720)}m", "--through"])
+                # Target NPC may be dead or never visits -> drop this action and pick another
+                tried_counts[target_act["id"]] = 99
+                story_ctx["target_action_id"] = None
+                return Step(["wait", "30m", "--through"])
+            # We are at `target_place` and `target_with` is here (or None), yet `act` didn't list it:
+            # First talk to `target_with` with bound names/words (unlocks guarded disclosures!), else try `act` directly!
+            if target_with and target_with in here_by_id:
+                key = f"talk_unlock:{target_act['id']}"
+                if tried_counts.get(key, 0) < 2:
+                    tried_counts[key] = tried_counts.get(key, 0) + 1
+                    sample_extra = rng.sample(sit_words, k=min(8, len(sit_words)))
+                    topic = " ".join(dict.fromkeys(sit_words[:6] + sample_extra))
+                    return Step(["talk", here_by_id[target_with], "--topic", topic])
+            # Try executing the action directly (or mark tried so we explore another branch)
+            tried_counts[target_act["id"]] = tried_counts.get(target_act["id"], 0) + 1
+            story_ctx["target_action_id"] = None
+            return Step(["act", target_act["id"]], followup="confirm")
+
+        # 5. Walk one hop along BFS shortest path toward `target_place` (waiting if next hop is closed!)
+        nxt = _bfs_next_hop(conn, loc, target_place)
+        if nxt is None:
+            return None
+        wait_open = _minutes_until_place_open(conn, nxt, now)
+        if wait_open > 0:
+            return Step(["wait", f"{wait_open}m", "--through"])
+        return Step(["move", nxt])
+    finally:
+        conn.close()
+
+
 # ---------- Single-Seed Runner & Engine Check ----------
 
 
@@ -1266,12 +1685,13 @@ def run_single_seed(
     steps: int = 80,
     recast: bool = False,
     sealed: bool = False,
+    story_mode: bool = False,
     keep_going: bool = True,
     ignore_codes: set[str] | None = None,
     do_shrink: bool = True,
 ) -> dict[str, Any]:
     """Play one deterministic random seed, checking invariants after EVERY step."""
-    rng = random.Random(seed * 1000003 + (17 if recast else 0) + (31 if sealed else 0))
+    rng = random.Random(seed * 1000003 + (17 if recast else 0) + (31 if sealed else 0) + (47 if story_mode else 0))
     scratch = get_soak_scratch(f"s{seed}")
     save = scratch / "game.db"
     ignored = set(ignore_codes or set())
@@ -1285,6 +1705,10 @@ def run_single_seed(
     faults_by_bucket: dict[str, FaultRecord] = {}
     recorded_steps: list[Step] = []
     steps_run = 0
+    story_ctx: dict[str, Any] = {
+        "let_default": story_mode and (rng.random() < 0.25),
+        "default_wait_after": rng.randint(2, 6),
+    }
 
     try:
         rc0, out0 = run_cli_inproc(save, new_cmd)
@@ -1301,7 +1725,7 @@ def run_single_seed(
                 steps=[],
                 shrunk_cmds=[new_cmd],
             )
-            return {"seed": seed, "recast": recast, "sealed": sealed, "steps": 0, "faults": [rec]}
+            return {"seed": seed, "recast": recast, "sealed": sealed, "story_mode": story_mode, "steps": 0, "faults": [rec], "endings": []}
 
         # Baseline invariant check right after `new`
         init_vs = [v for v in _check_all(save, sealed=sealed) if v.code not in ignored]
@@ -1321,12 +1745,16 @@ def run_single_seed(
                     shrunk_cmds=[new_cmd],
                 )
         if faults_by_bucket and not keep_going:
-            return {"seed": seed, "recast": recast, "sealed": sealed, "steps": 0, "faults": list(faults_by_bucket.values())}
+            return {"seed": seed, "recast": recast, "sealed": sealed, "story_mode": story_mode, "steps": 0, "faults": list(faults_by_bucket.values()), "endings": read_resolved_endings(save)}
 
         for i in range(1, steps + 1):
             steps_run = i
             state = _inspect_state_for_picker(save)
-            step = choose_random_step(save, rng, state, i)
+            step: Step | None = None
+            if story_mode and rng.random() < 0.94:
+                step = _pick_story_step(save, rng, state, i, story_ctx)
+            if step is None:
+                step = choose_random_step(save, rng, state, i)
             _cmds, results = execute_step(save, step)
             recorded_steps.append(step)
 
@@ -1384,8 +1812,10 @@ def run_single_seed(
             "seed": seed,
             "recast": recast,
             "sealed": sealed,
+            "story_mode": story_mode,
             "steps": steps_run,
             "faults": list(faults_by_bucket.values()),
+            "endings": read_resolved_endings(save),
         }
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
@@ -1516,13 +1946,14 @@ def format_cli_repro(cmds: list[list[str]]) -> str:
 # ---------- Parallel Runner & CLI ----------
 
 
-def _worker_run(args_tuple: tuple[int, int, bool, bool, bool, list[str], bool]) -> dict[str, Any]:
-    seed, steps, recast, sealed, keep_going, ignore_list, do_shrink = args_tuple
+def _worker_run(args_tuple: tuple[int, int, bool, bool, bool, bool, list[str], bool]) -> dict[str, Any]:
+    seed, steps, recast, sealed, story_mode, keep_going, ignore_list, do_shrink = args_tuple
     return run_single_seed(
         seed,
         steps=steps,
         recast=recast,
         sealed=sealed,
+        story_mode=story_mode,
         keep_going=keep_going,
         ignore_codes=set(ignore_list),
         do_shrink=do_shrink,
@@ -1548,20 +1979,22 @@ def run_soak_suite(
     workers: int = 4,
     recast_rate: float = 0.25,
     sealed_rate: float = 0.0,
+    story_rate: float = 0.45,
     keep_going: bool = True,
     ignore_codes: set[str] | None = None,
     do_shrink: bool = True,
 ) -> dict[str, Any]:
-    """Run multiple seeds in parallel, deduplicate by fault bucket, and shrink once per bucket."""
+    """Run multiple seeds in parallel, deduplicate by fault bucket, track ending coverage, and shrink once per bucket."""
     t0 = time.monotonic()
     ignore_list = sorted(ignore_codes or set())
-    jobs: list[tuple[int, int, bool, bool, bool, list[str], bool]] = []
+    jobs: list[tuple[int, int, bool, bool, bool, bool, list[str], bool]] = []
     for s in seeds:
         r = random.Random(s * 7919 + 13)
         recast = r.random() < recast_rate
         sealed = r.random() < sealed_rate
+        story_mode = r.random() < story_rate
         # Always skip per-seed shrink here; we shrink only the shortest candidate per bucket below!
-        jobs.append((s, steps, recast, sealed, keep_going, ignore_list, False))
+        jobs.append((s, steps, recast, sealed, story_mode, keep_going, ignore_list, False))
 
     results: list[dict[str, Any]] = []
     if workers <= 1 or len(jobs) <= 1:
@@ -1576,8 +2009,36 @@ def run_soak_suite(
     best_by_bucket: dict[str, FaultRecord] = {}
     counts_by_bucket: dict[str, int] = {}
     total_steps = 0
+
+    authored = list_authored_endings(CONTENT_DIR)
+    ending_stats: dict[tuple[str, str], dict[str, Any]] = {
+        (e["situation"], e["outcome"]): {
+            "situation": e["situation"],
+            "outcome": e["outcome"],
+            "kind": e["kind"],
+            "hits": 0,
+            "default_hits": 0,
+            "recast_hits": 0,
+            "sample_seed": None,
+        }
+        for e in authored
+    }
+
     for r in results:
         total_steps += int(r["steps"])
+        for sid, outcome in r.get("endings") or []:
+            key = (sid, outcome)
+            st = ending_stats.setdefault(
+                key,
+                {"situation": sid, "outcome": outcome, "kind": "unknown", "hits": 0, "default_hits": 0, "recast_hits": 0, "sample_seed": None},
+            )
+            st["hits"] += 1
+            if r.get("recast"):
+                st["recast_hits"] += 1
+            else:
+                st["default_hits"] += 1
+            if st["sample_seed"] is None:
+                st["sample_seed"] = r["seed"]
         for rec in r["faults"]:
             bk = rec.bucket
             counts_by_bucket[bk] = counts_by_bucket.get(bk, 0) + 1
@@ -1594,12 +2055,20 @@ def run_soak_suite(
             with concurrent.futures.ProcessPoolExecutor(max_workers=min(workers, len(records))) as pool:
                 records = list(pool.map(_shrink_worker, records))
 
+    reached = [st for st in ending_stats.values() if st["hits"] > 0]
+    unreached = [st for st in ending_stats.values() if st["hits"] == 0]
     elapsed = round(time.monotonic() - t0, 2)
     return {
         "seeds_run": len(seeds),
         "total_steps": total_steps,
         "elapsed_seconds": elapsed,
         "counts_by_bucket": counts_by_bucket,
+        "ending_coverage": {
+            "total_authored": len(authored),
+            "reached_count": len([st for st in reached if st["kind"] != "unknown"]),
+            "reached": sorted(reached, key=lambda x: (x["situation"], x["outcome"])),
+            "unreached": sorted(unreached, key=lambda x: (x["situation"], x["outcome"])),
+        },
         "distinct_faults": [
             {
                 "code": rec.code,
@@ -1626,6 +2095,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workers", type=int, default=min(6, max(1, (os.cpu_count() or 4) // 2)), help="Parallel worker processes.")
     parser.add_argument("--recast-rate", type=float, default=0.25, help="Fraction of seeds using --recast.")
     parser.add_argument("--sealed-rate", type=float, default=0.05, help="Fraction of seeds using --sealed.")
+    parser.add_argument("--story-rate", type=float, default=0.45, help="Fraction of seeds following situations to endings.")
     parser.add_argument("--stop-on-first", action="store_true", help="Stop each seed at its first violation.")
     parser.add_argument("--ignore", type=str, default="", help="Comma-separated violation codes to ignore.")
     parser.add_argument("--no-shrink", action="store_true", help="Disable delta-debugging shrinking.")
@@ -1654,6 +2124,7 @@ def main(argv: list[str] | None = None) -> int:
         workers=args.workers,
         recast_rate=args.recast_rate,
         sealed_rate=args.sealed_rate,
+        story_rate=args.story_rate,
         keep_going=not args.stop_on_first,
         ignore_codes=ignore_codes,
         do_shrink=not args.no_shrink,
@@ -1664,10 +2135,26 @@ def main(argv: list[str] | None = None) -> int:
         out_p.parent.mkdir(parents=True, exist_ok=True)
         out_p.write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
+    ec = summary.get("ending_coverage") or {}
     print(
         f"Soak finished: seeds={summary['seeds_run']} steps={summary['total_steps']} "
-        f"elapsed={summary['elapsed_seconds']}s distinct_faults={len(summary['distinct_faults'])}"
+        f"elapsed={summary['elapsed_seconds']}s distinct_faults={len(summary['distinct_faults'])} "
+        f"endings={ec.get('reached_count', 0)}/{ec.get('total_authored', 0)}"
     )
+    if ec:
+        print("\nEnding coverage:")
+        for st in ec.get("reached") or []:
+            print(
+                f"  REACHED  {st['situation']}::{st['outcome']} ({st['kind']}) "
+                f"hits={st['hits']} (default={st['default_hits']}, recast={st['recast_hits']}, sample_seed={st['sample_seed']})"
+            )
+        unreached = ec.get("unreached") or []
+        if unreached:
+            print("Unreached endings:")
+            for st in unreached:
+                print(f"  UNREACHED {st['situation']}::{st['outcome']} ({st['kind']})")
+        else:
+            print("Unreached endings: none (100% of authored endings reached!)")
     for item in summary["distinct_faults"]:
         label = item["bucket"] if item.get("bucket") and item["bucket"] != item["code"] else item["code"]
         print(f"\n[{label}] hits={item['count']} seed={item['seed']} recast={item['recast']} sealed={item['sealed']} cmds={item['repro_len']}")
