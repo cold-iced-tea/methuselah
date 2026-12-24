@@ -681,8 +681,6 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
                 lines.append(f"  - {se['text']}")
                 if se.get("noticed"):
                     lines.append(f"    ({se['noticed']})")
-            for b in data.get("beats") or []:
-                lines.append(f"  {b['text']}")
             lines.append(str(data["summary"]))
             sp = data.get("skill_progress")
             if isinstance(sp, dict):
@@ -762,6 +760,8 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
             lines.append(f"  - {m['display']} — {m['skill_name']} ({m['rank']}){where}, typical fee {m['typical_fee']} scrip")
             if m.get("reputation"):
                 lines.append(f"    {m['reputation']}")
+            if m.get("heard_from"):
+                lines.append(f"    Heard via: {m['heard_from']}")
         return "\n".join(lines)
 
     if cmd == "apprentice":
@@ -1461,7 +1461,7 @@ def main(argv: list[str] | None = None) -> int:
             elif cmd == "skills":
                 data = eng.skills_view(storyteller=storyteller)
             elif cmd == "masters":
-                data = eng.masters_list(skill_id=args.skill)
+                data = eng.masters_list(skill_id=args.skill, storyteller=storyteller)
             elif cmd == "apprentice":
                 if args.apprentice_cmd == "list":
                     data = eng.skills_view(storyteller=storyteller)

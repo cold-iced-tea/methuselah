@@ -31,6 +31,7 @@ METHOD_SHARDED_MODULES = {
     "tests.unit.test_casting",
     "tests.unit.test_engine_invariants",
     "tests.unit.test_fifth_additions",
+    "tests.unit.test_skills_and_courses",
     "tests.unit.test_visibility",
     "tests.regression.test_full_engine_situations_and_recast",
     "tests.regression.test_full_engine_attempts_and_time",

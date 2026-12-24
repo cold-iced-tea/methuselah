@@ -8,6 +8,7 @@ Sixteenth additions (Part 1):
 
 from __future__ import annotations
 
+from functools import lru_cache
 import json
 import sqlite3
 from typing import Any, Callable
@@ -126,17 +127,26 @@ def _apply_course_enrollment_cancelled(conn: sqlite3.Connection, event: dict[str
 # ---------- Catalog & lookup helpers ----------
 
 
-def course_catalog(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
-    raw = get_meta(conn, "content_bundle_json", "{}") or "{}"
+@lru_cache(maxsize=16)
+def _parse_courses_json(raw: str) -> dict[str, dict[str, Any]]:
     try:
-        bundle = json.loads(raw)
+        items = json.loads(raw)
     except json.JSONDecodeError:
-        bundle = {}
+        return {}
+    if isinstance(items, dict):
+        items = items.get("courses") or []
     return {
         str(c["id"]): c
-        for c in (bundle.get("courses") or [])
+        for c in items
         if isinstance(c, dict) and c.get("id")
     }
+
+
+def course_catalog(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+    raw = get_meta(conn, "courses_bundle_json")
+    if raw is None:
+        raw = get_meta(conn, "content_bundle_json", "{}") or "{}"
+    return _parse_courses_json(raw)
 
 
 def resolve_course(conn: sqlite3.Connection, query: str) -> dict[str, Any]:

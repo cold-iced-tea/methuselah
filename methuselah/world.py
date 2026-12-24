@@ -200,7 +200,14 @@ def _apply_campaign_created(conn: sqlite3.Connection, event: dict[str, Any]) -> 
     _set_meta(conn, "start_place", str(p["start_place"]))
     _set_meta(conn, "currency", str(p.get("currency", "scrip")))
     _set_meta(conn, "sealed", "1" if p.get("sealed") else "0")
-    _set_meta(conn, "content_bundle_json", canonical_json(p["content_bundle"]))
+    bundle = dict(p["content_bundle"])
+    skills_b = bundle.pop("skills", [])
+    courses_b = bundle.pop("courses", [])
+    shift_events_b = bundle.pop("shift_events", [])
+    _set_meta(conn, "content_bundle_json", canonical_json(bundle))
+    _set_meta(conn, "skills_bundle_json", canonical_json(skills_b))
+    _set_meta(conn, "courses_bundle_json", canonical_json(courses_b))
+    _set_meta(conn, "shift_events_bundle_json", canonical_json(shift_events_b))
     for cm in (p["content_bundle"].get("common") or []):
         conn.execute(
             """

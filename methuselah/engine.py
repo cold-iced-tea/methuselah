@@ -99,7 +99,7 @@ from methuselah.queue import (
     schedule_due_event,
 )
 from methuselah import improvise, saves
-from methuselah.recap import build_recap
+from methuselah.recap import build_recap, world_changes_since
 from methuselah.refs import format_belief_for_player, person_ref_token, protect_player_text, resolve_person_tokens
 from methuselah.situations import (
     _normalize_action_tokens,
@@ -1887,9 +1887,10 @@ class Engine:
             if seconds <= 0:
                 raise RefusalError("Wait duration must be positive")
             target = add_duration(start_ts, seconds=seconds)
+            before_seq = self.log.last_seq()
             res = self._advance_to(target, through=through, reason=f"wait:{duration_spec}")
             if res.get("events_processed", 0) > 0:
-                changes = build_recap(self.conn, self._player_id(), since_time=start_ts).get("changes") or []
+                changes = world_changes_since(self.conn, self._player_id(), start_ts, since_seq=before_seq)
                 if changes:
                     res["world_changes"] = changes
             self._update_real_clock_anchor()
@@ -2559,28 +2560,31 @@ class Engine:
             elapsed_min = max(0, seconds_between(start_now, now) // 60)
             worked_after = min(total_min, worked_before + elapsed_min)
 
-            # Collect any playable in-shift beats crossed during this interval
-            raw_events = json.loads(row["events_json"] or "[]")
+            # Only draw an in-shift beat when pausing mid-shift (from the non-repeating shift event pool,
+            # never printing legacy fixed per-job lines beside drawn events).
             beats: list[dict[str, Any]] = []
-            for bev in raw_events:
-                at_m = int(bev.get("at_minute", 0))
-                if worked_before < at_m <= worked_after:
-                    beats.append({"at_minute": at_m, "text": bev.get("text", "")})
-                    bfact = bev.get("fact")
-                    if bfact and self.conn.execute("SELECT 1 FROM facts WHERE id = ?", (bfact,)).fetchone():
-                        grant_claim(
-                            self.conn,
-                            self.log,
-                            sim_time=now,
-                            person_id=player["id"],
-                            fact_id=bfact,
-                            source_type=f"witnessed:{row['location_id']}",
-                            visibility="private",
-                            location_id=row["location_id"],
-                        )
-
             if (adv.get("stopped_for_notice") or adv.get("stopped_for_decision")) and worked_after < total_min:
                 rem_left = total_min - worked_after
+                skill_id = row["skill_id"] if "skill_id" in row.keys() else None
+                rank_now = (
+                    skills_mod.effective_skill_rank(self.conn, player["id"], str(skill_id), now)
+                    if skill_id
+                    else "novice"
+                )
+                drawn_mid = skills_mod.select_shift_events(
+                    self.conn,
+                    self.log,
+                    person_id=player["id"],
+                    job_id=row["id"],
+                    skill_id=str(skill_id) if skill_id else None,
+                    rank=rank_now,
+                    sim_time=now,
+                    location_id=row["location_id"],
+                    count=1,
+                    shift_time=start_now,
+                )
+                for dm in drawn_mid:
+                    beats.append({"at_minute": worked_after, "text": dm["text"]})
                 self.log.append(
                     sim_time=now,
                     event_type="job_progress",
@@ -2821,17 +2825,20 @@ class Engine:
             data["time"] = now
             return project_output_for_viewer(self.conn, pid, data, storyteller=storyteller)
 
-    def masters_list(self, *, skill_id: str | None = None) -> dict[str, Any]:
+    def masters_list(self, *, skill_id: str | None = None, storyteller: bool = False) -> dict[str, Any]:
         self._sync_real_clock_for_read()
         with self._read_tx():
             self._ensure_loaded()
+            require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
             pid = self._player_id()
             now = self._current_time()
             out = {
                 "time": now,
-                "masters": skills_mod.list_masters(self.conn, now, skill_id=skill_id),
+                "masters": skills_mod.list_masters(
+                    self.conn, now, viewer_id=pid, skill_id=skill_id, storyteller=storyteller
+                ),
             }
-            return project_output_for_viewer(self.conn, pid, out, storyteller=False)
+            return project_output_for_viewer(self.conn, pid, out, storyteller=storyteller)
 
     def propose_apprentice_ask(
         self,
@@ -4538,8 +4545,11 @@ class Engine:
                 if present:
                     met_ids = met_person_ids(self.conn, pid)
                     first_p = present[0][0]
-                    p_target = first_p["name"] if first_p["id"] in met_ids else (first_p["opaque_ref"] or "someone here")
-                    suggestions.append(f"talk \"{p_target}\" --topic \"hello\"  — speak with someone here")
+                    if first_p["id"] in met_ids:
+                        p_target = first_p["name"]
+                    else:
+                        p_target = first_p["appearance"] or f"a resident in their {(int(first_p['age']) // 10) * 10}s"
+                    suggestions.append(f"talk \"{p_target}\" --topic \"hello\"  — speak with {p_target}")
                 if not jobs_out:
                     suggestions.append("job list  — see open shifts and deliveries")
                 exits = self.conn.execute(
