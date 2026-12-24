@@ -230,6 +230,33 @@ _MEAL_FOOD_RE = re.compile(
 )
 
 
+_IRREVERSIBLE_ACT_EFFECTS = frozenset(
+    {
+        "resolve_situation",
+        "money_transfer",
+        "contract_set",
+        "ship_status",
+        "person_dies",
+        "person_job",
+        "person_joins_crew",
+        "set_fact",
+        "add_value",
+        "set_value",
+        "adjust_trust",
+    }
+)
+
+
+def _act_effects_are_irreversible(act_def: dict[str, Any], *, cost_money: int = 0) -> bool:
+    """Return True iff an action's own engine effects or money cost mutate world state irreversibly."""
+    if cost_money > 0:
+        return True
+    for ef in act_def.get("effects") or []:
+        if isinstance(ef, dict) and str(ef.get("type") or "") in _IRREVERSIBLE_ACT_EFFECTS:
+            return True
+    return False
+
+
 def _slugify_player_id(name: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
     return slug or "player"
@@ -2165,6 +2192,7 @@ class Engine:
         cost: dict[str, Any],
         improvised: bool = False,
         notice: str | None = None,
+        irreversible: bool = False,
     ) -> dict[str, Any]:
         next_num = int(get_meta(self.conn, "next_proposal_num", "1") or "1")
         pid = f"prop-{next_num:04d}"
@@ -2196,6 +2224,8 @@ class Engine:
             out["improvised"] = True
         if notice:
             out["notice"] = notice
+        if irreversible:
+            out["irreversible"] = True
         return project_output_for_viewer(self.conn, player_id, out, storyteller=False)
 
     def propose_pay(
@@ -3508,6 +3538,7 @@ class Engine:
                 summary=label,
                 params={"situation_id": sit["id"], "action_id": act["id"]},
                 cost={"money": cost_money, "minutes": cost_minutes},
+                irreversible=_act_effects_are_irreversible(act, cost_money=cost_money),
             )
 
     def propose_attempt(self, *, text: str, acts: list[dict[str, Any]]) -> dict[str, Any]:
