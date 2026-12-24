@@ -30,6 +30,7 @@ RENT_BY_RING = {
 TRADE_TO_EMPLOYER = {
     "refinery": "occator-refinery",
     "power": "ceres-power",
+    "air": "ishaan-air-plant",
     "food": "ceres-vats",
     "repair": "repair-yard",
     "port": "port-office",
@@ -43,6 +44,7 @@ TRADE_TO_EMPLOYER = {
 TRADE_TO_SKILL = {
     "refinery": "zero-g-rigging",
     "power": "life-support",
+    "air": "life-support",
     "food": "galley-craft",
     "repair": "hull-and-seals",
     "port": "manifest-and-ledger",
@@ -69,13 +71,14 @@ RING_WEIGHTS = (
 TRADE_WEIGHTS = (
     ("refinery", 11),
     ("power", 6),
-    ("food", 15),
+    ("air", 6),
+    ("food", 14),
     ("repair", 10),
     ("port", 7),
-    ("hiring", 13),
-    ("civic", 6),
-    ("clinic", 6),
-    ("services", 18),
+    ("hiring", 12),
+    ("civic", 5),
+    ("clinic", 5),
+    ("services", 16),
     ("unemployed", 8),
 )
 
@@ -225,6 +228,7 @@ def build_cohorts(
     wage_map = {
         "refinery": 56,
         "power": 54,
+        "air": 54,
         "food": 42,
         "repair": 56,
         "port": 52,
