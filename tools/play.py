@@ -140,6 +140,10 @@ _IRREVERSIBLE_ACTION_TYPES = frozenset({
     "course_exam",
     "job_quit",
     "contract_cancel",
+    "salvage_ticket",
+    "salvage_launch",
+    "salvage_decide",
+    "salvage_return",
 })
 
 _RISKY_ATTEMPT_ACTS = frozenset({
@@ -324,9 +328,9 @@ def classify_proposal_stakes(proposal: dict[str, Any]) -> dict[str, Any]:
         minutes = _parse_minutes_from_summary(summary)
 
     pay_scrip = 0
-    if action in ("job_take", "job_work", "job_quit"):
+    if action in ("job_take", "job_work", "job_quit", "salvage_strip"):
         pay_scrip = int(proposal.get("pay") or 0) or _parse_money_from_summary(summary)
-    elif action in ("request_do", "request_fail", "request_refuse"):
+    elif action in ("request_do", "request_fail", "request_refuse", "salvage_decide"):
         pay_scrip = int(reward.get("money") or proposal.get("pay") or 0)
     elif action == "contract_cancel":
         pay_scrip = int(proposal.get("pay") or proposal.get("amount") or 0)
@@ -387,6 +391,7 @@ def classify_proposal_stakes(proposal: dict[str, Any]) -> dict[str, Any]:
         or tell_exposes_source
         or (action == "attempt" and needs_agreement)
         or (action == "act" and not engine_free_short_undoable)
+        or (action == "salvage_work" and is_dangerous)
     )
 
     return {
@@ -426,6 +431,18 @@ def proposal_key(proposal: dict[str, Any]) -> str | None:
         return f"course:{proposal['course_id']}"
     if action == "apprentice_ask" and proposal.get("master") and proposal.get("skill"):
         return f"apprentice:{_normalize_payee_id(str(proposal['master']))}:{proposal['skill']}"
+    if action == "salvage_strip" and proposal.get("lot_id"):
+        return f"salvage_strip:{proposal['lot_id']}:{proposal.get('mode') or 'careful'}"
+    if action == "salvage_ticket" and proposal.get("wreck_id"):
+        return f"salvage_ticket:{proposal['wreck_id']}"
+    if action == "salvage_launch" and proposal.get("wreck_id"):
+        return f"salvage_launch:{proposal['wreck_id']}"
+    if action == "salvage_work" and proposal.get("compartment_id"):
+        return f"salvage_work:{proposal['compartment_id']}:{proposal.get('mode') or 'careful'}"
+    if action == "salvage_decide" and proposal.get("find_id") and proposal.get("choice_id"):
+        return f"salvage_decide:{proposal['find_id']}:{proposal['choice_id']}"
+    if action == "salvage_return" and proposal.get("wreck_id"):
+        return f"salvage_return:{proposal['wreck_id']}"
     if action == "pay":
         stakes = classify_proposal_stakes(proposal)
         payee = _extract_proposal_payee(proposal)
@@ -784,6 +801,7 @@ _FREE_SHORT_UNDOABLE_SUBCOMMANDS: dict[str, frozenset[str]] = {
     "detail": frozenset({"list", "add"}),
     "course": frozenset({"list", "enroll"}),
     "apprentice": frozenset({"list", "ask", "take"}),
+    "salvage": frozenset({"status", "market", "lots", "wrecks", "filing", "inspect", "strip", "ticket", "launch", "work", "decide", "return"}),
 }
 
 
@@ -1345,6 +1363,7 @@ _COMMAND_USAGE_DOCS: dict[str, str] = {
     "pay": '`["pay", "<person>", "<amount>", "--for", "<reason>"]` (optional `"--nights"`, `"<N>"` for bunk nights). Use `course enroll`, `apprentice ask`, `job take`, `request do`, or `act` for courses, lessons, jobs, requests, and actions listed in `scene.available_here` rather than plain `pay`.',
     "job": '`["job", "list"]`, `["job", "take", "<job-id>"]`, `["job", "work", "--agree", "<exact words>"]`, `["job", "quit", "--agree", "<exact words>"]`.',
     "course": '`["course", "list"]`, `["course", "enroll", "<course-id>"]`, `["course", "drill", "<course-id>", "--agree", "<exact words>"]`, `["course", "exam", "<course-id>", "--agree", "<exact words>"]`.',
+    "salvage": '`["salvage", "status"]`, `["salvage", "strip", "<lot-id>", "--mode", "careful|fast"]` (at Repair Yard), `["salvage", "filing", "<wreck-id>"]` / `["salvage", "ticket", "<wreck-id>"]` (at Claims Exchange), `["salvage", "launch", "<wreck-id>"]` (with Sanaa Haddad aboard Second Thought), and while on a wreck (`scene.active_salvage`): `["salvage", "inspect", "<comp-id>"]`, `["salvage", "work", "<comp-id>", "--mode", "careful|fast"]`, `["salvage", "decide", "<find-id>", "<choice-id>"]`, `["salvage", "return"]`. Every available salvage step is listed in `scene.available_here`.',
     "skills": '`["skills"]` — view the player\'s skill ranks, practice, references, and certificates.',
     "masters": '`["masters"]` or `["masters", "<skill>"]` — list known masters and apprenticeship terms.',
     "apprentice": '`["apprentice", "list"]`, `["apprentice", "ask", "<master>", "<skill>"]`, `["apprentice", "take", "<person>", "<skill>"]`, `["apprentice", "train", "<id>", "--agree", "<exact words>"]`, `["apprentice", "end", "<id>", "--agree", "<exact words>"]`.',
@@ -1367,7 +1386,7 @@ def build_command_protocol() -> str:
     preferred_order = [
         "talk", "move", "look", "people", "scene",
         "status", "ledger", "recap", "history", "why", "commitments", "next", "what", "help",
-        "wait", "advance", "pay", "job", "course", "skills", "masters", "apprentice",
+        "wait", "advance", "pay", "job", "course", "salvage", "skills", "masters", "apprentice",
         "contract", "promise", "heir", "tell", "record", "detail", "request", "act", "attempt",
         "confirm", "decline",
     ]
@@ -2038,6 +2057,44 @@ class PlaySession:
                     }
                     self.known_terms[key] = snap
                     added[key] = snap
+                elif kind == "salvage" and isinstance(item.get("command"), list) and len(item["command"]) >= 2:
+                    scmd = item["command"]
+                    s_op = str(scmd[1])
+                    dur_m = _parse_minutes_from_summary(str(item.get("duration") or ""))
+                    if s_op == "strip" and len(scmd) >= 3 and pay_v > 0 and _num_mentioned(pay_v):
+                        s_mode = str(scmd[4]) if len(scmd) >= 5 else "careful"
+                        key = f"salvage_strip:{scmd[2]}:{s_mode}"
+                        snap = {"action": "salvage_strip", "money": 0, "pay": pay_v, "minutes": dur_m, "irreversible": False, "dangerous": False}
+                        self.known_terms[key] = snap
+                        added[key] = snap
+                    elif s_op == "ticket" and len(scmd) >= 3 and price_v > 0 and _num_mentioned(price_v):
+                        key = f"salvage_ticket:{scmd[2]}"
+                        snap = {"action": "salvage_ticket", "money": price_v, "pay": 0, "minutes": 0, "irreversible": True, "dangerous": False}
+                        self.known_terms[key] = snap
+                        added[key] = snap
+                    elif s_op == "launch" and len(scmd) >= 3:
+                        key = f"salvage_launch:{scmd[2]}"
+                        snap = {"action": "salvage_launch", "money": 0, "pay": 0, "minutes": dur_m, "irreversible": True, "dangerous": False}
+                        self.known_terms[key] = snap
+                        added[key] = snap
+                    elif s_op == "work" and len(scmd) >= 3 and not item.get("note"):
+                        s_mode = str(scmd[4]) if len(scmd) >= 5 else "careful"
+                        key = f"salvage_work:{scmd[2]}:{s_mode}"
+                        snap = {"action": "salvage_work", "money": 0, "pay": 0, "minutes": dur_m, "irreversible": False, "dangerous": False}
+                        self.known_terms[key] = snap
+                        added[key] = snap
+                    elif s_op == "decide" and len(scmd) >= 4:
+                        key = f"salvage_decide:{scmd[2]}:{scmd[3]}"
+                        snap = {"action": "salvage_decide", "money": 0, "pay": 0, "minutes": 0, "irreversible": True, "dangerous": False}
+                        self.known_terms[key] = snap
+                        added[key] = snap
+                    elif s_op == "return":
+                        asrun = scene_after.get("active_salvage")
+                        if isinstance(asrun, dict) and asrun.get("wreck_id"):
+                            key = f"salvage_return:{asrun['wreck_id']}"
+                            snap = {"action": "salvage_return", "money": 0, "pay": 0, "minutes": dur_m, "irreversible": True, "dangerous": False}
+                            self.known_terms[key] = snap
+                            added[key] = snap
 
         return added
 

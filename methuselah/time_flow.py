@@ -713,6 +713,22 @@ def active_commitments_summary(
             }
         )
 
+    # 5. Active salvage run out at a wreck
+    from methuselah.salvage import active_run_view
+
+    srun = active_run_view(conn, player_id, sim_time)
+    if srun is not None:
+        items.append(
+            {
+                "kind": "salvage_run",
+                "key": f"salvage:{srun['run_id']}",
+                "run_id": srun["run_id"],
+                "wreck_id": srun["wreck_id"],
+                "wreck_name": srun["wreck_name"],
+                "transit_back_hours": srun["transit_back_hours"],
+            }
+        )
+
     return items
 
 
