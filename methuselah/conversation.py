@@ -1883,7 +1883,7 @@ _LIFE_FACET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "origin",
         re.compile(
-            r"\b(?:where\s+(?:are\s+)?you\s+from|grew\s+up|born|background|origin|childhood|parents?|family|come\s+from|raised)\b",
+            r"\b(?:where\s+(?:are\s+you|you\s+are|you'?re)\s+from|grew\s+up|born|background|origin|childhood|parents?|family|come\s+from|raised)\b",
             re.IGNORECASE,
         ),
     ),
@@ -3072,6 +3072,34 @@ def execute_talk(
                     if cm_key not in already_said_keys:
                         selected_topics = [cm_override]
                         delivered_topic_keys = [cm_key]
+
+    # If the player explicitly asks for gossip/rumours, check the resident's own `life.gossip`
+    # before `common_knowledge` so an incidental place word like "the docks" does not drown out gossip.
+    if (
+        outcome == "no_answer"
+        and not pure_greeting
+        and not small_talk
+        and not newly_refused
+        and positive_text
+        and re.search(r"\b(?:gossip|rumour|rumor|rumours|rumors)\b", positive_text, re.IGNORECASE)
+    ):
+        gossip_hit = _match_person_life(
+            conn,
+            npc,
+            player_id=player_row["id"],
+            met_ids=met_ids_now,
+            positive_text=positive_text,
+            raw_topic=topic,
+            already_said_keys=already_said_keys,
+        )
+        if gossip_hit is not None and gossip_hit.get("kind") == "life_gossip":
+            if gossip_hit.get("already_said"):
+                repeat_triggered = True
+                outcome = "repeated"
+            else:
+                selected_topics.append(gossip_hit)
+                delivered_topic_keys.append(gossip_hit["key"])
+                outcome = "answered"
 
     if outcome == "no_answer" and not pure_greeting and not small_talk and not newly_refused and positive_text:
         cm_hit = _match_common_knowledge(conn, npc, positive_text=positive_text, raw_topic=topic)

@@ -170,7 +170,7 @@ _AFFIRMATIVE_RE = re.compile(
     r"\b("
     r"yes|yeah|yep|yup|sure|ok|okay|alright|all\s+right|fine|deal|agreed|agree|"
     r"confirm|accept|go\s+ahead|do\s+it|go\s+for\s+it|proceed|sounds\s+good|"
-    r"count\s+me\s+in|let's\s+do\s+it|sign\s+me\s+(?:up|on)|put\s+me\s+down|i'm\s+in|"
+    r"count\s+me\s+in|let's\s+do\s+it|sign\s+me\s+(?:up|on)|put\s+me\s+(?:down|on)|i'm\s+in|"
     r"i(?:'ll|\s+will)?\s+(?:take|work|pay|buy|order|sign|do|offer|give|tell|name|file|report|promise|extend|book|rent)|"
     r"take\s+(?:it|the)|pay\s+(?:it|the|her|him|them|\d)|buy\s+(?:it|a|the)|"
     r"sign\s+(?:it|the|on)|file\s+it|report\s+it|tell\s+(?:her|him|them)|"
@@ -186,7 +186,7 @@ _COMMIT_VERBS_BY_ACTION: dict[str, re.Pattern[str]] = {
         flags=re.IGNORECASE,
     ),
     "job_take": re.compile(
-        r"\b(take|accept|sign\s+(?:me\s+)?(?:on|up)|put\s+me\s+down|count\s+me\s+in|"
+        r"\b(take|accept|sign\s+(?:me\s+)?(?:on|up)|put\s+me\s+(?:down|on)|count\s+me\s+in|"
         r"start\s+the\s+(?:shift|job)|work\s+the\s+(?:shift|job)|do\s+the\s+(?:shift|parcel|delivery|job)|"
         r"i(?:'ll|\s+will)\s+(?:take|do|work|run)|run\s+the\s+parcel|deliver\s+the\s+parcel)\b",
         flags=re.IGNORECASE,
