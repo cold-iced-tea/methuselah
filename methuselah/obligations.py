@@ -50,6 +50,7 @@ def register_obligation_handlers(event_log: EventLog) -> None:
     event_log.register("obligation_created", _apply_obligation_created)
     event_log.register("obligation_relinked", _apply_obligation_relinked)
     event_log.register("obligation_paid", _apply_obligation_paid)
+    event_log.register("obligation_settled_by_merger", _apply_obligation_settled_by_merger)
     event_log.register("obligation_status_changed", _apply_obligation_status_changed)
     event_log.register("obligation_estate_reassigned", _apply_obligation_estate_reassigned)
     event_log.register("contract_contributors_recorded", _apply_contract_contributors_recorded)
@@ -114,6 +115,18 @@ def _apply_obligation_paid(conn: sqlite3.Connection, event: dict[str, Any]) -> N
     conn.execute(
         "UPDATE obligations SET paid_amount = ?, status = ?, settled_at = COALESCE(?, settled_at) WHERE id = ?",
         (new_paid, new_status, settled_at, oid),
+    )
+
+
+def _apply_obligation_settled_by_merger(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    oid = p["obligation_id"]
+    row = conn.execute("SELECT amount, status FROM obligations WHERE id = ?", (oid,)).fetchone()
+    if row is None or row["status"] != "open":
+        return
+    conn.execute(
+        "UPDATE obligations SET paid_amount = ?, status = 'paid', settled_at = ? WHERE id = ?",
+        (int(row["amount"]), event["sim_time"], oid),
     )
 
 
@@ -300,6 +313,285 @@ def resolve_receivable_destination(
     return dest, f"Estate receivable from {person_ref_token(original_payee_id)}"
 
 
+def _estate_unpaid_payables_total(
+    conn: sqlite3.Connection,
+    person_id: str,
+    *,
+    exclude_beneficiary_id: str | None = None,
+) -> int:
+    """Return total unpaid open obligations + unlinked open debts owed by a deceased/missing person.
+
+    When `exclude_beneficiary_id` is given, excludes payables whose effective beneficiary IS
+    `exclude_beneficiary_id` (mutual offset / merger between an heir and the deceased estate).
+    """
+    total = 0
+    for o in conn.execute(
+        "SELECT payee_id, amount, paid_amount FROM obligations WHERE payer_id = ? AND status = 'open'",
+        (person_id,),
+    ).fetchall():
+        rem = max(0, int(o["amount"]) - int(o["paid_amount"]))
+        if rem <= 0:
+            continue
+        if exclude_beneficiary_id:
+            ep = str(o["payee_id"])
+            if ep == exclude_beneficiary_id or resolve_living_heir(conn, ep) == exclude_beneficiary_id:
+                continue
+        total += rem
+    for d in conn.execute(
+        """
+        SELECT d.creditor_account_id, d.remaining
+        FROM debts d
+        WHERE d.debtor_account_id = ? AND d.status = 'open'
+          AND NOT EXISTS (
+              SELECT 1 FROM obligations o WHERE o.debt_id = d.id AND o.status = 'open'
+          )
+        """,
+        (person_id,),
+    ).fetchall():
+        rem = max(0, int(d["remaining"]))
+        if rem <= 0:
+            continue
+        if exclude_beneficiary_id:
+            ec = str(d["creditor_account_id"])
+            if ec == exclude_beneficiary_id or resolve_living_heir(conn, ec) == exclude_beneficiary_id:
+                continue
+        total += rem
+    return total
+
+
+def _is_obligation_self_owed_for_merger(
+    conn: sqlite3.Connection,
+    *,
+    payer_id: str,
+    payee_id: str,
+    sim_time: str,
+    ignore_probate: bool = False,
+) -> tuple[bool, str]:
+    """Return (True, reason_detail) iff payer_id has come to owe themselves on a claim held by payee_id.
+
+    A claim merges when:
+      - payer_id == payee_id directly, OR
+      - payee_id is deceased/missing, probate is closed (or ignore_probate=True),
+        payee_id's estate has no remaining unpaid payables to third parties, and
+        resolve_living_heir(conn, payee_id) == payer_id.
+    """
+    if not payer_id or not payee_id:
+        return False, ""
+    if payer_id == payee_id:
+        return True, f"Self-owed obligation on {person_ref_token(payer_id)} closed as settled by merger."
+    p_row = conn.execute("SELECT * FROM people WHERE id = ?", (payee_id,)).fetchone()
+    if p_row is None or p_row["status"] == "alive":
+        return False, ""
+    if not ignore_probate and _is_probate_pending(conn, p_row, sim_time):
+        return False, ""
+    if resolve_living_heir(conn, payee_id) != payer_id:
+        return False, ""
+    if _estate_unpaid_payables_total(conn, payee_id, exclude_beneficiary_id=payer_id) > 0:
+        return False, ""
+    return (
+        True,
+        f"Debt merged and settled: {person_ref_token(payer_id)} inherited the claim of {person_ref_token(payee_id)}.",
+    )
+
+
+def settle_obligation_by_merger(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    obligation_row: sqlite3.Row,
+    reason: str = "debt_merger",
+    detail: str | None = None,
+    location_id: str | None = None,
+) -> int:
+    """Close an open obligation as settled by merger (debtor became creditor) with no self-transfer."""
+    oid = str(obligation_row["id"])
+    cur = conn.execute("SELECT * FROM obligations WHERE id = ?", (oid,)).fetchone()
+    if cur is None or cur["status"] != "open":
+        return 0
+    remaining = max(0, int(cur["amount"]) - int(cur["paid_amount"]))
+    payer_id = str(cur["payer_id"])
+    payee_id = str(cur["payee_id"])
+    note = detail or (
+        f"Debt merged and settled: {person_ref_token(payer_id)} came to owe themselves "
+        f"(claim originally held by {person_ref_token(payee_id)})."
+    )
+    event_log.append(
+        sim_time=sim_time,
+        event_type="obligation_settled_by_merger",
+        actor_id="system",
+        location_id=location_id,
+        visibility="public",
+        payload={
+            "obligation_id": oid,
+            "kind": cur["kind"],
+            "payer_id": payer_id,
+            "original_payee_id": payee_id,
+            "merged_amount": remaining,
+            "contract_id": cur["contract_id"],
+            "debt_id": cur["debt_id"],
+            "reason": reason,
+            "summary": note,
+        },
+    )
+    if cur["debt_id"]:
+        d_row = conn.execute("SELECT status FROM debts WHERE id = ?", (cur["debt_id"],)).fetchone()
+        if d_row is not None and d_row["status"] == "open":
+            event_log.append(
+                sim_time=sim_time,
+                event_type="debt_settled_by_merger",
+                actor_id="system",
+                location_id=location_id,
+                visibility="public",
+                payload={
+                    "debt_id": cur["debt_id"],
+                    "debtor_account_id": payer_id,
+                    "original_creditor_id": payee_id,
+                    "merged_amount": remaining,
+                    "reason": reason,
+                    "summary": note,
+                },
+            )
+    cancel_due_event(
+        event_log,
+        sim_time=sim_time,
+        due_id=f"loan:{oid}:due",
+        reason=reason,
+    )
+    if cur["contract_id"]:
+        maybe_derive_contract_fulfilled(
+            conn, event_log, sim_time=sim_time, contract_id=str(cur["contract_id"])
+        )
+    if payee_id != payer_id:
+        p_payee = conn.execute("SELECT status FROM people WHERE id = ?", (payee_id,)).fetchone()
+        if p_payee is not None and p_payee["status"] != "alive":
+            # Also extinguish any mutual counter-obligations owed BY the deceased estate TO payer_id (sole heir).
+            mutual_obls = conn.execute(
+                "SELECT * FROM obligations WHERE payer_id = ? AND status = 'open' ORDER BY created_event_seq ASC",
+                (payee_id,),
+            ).fetchall()
+            for mo in mutual_obls:
+                mo_payee = str(mo["payee_id"])
+                if mo_payee == payer_id or resolve_living_heir(conn, mo_payee) == payer_id:
+                    settle_obligation_by_merger(
+                        conn,
+                        event_log,
+                        sim_time=sim_time,
+                        obligation_row=mo,
+                        reason=reason,
+                        detail=(
+                            f"Mutual debt offset and merged on inheritance between "
+                            f"{person_ref_token(payer_id)} and estate of {person_ref_token(payee_id)}."
+                        ),
+                        location_id=location_id,
+                    )
+            finalize_estate_if_closed(conn, event_log, sim_time=sim_time, person_id=payee_id)
+    return remaining
+
+
+def extinguish_self_owed_obligations_and_debts(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    reason: str = "debt_merger",
+    location_id: str | None = None,
+    ignore_probate: bool = False,
+) -> dict[str, Any]:
+    """Scan all open obligations and unlinked debts and close any where debtor came to owe themselves.
+
+    Covers loans, wages, fees, tabs, contracts, apprenticeship debts, and individual shares of
+    joint debts (without affecting third-party co-lenders).
+    """
+    merged_obligations: list[str] = []
+    merged_debts: list[str] = []
+    contracts_checked: set[str] = set()
+
+    # Iterate to fixed point in case closing one estate receivable unblocks another merger.
+    while True:
+        progressed = False
+        open_obls = conn.execute(
+            "SELECT * FROM obligations WHERE status = 'open' ORDER BY created_event_seq ASC"
+        ).fetchall()
+        for obl in open_obls:
+            ok, detail = _is_obligation_self_owed_for_merger(
+                conn,
+                payer_id=str(obl["payer_id"]),
+                payee_id=str(obl["payee_id"]),
+                sim_time=sim_time,
+                ignore_probate=ignore_probate,
+            )
+            if ok:
+                settle_obligation_by_merger(
+                    conn,
+                    event_log,
+                    sim_time=sim_time,
+                    obligation_row=obl,
+                    reason=reason,
+                    detail=detail,
+                    location_id=location_id,
+                )
+                merged_obligations.append(str(obl["id"]))
+                if obl["contract_id"]:
+                    contracts_checked.add(str(obl["contract_id"]))
+                progressed = True
+
+        open_debts = conn.execute(
+            """
+            SELECT d.* FROM debts d
+            WHERE d.status = 'open'
+              AND NOT EXISTS (
+                  SELECT 1 FROM obligations o WHERE o.debt_id = d.id AND o.status = 'open'
+              )
+            ORDER BY d.created_event_seq ASC
+            """
+        ).fetchall()
+        for d in open_debts:
+            ok, detail = _is_obligation_self_owed_for_merger(
+                conn,
+                payer_id=str(d["debtor_account_id"]),
+                payee_id=str(d["creditor_account_id"]),
+                sim_time=sim_time,
+                ignore_probate=ignore_probate,
+            )
+            if ok:
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="debt_settled_by_merger",
+                    actor_id="system",
+                    location_id=location_id,
+                    visibility="public",
+                    payload={
+                        "debt_id": str(d["id"]),
+                        "debtor_account_id": str(d["debtor_account_id"]),
+                        "original_creditor_id": str(d["creditor_account_id"]),
+                        "merged_amount": int(d["remaining"]),
+                        "reason": reason,
+                        "summary": detail,
+                    },
+                )
+                merged_debts.append(str(d["id"]))
+                if d["contract_id"]:
+                    contracts_checked.add(str(d["contract_id"]))
+                    maybe_derive_contract_fulfilled(
+                        conn, event_log, sim_time=sim_time, contract_id=str(d["contract_id"])
+                    )
+                cred = str(d["creditor_account_id"])
+                p_cred = conn.execute("SELECT status FROM people WHERE id = ?", (cred,)).fetchone()
+                if p_cred is not None and p_cred["status"] != "alive":
+                    finalize_estate_if_closed(conn, event_log, sim_time=sim_time, person_id=cred)
+                progressed = True
+
+        if not progressed:
+            break
+
+    return {
+        "merged_obligations": merged_obligations,
+        "merged_debts": merged_debts,
+        "contracts_checked": sorted(contracts_checked),
+    }
+
+
 def settle_estate_receivable(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -321,6 +613,18 @@ def settle_estate_receivable(
     those first before passing the remainder to probate hold, heir, or public auction.
     Returns (actual_primary_recipient, ledger_event_seq).
     """
+    if from_account == original_payee_id:
+        if debt_id:
+            event_log.append(
+                sim_time=sim_time,
+                event_type="debt_reduced",
+                actor_id=actor_id or "system",
+                location_id=location_id,
+                visibility="public",
+                payload={"debt_id": debt_id, "amount": amount, "reason": "debt_merger"},
+            )
+        return original_payee_id, event_log.last_seq()
+
     p_row = conn.execute("SELECT * FROM people WHERE id = ?", (original_payee_id,)).fetchone()
     if p_row is None or p_row["status"] == "alive":
         transfer_money(
@@ -354,24 +658,40 @@ def settle_estate_receivable(
         if need <= 0:
             continue
         pay_part = min(remaining_to_distribute, need)
-        cred_dest, _ = resolve_receivable_destination(
-            conn, event_log, sim_time=sim_time, original_payee_id=eo["payee_id"]
-        )
-        transfer_money(
-            conn,
-            event_log,
-            sim_time=sim_time,
-            from_account=from_account,
-            to_account=cred_dest,
-            amount=pay_part,
-            description=f"Estate settlement from {person_ref_token(original_payee_id)} receivable: {eo['reason']}",
-            entry_type="estate_settlement",
-            actor_id=actor_id or "system",
-            location_id=location_id,
-            allow_default=allow_default,
-            debt_id=eo["debt_id"],
-        )
-        last_seq = event_log.last_seq()
+        if str(eo["payee_id"]) == from_account:
+            cred_dest = from_account
+        else:
+            cred_dest, _ = resolve_receivable_destination(
+                conn, event_log, sim_time=sim_time, original_payee_id=eo["payee_id"]
+            )
+        if cred_dest == from_account:
+            # Mutual offset / merger: from_account is also the estate creditor, so settle without self-transfer.
+            if eo["debt_id"]:
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="debt_reduced",
+                    actor_id=actor_id or "system",
+                    location_id=location_id,
+                    visibility="public",
+                    payload={"debt_id": eo["debt_id"], "amount": pay_part, "reason": "debt_merger"},
+                )
+            last_seq = event_log.last_seq()
+        else:
+            transfer_money(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                from_account=from_account,
+                to_account=cred_dest,
+                amount=pay_part,
+                description=f"Estate settlement from {person_ref_token(original_payee_id)} receivable: {eo['reason']}",
+                entry_type="estate_settlement",
+                actor_id=actor_id or "system",
+                location_id=location_id,
+                allow_default=allow_default,
+                debt_id=eo["debt_id"],
+            )
+            last_seq = event_log.last_seq()
         event_log.append(
             sim_time=sim_time,
             event_type="obligation_paid",
@@ -383,6 +703,7 @@ def settle_estate_receivable(
                 "amount": pay_part,
                 "ledger_event_seq": last_seq,
                 "actual_payee_id": cred_dest,
+                "merged": cred_dest == from_account,
             },
         )
         eo_after = conn.execute("SELECT status FROM obligations WHERE id = ?", (eo["id"],)).fetchone()
@@ -399,7 +720,14 @@ def settle_estate_receivable(
 
     # Pay any remaining unlinked open debts still owed by the deceased's estate.
     open_estate_debts = conn.execute(
-        "SELECT * FROM debts WHERE debtor_account_id = ? AND status = 'open' ORDER BY created_event_seq ASC",
+        """
+        SELECT d.* FROM debts d
+        WHERE d.debtor_account_id = ? AND d.status = 'open'
+          AND NOT EXISTS (
+              SELECT 1 FROM obligations o WHERE o.debt_id = d.id AND o.status = 'open'
+          )
+        ORDER BY d.created_event_seq ASC
+        """,
         (original_payee_id,),
     ).fetchall()
     for ed in open_estate_debts:
@@ -409,55 +737,82 @@ def settle_estate_receivable(
         if need <= 0:
             continue
         pay_part = min(remaining_to_distribute, need)
-        cred_dest, _ = resolve_receivable_destination(
-            conn, event_log, sim_time=sim_time, original_payee_id=ed["creditor_account_id"]
-        )
-        transfer_money(
-            conn,
-            event_log,
-            sim_time=sim_time,
-            from_account=from_account,
-            to_account=cred_dest,
-            amount=pay_part,
-            description=f"Estate debt settlement from {person_ref_token(original_payee_id)} receivable: {ed['reason']}",
-            entry_type="estate_settlement",
-            actor_id=actor_id or "system",
-            location_id=location_id,
-            allow_default=allow_default,
-            debt_id=ed["id"],
-        )
-        last_seq = event_log.last_seq()
-        remaining_to_distribute -= pay_part
-
-    dest, note = resolve_receivable_destination(
-        conn, event_log, sim_time=sim_time, original_payee_id=original_payee_id
-    )
-    if remaining_to_distribute > 0:
-        full_desc = f"{note}: {description}" if note else description
-        transfer_money(
-            conn,
-            event_log,
-            sim_time=sim_time,
-            from_account=from_account,
-            to_account=dest,
-            amount=remaining_to_distribute,
-            description=full_desc,
-            entry_type=entry_type,
-            actor_id=actor_id or "system",
-            location_id=location_id,
-            allow_default=allow_default,
-            debt_id=debt_id if remaining_to_distribute == amount else None,
-        )
-        last_seq = event_log.last_seq()
-        if debt_id and remaining_to_distribute < amount:
+        if str(ed["creditor_account_id"]) == from_account:
+            cred_dest = from_account
+        else:
+            cred_dest, _ = resolve_receivable_destination(
+                conn, event_log, sim_time=sim_time, original_payee_id=ed["creditor_account_id"]
+            )
+        if cred_dest == from_account:
             event_log.append(
                 sim_time=sim_time,
                 event_type="debt_reduced",
                 actor_id=actor_id or "system",
                 location_id=location_id,
                 visibility="public",
-                payload={"debt_id": debt_id, "amount": amount},
+                payload={"debt_id": ed["id"], "amount": pay_part, "reason": "debt_merger"},
             )
+            last_seq = event_log.last_seq()
+        else:
+            transfer_money(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                from_account=from_account,
+                to_account=cred_dest,
+                amount=pay_part,
+                description=f"Estate debt settlement from {person_ref_token(original_payee_id)} receivable: {ed['reason']}",
+                entry_type="estate_settlement",
+                actor_id=actor_id or "system",
+                location_id=location_id,
+                allow_default=allow_default,
+                debt_id=ed["id"],
+            )
+            last_seq = event_log.last_seq()
+        remaining_to_distribute -= pay_part
+
+    dest, note = resolve_receivable_destination(
+        conn, event_log, sim_time=sim_time, original_payee_id=original_payee_id
+    )
+    if remaining_to_distribute > 0:
+        if dest == from_account:
+            # Debtor inherited their own creditor's claim: extinguish the self-owed share by merger.
+            if debt_id:
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="debt_reduced",
+                    actor_id=actor_id or "system",
+                    location_id=location_id,
+                    visibility="public",
+                    payload={"debt_id": debt_id, "amount": amount, "reason": "debt_merger"},
+                )
+            last_seq = event_log.last_seq()
+        else:
+            full_desc = f"{note}: {description}" if note else description
+            transfer_money(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                from_account=from_account,
+                to_account=dest,
+                amount=remaining_to_distribute,
+                description=full_desc,
+                entry_type=entry_type,
+                actor_id=actor_id or "system",
+                location_id=location_id,
+                allow_default=allow_default,
+                debt_id=debt_id if remaining_to_distribute == amount else None,
+            )
+            last_seq = event_log.last_seq()
+            if debt_id and remaining_to_distribute < amount:
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="debt_reduced",
+                    actor_id=actor_id or "system",
+                    location_id=location_id,
+                    visibility="public",
+                    payload={"debt_id": debt_id, "amount": amount},
+                )
     elif debt_id:
         event_log.append(
             sim_time=sim_time,
@@ -759,11 +1114,41 @@ def handle_loan_due(
     payer_id = str(obl["payer_id"])
     payee_id = str(obl["payee_id"])
     cid = obl["contract_id"]
+
+    # Finding 1 (debt merger): if payer has come to owe themselves (directly or by inheriting
+    # a deceased creditor's claim with no unpaid estate payables), close cleanly as settled.
+    self_owed, merger_detail = _is_obligation_self_owed_for_merger(
+        conn, payer_id=payer_id, payee_id=payee_id, sim_time=due_time
+    )
+    if self_owed:
+        settle_obligation_by_merger(
+            conn,
+            event_log,
+            sim_time=due_time,
+            obligation_row=obl,
+            reason="estate_inheritance_merger",
+            detail=merger_detail,
+        )
+        return
+
     bal = account_balance(conn, payer_id)
     payer_row = conn.execute("SELECT status, name FROM people WHERE id = ?", (payer_id,)).fetchone()
     payer_alive = payer_row is None or payer_row["status"] == "alive"
 
-    if payer_alive and bal >= remaining:
+    # If payer inherited a deceased creditor's claim that still has third-party estate payables,
+    # payer only needs cash for the creditor's estate payables; the surplus owed back to payer merges.
+    payee_row_chk = conn.execute("SELECT * FROM people WHERE id = ?", (payee_id,)).fetchone()
+    cash_needed = remaining
+    if (
+        payee_row_chk is not None
+        and payee_row_chk["status"] != "alive"
+        and not _is_probate_pending(conn, payee_row_chk, due_time)
+        and resolve_living_heir(conn, payee_id) == payer_id
+    ):
+        estate_need = _estate_unpaid_payables_total(conn, payee_id, exclude_beneficiary_id=payer_id)
+        cash_needed = min(remaining, estate_need)
+
+    if payer_alive and bal >= cash_needed:
         pay_obligation(
             conn,
             event_log,
@@ -1010,6 +1395,10 @@ def finalize_estate_if_closed(
                 },
             )
 
+    # 2b. Settle or write off any negative credit:<person_id> line before distributing leftover cash
+    if settle_dead_credit_line(conn, event_log, sim_time=sim_time, person_id=person_id):
+        changed = True
+
     # 3. Drain any leftover cash on the dead account so it ends at 0
     leftover = account_balance(conn, person_id)
     if leftover > 0:
@@ -1052,33 +1441,37 @@ def handle_estate_release(
     heir_id = payload.get("heir_id")
     deceased_id = payload.get("deceased_id") or hold_acc.removeprefix("hold:estate-")
     deceased_name = payload.get("deceased_name", deceased_id)
-    if conn.execute("SELECT 1 FROM accounts WHERE id = ?", (hold_acc,)).fetchone() is None:
-        return
-    bal = account_balance(conn, hold_acc)
-    if bal <= 0:
-        return
-
-    dest = resolve_living_heir(conn, heir_id) if heir_id else "public-auction"
-    if dest == "public-auction":
-        ensure_account(
-            conn,
-            event_log,
-            sim_time=due_time,
-            account_id="public-auction",
-            owner_type="system",
-            name="Ceres Public Estate Auction",
-            allow_negative=False,
-        )
-    transfer_money(
+    if conn.execute("SELECT 1 FROM accounts WHERE id = ?", (hold_acc,)).fetchone() is not None:
+        bal = account_balance(conn, hold_acc)
+        if bal > 0:
+            dest = resolve_living_heir(conn, heir_id) if heir_id else "public-auction"
+            if dest == "public-auction":
+                ensure_account(
+                    conn,
+                    event_log,
+                    sim_time=due_time,
+                    account_id="public-auction",
+                    owner_type="system",
+                    name="Ceres Public Estate Auction",
+                    allow_negative=False,
+                )
+            transfer_money(
+                conn,
+                event_log,
+                sim_time=due_time,
+                from_account=hold_acc,
+                to_account=dest,
+                amount=bal,
+                description=f"Delayed 10-day probate estate release from {person_ref_token(deceased_id)}",
+                entry_type="inheritance" if dest != "public-auction" else "estate_auction",
+                actor_id="system",
+            )
+    # Once probate ends, any claim where the heir owed the deceased merges cleanly as settled.
+    extinguish_self_owed_obligations_and_debts(
         conn,
         event_log,
         sim_time=due_time,
-        from_account=hold_acc,
-        to_account=dest,
-        amount=bal,
-        description=f"Delayed 10-day probate estate release from {person_ref_token(deceased_id)}",
-        entry_type="inheritance" if dest != "public-auction" else "estate_auction",
-        actor_id="system",
+        reason="estate_inheritance_merger",
     )
 
 
@@ -1239,6 +1632,22 @@ def create_obligation(
             "debt_id": debt_id,
         },
     )
+    # If the obligation is already self-owed at creation (e.g. payer == payee or dead payee's heir == payer),
+    # immediately settle it by merger so no self-owed obligation ever remains open.
+    self_owed, merger_detail = _is_obligation_self_owed_for_merger(
+        conn, payer_id=payer_id, payee_id=payee_id, sim_time=sim_time
+    )
+    if self_owed:
+        created_row = conn.execute("SELECT * FROM obligations WHERE id = ?", (obligation_id,)).fetchone()
+        if created_row is not None:
+            settle_obligation_by_merger(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                obligation_row=created_row,
+                reason="debt_merger",
+                detail=merger_detail,
+            )
     return obligation_id
 
 
@@ -1349,6 +1758,21 @@ def pay_obligation(
     pay_amt = remaining if amount is None else min(int(amount), remaining)
     if pay_amt <= 0:
         return 0
+
+    # If the debtor has come to owe themselves, close cleanly by merger with no self-transfer.
+    self_owed, merger_detail = _is_obligation_self_owed_for_merger(
+        conn, payer_id=str(obl["payer_id"]), payee_id=str(obl["payee_id"]), sim_time=sim_time
+    )
+    if self_owed:
+        return settle_obligation_by_merger(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            obligation_row=obl,
+            reason="debt_merger",
+            detail=merger_detail,
+            location_id=location_id,
+        )
 
     etype = entry_type or {
         "loan_repayment": "loan_repayment",
@@ -3175,8 +3599,35 @@ def verify_obligations(conn: sqlite3.Connection) -> list[str]:
                 errors.append(
                     f"Open obligation {obl['id']} is owed by non-living {obl['payer_id']} with no open receivables"
                 )
+        self_owed_chk, _ = _is_obligation_self_owed_for_merger(
+            conn, payer_id=str(obl["payer_id"]), payee_id=str(obl["payee_id"]), sim_time=current_time
+        )
+        if self_owed_chk:
+            errors.append(
+                f"Open obligation {obl['id']} is self-owed by {obl['payer_id']} (payee={obl['payee_id']}) and must be settled by merger"
+            )
 
-    # 9. Dead/missing accounts must be empty once their last receivable closes, with no open debts left
+    # Check unlinked open debts for self-owed merger invariant
+    for d in conn.execute(
+        """
+        SELECT d.* FROM debts d
+        WHERE d.status = 'open'
+          AND NOT EXISTS (SELECT 1 FROM obligations o WHERE o.debt_id = d.id AND o.status = 'open')
+        ORDER BY d.id ASC
+        """
+    ).fetchall():
+        self_owed_d, _ = _is_obligation_self_owed_for_merger(
+            conn,
+            payer_id=str(d["debtor_account_id"]),
+            payee_id=str(d["creditor_account_id"]),
+            sim_time=current_time,
+        )
+        if self_owed_d:
+            errors.append(
+                f"Open debt {d['id']} is self-owed by {d['debtor_account_id']} (creditor={d['creditor_account_id']}) and must be settled by merger"
+            )
+
+    # 9. Dead/missing accounts must be empty once their last receivable closes, with no open debts or dead credit lines left
     for dp in conn.execute("SELECT id, status FROM people WHERE status != 'alive' ORDER BY id ASC").fetchall():
         dpid = str(dp["id"])
         has_rec = (
@@ -3191,6 +3642,11 @@ def verify_obligations(conn: sqlite3.Connection) -> list[str]:
             if acc is not None and int(acc["balance"]) != 0:
                 errors.append(
                     f"Non-living person {dpid} ({dp['status']}) still holds balance={acc['balance']} with no open receivables"
+                )
+            credit_acc = conn.execute("SELECT balance FROM accounts WHERE id = ?", (f"credit:{dpid}",)).fetchone()
+            if credit_acc is not None and int(credit_acc["balance"]) != 0:
+                errors.append(
+                    f"Non-living person {dpid} ({dp['status']}) still has non-zero credit:{dpid} balance={credit_acc['balance']}"
                 )
             open_d = conn.execute(
                 "SELECT id FROM debts WHERE debtor_account_id = ? AND status = 'open'",
@@ -3251,6 +3707,572 @@ def verify_obligations(conn: sqlite3.Connection) -> list[str]:
                 errors.append(f"Active player {player_id} is at unknown location {pl['location_id']!r}")
 
     return errors
+
+
+def repair_save_obligations(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+) -> dict[str, Any]:
+    """Repair an already-broken save with stuck self-owed obligations/debts or dead negative credit lines.
+
+    Appends corrective merger/writeoff events to the append-only event log (preserving hash chain
+    integrity) so both `check` and `rebuild` pass afterwards.
+    """
+    res = extinguish_self_owed_obligations_and_debts(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        reason="debt_merger_repair",
+    )
+    # Also settle any remaining stuck self-owed obligations where creditor's estate still owes a third party
+    # and the due event already fired and failed past due_at.
+    settled_partial: list[str] = []
+    for obl in conn.execute(
+        "SELECT * FROM obligations WHERE status = 'open' ORDER BY created_event_seq ASC"
+    ).fetchall():
+        due_at = obl["due_at"]
+        if due_at and str(due_at) < sim_time:
+            payer_id = str(obl["payer_id"])
+            payee_id = str(obl["payee_id"])
+            p_payee = conn.execute("SELECT * FROM people WHERE id = ?", (payee_id,)).fetchone()
+            if (
+                p_payee is not None
+                and p_payee["status"] != "alive"
+                and resolve_living_heir(conn, payee_id) == payer_id
+            ):
+                handle_loan_due(
+                    conn,
+                    event_log,
+                    due_time=sim_time,
+                    payload={"obligation_id": str(obl["id"])},
+                )
+                settled_partial.append(str(obl["id"]))
+
+    # Clean up any deceased accounts left with dead negative credit:<id> balances.
+    cleared_dead_credits: list[str] = []
+    for dp in conn.execute("SELECT id FROM people WHERE status != 'alive' ORDER BY id ASC").fetchall():
+        dpid = str(dp["id"])
+        if settle_dead_credit_line(conn, event_log, sim_time=sim_time, person_id=dpid):
+            cleared_dead_credits.append(dpid)
+        finalize_estate_if_closed(conn, event_log, sim_time=sim_time, person_id=dpid)
+
+    return {
+        "repaired": bool(
+            res["merged_obligations"]
+            or res["merged_debts"]
+            or settled_partial
+            or cleared_dead_credits
+        ),
+        "merged_obligations": res["merged_obligations"] + settled_partial,
+        "merged_debts": res["merged_debts"],
+        "contracts_checked": res["contracts_checked"],
+        "cleared_dead_credits": cleared_dead_credits,
+    }
+
+
+# ---------- Employer Operating Revenue & Payroll Solvency (Seventh Review Finding 6) ----------
+
+EMPLOYER_REVENUE_SOURCES: dict[str, dict[str, Any]] = {
+    "ishaan-okafor": {
+        "source_account": "civic:station-utilities",
+        "source_name": "Ceres Station Air & Utilities Contract",
+        "owner_type": "civic",
+        "cycle_amount": 440,
+        "reserve_cap": 900,
+        "memo": "Air-plant maintenance & utilities contract settlement",
+    },
+    "petra-solis": {
+        "source_account": "external:ship-repair-clients",
+        "source_name": "Dockside Ship Repair Contracts",
+        "owner_type": "external",
+        "cycle_amount": 660,
+        "reserve_cap": 1500,
+        "memo": "Ship repair yard client billings",
+    },
+    "chidi-okonkwo": {
+        "source_account": "external:carrier-stevedoring",
+        "source_name": "Carrier Stevedoring & Freight Account",
+        "owner_type": "external",
+        "cycle_amount": 420,
+        "reserve_cap": 2150,
+        "memo": "Carrier stevedoring and manifest clearing receipts",
+    },
+    "wanjiru-lindqvist": {
+        "source_account": "external:counter-customers",
+        "source_name": "Dockside Counter Customers",
+        "owner_type": "external",
+        "cycle_amount": 250,
+        "reserve_cap": 1700,
+        "memo": "Dockside noodle counter customer receipts",
+    },
+    "ibrahim-soro": {
+        "source_account": "civic:port-authority",
+        "source_name": "Port Authority Tug & Berthing Fees",
+        "owner_type": "civic",
+        "cycle_amount": 720,
+        "reserve_cap": 1800,
+        "memo": "North Berths tug dispatch and berthing fee settlement",
+    },
+    "emeka-sorensen": {
+        "source_account": "civic:station-utilities",
+        "source_name": "Ceres Station Air & Utilities Contract",
+        "owner_type": "civic",
+        "cycle_amount": 340,
+        "reserve_cap": 600,
+        "memo": "Deck 1 cargo-bot maintenance contract settlement",
+    },
+    "jorgen-maki": {
+        "source_account": "external:bunk-tenants",
+        "source_name": "Deck 3 Bunk & Corridor Rentals",
+        "owner_type": "external",
+        "cycle_amount": 160,
+        "reserve_cap": 540,
+        "memo": "Deck 3 bunk pod and corridor tenant receipts",
+    },
+    "sunniva-achebe": {
+        "source_account": "civic:spinning-ward-clinic",
+        "source_name": "Spinning Ward Medical Budget",
+        "owner_type": "civic",
+        "cycle_amount": 340,
+        "reserve_cap": 650,
+        "memo": "Spinning Ward clinic operating grant",
+    },
+}
+
+
+def schedule_employer_revenue_tick(
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    days_ahead: int = 3,
+) -> str:
+    """Schedule the next periodic station employer revenue settlement tick."""
+    next_t = add_duration(sim_time, days=days_ahead)
+    schedule_due_event(
+        event_log,
+        sim_time=sim_time,
+        due_id=f"economy:employer_revenue:{next_t}",
+        due_time=next_t,
+        priority=PRIORITY_OBLIGATION,
+        kind="employer_revenue_tick",
+        payload={},
+    )
+    return next_t
+
+
+def _open_back_wages_for_employer(conn: sqlite3.Connection, employer_id: str) -> list[sqlite3.Row]:
+    return conn.execute(
+        """
+        SELECT * FROM obligations
+        WHERE payer_id = ? AND kind IN ('shift_wage', 'delivery_wage') AND status = 'open'
+        ORDER BY created_event_seq ASC
+        """,
+        (employer_id,),
+    ).fetchall()
+
+
+def settle_employer_back_wages(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    employer_id: str,
+    sim_time: str,
+    location_id: str | None = None,
+) -> int:
+    """Apply an employer's available cash to any open back-wage obligations owed to workers."""
+    paid_total = 0
+    for obl in _open_back_wages_for_employer(conn, employer_id):
+        bal = account_balance(conn, employer_id)
+        if bal <= 0:
+            break
+        rem = max(0, int(obl["amount"]) - int(obl["paid_amount"]))
+        if rem <= 0:
+            continue
+        pay_now = min(bal, rem)
+        paid_total += pay_obligation(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            obligation_id=str(obl["id"]),
+            amount=pay_now,
+            description=f"Back wages settled: {obl['reason']}",
+            entry_type="wages",
+            actor_id=employer_id,
+            location_id=location_id,
+            allow_default=False,
+        )
+    # Reopen payroll if back wages are cleared and cash covers at least one shift.
+    if not _open_back_wages_for_employer(conn, employer_id):
+        from methuselah.knowledge import get_attribute
+
+        if get_attribute(conn, employer_id, "payroll_paused", False):
+            min_job = conn.execute(
+                "SELECT MIN(pay) AS mp, location_id FROM jobs WHERE employer_id = ? AND job_kind IN ('shift', 'delivery') AND status = 'open'",
+                (employer_id,),
+            ).fetchone()
+            min_pay = int(min_job["mp"] or 0) if min_job and min_job["mp"] is not None else 0
+            if account_balance(conn, employer_id) >= min_pay:
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="attribute_set",
+                    actor_id="system",
+                    visibility="system",
+                    payload={"subject_id": employer_id, "key": "payroll_paused", "value": False},
+                )
+                emp_row = conn.execute("SELECT name, job_place_id FROM people WHERE id = ?", (employer_id,)).fetchone()
+                place_id = (min_job["location_id"] if min_job else None) or (emp_row["job_place_id"] if emp_row else None)
+                if emp_row is not None and place_id:
+                    event_log.append(
+                        sim_time=sim_time,
+                        event_type="trace_added",
+                        actor_id="system",
+                        location_id=place_id,
+                        visibility="public",
+                        payload={
+                            "trace_id": f"payroll-resumed:{employer_id}:{sim_time}",
+                            "situation_id": None,
+                            "place_id": place_id,
+                            "person_id": employer_id,
+                            "channel": "workplace_notice",
+                            "visibility": "public",
+                            "title": f"Payroll resumed: {emp_row['name']}",
+                            "summary": f"{emp_row['name']} settled payroll accounts and reopened shift slots.",
+                            "reveals_fact_id": None,
+                            "min_trust": 0,
+                        },
+                    )
+    return paid_total
+
+
+def handle_employer_revenue_tick(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    due_time: str,
+) -> dict[str, int]:
+    """Pay weekly operating income from named customer/contract accounts to living station employers."""
+    paid_by_emp: dict[str, int] = {}
+    emp_rows = conn.execute(
+        """
+        SELECT DISTINCT j.employer_id, p.name, p.status, p.is_player, p.job_place_id
+        FROM jobs j
+        JOIN people p ON p.id = j.employer_id
+        WHERE j.job_kind IN ('shift', 'delivery')
+          AND j.status IN ('open', 'active')
+          AND p.status = 'alive'
+          AND p.is_player = 0
+        ORDER BY j.employer_id ASC
+        """
+    ).fetchall()
+    for er in emp_rows:
+        emp_id = str(er["employer_id"])
+        cfg = EMPLOYER_REVENUE_SOURCES.get(emp_id)
+        if cfg is None:
+            continue
+        cur_bal = account_balance(conn, emp_id)
+        back_wages_due = sum(
+            max(0, int(o["amount"]) - int(o["paid_amount"]))
+            for o in _open_back_wages_for_employer(conn, emp_id)
+        )
+        cap = int(cfg["reserve_cap"])
+        cycle_amt = int(cfg["cycle_amount"])
+        headroom = max(0, (cap + back_wages_due) - cur_bal)
+        inflow = min(cycle_amt, headroom)
+        if inflow > 0:
+            src_acc = str(cfg["source_account"])
+            ensure_account(
+                conn,
+                event_log,
+                sim_time=due_time,
+                account_id=src_acc,
+                owner_type=str(cfg["owner_type"]),
+                owner_id=src_acc,
+                name=str(cfg["source_name"]),
+                allow_negative=True,
+            )
+            transfer_money(
+                conn,
+                event_log,
+                sim_time=due_time,
+                from_account=src_acc,
+                to_account=emp_id,
+                amount=inflow,
+                description=str(cfg["memo"]),
+                entry_type="employer_revenue",
+                actor_id="system",
+                location_id=er["job_place_id"],
+                visibility="system",
+                allow_default=False,
+            )
+            paid_by_emp[emp_id] = inflow
+            settle_credit_line_from_cash(
+                conn, event_log, sim_time=due_time, account_id=emp_id, actor_id="system"
+            )
+            settle_employer_back_wages(
+                conn, event_log, employer_id=emp_id, sim_time=due_time, location_id=er["job_place_id"]
+            )
+
+    schedule_employer_revenue_tick(event_log, sim_time=due_time)
+    return paid_by_emp
+
+
+def check_employer_solvency_for_job(
+    conn: sqlite3.Connection,
+    job: sqlite3.Row,
+    *,
+    estimated_pay: int | None = None,
+) -> None:
+    """Refuse hiring for a shift/delivery when the employer owes unpaid back wages or lacks payroll cash."""
+    if job["job_kind"] not in ("shift", "delivery"):
+        return
+    emp_id = str(job["employer_id"] or "")
+    if not emp_id:
+        return
+    emp_row = conn.execute("SELECT name, status FROM people WHERE id = ?", (emp_id,)).fetchone()
+    if emp_row is None:
+        return
+    if emp_row["status"] != "alive":
+        raise RefusalError(f"Offer '{job['title']}' is closed because {emp_row['name']} is no longer alive")
+    need = int(estimated_pay) if estimated_pay is not None else int(job["pay"] or 0)
+    if need <= 0:
+        return
+    open_back = _open_back_wages_for_employer(conn, emp_id)
+    if open_back:
+        raise RefusalError(
+            f"{emp_row['name']} is short on payroll (owes back wages) and has cut slots for '{job['title']}' until funds come in"
+        )
+    bal = account_balance(conn, emp_id)
+    if bal < need:
+        raise RefusalError(
+            f"{emp_row['name']} is short on payroll right now and has paused hiring for '{job['title']}' until funds come in"
+        )
+
+
+def settle_shift_wages(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    job: sqlite3.Row,
+    person_id: str,
+    pay: int,
+    sim_time: str,
+    location_id: str,
+    kind: str = "shift_wage",
+) -> dict[str, Any]:
+    """Pay shift or delivery wages from real employer cash — never minting unlimited credit.
+
+    If an employer runs short mid-shift, pays all available cash immediately, records the
+    shortfall as a real back-wage obligation + debt owed to the worker due in 7d, pauses
+    future shift slots, and emits a public workplace notice so people hear of it.
+    """
+    amt = int(pay)
+    if amt <= 0:
+        return {"paid_now": 0, "shortfall": 0, "obligation_id": None}
+
+    emp_id = str(job["employer_id"])
+    job_id = str(job["id"])
+    obl_id = f"obl:{kind}:{job_id}:{person_id}:{sim_time}"
+    due_at = add_duration(sim_time, days=7)
+
+    emp_bal = account_balance(conn, emp_id)
+    if emp_bal >= amt:
+        create_obligation(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            obligation_id=obl_id,
+            kind=kind,
+            payer_id=emp_id,
+            payee_id=person_id,
+            amount=amt,
+            due_kind="on_shift_complete",
+            job_id=job_id,
+            reason=f"Wages for {job['title']}",
+        )
+        paid = pay_obligation(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            obligation_id=obl_id,
+            amount=amt,
+            description=f"Wages for {job['title']}",
+            entry_type="wages",
+            actor_id=emp_id,
+            location_id=location_id,
+            allow_default=False,
+        )
+        from methuselah.lodging import resume_daily_living_tick_if_needed
+
+        resume_daily_living_tick_if_needed(conn, event_log, person_id=person_id, sim_time=sim_time)
+        return {"paid_now": paid, "shortfall": 0, "obligation_id": obl_id}
+
+    # Employer genuinely ran short: create a real debt + due-date back-wage obligation for the shortfall!
+    pay_now = max(0, emp_bal)
+    shortfall = amt - pay_now
+    next_debt = int(get_meta(conn, "next_debt_num", "1") or "1")
+    debt_id = f"debt-wage-{next_debt:06d}"
+    event_log.append(
+        sim_time=sim_time,
+        event_type="debt_created",
+        actor_id=emp_id,
+        location_id=location_id,
+        visibility="public",
+        payload={
+            "debt_id": debt_id,
+            "debtor_account_id": emp_id,
+            "creditor_account_id": person_id,
+            "amount": amt,
+            "interest_pct": 0.0,
+            "reason": f"Unpaid back wages for {job['title']}",
+            "due_at": due_at,
+            "increment_counter": True,
+        },
+    )
+    create_obligation(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        obligation_id=obl_id,
+        kind=kind,
+        payer_id=emp_id,
+        payee_id=person_id,
+        amount=amt,
+        due_kind="due_date",
+        due_at=due_at,
+        job_id=job_id,
+        reason=f"Back wages for {job['title']}",
+        debt_id=debt_id,
+    )
+    if pay_now > 0:
+        pay_obligation(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            obligation_id=obl_id,
+            amount=pay_now,
+            description=f"Partial wages for {job['title']} ({shortfall} scrip owed as back wages)",
+            entry_type="wages",
+            actor_id=emp_id,
+            location_id=location_id,
+            allow_default=False,
+        )
+    # Schedule due event for the unpaid back wages so they settle or default cleanly in 7 days.
+    obl_now = conn.execute("SELECT status FROM obligations WHERE id = ?", (obl_id,)).fetchone()
+    if obl_now is not None and obl_now["status"] == "open":
+        schedule_due_event(
+            event_log,
+            sim_time=sim_time,
+            due_id=f"loan:{obl_id}:due",
+            due_time=due_at,
+            priority=PRIORITY_OBLIGATION,
+            kind="loan_due",
+            payload={"obligation_id": obl_id, "contract_id": None},
+        )
+    event_log.append(
+        sim_time=sim_time,
+        event_type="attribute_set",
+        actor_id="system",
+        visibility="system",
+        payload={"subject_id": emp_id, "key": "payroll_paused", "value": True},
+    )
+    emp_row = conn.execute("SELECT name FROM people WHERE id = ?", (emp_id,)).fetchone()
+    emp_name = emp_row["name"] if emp_row else emp_id
+    place_row = conn.execute("SELECT name FROM places WHERE id = ?", (location_id,)).fetchone()
+    place_name = place_row["name"] if place_row else location_id
+    event_log.append(
+        sim_time=sim_time,
+        event_type="trace_added",
+        actor_id="system",
+        location_id=location_id,
+        visibility="public",
+        payload={
+            "trace_id": f"payroll-shortfall:{emp_id}:{sim_time}",
+            "situation_id": None,
+            "place_id": location_id,
+            "person_id": emp_id,
+            "channel": "workplace_notice",
+            "visibility": "public",
+            "title": f"Payroll shortfall at {place_name}",
+            "summary": (
+                f"{emp_name} came up short on payroll at {place_name} "
+                f"(paid {pay_now} of {amt} scrip; {shortfall} scrip owed as back wages) "
+                f"and cut shift slots until funds come in."
+            ),
+            "reveals_fact_id": None,
+            "min_trust": 0,
+        },
+    )
+    return {"paid_now": pay_now, "shortfall": shortfall, "obligation_id": obl_id, "debt_id": debt_id}
+
+
+def settle_dead_credit_line(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    person_id: str,
+) -> bool:
+    """Close any remaining negative credit:<person_id> balance on a deceased/missing person's estate."""
+    credit_acc = f"credit:{person_id}"
+    c_row = conn.execute("SELECT balance FROM accounts WHERE id = ?", (credit_acc,)).fetchone()
+    if c_row is None:
+        return False
+    bal = int(c_row["balance"])
+    if bal >= 0:
+        return False
+    owed = -bal
+    # Apply any remaining cash on the dead account first.
+    cash = account_balance(conn, person_id) if conn.execute("SELECT 1 FROM accounts WHERE id = ?", (person_id,)).fetchone() else 0
+    paid_from_cash = min(max(0, cash), owed)
+    if paid_from_cash > 0:
+        transfer_money(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            from_account=person_id,
+            to_account=credit_acc,
+            amount=paid_from_cash,
+            description=f"Estate cash applied to close credit line for {person_ref_token(person_id)}",
+            entry_type="estate_settlement",
+            actor_id="system",
+        )
+        owed -= paid_from_cash
+    if owed > 0:
+        ensure_account(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            account_id="system:bad-debt-writeoff",
+            owner_type="system",
+            name="Uncollectable Estate Credit Write-off",
+            allow_negative=True,
+        )
+        transfer_money(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            from_account="system:bad-debt-writeoff",
+            to_account=credit_acc,
+            amount=owed,
+            description=f"Uncollectable estate credit line write-off for {person_ref_token(person_id)}",
+            entry_type="estate_writeoff",
+            actor_id="system",
+        )
+    # Default any still-open credit-line debts for this deceased account.
+    for d in conn.execute(
+        "SELECT id FROM debts WHERE debtor_account_id = ? AND creditor_account_id = ? AND status = 'open'",
+        (person_id, credit_acc),
+    ).fetchall():
+        event_log.append(
+            sim_time=sim_time,
+            event_type="debt_defaulted",
+            actor_id="system",
+            visibility="public",
+            payload={"debt_id": d["id"], "reason": "estate_exhausted"},
+        )
+    return True
 
 
 _TRANSITION_REEXPORTS = frozenset({

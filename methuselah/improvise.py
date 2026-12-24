@@ -1561,6 +1561,24 @@ def validate_and_plan_acts(
                 }
             )
 
+    timed_non_walk = any(
+        step.get("act") not in ("walk", "die", "pay", "give", "tell", "take", "leave")
+        for step in plan
+    )
+    if ctx.total_minutes > 0 and timed_non_walk:
+        from methuselah.skills import assert_body_available_for_activity
+
+        assert_body_available_for_activity(
+            engine.conn,
+            str(player["id"]),
+            activity="that timed attempt",
+            sim_time=at_time,
+            duration_minutes=int(ctx.total_minutes),
+            allow_active_shift=False,
+            allow_aboard_ship=True,
+            is_self=True,
+        )
+
     return plan, {"money": ctx.total_money, "minutes": ctx.total_minutes}
 
 

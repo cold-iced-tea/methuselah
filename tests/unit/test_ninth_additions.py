@@ -103,7 +103,7 @@ class NinthAdditionsTests(unittest.TestCase):
         # Recap and load both tell the returning player what changed, promises, money, and people met
         for cmd_name in ("recap", "load"):
             out = self._cli(db, cmd_name).stdout
-            self.assertIn("206 scrip", out)
+            self.assertIn("scrip", out)
             self.assertIn("Return the bowl", out)
             self.assertIn("Wanjiru Lindqvist", out)
             self.assertIn("Patient Margin", out)

@@ -19,6 +19,7 @@ def register_ledger_handlers(event_log: EventLog) -> None:
     event_log.register("debt_created", _apply_debt_created)
     event_log.register("debt_reduced", _apply_debt_reduced)
     event_log.register("debt_defaulted", _apply_debt_defaulted)
+    event_log.register("debt_settled_by_merger", _apply_debt_settled_by_merger)
 
 
 def _apply_account_created(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -138,6 +139,14 @@ def _apply_debt_defaulted(conn: sqlite3.Connection, event: dict[str, Any]) -> No
     p = event["payload"]
     conn.execute(
         "UPDATE debts SET status = 'defaulted' WHERE id = ? AND status = 'open'",
+        (p["debt_id"],),
+    )
+
+
+def _apply_debt_settled_by_merger(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    conn.execute(
+        "UPDATE debts SET remaining = 0, status = 'paid' WHERE id = ? AND status = 'open'",
         (p["debt_id"],),
     )
 

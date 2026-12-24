@@ -78,7 +78,10 @@ from methuselah.obligations import (
     handle_estate_release,
     handle_loan_due,
     offer_contract_now,
+    handle_employer_revenue_tick,
     register_ship_contract_obligations,
+    schedule_employer_revenue_tick,
+    settle_shift_wages,
     sign_contract_now,
     validate_interest_rate,
     verify_obligations,
@@ -144,8 +147,12 @@ from methuselah.lodging import (
     _is_food_vendor,
     bunk_status_for_person,
     execute_payment,
+    handle_due_event_living_costs_tick,
+    living_status_for_person,
+    register_lodging_handlers,
     resolve_lodging_purchase,
     schedule_initial_bunk_tick,
+    schedule_initial_living_costs_tick,
 )
 from methuselah import courses as courses_mod
 from methuselah import skills as skills_mod
@@ -304,6 +311,7 @@ def build_event_log(conn: sqlite3.Connection) -> EventLog:
     register_knowledge_handlers(log)
     register_queue_handlers(log)
     register_world_handlers(log)
+    register_lodging_handlers(log)
     register_situation_handlers(log)
     skills_mod.register_skill_handlers(log)
     courses_mod.register_course_handlers(log)
@@ -789,6 +797,12 @@ class Engine:
                         nights_left=bunk_nights_left,
                         sim_time=start_time,
                     )
+                if is_player_flag:
+                    schedule_initial_living_costs_tick(
+                        self.log,
+                        person_id=pid,
+                        sim_time=start_time,
+                    )
                 self.log.append(
                     sim_time=start_time,
                     event_type="account_created",
@@ -1264,6 +1278,10 @@ class Engine:
 
             # 6. Routine NPC schedules are computed on read via effective_person_location (not logged on due_events).
 
+            # 6b. Schedule weekly operating revenue for station employers so ordinary payroll holds over years.
+            if seeded_job_ids:
+                schedule_employer_revenue_tick(self.log, sim_time=start_time)
+
             # 7. Instantiate situations (on --recast, skip any situation with no valid cast
             # rather than forcing an absurd place or failing the whole campaign).
             instantiated_sits: list[dict[str, Any]] = []
@@ -1705,6 +1723,26 @@ class Engine:
                 due_time=due_time,
                 player_id=self._player_id(),
                 notices_out=notices_out,
+            )
+            return
+
+        if kind == "living_costs_tick":
+            handle_due_event_living_costs_tick(
+                self.conn,
+                self.log,
+                person_id=p["person_id"],
+                due_time=due_time,
+                player_id=self._player_id(),
+                notices_out=notices_out,
+                days_span=int(p.get("days_span", 1) or 1),
+            )
+            return
+
+        if kind == "employer_revenue_tick":
+            handle_employer_revenue_tick(
+                self.conn,
+                self.log,
+                due_time=due_time,
             )
             return
 
@@ -2995,6 +3033,15 @@ class Engine:
                 )
 
             if row["job_kind"] == "delivery":
+                skills_mod.assert_body_available_for_activity(
+                    self.conn,
+                    player["id"],
+                    activity=f"delivering {row['title']}",
+                    sim_time=self._current_time(),
+                    duration_minutes=5,
+                    allow_active_shift=False,
+                    is_self=True,
+                )
                 dest_id = row["destination_place_id"] or row["location_id"]
                 if player["location_id"] != dest_id:
                     dest_row = self.conn.execute("SELECT name FROM places WHERE id = ?", (dest_id,)).fetchone()
@@ -3031,18 +3078,15 @@ class Engine:
                 )
                 pay = int(row["pay"])
                 if pay > 0:
-                    transfer_money(
+                    settle_shift_wages(
                         self.conn,
                         self.log,
+                        job=row,
+                        person_id=player["id"],
+                        pay=pay,
                         sim_time=now,
-                        from_account=row["employer_id"],
-                        to_account=player["id"],
-                        amount=pay,
-                        description=f"Delivery payment for {row['title']}",
-                        entry_type="wages",
-                        actor_id=row["employer_id"],
                         location_id=player["location_id"],
-                        allow_default=True,
+                        kind="delivery_wage",
                     )
                 self.log.append(
                     sim_time=now,
@@ -3126,6 +3170,15 @@ class Engine:
             total_min = max(1, hours * 60)
             worked_before = shift_attended_minutes(self.conn, row, player["id"], start_now)
             remaining_min = max(0, total_min - worked_before)
+            skills_mod.assert_body_available_for_activity(
+                self.conn,
+                player["id"],
+                activity=f"working {row['title']}",
+                sim_time=start_now,
+                duration_minutes=max(1, remaining_min),
+                allow_active_shift=True,
+                is_self=True,
+            )
             check_job_slot_and_window(
                 self.conn, row, start_now, person_id=player["id"], remaining_minutes=max(1, remaining_min)
             )
@@ -3971,6 +4024,16 @@ class Engine:
                     free_short_undoable=(berth_mins < 30),
                 )
             label = render_prose(act.get("label", act["id"]), bindings, self.conn, player["id"])
+            if cost_minutes > 0:
+                skills_mod.assert_body_available_for_activity(
+                    self.conn,
+                    player["id"],
+                    activity=label,
+                    sim_time=now,
+                    duration_minutes=cost_minutes,
+                    allow_active_shift=False,
+                    is_self=True,
+                )
             fsu = _act_is_free_short_undoable(
                 act,
                 cost_money=cost_money,
@@ -4501,6 +4564,15 @@ class Engine:
 
                     recheck_failed_reason: str | None = None
                     if cost_minutes > 0:
+                        skills_mod.assert_body_available_for_activity(
+                            self.conn,
+                            player["id"],
+                            activity=act.get("id", "that action"),
+                            sim_time=now,
+                            duration_minutes=cost_minutes,
+                            allow_active_shift=False,
+                            is_self=True,
+                        )
                         adv_act = self._advance_to(
                             add_duration(now, minutes=cost_minutes),
                             through=False,
@@ -4733,6 +4805,15 @@ class Engine:
                         f"Insufficient funds: need {cost_money} scrip, have {account_balance(self.conn, player['id'])} scrip"
                     )
                 if cost_minutes > 0:
+                    skills_mod.assert_body_available_for_activity(
+                        self.conn,
+                        player["id"],
+                        activity=f"working on request '{req_id}'",
+                        sim_time=now,
+                        duration_minutes=cost_minutes,
+                        allow_active_shift=False,
+                        is_self=True,
+                    )
                     adv_req = self._advance_to(
                         add_duration(now, minutes=cost_minutes),
                         through=False,
@@ -5150,6 +5231,16 @@ class Engine:
             cost_money = int(cost.get("money", 0) or 0)
             cost_minutes = int(cost.get("minutes", 0) or 0)
             reward_money = int(reward.get("money", 0) or 0)
+            if cost_minutes > 0:
+                skills_mod.assert_body_available_for_activity(
+                    self.conn,
+                    player["id"],
+                    activity=f"working on request '{rd['id']}'",
+                    sim_time=now,
+                    duration_minutes=cost_minutes,
+                    allow_active_shift=False,
+                    is_self=True,
+                )
             if cost_money > 0 and account_balance(self.conn, player["id"]) < cost_money:
                 raise RefusalError(
                     f"Insufficient funds: need {cost_money} scrip, have {account_balance(self.conn, player['id'])} scrip"
@@ -5326,9 +5417,20 @@ class Engine:
                 },
             )
             self._update_real_clock_anchor()
+            met_ids = met_person_ids(self.conn, player["id"])
+            person_out = (
+                {"id": npc["id"], "ref": npc["opaque_ref"], "name": npc["name"]}
+                if str(npc["id"]) in met_ids
+                else {
+                    "ref": npc["opaque_ref"],
+                    "name": skills_mod.describe_person_naturally(
+                        self.conn, player["id"], str(npc["id"]), capitalize=False
+                    ),
+                }
+            )
             out = {
                 "answer_id": ans_id,
-                "person": {"id": npc["id"], "ref": npc["opaque_ref"], "name": npc["name"]},
+                "person": person_out,
                 "request_id": req_id_val,
                 "question": question_text,
                 "answer": cleaned,
@@ -5441,6 +5543,7 @@ class Engine:
                     "locked": bunk_locked,
                     "warning": bunk_warning,
                 },
+                "living": living_status_for_person(self.conn, player),
                 "jobs": jobs_out,
                 "promises": promises_out,
                 "debts": debts_out,
@@ -5609,3 +5712,34 @@ class Engine:
                 raise RefusalError(sanitize_maintenance_error(str(exc), sealed=True)) from exc
             raise
         return view_rebuild_result(res, sealed=sealed)
+
+    def repair(self) -> dict[str, Any]:
+        """Repair stuck self-owed obligations/debts or dead credit lines by appending clean merger events."""
+        from methuselah.obligations import repair_save_obligations
+
+        sealed = is_save_sealed(self.conn)
+        chain_errs = self.log.verify_chain()
+        if chain_errs:
+            msg = f"Event log integrity check failed; cannot repair: {'; '.join(chain_errs[:3])}"
+            raise RefusalError(sanitize_maintenance_error(msg, sealed=True) if sealed else msg)
+        with self._write_tx():
+            self._ensure_loaded()
+            now = self._current_time()
+            rep = repair_save_obligations(self.conn, self.log, sim_time=now)
+        chk = self.check(storyteller=True)
+        out = {
+            "ok": bool(chk["ok"]),
+            "repaired": bool(rep["repaired"]),
+            "merged_obligations": rep["merged_obligations"],
+            "merged_debts": rep["merged_debts"],
+            "contracts_checked": rep["contracts_checked"],
+            "cleared_dead_credits": rep["cleared_dead_credits"],
+            "errors": chk.get("errors", []),
+        }
+        if sealed:
+            return {
+                "ok": out["ok"],
+                "repaired": out["repaired"],
+                "merged_count": len(out["merged_obligations"]) + len(out["merged_debts"]),
+            }
+        return out

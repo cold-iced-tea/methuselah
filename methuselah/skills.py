@@ -623,6 +623,13 @@ def record_skill_practice(
         unfamiliar_bonus=(prev_count < 3),
     )
 
+    # Hunger lowers shift practice gain and is noticed by people around you.
+    from methuselah.lodging import living_work_multiplier
+
+    hunger_mult, hunger_note = living_work_multiplier(conn, person_id)
+    if source.startswith("shift:") and hunger_mult < 1.0:
+        gain = round(gain * hunger_mult, 4)
+
     # Instruction alone never lifts an apprentice above their master's own level.
     if is_apprentice_session and mentor_cap is not None and cur_lvl < mentor_cap:
         gain = min(gain, max(0.1, mentor_cap - cur_lvl))
@@ -660,6 +667,8 @@ def record_skill_practice(
     new_count = prev_count + 1
     noticed = _pick_noticed_cue(sdef, new_rank, new_count)
     better = _pick_improvement_cue(sdef, new_rank, new_count, ranked_up=ranked_up, sharpened=sharpened)
+    if hunger_note and source.startswith("shift:"):
+        noticed = hunger_note
     coworker_remark = _maybe_coworker_remark(
         conn,
         skill_def=sdef,
@@ -735,7 +744,24 @@ def _maybe_coworker_remark(
     sharpened: bool,
     practice_count: int,
 ) -> str | None:
-    """Return a grounded progress remark ONLY from someone who has shared earlier work with person_id."""
+    """Return a grounded progress remark ONLY from someone who has shared earlier work with person_id,
+    or a plain physical observation when hunger is visibly affecting the worker."""
+    from methuselah.lodging import get_living_state
+
+    hunger_state = str(get_living_state(conn, person_id).get("hunger") or "fed")
+    if hunger_state in ("hungry", "gaunt") and location_id:
+        present = people_at_place(conn, location_id, sim_time, exclude_id=person_id)
+        observer_id = None
+        if employer_id and any(r["id"] == employer_id for r, _, _ in present):
+            observer_id = employer_id
+        elif present:
+            observer_id = str(present[0][0]["id"])
+        if observer_id:
+            who_label = describe_person_naturally(conn, person_id, observer_id, capitalize=True)
+            if hunger_state == "gaunt":
+                return f"{who_label} eyes your unsteady hands: 'You look hollowed out—get a hot bowl at Wanjiru's before you drop on deck.'"
+            return f"{who_label} glances over: 'You're running on empty today—grab real broth before your next shift.'"
+
     if practice_count < 2:
         return None
     if not (ranked_up or sharpened or practice_count in (4, 12, 25, 50)):
@@ -1522,6 +1548,99 @@ def start_apprenticeship(
     }
 
 
+def assert_body_available_for_activity(
+    conn: sqlite3.Connection,
+    person_id: str,
+    *,
+    activity: str,
+    sim_time: str,
+    duration_minutes: int = 0,
+    allow_active_shift: bool = False,
+    allow_aboard_ship: bool = False,
+    is_self: bool = True,
+) -> None:
+    """Enforce 'one body does one thing at a time' across shifts, drills, exams, training, passages, and timed acts."""
+    p_row = conn.execute(
+        "SELECT id, name, status, ship_id, location_id FROM people WHERE id = ?",
+        (person_id,),
+    ).fetchone()
+    if p_row is None or p_row["status"] != "alive":
+        raise RefusalError(
+            f"You must be alive to {activity}"
+            if is_self
+            else f"{person_ref_token(person_id)} is unavailable for {activity}"
+        )
+    if not allow_aboard_ship and p_row["ship_id"] is not None:
+        raise RefusalError(
+            f"Cannot {activity} while aboard ship"
+            if is_self
+            else f"{person_ref_token(person_id)} is currently aboard ship and unavailable for {activity}"
+        )
+    if not allow_active_shift:
+        active_shift = conn.execute(
+            """
+            SELECT id, title, location_id FROM jobs
+            WHERE status = 'active' AND job_kind = 'shift' AND holder_id = ?
+            ORDER BY created_event_seq ASC LIMIT 1
+            """,
+            (person_id,),
+        ).fetchone()
+        if active_shift is not None:
+            if is_self:
+                raise RefusalError(
+                    f"You are currently on shift ('{active_shift['title']}'); "
+                    f"finish or quit it before {activity}"
+                )
+            raise RefusalError(
+                f"{person_ref_token(person_id)} is currently on shift and unavailable for {activity}"
+            )
+    if duration_minutes > 0 and sim_time:
+        end_time = add_duration(sim_time, minutes=int(duration_minutes))
+        # Check if person_id is booked/crewed on any berthed ship departing within [sim_time, end_time).
+        booked_ships: dict[str, str] = {}
+        for sh in conn.execute(
+            "SELECT id, name, captain_id, crew_ids_json FROM ships WHERE status IN ('berthed', 'docked')"
+        ).fetchall():
+            crew_ids = set(json.loads(sh["crew_ids_json"] or "[]"))
+            if sh["captain_id"]:
+                crew_ids.add(str(sh["captain_id"]))
+            if person_id in crew_ids:
+                booked_ships[str(sh["id"])] = str(sh["name"])
+        for bj in conn.execute(
+            "SELECT subject_id FROM jobs WHERE status = 'active' AND job_kind = 'berth' AND holder_id = ?",
+            (person_id,),
+        ).fetchall():
+            if bj["subject_id"] and str(bj["subject_id"]) not in booked_ships:
+                sh = conn.execute("SELECT name, status FROM ships WHERE id = ?", (bj["subject_id"],)).fetchone()
+                if sh is not None and sh["status"] in ("berthed", "docked"):
+                    booked_ships[str(bj["subject_id"])] = str(sh["name"])
+        if booked_ships:
+            for ev in conn.execute(
+                """
+                SELECT due_time, payload_json FROM due_events
+                WHERE status = 'pending' AND kind IN ('ship_carrier_depart', 'voyage_depart')
+                ORDER BY due_time ASC
+                """
+            ).fetchall():
+                try:
+                    ep = json.loads(ev["payload_json"] or "{}")
+                except (ValueError, TypeError):
+                    continue
+                sid = str(ep.get("ship_id") or "")
+                if sid in booked_ships:
+                    dep_t = str(ev["due_time"])
+                    if sim_time <= dep_t < end_time:
+                        sname = booked_ships[sid]
+                        if is_self:
+                            raise RefusalError(
+                                f"Your passage aboard {sname} departs at {dep_t}, overlapping {activity}; "
+                                f"wait for departure or leave the berth first"
+                            )
+                        raise RefusalError(
+                            f"{person_ref_token(person_id)} departs aboard {sname} at {dep_t}, overlapping {activity}"
+                        )
+
+
 def run_apprenticeship_training(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -1542,10 +1661,26 @@ def run_apprenticeship_training(
     actor_id = str(actor_row["id"])
     if actor_id not in (mid, aid):
         raise RefusalError("You are not a party to that apprenticeship")
-    if actor_row["status"] != "alive" or actor_row["ship_id"] is not None:
-        raise RefusalError("You must be alive and on the station to train")
+    assert_body_available_for_activity(
+        conn,
+        actor_id,
+        activity="apprenticeship training",
+        sim_time=sim_time,
+        duration_minutes=APPRENTICE_SESSION_HOURS * 60,
+        allow_active_shift=False,
+        is_self=True,
+    )
 
     other_id = mid if actor_id == aid else aid
+    assert_body_available_for_activity(
+        conn,
+        other_id,
+        activity="apprenticeship training",
+        sim_time=sim_time,
+        duration_minutes=APPRENTICE_SESSION_HOURS * 60,
+        allow_active_shift=False,
+        is_self=False,
+    )
     other = conn.execute("SELECT * FROM people WHERE id = ?", (other_id,)).fetchone()
     if other is None or other["status"] != "alive":
         raise RefusalError(f"{person_ref_token(other_id)} is unavailable")
@@ -1579,11 +1714,18 @@ def run_apprenticeship_training(
         raise RefusalError(adv.get("recheck_reason") or "Training could not be completed")
     now = adv["time"]
 
-    # Re-check liveness after time passes
-    m_after = conn.execute("SELECT status FROM people WHERE id = ?", (mid,)).fetchone()
-    a_after = conn.execute("SELECT status FROM people WHERE id = ?", (aid,)).fetchone()
-    if m_after is None or m_after["status"] != "alive" or a_after is None or a_after["status"] != "alive":
-        raise RefusalError("Training could not finish because one party is no longer available")
+    # Re-check liveness and station presence after time passes
+    m_after = conn.execute("SELECT status, ship_id FROM people WHERE id = ?", (mid,)).fetchone()
+    a_after = conn.execute("SELECT status, ship_id FROM people WHERE id = ?", (aid,)).fetchone()
+    if (
+        m_after is None
+        or m_after["status"] != "alive"
+        or m_after["ship_id"] is not None
+        or a_after is None
+        or a_after["status"] != "alive"
+        or a_after["ship_id"] is not None
+    ):
+        raise RefusalError("Training could not finish because one party is no longer available on station")
 
     m_lvl = effective_skill_level(conn, mid, sid, now)
     diff = 4 if m_lvl >= 550 else (3 if m_lvl >= 320 else 2)

@@ -16,6 +16,7 @@ from tests.regression.third_review import (
     WANJIRU,
     ReviewCase,
     credits,
+    living_cost_paid,
 )
 
 LOOP = "veridian-loop"
@@ -46,7 +47,7 @@ class TestFourthReviewObligations(ReviewCase):
         ledger = self.ledger()
         self.assertEqual(credits(ledger, "kash").count(1400), 1)
         self.assertNotIn(1100, credits(ledger, "kash"))
-        self.assertEqual(ledger["balances"]["kash"], 212 + 1400)
+        self.assertEqual(ledger["balances"]["kash"], 212 + 1400 - living_cost_paid(ledger, "kash"))
         self.inspect_save()
 
     def test_02_variant_two_pending_berth_proposals_cannot_both_confirm(self) -> None:
@@ -78,7 +79,7 @@ class TestFourthReviewObligations(ReviewCase):
         ledger = self.ledger()
         self.assertNotIn(1400, credits(ledger, "kash"))
         self.assertEqual(credits(ledger, "kash").count(1100), 1)
-        self.assertEqual(ledger["balances"]["kash"], 212 + 1100)
+        self.assertEqual(ledger["balances"]["kash"], 212 + 1100 - living_cost_paid(ledger, "kash"))
         self.inspect_save()
 
     def test_02_variant_outbound_manifest_gates_wage_payout(self) -> None:

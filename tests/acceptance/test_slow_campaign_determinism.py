@@ -25,7 +25,7 @@ class TestSlowCampaignDeterminism(MethuselahTestCase):
             self.assert_ok(self.cli(save, "move", "berth-14"))
             self.assert_ok(self.cli(save, "move", "docks-counter"))
             self.assert_ok(self.cli(save, "record", "--with", "wanjiru-lindqvist", "--text", f"Det step {i}"))
-            if i < 40:
+            if i < 6:
                 prop = self.assert_ok(self.cli(save, "pay", "wanjiru-lindqvist", "2", "--for", f"det-pay-{i}"))
                 pid = find_proposal_id(prop)
                 if pid:

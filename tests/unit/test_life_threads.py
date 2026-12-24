@@ -38,6 +38,8 @@ _DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 def _advance_to_window(eng: Engine, *, weekday: str, hour: int, minute: int = 15, min_days: int = 0) -> None:
     """Advance campaign clock cleanly to the next matching (weekday, hour:minute) at least min_days ahead."""
     from methuselah.clock import weekday_and_minutes
+    from methuselah.ledger import account_balance
+    from methuselah.operations import transfer_money
 
     if min_days > 0:
         eng.wait(f"{min_days}d", through=True)
@@ -50,6 +52,22 @@ def _advance_to_window(eng: Engine, *, weekday: str, hour: int, minute: int = 15
             delta = target_min - cur_min
             if delta > 0:
                 eng.wait(f"{delta}m", through=True)
+            pid = eng._player_id()
+            if account_balance(eng.conn, pid) < 20:
+                # Multi-day idle waits in thread tests drain starter cash via daily living costs;
+                # grant pocket change after clock advance so 2-3 scrip favour costs work cleanly.
+                with eng._write_tx():
+                    transfer_money(
+                        eng.conn,
+                        eng.log,
+                        sim_time=eng._current_time(),
+                        from_account="system:opening-equity",
+                        to_account=pid,
+                        amount=50,
+                        description="test pocket change for life-thread favour",
+                        entry_type="grant",
+                        actor_id="system",
+                    )
             return
         # Jump to next day at 00:05
         mins_left_today = (1440 - cur_min) + 5

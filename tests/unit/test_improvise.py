@@ -749,8 +749,11 @@ class TestImproviseOrdinaryActs(unittest.TestCase):
         self.assertNotIn("value", act_res)
 
         with Engine(self.save) as eng:
-            self.assertEqual(account_balance(eng.conn, "petra-solis"), petra_before + 1900)
-            self.assertEqual(account_balance(eng.conn, "kash"), kash_before - 1900)
+            led_rep = eng.ledger(storyteller=True)
+            kash_liv = sum(-ln["delta"] for e in led_rep["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] < 0)
+            petra_rev = sum(ln["delta"] for e in led_rep["entries"] if e["type"] == "employer_revenue" for ln in e["lines"] if ln["account"] == "petra-solis" and ln["delta"] > 0)
+            self.assertEqual(account_balance(eng.conn, "petra-solis"), petra_before + 1900 + petra_rev)
+            self.assertEqual(account_balance(eng.conn, "kash"), kash_before - 1900 - kash_liv)
             self.assertIs(get_attribute(eng.conn, "patient-margin", "seal_repaired"), True)
             self.assertAlmostEqual(get_attribute(eng.conn, "patient-margin", "seal_leak_kpa_hr"), 0.0, places=5)
 

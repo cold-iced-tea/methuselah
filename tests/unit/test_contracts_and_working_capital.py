@@ -17,7 +17,7 @@ from methuselah.obligations import (
 )
 from methuselah.operations import RefusalError, transfer_money
 from methuselah.transitions import person_dies, ship_grounds
-from tests.regression.third_review import CONTENT, TUNDE, WANJIRU, ReviewCase
+from tests.regression.third_review import CONTENT, TUNDE, WANJIRU, ReviewCase, employer_rev_received
 from tests.scratch import cleanup_scratch, make_test_scratch
 
 
@@ -244,13 +244,13 @@ class ContractsAndWorkingCapitalTests(ReviewCase):
         self.assertEqual(led_canc["balances"].get(f"credit:{WANJIRU}", 0), 0)
         self.assertTrue(self.ok("check", storyteller=True)["ok"])
 
-        # 4) Offer again, sign repair loan, wait for Patient Margin return -> 1,836 + 640 - 53 = 2,423, credit line 0!
+        # 4) Offer again, sign repair loan, wait for Patient Margin return -> 1,836 + 640 - 53 + counter revenue, credit line 0!
         self.do("act", "offer-repair-loan")
         self.ok("move", "berth-14")
         self.do("act", "sign-loan-protect-source")
         self.wait("70d")
         led_done = self.ledger()
-        self.assertEqual(led_done["balances"][WANJIRU], 1836 + 640 - 53)
+        self.assertEqual(led_done["balances"][WANJIRU], 1836 + 640 - 53 + employer_rev_received(led_done, WANJIRU))
         self.assertEqual(led_done["balances"].get(f"credit:{WANJIRU}", 0), 0)
         self.assertTrue(self.ok("check", storyteller=True)["ok"])
         self.assertTrue(self.ok("rebuild")["ok"])

@@ -18,7 +18,13 @@ from methuselah.events import EventLog
 from methuselah.ledger import account_balance
 from methuselah.operations import RefusalError, ensure_account, transfer_money
 from methuselah.refs import person_ref_token
-from methuselah.skills import RANK_ORDER, effective_skill_level, effective_skill_rank, record_skill_practice
+from methuselah.skills import (
+    RANK_ORDER,
+    assert_body_available_for_activity,
+    effective_skill_level,
+    effective_skill_rank,
+    record_skill_practice,
+)
 from methuselah.world import effective_person_location, format_open_hours, get_meta, is_place_open
 
 
@@ -461,6 +467,15 @@ def run_course_drill(
         )
 
     drill_hours = int(course.get("drill_hours", 4))
+    assert_body_available_for_activity(
+        conn,
+        pid,
+        activity=f"running a course drill for {course['name']}",
+        sim_time=sim_time,
+        duration_minutes=drill_hours * 60,
+        allow_active_shift=False,
+        is_self=True,
+    )
     place_row = conn.execute("SELECT * FROM places WHERE id = ?", (loc,)).fetchone()
     if place_row is not None:
         from methuselah.time_flow import check_place_open_for_span
@@ -578,6 +593,15 @@ def validate_course_exam(
         raise RefusalError(f"You must be at {pname} to sit the exam for {course['name']}")
 
     exam_minutes = int(course.get("exam_minutes", 120))
+    assert_body_available_for_activity(
+        conn,
+        pid,
+        activity=f"sitting the exam for {course['name']}",
+        sim_time=sim_time,
+        duration_minutes=exam_minutes,
+        allow_active_shift=False,
+        is_self=True,
+    )
     place_row = conn.execute("SELECT * FROM places WHERE id = ?", (loc,)).fetchone()
     if place_row is not None:
         from methuselah.time_flow import check_place_open_for_span

@@ -1024,6 +1024,15 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
             return f"Rebuild: {status}"
         return f"Rebuild: {status} (replayed {data.get('replayed_events', 0)} events, errors={len(data.get('errors') or [])})"
 
+    if cmd == "repair":
+        status = "OK" if data.get("ok") else "FAILED"
+        if data.get("repaired"):
+            n_merged = len(data.get("merged_obligations") or []) + len(data.get("merged_debts") or [])
+            if "merged_count" in data:
+                n_merged = int(data["merged_count"])
+            return f"Repair: {status} (settled {n_merged} self-owed obligation(s)/debt(s))."
+        return f"Repair: {status} (nothing needed repair)."
+
     if cmd == "backup":
         if "event_count" in data:
             line = f"Backup saved to {data['destination']} ({data.get('event_count', 0)} events)."
@@ -1096,6 +1105,7 @@ _KNOWN_TOP_COMMANDS = frozenset(
         "ledger",
         "check",
         "rebuild",
+        "repair",
         "backup",
         "unseal",
     }
@@ -1367,6 +1377,7 @@ def _build_parser() -> argparse.ArgumentParser:
     sub.add_parser("ledger")
     sub.add_parser("check")
     sub.add_parser("rebuild")
+    sub.add_parser("repair")
     sub.add_parser("unseal")
 
     p_bak = sub.add_parser("backup")
@@ -1660,6 +1671,8 @@ def main(argv: list[str] | None = None) -> int:
                 data = eng.check(storyteller=storyteller)
             elif cmd == "rebuild":
                 data = eng.rebuild()
+            elif cmd == "repair":
+                data = eng.repair()
             elif cmd == "unseal":
                 data = eng.propose_unseal()
             elif cmd == "backup":

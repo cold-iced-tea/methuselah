@@ -71,9 +71,12 @@ class EngineInvariantsTests(unittest.TestCase):
 
             # After 10 days, estate releases to Sunniva!
             eng.wait("10d", through=True)
-            bals_post = eng.ledger(storyteller=True)["balances"]
+            led_post = eng.ledger(storyteller=True)
+            bals_post = led_post["balances"]
+            sun_liv = sum(-ln["delta"] for e in led_post["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "sunniva-achebe" and ln["delta"] < 0)
+            sun_rev = sum(ln["delta"] for e in led_post["entries"] if e["type"] == "employer_revenue" for ln in e["lines"] if ln["account"] == "sunniva-achebe" and ln["delta"] > 0)
             self.assertEqual(bals_post["hold:estate-kash"], 0)
-            self.assertEqual(bals_post["sunniva-achebe"], sun_before + 212)
+            self.assertEqual(bals_post["sunniva-achebe"], sun_before + 212 - sun_liv + sun_rev)
             self.assertTrue(eng.check()["ok"])
 
         # Case 2: Registered at port-office -> immediate inheritance
@@ -170,9 +173,12 @@ class EngineInvariantsTests(unittest.TestCase):
 
             # Advance 12 weeks -> scheduled 108% repayment fires cleanly!
             eng.wait("12w", through=True)
-            bals = eng.ledger(storyteller=True)["balances"]
-            self.assertEqual(bals["kash"], 12 + 216)
-            self.assertEqual(bals["wanjiru-lindqvist"], 1836 + 640)
+            led_end = eng.ledger(storyteller=True)
+            bals = led_end["balances"]
+            kash_liv = sum(-ln["delta"] for e in led_end["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] < 0)
+            wanj_rev = sum(ln["delta"] for e in led_end["entries"] if e["type"] == "employer_revenue" for ln in e["lines"] if ln["account"] == "wanjiru-lindqvist" and ln["delta"] > 0)
+            self.assertEqual(bals["kash"], 12 + 216 - kash_liv)
+            self.assertEqual(bals["wanjiru-lindqvist"], 1836 + 640 + wanj_rev)
             self.assertTrue(eng.check()["ok"])
 
 
