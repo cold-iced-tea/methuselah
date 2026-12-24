@@ -189,7 +189,8 @@ class TestSocietyHistoryAndScale(unittest.TestCase):
             sim.check_invariants()
             tot = sim.snapshot()["totals"]
             self.assertEqual(tot["money_on_station"], sim.initial_money + tot["money_in"] - tot["money_out"])
-            self.assertEqual(tot["population"], 1_500_000)
+            self.assertEqual(tot["population"], sim.expected_population)
+            self.assertNotEqual(tot["population"], 1_500_000)
 
     def test_half_power_shock_creates_real_shortage(self) -> None:
         sim = Simulation.new(seed=1, residents=150, half_power_range=(10, 50))

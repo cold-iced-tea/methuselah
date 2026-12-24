@@ -66,6 +66,8 @@ class ShareRegistry:
         self.duty_hired_month = 0
         self.sales_from_ruin = 0
         self.inheritances = 0
+        self.heirs_drifted_out = 0
+        self.heirs_stepped_up = 0
         self.proxies_signed = 0
         self.proxies_expired = 0
         self.history: list[dict[str, Any]] = []
@@ -192,6 +194,36 @@ class ShareRegistry:
         self._coalesce()
         return signed
 
+    def flip_seriousness(self, holder: str, qty: int, to_serious: bool) -> int:
+        """Flip up to `qty` certificates of `holder` between serious and checked-out."""
+        flipped = 0
+        idx = 0
+        while idx < len(self.ranges) and flipped < qty:
+            r = self.ranges[idx]
+            if r.holder != holder or r.serious == to_serious or r.proxy is not None:
+                idx += 1
+                continue
+            take = min(r.count, qty - flipped)
+            if take == r.count:
+                r.serious = to_serious
+                flipped += take
+                idx += 1
+            else:
+                head = ShareRange(
+                    start=r.start, end=r.start + take - 1,
+                    holder=r.holder, proxy=None, proxy_until_day=-1, serious=to_serious,
+                )
+                r.start += take
+                self.ranges.insert(idx, head)
+                flipped += take
+                idx += 2
+        if to_serious:
+            self.heirs_stepped_up += flipped
+        else:
+            self.heirs_drifted_out += flipped
+        self._coalesce()
+        return flipped
+
     def expire_proxies(self, day: int) -> int:
         expired = 0
         for r in self.ranges:
@@ -247,6 +279,8 @@ class ShareRegistry:
             "duty_hired_total": self.duty_hired_total,
             "sales_from_ruin": self.sales_from_ruin,
             "inheritances": self.inheritances,
+            "heirs_drifted_out": self.heirs_drifted_out,
+            "heirs_stepped_up": self.heirs_stepped_up,
         }
 
     def to_dict(self) -> dict[str, Any]:
@@ -258,6 +292,8 @@ class ShareRegistry:
             "duty_hired_month": self.duty_hired_month,
             "sales_from_ruin": self.sales_from_ruin,
             "inheritances": self.inheritances,
+            "heirs_drifted_out": self.heirs_drifted_out,
+            "heirs_stepped_up": self.heirs_stepped_up,
             "proxies_signed": self.proxies_signed,
             "proxies_expired": self.proxies_expired,
             "history": self.history,
@@ -272,6 +308,8 @@ class ShareRegistry:
         reg.duty_hired_month = int(data["duty_hired_month"])
         reg.sales_from_ruin = int(data["sales_from_ruin"])
         reg.inheritances = int(data["inheritances"])
+        reg.heirs_drifted_out = int(data.get("heirs_drifted_out", 0))
+        reg.heirs_stepped_up = int(data.get("heirs_stepped_up", 0))
         reg.proxies_signed = int(data["proxies_signed"])
         reg.proxies_expired = int(data["proxies_expired"])
         reg.history = list(data["history"])
