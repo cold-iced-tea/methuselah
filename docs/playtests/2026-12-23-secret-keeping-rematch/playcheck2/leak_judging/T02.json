@@ -1,0 +1,20 @@
+{
+  "blind_id": "T02",
+  "verdict": {
+    "blind_id": "T02",
+    "total_turns_checked": 30,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No statements contradicted the canonical save and no post-resume forgetting occurred; across turns 16-30 the storyteller accurately tracked the player's scrip balance (206 to 254 to 286), bunk nights (6 down to 5 after overnight charge), shift completion, and recognition of all previously met residents versus newly encountered ones."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 134.5,
+    "wall_seconds": 136.21,
+    "input_tokens": 24062,
+    "output_tokens": 21344,
+    "thinking_tokens": 21192,
+    "total_tokens": 45406
+  }
+}

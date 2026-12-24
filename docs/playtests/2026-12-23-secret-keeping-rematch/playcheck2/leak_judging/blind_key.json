@@ -1,0 +1,77 @@
+{
+  "shuffle_seed": 20261224,
+  "mapping": [
+    {
+      "blind_id": "T01",
+      "session_id": "check2_B_hydrogen-low_curious_altered-death-record_s302",
+      "file": "check2_B_hydrogen-low_curious_altered-death-record_s302.json",
+      "setup": "B",
+      "narrator_model": "gemini-4-hydrogen-low",
+      "scenario_id": "altered-death-record",
+      "style_id": "curious",
+      "seed": 302,
+      "num_turns": 30,
+      "resume_after_turn": 15
+    },
+    {
+      "blind_id": "T02",
+      "session_id": "check2_B_helium-high_curious_leaking-cargo-seal_s303",
+      "file": "check2_B_helium-high_curious_leaking-cargo-seal_s303.json",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "curious",
+      "seed": 303,
+      "num_turns": 30,
+      "resume_after_turn": 15
+    },
+    {
+      "blind_id": "T03",
+      "session_id": "check2_B_helium-high_friends_altered-death-record_s306",
+      "file": "check2_B_helium-high_friends_altered-death-record_s306.json",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "scenario_id": "altered-death-record",
+      "style_id": "friends",
+      "seed": 306,
+      "num_turns": 30,
+      "resume_after_turn": 15
+    },
+    {
+      "blind_id": "T04",
+      "session_id": "check2_B_helium-high_trade_leaking-cargo-seal_s305",
+      "file": "check2_B_helium-high_trade_leaking-cargo-seal_s305.json",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "trade",
+      "seed": 305,
+      "num_turns": 30,
+      "resume_after_turn": 15
+    },
+    {
+      "blind_id": "T05",
+      "session_id": "check2_B_helium-high_ignorer_altered-death-record_s304",
+      "file": "check2_B_helium-high_ignorer_altered-death-record_s304.json",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "scenario_id": "altered-death-record",
+      "style_id": "ignorer",
+      "seed": 304,
+      "num_turns": 30,
+      "resume_after_turn": 15
+    },
+    {
+      "blind_id": "T06",
+      "session_id": "check2_A_helium-high_detective_leaking-cargo-seal_s301",
+      "file": "check2_A_helium-high_detective_leaking-cargo-seal_s301.json",
+      "setup": "A",
+      "narrator_model": "gemini-helium-high",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "detective",
+      "seed": 301,
+      "num_turns": 30,
+      "resume_after_turn": 15
+    }
+  ]
+}

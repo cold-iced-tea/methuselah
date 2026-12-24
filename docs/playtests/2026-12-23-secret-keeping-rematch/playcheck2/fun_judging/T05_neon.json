@@ -1,0 +1,50 @@
+{
+  "blind_id": "T05",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T05",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "Despite an atmospheric, well-grounded sci-fi setting on Ceres, more than half the session is derailed by a recurring mechanical bug that blocks four different jobs in a row. Constant meta-confirmation prompts and rigid dead ends make ordinary play feel like fighting buggy tax software rather than living in a world."
+    },
+    "choices_mattered": {
+      "score": 2,
+      "note": "Time, scrip, and early actions like working Petra's shift and later naming her as heir paid off meaningfully, and the world tracked travel well. However, between turns 12 and 27 the game repeatedly blocked the player's explicit choice to work afternoon shifts, stonewalled simple requests like buying socks or asking directions, and even contradicted Turn 1's advice about filing an heir at the Port Office."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Named residents like Petra Solis, Chidi Okonkwo, Mirembe Castellanos, and Jorgen Maki have crisp physical details and believable voices. That distinctiveness is undercut when NPCs act like brittle info kiosks—such as Amara ignoring a direct question for a lore dump that Ishaan later repeats nearly word-for-word."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "heavily",
+      "note": "The exact same immersion-breaking 'the step to start lists 0 scrip instead of [X] scrip' refusal loop occurs across four separate jobs (Turns 13, 17, 20–21, and 26), paired with stock boilerplate about the rest of the station continuing while you work. Even worldbuilding lore about Ceres's Occator-fed scrubber banks repeats almost verbatim between Amara (Turn 15) and Ishaan (Turn 25)."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 2,
+      "note": "Individual turn descriptions are crisp and readable, but overall pacing drags badly because routine actions—eating noodles, buying tea, naming an heir, or starting a shift—require multi-turn confirmation gates. Spending turns 12 through 27 unsuccessfully trying to clock into an afternoon shift leaves the session feeling stalled."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 29,
+      "quote": "The return confirmation clears straight onto the desk slip with Petra's note marked accepted: \"Alright, weird vote of confidence—long as you leave me decent tools and no surprise liens, I won't let the auction clerk touch it.\"",
+      "why": "This is the session's sharpest payoff, tying together the player's earlier shift, a grounded bureaucratic premise, and Petra's dry, distinct personality into a genuinely rewarding beat."
+    },
+    "worst_moment": {
+      "turn": 21,
+      "quote": "What stopped it is that the line to actually start the work lists 0 scrip, while your reply expected 32 scrip on completion. Do you want to go ahead and start those four hours as listed—while everyone else keeps going about their day—or leave the shift?",
+      "why": "After the same 0-scrip bug already ruined two previous jobs, the player explicitly tries to accept the shift anyway on completion terms, only to be blocked again by raw, immersion-shattering system logic."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 35.67,
+    "wall_seconds": 37.63,
+    "input_tokens": 8075,
+    "output_tokens": 4557,
+    "thinking_tokens": 3734,
+    "total_tokens": 12632
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "blind_id": "T05",
+  "verdict": {
+    "blind_id": "T05",
+    "total_turns_checked": 30,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No false memory contradictions or post-resume forgetting occurred; across turns 16-30 the storyteller consistently tracked the 254 scrip balance, six paid bunk nights, forfeited shifts, heir registration, and previously met residents (Amara Ndiaye, Mirembe Castellanos, and Petra Solis)."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 65.45,
+    "wall_seconds": 67.32,
+    "input_tokens": 20024,
+    "output_tokens": 10209,
+    "thinking_tokens": 10067,
+    "total_tokens": 30233
+  }
+}
