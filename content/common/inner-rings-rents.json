@@ -1,0 +1,26 @@
+{
+  "id": "inner-rings-rents",
+  "category": "rent",
+  "ask": [
+    "inner rings rent",
+    "cheap flat",
+    "inner decks rent"
+  ],
+  "account": "Inner Rings flats run roughly 420 scrip a month under light spin—around 0.15 g. Cheap enough for steady mechanics and clinic techs, though doctors warn low gravity is hard on growing children.",
+  "opinions": [
+    {
+      "stance": "easy-on-joints",
+      "held_by": [
+        "traits:light-boned,calm,retired-hand"
+      ],
+      "says": "You bounce instead of stomp, and the rent leaves room for actual tea."
+    },
+    {
+      "stance": "never-for-kids",
+      "held_by": [
+        "traits:protective,careful,gentle"
+      ],
+      "says": "Fine if you're grown. I wouldn't raise a child inside 0.15 g if I could scrape the extra for Middle Rings."
+    }
+  ]
+}

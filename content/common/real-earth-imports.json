@@ -1,0 +1,28 @@
+{
+  "id": "real-earth-imports",
+  "category": "food",
+  "ask": [
+    "real fruit",
+    "earth food",
+    "imports",
+    "lemons",
+    "chocolate"
+  ],
+  "account": "Real Earth imports—citrus, single-origin chocolate, unblended spices—arrive on the Cinnabar Express and sell at Outer Rings prices. One fresh orange can cost more than a full Deck 3 bunk night.",
+  "opinions": [
+    {
+      "stance": "worth-once",
+      "held_by": [
+        "traits:curious,gentle,eager,quick"
+      ],
+      "says": "Bought half a dried fig off a carrier purser last year. Best twelve scrip I ever blew."
+    },
+    {
+      "stance": "pure-vanity",
+      "held_by": [
+        "traits:blunt,pragmatic,indebted,tired"
+      ],
+      "says": "Eighteen scrip for an orange is an insult when three people on the deck eat dry noodles twice a day."
+    }
+  ]
+}

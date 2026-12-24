@@ -1,0 +1,28 @@
+{
+  "id": "stored-scan-gap",
+  "category": "copies-law",
+  "ask": [
+    "stored scan",
+    "backup",
+    "fresh scan",
+    "lost memory",
+    "scan date"
+  ],
+  "account": "A copy wakes with only the memories recorded on the date of the scan. If the original dies unexpectedly months or years later, everything lived since the scan is gone.",
+  "opinions": [
+    {
+      "stance": "missing-years-hurt",
+      "held_by": [
+        "traits:gentle,patient,quiet,copy"
+      ],
+      "says": "People underestimate what a lost year does. You miss weddings, grudges, inside jokes—and everyone expects you to laugh anyway."
+    },
+    {
+      "stance": "better-than-nothing",
+      "held_by": [
+        "traits:ambitious,pragmatic,broker"
+      ],
+      "says": "Lose six months or lose everything. Easy trade if you can afford the vat."
+    }
+  ]
+}

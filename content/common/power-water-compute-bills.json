@@ -1,0 +1,29 @@
+{
+  "id": "power-water-compute-bills",
+  "category": "rent",
+  "ask": [
+    "bills",
+    "utilities",
+    "water bill",
+    "power bill",
+    "compute",
+    "what costs money"
+  ],
+  "account": "Breathable air is free on Ceres, but rent, food, electricity, water above the basic daily ration, and local compute all cost scrip.",
+  "opinions": [
+    {
+      "stance": "fair-enough",
+      "held_by": [
+        "traits:pragmatic,fair,organized"
+      ],
+      "says": "A basic ration keeps nobody from dying in the street. Everything fancier gets billed like everywhere else."
+    },
+    {
+      "stance": "compute-stings",
+      "held_by": [
+        "traits:anxious,sharp,transactional,curious"
+      ],
+      "says": "Funny how water's cheap on an ice rock and clean compute still eats half a small broker's margin."
+    }
+  ]
+}

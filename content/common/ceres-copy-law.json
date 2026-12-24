@@ -1,0 +1,35 @@
+{
+  "id": "ceres-copy-law",
+  "category": "copies-law",
+  "ask": [
+    "ceres law",
+    "copy law",
+    "new person",
+    "copy rights",
+    "copy estate"
+  ],
+  "account": "Under Ceres law, a copy woken in a grown body is legally a new person. The original's estate passes to named heirs after debts are paid, and the copy starts with nothing unless explicitly named in the will.",
+  "opinions": [
+    {
+      "stance": "fair-break",
+      "held_by": [
+        "traits:pragmatic,careful,direct,fair"
+      ],
+      "says": "Clean lines keep creditors honest and let families grieve without arguing with a stranger who shares their dead mother's voice."
+    },
+    {
+      "stance": "cruel-reset",
+      "held_by": [
+        "traits:copy,gentle,curious,empathetic"
+      ],
+      "says": "Imagine waking up remembering every hour you worked for forty years and being handed a zero balance by a clerk."
+    },
+    {
+      "stance": "good-for-heirs",
+      "held_by": [
+        "traits:smooth,transactional,sharp,political"
+      ],
+      "says": "Law stays simple when wealth moves on schedule. Nobody on Ceres wants Earth's century-long hoarding."
+    }
+  ]
+}

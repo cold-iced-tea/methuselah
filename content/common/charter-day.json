@@ -1,0 +1,27 @@
+{
+  "id": "charter-day",
+  "category": "air-strike",
+  "ask": [
+    "charter day",
+    "holiday",
+    "festival",
+    "anniversary"
+  ],
+  "account": "Once a year, Ceres marks Charter Day—the anniversary of the Air Strike settlement—with free spiced tea at public halls, half-day shifts on non-essential lines, and loud speeches from the terrace.",
+  "opinions": [
+    {
+      "stance": "good-excuse",
+      "held_by": [
+        "traits:eager,dry-humored,quick,curious"
+      ],
+      "says": "Best day of the year on the concourse. Free tea, no hall queues, and everybody stays out past lights-out."
+    },
+    {
+      "stance": "empty-theatre",
+      "held_by": [
+        "traits:blunt,guarded,tired,cautious"
+      ],
+      "says": "Free tea costs less than fixing the bunks. Wait till you hear the same five politicians reuse last year's speech."
+    }
+  ]
+}

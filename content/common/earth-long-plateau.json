@@ -1,0 +1,28 @@
+{
+  "id": "earth-long-plateau",
+  "category": "earth",
+  "ask": [
+    "long plateau",
+    "earth history",
+    "old earth",
+    "median age",
+    "demographics"
+  ],
+  "account": "By 2260, Earth's population has fallen slowly to about 7.8 billion while its median age climbed to 138 and annual births collapsed to 11 million. Repeated long-life treatments keep owners alive past two centuries, stalling inheritance.",
+  "opinions": [
+    {
+      "stance": "museum-planet",
+      "held_by": [
+        "traits:eager,ambitious,quick,pragmatic"
+      ],
+      "says": "A whole world full of landlords waiting for each other to blink. No wonder anyone under forty buys a one-way lift ticket."
+    },
+    {
+      "stance": "sad-quiet",
+      "held_by": [
+        "traits:gentle,patient,observant,measured"
+      ],
+      "says": "Imagine walking through a whole neighbourhood and not hearing one child yell in the street."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "earth-median-age",
+  "category": "earth",
+  "ask": [
+    "138",
+    "births",
+    "old people earth",
+    "young people ceres"
+  ],
+  "account": "Nearly three-quarters of Earth's residents are over 100 in 2260, while Ceres's 12 million residents are mostly under 40. Off-world humanity totals roughly 400 million across the Belt, Mars, and lunar stations.",
+  "opinions": [
+    {
+      "stance": "our-turn",
+      "held_by": [
+        "traits:proud,eager,ambitious,direct"
+      ],
+      "says": "They've got the history; we've got the hands and the next hundred years."
+    },
+    {
+      "stance": "cliff-coming",
+      "held_by": [
+        "traits:careful,measured,sharp,observant"
+      ],
+      "says": "Wait until Earth's lifespans stop stretching—two billion people fall off the ledger in forty years, and every market feels it."
+    }
+  ]
+}

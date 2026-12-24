@@ -1,0 +1,28 @@
+{
+  "id": "tea-culture",
+  "category": "food",
+  "ask": [
+    "tea",
+    "cardamom",
+    "ginger tea",
+    "coffee",
+    "drinks"
+  ],
+  "account": "Tea—black, spiced with cardamom or ginger, or bitter green—outsells real coffee ten to one on Ceres because tea leaves pack light and keep well on carrier pouches. Coffee is a luxury priced for the Outer Rings.",
+  "opinions": [
+    {
+      "stance": "tea-runs-the-docks",
+      "held_by": [
+        "traits:pragmatic,dry-humored,patient,loyal"
+      ],
+      "says": "Carry your own clipped tin and you'll always find a kettle and a friendly seat."
+    },
+    {
+      "stance": "miss-real-coffee",
+      "held_by": [
+        "traits:tired,sharp,transactional,overworked"
+      ],
+      "says": "I'd trade two quiet Sundays for one mug of dark coffee that wasn't roasted in 2258."
+    }
+  ]
+}

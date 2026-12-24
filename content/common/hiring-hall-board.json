@@ -1,0 +1,27 @@
+{
+  "id": "hiring-hall-board",
+  "category": "work",
+  "ask": [
+    "hiring hall",
+    "job board",
+    "who hires",
+    "find work"
+  ],
+  "account": "The Hiring Hall near the Docks Concourse posts open ship berths, station shifts, and safety certificate exam dates. Brokers charge no fee to read the board or turn down a posting.",
+  "opinions": [
+    {
+      "stance": "best-first-stop",
+      "held_by": [
+        "traits:organized,fair,direct,observant"
+      ],
+      "says": "Read the bottom line before the top line—and never sign in a rush just because the room is noisy."
+    },
+    {
+      "stance": "mostly-same-faces",
+      "held_by": [
+        "traits:quiet,tired,indebted"
+      ],
+      "says": "Half the good slots go by word of mouth over noodles before they ever hit the scroll."
+    }
+  ]
+}

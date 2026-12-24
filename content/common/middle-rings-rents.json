@@ -1,0 +1,26 @@
+{
+  "id": "middle-rings-rents",
+  "category": "rent",
+  "ask": [
+    "middle rings rent",
+    "middle rings room",
+    "plaza rent"
+  ],
+  "account": "A private room on the Middle Rings costs around 880 scrip a month, balancing steadier gravity with quiet corridors and easy lift access to the Docks, Registry, and clinic.",
+  "opinions": [
+    {
+      "stance": "worth-every-scrip",
+      "held_by": [
+        "traits:careful,methodical,fair-lender,observant"
+      ],
+      "says": "Quiet stairwell, solid latch on the door, and your tea stays in the mug. Worth the extra shifts."
+    },
+    {
+      "stance": "quiet-means-dull",
+      "held_by": [
+        "traits:eager,quick,curious,dry-humored"
+      ],
+      "says": "Nice if you like sweeping porches and staring at potted ferns. All the stories live down on the Docks."
+    }
+  ]
+}

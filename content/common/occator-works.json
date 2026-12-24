@@ -1,0 +1,27 @@
+{
+  "id": "occator-works",
+  "category": "places",
+  "ask": [
+    "tram gate",
+    "the works",
+    "occator works",
+    "ice tram"
+  ],
+  "account": "The Works out at Occator crater connect to Ceres's residential rings by heavy surface trams. Forty-odd automated refineries crush salt-streaked ice around the clock under small human supervisory teams.",
+  "opinions": [
+    {
+      "stance": "clean-shift",
+      "held_by": [
+        "traits:steady,competent,calm"
+      ],
+      "says": "Honest machines, loud brakes, clear quotas. Better than begging freight brokers for a week."
+    },
+    {
+      "stance": "cold-commute",
+      "held_by": [
+        "traits:quick,tired,anxious"
+      ],
+      "says": "Forty minutes rattling in a frost-rimmed box just to stare at dials for nine hours? Pass."
+    }
+  ]
+}

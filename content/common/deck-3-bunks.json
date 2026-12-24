@@ -1,0 +1,28 @@
+{
+  "id": "deck-3-bunks",
+  "category": "rent",
+  "ask": [
+    "bunk price",
+    "deck 3 cost",
+    "cheap bed",
+    "sleep",
+    "hostel"
+  ],
+  "account": "A curtained bunk on Old Company Decks, deck 3 runs 18 scrip a night—126 a week—paid ahead. Missing a payment triggers a warning at one night left and loss of the pad at zero.",
+  "opinions": [
+    {
+      "stance": "best-deal",
+      "held_by": [
+        "traits:pragmatic,patient,practical,retired-hand"
+      ],
+      "says": "Eighteen buys lockable footlocker space, dry sheets, and zero questions. Hard to beat on a newcomer's purse."
+    },
+    {
+      "stance": "thin-curtains",
+      "held_by": [
+        "traits:quiet,guarded,nervous"
+      ],
+      "says": "Good luck sleeping through three shift changes in a row without earplugs."
+    }
+  ]
+}

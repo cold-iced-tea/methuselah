@@ -1,0 +1,27 @@
+{
+  "id": "bot-shift-rental",
+  "category": "work",
+  "ask": [
+    "suit battery",
+    "battery swap",
+    "late fee",
+    "bot return"
+  ],
+  "account": "On Old Company Decks, deck 1, suit battery swaps cost 4 scrip (12 late fee past shift end), and a four-hour loader-bot shift costs 22 scrip (40 full day, 30 late-return penalty).",
+  "opinions": [
+    {
+      "stance": "set-a-timer",
+      "held_by": [
+        "traits:organized,reliable,practical,tired"
+      ],
+      "says": "Write the return minute on your glove cuff. The late fee doesn't care if the lift stalled."
+    },
+    {
+      "stance": "company-math",
+      "held_by": [
+        "traits:blunt,indebted,dry-humored"
+      ],
+      "says": "Four to swap a cell, twelve to return it ten minutes cold. Guess which number keeps the kiosk open."
+    }
+  ]
+}

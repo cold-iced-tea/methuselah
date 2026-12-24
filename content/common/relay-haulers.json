@@ -1,0 +1,27 @@
+{
+  "id": "relay-haulers",
+  "category": "ships-routes",
+  "ask": [
+    "relay depots",
+    "outer belt",
+    "haulers",
+    "tramp freight"
+  ],
+  "account": "Small independent haulers carry water, spare parts, and rations to unmanned and lightly staffed relay depots across the Outer Belt, taking six to twelve weeks round trip.",
+  "opinions": [
+    {
+      "stance": "real-flying",
+      "held_by": [
+        "traits:proud,steady,experienced,direct"
+      ],
+      "says": "You fix what bends with what's on board. Teaches you more in nine weeks than five years on a liner."
+    },
+    {
+      "stance": "gamble",
+      "held_by": [
+        "traits:cautious,careful,protective,anxious"
+      ],
+      "says": "No backup hull out past Jupiter's shadow. Cheap captains save on bolts and pray to the dark."
+    }
+  ]
+}

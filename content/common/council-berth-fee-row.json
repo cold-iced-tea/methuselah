@@ -1,0 +1,27 @@
+{
+  "id": "council-berth-fee-row",
+  "category": "scandals",
+  "ask": [
+    "berth fee",
+    "fee hike",
+    "council row",
+    "dock fees scandal"
+  ],
+  "account": "Last spring the Council proposed raising independent North and south-arm berth fees by twelve percent to cover scrubber overhauls. Independent captains staged a forty-eight-hour horn protest until the hike was cut to four percent.",
+  "opinions": [
+    {
+      "stance": "good-racket",
+      "held_by": [
+        "traits:proud,dry-humored,direct,pragmatic"
+      ],
+      "says": "Loudest two days in Ceres history. You couldn't hear a kettle boil from the concourse to Middle Rings—and it worked."
+    },
+    {
+      "stance": "still-need-filters",
+      "held_by": [
+        "traits:measured,political,steady,careful"
+      ],
+      "says": "Horns don't buy filter mesh. The deficit just moved to next year's budget."
+    }
+  ]
+}

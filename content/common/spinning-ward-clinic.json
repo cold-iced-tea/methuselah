@@ -1,0 +1,27 @@
+{
+  "id": "spinning-ward-clinic",
+  "category": "places",
+  "ask": [
+    "spinning ward",
+    "clinic",
+    "centrifuge",
+    "long-life clinic"
+  ],
+  "account": "The Spinning Ward Clinic houses standard low-g medical bays alongside a massive 1 g centrifuge drum required to administer Earth-built long-life treatments on Ceres.",
+  "opinions": [
+    {
+      "stance": "lifesaver",
+      "held_by": [
+        "traits:gentle,careful,practical,methodical"
+      ],
+      "says": "Best wound care and bone work this side of Mars—even if you ignore the VIP drum entirely."
+    },
+    {
+      "stance": "reminder-of-price",
+      "held_by": [
+        "traits:pragmatic,tired,blunt,indebted"
+      ],
+      "says": "Half the ward bandages cut hands for ten scrip, and the other half spins millionaires into another century."
+    }
+  ]
+}

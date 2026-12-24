@@ -1,0 +1,28 @@
+{
+  "id": "old-company-decks-life",
+  "category": "places",
+  "ask": [
+    "deck 1",
+    "deck 3",
+    "company decks life",
+    "bunk decks"
+  ],
+  "account": "The Old Company Decks house Deck 1's bot-rental kiosks and locker bays and Deck 3's rows of curtained bunks, shared showers, and battered kettles—the oldest inhabited rings on Ceres.",
+  "opinions": [
+    {
+      "stance": "neighbourly",
+      "held_by": [
+        "districts:company-decks",
+        "traits:patient,reliable,quiet,retired-hand"
+      ],
+      "says": "People leave spare sugar on the rail and notice if a curtain stays closed past two shifts."
+    },
+    {
+      "stance": "loud-and-worn",
+      "held_by": [
+        "traits:anxious,sharp,guarded"
+      ],
+      "says": "Every latch squeaks and somebody always boils cabbage at four in the morning."
+    }
+  ]
+}

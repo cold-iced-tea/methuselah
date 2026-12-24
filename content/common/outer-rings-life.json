@@ -1,0 +1,28 @@
+{
+  "id": "outer-rings-life",
+  "category": "places",
+  "ask": [
+    "outer rings terrace",
+    "outer rings life",
+    "terrace"
+  ],
+  "account": "Outer Rings Terrace sits at the station's highest spin, home to Council offices, long-lease flats, real soil planters, and quiet cafés overlooking the main hub shaft.",
+  "opinions": [
+    {
+      "stance": "feels-like-home",
+      "held_by": [
+        "districts:outer-rings",
+        "traits:measured,steady,political"
+      ],
+      "says": "Worth the climb just to smell damp dirt and hear leaves move in a real draft."
+    },
+    {
+      "stance": "glass-walls",
+      "held_by": [
+        "districts:docks,company-decks,inner-rings",
+        "traits:blunt,tired,pragmatic"
+      ],
+      "says": "They grow real lemons up there and argue about whether the Docks spend too much on soap."
+    }
+  ]
+}

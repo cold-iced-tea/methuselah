@@ -1,0 +1,28 @@
+{
+  "id": "double-funerals",
+  "category": "religion-funerals",
+  "ask": [
+    "funeral",
+    "burial",
+    "ceremony",
+    "memorial",
+    "double funeral"
+  ],
+  "account": "Ceres funerals are brief, dry affairs held in quiet alcove halls off Middle Rings Plaza. Families with copy traditions sometimes hold a Mourner's service for the original alongside a welcome meal for the newly woken person.",
+  "opinions": [
+    {
+      "stance": "comforting",
+      "held_by": [
+        "traits:gentle,patient,protective,respected"
+      ],
+      "says": "People need a date and a cup of tea to mark the end. Makes the living kinder afterward."
+    },
+    {
+      "stance": "awkward-room",
+      "held_by": [
+        "traits:blunt,dry-humored,nervous"
+      ],
+      "says": "Try finding the right thing to toast when the guest of honour is standing in line for the tea tray."
+    }
+  ]
+}

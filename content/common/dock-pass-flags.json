@@ -1,0 +1,27 @@
+{
+  "id": "dock-pass-flags",
+  "category": "certificates",
+  "ask": [
+    "dock pass",
+    "security flag",
+    "banned",
+    "conduct notice"
+  ],
+  "account": "Every resident and visitor carries a dock pass linked to the Port Office. Fighting, threatening clerks, or falsifying manifests leaves a conduct flag visible to hiring brokers and security.",
+  "opinions": [
+    {
+      "stance": "keeps-peace",
+      "held_by": [
+        "traits:measured,careful,fair,respected"
+      ],
+      "says": "Tight quarters and thin walls need rules. One flag cools a lot of tempers fast."
+    },
+    {
+      "stance": "sticks-too-long",
+      "held_by": [
+        "traits:blunt,tired,cautious,pragmatic"
+      ],
+      "says": "A dockhand shoves a drunk once and wears it for three years. A broker misses a filing date and gets a polite memo."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "crew-share-pay",
+  "category": "work",
+  "ask": [
+    "crew share",
+    "paid on return",
+    "voyage pay",
+    "advances"
+  ],
+  "account": "Most ship berths on Ceres pay on return once cargo settles, not weekly during the voyage. Rations and a bunk come included aboard.",
+  "opinions": [
+    {
+      "stance": "keeps-crew-together",
+      "held_by": [
+        "traits:proud,plain-spoken,steady"
+      ],
+      "says": "You sail together, you settle together. Nobody jumps ship at the first dull relay depot."
+    },
+    {
+      "stance": "all-risk-on-hands",
+      "held_by": [
+        "traits:cautious,pragmatic,experienced,blunt"
+      ],
+      "says": "If the captain loses the freight margin or hits trouble out in the dark, guess whose paycheck sits last in the line."
+    }
+  ]
+}

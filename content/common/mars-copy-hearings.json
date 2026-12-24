@@ -1,0 +1,27 @@
+{
+  "id": "mars-copy-hearings",
+  "category": "copies-law",
+  "ask": [
+    "mars law",
+    "mars hearing",
+    "mars copy",
+    "court hearing"
+  ],
+  "account": "Mars treats a copy as the same legal person only after a formal court hearing confirms continuity. Hearings can drag on for months or years and routinely ship sealed packets across the Belt.",
+  "opinions": [
+    {
+      "stance": "lawyers-feast",
+      "held_by": [
+        "traits:blunt,plain-spoken,pragmatic,dry-humored"
+      ],
+      "says": "Mars picked the one rule that pays three lawyers before anyone sees a cent."
+    },
+    {
+      "stance": "case-by-case",
+      "held_by": [
+        "traits:careful,methodical,measured"
+      ],
+      "says": "At least a judge looks at the actual family instead of stamping everyone with one blunt rule."
+    }
+  ]
+}

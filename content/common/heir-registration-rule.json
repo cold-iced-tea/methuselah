@@ -1,0 +1,27 @@
+{
+  "id": "heir-registration-rule",
+  "category": "religion-funerals",
+  "ask": [
+    "register heir",
+    "will rule",
+    "no heir",
+    "civic office will"
+  ],
+  "account": "Any resident may declare a living heir anywhere and register the designation at the Civic Registry or Port Office. On death, registered heirs receive the residual estate after debts; declared-only heirs wait ten days.",
+  "opinions": [
+    {
+      "stance": "do-it-early",
+      "held_by": [
+        "traits:careful,methodical,fair-lender,pragmatic"
+      ],
+      "says": "Takes five minutes and keeps your friends out of auction fights."
+    },
+    {
+      "stance": "bad-omen",
+      "held_by": [
+        "traits:eager,nervous,quiet,young"
+      ],
+      "says": "Feels like inviting trouble to sign a death sheet before you even own a spare suit."
+    }
+  ]
+}

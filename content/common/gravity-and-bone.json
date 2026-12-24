@@ -1,0 +1,28 @@
+{
+  "id": "gravity-and-bone",
+  "category": "earth",
+  "ask": [
+    "1 g",
+    "bone density",
+    "heavy gravity",
+    "visit earth",
+    "light-boned"
+  ],
+  "account": "Class shows in the body on Ceres. People raised on low-spin inner decks grow taller and lighter-boned, making a trip down to Earth's 1 g painful or dangerous without months of expensive bone-density rehab.",
+  "opinions": [
+    {
+      "stance": "stuck-on-the-rock",
+      "held_by": [
+        "traits:light-boned,quiet,pragmatic,tired"
+      ],
+      "says": "Rich kids go down for beach holidays; the rest of us watch clouds on a chipped screen."
+    },
+    {
+      "stance": "sky-is-better",
+      "held_by": [
+        "traits:proud,experienced,plain-spoken,dry-humored"
+      ],
+      "says": "Who wants 1 g crushing your knees anyway? Out here a man carries his own crate and doesn't throw out his back."
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "veridian-loop-run",
+  "category": "ships-routes",
+  "ask": [
+    "veridian",
+    "veridian loop",
+    "vesta",
+    "pallas",
+    "belt loop"
+  ],
+  "account": "The Veridian Loop serves the Vesta–Pallas–Ceres circuit from North Berths, hauling spares, batteries, and dried food on an eleven-week scheduled loop.",
+  "opinions": [
+    {
+      "stance": "good-starter-berth",
+      "held_by": [
+        "traits:direct,organized,fair,practical"
+      ],
+      "says": "Best first ship if you're fresh off the concourse. Short enough not to lose your nerve, clean enough to learn the ropes."
+    },
+    {
+      "stance": "small-ports-cold",
+      "held_by": [
+        "traits:quiet,observant,tired"
+      ],
+      "says": "Pallas is colder and quieter than people brag about. Good place to catch up on sleep, though."
+    }
+  ]
+}

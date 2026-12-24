@@ -1,0 +1,29 @@
+{
+  "id": "scrubber-taxes",
+  "category": "air-strike",
+  "ask": [
+    "scrubber",
+    "scrubbers",
+    "air plant",
+    "filter",
+    "air maintenance"
+  ],
+  "account": "Ceres's air trunks cycle carbon out through mechanical scrubber banks fed from Occator water ice. Filter crews run daily shifts to keep humidity and pressure balanced across the spinning rings and the Docks.",
+  "opinions": [
+    {
+      "stance": "boring-is-best",
+      "held_by": [
+        "traits:calm,attentive,steady,practical"
+      ],
+      "says": "When nobody talks about the air plant, that means the crews are doing their job."
+    },
+    {
+      "stance": "underfunded",
+      "held_by": [
+        "districts:inner-rings,company-decks",
+        "traits:observant,direct"
+      ],
+      "says": "You can always tell which decks pay less rent by the stale sweat smell at three in the morning."
+    }
+  ]
+}

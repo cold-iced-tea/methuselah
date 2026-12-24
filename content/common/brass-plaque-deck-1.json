@@ -1,0 +1,29 @@
+{
+  "id": "brass-plaque-deck-1",
+  "category": "air-strike",
+  "ask": [
+    "brass plaque",
+    "plaque",
+    "deck 1 plaque",
+    "old strike plaque",
+    "monument"
+  ],
+  "account": "A worn brass plaque bolted near the entry of Old Company Decks, deck 1 commemorates the 2140s Air Strike. Some residents touch it for luck on shift changes; others walk past without noticing it.",
+  "opinions": [
+    {
+      "stance": "keep-it-shined",
+      "held_by": [
+        "districts:company-decks,inner-rings",
+        "traits:retired-hand,patient,quiet"
+      ],
+      "says": "My grandfather stood on that stairwell when the fans went quiet. Keep the brass bright or folks forget why we breathe free."
+    },
+    {
+      "stance": "history-is-cheap",
+      "held_by": [
+        "traits:anxious,ambitious,indebted"
+      ],
+      "says": "Brass doesn't lower the bunk rate. The same company still owns the building."
+    }
+  ]
+}

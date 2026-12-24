@@ -1,0 +1,27 @@
+{
+  "id": "piloting-ticket",
+  "category": "certificates",
+  "ask": [
+    "pilot license",
+    "piloting ticket",
+    "captain license",
+    "helm cert"
+  ],
+  "account": "Piloting tickets require logged hours aboard a registered vessel, simulator checks, and a port examiner's endorsement. Most captains spend a decade working deck and mate watches first.",
+  "opinions": [
+    {
+      "stance": "respect-the-hours",
+      "held_by": [
+        "traits:proud,experienced,steady,plain-spoken"
+      ],
+      "says": "Anybody can push a button on a clean simulator. You earn the ticket the first time a tug drifts sideways near a truss."
+    },
+    {
+      "stance": "old-boys-club",
+      "held_by": [
+        "traits:ambitious,sharp,eager"
+      ],
+      "says": "Half the captains who hold the chair today learned on hulls that wouldn't pass a modern valve check."
+    }
+  ]
+}

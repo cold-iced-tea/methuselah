@@ -1,0 +1,27 @@
+{
+  "id": "salt-ledger-run",
+  "category": "ships-routes",
+  "ask": [
+    "salt ledger",
+    "mars carrier",
+    "mars ship",
+    "mars run"
+  ],
+  "account": "The Salt Ledger runs the scheduled Mars route from North Berths, taking fourteen weeks each way with water ice below decks and sealed legal and court bags above.",
+  "opinions": [
+    {
+      "stance": "steady-pay",
+      "held_by": [
+        "traits:plain-spoken,steady,reliable,practical"
+      ],
+      "says": "Predictable burn, honest rations, boring cargo. Best sleep a spacer gets."
+    },
+    {
+      "stance": "smells-of-lawyers",
+      "held_by": [
+        "traits:blunt,dry-humored,pragmatic"
+      ],
+      "says": "Half the tonnage on that manifest is two Martian law firms arguing over dead men's watches."
+    }
+  ]
+}

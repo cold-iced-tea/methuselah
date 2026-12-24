@@ -1,0 +1,28 @@
+{
+  "id": "inner-rings-life",
+  "category": "places",
+  "ask": [
+    "inner rings commons",
+    "inner rings life",
+    "inner decks"
+  ],
+  "account": "Inner Rings Commons sits at light spin (about 0.15 g), drawing mechanics, clinic staff, and young workers who want cheap flats and quiet hallways.",
+  "opinions": [
+    {
+      "stance": "cozy",
+      "held_by": [
+        "districts:inner-rings",
+        "traits:calm,gentle,light-boned"
+      ],
+      "says": "Best echo on the station for music, cheap noodles on the corner, and neighbours who actually wave."
+    },
+    {
+      "stance": "thin-air-jokes",
+      "held_by": [
+        "districts:outer-rings",
+        "traits:proud,smooth,measured"
+      ],
+      "says": "Fine if you like floating halfway down the stairwell and watching your coffee drift out of the mug."
+    }
+  ]
+}

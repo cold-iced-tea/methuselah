@@ -1,0 +1,26 @@
+{
+  "id": "company-station-copies",
+  "category": "copies-law",
+  "ask": [
+    "company station",
+    "company copy",
+    "station contract"
+  ],
+  "account": "On company-owned stations elsewhere in the Belt, copy status follows whatever contract the worker signed. In practice, debts frequently follow the new body while accumulated assets often do not.",
+  "opinions": [
+    {
+      "stance": "pure-robbery",
+      "held_by": [
+        "traits:pragmatic,blunt,tired,indebted"
+      ],
+      "says": "Classic company ink: you inherit the loan and lose the house."
+    },
+    {
+      "stance": "read-the-print",
+      "held_by": [
+        "traits:broker,transactional,sharp"
+      ],
+      "says": "Nobody hides that clause anymore. People still sign because the ticket off Earth is cheap."
+    }
+  ]
+}

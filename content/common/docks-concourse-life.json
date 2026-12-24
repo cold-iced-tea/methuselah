@@ -1,0 +1,29 @@
+{
+  "id": "docks-concourse-life",
+  "category": "places",
+  "ask": [
+    "docks concourse",
+    "concourse",
+    "the docks",
+    "spine"
+  ],
+  "account": "The Docks Concourse runs at 0.03 g along the station's freight spine, lined with mag-boot strips, noticeboards, berth monitors, couriers, and lifts heading up into the spinning Rings.",
+  "opinions": [
+    {
+      "stance": "heart-of-ceres",
+      "held_by": [
+        "districts:docks",
+        "traits:quick,observant,pragmatic,fair-lender"
+      ],
+      "says": "Every face worth knowing walks that strip twice a day. Stand still ten minutes and you hear the whole station."
+    },
+    {
+      "stance": "sticky-floors",
+      "held_by": [
+        "districts:outer-rings,middle-rings",
+        "traits:measured,careful,fastidious"
+      ],
+      "says": "Smells like hot oil, damp wool, and broth. Useful for shipping freight, miserable for wearing clean shoes."
+    }
+  ]
+}
