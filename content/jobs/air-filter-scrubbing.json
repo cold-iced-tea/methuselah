@@ -14,5 +14,6 @@
   "skill_id": "life-support",
   "difficulty": 1,
   "events": [],
-  "notes": "Station utility shift scrubbing scrubber meshes in the air-plant annex. Four hours, 44 scrip, once a day; dusty work, steady pay."
+  "notes": "Station utility shift scrubbing scrubber meshes in the air-plant annex. Four hours, 44 scrip, once a day; dusty work, steady pay.",
+  "partial_pay": true
 }

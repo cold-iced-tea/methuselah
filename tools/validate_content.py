@@ -1580,6 +1580,8 @@ def validate_jobs(
             errors.append(f"job '{jid}': includes_meal must be bool")
         if "open_hours_required" in job and not isinstance(job["open_hours_required"], bool):
             errors.append(f"job '{jid}': open_hours_required must be bool")
+        if "partial_pay" in job and not isinstance(job["partial_pay"], bool):
+            errors.append(f"job '{jid}': partial_pay must be bool")
         if "expires_at" in job and job["expires_at"] is not None:
             if not isinstance(job["expires_at"], str) or not ISO_RE.match(job["expires_at"]):
                 errors.append(f"job '{jid}': invalid expires_at '{job.get('expires_at')}'")

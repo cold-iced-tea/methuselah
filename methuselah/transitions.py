@@ -730,6 +730,7 @@ def person_leaves_workplace(
     new_place_id: str,
     sim_time: str,
     reason: str = "left_workplace",
+    details_out: list[dict[str, Any]] | None = None,
 ) -> list[str]:
     """Unified transition when a person walks out of a workplace (or leaves for another place).
 
@@ -746,6 +747,7 @@ def person_leaves_workplace(
         person_id=person_id,
         new_place_id=new_place_id,
         sim_time=sim_time,
+        details_out=details_out,
     )
     on_person_leaves_workplace_appointments_and_promises(
         conn,

@@ -14,5 +14,6 @@
   "skill_id": "cargo-handling",
   "difficulty": 1,
   "events": [],
-  "notes": "Ordinary station loading work along the concourse. Four hours, 32 scrip, once a day; no ship berth required."
+  "notes": "Ordinary station loading work along the concourse. Four hours, 32 scrip, once a day; no ship berth required.",
+  "partial_pay": true
 }

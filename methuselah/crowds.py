@@ -8,7 +8,7 @@ import sqlite3
 from typing import Any
 
 from methuselah.clock import parse_sim_time, weekday_and_minutes
-from methuselah.details_and_requests import person_details_list
+from methuselah.details_and_requests import person_details_list, person_exchanges_for_pair
 from methuselah.world import get_meta, is_place_open
 
 
@@ -745,6 +745,8 @@ def crowd_for_place(
     conn: sqlite3.Connection,
     place_row: sqlite3.Row | dict[str, Any],
     sim_time: str,
+    *,
+    viewer_id: str = "",
 ) -> dict[str, Any] | None:
     """Return a deterministic, varied public crowd snapshot for an open place at `sim_time`.
 
@@ -776,6 +778,11 @@ def crowd_for_place(
         {"subject": d["subject"], "text": d["text"]}
         for d in person_details_list(conn, f"bystander:{place_id}")
     ]
+    bystander_exchanges = (
+        person_exchanges_for_pair(conn, viewer_id, f"bystander:{place_id}", limit=6)
+        if viewer_id
+        else []
+    )
     out: dict[str, Any] = {
         "level": level,
         "hour_band": band,
@@ -783,4 +790,6 @@ def crowd_for_place(
     }
     if bystanders:
         out["bystanders"] = bystanders
+    if bystander_exchanges:
+        out["bystander_exchanges"] = bystander_exchanges
     return out

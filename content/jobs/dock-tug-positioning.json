@@ -16,5 +16,6 @@
   "requires": {
     "certificate": "piloting-ticket"
   },
-  "notes": "Guiding heavy carrier barges and alignment tugs onto the North Berths collars. Requires a valid Ceres Port Piloting Ticket. Four hours, 145 scrip."
+  "notes": "Guiding heavy carrier barges and alignment tugs onto the North Berths collars. Requires a valid Ceres Port Piloting Ticket. Four hours, 145 scrip.",
+  "partial_pay": false
 }

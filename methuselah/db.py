@@ -587,6 +587,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     job_kind TEXT NOT NULL DEFAULT 'shift',
     repeatable INTEGER NOT NULL DEFAULT 0,
     meal_included INTEGER NOT NULL DEFAULT 0,
+    partial_pay INTEGER NOT NULL DEFAULT 0,
     slot TEXT,
     max_per_day INTEGER NOT NULL DEFAULT 1,
     completed_today_count INTEGER NOT NULL DEFAULT 0,
@@ -837,6 +838,9 @@ def _ensure_column_migrations(conn: sqlite3.Connection) -> None:
     rem_cols = {r["name"] for r in conn.execute("PRAGMA table_info(thread_remarks)").fetchall()}
     if "target_player_id" not in rem_cols:
         conn.execute("ALTER TABLE thread_remarks ADD COLUMN target_player_id TEXT")
+    job_cols = {r["name"] for r in conn.execute("PRAGMA table_info(jobs)").fetchall()}
+    if "partial_pay" not in job_cols:
+        conn.execute("ALTER TABLE jobs ADD COLUMN partial_pay INTEGER NOT NULL DEFAULT 0")
 
 
 def init_schema(conn: sqlite3.Connection) -> None:

@@ -1614,12 +1614,19 @@ def run_apprenticeship_training(
             "hours": APPRENTICE_SESSION_HOURS,
         },
     )
-    event_log.append(
+    from methuselah.friendship import apply_capped_trust_gain
+
+    apply_capped_trust_gain(
+        conn,
+        event_log,
         sim_time=now,
-        event_type="relationship_updated",
-        actor_id="system",
+        npc_id=str(mid),
+        target_id=str(aid),
+        delta=2,
+        note=f"Apprenticeship session ({sid})",
+        location_id=actor_row["location_id"],
         visibility="system",
-        payload={"person_id": mid, "target_id": aid, "trust_delta": 2},
+        actor_id="system",
     )
 
     sessions_after = int(appr["sessions_done"] or 0) + 1

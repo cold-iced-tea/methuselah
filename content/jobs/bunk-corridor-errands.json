@@ -14,5 +14,6 @@
   "skill_id": "station-stewardship",
   "difficulty": 1,
   "events": [],
-  "notes": "Light station upkeep on Old Company Decks, deck 3. Three hours, 24 scrip, once a day—more than covers a night's bunk (18)."
+  "notes": "Light station upkeep on Old Company Decks, deck 3. Three hours, 24 scrip, once a day—more than covers a night's bunk (18).",
+  "partial_pay": true
 }
