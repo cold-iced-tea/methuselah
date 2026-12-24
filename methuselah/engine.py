@@ -4953,6 +4953,10 @@ class Engine:
                 }
 
             elif atype == "life_choice":
+                from methuselah.lives import _turn_shared_tiers
+
+                if "friend" not in _turn_shared_tiers(self.conn, str(player["id"]), str(params["turn_id"])):
+                    raise RefusalError("No such active life turn")
                 result = resolve_life_turn_choice(
                     self.conn,
                     self.log,
@@ -5427,13 +5431,17 @@ class Engine:
             if player["status"] != "alive":
                 raise RefusalError("Cannot act while deceased")
             now = self._current_time()
-            from methuselah.lives import closeness_tier_for_viewer, _turn_is_secret_blocked
+            from methuselah.lives import closeness_tier_for_viewer, _turn_is_secret_blocked, _turn_shared_tiers
 
             row = self.conn.execute(
                 "SELECT * FROM resident_life_turns WHERE turn_id = ? AND status = 'active'",
                 (turn_id,),
             ).fetchone()
-            if row is None or _turn_is_secret_blocked(self.conn, player["id"], row):
+            if (
+                row is None
+                or _turn_is_secret_blocked(self.conn, player["id"], row)
+                or "friend" not in _turn_shared_tiers(self.conn, str(player["id"]), turn_id)
+            ):
                 raise RefusalError("No such active life turn")
             npc_row = self.conn.execute("SELECT * FROM people WHERE id = ?", (str(row["person_id"]),)).fetchone()
             if npc_row is None or npc_row["status"] != "alive":

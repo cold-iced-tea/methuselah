@@ -1644,6 +1644,8 @@ def resolve_life_turn_choice(
         raise RefusalError("No such active life turn")
     if _turn_is_secret_blocked(conn, player_id, row):
         raise RefusalError("No such active life turn")
+    if "friend" not in _turn_shared_tiers(conn, player_id, turn_id):
+        raise RefusalError("No such active life turn")
 
     npc_id = str(row["person_id"])
     npc_row = conn.execute("SELECT * FROM people WHERE id = ?", (npc_id,)).fetchone()

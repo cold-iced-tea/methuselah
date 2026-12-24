@@ -224,9 +224,10 @@ class ResidentLivesTests(unittest.TestCase):
             self.assertIn("choices", v_pub_fr)
             self.assertTrue(plain_life_sentence(v_pub_fr))
 
-            # 4. Friend can make the real choice (lend_bridge: 40 scrip via double-entry!)
+            # 4. Friend hears about the turn in talk and can make the real choice (lend_bridge: 40 scrip via double-entry!)
             eng.wait("60m", through=True)
             _walk_to(eng, "berths-north")
+            eng.talk("sanaa-haddad", topic="How have you been lately?", act="ask")
             bal_before = eng.brief()["public"]["player"]["money"]
             prop = eng.propose_life_choice(str(tid_pub), "lend_bridge")
             res = eng.confirm(prop["proposal_id"], by_player="Lend Sanaa 40 scrip to keep the winch")["result"]
