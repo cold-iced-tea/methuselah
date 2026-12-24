@@ -31,9 +31,10 @@ from typing import Any
 
 from methuselah.clock import add_duration
 from methuselah.events import EventLog
+from methuselah.gateways import resolve_acting_official
 from methuselah.knowledge import get_attribute, person_knows
 from methuselah.operations import RefusalError, grant_claim
-from methuselah.queue import PRIORITY_SCHEDULE, schedule_due_event
+from methuselah.queue import PRIORITY_SCHEDULE, cancel_due_event, schedule_due_event
 from methuselah.refs import person_ref_token
 from methuselah.visibility import (
     latest_belief_for_relay,
@@ -915,6 +916,45 @@ def on_action_executed(
 # ---------------------------------------------------------------------------
 
 
+def on_official_unavailable_records(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    sim_time: str,
+    reason: str = "person_died",
+) -> int:
+    """Lifecycle handler for pending `public_record_update` stages when a named official dies or departs.
+
+    Cancels personal-only rebuttal stages (such as a dead captain's personal wage rebuttal) while
+    letting institutional desk updates fire under the office desk via `resolve_acting_official`.
+    """
+    cancelled = 0
+    rows = conn.execute(
+        "SELECT id, payload_json FROM due_events WHERE status = 'pending' AND kind = 'public_record_update' ORDER BY id ASC"
+    ).fetchall()
+    for r in rows:
+        try:
+            payload = json.loads(r["payload_json"] or "{}")
+        except (ValueError, TypeError):
+            continue
+        sit_id = str(payload.get("situation_id") or "")
+        stage = str(payload.get("stage") or "")
+        if not sit_id or stage != "captain_response_and_wage":
+            continue
+        sit_row = conn.execute("SELECT bindings_json FROM situations WHERE id = ?", (sit_id,)).fetchone()
+        if sit_row is None:
+            continue
+        try:
+            bindings = json.loads(sit_row["bindings_json"] or "{}")
+        except (ValueError, TypeError):
+            continue
+        if _role_id(bindings, "captain") == person_id:
+            cancel_due_event(event_log, sim_time=sim_time, due_id=str(r["id"]), reason=reason)
+            cancelled += 1
+    return cancelled
+
+
 def fire_public_record_update(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -983,6 +1023,7 @@ def _fire_cargo_seal_stage(
     cur_pay = int(job["pay"]) if job is not None else 1400
 
     if stage == "port_office_caveat":
+        _, insp_actor = resolve_acting_official(conn, inspector_id, office_title="Port Office")
         state["port_office_status"] = "flagged_dock_air"
         state["port_office_text"] = (
             f"{ship_name} — INSPECTION CAVEAT: last filing predates prior voyage and was conducted pressurized in dock; "
@@ -993,7 +1034,7 @@ def _fire_cargo_seal_stage(
             conn, event_log, sim_time=due_time, place_id=port_office_id, channel="port-office",
             title=f"{ship_name} inspection page amended",
             summary=(
-                f"{person_ref_token(inspector_id)} posted an inspection caveat on {ship_name}'s Port Office page: "
+                f"{insp_actor} posted an inspection caveat on {ship_name}'s Port Office page: "
                 f"'inspected clean' dropped; noted as pre-voyage dock-air check only, no vacuum test on file."
             ),
         )
@@ -1022,10 +1063,11 @@ def _fire_cargo_seal_stage(
         )
 
     elif stage == "yard_update":
+        _, fitter_actor = resolve_acting_official(conn, fitter_id, office_title="Repair Yard")
         state["yard_status"] = "standby_bay_held"
         state["yard_text"] = (
             f"{ship_name} replacement door seal (1,900 scrip, 2 days) remains unbooked; "
-            f"{person_ref_token(fitter_id)} marked a bay slot standby if clearance deposit arrives before departure."
+            f"{fitter_actor} marked a bay slot standby if clearance deposit arrives before departure."
         )
         _save_record_state(conn, event_log, situation_id=sit_id, state=state, sim_time=due_time, location_id=yard_id)
         _emit_public_trace(
@@ -1047,10 +1089,13 @@ def _fire_cargo_seal_stage(
         )
 
     elif stage == "captain_response_and_wage":
-        # Only move the wage if the berth is still open and the ship is still berthed.
+        # Only move the wage if the berth is still open, the ship is still berthed, and the captain is alive.
         if job is None:
             return
         if state.get("wage_raised"):
+            return
+        cap_alive, cap_actor = resolve_acting_official(conn, captain_id, office_title=ship_name)
+        if not cap_alive:
             return
         new_pay = 1650 if (has_quote_public or state.get("port_office_caveat_logged")) else 1550
         if new_pay <= cur_pay:
@@ -1059,7 +1104,7 @@ def _fire_cargo_seal_stage(
         state["posted_wage"] = new_pay
         state["original_wage"] = cur_pay
         state["captain_rebuttal"] = (
-            f"{person_ref_token(captain_id)} posted a formal rebuttal maintaining the dock-air sign-off met port rules, "
+            f"{cap_actor} posted a formal rebuttal maintaining the dock-air sign-off met port rules, "
             f"and raised {ship_name}'s open general-hand wage from {cur_pay} to {new_pay} scrip on return."
         )
         flag_clause = (
@@ -1111,11 +1156,14 @@ def _fire_claim_sale_stage(
             summary=state["exchange_board_text"],
         )
     elif stage == "claim_repricing":
+        _, broker_actor = resolve_acting_official(conn, broker_id, office_title="Claims Exchange")
+        holder_alive, holder_actor = resolve_acting_official(conn, holder_id, office_title="claim estate", require_on_station=False)
+        holder_clause = f"seller {holder_actor}" if holder_alive else "estate of the claim holder"
         state["claim_repriced"] = True
         state["asking_price"] = 1750
         state["exchange_board_text"] = (
-            f"{claim_id} repriced to 1,750 scrip (cut from 2,400) by {person_ref_token(broker_id)} following posted 12-year drift addendum; "
-            f"seller {person_ref_token(holder_id)}, 35% post-cutoff ore discount noted."
+            f"{claim_id} repriced to 1,750 scrip (cut from 2,400) by {broker_actor} following posted 12-year drift addendum; "
+            f"{holder_clause}, 35% post-cutoff ore discount noted."
         )
         _save_record_state(conn, event_log, situation_id=sit_id, state=state, sim_time=due_time, location_id=exchange_id)
         _emit_public_trace(

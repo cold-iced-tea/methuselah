@@ -23,8 +23,9 @@ from typing import Any, Callable
 
 from methuselah.clock import add_duration, deterministic_float, format_human_time, parse_sim_time, seconds_between
 from methuselah.events import EventLog
+from methuselah.gateways import assert_on_station_for_action, change_trust, pay_or_charge, require_acting_person
 from methuselah.ledger import account_balance
-from methuselah.operations import RefusalError, transfer_money
+from methuselah.operations import RefusalError
 from methuselah.refs import person_ref_token
 from methuselah.world import effective_person_location, get_meta, is_place_open, people_at_place
 
@@ -1501,12 +1502,20 @@ def start_apprenticeship(
 
     mid = str(master_row["id"])
     aid = str(apprentice_row["id"])
+    assert_on_station_for_action(conn, aid, action_label="start an apprenticeship")
+    require_acting_person(
+        conn,
+        mid,
+        sim_time=sim_time,
+        required_office="apprentice_master",
+        action_label="take on an apprentice",
+    )
     actual_fee = int(decision.get("fee", 0))
     if actual_fee > 0:
         bal = account_balance(conn, aid)
         if bal < actual_fee:
             raise RefusalError(f"Insufficient funds: have {bal} scrip, need {actual_fee} scrip")
-        transfer_money(
+        pay_or_charge(
             conn,
             event_log,
             sim_time=sim_time,
@@ -1517,6 +1526,7 @@ def start_apprenticeship(
             entry_type="apprenticeship_fee",
             actor_id=aid,
             location_id=location_id,
+            route_dead_payee=False,
         )
 
     appr_id = f"appr:{mid}:{aid}:{skill_id}:{sim_time}"
@@ -1756,9 +1766,7 @@ def run_apprenticeship_training(
             "hours": APPRENTICE_SESSION_HOURS,
         },
     )
-    from methuselah.friendship import apply_capped_trust_gain
-
-    apply_capped_trust_gain(
+    change_trust(
         conn,
         event_log,
         sim_time=now,
@@ -1769,6 +1777,7 @@ def run_apprenticeship_training(
         location_id=actor_row["location_id"],
         visibility="system",
         actor_id="system",
+        source="apprenticeship_session",
     )
 
     sessions_after = int(appr["sessions_done"] or 0) + 1

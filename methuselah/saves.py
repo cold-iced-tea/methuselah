@@ -153,6 +153,9 @@ def run_full_integrity_checks(
     appt_queue_errors = verify_appointments_promises_and_queue(conn)
     skill_errors = verify_skills(conn)
     course_errors = verify_courses(conn)
+    from methuselah.gateways import verify_open_things
+
+    open_things_errors = verify_open_things(conn)
 
     checks: dict[str, bool] = {
         "event_chain": len(chain_errors) == 0,
@@ -163,6 +166,7 @@ def run_full_integrity_checks(
         "appointments_and_queue": len(appt_queue_errors) == 0,
         "skills": len(skill_errors) == 0,
         "courses": len(course_errors) == 0,
+        "open_things": len(open_things_errors) == 0,
     }
     all_errors = (
         chain_errors
@@ -173,6 +177,7 @@ def run_full_integrity_checks(
         + appt_queue_errors
         + skill_errors
         + course_errors
+        + open_things_errors
     )
     if extra_checks:
         for name, fn in extra_checks.items():

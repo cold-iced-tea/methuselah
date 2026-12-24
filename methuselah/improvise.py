@@ -27,10 +27,11 @@ from typing import TYPE_CHECKING, Any
 
 from methuselah.clock import add_duration, add_duration_spec, parse_duration_seconds, seconds_between
 from methuselah.events import EventLog
+from methuselah.gateways import change_trust, pay_or_charge, spend_player_hours
 from methuselah.knowledge import get_attribute, person_knows
 from methuselah.ledger import account_balance
 from methuselah.lodging import execute_payment, resolve_lodging_purchase
-from methuselah.operations import RefusalError, grant_claim, transfer_money
+from methuselah.operations import RefusalError, grant_claim
 from methuselah.refs import person_ref_token
 from methuselah.transitions import person_dies
 from methuselah.queue import PRIORITY_SCHEDULE, cancel_due_event, cancel_pending_by_prefix, schedule_due_event
@@ -1876,13 +1877,16 @@ def confirm_attempt(
             if item.get("to_place_id"):
                 # Asking someone to walk somewhere with you takes time, rapport (>= 15), and cannot pull them off their post
                 convince_mins = int(item.get("convince_minutes") or ASK_RELOCATE_MINUTES)
-                adv_ask = engine._advance_to(
-                    add_duration(cur_time, minutes=convince_mins),
+                adv_ask = spend_player_hours(
+                    engine,
+                    activity="attempt_ask",
+                    target_time=add_duration(cur_time, minutes=convince_mins),
                     through=False,
                     stop_on_notices=False,
                     reason=f"attempt:{proposal_id}:ask",
                     actor_id=cur_player["id"],
                     expected_place=cur_player["location_id"],
+                    allow_aboard_ship=True,
                 )
                 now_after = engine._current_time()
                 actual_minutes = max(0, seconds_between(cur_time, now_after) // 60)
@@ -2154,13 +2158,16 @@ def confirm_attempt(
 
         elif verb == "steal":
             steal_mins = int(item.get("minutes") or STEAL_MINUTES)
-            adv_steal = engine._advance_to(
-                add_duration(cur_time, minutes=steal_mins),
+            adv_steal = spend_player_hours(
+                engine,
+                activity="attempt_steal",
+                target_time=add_duration(cur_time, minutes=steal_mins),
                 through=False,
                 stop_on_notices=False,
                 reason=f"attempt:{proposal_id}:steal",
                 actor_id=cur_player["id"],
                 expected_place=cur_player["location_id"],
+                allow_aboard_ship=True,
             )
             now_after = engine._current_time()
             actual_minutes = max(0, seconds_between(cur_time, now_after) // 60)
@@ -2208,34 +2215,34 @@ def confirm_attempt(
 
             if owner_awake_here:
                 # Caught red-handed by the awake owner: theft fails, trust drops, witness trace posted.
-                engine.log.append(
+                change_trust(
+                    engine.conn,
+                    engine.log,
                     sim_time=cur_time,
-                    event_type="relationship_updated",
-                    actor_id=owner_id,
+                    npc_id=owner_id,
+                    target_id=cur_player["id"],
+                    delta=-15,
+                    note=f"Caught {person_ref_token(cur_player['id'])} trying to steal {item['object_label']}",
                     location_id=cur_player["location_id"],
+                    actor_id=owner_id,
                     visibility="private",
-                    payload={
-                        "person_id": owner_id,
-                        "target_id": cur_player["id"],
-                        "trust_delta": -15,
-                        "note": f"Caught {person_ref_token(cur_player['id'])} trying to steal {item['object_label']}",
-                    },
+                    source="caught_stealing",
                 )
                 for bystander in awake_present:
                     if bystander["id"] == owner_id:
                         continue
-                    engine.log.append(
+                    change_trust(
+                        engine.conn,
+                        engine.log,
                         sim_time=cur_time,
-                        event_type="relationship_updated",
-                        actor_id=bystander["id"],
+                        npc_id=bystander["id"],
+                        target_id=cur_player["id"],
+                        delta=-5,
+                        note=f"Saw {person_ref_token(cur_player['id'])} try to steal {item['object_label']}",
                         location_id=cur_player["location_id"],
+                        actor_id=bystander["id"],
                         visibility="private",
-                        payload={
-                            "person_id": bystander["id"],
-                            "target_id": cur_player["id"],
-                            "trust_delta": -5,
-                            "note": f"Saw {person_ref_token(cur_player['id'])} try to steal {item['object_label']}",
-                        },
+                        source="witnessed_stealing",
                     )
                 next_tr = int(get_meta(engine.conn, "next_trace_num", "1") or "1")
                 engine.log.append(
@@ -2284,31 +2291,31 @@ def confirm_attempt(
                 )
                 if awake_present:
                     for witness in awake_present:
-                        engine.log.append(
+                        change_trust(
+                            engine.conn,
+                            engine.log,
                             sim_time=cur_time,
-                            event_type="relationship_updated",
-                            actor_id=witness["id"],
+                            npc_id=witness["id"],
+                            target_id=cur_player["id"],
+                            delta=-5,
+                            note=f"Witnessed {person_ref_token(cur_player['id'])} taking {item['object_label']}",
                             location_id=cur_player["location_id"],
+                            actor_id=witness["id"],
                             visibility="private",
-                            payload={
-                                "person_id": witness["id"],
-                                "target_id": cur_player["id"],
-                                "trust_delta": -5,
-                                "note": f"Witnessed {person_ref_token(cur_player['id'])} taking {item['object_label']}",
-                            },
+                            source="witnessed_theft",
                         )
-                    engine.log.append(
+                    change_trust(
+                        engine.conn,
+                        engine.log,
                         sim_time=cur_time,
-                        event_type="relationship_updated",
-                        actor_id=owner_id,
+                        npc_id=owner_id,
+                        target_id=cur_player["id"],
+                        delta=-10,
+                        note=f"Word got back that {person_ref_token(cur_player['id'])} took {item['object_label']}",
                         location_id=cur_player["location_id"],
+                        actor_id=owner_id,
                         visibility="private",
-                        payload={
-                            "person_id": owner_id,
-                            "target_id": cur_player["id"],
-                            "trust_delta": -10,
-                            "note": f"Word got back that {person_ref_token(cur_player['id'])} took {item['object_label']}",
-                        },
+                        source="theft_reported",
                     )
                     next_tr = int(get_meta(engine.conn, "next_trace_num", "1") or "1")
                     engine.log.append(
@@ -2363,12 +2370,17 @@ def confirm_attempt(
 
         elif verb == "spend_time":
             target_time = add_duration(cur_time, seconds=int(item["seconds"]))
-            adv = engine._advance_to(
-                target_time,
+            adv = spend_player_hours(
+                engine,
+                activity="attempt_spend_time",
+                target_time=target_time,
                 through=False,
+                stop_on_notices=True,
                 reason=f"attempt:{proposal_id}:spend_time",
                 actor_id=cur_player["id"],
                 expected_place=cur_player["location_id"],
+                allow_aboard_ship=True,
+                allow_on_salvage=True,
             )
             now_after = engine._current_time()
             actual_minutes = max(0, seconds_between(cur_time, now_after) // 60)
@@ -2404,13 +2416,16 @@ def confirm_attempt(
                 n_cur = engine.conn.execute("SELECT * FROM people WHERE id = ?", (target_npc_id,)).fetchone()
                 validate_live_interaction(engine.conn, p_cur, n_cur, sim_time=t, verb="interact")
 
-            adv_tr = engine._advance_to(
-                add_duration(cur_time, minutes=step_mins),
+            adv_tr = spend_player_hours(
+                engine,
+                activity="attempt_change_trust",
+                target_time=add_duration(cur_time, minutes=step_mins),
                 through=False,
                 stop_on_notices=False,
                 reason=f"attempt:{proposal_id}:change_trust",
                 actor_id=cur_player["id"],
                 expected_place=cur_player["location_id"],
+                allow_aboard_ship=True,
                 on_complete=_recheck_trust_target,
             )
             now_after = engine._current_time()
@@ -2504,18 +2519,18 @@ def confirm_attempt(
             else:
                 applied_delta = requested_delta
 
-            engine.log.append(
+            change_trust(
+                engine.conn,
+                engine.log,
                 sim_time=cur_time,
-                event_type="relationship_updated",
-                actor_id=npc["id"],
+                npc_id=str(npc["id"]),
+                target_id=str(cur_player["id"]),
+                delta=applied_delta,
+                note=reason_text,
                 location_id=cur_player["location_id"],
+                actor_id=str(npc["id"]),
                 visibility="private",
-                payload={
-                    "person_id": npc["id"],
-                    "target_id": cur_player["id"],
-                    "trust_delta": applied_delta,
-                    "note": reason_text,
-                },
+                source="attempt_trust",
             )
             outcomes.append(
                 {
@@ -2553,8 +2568,10 @@ def confirm_attempt(
                     if account_balance(engine.conn, cur_player["id"]) < declared_price:
                         raise RefusalError("Insufficient funds to complete the declared repair.")
 
-                adv_rep = engine._advance_to(
-                    add_duration(cur_time, minutes=repair_mins),
+                adv_rep = spend_player_hours(
+                    engine,
+                    activity="attempt_repair",
+                    target_time=add_duration(cur_time, minutes=repair_mins),
                     through=False,
                     stop_on_notices=False,
                     reason=f"attempt:{proposal_id}:repair",
@@ -2583,7 +2600,7 @@ def confirm_attempt(
 
                 cur_time = now_after
                 cur_player = engine.conn.execute("SELECT * FROM people WHERE id = ?", (player["id"],)).fetchone()
-                transfer_money(
+                pay_or_charge(
                     engine.conn,
                     engine.log,
                     sim_time=cur_time,
@@ -2641,13 +2658,16 @@ def confirm_attempt(
                 )
             else:
                 work_mins = int(item.get("minutes") or PHYSICAL_WORK_MINUTES)
-                adv_phys = engine._advance_to(
-                    add_duration(cur_time, minutes=work_mins),
+                adv_phys = spend_player_hours(
+                    engine,
+                    activity=f"attempt_{verb}",
+                    target_time=add_duration(cur_time, minutes=work_mins),
                     through=False,
                     stop_on_notices=False,
                     reason=f"attempt:{proposal_id}:{verb}",
                     actor_id=cur_player["id"],
                     expected_place=cur_player["location_id"],
+                    allow_aboard_ship=True,
                 )
                 now_after = engine._current_time()
                 actual_minutes = max(0, seconds_between(cur_time, now_after) // 60)
@@ -3460,9 +3480,7 @@ def confirm_heir_name(
     )
     already_named = get_attribute(engine.conn, str(heir["id"]), f"named_heir_by:{player['id']}", None) is not None
     if trust_delta != 0 and not (already_named and trust_delta > 0):
-        from methuselah.friendship import apply_capped_trust_gain
-
-        apply_capped_trust_gain(
+        change_trust(
             engine.conn,
             engine.log,
             sim_time=now,
@@ -3471,6 +3489,7 @@ def confirm_heir_name(
             delta=trust_delta,
             note=f"Named as heir by {person_ref_token(player['id'])} ({'accepted' if accepts else 'declined'})",
             location_id=player["location_id"],
+            source="named_heir",
         )
     engine.log.append(
         sim_time=now,

@@ -413,29 +413,21 @@ def forfeit_unattended_shifts(
         if emp_id and emp_id != person_id and terms["remaining_minutes"] > 0:
             emp_row = conn.execute("SELECT status FROM people WHERE id = ?", (emp_id,)).fetchone()
             if emp_row is not None and emp_row["status"] == "alive":
-                cur_rel = conn.execute(
-                    "SELECT trust, kind FROM relationships WHERE person_id = ? AND target_id = ?",
-                    (emp_id, person_id),
-                ).fetchone()
-                cur_t = int(cur_rel["trust"]) if cur_rel is not None else 0
+                from methuselah.gateways import change_trust
+
                 trust_delta = terms["boss_trust_delta"]
-                new_t = max(-100, min(100, cur_t + trust_delta))
-                event_log.append(
+                change_trust(
+                    conn,
+                    event_log,
                     sim_time=sim_time,
-                    event_type="relationship_updated",
-                    actor_id=emp_id,
+                    npc_id=emp_id,
+                    target_id=person_id,
+                    delta=trust_delta,
+                    note=f"Walked off {job['title']} with {_fmt_minutes_human(terms['remaining_minutes'])} left",
                     location_id=job["location_id"],
+                    actor_id=emp_id,
                     visibility="private",
-                    payload={
-                        "person_id": emp_id,
-                        "target_id": person_id,
-                        "trust": new_t,
-                        "delta": trust_delta,
-                        "kind": cur_rel["kind"] if cur_rel is not None else "acquaintance",
-                        "note": (
-                            f"Walked off {job['title']} with {_fmt_minutes_human(terms['remaining_minutes'])} left"
-                        ),
-                    },
+                    source="shift_walkoff",
                 )
 
         if partial_wage > 0:

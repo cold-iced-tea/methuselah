@@ -50,9 +50,16 @@ from methuselah.details_and_requests import (
     validate_person_detail,
 )
 from methuselah.events import EventLog
+from methuselah.gateways import (
+    assert_on_station_for_action,
+    change_trust,
+    pay_or_charge,
+    post_balanced_ledger,
+    require_acting_person,
+    spend_player_hours,
+)
 from methuselah.lives import fire_life_tick, resolve_life_turn_choice
 from methuselah.friendship import (
-    apply_capped_trust_gain,
     apply_kept_promise_trust,
     maybe_friend_comes_to_find_player,
     record_meal_sharing_rapport,
@@ -90,6 +97,8 @@ from methuselah.transitions import (
     book_ship_berth,
     handle_carrier_arrive,
     handle_carrier_depart,
+    handle_independent_arrive,
+    handle_independent_depart,
     handle_voyage_depart,
     handle_voyage_outcome,
     person_dies,
@@ -101,7 +110,6 @@ from methuselah.operations import (
     RefusalError,
     ensure_account,
     grant_claim,
-    transfer_money,
 )
 from methuselah.queue import (
     PRIORITY_CONTRACT,
@@ -856,16 +864,16 @@ class Engine:
 
             if opening_lines:
                 opening_lines.insert(0, {"account_id": "system:opening-equity", "delta": -opening_total})
-                self.log.append(
+                post_balanced_ledger(
+                    self.conn,
+                    self.log,
                     sim_time=start_time,
-                    event_type="ledger_posted",
+                    entry_type="opening",
+                    description="Initial world balances",
+                    lines=opening_lines,
                     actor_id="system",
                     visibility="system",
-                    payload={
-                        "entry_type": "opening",
-                        "description": "Initial world balances",
-                        "lines": opening_lines,
-                    },
+                    route_dead_payees=False,
                 )
 
             skills_mod.seed_initial_skills(self.conn, self.log, bundle, start_time)
@@ -1016,6 +1024,8 @@ class Engine:
                     voyage_hours = parse_duration_seconds(dep_cond["voyage_duration"]) // 3600
                 elif isinstance(ship.get("route"), dict) and ship["route"].get("voyage_duration"):
                     voyage_hours = parse_duration_seconds(ship["route"]["voyage_duration"]) // 3600
+                elif berths_list and isinstance(berths_list[0], dict) and berths_list[0].get("voyage_duration"):
+                    voyage_hours = parse_duration_seconds(str(berths_list[0]["voyage_duration"])) // 3600
 
                 self.log.append(
                     sim_time=start_time,
@@ -1583,6 +1593,14 @@ class Engine:
             handle_voyage_depart(self.conn, self.log, due_time=due_time, payload=p)
             return
 
+        if kind == "ship_independent_depart":
+            handle_independent_depart(self.conn, self.log, due_time=due_time, payload=p)
+            return
+
+        if kind == "ship_independent_arrive":
+            handle_independent_arrive(self.conn, self.log, due_time=due_time, payload=p)
+            return
+
         if kind == "contract_expiry":
             handle_contract_expiry(self.conn, self.log, due_time=due_time, contract_id=p["contract_id"])
             return
@@ -2000,9 +2018,12 @@ class Engine:
             details_out=left_shift_details,
         )
 
-        # Advance clock through travel time via the unified spend_time path (never bypasses pending decisions)
-        adv = self._advance_to(
-            arrival_time,
+        # Advance clock through travel time via the single time gateway (never bypasses pending decisions)
+        adv = spend_player_hours(
+            self,
+            activity="move",
+            target_time=arrival_time,
+            check_body=False,
             through=False,
             stop_on_notices=False,
             reason=f"{reason_prefix}:{dest['id']}",
@@ -2317,8 +2338,13 @@ class Engine:
             norm_act_s = re.sub(r"[\s-]+", "_", str(act or "").strip().lower())
             utterance_len = len((topic or subject or "").strip())
             talk_minutes = 3 if (norm_act_s in ("sit_quietly", "comfort") or utterance_len >= 120) else 1
-            adv = self._advance_to(
-                add_duration(start_time, minutes=talk_minutes),
+            adv = spend_player_hours(
+                self,
+                activity="talk",
+                target_time=add_duration(start_time, minutes=talk_minutes),
+                check_body=False,
+                allow_aboard_ship=True,
+                allow_on_salvage=True,
                 through=False,
                 stop_on_notices=False,
                 reason=f"talk:{npc['id']}",
@@ -2732,8 +2758,13 @@ class Engine:
                 fact_query=fact_query,
                 sim_time=now,
             )
-            self._advance_to(
-                add_duration(now, minutes=2),
+            spend_player_hours(
+                self,
+                activity="show",
+                target_time=add_duration(now, minutes=2),
+                check_body=False,
+                allow_aboard_ship=True,
+                allow_on_salvage=True,
                 through=False,
                 stop_on_notices=False,
                 reason=f"show:{npc['id']}",
@@ -2859,7 +2890,7 @@ class Engine:
                     sim_time=now,
                 )
             else:
-                apply_capped_trust_gain(
+                change_trust(
                     self.conn,
                     self.log,
                     sim_time=now,
@@ -2867,6 +2898,7 @@ class Engine:
                     target_id=str(row["promiser_id"]),
                     delta=-15,
                     note=f"Promise broken: {row['summary']}",
+                    source="promise_broken",
                 )
             return {"promise_id": promise_id, "status": status, "time": now}
 
@@ -3062,8 +3094,11 @@ class Engine:
                     if rec_loc != player["location_id"]:
                         raise RefusalError(f"{rec['name']} is not here to receive the delivery right now")
                     self._mark_person_met(rec["id"])
-                adv_del = self._advance_to(
-                    add_duration(now, minutes=5),
+                adv_del = spend_player_hours(
+                    self,
+                    activity="delivery",
+                    target_time=add_duration(now, minutes=5),
+                    check_body=True,
                     through=False,
                     stop_on_notices=False,
                     reason=f"job_deliver:{row['id']}",
@@ -3197,9 +3232,13 @@ class Engine:
                 remaining_minutes=remaining_min,
             )
             before_seq = self.log.last_seq()
-            adv = self._advance_to(
-                target_time,
+            adv = spend_player_hours(
+                self,
+                activity="shift_work",
+                target_time=target_time,
+                check_body=False,
                 through=False,
+                stop_on_notices=True,
                 reason=f"job_work:{row['id']}",
                 actor_id=player["id"],
                 expected_place=row["location_id"],
@@ -3463,8 +3502,14 @@ class Engine:
                 player_row=player,
                 wreck_query=wreck_query,
                 sim_time=now,
-                advance_fn=lambda target_t, reason="salvage_filing": self._advance_to(
-                    target_t, through=False, stop_on_notices=False, reason=reason
+                advance_fn=lambda target_t, reason="salvage_filing": spend_player_hours(
+                    self,
+                    activity="salvage_filing",
+                    target_time=target_t,
+                    check_body=True,
+                    through=False,
+                    stop_on_notices=False,
+                    reason=reason,
                 ),
             )
             self._update_real_clock_anchor()
@@ -3530,8 +3575,15 @@ class Engine:
                 player_row=player,
                 comp_query=comp_query,
                 sim_time=now,
-                advance_fn=lambda target_t, reason="salvage_inspect": self._advance_to(
-                    target_t, through=False, stop_on_notices=False, reason=reason
+                advance_fn=lambda target_t, reason="salvage_inspect": spend_player_hours(
+                    self,
+                    activity="salvage_inspect",
+                    target_time=target_t,
+                    check_body=True,
+                    allow_on_salvage=True,
+                    through=False,
+                    stop_on_notices=False,
+                    reason=reason,
                 ),
             )
             self._update_real_clock_anchor()
@@ -4325,8 +4377,12 @@ class Engine:
                         else (5 if _DRINK_ONLY_RE.search(pay_reason) else 0)
                     )
                     if meal_mins > 0:
-                        adv_meal = self._advance_to(
-                            add_duration(now, minutes=meal_mins),
+                        adv_meal = spend_player_hours(
+                            self,
+                            activity="meal",
+                            target_time=add_duration(now, minutes=meal_mins),
+                            check_body=False,
+                            allow_aboard_ship=True,
                             through=False,
                             stop_on_notices=False,
                             reason=f"meal:{pay_to}",
@@ -4559,7 +4615,7 @@ class Engine:
                                 and account_balance(self.conn, c_acc) < c_amt
                                 and can_npc_cover_hold_commitment(self.conn, c_acc, c_amt)
                             )
-                            transfer_money(
+                            pay_or_charge(
                                 self.conn,
                                 self.log,
                                 sim_time=now,
@@ -4690,8 +4746,11 @@ class Engine:
                     act_id = params["action_id"]
                     cost_minutes = int(params.get("cost_minutes", 15))
                     ship_row = self._validate_berth_inspection_live(ship_id, player)
-                    adv_b = self._advance_to(
-                        add_duration(now, minutes=cost_minutes),
+                    adv_b = spend_player_hours(
+                        self,
+                        activity="berth_inspection",
+                        target_time=add_duration(now, minutes=cost_minutes),
+                        check_body=True,
                         through=False,
                         stop_on_notices=False,
                         reason=f"act:{act_id}",
@@ -4769,8 +4828,12 @@ class Engine:
                             allow_active_shift=False,
                             is_self=True,
                         )
-                        adv_act = self._advance_to(
-                            add_duration(now, minutes=cost_minutes),
+                        adv_act = spend_player_hours(
+                            self,
+                            activity=act.get("id", "situation_act"),
+                            target_time=add_duration(now, minutes=cost_minutes),
+                            check_body=True,
+                            allow_aboard_ship=True,
                             through=False,
                             stop_on_notices=False,
                             reason=f"act:{act_id}",
@@ -5010,8 +5073,11 @@ class Engine:
                         allow_active_shift=False,
                         is_self=True,
                     )
-                    adv_req = self._advance_to(
-                        add_duration(now, minutes=cost_minutes),
+                    adv_req = spend_player_hours(
+                        self,
+                        activity=f"request:{req_id}",
+                        target_time=add_duration(now, minutes=cost_minutes),
+                        check_body=True,
                         through=False,
                         stop_on_notices=False,
                         reason=f"request:{req_id}",
@@ -5022,7 +5088,7 @@ class Engine:
                         raise RefusalError(adv_req.get("stop_reason") or "A pending decision must be resolved first")
                     now = adv_req["time"]
                 if cost_money > 0:
-                    transfer_money(
+                    pay_or_charge(
                         self.conn,
                         self.log,
                         sim_time=now,
@@ -5039,7 +5105,7 @@ class Engine:
                     npc_bal = account_balance(self.conn, str(npc_row["id"]))
                     paid_reward = min(reward_money, max(0, npc_bal))
                     if paid_reward > 0:
-                        transfer_money(
+                        pay_or_charge(
                             self.conn,
                             self.log,
                             sim_time=now,
@@ -5052,7 +5118,7 @@ class Engine:
                             location_id=player["location_id"],
                         )
                 if trust_delta != 0:
-                    applied_td, _ = apply_capped_trust_gain(
+                    applied_td, _ = change_trust(
                         self.conn,
                         self.log,
                         sim_time=now,
@@ -5061,6 +5127,7 @@ class Engine:
                         delta=trust_delta,
                         note=f"Completed request: {rd.get('title') or req_id}",
                         location_id=player["location_id"],
+                        source="request_completed",
                     )
                     trust_delta = applied_td
                 outcomes = rd.get("outcomes") if isinstance(rd.get("outcomes"), dict) else {}
@@ -5112,8 +5179,14 @@ class Engine:
                     lot_id=str(params["lot_id"]),
                     mode=str(params.get("mode", "careful")),
                     sim_time=now,
-                    advance_fn=lambda target_t, reason="salvage_strip": self._advance_to(
-                        target_t, through=False, stop_on_notices=False, reason=reason
+                    advance_fn=lambda target_t, reason="salvage_strip": spend_player_hours(
+                        self,
+                        activity="salvage_strip",
+                        target_time=target_t,
+                        check_body=True,
+                        through=False,
+                        stop_on_notices=False,
+                        reason=reason,
                     ),
                 )
 
@@ -5137,8 +5210,15 @@ class Engine:
                     player_row=player,
                     wreck_id=str(params["wreck_id"]),
                     sim_time=now,
-                    advance_fn=lambda target_t, reason="salvage_launch": self._advance_to(
-                        target_t, through=False, stop_on_notices=False, reason=reason
+                    advance_fn=lambda target_t, reason="salvage_launch": spend_player_hours(
+                        self,
+                        activity="salvage_launch",
+                        target_time=target_t,
+                        check_body=True,
+                        allow_on_salvage=True,
+                        through=False,
+                        stop_on_notices=False,
+                        reason=reason,
                     ),
                 )
 
@@ -5152,8 +5232,15 @@ class Engine:
                     comp_id=str(params["compartment_id"]),
                     mode=str(params.get("mode", "careful")),
                     sim_time=now,
-                    advance_fn=lambda target_t, reason="salvage_work": self._advance_to(
-                        target_t, through=False, stop_on_notices=False, reason=reason
+                    advance_fn=lambda target_t, reason="salvage_work": spend_player_hours(
+                        self,
+                        activity="salvage_work",
+                        target_time=target_t,
+                        check_body=True,
+                        allow_on_salvage=True,
+                        through=False,
+                        stop_on_notices=False,
+                        reason=reason,
                     ),
                     kill_player_fn=lambda player_id, cause, sim_time: person_dies(
                         self.conn,
@@ -5185,8 +5272,15 @@ class Engine:
                     self.log,
                     player_row=player,
                     sim_time=now,
-                    advance_fn=lambda target_t, reason="salvage_return": self._advance_to(
-                        target_t, through=False, stop_on_notices=False, reason=reason
+                    advance_fn=lambda target_t, reason="salvage_return": spend_player_hours(
+                        self,
+                        activity="salvage_return",
+                        target_time=target_t,
+                        check_body=True,
+                        allow_on_salvage=True,
+                        through=False,
+                        stop_on_notices=False,
+                        reason=reason,
                     ),
                 )
 
@@ -5620,18 +5714,18 @@ class Engine:
                     for ef in (rd.get("fail_effects") or [])
                 )
                 if not has_authored_trust:
-                    self.log.append(
+                    change_trust(
+                        self.conn,
+                        self.log,
                         sim_time=now,
-                        event_type="relationship_updated",
-                        actor_id=npc_id_s,
+                        npc_id=npc_id_s,
+                        target_id=player["id"],
+                        delta=-8,
+                        note=f"Request failed: {rd.get('title') or rd['id']}",
                         location_id=player["location_id"],
+                        actor_id=npc_id_s,
                         visibility="private",
-                        payload={
-                            "person_id": npc_id_s,
-                            "target_id": player["id"],
-                            "trust_delta": -8,
-                            "note": f"Request failed: {rd.get('title') or rd['id']}",
-                        },
+                        source="request_failed",
                     )
             eff_summary = apply_request_effects(
                 self.conn,

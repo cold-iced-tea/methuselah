@@ -23,9 +23,10 @@ from methuselah.clock import (
     seconds_between,
 )
 from methuselah.events import EventLog, canonical_json
+from methuselah.gateways import change_trust, pay_or_charge, post_balanced_ledger
 from methuselah.ledger import account_balance
 from methuselah.lodging import default_opening_lodging, schedule_initial_bunk_tick
-from methuselah.operations import RefusalError, ensure_account, transfer_money
+from methuselah.operations import RefusalError, ensure_account
 from methuselah.refs import person_ref_token
 from methuselah.queue import (
     PRIORITY_CONTRACT,
@@ -627,7 +628,7 @@ def settle_estate_receivable(
 
     p_row = conn.execute("SELECT * FROM people WHERE id = ?", (original_payee_id,)).fetchone()
     if p_row is None or p_row["status"] == "alive":
-        transfer_money(
+        pay_or_charge(
             conn,
             event_log,
             sim_time=sim_time,
@@ -640,6 +641,8 @@ def settle_estate_receivable(
             location_id=location_id,
             allow_default=allow_default,
             debt_id=debt_id,
+            route_dead_payee=False,
+            allow_dead_payer=True,
         )
         return original_payee_id, event_log.last_seq()
 
@@ -677,7 +680,7 @@ def settle_estate_receivable(
                 )
             last_seq = event_log.last_seq()
         else:
-            transfer_money(
+            pay_or_charge(
                 conn,
                 event_log,
                 sim_time=sim_time,
@@ -690,6 +693,8 @@ def settle_estate_receivable(
                 location_id=location_id,
                 allow_default=allow_default,
                 debt_id=eo["debt_id"],
+                route_dead_payee=False,
+                allow_dead_payer=True,
             )
             last_seq = event_log.last_seq()
         event_log.append(
@@ -754,7 +759,7 @@ def settle_estate_receivable(
             )
             last_seq = event_log.last_seq()
         else:
-            transfer_money(
+            pay_or_charge(
                 conn,
                 event_log,
                 sim_time=sim_time,
@@ -767,6 +772,8 @@ def settle_estate_receivable(
                 location_id=location_id,
                 allow_default=allow_default,
                 debt_id=ed["id"],
+                route_dead_payee=False,
+                allow_dead_payer=True,
             )
             last_seq = event_log.last_seq()
         remaining_to_distribute -= pay_part
@@ -789,7 +796,7 @@ def settle_estate_receivable(
             last_seq = event_log.last_seq()
         else:
             full_desc = f"{note}: {description}" if note else description
-            transfer_money(
+            pay_or_charge(
                 conn,
                 event_log,
                 sim_time=sim_time,
@@ -802,6 +809,8 @@ def settle_estate_receivable(
                 location_id=location_id,
                 allow_default=allow_default,
                 debt_id=debt_id if remaining_to_distribute == amount else None,
+                route_dead_payee=False,
+                allow_dead_payer=True,
             )
             last_seq = event_log.last_seq()
             if debt_id and remaining_to_distribute < amount:
@@ -917,7 +926,7 @@ def settle_credit_line_from_cash(
         if bal <= 0 or rem <= 0:
             break
         pay_amt = min(bal, rem)
-        transfer_money(
+        pay_or_charge(
             conn,
             event_log,
             sim_time=sim_time,
@@ -929,6 +938,7 @@ def settle_credit_line_from_cash(
             actor_id=actor_id,
             location_id=location_id,
             debt_id=d["id"],
+            allow_dead_payer=True,
         )
         total_repaid += pay_amt
     return total_repaid
@@ -1213,17 +1223,17 @@ def handle_loan_due(
                 )
         payee_row = conn.execute("SELECT status FROM people WHERE id = ?", (payee_id,)).fetchone()
         if payer_row is not None and payer_row["status"] == "alive" and payee_row is not None and payee_row["status"] == "alive":
-            event_log.append(
+            change_trust(
+                conn,
+                event_log,
                 sim_time=due_time,
-                event_type="relationship_updated",
-                actor_id=payee_id,
+                npc_id=str(payee_id),
+                target_id=str(payer_id),
+                delta=-15,
+                note=f"Defaulted on loan at maturity ({shortfall} scrip unpaid).",
+                actor_id=str(payee_id),
                 visibility="private",
-                payload={
-                    "person_id": payee_id,
-                    "target_id": payer_id,
-                    "trust_delta": -15,
-                    "note": f"Defaulted on loan at maturity ({shortfall} scrip unpaid).",
-                },
+                source="loan_default",
             )
         finalize_estate_if_closed(conn, event_log, sim_time=due_time, person_id=payee_id)
         if not payer_alive:
@@ -1353,7 +1363,7 @@ def finalize_estate_if_closed(
             cred_dest, _ = resolve_receivable_destination(
                 conn, event_log, sim_time=sim_time, original_payee_id=d["creditor_account_id"]
             )
-            transfer_money(
+            pay_or_charge(
                 conn,
                 event_log,
                 sim_time=sim_time,
@@ -1364,6 +1374,8 @@ def finalize_estate_if_closed(
                 entry_type="estate_settlement",
                 actor_id="system",
                 debt_id=d["id"],
+                route_dead_payee=False,
+                allow_dead_payer=True,
             )
         shortfall = remaining - pay_amt
         if shortfall > 0:
@@ -1407,7 +1419,7 @@ def finalize_estate_if_closed(
             conn, event_log, sim_time=sim_time, original_payee_id=person_id
         )
         if dest != person_id:
-            transfer_money(
+            pay_or_charge(
                 conn,
                 event_log,
                 sim_time=sim_time,
@@ -1417,6 +1429,8 @@ def finalize_estate_if_closed(
                 description=note or f"Final estate distribution for {person_ref_token(person_id)}",
                 entry_type="estate_settlement",
                 actor_id="system",
+                route_dead_payee=False,
+                allow_dead_payer=True,
             )
 
     # 4. Cascade to any deceased payees whose receivables just defaulted
@@ -1455,7 +1469,7 @@ def handle_estate_release(
                     name="Ceres Public Estate Auction",
                     allow_negative=False,
                 )
-            transfer_money(
+            pay_or_charge(
                 conn,
                 event_log,
                 sim_time=due_time,
@@ -1465,6 +1479,7 @@ def handle_estate_release(
                 description=f"Delayed 10-day probate estate release from {person_ref_token(deceased_id)}",
                 entry_type="inheritance" if dest != "public-auction" else "estate_auction",
                 actor_id="system",
+                route_dead_payee=False,
             )
     # Once probate ends, any claim where the heir owed the deceased merges cleanly as settled.
     extinguish_self_owed_obligations_and_debts(
@@ -2497,17 +2512,17 @@ def refund_hold_account(
     if remaining != 0:
         return 0
 
-    event_log.append(
+    post_balanced_ledger(
+        conn,
+        event_log,
         sim_time=sim_time,
-        event_type="ledger_posted",
+        entry_type="contract_refund",
+        description=f"Refund held funds from {hold_account_id} ({reason})",
+        lines=lines,
         actor_id=actor_id,
         location_id=location_id,
         visibility="public",
-        payload={
-            "entry_type": "contract_refund",
-            "description": f"Refund held funds from {hold_account_id} ({reason})",
-            "lines": lines,
-        },
+        route_dead_payees=True,
     )
     event_log.append(
         sim_time=sim_time,
@@ -2618,7 +2633,7 @@ def offer_contract_now(
                 and account_balance(conn, cid_acc) < c_amt
                 and can_npc_cover_hold_commitment(conn, cid_acc, c_amt)
             )
-            transfer_money(
+            pay_or_charge(
                 conn,
                 event_log,
                 sim_time=sim_time,
@@ -2746,20 +2761,20 @@ def sign_contract_now(
             )
             dest_is_person = conn.execute("SELECT 1 FROM people WHERE id = ?", (dest_payee,)).fetchone() is not None
             dest_label = person_ref_token(dest_payee) if dest_is_person else dest_payee
-            event_log.append(
+            post_balanced_ledger(
+                conn,
+                event_log,
                 sim_time=sim_time,
-                event_type="ledger_posted",
+                entry_type="contract_release",
+                description=f"Release held funds for {contract_id} to {dest_label}",
+                lines=[
+                    {"account_id": hold_account_id, "delta": -held},
+                    {"account_id": dest_payee, "delta": held},
+                ],
                 actor_id=signer_id,
                 location_id=location_id,
                 visibility="public",
-                payload={
-                    "entry_type": "contract_release",
-                    "description": f"Release held funds for {contract_id} to {dest_label}",
-                    "lines": [
-                        {"account_id": hold_account_id, "delta": -held},
-                        {"account_id": dest_payee, "delta": held},
-                    ],
-                },
+                route_dead_payees=True,
             )
             event_log.append(
                 sim_time=sim_time,
@@ -3111,7 +3126,7 @@ def settle_voyage_arrival(
                 name="External Belt Cargo Settlement",
                 allow_negative=True,
             )
-            transfer_money(
+            pay_or_charge(
                 conn,
                 event_log,
                 sim_time=sim_time,
@@ -3992,7 +4007,7 @@ def handle_employer_revenue_tick(
                 name=str(cfg["source_name"]),
                 allow_negative=True,
             )
-            transfer_money(
+            pay_or_charge(
                 conn,
                 event_log,
                 sim_time=due_time,
@@ -4227,7 +4242,7 @@ def settle_dead_credit_line(
     cash = account_balance(conn, person_id) if conn.execute("SELECT 1 FROM accounts WHERE id = ?", (person_id,)).fetchone() else 0
     paid_from_cash = min(max(0, cash), owed)
     if paid_from_cash > 0:
-        transfer_money(
+        pay_or_charge(
             conn,
             event_log,
             sim_time=sim_time,
@@ -4237,6 +4252,7 @@ def settle_dead_credit_line(
             description=f"Estate cash applied to close credit line for {person_ref_token(person_id)}",
             entry_type="estate_settlement",
             actor_id="system",
+            allow_dead_payer=True,
         )
         owed -= paid_from_cash
     if owed > 0:
@@ -4249,7 +4265,7 @@ def settle_dead_credit_line(
             name="Uncollectable Estate Credit Write-off",
             allow_negative=True,
         )
-        transfer_money(
+        pay_or_charge(
             conn,
             event_log,
             sim_time=sim_time,

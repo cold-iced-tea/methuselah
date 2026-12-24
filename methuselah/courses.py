@@ -15,8 +15,9 @@ from typing import Any, Callable
 
 from methuselah.clock import add_duration, deterministic_float, format_human_time
 from methuselah.events import EventLog
+from methuselah.gateways import assert_on_station_for_action, pay_or_charge, require_acting_person
 from methuselah.ledger import account_balance
-from methuselah.operations import RefusalError, ensure_account, transfer_money
+from methuselah.operations import RefusalError, ensure_account
 from methuselah.refs import person_ref_token
 from methuselah.skills import (
     RANK_ORDER,
@@ -373,7 +374,16 @@ def enroll_in_course(
         owner_id=issuer_account,
         name=issuer_name,
     )
-    transfer_money(
+    assert_on_station_for_action(conn, pid, action_label="enroll in a course")
+    if course.get("instructor_id"):
+        require_acting_person(
+            conn,
+            str(course["instructor_id"]),
+            sim_time=sim_time,
+            action_label=f"enroll in {course['name']}",
+            required_office="course_instructor",
+        )
+    pay_or_charge(
         conn,
         event_log,
         sim_time=sim_time,
@@ -652,7 +662,7 @@ def run_course_exam(
             owner_id=issuer_account,
             name=issuer_name,
         )
-        transfer_money(
+        pay_or_charge(
             conn,
             event_log,
             sim_time=sim_time,

@@ -16,8 +16,9 @@ from typing import Any
 
 from methuselah.clock import add_duration, parse_sim_time
 from methuselah.events import EventLog
+from methuselah.gateways import change_trust, pay_or_charge, require_acting_person
 from methuselah.knowledge import person_knows
-from methuselah.operations import RefusalError, transfer_money
+from methuselah.operations import RefusalError
 from methuselah.queue import schedule_due_event
 from methuselah.refs import person_ref_token
 from methuselah.world import effective_person_location, get_meta
@@ -1316,9 +1317,62 @@ def on_person_unavailable(
     sim_time: str,
     reason: str = "person_died",
 ) -> int:
-    """Close any active life turns cleanly when a resident dies, goes missing, or departs."""
+    """Close any active life turns cleanly when a resident dies, goes missing, or departs.
+
+    On death/missing, also closes active turns on OTHER residents whose `other_person_id`
+    was the person who died or went missing (so nobody keeps waiting on a dead person).
+    """
+    is_death_like = reason in ("person_died", "person_missing")
+    if is_death_like:
+        rows = conn.execute(
+            """
+            SELECT turn_id, person_id, other_person_id
+            FROM resident_life_turns
+            WHERE status = 'active' AND (person_id = ? OR other_person_id = ?)
+            ORDER BY created_event_seq ASC
+            """,
+            (person_id, person_id),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT turn_id, person_id, other_person_id FROM resident_life_turns WHERE person_id = ? AND status = 'active' ORDER BY created_event_seq ASC",
+            (person_id,),
+        ).fetchall()
+    closed = 0
+    for r in rows:
+        is_other = str(r["person_id"]) != person_id
+        summary = (
+            f"Ended after other person became unavailable ({reason})."
+            if is_other
+            else f"Ended ({reason})."
+        )
+        event_log.append(
+            sim_time=sim_time,
+            event_type="life_turn_resolved",
+            actor_id="system",
+            location_id=None,
+            visibility="system",
+            payload={
+                "turn_id": str(r["turn_id"]),
+                "status": "ended_by_death" if is_death_like else "ended",
+                "resolution_kind": f"other_{reason}" if is_other else reason,
+                "resolution_summary": summary,
+            },
+        )
+        closed += 1
+    return closed
+
+
+def on_person_becomes_player_lives(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    sim_time: str,
+) -> int:
+    """Close any active NPC life turns on a resident who has just taken over as the player."""
     rows = conn.execute(
-        "SELECT turn_id FROM resident_life_turns WHERE person_id = ? AND status = 'active'",
+        "SELECT turn_id FROM resident_life_turns WHERE person_id = ? AND status = 'active' ORDER BY created_event_seq ASC",
         (person_id,),
     ).fetchall()
     closed = 0
@@ -1331,9 +1385,9 @@ def on_person_unavailable(
             visibility="system",
             payload={
                 "turn_id": str(r["turn_id"]),
-                "status": "ended_by_death" if reason in ("person_died", "person_missing") else "ended",
-                "resolution_kind": reason,
-                "resolution_summary": f"Ended ({reason}).",
+                "status": "ended_by_takeover",
+                "resolution_kind": "became_player",
+                "resolution_summary": "Closed when resident became the active player.",
             },
         )
         closed += 1
@@ -1646,9 +1700,12 @@ def resolve_life_turn_choice(
         raise RefusalError("No such active life turn")
 
     npc_id = str(row["person_id"])
-    npc_row = conn.execute("SELECT * FROM people WHERE id = ?", (npc_id,)).fetchone()
-    if npc_row is None or str(npc_row["status"]) != "alive":
-        raise RefusalError("That person is not available")
+    npc_row = require_acting_person(
+        conn,
+        npc_id,
+        sim_time=sim_time,
+        action_label="resolve this life turn",
+    )
     tier = closeness_tier_for_viewer(conn, player_id, npc_row, sim_time)
     if tier != "friend":
         raise RefusalError("They have not opened up to you enough for that")
@@ -1661,7 +1718,7 @@ def resolve_life_turn_choice(
 
     cost_money = int(chosen.get("cost_money", 0) or 0)
     if cost_money > 0:
-        transfer_money(
+        pay_or_charge(
             conn,
             event_log,
             sim_time=sim_time,
@@ -1671,6 +1728,7 @@ def resolve_life_turn_choice(
             description=f"Personal help ({chosen.get('label') or choice_id})",
             actor_id=player_id,
             location_id=place_id,
+            route_dead_payee=False,
         )
 
     outcome_kind = str(chosen.get("outcome_kind") or "resolved_with_player")
@@ -1702,19 +1760,20 @@ def resolve_life_turn_choice(
 
     tdelta = int(chosen.get("trust_delta", 0) or 0)
     if tdelta != 0:
-        event_log.append(
+        applied_td, _ = change_trust(
+            conn,
+            event_log,
             sim_time=sim_time,
-            event_type="relationship_updated",
-            actor_id=player_id,
+            npc_id=npc_id,
+            target_id=player_id,
+            delta=tdelta,
+            note=f"life_turn:{turn_id}:{choice_id}",
             location_id=place_id,
+            actor_id=player_id,
             visibility="private",
-            payload={
-                "person_id": npc_id,
-                "target_id": player_id,
-                "trust_delta": tdelta,
-                "note": f"life_turn:{turn_id}:{choice_id}",
-            },
+            source="life_turn",
         )
+        tdelta = applied_td
     return {
         "turn_id": turn_id,
         "person_id": npc_id,
