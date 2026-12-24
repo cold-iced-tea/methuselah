@@ -1,0 +1,713 @@
+"""Fifteenth additions Part 6: Friendship is play.
+
+Builds observable, number-free relationship behaviour from public player-resident
+history: greeting by name, saving a seat, asking how it went, coming to find the
+player, introducing someone they like, confiding personally, and cooling when the
+player is unreliable.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+from typing import Any
+
+from methuselah.clock import add_duration, parse_sim_time, weekday_and_minutes
+from methuselah.details_and_requests import (
+    person_details_list,
+    person_life_dict,
+    person_remembered_answers,
+    person_request_states,
+)
+from methuselah.events import EventLog
+from methuselah.knowledge import get_attribute
+from methuselah.world import effective_person_location, is_place_open
+
+_RETURN_PROMISE_RE = re.compile(
+    r"\b(?:come\s+back|return|back\s+(?:before|by|later|tomorrow|tonight|soon)|"
+    r"check\s+in|drop\s+by|stop\s+by|see\s+you\s+(?:later|tomorrow|again|back)|visit\s+again)\b",
+    re.IGNORECASE,
+)
+
+_MEAL_REASON_RE = re.compile(
+    r"\b(?:bowl|noodles?|broth|meal|tea|coffee|drink|cup|breakfast|lunch|dinner|supper|food|eat)\b",
+    re.IGNORECASE,
+)
+
+
+def _current_trust(conn: sqlite3.Connection, npc_id: str, player_id: str) -> int:
+    row = conn.execute(
+        "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
+        (npc_id, player_id),
+    ).fetchone()
+    return int(row["trust"]) if row is not None else 0
+
+
+def _adjust_trust(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    npc_id: str,
+    player_id: str,
+    delta: int,
+    note: str,
+    location_id: str | None = None,
+) -> int:
+    cur = _current_trust(conn, npc_id, player_id)
+    new_t = max(-100, min(100, cur + int(delta)))
+    rel = conn.execute(
+        "SELECT kind FROM relationships WHERE person_id = ? AND target_id = ?",
+        (npc_id, player_id),
+    ).fetchone()
+    kind = str(rel["kind"]) if (rel is not None and rel["kind"]) else "acquaintance"
+    event_log.append(
+        sim_time=sim_time,
+        event_type="relationship_updated",
+        actor_id=npc_id,
+        location_id=location_id,
+        visibility="private",
+        payload={
+            "person_id": npc_id,
+            "target_id": player_id,
+            "trust": new_t,
+            "trust_delta": int(delta),
+            "kind": kind,
+            "note": note,
+        },
+    )
+    return new_t
+
+
+def _interaction_stats(
+    conn: sqlite3.Connection, viewer_id: str, npc_id: str
+) -> dict[str, Any]:
+    """Gather public interaction counts strictly scoped to `(viewer_id, npc_id)`."""
+    days: set[str] = set()
+    last_talk_time: str | None = None
+    last_subject = ""
+
+    for row in conn.execute(
+        """
+        SELECT sim_time, payload_json FROM events
+        WHERE event_type = ? AND actor_id = ? AND payload_json LIKE ?
+        ORDER BY seq ASC
+        """,
+        ("dialogue_talked", viewer_id, f'%"{npc_id}"%'),
+    ).fetchall():
+        try:
+            p = json.loads(row["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        if p.get("person_id") != npc_id:
+            continue
+        days.add(str(row["sim_time"])[:10])
+        last_talk_time = str(row["sim_time"])
+        t = str(p.get("topic") or "").strip()
+        if t and len(t) >= 4:
+            last_subject = t[:120]
+
+    for row in conn.execute(
+        """
+        SELECT sim_time, subject, player_said FROM person_exchanges
+        WHERE player_id = ? AND person_id = ?
+        ORDER BY created_event_seq ASC
+        """,
+        (viewer_id, npc_id),
+    ).fetchall():
+        days.add(str(row["sim_time"])[:10])
+        last_talk_time = str(row["sim_time"])
+        subj = str(row["subject"] or row["player_said"] or "").strip()
+        if subj:
+            last_subject = subj[:120]
+
+    promises_kept = 0
+    promises_broken = 0
+    last_kept_text = ""
+    last_broken_text = ""
+    for pr in conn.execute(
+        """
+        SELECT status, summary FROM promises
+        WHERE promiser_id = ? AND promisee_id = ?
+        ORDER BY created_event_seq ASC
+        """,
+        (viewer_id, npc_id),
+    ).fetchall():
+        if pr["status"] == "kept":
+            promises_kept += 1
+            last_kept_text = str(pr["summary"] or "")
+        elif pr["status"] == "broken":
+            promises_broken += 1
+            last_broken_text = str(pr["summary"] or "")
+
+    # Requests resolved by viewer_id specifically (so heirs do not inherit predecessor credit)
+    requests_done = 0
+    requests_failed = 0
+    for ev in conn.execute(
+        """
+        SELECT payload_json FROM events
+        WHERE event_type = ? AND actor_id = ?
+        ORDER BY seq ASC
+        """,
+        ("person_request_updated", viewer_id),
+    ).fetchall():
+        try:
+            p = json.loads(ev["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        if p.get("person_id") != npc_id:
+            continue
+        if p.get("status") == "done":
+            requests_done += 1
+        elif p.get("status") == "failed":
+            requests_failed += 1
+
+    # Hostile incidents & visit/meal rapport days by viewer_id
+    hostile_count = 0
+    for ev in conn.execute(
+        """
+        SELECT sim_time, payload_json FROM events
+        WHERE event_type = ? AND actor_id = ?
+        ORDER BY seq ASC
+        """,
+        ("relationship_updated", npc_id),
+    ).fetchall():
+        try:
+            p = json.loads(ev["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        if p.get("target_id") != viewer_id:
+            continue
+        note = str(p.get("note") or "").lower()
+        if note.startswith(("visit_rapport:", "shared_meal:")):
+            days.add(str(ev["sim_time"])[:10])
+        if any(w in note for w in ("threat", "insult", "lie", "hostile")):
+            hostile_count += 1
+
+    return {
+        "days_seen": len(days),
+        "last_talk_time": last_talk_time,
+        "last_subject": last_subject,
+        "promises_kept": promises_kept,
+        "promises_broken": promises_broken,
+        "last_kept_text": last_kept_text,
+        "last_broken_text": last_broken_text,
+        "requests_done": requests_done,
+        "requests_failed": requests_failed,
+        "hostile_count": hostile_count,
+    }
+
+
+def relationship_profile(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    npc_row: sqlite3.Row,
+    sim_time: str,
+    *,
+    base_mood: str = "",
+) -> dict[str, Any]:
+    """Return observable, number-free relationship standing, mood, and behavioural cues."""
+    from methuselah.visibility import _authored_referred_as_map, met_person_ids
+
+    npc_id = str(npc_row["id"])
+    met_ids = met_person_ids(conn, viewer_id)
+    introduced = npc_id in met_ids
+    trust = _current_trust(conn, npc_id, viewer_id)
+    stats = _interaction_stats(conn, viewer_id, npc_id)
+    details = person_details_list(conn, npc_id)
+    answers = person_remembered_answers(conn, npc_id)
+
+    days_seen = stats["days_seen"]
+    kept = stats["promises_kept"]
+    broken = stats["promises_broken"]
+    req_done = stats["requests_done"]
+    req_fail = stats["requests_failed"]
+    hostile = stats["hostile_count"]
+
+    if not introduced:
+        standing = "stranger"
+    elif (
+        trust <= -10
+        or broken >= 2
+        or (broken >= 1 and kept == 0 and trust < 10)
+        or (req_fail >= 2 and trust < 5)
+        or (hostile >= 1 and trust < 0)
+    ):
+        standing = "strained"
+    elif (
+        (trust >= 40 and broken == 0)
+        or (days_seen >= 5 and trust >= 28 and broken == 0)
+        or (days_seen >= 4 and kept >= 2 and trust >= 24 and broken == 0)
+    ):
+        standing = "confidant"
+    elif (
+        (trust >= 22 and broken == 0)
+        or (days_seen >= 3 and trust >= 15 and broken == 0)
+        or (days_seen >= 2 and (kept >= 1 or req_done >= 1) and trust >= 14 and broken == 0)
+    ):
+        standing = "friend"
+    elif (
+        (trust >= 8 and broken == 0)
+        or (days_seen >= 2 and trust >= 5 and broken == 0)
+        or (kept >= 1 and broken == 0)
+        or (req_done >= 1 and broken == 0)
+    ):
+        standing = "familiar"
+    else:
+        standing = "acquaintance"
+
+    # Mood follows what happened between them
+    if standing == "strained":
+        if broken > 0:
+            mood = "Cool and guarded; still remembers you did not keep your word."
+        elif req_fail > 0:
+            mood = "Wary and terse; not counting on you right now."
+        else:
+            mood = "Wary and tight-lipped after past friction."
+    elif standing == "confidant":
+        mood = "Unusually open and at ease; speaks to you like someone they truly trust."
+    elif standing == "friend":
+        mood = "Warm, relaxed, and genuinely glad to see you."
+    elif standing == "familiar":
+        if kept > 0:
+            mood = "Warmed and easy; glad you kept your word."
+        elif req_done > 0:
+            mood = "Warm and appreciative after you came through for them."
+        else:
+            mood = "Comfortable and glad to see a familiar face."
+    else:
+        mood = base_mood or "Steady and occupied with the day."
+
+    greets_by_name = standing in ("familiar", "friend", "confidant")
+    seat_saved = standing in ("familiar", "friend", "confidant")
+
+    follow_up_cue: str | None = None
+    if standing in ("familiar", "friend", "confidant"):
+        if stats["last_kept_text"]:
+            follow_up_cue = f"Warmly note that they kept their word ({stats['last_kept_text'][:80]}) and ask how things have been going."
+        elif answers:
+            follow_up_cue = f"Remember what they told you earlier ('{answers[-1]['answer'][:70]}') and ask how things went."
+        elif stats["last_subject"]:
+            follow_up_cue = f"Ask naturally how things went since you last spoke."
+
+    # Friend introduction/vouch cue from public life.likes (never leaks unmet full names!)
+    can_introduce: dict[str, Any] | None = None
+    if standing in ("friend", "confidant"):
+        life = person_life_dict(npc_row)
+        referred_map = _authored_referred_as_map(conn)
+        candidates_intro: list[tuple[int, int, str, sqlite3.Row, bool]] = []
+        for idx, liked_id in enumerate(life.get("likes") or []):
+            lid = str(liked_id)
+            lrow = conn.execute("SELECT * FROM people WHERE id = ? AND status = 'alive'", (lid,)).fetchone()
+            if lrow is None or lid == viewer_id:
+                continue
+            already_vouched = bool(get_attribute(conn, viewer_id, f"vouched:{lid}", False))
+            # Prefer unvouched first, then unmet first so friends introduce someone new
+            priority = (0 if not already_vouched else 2) + (0 if lid not in met_ids else 1)
+            candidates_intro.append((priority, idx, lid, lrow, already_vouched))
+        if candidates_intro:
+            candidates_intro.sort(key=lambda item: (item[0], item[1]))
+            _, _, lid, lrow, already_vouched = candidates_intro[0]
+            label = str(lrow["name"]) if lid in met_ids else (referred_map.get(lid) or "a friend of mine")
+            place_id = lrow["job_place_id"] or lrow["home_place_id"]
+            prow = conn.execute("SELECT name FROM places WHERE id = ?", (place_id,)).fetchone() if place_id else None
+            can_introduce = {
+                "who": label,
+                "target_id": lid if lid in met_ids else None,
+                "where": str(prow["name"]) if prow is not None else None,
+                "already_vouched": already_vouched,
+            }
+
+    # Confiding cue at confidant stage (same shape whether resident has a secret or not)
+    confides_personal: str | None = None
+    if standing == "confidant":
+        life = person_life_dict(npc_row)
+        amb = str(life.get("ambition") or "").strip()
+        proud = str(life.get("proud_of") or "").strip()
+        bits = [b for b in (amb, proud) if b]
+        if bits:
+            confides_personal = "Ready to confide personally without holding back: " + " / ".join(bits)
+        else:
+            confides_personal = "Ready to speak openly and confide things they do not share with strangers."
+
+    unreliable_note: str | None = None
+    if standing == "strained":
+        if broken > 0 and stats["last_broken_text"]:
+            unreliable_note = f"Remembers your broken promise ('{stats['last_broken_text'][:80]}') and keeps you at arm's length."
+        elif broken > 0:
+            unreliable_note = "Remembers you broke your word and keeps you at arm's length."
+        elif req_fail > 0:
+            unreliable_note = "Remembers you fell through on a favour and stays guarded."
+
+    visible_cues: list[str] = []
+    if standing == "strained":
+        visible_cues.append("stays cool and brief; does not save you a seat or warm up easily")
+    else:
+        if greets_by_name:
+            visible_cues.append("greets you by name")
+        if seat_saved:
+            visible_cues.append("saves you a seat or makes room beside them")
+        if follow_up_cue:
+            visible_cues.append("asks how things went since you last spoke")
+        if can_introduce and not can_introduce.get("already_vouched"):
+            visible_cues.append(f"happy to introduce you to {can_introduce['who']}")
+        if confides_personal:
+            visible_cues.append("speaks openly about things they rarely tell anyone")
+
+    out: dict[str, Any] = {
+        "standing": standing,
+        "mood": mood,
+        "greets_by_name": greets_by_name,
+        "seat_saved": seat_saved,
+    }
+    if visible_cues:
+        out["visible_cues"] = visible_cues
+    if follow_up_cue:
+        out["follow_up_cue"] = follow_up_cue
+    if can_introduce:
+        out["can_introduce"] = can_introduce
+    if confides_personal:
+        out["confides_personal"] = confides_personal
+    if unreliable_note:
+        out["unreliable_note"] = unreliable_note
+    if details and standing in ("familiar", "friend", "confidant"):
+        out["shared_details_remembered"] = True
+    return out
+
+
+def record_daily_visit_rapport(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    npc: sqlite3.Row,
+    player_id: str,
+    place_id: str,
+    sim_time: str,
+) -> None:
+    """Build steady rapport across distinct visits/days (capped to prevent 0-minute farming)."""
+    npc_id = str(npc["id"])
+    cur = _current_trust(conn, npc_id, player_id)
+    if cur < -5:
+        return
+    # Respect broken promises: if player broke a promise and hasn't kept one since, require a kept promise first
+    last_pr = conn.execute(
+        """
+        SELECT status FROM promises
+        WHERE promiser_id = ? AND promisee_id = ? AND status IN ('kept', 'broken')
+        ORDER BY created_event_seq DESC LIMIT 1
+        """,
+        (player_id, npc_id),
+    ).fetchone()
+    if last_pr is not None and last_pr["status"] == "broken":
+        return
+
+    day_str = sim_time[:10]
+    hour = parse_sim_time(sim_time).hour
+    slot = "am" if hour < 13 else "pm"
+    tag = f"visit_rapport:{day_str}:{slot}"
+    already = conn.execute(
+        """
+        SELECT 1 FROM events
+        WHERE event_type = ? AND actor_id = ? AND payload_json LIKE ?
+        LIMIT 1
+        """,
+        ("relationship_updated", npc_id, f"%{tag}%"),
+    ).fetchone()
+    if already is not None:
+        return
+    _adjust_trust(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        npc_id=npc_id,
+        player_id=player_id,
+        delta=3,
+        note=tag,
+        location_id=place_id,
+    )
+
+
+def record_meal_sharing_rapport(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    player_id: str,
+    payee_id: str,
+    place_id: str,
+    sim_time: str,
+    reason: str,
+) -> None:
+    """Sharing a meal/tea warms the counter owner and any present friend mentioned in the payment."""
+    if not _MEAL_REASON_RE.search(reason or ""):
+        return
+    day_str = sim_time[:10]
+    tag = f"shared_meal:{day_str}"
+    targets: list[str] = []
+    payee_row = conn.execute("SELECT id, status FROM people WHERE id = ?", (payee_id,)).fetchone()
+    if payee_row is not None and payee_row["status"] == "alive":
+        targets.append(str(payee_id))
+
+    low_r = (reason or "").lower()
+    for prow in conn.execute("SELECT * FROM people WHERE is_player = 0 AND status = 'alive'").fetchall():
+        pid = str(prow["id"])
+        if pid in targets:
+            continue
+        loc, _ = effective_person_location(conn, prow, sim_time)
+        if loc != place_id:
+            continue
+        first = str(prow["name"] or "").split()[0].lower()
+        if len(first) >= 3 and re.search(rf"\b{re.escape(first)}\b", low_r):
+            targets.append(pid)
+
+    for tid in targets:
+        cur = _current_trust(conn, tid, player_id)
+        if cur < -10:
+            continue
+        already = conn.execute(
+            """
+            SELECT 1 FROM events
+            WHERE event_type = ? AND actor_id = ? AND payload_json LIKE ?
+            LIMIT 1
+            """,
+            ("relationship_updated", tid, f"%{tag}%"),
+        ).fetchone()
+        if already is not None:
+            continue
+        _adjust_trust(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            npc_id=tid,
+            player_id=player_id,
+            delta=3,
+            note=tag,
+            location_id=place_id,
+        )
+
+
+def auto_keep_return_promise_on_talk(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    player_id: str,
+    npc_id: str,
+    place_id: str,
+    sim_time: str,
+) -> list[str]:
+    """If the player left and came back to someone they promised to return to, mark that promise kept and warm them."""
+    from methuselah import improvise
+
+    kept_ids: list[str] = []
+    open_rows = conn.execute(
+        """
+        SELECT id, summary, created_event_seq FROM promises
+        WHERE promiser_id = ? AND promisee_id = ? AND status = 'open'
+        ORDER BY created_event_seq ASC
+        """,
+        (player_id, npc_id),
+    ).fetchall()
+    for pr in open_rows:
+        summ = str(pr["summary"] or "")
+        if not _RETURN_PROMISE_RE.search(summ):
+            continue
+        # Only count as returning if the player actually moved after making the promise
+        moved = conn.execute(
+            """
+            SELECT 1 FROM events
+            WHERE event_type = ? AND actor_id = ? AND seq > ?
+            LIMIT 1
+            """,
+            ("person_moved", player_id, int(pr["created_event_seq"])),
+        ).fetchone()
+        if moved is None:
+            continue
+        improvise.close_appointment_promise(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            prom_id=str(pr["id"]),
+            player_id=player_id,
+            status="kept",
+            note="Returned as promised.",
+            actor_id=player_id,
+            cancel_reason="promise_kept",
+        )
+        _adjust_trust(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            npc_id=npc_id,
+            player_id=player_id,
+            delta=10,
+            note=f"Promise kept: {summ}",
+            location_id=place_id,
+        )
+        kept_ids.append(str(pr["id"]))
+    return kept_ids
+
+
+def maybe_vouch_or_introduce_friend(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    npc: sqlite3.Row,
+    player_id: str,
+    place_id: str,
+    sim_time: str,
+    standing: str,
+    mark_person_met: Any,
+) -> dict[str, Any] | None:
+    """When a friend/confidant likes another resident, vouch for the player (or introduce them if present)."""
+    if standing not in ("friend", "confidant"):
+        return None
+    from methuselah.visibility import _authored_referred_as_map, met_person_ids
+
+    met_ids = met_person_ids(conn, player_id)
+    life = person_life_dict(npc)
+    candidates: list[tuple[int, int, str, sqlite3.Row]] = []
+    for idx, liked_id in enumerate(life.get("likes") or []):
+        lid = str(liked_id)
+        lrow = conn.execute("SELECT * FROM people WHERE id = ? AND status = 'alive'", (lid,)).fetchone()
+        if lrow is None or lid == player_id:
+            continue
+        attr_key = f"vouched:{lid}"
+        if get_attribute(conn, player_id, attr_key, False):
+            continue
+        # Prefer someone unmet first so the friend introduces a fresh face
+        candidates.append((0 if lid not in met_ids else 1, idx, lid, lrow))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    _, _, lid, lrow = candidates[0]
+    attr_key = f"vouched:{lid}"
+    event_log.append(
+        sim_time=sim_time,
+        event_type="attribute_set",
+        actor_id=str(npc["id"]),
+        location_id=place_id,
+        visibility="private",
+        payload={"subject_id": player_id, "key": attr_key, "value": str(npc["id"])},
+    )
+    _adjust_trust(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        npc_id=lid,
+        player_id=player_id,
+        delta=8,
+        note=f"Vouched for by {npc['name']}",
+        location_id=place_id,
+    )
+    l_loc, _ = effective_person_location(conn, lrow, sim_time)
+    if l_loc == place_id:
+        mark_person_met(lid)
+        return {"introduced_here": True, "who": str(lrow["name"]), "person_id": lid}
+    ref_as = _authored_referred_as_map(conn).get(lid) or "a friend of mine"
+    where_pid = lrow["job_place_id"] or lrow["home_place_id"]
+    wrow = conn.execute("SELECT name FROM places WHERE id = ?", (where_pid,)).fetchone() if where_pid else None
+    return {
+        "introduced_here": False,
+        "who": ref_as,
+        "person_id": None,
+        "where": str(wrow["name"]) if wrow is not None else None,
+    }
+
+
+_BUSY_ACTIVITY_RE = re.compile(
+    r"\b(?:sleep|sleeping|transit|on\s+shift|loading\s+shift|morning\s+shift|afternoon\s+shift|"
+    r"working|unloading|running|serving|behind\s+the\s+(?:counter|desk)|desk\s+duty|"
+    r"clerk|inspector|registrar|patrol|clinic\s+shift)\b",
+    re.IGNORECASE,
+)
+
+
+def maybe_friend_comes_to_find_player(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    player_id: str,
+    place_id: str,
+    sim_time: str,
+) -> dict[str, Any] | None:
+    """When a friend/confidant is off-shift and hasn't seen the player for >=14h, they can stop by to find them."""
+    player = conn.execute("SELECT * FROM people WHERE id = ?", (player_id,)).fetchone()
+    if player is None or player["status"] != "alive" or player["ship_id"] is not None:
+        return None
+    hour = parse_sim_time(sim_time).hour
+    if hour < 7 or hour >= 22:
+        return None
+    prow = conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
+    if prow is None:
+        return None
+    ok_open, _ = is_place_open(prow, sim_time)
+    if not ok_open:
+        return None
+
+    now_dt = parse_sim_time(sim_time)
+    day_str = sim_time[:10]
+
+    candidates: list[tuple[int, str, sqlite3.Row]] = []
+    for npc in conn.execute("SELECT * FROM people WHERE is_player = 0 AND status = 'alive' ORDER BY id ASC").fetchall():
+        if npc["ship_id"] is not None:
+            continue
+        nid = str(npc["id"])
+        if get_attribute(conn, player_id, f"friend_visit:{nid}:{day_str}", False):
+            continue
+        prof = relationship_profile(conn, player_id, npc, sim_time)
+        if prof["standing"] not in ("friend", "confidant"):
+            continue
+        stats = _interaction_stats(conn, player_id, nid)
+        last_t = stats.get("last_talk_time")
+        if not last_t:
+            continue
+        gap_hours = (now_dt - parse_sim_time(last_t)).total_seconds() / 3600.0
+        if gap_hours < 14.0:
+            continue
+        cur_loc, cur_act = effective_person_location(conn, npc, sim_time)
+        if cur_loc == place_id:
+            continue
+        act_clean = re.sub(r"\b(?:off[\s-]shift|after\s+shift)\b", "", cur_act or "", flags=re.IGNORECASE)
+        if _BUSY_ACTIVITY_RE.search(act_clean):
+            continue
+        if npc["override_location_id"] and npc["override_until"] and sim_time < npc["override_until"]:
+            continue
+        rank = 2 if prof["standing"] == "confidant" else 1
+        candidates.append((rank, nid, npc))
+
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: (-item[0], item[1]))
+    _, nid, chosen = candidates[0]
+    until = add_duration(sim_time, minutes=45)
+    event_log.append(
+        sim_time=sim_time,
+        event_type="person_override_set",
+        actor_id=nid,
+        location_id=place_id,
+        visibility="system",
+        payload={
+            "person_id": nid,
+            "location_id": place_id,
+            "activity": "Stopped by to check in on a friend",
+            "until": until,
+        },
+    )
+    event_log.append(
+        sim_time=sim_time,
+        event_type="attribute_set",
+        actor_id=nid,
+        location_id=place_id,
+        visibility="private",
+        payload={"subject_id": player_id, "key": f"friend_visit:{nid}:{day_str}", "value": True},
+    )
+    text = f"[[person:{nid}]] spots you at {prow['name']} and walks over to check in."
+    event_log.append(
+        sim_time=sim_time,
+        event_type="notice_observed",
+        actor_id=player_id,
+        location_id=place_id,
+        visibility="public",
+        payload={"place_id": place_id, "title": "A friend stops by", "text": text},
+    )
+    return {"person_id": nid, "name": str(chosen["name"]), "place": str(prow["name"]), "text": text}

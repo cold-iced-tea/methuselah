@@ -40,6 +40,10 @@ from methuselah.details_and_requests import (
     validate_person_detail,
 )
 from methuselah.events import EventLog
+from methuselah.friendship import (
+    maybe_friend_comes_to_find_player,
+    record_meal_sharing_rapport,
+)
 from methuselah.knowledge import (
     get_attribute,
     person_claims,
@@ -124,6 +128,7 @@ from methuselah.situations import (
 )
 from methuselah.conversation import execute_talk, resolve_person_query
 from methuselah.lodging import (
+    _is_food_vendor,
     bunk_status_for_person,
     execute_payment,
     resolve_lodging_purchase,
@@ -208,6 +213,13 @@ ALLOWED_ATTEMPT_EFFECTS = {
 }
 
 CIVIC_HEIR_OFFICES = {"civic-registry", "port-office"}
+
+
+_DRINK_ONLY_RE = re.compile(r"\b(?:tea|coffee|drink|cup)\b", re.IGNORECASE)
+_MEAL_FOOD_RE = re.compile(
+    r"\b(?:bowl|noodles?|broth|meal|food|breakfast|lunch|dinner|supper|soup|plate|stew|rice)\b",
+    re.IGNORECASE,
+)
 
 
 def _slugify_player_id(name: str) -> str:
@@ -1859,13 +1871,27 @@ class Engine:
                 "activity": "arrived",
             },
         )
-        return {
+        out_move: dict[str, Any] = {
             "place": dest["id"],
             "name": dest["name"],
             "minutes": minutes,
             "time": self._current_time(),
             "game_minute": self._game_minute(),
         }
+        friend_visit = maybe_friend_comes_to_find_player(
+            self.conn,
+            self.log,
+            player_id=player["id"],
+            place_id=dest["id"],
+            sim_time=self._current_time(),
+        )
+        if friend_visit is not None:
+            out_move["friend_visit"] = {
+                "person": friend_visit["name"],
+                "place": friend_visit["place"],
+                "note": f"{friend_visit['name']} spots you at {friend_visit['place']} and walks over to check in.",
+            }
+        return out_move
 
     def move(self, destination_query: str) -> dict[str, Any]:
         with self._write_tx():
@@ -1889,12 +1915,73 @@ class Engine:
             target = add_duration(start_ts, seconds=seconds)
             before_seq = self.log.last_seq()
             res = self._advance_to(target, through=through, reason=f"wait:{duration_spec}")
+            if not res.get("stopped_for_decision"):
+                player_now = self._player_row()
+                if player_now["status"] == "alive" and player_now["ship_id"] is None:
+                    friend_visit = maybe_friend_comes_to_find_player(
+                        self.conn,
+                        self.log,
+                        player_id=player_now["id"],
+                        place_id=player_now["location_id"],
+                        sim_time=self._current_time(),
+                    )
+                    if friend_visit is not None:
+                        note_txt = f"{friend_visit['name']} spots you at {friend_visit['place']} and walks over to check in."
+                        res.setdefault("notices", []).append(
+                            {"time": self._current_time(), "place": player_now["location_id"], "text": note_txt}
+                        )
+                        res["friend_visit"] = {
+                            "person": friend_visit["name"],
+                            "place": friend_visit["place"],
+                            "note": note_txt,
+                        }
             if res.get("events_processed", 0) > 0:
                 changes = world_changes_since(self.conn, self._player_id(), start_ts, since_seq=before_seq)
                 if changes:
                     res["world_changes"] = changes
             self._update_real_clock_anchor()
             return res
+
+    def _departed_people_after_clock(
+        self,
+        *,
+        player_id: str,
+        place_id: str,
+        present_before: dict[str, sqlite3.Row],
+        after_time: str,
+        speaker_id: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Return viewer-safe entries for anyone present before who left this room during the exchange."""
+        present_after = {
+            str(r["id"])
+            for r, _, _ in people_at_place(self.conn, place_id, after_time, exclude_id=player_id)
+        }
+        met_ids = met_person_ids(self.conn, player_id)
+        departed: list[dict[str, Any]] = []
+        for pid in sorted(present_before.keys()):
+            if pid in present_after:
+                continue
+            prow = self.conn.execute("SELECT * FROM people WHERE id = ?", (pid,)).fetchone()
+            if prow is None or prow["status"] != "alive":
+                continue
+            label = (
+                str(prow["name"])
+                if pid in met_ids
+                else str(prow["opaque_ref"] or prow["appearance"] or "someone")
+            )
+            entry: dict[str, Any] = {
+                "person": label,
+                "ref": prow["opaque_ref"],
+                "note": (
+                    "excused themselves and headed off"
+                    if speaker_id and pid == speaker_id
+                    else "left the room"
+                ),
+            }
+            if speaker_id and pid == speaker_id:
+                entry["was_speaker"] = True
+            departed.append(entry)
+        return departed
 
     def talk(
         self,
@@ -1911,13 +1998,19 @@ class Engine:
             self._sync_real_clock_if_needed()
             player = self._player_row()
             npc = self._resolve_person(person_query, prefer_here=True)
-            now = self._current_time()
+            start_time = self._current_time()
+            present_before = {
+                str(r["id"]): r
+                for r, _, _ in people_at_place(
+                    self.conn, player["location_id"], start_time, exclude_id=player["id"]
+                )
+            }
             resp = execute_talk(
                 self.conn,
                 self.log,
                 player_row=player,
                 npc=npc,
-                sim_time=now,
+                sim_time=start_time,
                 topic=topic or subject,
                 act=act,
                 subject=subject,
@@ -1926,11 +2019,38 @@ class Engine:
                 mark_lead_pointed=self._mark_lead_pointed,
             )
             heir_reply = improvise.heir_talk_reaction(
-                self, player_id=player["id"], npc_id=npc["id"], topic=topic, now=now
+                self, player_id=player["id"], npc_id=npc["id"], topic=topic, now=start_time
             )
             if heir_reply is not None:
                 entry = {"says": heir_reply["says"]} if not storyteller else heir_reply
                 resp.setdefault("topics", []).insert(0, entry)
+
+            # Fifteenth Part 5: Talk takes time (1m ordinary exchange; 3m for a longer story / quiet sit / comfort)
+            norm_act_s = re.sub(r"[\s-]+", "_", str(act or "").strip().lower())
+            utterance_len = len((topic or subject or "").strip())
+            talk_minutes = 3 if (norm_act_s in ("sit_quietly", "comfort") or utterance_len >= 120) else 1
+            adv = self._advance_to(
+                add_duration(start_time, minutes=talk_minutes),
+                through=False,
+                stop_on_notices=False,
+                reason=f"talk:{npc['id']}",
+            )
+            after_time = self._current_time()
+            actual_minutes = max(0, seconds_between(start_time, after_time) // 60)
+            resp["minutes_spent"] = actual_minutes
+            resp["time"] = after_time
+            departed = self._departed_people_after_clock(
+                player_id=player["id"],
+                place_id=player["location_id"],
+                present_before=present_before,
+                after_time=after_time,
+                speaker_id=str(npc["id"]),
+            )
+            if departed:
+                resp["departed"] = departed
+            if adv.get("notices"):
+                resp["notices"] = adv["notices"]
+            self._update_real_clock_anchor()
             return resp
 
     def record(
@@ -3413,19 +3533,65 @@ class Engine:
             )
 
             if atype == "pay":
+                pay_reason = str(params["reason"])
+                pay_to = str(params["to_account"])
+                present_before_pay = {
+                    str(r["id"]): r
+                    for r, _, _ in people_at_place(
+                        self.conn, player["location_id"], now, exclude_id=player["id"]
+                    )
+                }
                 result = execute_payment(
                     self.conn,
                     self.log,
                     sim_time=now,
                     player_row=player,
-                    to_account=str(params["to_account"]),
+                    to_account=pay_to,
                     amount=int(params["amount"]),
-                    reason=str(params["reason"]),
+                    reason=pay_reason,
                     product=params.get("product"),
                     nights=params.get("nights"),
                     require_present=bool(params.get("require_present")),
                     met_ids=met_person_ids(self.conn, player["id"]),
                 )
+                # Fifteenth Part 5 & Part 6: A hot bowl/meal takes ~10m (tea ~5m) and warms rapport
+                if _is_food_vendor(self.conn, pay_to):
+                    record_meal_sharing_rapport(
+                        self.conn,
+                        self.log,
+                        player_id=player["id"],
+                        payee_id=pay_to,
+                        place_id=player["location_id"],
+                        sim_time=now,
+                        reason=pay_reason,
+                    )
+                    meal_mins = (
+                        10
+                        if _MEAL_FOOD_RE.search(pay_reason)
+                        else (5 if _DRINK_ONLY_RE.search(pay_reason) else 0)
+                    )
+                    if meal_mins > 0:
+                        adv_meal = self._advance_to(
+                            add_duration(now, minutes=meal_mins),
+                            through=False,
+                            stop_on_notices=False,
+                            reason=f"meal:{pay_to}",
+                        )
+                        after_meal = self._current_time()
+                        spent_meal = max(0, seconds_between(now, after_meal) // 60)
+                        if spent_meal > 0:
+                            result["minutes_spent"] = spent_meal
+                            result["time"] = after_meal
+                        dep_meal = self._departed_people_after_clock(
+                            player_id=player["id"],
+                            place_id=player["location_id"],
+                            present_before=present_before_pay,
+                            after_time=after_meal,
+                        )
+                        if dep_meal:
+                            result["departed"] = dep_meal
+                        if adv_meal.get("notices"):
+                            result["notices"] = adv_meal["notices"]
 
             elif atype == "tell":
                 npc_id = params["to_person_id"]
@@ -4357,6 +4523,20 @@ class Engine:
                     "outcome_text": outcome_text,
                 },
             )
+            if status == "failed":
+                self.log.append(
+                    sim_time=now,
+                    event_type="relationship_updated",
+                    actor_id=str(npc_row["id"]),
+                    location_id=player["location_id"],
+                    visibility="private",
+                    payload={
+                        "person_id": str(npc_row["id"]),
+                        "target_id": player["id"],
+                        "trust_delta": -8,
+                        "note": f"Request failed: {rd.get('title') or rd['id']}",
+                    },
+                )
             self._update_real_clock_anchor()
             out = {
                 "request_id": str(rd["id"]),

@@ -23,6 +23,12 @@ from methuselah.details_and_requests import (
     person_requests_defs,
 )
 from methuselah.events import EventLog
+from methuselah.friendship import (
+    auto_keep_return_promise_on_talk,
+    maybe_vouch_or_introduce_friend,
+    record_daily_visit_rapport,
+    relationship_profile,
+)
 from methuselah.knowledge import (
     fact_note_ref,
     person_claims,
@@ -455,11 +461,28 @@ def is_small_talk(positive_text: str, full_text: str) -> bool:
     return any(pat.search(text) for pat in _SMALL_TALK_PATTERNS)
 
 
-def greeting_for_person(npc_row: sqlite3.Row, *, already_met: bool, sim_time: str) -> str:
+def greeting_for_person(
+    npc_row: sqlite3.Row,
+    *,
+    already_met: bool,
+    sim_time: str,
+    player_name: str = "",
+    bond: dict[str, Any] | None = None,
+) -> str:
     """Return an in-character greeting. A resident introduces themselves once in a lifetime."""
     hour = parse_sim_time(sim_time).hour
     salutation = "Morning." if hour < 12 else ("Afternoon." if hour < 18 else "Evening.")
+    standing = str((bond or {}).get("standing") or "")
+    first_player = str(player_name or "").strip().split()[0] if player_name else ""
     if already_met:
+        if standing == "strained":
+            return f"{salutation}"
+        if (bond or {}).get("greets_by_name") and first_player:
+            if standing == "confidant":
+                return f"{salutation[:-1]}, {first_player}. Saved you a spot."
+            if standing == "friend":
+                return f"{salutation[:-1]}, {first_player}. Good to see you."
+            return f"{salutation[:-1]}, {first_player}."
         return f"{salutation} Good to see you again."
     custom = str(npc_row["greeting"] or "").strip() if "greeting" in npc_row.keys() else ""
     if custom:
@@ -1553,8 +1576,9 @@ def _build_talk_direction(
     current_place_id: str,
     include_next_step: bool,
     include_rather_talk_about: bool = True,
+    bond: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Build uniform 6-field `direction` for `talk` from authored public stage directions."""
+    """Build uniform `direction` for `talk` from authored public stage directions and observable relationship."""
     from methuselah.visibility import _authored_stage_directions_map, _directions_for_person
 
     authored_sd = _authored_stage_directions_map(conn)
@@ -1578,9 +1602,10 @@ def _build_talk_direction(
         if include_next_step
         else None
     )
+    mood = str((bond or {}).get("mood") or dirs["mood"])
     return {
         "voice": dirs["voice"],
-        "mood": dirs["mood"],
+        "mood": mood,
         "manner": dirs["manner"],
         "open_want": dirs["open_want"],
         "rather_talk_about": rather,
@@ -1897,7 +1922,11 @@ _LIFE_FACET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
     (
         "pleasure",
         re.compile(
-            r"\b(?:enjoy|pleasure|hobby|hobbies|free\s+time|off[\s-]shift|relax|unwind|like\s+doing|favorite|favourite|for\s+fun|spare\s+time)\b",
+            r"\b(?:enjoy|pleasure|hobby|hobbies|free\s+time|off[\s-]shift|off[\s-]duty|relax|unwind|"
+            r"like\s+doing|favorite|favourite|for\s+fun|spare\s+time|down[\s-]?time|"
+            r"when\s+(?:nobody(?:'s|\s+is)|no\s+one(?:'s|\s+is))\s+paying\s+you|"
+            r"when\s+you(?:'re|\s+are)\s+not\s+(?:working|on\s+shift|on\s+duty)|"
+            r"outside\s+(?:of\s+)?work|on\s+your\s+own\s+time|after\s+(?:your\s+)?shift|for\s+yourself)\b",
             re.IGNORECASE,
         ),
     ),
@@ -1977,15 +2006,86 @@ def _pick_common_opinion(
     return top[digest[0] % len(top)]
 
 
+# Figures of speech / casual idioms that must NOT trigger encyclopedic common-knowledge matches
+_FIGURE_OF_SPEECH_RES: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\b(?:don'?t|doesn'?t|didn'?t|do\s+not|does\s+not|did\s+not|hardly|barely)\s+know\s+a\s+soul\b", re.IGNORECASE),
+    re.compile(r"\bnot\s+a\s+(?:single\s+)?soul\b", re.IGNORECASE),
+    re.compile(r"\b(?:poor|good|kind|gentle|sweet|lost|old)\s+soul\b", re.IGNORECASE),
+    re.compile(r"\b(?:heart|body)\s+and\s+soul\b", re.IGNORECASE),
+    re.compile(r"\bbless\s+(?:my|your|his|her|their)\s+soul\b", re.IGNORECASE),
+    re.compile(r"\bstrike\s+(?:up|a\s+(?:deal|bargain|balance|chord|nerve|match)|me\s+as|you\s+as)\b", re.IGNORECASE),
+    re.compile(r"\b(?:lose|losing|lost)\s+sleep\b", re.IGNORECASE),
+    re.compile(r"\bsleep\s+on\s+it\b", re.IGNORECASE),
+    re.compile(r"\b(?:foot|fits?)\s+the\s+bill\b", re.IGNORECASE),
+    re.compile(r"\bfood\s+for\s+thought\b", re.IGNORECASE),
+    re.compile(r"\b(?:eat|eats|eating)\s+(?:me|you|him|her|them)\s+alive\b", re.IGNORECASE),
+    re.compile(r"\bwhat'?s\s+eating\s+(?:you|him|her|them)\b", re.IGNORECASE),
+    re.compile(r"\bno\s+filter\b", re.IGNORECASE),
+    re.compile(r"\bdo\s+(?:my|your|his|her|their)\s+bidding\b", re.IGNORECASE),
+)
+
+_SOUL_THEOLOGY_CONTEXT_RE = re.compile(
+    r"\b(?:cop(?:y|ies)|scan(?:ner|ned)?|death|died|dead|funeral|mourner|continuer|"
+    r"faith|religion|religious|beliefs?|afterlife|spirit|same\s+person|real\s+person|original)\b",
+    re.IGNORECASE,
+)
+
+_FRIENDLY_PERSONAL_RE = re.compile(
+    r"\b(?:came\s+back|back\s+as\s+promised|as\s+promised|kept\s+my\s+(?:word|promise)|"
+    r"good\s+to\s+see\s+you|glad\s+to\s+see\s+you|nice\s+to\s+see\s+you|"
+    r"just\s+(?:stopped|dropped|came)\s+(?:by|in)|wanted\s+to\s+(?:check\s+in|say\s+hi|see\s+how\s+you)|"
+    r"how\s+have\s+you\s+been|how\s+are\s+things|how'?s\s+life|how\s+did\s+it\s+go|"
+    r"what\s+do\s+you\s+do\s+when|mind\s+if\s+i\s+sit|got\s+a\s+minute|keep\s+you\s+company|"
+    r"don'?t\s+know\s+a\s+soul|new\s+(?:here|in\s+town|on\s+the\s+rock)|just\s+arrived|"
+    r"glad\s+we\s+met|thanks\s+for\s+(?:talking|the\s+company|listening|yesterday|earlier)|"
+    r"missed\s+you|brought\s+you|buy\s+you\s+a)\b",
+    re.IGNORECASE,
+)
+
+
+def _strip_figures_of_speech(text: str) -> str:
+    cleaned = text or ""
+    for pat in _FIGURE_OF_SPEECH_RES:
+        cleaned = pat.sub(" ", cleaned)
+    return " ".join(cleaned.split())
+
+
+def _first_sentence(text: str) -> str:
+    s = (text or "").strip()
+    if not s:
+        return ""
+    parts = [p.strip() for p in re.split(r"(?<=[.!?])\s+", s) if p.strip()]
+    return parts[0] if parts else s
+
+
+def _is_friendly_or_personal_utterance(positive_text: str, norm_act: str | None) -> bool:
+    """Return True when an unmatched utterance is friendly/personal rather than a guarded probe."""
+    if norm_act in ("comfort", "joke", "sit_quietly", "say_goodbye", "invite"):
+        return True
+    text = (positive_text or "").strip()
+    if not text:
+        return False
+    if _SMALL_TALK_EXCLUSION_RE.search(text):
+        return False
+    return bool(_FRIENDLY_PERSONAL_RE.search(text))
+
+
 def _match_common_knowledge(
     conn: sqlite3.Connection,
     npc_row: sqlite3.Row,
     *,
     positive_text: str,
     raw_topic: str,
+    norm_act: str | None = None,
 ) -> dict[str, Any] | None:
-    """Match a question against public `common_knowledge` and colour it with this NPC's stance."""
+    """Match a genuine question against public `common_knowledge` and colour it with this NPC's stance (1-2 sentences)."""
+    if norm_act in ("sit_quietly", "say_goodbye", "comfort", "joke", "invite"):
+        return None
     if not positive_text or _PROCEDURAL_FILING_QUERY_RE.search(positive_text):
+        return None
+    cleaned_pos = _strip_figures_of_speech(positive_text)
+    cleaned_raw = _strip_figures_of_speech(raw_topic)
+    if not cleaned_pos:
         return None
     rows = conn.execute(
         "SELECT id, category, ask_json, account, opinions_json FROM common_knowledge ORDER BY id ASC"
@@ -2000,7 +2100,7 @@ def _match_common_knowledge(
         matched: list[str] = []
         best_by_stem: dict[str, int] = {}
         for w in asks:
-            st = _trigger_match_strength(w, positive_text, raw_topic)
+            st = _trigger_match_strength(w, cleaned_pos, cleaned_raw)
             if st >= 5:
                 wl = w.strip().lower()
                 matched.append(wl)
@@ -2010,21 +2110,27 @@ def _match_common_knowledge(
                     best_by_stem[stem] = st
         if not matched:
             continue
+        # Bare "soul" without copy/faith/death context is a casual figure of speech, not a theological question.
+        if str(row["id"]) == "mourners-and-continuers" and set(matched) == {"soul"}:
+            if not _SOUL_THEOLOGY_CONTEXT_RE.search(cleaned_pos):
+                continue
         score = sum(best_by_stem.values())
         rank = (score, len(matched), str(row["id"]))
         if best is None or (rank[0], rank[1]) > (best_rank[0], best_rank[1]):
             opinions = json.loads(row["opinions_json"] or "[]")
             chosen_op = _pick_common_opinion(conn, npc_row, str(row["id"]), opinions)
             account = str(row["account"] or "").strip()
+            short_account = _first_sentence(account)
             op_says = str((chosen_op or {}).get("says") or "").strip()
-            combined = f"{account} {op_says}".strip() if op_says else account
+            short_op = _first_sentence(op_says)
+            combined = f"{short_account} {short_op}".strip() if short_op else short_account
             best = {
                 "key": f"common:{row['id']}",
                 "id": str(row["id"]),
                 "category": str(row["category"]),
                 "says": combined,
-                "account": account,
-                "opinion": op_says,
+                "account": short_account,
+                "opinion": short_op,
                 "stance": str((chosen_op or {}).get("stance") or ""),
                 "matched_triggers": matched,
                 "reveals": None,
@@ -2281,20 +2387,23 @@ def _build_refusal_beat(
     prior_refusals: int,
     proactive_req: tuple[dict[str, Any], dict[str, Any] | None] | None,
     already_said_keys: set[str],
+    standing: str = "acquaintance",
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     """Fourteenth additions Part 5: Refusing is an event — never >1 flat refusal in a conversation.
 
-    Derived strictly from public traits, public requests/life, and prior refusal count (never secrets).
+    Derived strictly from public traits, public requests/life, observable standing, and prior refusal
+    count (never secrets). Warm friends never turn abruptly cold for no reason.
     Returns (refusal_beat_dict, newly_surfaced_request_dict_or_None).
     """
     surfaced_req: dict[str, Any] | None = None
     traits = {str(t).strip().lower() for t in json.loads(npc_row["traits_json"] or "[]")}
     life = person_life_dict(npc_row)
+    is_warm = standing in ("familiar", "friend", "confidant")
 
     if prior_refusals == 0:
-        if traits & {"warm", "friendly", "booming", "playful", "dry", "observant"}:
+        if traits & {"warm", "friendly", "booming", "playful", "dry", "observant"} or is_warm:
             kind = "joke"
-            cue = "Deflect with dry humor or a wry aside in voice rather than a wooden brush-off."
+            cue = "Deflect lightly with dry humor or a wry aside in voice rather than a wooden brush-off."
         elif traits & {"broker", "lender", "fair-lender", "pragmatic", "mercantile"}:
             kind = "price"
             cue = "Name what their time or attention costs (a bowl, a favour, or coming back off-shift) instead of a flat 'no'."
@@ -2302,6 +2411,7 @@ def _build_refusal_beat(
             q = str(proactive_req[0]["ask_player"]).strip()
             kind = "counter_question"
             cue = f"Turn the conversation around with a counter-question: {q}"
+            return {"flat_refusals_so_far": 1, "kind": kind, "question": q, "cue": cue}, None
         else:
             kind = "manner_shift"
             cue = "Show a clear shift in bearing (cool off, set down what they are holding, or go brisk) rather than repeating a flat refusal."
@@ -2484,8 +2594,16 @@ def _evaluate_invite_direct(
     player_id: str,
     npc_act: str,
     utterance: str,
+    bond: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Evaluate a direct invitation without 'press the ask' proposal machinery."""
+    standing = str((bond or {}).get("standing") or "")
+    if standing == "strained":
+        note = str((bond or {}).get("unreliable_note") or "").strip()
+        return {
+            "accepted": False,
+            "reason": note or "Not inclined to spend time together after you did not keep your word.",
+        }
     rel_row = conn.execute(
         "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
         (npc["id"], player_id),
@@ -2498,21 +2616,23 @@ def _evaluate_invite_direct(
             low,
         )
     )
-    act_low = (npc_act or "").lower()
+    act_clean = re.sub(r"\b(?:off[\s-]shift|after\s+shift)\b", "", npc_act or "", flags=re.IGNORECASE).lower()
     on_duty = bool(
         npc["job_place_id"]
         and npc["job_place_id"] == npc["location_id"]
-        and any(w in act_low for w in ("work", "shift", "desk", "serving", "running", "board", "watch", "sorting", "clerk", "inspector", "registrar"))
+        and any(w in act_clean for w in ("work", "shift", "desk", "serving", "running", "board", "sorting", "clerk", "inspector", "registrar", "unloading"))
     )
     if leaving_room:
         if on_duty:
             return {"accepted": False, "reason": "Still on shift here and cannot leave their post right now."}
-        if trust < 10:
+        if trust < 10 and standing not in ("friend", "confidant"):
             return {"accepted": False, "reason": "Staying put for now; does not know you well enough yet to walk off."}
-        return {"accepted": True, "reason": "Off shift and willing to walk along with you."}
+        return {"accepted": True, "reason": "Off shift and glad to walk along with you."}
     # Staying here (sit together, share a bowl/tea, keep company)
     if trust < -10:
         return {"accepted": False, "reason": "Not in the mood for company right now."}
+    if standing in ("friend", "confidant"):
+        return {"accepted": True, "reason": "Glad to pull up a seat and share time with you."}
     return {"accepted": True, "reason": "Willing to sit and share a few minutes here."}
 
 
@@ -2759,7 +2879,34 @@ def execute_talk(
             }
         return filter_talk_response(resp_h, storyteller=storyteller)
 
-    # 1c. Fifteenth Part 2: Handle non-question social/direct acts (sit_quietly, say_goodbye, invite, tell)
+    # 1c. Fifteenth Part 2, Fix 2 & Part 6: Auto-resolve kept return promises, record capped daily visit
+    # rapport, compute dynamic relationship profile, and handle social/direct acts
+    kept_return_promises = auto_keep_return_promise_on_talk(
+        conn,
+        event_log,
+        player_id=str(player_row["id"]),
+        npc_id=str(npc["id"]),
+        place_id=player_row["location_id"],
+        sim_time=sim_time,
+    )
+    record_daily_visit_rapport(
+        conn,
+        event_log,
+        npc=npc,
+        player_id=str(player_row["id"]),
+        place_id=player_row["location_id"],
+        sim_time=sim_time,
+    )
+    from methuselah.visibility import _authored_stage_directions_map, _directions_for_person
+
+    _base_dirs = _directions_for_person(npc, _authored_stage_directions_map(conn))
+    bond = relationship_profile(
+        conn,
+        str(player_row["id"]),
+        npc,
+        sim_time,
+        base_mood=_base_dirs["mood"],
+    )
     told_items: list[dict[str, Any]] = []
     invite_result: dict[str, Any] | None = None
     if norm_act == "tell" and effective_topic:
@@ -3095,13 +3242,19 @@ def execute_talk(
         outcome = "goodbye"
     elif norm_act == "invite":
         invite_result = _evaluate_invite_direct(
-            conn, npc, player_id=str(player_row["id"]), npc_act=npc_act, utterance=effective_topic
+            conn, npc, player_id=str(player_row["id"]), npc_act=npc_act, utterance=effective_topic, bond=bond
         )
         outcome = "invite_response"
     elif norm_act == "tell" and told_items:
         outcome = "told"
     elif pure_greeting:
-        greeting_line = greeting_for_person(npc, already_met=already_met, sim_time=sim_time)
+        greeting_line = greeting_for_person(
+            npc,
+            already_met=already_met,
+            sim_time=sim_time,
+            player_name=str(player_row["name"] or ""),
+            bond=bond,
+        )
         selected_topics.append({"says": greeting_line, "reveals": None, "kind": "greeting"})
         outcome = "greeting"
     elif small_talk:
@@ -3298,8 +3451,17 @@ def execute_talk(
         own_t = selected_topics[0]
         own_trigs = own_t.get("matched_triggers") or []
         own_has_multiword = any(" " in str(t) for t in own_trigs)
-        if not own_has_multiword and len(own_trigs) <= 1:
-            cm_override = _match_common_knowledge(conn, npc, positive_text=positive_text, raw_topic=topic)
+        own_stems: set[str] = set()
+        for t in own_trigs:
+            tn = str(t).strip().lower().replace("-", " ").replace("_", " ")
+            if len(tn) >= 4 and tn.endswith("ies"):
+                own_stems.add(tn[:-3] + "y")
+            elif len(tn) >= 4 and tn.endswith("s") and " " not in tn:
+                own_stems.add(tn[:-1])
+            else:
+                own_stems.add(tn)
+        if not own_has_multiword and len(own_stems) <= 1:
+            cm_override = _match_common_knowledge(conn, npc, positive_text=positive_text, raw_topic=topic, norm_act=norm_act)
             if cm_override is not None:
                 cm_has_multiword = any(" " in str(t) for t in cm_override["matched_triggers"])
                 if (cm_has_multiword or len(cm_override["matched_triggers"]) >= 2) and cm_override["score"] > int(own_t.get("score") or 0):
@@ -3337,7 +3499,7 @@ def execute_talk(
                 outcome = "answered"
 
     if outcome == "no_answer" and not pure_greeting and not small_talk and not newly_refused and positive_text:
-        cm_hit = _match_common_knowledge(conn, npc, positive_text=positive_text, raw_topic=topic)
+        cm_hit = _match_common_knowledge(conn, npc, positive_text=positive_text, raw_topic=topic, norm_act=norm_act)
         if cm_hit is not None:
             cm_key = cm_hit["key"]
             if cm_key in already_said_keys and _is_same_subject_repeat(
@@ -3375,13 +3537,18 @@ def execute_talk(
                 delivered_topic_keys.append(life_hit["key"])
                 outcome = "answered"
 
-    # For comfort / joke acts that didn't hit a specific authored topic, treat as a genuine social moment
-    # (never a flat refusal or Hiring Hall redirect) with a small once-per-day rapport bump.
-    if outcome == "no_answer" and norm_act in ("comfort", "joke"):
-        _small_social_trust_bump(
-            conn, event_log, npc=npc, player_id=str(player_row["id"]),
-            place_id=player_row["location_id"], sim_time=sim_time, act=norm_act,
-        )
+    # Friendly / personal utterances, comfort / joke acts, or returning on a kept promise must NEVER
+    # trigger a flat refusal or cooling-off refusal_beat.
+    if outcome == "no_answer" and (
+        norm_act in ("comfort", "joke")
+        or kept_return_promises
+        or _is_friendly_or_personal_utterance(positive_text, norm_act)
+    ):
+        if norm_act in ("comfort", "joke"):
+            _small_social_trust_bump(
+                conn, event_log, npc=npc, player_id=str(player_row["id"]),
+                place_id=player_row["location_id"], sim_time=sim_time, act=norm_act,
+            )
         outcome = "social_moment"
 
     # Auto-record player's answer if this resident previously asked them a question from a raised request
@@ -3666,6 +3833,7 @@ def execute_talk(
             prior_refusals=prior_refusals,
             proactive_req=proactive_req,
             already_said_keys=already_said_keys | set(delivered_topic_keys),
+            standing=str(bond.get("standing") or "acquaintance"),
         )
         if pivot_req is not None:
             surfaced_request = pivot_req
@@ -3719,6 +3887,7 @@ def execute_talk(
         current_place_id=player_row["location_id"],
         include_next_step=include_next_step,
         include_rather_talk_about=(not no_unsolicited_redirect),
+        bond=bond,
     )
 
     # 9. Auto-complete an active delivery job when talking to the recipient at the destination
@@ -3856,12 +4025,32 @@ def execute_talk(
             for s in shared_full
         ]
 
+    # Fifteenth Part 6: When standing reaches friend/confidant, vouch for / introduce the player
+    # to someone this resident likes during greetings, social moments, or when friends come up.
+    introduced_friend: dict[str, Any] | None = None
+    if bond.get("standing") in ("friend", "confidant") and (
+        outcome in ("greeting", "social_moment", "small_talk", "quiet_moment")
+        or bool(_OPINION_GENERAL_RE.search(positive_text or ""))
+        or bool(re.search(r"\b(?:introduce|vouch|meet\s+your|who\s+else)\b", positive_text or "", re.IGNORECASE))
+    ):
+        introduced_friend = maybe_vouch_or_introduce_friend(
+            conn,
+            event_log,
+            npc=npc,
+            player_id=str(player_row["id"]),
+            place_id=player_row["location_id"],
+            sim_time=sim_time,
+            standing=str(bond["standing"]),
+            mark_person_met=mark_person_met,
+        )
+
     resp: dict[str, Any] = {
         "person": person_info,
         "topic": topic,
         "act": norm_act,
         "outcome": outcome,
         "direction": direction,
+        "bond": bond,
         "free": list(SAFE_INVENTION_SUBJECTS),
         "request": surfaced_request,
         "refusal_beat": refusal_beat,
@@ -3872,6 +4061,10 @@ def execute_talk(
         "general": general,
         "time": sim_time,
     }
+    if kept_return_promises:
+        resp["kept_promises"] = kept_return_promises
+    if introduced_friend is not None:
+        resp["introduced"] = introduced_friend
     if invite_result is not None:
         resp["invite_result"] = invite_result
     if storyteller and repeat_triggered:
