@@ -1,0 +1,30 @@
+{
+  "id": "certified-station-jobs",
+  "category": "work",
+  "ask": [
+    "certified jobs",
+    "high pay shifts",
+    "specialist shifts",
+    "best pay",
+    "orderly",
+    "tug pay",
+    "diagnostics"
+  ],
+  "account": "Beyond entry shifts (24-48 a shift), Ceres posts nine advanced station shifts (all 4h, once daily): centrifuge-ward orderly (64, Medical Stamp at 45 scrip), bot-bay diagnostics (66, Bot Operator Check at 160 scrip), concourse rigging lead (68, competent cargo handling or 5 loading shifts), manifest audit desk (72, competent ledger or Chidi reference), airlock seal check (76, Vacuum Cert at 280 scrip), air-plant valve overhaul (88, Vacuum Cert + competent life support or Ishaan reference), hull pressure check (92, Vacuum Cert + competent hull work or Petra reference), pressure-weld specialist (135, Vacuum Cert + expert hull work or Petra apprenticeship), and dock-tug positioning (145, Piloting Ticket at 950 scrip).",
+  "opinions": [
+    {
+      "stance": "climb-local",
+      "held_by": [
+        "traits:calm,patient,reliable,steady"
+      ],
+      "says": "Nobody needs to rush onto a ship when certified station shifts pay 64 to 145 and you sleep dry every night."
+    },
+    {
+      "stance": "takes-weeks",
+      "held_by": [
+        "traits:tired,indebted,anxious,blunt"
+      ],
+      "says": "Nice ladder on paper, sure—just try saving 280 scrip while paying 18 a night for a curtain."
+    }
+  ]
+}

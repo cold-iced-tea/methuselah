@@ -1,0 +1,33 @@
+{
+  "id": "daily-living-essentials",
+  "category": "places",
+  "ask": [
+    "where to sleep",
+    "where to eat",
+    "where to wash",
+    "shower",
+    "bath",
+    "laundry",
+    "where to get treated",
+    "hospital",
+    "opening hours",
+    "hours"
+  ],
+  "account": "Everyday Ceres logistics: Sleep on Old Company Decks, Deck 3 (18 scrip/night, 126/week, 24h). Eat at Wanjiru's Counter (6 broth, 2 tea, open 05:30-23:30). Wash at shared hot-water stalls on Deck 3 and Deck 1 (24h, basic ration included). Medical care runs 24h at Spinning Ward Clinic (0.4 g, Middle Rings). Key desks: Hiring Hall 06:00-20:00, Port Office 07:00-19:00, Civic Registry 08:00-17:00, Claims Exchange 08:00-18:00, Repair Yard 06:00-22:00.",
+  "opinions": [
+    {
+      "stance": "simple-map",
+      "held_by": [
+        "traits:organized,observant,pragmatic,fair-lender"
+      ],
+      "says": "Everything a newcomer actually needs fits inside twenty minutes of walking along the spine and one lift ride."
+    },
+    {
+      "stance": "watch-the-clock",
+      "held_by": [
+        "traits:careful,anxious,methodical,tired"
+      ],
+      "says": "Memorize 17:00 for the Registry and 20:00 for the Hall—walking twelve minutes to a locked shutter ruins a whole day."
+    }
+  ]
+}
