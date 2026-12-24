@@ -56,7 +56,7 @@
         "sun"
       ],
       "from": "00:00",
-      "to": "06:30",
+      "to": "05:30",
       "place": "old-company-decks-3",
       "activity": "Sleeping in bunk pod"
     },
@@ -70,8 +70,8 @@
         "sat",
         "sun"
       ],
-      "from": "06:30",
-      "to": "07:00",
+      "from": "05:30",
+      "to": "06:00",
       "place": "old-company-decks-3",
       "activity": "Transit to Repair Yard"
     },
@@ -85,7 +85,7 @@
         "sat",
         "sun"
       ],
-      "from": "07:00",
+      "from": "06:00",
       "to": "18:00",
       "place": "repair-yard",
       "activity": "Fitting gaskets, welding locks, and running pressure tests",

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 import json
+import re
 import sqlite3
 from typing import Any, Callable
 
@@ -68,6 +69,128 @@ STALENESS_DECAY_PER_DAY: float = 0.45
 MAX_SKILL_LEVEL: float = 1000.0
 SHIFT_EVENT_NO_REPEAT_DAYS: int = 31
 APPRENTICE_SESSION_HOURS: int = 3
+APPRENTICE_REFERENCE_SESSIONS: int = 3
+APPRENTICE_REFERENCE_HOURS: int = APPRENTICE_SESSION_HOURS * APPRENTICE_REFERENCE_SESSIONS
+
+
+def teacher_bench_hours(
+    conn: sqlite3.Connection,
+    person_row: sqlite3.Row | None,
+) -> tuple[str | None, str | None, str]:
+    """Return (workplace_id, workplace_name, bench_hours) from a master's real schedule."""
+    if person_row is None:
+        return None, None, ""
+    pid = str(person_row["id"] if "id" in person_row.keys() else person_row["person_id"])
+    workplace_id = str(person_row["job_place_id"] or "").strip() or None
+    workplace_name: str | None = None
+    if workplace_id:
+        prow = conn.execute("SELECT name FROM places WHERE id = ?", (workplace_id,)).fetchone()
+        workplace_name = str(prow["name"]) if prow is not None else workplace_id
+    if not workplace_id:
+        return None, None, ""
+    slots = conn.execute(
+        "SELECT from_minute, to_minute, location_id, activity FROM schedules WHERE person_id = ? ORDER BY from_minute ASC, id ASC",
+        (pid,),
+    ).fetchall()
+    spans: list[tuple[int, int]] = []
+    for entry in slots:
+        if str(entry["location_id"] or "") != workplace_id:
+            continue
+        act_low = str(entry["activity"] or "").lower()
+        if "sleeping" in act_low or "transit" in act_low or "off shift" in act_low:
+            continue
+        fm = int(entry["from_minute"])
+        tm = int(entry["to_minute"])
+        if tm > fm:
+            spans.append((fm, tm))
+    if not spans:
+        return workplace_id, workplace_name, ""
+    unique_spans = sorted(set(spans))
+    merged: list[list[int]] = []
+    for fm, tm in unique_spans:
+        if merged and merged[-1][1] >= fm:
+            merged[-1][1] = max(merged[-1][1], tm)
+        else:
+            merged.append([fm, tm])
+
+    def _fmt(mins: int) -> str:
+        return f"{mins // 60:02d}:{mins % 60:02d}"
+
+    hours_str = ", ".join(f"{_fmt(a)}-{_fmt(b)}" for a, b in merged)
+    return workplace_id, workplace_name, hours_str
+
+
+def next_rank_progress(
+    conn: sqlite3.Connection,
+    person_id: str,
+    skill_id: str,
+    sim_time: str,
+    *,
+    master_id: str | None = None,
+) -> dict[str, Any]:
+    """Return concrete current/next rank, physical craft standard, and estimated 3h sessions."""
+    catalog = skill_catalog(conn)
+    sdef = catalog.get(skill_id) or {}
+    st = effective_skill_state(conn, person_id, skill_id, sim_time)
+    cur_rank = str(st["rank"])
+    cur_lvl = float(st["level"])
+    cur_idx = RANK_ORDER.get(cur_rank, 0)
+    if cur_idx + 1 >= len(SKILL_RANKS):
+        return {
+            "current_rank": cur_rank,
+            "next_rank": None,
+            "next_rank_standard": None,
+            "estimated_sessions_to_next_rank": 0,
+            "estimated_hours_to_next_rank": 0,
+        }
+    nxt_rank, nxt_min, _ = SKILL_RANKS[cur_idx + 1]
+    standard: str | None = None
+    imp_cues = sdef.get("improvement_cues") or {}
+    not_cues = sdef.get("noticed_cues") or {}
+    for bucket in (imp_cues, not_cues):
+        if isinstance(bucket, dict) and bucket.get(nxt_rank):
+            val = bucket[nxt_rank]
+            standard = str(val[0] if isinstance(val, list) and val else val).strip()
+            if standard:
+                break
+    if not standard:
+        standard = f"Consistent, independent {nxt_rank}-grade work in {sdef.get('name', skill_id).lower()}."
+
+    # Simulate realistic 3h guided sessions from current level to next rank threshold
+    diff = 3
+    mentor_mult = 1.45 if master_id else 1.0
+    if master_id:
+        m_lvl = effective_skill_level(conn, master_id, skill_id, sim_time)
+        diff = 4 if m_lvl >= 550 else (3 if m_lvl >= 320 else 2)
+    fam_mult = _family_synergy_multiplier(conn, person_id, skill_id, sim_time)
+    sim_lvl = cur_lvl
+    sim_peak = max(float(st["peak_level"]), cur_lvl)
+    sim_count = int(st["practice_count"])
+    sessions = 0
+    while sim_lvl < nxt_min and sessions < 60:
+        gain = compute_practice_gain(
+            current_level=sim_lvl,
+            peak_level=sim_peak,
+            difficulty=diff,
+            hours=float(APPRENTICE_SESSION_HOURS),
+            family_mult=fam_mult,
+            mentor_mult=mentor_mult,
+            unfamiliar_bonus=(sim_count < 3),
+        )
+        if gain <= 0:
+            break
+        sim_lvl += gain
+        sim_peak = max(sim_peak, sim_lvl)
+        sim_count += 1
+        sessions += 1
+    sessions = max(1, sessions)
+    return {
+        "current_rank": cur_rank,
+        "next_rank": nxt_rank,
+        "next_rank_standard": standard,
+        "estimated_sessions_to_next_rank": sessions,
+        "estimated_hours_to_next_rank": sessions * APPRENTICE_SESSION_HOURS,
+    }
 
 
 def time_of_day_bucket(sim_time: str) -> str:
@@ -913,6 +1036,112 @@ def seed_initial_skills(
 # ---------- Shift events (two weeks never repeats, 30-day no-repeat window) ----------
 
 
+def _player_has_learned_rule(
+    conn: sqlite3.Connection,
+    person_id: str,
+    req: dict[str, Any],
+) -> bool:
+    """Return True iff `person_id` has learned the referenced resident complaint/rule or saved a matching detail."""
+    npc_id = str(req.get("person_id") or "").strip()
+    tkey = str(req.get("topic_key") or "").strip()
+    if npc_id and tkey:
+        hit = conn.execute(
+            """
+            SELECT 1 FROM conversation_topics
+            WHERE player_id = ? AND npc_id = ? AND topic_key = ?
+            LIMIT 1
+            """,
+            (person_id, npc_id, tkey),
+        ).fetchone()
+        if hit is not None:
+            return True
+    keywords = [str(k).lower() for k in (req.get("detail_keywords") or []) if str(k).strip()]
+    if npc_id and keywords:
+        rows = conn.execute(
+            "SELECT text FROM person_details WHERE person_id = ?",
+            (npc_id,),
+        ).fetchall()
+        for r in rows:
+            txt = str(r["text"] or "").lower()
+            if any(kw in txt for kw in keywords):
+                return True
+    return False
+
+
+def maybe_ambient_learned_moment(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    player_id: str,
+    place_id: str,
+    sim_time: str,
+    waited_seconds: int,
+) -> dict[str, Any] | None:
+    """When lingering/waiting briefly (10m..2h) in an open workplace where the player has already
+    learned a resident's rule/complaint, surface one unseen matching moment from existing shift_events."""
+    if waited_seconds < 600 or waited_seconds > 7200:
+        return None
+    present = {
+        str(r["id"]): (r, act)
+        for r, _, act in people_at_place(conn, place_id, sim_time, exclude_id=player_id)
+    }
+    if not present:
+        return None
+    jobs = conn.execute(
+        "SELECT id, employer_id, skill_id FROM jobs WHERE location_id = ? AND job_kind = 'shift' ORDER BY id ASC",
+        (place_id,),
+    ).fetchall()
+    if not jobs:
+        return None
+    cutoff = add_duration(sim_time, days=-SHIFT_EVENT_NO_REPEAT_DAYS)
+    recent_ids = {
+        str(r["event_id"])
+        for r in conn.execute(
+            "SELECT event_id FROM shift_event_history WHERE person_id = ? AND seen_at >= ?",
+            (player_id, cutoff),
+        ).fetchall()
+    }
+    tod = time_of_day_bucket(sim_time)
+    for j in jobs:
+        emp_id = str(j["employer_id"] or "")
+        if emp_id not in present:
+            continue
+        if "sleeping" in str(present[emp_id][1] or "").lower():
+            continue
+        for ev in _shift_events_for_job(conn, str(j["id"]), j["skill_id"]):
+            req_learned = ev.get("requires_learned")
+            if not isinstance(req_learned, dict):
+                continue
+            eid = str(ev.get("id") or "")
+            if not eid or eid in recent_ids:
+                continue
+            req_tod = ev.get("time_of_day")
+            if req_tod:
+                allowed = [req_tod] if isinstance(req_tod, str) else list(req_tod)
+                if tod not in allowed:
+                    continue
+            if not _player_has_learned_rule(conn, player_id, req_learned):
+                continue
+            event_log.append(
+                sim_time=sim_time,
+                event_type="shift_event_recorded",
+                actor_id=player_id,
+                location_id=place_id,
+                visibility="private",
+                payload={
+                    "person_id": player_id,
+                    "job_id": str(j["id"]),
+                    "event_id": eid,
+                },
+            )
+            return {
+                "time": sim_time,
+                "place": place_id,
+                "text": str(ev.get("text") or ""),
+            }
+    return None
+
+
 def select_shift_events(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -926,7 +1155,7 @@ def select_shift_events(
     count: int = 2,
     shift_time: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Select `count` non-repeating shift events matching rank and time-of-day, and log them."""
+    """Select `count` non-repeating shift events matching rank, time-of-day, and learned rules, and log them."""
     if count <= 0:
         return []
     tod = time_of_day_bucket(shift_time or sim_time)
@@ -940,6 +1169,9 @@ def select_shift_events(
             allowed = [req_tod] if isinstance(req_tod, str) else list(req_tod)
             if tod not in allowed:
                 continue
+        req_learned = ev.get("requires_learned")
+        if isinstance(req_learned, dict) and not _player_has_learned_rule(conn, person_id, req_learned):
+            continue
         candidates.append(ev)
 
     if not candidates:
@@ -963,6 +1195,7 @@ def select_shift_events(
         pool_to_draw,
         key=lambda ev: (
             0 if str(ev["id"]) not in recent_ids else 1,
+            0 if isinstance(ev.get("requires_learned"), dict) and str(ev["id"]) not in recent_ids else 1,
             deterministic_float(seed, person_id, job_id, sim_time, "shift_event", str(ev["id"])),
             str(ev["id"]),
         ),
@@ -1072,10 +1305,90 @@ def maybe_grant_reference(
 
     ref_id = f"ref:{issuer_id}:{person_id}:{skill_id or 'general'}"
     who_desc = describe_person_naturally(conn, person_id, issuer_id, include_workplace=True)
+    issuer_row = conn.execute("SELECT * FROM people WHERE id = ?", (issuer_id,)).fetchone()
+    learner_row = conn.execute("SELECT name FROM people WHERE id = ?", (person_id,)).fetchone()
+    learner_name = str(learner_row["name"]) if learner_row is not None and learner_row["name"] else "the holder"
+
+    # Build a grounded reference directly from recorded lesson and work events
+    dt_obj = parse_sim_time(sim_time)
+    date_label = f"{dt_obj.day} {dt_obj.strftime('%B %Y')}"
+    catalog = skill_catalog(conn)
+    sdef = catalog.get(skill_id) if skill_id else None
+    sname = str(sdef.get("name")) if sdef else (skill_id.replace("-", " ").title() if skill_id else "station work")
+
+    appr_sessions_row = conn.execute(
+        """
+        SELECT COUNT(*) AS cnt, COALESCE(SUM(CAST(json_extract(payload_json, '$.hours') AS INTEGER)), 0) AS hrs
+        FROM events
+        WHERE event_type = 'apprenticeship_session'
+          AND json_extract(payload_json, '$.master_id') = ?
+          AND json_extract(payload_json, '$.apprentice_id') = ?
+          AND (? IS NULL OR json_extract(payload_json, '$.skill_id') = ?)
+        """,
+        (issuer_id, person_id, skill_id, skill_id),
+    ).fetchone()
+    appr_cnt = int(appr_sessions_row["cnt"]) if appr_sessions_row is not None else 0
+    appr_hrs = int(appr_sessions_row["hrs"]) if appr_sessions_row is not None else 0
+
+    shift_rows = conn.execute(
+        """
+        SELECT j.title, j.duration_hours
+        FROM events e
+        JOIN jobs j ON j.id = json_extract(e.payload_json, '$.job_id')
+        WHERE e.event_type = 'job_worked' AND e.actor_id = ? AND j.employer_id = ?
+          AND (? IS NULL OR j.skill_id = ?)
+        ORDER BY e.seq ASC
+        """,
+        (person_id, issuer_id, skill_id, skill_id),
+    ).fetchall()
+    shift_cnt = len(shift_rows)
+    shift_hrs = sum(int(r["duration_hours"] or 0) for r in shift_rows)
+
+    work_parts: list[str] = []
+    if appr_cnt > 0:
+        h_val = appr_hrs or (appr_cnt * APPRENTICE_SESSION_HOURS)
+        work_parts.append(
+            f"{appr_cnt} guided bench session{'s' if appr_cnt != 1 else ''} ({h_val} hours)"
+        )
+    if shift_cnt > 0:
+        titles = sorted({str(r["title"]) for r in shift_rows if r["title"]})
+        t_hint = f" on {titles[0]}" if len(titles) == 1 else ""
+        work_parts.append(
+            f"{shift_cnt} paid shift{'s' if shift_cnt != 1 else ''}{t_hint} ({shift_hrs} hours)"
+        )
+    if not work_parts:
+        work_parts.append("supervised work on the floor")
+
+    rank_now = effective_skill_rank(conn, person_id, skill_id, sim_time) if skill_id else "hand"
+    observed_bits: list[str] = []
+    if sdef and RANK_ORDER.get(rank_now, 0) >= RANK_ORDER["hand"]:
+        imp_cues = sdef.get("improvement_cues") or {}
+        not_cues = sdef.get("noticed_cues") or {}
+        for bucket in (imp_cues, not_cues):
+            if isinstance(bucket, dict) and bucket.get(rank_now):
+                val = bucket[rank_now]
+                txt = str(val[0] if isinstance(val, list) and val else val).strip()
+                if txt:
+                    # Convert second-person cue ("You spot...") into third-person reference prose cleanly
+                    txt_clean = re.sub(r"^You\s+", "", txt)
+                    txt_clean = re.sub(r"\byour\b", "their", txt_clean, flags=re.IGNORECASE)
+                    observed_bits.append(txt_clean.rstrip("."))
+                    if len(observed_bits) >= 2:
+                        break
+    if observed_bits:
+        observed_clause = f" Standard observed: {'; '.join(observed_bits)}."
+    elif RANK_ORDER.get(rank_now, 0) >= RANK_ORDER["hand"]:
+        observed_clause = f" Standard observed: clean, reliable {rank_now}-grade execution."
+    else:
+        observed_clause = (
+            f" Standard observed: steady bench discipline and clean guided {sname.lower()} work "
+            f"under supervision, ready for supervised floor shifts."
+        )
+    _, wp_name, _ = teacher_bench_hours(conn, issuer_row)
+    wp_tag = f" ({wp_name})" if wp_name and wp_name.lower() not in who_desc.lower() else ""
     note = (
-        f"Written reference from {who_desc} vouching for steady work"
-        + (f" in {skill_id.replace('-', ' ')}" if skill_id else "")
-        + "."
+        f"{date_label} — {who_desc}{wp_tag}: {learner_name} completed {' and '.join(work_parts)} "
+        f"in {sname}, reaching {rank_now} standing.{observed_clause}"
     )
     event_log.append(
         sim_time=sim_time,
@@ -1089,6 +1402,10 @@ def maybe_grant_reference(
             "issuer_id": issuer_id,
             "skill_id": skill_id,
             "job_id": job_id,
+            "sessions_recorded": appr_cnt,
+            "shifts_recorded": shift_cnt,
+            "rank": rank_now,
+            "date": date_label,
             "note": note,
         },
     )
@@ -1096,6 +1413,10 @@ def maybe_grant_reference(
         "reference_id": ref_id,
         "issuer_id": issuer_id,
         "skill_id": skill_id,
+        "sessions_recorded": appr_cnt,
+        "shifts_recorded": shift_cnt,
+        "rank": rank_now,
+        "date": date_label,
         "note": note,
     }
 
@@ -1263,10 +1584,7 @@ def list_masters(
             # Only list people with a public reputation on Ceres, or experts the player has personally met.
             if pub_entry is None and not is_met:
                 continue
-            place_name = None
-            if r["job_place_id"]:
-                prow = conn.execute("SELECT name FROM places WHERE id = ?", (r["job_place_id"],)).fetchone()
-                place_name = prow["name"] if prow else r["job_place_id"]
+            wp_id, place_name, bench_hours = teacher_bench_hours(conn, r)
             if is_met:
                 heard_from = "Met in person"
             elif pub_entry and pub_entry.get("heard_from"):
@@ -1287,6 +1605,8 @@ def list_masters(
                 "family": str(sdef.get("family", "")),
                 "rank": rank,
                 "workplace": place_name or r["job_place_id"],
+                "workplace_id": wp_id,
+                "bench_hours": bench_hours or None,
                 "reputation": (
                     str(pub_entry["reputation"])
                     if pub_entry
@@ -1312,7 +1632,7 @@ def evaluate_apprenticeship_request(
     master_row: sqlite3.Row,
     apprentice_row: sqlite3.Row,
     skill_id: str,
-    fee: int,
+    fee: int | None = None,
     sim_time: str,
     player_is_master: bool = False,
 ) -> dict[str, Any]:
@@ -1325,7 +1645,7 @@ def evaluate_apprenticeship_request(
         raise RefusalError(f"{person_ref_token(mid)} is not alive")
     if apprentice_row["status"] != "alive":
         raise RefusalError(f"{person_ref_token(aid)} is not alive")
-    if fee < 0:
+    if fee is not None and fee < 0:
         raise RefusalError("Apprenticeship fee cannot be negative")
 
     catalog = skill_catalog(conn)
@@ -1428,40 +1748,54 @@ def evaluate_apprenticeship_request(
     worked_count = int(shifts_for_master["c"]) if shifts_for_master is not None else 0
     has_ref = has_reference_from(conn, aid, mid)
 
+    bal = account_balance(conn, aid)
+    offered_fee = int(fee) if fee is not None else None
+    ref_hours_txt = f"{APPRENTICE_REFERENCE_HOURS} practice hours ({APPRENTICE_REFERENCE_SESSIONS} three-hour sessions) toward a written reference"
+
     if owed_row is not None:
         return {
             "accepted": True,
             "reason_kind": "debt",
             "fee": 0,
-            "owed_note": f"Instruction credited against what {person_ref_token(mid)} owes; apprentice still puts in full bench hours.",
+            "owed_note": f"Instruction credited against what {person_ref_token(mid)} owes; owes {ref_hours_txt}.",
             "reply": f'{person_ref_token(mid)} nods grimly. "I owe you. I\'ll take you on for {sname} and call the bench time part of the square."',
         }
     if trust >= 20:
+        actual_trust_fee = offered_fee if offered_fee is not None else 0
         return {
             "accepted": True,
             "reason_kind": "trust",
-            "fee": fee,
-            "owed_note": f"Accepted on trust by {person_ref_token(mid)}; owes reliable bench hours and loyalty on the floor.",
+            "fee": actual_trust_fee,
+            "owed_note": f"Accepted on trust by {person_ref_token(mid)}; owes {ref_hours_txt}.",
             "reply": f'{person_ref_token(mid)} sizes you up and nods. "You\'ve kept your word with me. Show up on time and I\'ll teach you {sname.lower()} properly."',
         }
-    if (worked_count >= 3 or has_ref) and fee >= standard_fee // 2:
-        actual_fee = max(fee, standard_fee // 2)
+    if (worked_count >= 3 or has_ref) and (
+        (offered_fee is not None and offered_fee >= standard_fee // 2)
+        or (offered_fee is None and bal >= standard_fee // 2)
+    ):
+        actual_fee = max(offered_fee, standard_fee // 2) if offered_fee is not None else (standard_fee // 2)
         return {
             "accepted": True,
             "reason_kind": "need",
             "fee": actual_fee,
-            "owed_note": f"Paid {actual_fee} scrip and proven on shifts; owes steady help on {person_ref_token(mid)}'s floor.",
+            "owed_note": f"Paid {actual_fee} scrip and proven on shifts; owes {ref_hours_txt}.",
             "reply": f'{person_ref_token(mid)} checks the roster. "You\'ve already pulled weight here and I need steady hands. {actual_fee} scrip for tools and stock, and you\'re on."',
         }
-    if fee >= standard_fee:
+    if (offered_fee is not None and offered_fee >= standard_fee) or (
+        offered_fee is None and bal >= standard_fee
+    ):
+        actual_fee = offered_fee if offered_fee is not None else standard_fee
         return {
             "accepted": True,
             "reason_kind": "fee",
-            "fee": fee,
-            "owed_note": f"Paid {fee} scrip apprenticeship fee to {person_ref_token(mid)}; owes disciplined practice hours.",
-            "reply": f'{person_ref_token(mid)} counts the terms. "{fee} scrip covers wasted stock and my time. Show up ready to work and I\'ll teach you {sname.lower()}."',
+            "fee": actual_fee,
+            "owed_note": f"Paid {actual_fee} scrip apprenticeship fee to {person_ref_token(mid)}; owes {ref_hours_txt}.",
+            "reply": f'{person_ref_token(mid)} counts the terms. "{actual_fee} scrip covers wasted stock and my time. Show up ready to work and I\'ll teach you {sname.lower()}."',
         }
 
+    short_hint = ""
+    if offered_fee is None and bal < standard_fee:
+        short_hint = f" You're {standard_fee - bal} scrip short of the {standard_fee} scrip fee."
     return {
         "accepted": False,
         "reason_kind": "refused",
@@ -1469,7 +1803,7 @@ def evaluate_apprenticeship_request(
         "reply": (
             f'{person_ref_token(mid)} shakes their head. "Training someone in {sname.lower()} eats my hours and ruins good stock. '
             f'Earn my trust first, pull a few shifts for me with {standard_fee // 2} scrip toward materials, '
-            f'or bring the full {standard_fee} scrip fee."'
+            f'or bring the full {standard_fee} scrip fee."{short_hint}'
         ),
     }
 
@@ -1684,10 +2018,24 @@ def run_apprenticeship_training(
     other = conn.execute("SELECT * FROM people WHERE id = ?", (other_id,)).fetchone()
     if other is None or other["status"] != "alive":
         raise RefusalError(f"{person_ref_token(other_id)} is unavailable")
-    other_loc, _ = effective_person_location(conn, other, sim_time)
+    other_loc, other_act = effective_person_location(conn, other, sim_time)
+    master_row = conn.execute("SELECT * FROM people WHERE id = ?", (mid,)).fetchone()
+    wp_id, wp_name, bench_hours = teacher_bench_hours(conn, master_row)
+    sname_lbl = str((skill_catalog(conn).get(sid) or {}).get("name") or sid)
     if other_loc != actor_row["location_id"]:
+        where_hint = f" at {wp_name}" + (f" ({bench_hours})" if bench_hours else "") if wp_name else ""
         raise RefusalError(
-            f"{person_ref_token(other_id)} is not here right now; meet them in person to train"
+            f"{person_ref_token(other_id)} is not here right now; meet them in person{where_hint} to train"
+        )
+    if "sleeping" in str(other_act or "").lower():
+        when_hint = f" at {wp_name} ({bench_hours})" if wp_name and bench_hours else (f" at {wp_name}" if wp_name else " during working hours")
+        raise RefusalError(
+            f"{person_ref_token(other_id)} is asleep right now; meet them{when_hint} to train"
+        )
+    if wp_id and str(actor_row["location_id"] or "") != wp_id:
+        hours_part = f" during their bench hours ({bench_hours})" if bench_hours else ""
+        raise RefusalError(
+            f"{sname_lbl} lessons run at {wp_name}, not here; meet {person_ref_token(mid)} at {wp_name}{hours_part}"
         )
 
     today = sim_time[:10]
@@ -1958,36 +2306,191 @@ def view_skills_for_person(
             (person_id,),
         ).fetchall()
     ]
-    apprs = [
-        {
-            "id": str(a["id"]),
-            "role": "apprentice" if a["apprentice_id"] == person_id else "master",
-            "other": describe_person_naturally(
-                conn,
-                person_id,
-                str(a["master_id"] if a["apprentice_id"] == person_id else a["apprentice_id"]),
-                storyteller=storyteller,
-            ),
-            "skill_id": str(a["skill_id"]),
-            "skill_name": str((catalog.get(str(a["skill_id"])) or {}).get("name", a["skill_id"])),
-            "status": str(a["status"]),
-            "sessions_done": int(a["sessions_done"] or 0),
-            "owed_note": str(a["owed_note"] or ""),
-        }
-        for a in conn.execute(
-            """
-            SELECT * FROM apprenticeships
-            WHERE apprentice_id = ? OR master_id = ?
-            ORDER BY started_at ASC, id ASC
-            """,
-            (person_id, person_id),
-        ).fetchall()
-    ]
+    apprs: list[dict[str, Any]] = []
+    for a in conn.execute(
+        """
+        SELECT * FROM apprenticeships
+        WHERE apprentice_id = ? OR master_id = ?
+        ORDER BY started_at ASC, id ASC
+        """,
+        (person_id, person_id),
+    ).fetchall():
+        sid = str(a["skill_id"])
+        mid = str(a["master_id"])
+        aid = str(a["apprentice_id"])
+        sessions_done = int(a["sessions_done"] or 0)
+        hours_done = sessions_done * APPRENTICE_SESSION_HOURS
+        hours_owed = max(0, APPRENTICE_REFERENCE_HOURS - hours_done)
+        sessions_owed = max(0, APPRENTICE_REFERENCE_SESSIONS - sessions_done)
+        master_row = conn.execute("SELECT * FROM people WHERE id = ?", (mid,)).fetchone()
+        wp_id, wp_name, bench_hours = teacher_bench_hours(conn, master_row)
+        prog = next_rank_progress(conn, aid, sid, sim_time, master_id=mid)
+        if hours_owed > 0:
+            owed_note = (
+                f"{hours_owed} practice hours owed ({sessions_owed} three-hour session"
+                f"{'s' if sessions_owed != 1 else ''} remaining toward written reference; {hours_done}h done)."
+            )
+        else:
+            owed_note = f"0 practice hours owed ({hours_done}h completed; written reference earned)."
+        apprs.append(
+            {
+                "id": str(a["id"]),
+                "role": "apprentice" if aid == person_id else "master",
+                "other": describe_person_naturally(
+                    conn,
+                    person_id,
+                    mid if aid == person_id else aid,
+                    storyteller=storyteller,
+                ),
+                "skill_id": sid,
+                "skill_name": str((catalog.get(sid) or {}).get("name", sid)),
+                "status": str(a["status"]),
+                "sessions_done": sessions_done,
+                "hours_done": hours_done,
+                "sessions_for_reference": APPRENTICE_REFERENCE_SESSIONS,
+                "practice_hours_owed": hours_owed,
+                "workplace": wp_name,
+                "workplace_id": wp_id,
+                "bench_hours": bench_hours or None,
+                "current_rank": prog["current_rank"],
+                "next_rank": prog["next_rank"],
+                "next_rank_standard": prog["next_rank_standard"],
+                "estimated_sessions_to_next_rank": prog["estimated_sessions_to_next_rank"],
+                "owed_note": owed_note,
+            }
+        )
     return {
         "skills": skills_out,
         "certificates": certs,
         "references": refs,
         "apprenticeships": apprs,
+    }
+
+
+_APPRENTICE_QUERY_RE = re.compile(
+    r"\b(?:"
+    r"practice\s+hours?|hours?\s+owed|sessions?\s+(?:left|remaining|owed|done)|"
+    r"next\s+(?:rank|mark|standard|level|step)|"
+    r"what\s+(?:mark|standard|test)|"
+    r"stop\s+being\s+a\s+novice|still\s+a\s+novice|"
+    r"novice|competent|seasoned|standing|on\s+your\s+slate|"
+    r"when\s+(?:do\s+you\s+want|should\s+i|to\s+come|are\s+you\s+at\s+the\s+(?:bench|yard|desk|bay)|do\s+lessons)|"
+    r"where\s+is\s+the\s+bench|bench\s+hours?|apprentice(?:ship)?\s+(?:hours?|terms?|slate|standard|sessions?)"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def apprenticeship_talk_context(
+    conn: sqlite3.Connection,
+    npc_row: sqlite3.Row,
+    player_row: sqlite3.Row,
+    positive_text: str,
+    sim_time: str,
+) -> dict[str, Any] | None:
+    """Answer an apprentice's (or prospective apprentice's) concrete questions about owed hours,
+    next-rank standard, or real bench hours directly from engine state."""
+    if not positive_text or not _APPRENTICE_QUERY_RE.search(positive_text):
+        return None
+    mid = str(npc_row["id"])
+    pid = str(player_row["id"])
+    catalog = skill_catalog(conn)
+
+    # 1. Check active apprenticeship between this master and the player
+    appr = conn.execute(
+        """
+        SELECT * FROM apprenticeships
+        WHERE master_id = ? AND apprentice_id = ? AND status = 'active'
+        ORDER BY started_at DESC LIMIT 1
+        """,
+        (mid, pid),
+    ).fetchone()
+    if appr is not None:
+        sid = str(appr["skill_id"])
+        sname = str((catalog.get(sid) or {}).get("name") or sid)
+        sessions_done = int(appr["sessions_done"] or 0)
+        hours_done = sessions_done * APPRENTICE_SESSION_HOURS
+        hours_owed = max(0, APPRENTICE_REFERENCE_HOURS - hours_done)
+        sessions_owed = max(0, APPRENTICE_REFERENCE_SESSIONS - sessions_done)
+        wp_id, wp_name, bench_hours = teacher_bench_hours(conn, npc_row)
+        prog = next_rank_progress(conn, pid, sid, sim_time, master_id=mid)
+
+        parts: list[str] = []
+        if hours_owed > 0:
+            parts.append(
+                f"You've logged {hours_done} hours ({sessions_done} session{'s' if sessions_done != 1 else ''}) "
+                f"in {sname}, with {hours_owed} practice hours owed ({sessions_owed} more three-hour session"
+                f"{'s' if sessions_owed != 1 else ''}) before I write your reference."
+            )
+        else:
+            parts.append(
+                f"You've logged {hours_done} hours ({sessions_done} sessions) in {sname}—0 practice hours owed; "
+                f"you've already earned my written reference."
+            )
+        if prog["next_rank"]:
+            est_s = int(prog["estimated_sessions_to_next_rank"])
+            parts.append(
+                f"You stand at {prog['current_rank']} right now. For {prog['next_rank']} standing, "
+                f"the mark I'm watching for is: {prog['next_rank_standard']} "
+                f"(roughly {est_s} more three-hour bench session{'s' if est_s != 1 else ''} at steady pace)."
+            )
+        else:
+            parts.append(f"You already hold {prog['current_rank']} standing in {sname}.")
+        if wp_name and bench_hours:
+            parts.append(f"Lessons run at {wp_name} during my bench hours ({bench_hours}).")
+        elif wp_name:
+            parts.append(f"Lessons run at {wp_name}.")
+
+        says = " ".join(parts)
+        return {
+            "subject": f"apprenticeship-progress:{sid}:{sessions_done}:{prog['current_rank']}",
+            "says": says,
+            "conveys": says,
+        }
+
+    # 2. Not yet apprenticed: if this NPC is a recognized master and the player asks about bench hours / standards
+    m_skills = conn.execute(
+        "SELECT skill_id, level FROM person_skills WHERE person_id = ? ORDER BY level DESC",
+        (mid,),
+    ).fetchall()
+    taught: list[tuple[str, dict[str, Any]]] = []
+    for r in m_skills:
+        sid = str(r["skill_id"])
+        sdef = catalog.get(sid)
+        if not sdef:
+            continue
+        if RANK_ORDER.get(effective_skill_rank(conn, mid, sid, sim_time), 0) >= RANK_ORDER["expert"]:
+            taught.append((sid, sdef))
+    if not taught:
+        return None
+    # Only fire for prospective apprentices if they explicitly asked about standards/bench hours/apprenticeship
+    if not re.search(
+        r"\b(?:bench\s+hours?|when\s+do\s+lessons|apprentice|hours?\s+owed|what\s+(?:mark|standard|test)|next\s+rank)\b",
+        positive_text,
+        re.IGNORECASE,
+    ):
+        return None
+    sid, sdef = taught[0]
+    for c_sid, c_def in taught:
+        if c_sid.replace("-", " ") in positive_text.lower() or str(c_def.get("name", "")).lower() in positive_text.lower():
+            sid, sdef = c_sid, c_def
+            break
+    sname = str(sdef.get("name") or sid)
+    fee = int(sdef.get("apprentice_fee", 240))
+    wp_id, wp_name, bench_hours = teacher_bench_hours(conn, npc_row)
+    prog = next_rank_progress(conn, pid, sid, sim_time, master_id=mid)
+    where_txt = f" at {wp_name} ({bench_hours})" if wp_name and bench_hours else (f" at {wp_name}" if wp_name else "")
+    says = (
+        f"I teach {sname}{where_txt} in three-hour bench sessions—{APPRENTICE_REFERENCE_HOURS} hours "
+        f"({APPRENTICE_REFERENCE_SESSIONS} sessions) earns my written reference. Full fee is {fee} scrip "
+        f"(or {fee // 2} after a few paid shifts with me, or waived if you've earned my trust)."
+    )
+    if prog["next_rank"] and prog["next_rank_standard"]:
+        says += f" To reach {prog['next_rank']}, I expect: {prog['next_rank_standard']}"
+    return {
+        "subject": f"master-terms:{sid}",
+        "says": says,
+        "conveys": says,
     }
 
 

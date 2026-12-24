@@ -1,73 +1,352 @@
 {
   "id": "annex-and-bots",
-  "job_ids": ["air-plant-valve-overhaul", "bot-bay-diagnostics"],
+  "job_ids": [
+    "air-plant-valve-overhaul",
+    "bot-bay-diagnostics",
+    "bot-actuator-bench-rebuild"
+  ],
   "skill_id": "life-support",
   "events": [
-    {"id": "ab-01", "kind": "craft", "text": "Pulling a high-pressure bypass valve body reveals scored brass seating; lapping the cone fresh restores a silent, airtight shutoff.", "skilled_notice": "You spot uneven wear on the valve stem showing the actuator bracket was shimmed crooked."},
-    {"id": "ab-02", "kind": "equipment", "text": "A rental loader-bot's left knee servo stutters under load; tracing the harness uncovers a chaffed encoder lead tucked under the guard."},
-    {"id": "ab-03", "kind": "hazard", "text": "An unmarked capacitor bank still holds a live charge inside a dead bot chassis; discharging it through the bleed resistor first saves a nasty jolt."},
-    {"id": "ab-04", "kind": "craft", "text": "Re-packing the graphite gland seals on trunk valve seven stops a persistent whisper leak without needing to depressurize the ring header."},
-    {"id": "ab-05", "kind": "people", "text": "A Deck 1 courier waiting on a repaired loader-bot watches you calibrate its braking curve and leaves grinning at how smooth it rolls."},
-    {"id": "ab-06", "kind": "oddity", "text": "Inside a twenty-year-old actuator housing you find a neat strip of copper foil folded into a shim—classic Belter field engineering still holding tight."},
-    {"id": "ab-07", "kind": "rush", "time_of_day": ["afternoon", "evening"], "text": "Three heavy rental bots come back from a dock rush with tripped thermal cutoffs; systematic diagnostics clear all three before the evening shift."},
-    {"id": "ab-08", "kind": "craft", "text": "Balancing a multi-stage condenser baffle cuts water carryover into the dry air duct by half."},
-    {"id": "ab-09", "kind": "hazard", "text": "A swollen lithium battery cell hisses faintly in the charging rack; isolating it into the sand-lined containment box keeps Deck 1 safe.", "skilled_notice": "You check the charger bay's cutoff voltage and catch a drifting regulator before it cooks another pack."},
-    {"id": "ab-10", "kind": "equipment", "text": "The bench oscilloscope drops its trigger lock; cleaning the probe ground clip brings back crisp actuator waveforms."},
-    {"id": "ab-11", "kind": "people", "text": "An air-plant watch officer compares your valve overhaul notes against last quarter's pressure chart and nods at the clean recovery."},
-    {"id": "ab-12", "kind": "craft", "text": "Replacing worn carbon brushes on a trunk-fan drive motor stops commutator arcing and drops its power draw noticeably."},
-    {"id": "ab-13", "kind": "oddity", "text": "A bot's diagnostic chime has been tweaked by some past joker to play three notes of an old shipping ballad whenever its battery hits full."},
-    {"id": "ab-14", "kind": "hazard", "text": "A spring-return butterfly valve snaps hard if released unpinned; locking the maintenance gag pin first keeps every finger intact."},
-    {"id": "ab-15", "kind": "craft", "text": "Re-soldering a cold joint on a dead-man tether receiver brings a sidelined chassis back into full safety compliance."},
-    {"id": "ab-16", "kind": "rush", "text": "A minor dust spike on the Docks forces rapid valve isolation and secondary trunk rerouting without anyone in the Rings feeling a breeze change."},
-    {"id": "ab-17", "kind": "equipment", "text": "Lubricating planetary gearboxes with cold-rated synthetic grease eliminates the grinding chatter on two aging pallet-movers."},
-    {"id": "ab-18", "kind": "people", "text": "A young mechanic drops by to watch how you pressure-test a rebuilt check valve on the bench manifold."},
-    {"id": "ab-19", "kind": "craft", "text": "Mapping every relay contact resistance on a main air-plant starter cabinet catches one pitted switch days before it would weld shut."},
-    {"id": "ab-20", "kind": "hazard", "text": "Pressurized condensate blasts out of a clogged drain tap; standing clear to the side with a catch hose keeps the electrical tray bone dry."},
-    {"id": "ab-21", "kind": "oddity", "text": "Stenciled inside a trunk access door is a list of every mechanic who overhauled that valve since 2214; you add your initials neatly at the bottom."},
-    {"id": "ab-22", "kind": "craft", "text": "Calibrating torque limits on a loader-bot wrist keeps it strong enough for ice drums without crushing plastic water-pack crates."},
-    {"id": "ab-23", "kind": "equipment", "text": "An ultrasonic leak detector guides you straight to a hairline crack in an aluminum sensor boss behind trunk B."},
-    {"id": "ab-24", "kind": "people", "text": "A passing council aide notes how quietly the annex pumps run these days and asks who rebuilt the bypass manifolds."},
-    {"id": "ab-25", "kind": "craft", "text": "Salvaging a matched pair of hall-effect sensors from a wrecked chassis saves the shop a hundred scrip in off-station replacement parts."},
-    {"id": "ab-26", "kind": "rush", "time_of_day": ["afternoon"], "text": "Four back-to-back battery-bus cleanings and load-bank checks clear the afternoon queue ahead of schedule."},
-    {"id": "ab-27", "kind": "hazard", "text": "A loose grounding strap on a high-current inverter sparks faintly on startup; bolting it down bright with a star washer eliminates the fault."},
-    {"id": "ab-28", "kind": "equipment", "text": "Updating the bench spare-parts bin tags prevents anyone from mixing metric and old-company imperial brass fittings."},
-    {"id": "ab-29", "kind": "craft", "text": "Running a full ten-minute burn-in test under rated load confirms your rebuilt actuator holds steady temperature and dead-straight tracking."},
-    {"id": "ab-30", "kind": "people", "text": "You rack the meters, log every serial number cleared for duty, and hand over a spotless diagnostic bench."},
-    {"id": "ab-31", "kind": "craft", "text": "Re-shimming a chattering trunk pressure-regulator stops a low rumble that was vibrating straight up into the residential deck floor.", "skilled_notice": "You match spring preload to line pressure on the first dial pass."},
-    {"id": "ab-32", "kind": "equipment", "text": "A loader-bot's dead-man brake relay sticks sluggish in cold air; polishing the bronze armature pin brings back instant snap-off."},
-    {"id": "ab-33", "kind": "hazard", "text": "A stripped brass flare nut weeps compressed air from a pneumatic valve actuator; isolating the manifold block first stops it from whipping loose."},
-    {"id": "ab-34", "kind": "people", "text": "A hurried dock foreman waits by the rail until your diagnostics prove his bot's fault was just a pinched charger cable—saving him a rental fee."},
-    {"id": "ab-35", "kind": "oddity", "text": "Inside an ancient air-plant junction box you find a neat pencil wiring diagram drawn on the painted door back in 2208—still dead accurate."},
-    {"id": "ab-36", "kind": "craft", "text": "Replacing cracked silicone diaphragms in two proportioning valves brings oxygen-nitrogen mixing right back onto the dead-center line."},
-    {"id": "ab-37", "kind": "rush", "text": "Five rental freight bots return with salt-dusted drive tracks after an Occator tram run, keeping your air-brush and multimeter busy all shift."},
-    {"id": "ab-38", "kind": "equipment", "text": "One bench power supply's current-limit knob slips on its shaft; tightening the tiny brass set-screw keeps test voltages honest."},
-    {"id": "ab-39", "kind": "hazard", "text": "A hairline crack in a ceramic fuse holder arcs faintly under load; killing the main breaker and swapping the block keeps the panel cool."},
-    {"id": "ab-40", "kind": "people", "text": "A junior mechanic shadows your bypass-valve teardown and marvels at how cleanly the lapped brass seat holds zero bubbles."},
-    {"id": "ab-41", "kind": "craft", "text": "Balancing phase currents across a three-phase scrubber blower motor drops its housing temperature by seven degrees.", "skilled_notice": "You spot the loose lug on phase two from thermal tinting before touching the meter."},
-    {"id": "ab-42", "kind": "oddity", "text": "A battered loader-bot chassis nicknamed 'Old Mule' carries seventeen welded reinforcement plates yet still out-pulls the newer models."},
-    {"id": "ab-43", "kind": "equipment", "text": "Cleaning oxide off a rotary pressure-transducer plug ends a phantom alarm that had puzzled the annex watch for three days."},
-    {"id": "ab-44", "kind": "rush", "text": "Two carrier supply runs clear out the entire Deck 1 bot bay, sending three reserve units straight onto your bench for rapid pre-flight checks."},
-    {"id": "ab-45", "kind": "people", "text": "A passing clinic technician stops to thank the annex team for keeping ring humidity right on the comfortable mark."},
-    {"id": "ab-46", "kind": "craft", "text": "Re-packing an aging condensate pump seal with braided graphite stops a slow drip onto the main catwalk."},
-    {"id": "ab-47", "kind": "hazard", "text": "A coiled servo harness springs out when its retaining clip pops; wearing safety glasses keeps the stiff copper tang away from your eyes."},
-    {"id": "ab-48", "kind": "equipment", "text": "Calibrating the torque-limiter clutch on a heavy pallet-jack bot keeps it from stripping anchor bolts on steep ramp entries."},
-    {"id": "ab-49", "kind": "craft", "text": "Tracing an intermittent stepper-motor miss leads straight to a single fatigued solder joint beneath the drive heat-sink."},
-    {"id": "ab-50", "kind": "oddity", "text": "Stuck magnetically inside a bot's frame rail is a tiny steel dice cube lost by some past off-shift crew."},
-    {"id": "ab-51", "kind": "people", "text": "An independent ship's engineer trades two fresh high-temp O-rings for five minutes of your bench oscilloscope."},
-    {"id": "ab-52", "kind": "rush", "text": "A sudden trunk-valve seal check across four ring risers turns the annex floor into a crisp cycle of isolate, lap, test, and restore."},
-    {"id": "ab-53", "kind": "hazard", "text": "A hot soldering iron stand tips slightly in low gravity; bolting its weighted base plate down keeps the bench scorch-free."},
-    {"id": "ab-54", "kind": "craft", "text": "Re-greasing dry linear bearings on a bot's lifting mast cuts its motor whine to a quiet hum."},
-    {"id": "ab-55", "kind": "equipment", "text": "Swapping a drifting thermostatic switch in the condenser bypass keeps cooling water right on target without hunting."},
-    {"id": "ab-56", "kind": "people", "text": "A Deck 1 courier watches his favorite rental bot roll off your bench tracking dead straight and grins ear to ear."},
-    {"id": "ab-57", "kind": "craft", "text": "Matching fresh carbon vane sets inside a dry vacuum blower restores full suction without a trace of rotor rub."},
-    {"id": "ab-58", "kind": "oddity", "text": "A printed warning plate inside a vintage valve cabinet reads 'DO NOT HIT WITH WRENCH — USE BRASS MALLET ONLY.'"},
-    {"id": "ab-59", "kind": "hazard", "text": "Fine copper filings from filing a bus-bar lug drift near an open relay board; shielding the tray with damp cloth traps every speck."},
-    {"id": "ab-60", "kind": "equipment", "text": "Updating the load-bank resistor test sheet makes diagnosing tired battery packs twice as fast for the whole shop."},
-    {"id": "ab-61", "kind": "rush", "text": "Four back-to-back actuator recalibrations clear a week-old backlog of yellow-tagged chassis before shift end."},
-    {"id": "ab-62", "kind": "craft", "text": "Testing relief-valve crack pressure against the calibrated hand pump confirms every safety bypass lifts cleanly at spec."},
-    {"id": "ab-63", "kind": "people", "text": "Two veteran techs inspect your rebuilt manifold assembly and nod—clean joints, neat loom ties, zero leaks."},
-    {"id": "ab-64", "kind": "craft", "text": "Reflowing corroded contacts on a battery-management board rescues a hundred-scrip lithium pack headed for recycling."},
-    {"id": "ab-65", "kind": "equipment", "text": "Wiping flux residue off the diagnostic test leads keeps milliohm resistance readings dead accurate."},
-    {"id": "ab-66", "kind": "craft", "text": "You test the final valve cycle under pressure, tag the last cleared bot green, and coil every test lead back onto its wall hook."}
+    {
+      "id": "ab-01",
+      "kind": "craft",
+      "text": "Pulling a high-pressure bypass valve body reveals scored brass seating; lapping the cone fresh restores a silent, airtight shutoff.",
+      "skilled_notice": "You spot uneven wear on the valve stem showing the actuator bracket was shimmed crooked."
+    },
+    {
+      "id": "ab-02",
+      "kind": "equipment",
+      "text": "A rental loader-bot's left knee servo stutters under load; tracing the harness uncovers a chaffed encoder lead tucked under the guard."
+    },
+    {
+      "id": "ab-03",
+      "kind": "hazard",
+      "text": "An unmarked capacitor bank still holds a live charge inside a dead bot chassis; discharging it through the bleed resistor first saves a nasty jolt."
+    },
+    {
+      "id": "ab-04",
+      "kind": "craft",
+      "text": "Re-packing the graphite gland seals on trunk valve seven stops a persistent whisper leak without needing to depressurize the ring header."
+    },
+    {
+      "id": "ab-05",
+      "kind": "people",
+      "text": "A Deck 1 courier waiting on a repaired loader-bot watches you calibrate its braking curve and leaves grinning at how smooth it rolls."
+    },
+    {
+      "id": "ab-06",
+      "kind": "oddity",
+      "text": "Inside a twenty-year-old actuator housing you find a neat strip of copper foil folded into a shim—classic Belter field engineering still holding tight."
+    },
+    {
+      "id": "ab-07",
+      "kind": "rush",
+      "time_of_day": [
+        "afternoon",
+        "evening"
+      ],
+      "text": "Three heavy rental bots come back from a dock rush with tripped thermal cutoffs; systematic diagnostics clear all three before the evening shift."
+    },
+    {
+      "id": "ab-08",
+      "kind": "craft",
+      "text": "Balancing a multi-stage condenser baffle cuts water carryover into the dry air duct by half."
+    },
+    {
+      "id": "ab-09",
+      "kind": "hazard",
+      "text": "A swollen lithium battery cell hisses faintly in the charging rack; isolating it into the sand-lined containment box keeps Deck 1 safe.",
+      "skilled_notice": "You check the charger bay's cutoff voltage and catch a drifting regulator before it cooks another pack."
+    },
+    {
+      "id": "ab-10",
+      "kind": "equipment",
+      "text": "The bench oscilloscope drops its trigger lock; cleaning the probe ground clip brings back crisp actuator waveforms."
+    },
+    {
+      "id": "ab-11",
+      "kind": "people",
+      "text": "An air-plant watch officer compares your valve overhaul notes against last quarter's pressure chart and nods at the clean recovery."
+    },
+    {
+      "id": "ab-12",
+      "kind": "craft",
+      "text": "Replacing worn carbon brushes on a trunk-fan drive motor stops commutator arcing and drops its power draw noticeably."
+    },
+    {
+      "id": "ab-13",
+      "kind": "oddity",
+      "text": "A bot's diagnostic chime has been tweaked by some past joker to play three notes of an old shipping ballad whenever its battery hits full."
+    },
+    {
+      "id": "ab-14",
+      "kind": "hazard",
+      "text": "A spring-return butterfly valve snaps hard if released unpinned; locking the maintenance gag pin first keeps every finger intact."
+    },
+    {
+      "id": "ab-15",
+      "kind": "craft",
+      "text": "Re-soldering a cold joint on a dead-man tether receiver brings a sidelined chassis back into full safety compliance."
+    },
+    {
+      "id": "ab-16",
+      "kind": "rush",
+      "text": "A minor dust spike on the Docks forces rapid valve isolation and secondary trunk rerouting without anyone in the Rings feeling a breeze change."
+    },
+    {
+      "id": "ab-17",
+      "kind": "equipment",
+      "text": "Lubricating planetary gearboxes with cold-rated synthetic grease eliminates the grinding chatter on two aging pallet-movers."
+    },
+    {
+      "id": "ab-18",
+      "kind": "people",
+      "text": "A young mechanic drops by to watch how you pressure-test a rebuilt check valve on the bench manifold."
+    },
+    {
+      "id": "ab-19",
+      "kind": "craft",
+      "text": "Mapping every relay contact resistance on a main air-plant starter cabinet catches one pitted switch days before it would weld shut."
+    },
+    {
+      "id": "ab-20",
+      "kind": "hazard",
+      "text": "Pressurized condensate blasts out of a clogged drain tap; standing clear to the side with a catch hose keeps the electrical tray bone dry."
+    },
+    {
+      "id": "ab-21",
+      "kind": "oddity",
+      "text": "Stenciled inside a trunk access door is a list of every mechanic who overhauled that valve since 2214; you add your initials neatly at the bottom."
+    },
+    {
+      "id": "ab-22",
+      "kind": "craft",
+      "text": "Calibrating torque limits on a loader-bot wrist keeps it strong enough for ice drums without crushing plastic water-pack crates."
+    },
+    {
+      "id": "ab-23",
+      "kind": "equipment",
+      "text": "An ultrasonic leak detector guides you straight to a hairline crack in an aluminum sensor boss behind trunk B."
+    },
+    {
+      "id": "ab-24",
+      "kind": "people",
+      "text": "A passing council aide notes how quietly the annex pumps run these days and asks who rebuilt the bypass manifolds."
+    },
+    {
+      "id": "ab-25",
+      "kind": "craft",
+      "text": "Salvaging a matched pair of hall-effect sensors from a wrecked chassis saves the shop a hundred scrip in off-station replacement parts."
+    },
+    {
+      "id": "ab-26",
+      "kind": "rush",
+      "time_of_day": [
+        "afternoon"
+      ],
+      "text": "Four back-to-back battery-bus cleanings and load-bank checks clear the afternoon queue ahead of schedule."
+    },
+    {
+      "id": "ab-27",
+      "kind": "hazard",
+      "text": "A loose grounding strap on a high-current inverter sparks faintly on startup; bolting it down bright with a star washer eliminates the fault."
+    },
+    {
+      "id": "ab-28",
+      "kind": "equipment",
+      "text": "Updating the bench spare-parts bin tags prevents anyone from mixing metric and old-company imperial brass fittings."
+    },
+    {
+      "id": "ab-29",
+      "kind": "craft",
+      "text": "Running a full ten-minute burn-in test under rated load confirms your rebuilt actuator holds steady temperature and dead-straight tracking."
+    },
+    {
+      "id": "ab-30",
+      "kind": "people",
+      "text": "You rack the meters, log every serial number cleared for duty, and hand over a spotless diagnostic bench."
+    },
+    {
+      "id": "ab-31",
+      "kind": "craft",
+      "text": "Re-shimming a chattering trunk pressure-regulator stops a low rumble that was vibrating straight up into the residential deck floor.",
+      "skilled_notice": "You match spring preload to line pressure on the first dial pass."
+    },
+    {
+      "id": "ab-32",
+      "kind": "equipment",
+      "text": "A loader-bot's dead-man brake relay sticks sluggish in cold air; polishing the bronze armature pin brings back instant snap-off."
+    },
+    {
+      "id": "ab-33",
+      "kind": "hazard",
+      "text": "A stripped brass flare nut weeps compressed air from a pneumatic valve actuator; isolating the manifold block first stops it from whipping loose."
+    },
+    {
+      "id": "ab-34",
+      "kind": "people",
+      "text": "A hurried dock foreman waits by the rail until your diagnostics prove his bot's fault was just a pinched charger cable—saving him a rental fee."
+    },
+    {
+      "id": "ab-35",
+      "kind": "oddity",
+      "text": "Inside an ancient air-plant junction box you find a neat pencil wiring diagram drawn on the painted door back in 2208—still dead accurate."
+    },
+    {
+      "id": "ab-36",
+      "kind": "craft",
+      "text": "Replacing cracked silicone diaphragms in two proportioning valves brings oxygen-nitrogen mixing right back onto the dead-center line."
+    },
+    {
+      "id": "ab-37",
+      "kind": "rush",
+      "text": "Five rental freight bots return with salt-dusted drive tracks after an Occator tram run, keeping your air-brush and multimeter busy all shift."
+    },
+    {
+      "id": "ab-38",
+      "kind": "equipment",
+      "text": "One bench power supply's current-limit knob slips on its shaft; tightening the tiny brass set-screw keeps test voltages honest."
+    },
+    {
+      "id": "ab-39",
+      "kind": "hazard",
+      "text": "A hairline crack in a ceramic fuse holder arcs faintly under load; killing the main breaker and swapping the block keeps the panel cool."
+    },
+    {
+      "id": "ab-40",
+      "kind": "people",
+      "text": "A junior mechanic shadows your bypass-valve teardown and marvels at how cleanly the lapped brass seat holds zero bubbles."
+    },
+    {
+      "id": "ab-41",
+      "kind": "craft",
+      "text": "Balancing phase currents across a three-phase scrubber blower motor drops its housing temperature by seven degrees.",
+      "skilled_notice": "You spot the loose lug on phase two from thermal tinting before touching the meter."
+    },
+    {
+      "id": "ab-42",
+      "kind": "oddity",
+      "text": "A battered loader-bot chassis nicknamed 'Old Mule' carries seventeen welded reinforcement plates yet still out-pulls the newer models."
+    },
+    {
+      "id": "ab-43",
+      "kind": "equipment",
+      "text": "Cleaning oxide off a rotary pressure-transducer plug ends a phantom alarm that had puzzled the annex watch for three days."
+    },
+    {
+      "id": "ab-44",
+      "kind": "rush",
+      "text": "Two carrier supply runs clear out the entire Deck 1 bot bay, sending three reserve units straight onto your bench for rapid pre-flight checks."
+    },
+    {
+      "id": "ab-45",
+      "kind": "people",
+      "text": "A passing clinic technician stops to thank the annex team for keeping ring humidity right on the comfortable mark."
+    },
+    {
+      "id": "ab-46",
+      "kind": "craft",
+      "text": "Re-packing an aging condensate pump seal with braided graphite stops a slow drip onto the main catwalk."
+    },
+    {
+      "id": "ab-47",
+      "kind": "hazard",
+      "text": "A coiled servo harness springs out when its retaining clip pops; wearing safety glasses keeps the stiff copper tang away from your eyes."
+    },
+    {
+      "id": "ab-48",
+      "kind": "equipment",
+      "text": "Calibrating the torque-limiter clutch on a heavy pallet-jack bot keeps it from stripping anchor bolts on steep ramp entries."
+    },
+    {
+      "id": "ab-49",
+      "kind": "craft",
+      "text": "Tracing an intermittent stepper-motor miss leads straight to a single fatigued solder joint beneath the drive heat-sink."
+    },
+    {
+      "id": "ab-50",
+      "kind": "oddity",
+      "text": "Stuck magnetically inside a bot's frame rail is a tiny steel dice cube lost by some past off-shift crew."
+    },
+    {
+      "id": "ab-51",
+      "kind": "people",
+      "text": "An independent ship's engineer trades two fresh high-temp O-rings for five minutes of your bench oscilloscope."
+    },
+    {
+      "id": "ab-52",
+      "kind": "rush",
+      "text": "A sudden trunk-valve seal check across four ring risers turns the annex floor into a crisp cycle of isolate, lap, test, and restore."
+    },
+    {
+      "id": "ab-53",
+      "kind": "hazard",
+      "text": "A hot soldering iron stand tips slightly in low gravity; bolting its weighted base plate down keeps the bench scorch-free."
+    },
+    {
+      "id": "ab-54",
+      "kind": "craft",
+      "text": "Re-greasing dry linear bearings on a bot's lifting mast cuts its motor whine to a quiet hum."
+    },
+    {
+      "id": "ab-55",
+      "kind": "equipment",
+      "text": "Swapping a drifting thermostatic switch in the condenser bypass keeps cooling water right on target without hunting."
+    },
+    {
+      "id": "ab-56",
+      "kind": "people",
+      "text": "A Deck 1 courier watches his favorite rental bot roll off your bench tracking dead straight and grins ear to ear."
+    },
+    {
+      "id": "ab-57",
+      "kind": "craft",
+      "text": "Matching fresh carbon vane sets inside a dry vacuum blower restores full suction without a trace of rotor rub."
+    },
+    {
+      "id": "ab-58",
+      "kind": "oddity",
+      "text": "A printed warning plate inside a vintage valve cabinet reads 'DO NOT HIT WITH WRENCH — USE BRASS MALLET ONLY.'"
+    },
+    {
+      "id": "ab-59",
+      "kind": "hazard",
+      "text": "Fine copper filings from filing a bus-bar lug drift near an open relay board; shielding the tray with damp cloth traps every speck."
+    },
+    {
+      "id": "ab-60",
+      "kind": "equipment",
+      "text": "Updating the load-bank resistor test sheet makes diagnosing tired battery packs twice as fast for the whole shop."
+    },
+    {
+      "id": "ab-61",
+      "kind": "rush",
+      "text": "Four back-to-back actuator recalibrations clear a week-old backlog of yellow-tagged chassis before shift end."
+    },
+    {
+      "id": "ab-62",
+      "kind": "craft",
+      "text": "Testing relief-valve crack pressure against the calibrated hand pump confirms every safety bypass lifts cleanly at spec."
+    },
+    {
+      "id": "ab-63",
+      "kind": "people",
+      "text": "Two veteran techs inspect your rebuilt manifold assembly and nod—clean joints, neat loom ties, zero leaks."
+    },
+    {
+      "id": "ab-64",
+      "kind": "craft",
+      "text": "Reflowing corroded contacts on a battery-management board rescues a hundred-scrip lithium pack headed for recycling."
+    },
+    {
+      "id": "ab-65",
+      "kind": "equipment",
+      "text": "Wiping flux residue off the diagnostic test leads keeps milliohm resistance readings dead accurate."
+    },
+    {
+      "id": "ab-66",
+      "kind": "craft",
+      "text": "You test the final valve cycle under pressure, tag the last cleared bot green, and coil every test lead back onto its wall hook."
+    }
   ]
 }

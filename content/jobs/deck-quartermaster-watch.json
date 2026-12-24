@@ -1,0 +1,32 @@
+{
+  "id": "deck-quartermaster-watch",
+  "title": "Deck 3 quartermaster and pod turnover watch",
+  "employer_id": "jorgen-maki",
+  "location_id": "old-company-decks-3",
+  "pay": 54,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "quartermaster",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": false,
+  "skill_id": "station-stewardship",
+  "difficulty": 2,
+  "requires": {
+    "or_proof": [
+      {
+        "skill": {
+          "id": "station-stewardship",
+          "min_rank": "competent"
+        }
+      },
+      {
+        "reference_from": "jorgen-maki",
+        "skill_id": "station-stewardship"
+      }
+    ]
+  },
+  "notes": "Inspecting sleep-pod latches, balancing Deck 3 bunk turnover logs, and keeping quiet-hours order for Jorgen Maki. Requires competent station stewardship or Jorgen Maki's written reference. Four hours, 54 scrip.",
+  "partial_pay": true
+}

@@ -1676,6 +1676,8 @@ def person_memory_for_viewer(
     viewer_id: str,
     npc_row: sqlite3.Row,
     met_ids: set[str],
+    *,
+    sim_time: str | None = None,
 ) -> dict[str, Any] | None:
     """Build per-person relationship memory for `scene` strictly scoped to `(viewer_id, npc_id)`.
 
@@ -1830,5 +1832,37 @@ def person_memory_for_viewer(
     }
     if prior_tie:
         mem["prior_tie"] = prior_tie
+
+    # When crossing paths again after hours apart or on a new day with someone we have shared history with,
+    # flag a concise reunion cue so they naturally acknowledge the player instead of standing silently.
+    if introduced and last_spoke_at and sim_time:
+        try:
+            gap_secs = (parse_sim_time(sim_time) - parse_sim_time(last_spoke_at)).total_seconds()
+        except (ValueError, TypeError):
+            gap_secs = 0.0
+        crossed_day = str(sim_time)[:10] > str(last_spoke_at)[:10]
+        if gap_secs >= 7200 or (crossed_day and gap_secs >= 1800):
+            shared_summary = ""
+            if exchanges:
+                last_ex = exchanges[-1]
+                ps = str(last_ex.get("player_said") or "").strip()
+                ns = str(last_ex.get("npc_said") or "").strip()
+                if ps and ns:
+                    shared_summary = f"Last talk: you said '{ps[:90]}'; they answered '{ns[:110]}'."
+                elif ns:
+                    shared_summary = f"Last talk: they told you '{ns[:140]}'."
+                elif ps:
+                    shared_summary = f"Last talk: you talked about '{ps[:140]}'."
+            elif they_told:
+                shared_summary = f"Earlier they told you: {they_told[-1][:140]}."
+            elif you_told:
+                shared_summary = f"Earlier you told them: {you_told[-1][:140]}."
+            elif kindnesses:
+                shared_summary = f"Recent shared dealings: {kindnesses[-1][:140]}."
+            elif promises:
+                shared_summary = f"Earlier promise: {promises[-1].get('text', '')[:140]}."
+            if shared_summary:
+                mem["reunion_cue"] = True
+                mem["recent_shared_history"] = shared_summary
     return mem
 

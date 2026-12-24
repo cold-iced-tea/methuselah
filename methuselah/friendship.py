@@ -693,6 +693,14 @@ def relationship_profile(
             visible_cues.append("saves you a seat or makes room beside them")
         if follow_up_cue:
             visible_cues.append("asks how things went since you last spoke")
+        elif introduced and stats.get("last_talk_time") and sim_time:
+            try:
+                gap_s = (parse_sim_time(sim_time) - parse_sim_time(str(stats["last_talk_time"]))).total_seconds()
+            except (ValueError, TypeError):
+                gap_s = 0.0
+            crossed_d = str(sim_time)[:10] > str(stats["last_talk_time"])[:10]
+            if gap_s >= 7200 or (crossed_d and gap_s >= 1800):
+                visible_cues.append("acknowledges your recent talk when crossing paths again")
         if can_introduce and not can_introduce.get("already_vouched"):
             visible_cues.append(f"happy to introduce you to {can_introduce['who']}")
         if confides_personal:

@@ -26,9 +26,15 @@
           "job_id": "dock-loading-shift",
           "count": 5
         }
+      },
+      {
+        "reference_from": "ines-barrow"
+      },
+      {
+        "reference_from": "mariam-abebe"
       }
     ]
   },
-  "notes": "Lead loading shift balancing heavy off-axis pallets and directing junior loaders along the concourse. Requires competent cargo handling or at least five completed concourse loading shifts. Four hours, 68 scrip.",
+  "notes": "Lead loading shift balancing heavy off-axis pallets and directing junior loaders along the concourse. Requires competent cargo handling, at least five completed concourse loading shifts, or a written reference from Ines Barrow or Mariam Abebe. Four hours, 68 scrip.",
   "partial_pay": true
 }

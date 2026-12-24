@@ -1,73 +1,349 @@
 {
   "id": "air-filter-scrubbing",
-  "job_ids": ["air-filter-scrubbing"],
+  "job_ids": [
+    "air-filter-scrubbing",
+    "scrubber-manifold-calibration"
+  ],
   "skill_id": "life-support",
   "events": [
-    {"id": "af-01", "kind": "craft", "text": "The primary intake screen comes out felted with dense grey cloth lint from the residential decks; peeling it off in one intact sheet keeps dust out of the blower.", "skilled_notice": "You note the lint skews damp on the bottom quarter—a sign the upstream mist trap needs a drain."},
-    {"id": "af-02", "kind": "equipment", "text": "A stubborn latch on cartridge bank four refuses to drop until you tap the aluminum frame square and brush grit out of the slide."},
-    {"id": "af-03", "kind": "hazard", "text": "Fine lime sorbent puffs out of a torn recovery bag; you snap the breather mask tight and vacuum the cloud before it coats the relays."},
-    {"id": "af-04", "kind": "craft", "text": "Flushing six pleated steel meshes in the warm wash trough restores air flow enough that the trunk differential gauge drops three full ticks."},
-    {"id": "af-05", "kind": "people", "text": "An Inner Rings resident pokes their head in to thank the annex crew after yesterday's stale corridor smell vanished overnight."},
-    {"id": "af-06", "kind": "oddity", "text": "Caught flat against the coarse debris grille is a lost sock, two paper scrip receipts, and a tiny plastic chess pawn."},
-    {"id": "af-07", "kind": "equipment", "text": "One of the secondary blower fans carries a faint rhythmic tick; spotting a loose balancing clip saves the bearing from chewing itself apart.", "skilled_notice": "Tightening the shroud bolt drops the trunk vibration immediately."},
-    {"id": "af-08", "kind": "rush", "text": "A heavy dock unloading kicks up dry mineral dust, forcing two back-to-back bank swaps before the sensor chimes yellow."},
-    {"id": "af-09", "kind": "craft", "text": "Packing fresh lithium-hydroxide backup canisters cleanly into their dry-locks keeps the emergency rack ready for peak load."},
-    {"id": "af-10", "kind": "hazard", "text": "Condensate drips off an uninsulated cold pipe near the main junction box; routing a catch funnel and drying the casing prevents a short."},
-    {"id": "af-11", "kind": "people", "text": "An off-duty tram mechanic stops by to borrow a feeler gauge and trades stories about air filters out at Occator crater."},
-    {"id": "af-12", "kind": "craft", "text": "Weighing spent carbon beds before tagging them shows bank two is pulling twice the load of bank three—pointing straight to a sticking damper."},
-    {"id": "af-13", "kind": "equipment", "text": "The wash-tank heating element trips its thermal switch; flushing mineral sludge off the coil brings the rinse bath back to temperature."},
-    {"id": "af-14", "kind": "oddity", "time_of_day": ["morning", "afternoon"], "text": "A faint whiff of roasted coriander drifts right through the Docks return duct—evidence the noodle counter is having a busy lunch rush."},
-    {"id": "af-15", "kind": "craft", "text": "Checking every rubber frame gasket while the meshes dry catches two pinched corners that would have let unfiltered air bypass the stack."},
-    {"id": "af-16", "kind": "rush", "text": "A carrier vents clean nitrogen during berth purging, bumping local humidity monitors and triggering an extra round of moisture-trap checks."},
-    {"id": "af-17", "kind": "people", "text": "Two annex apprentices race to see who can re-seat a six-tray stack faster until the supervisor reminds them a leaky seal beats nobody."},
-    {"id": "af-18", "kind": "hazard", "text": "A sharp burr on a stamped aluminum tray edge nicks your outer glove; you file the corner round before putting the frame back in rotation."},
-    {"id": "af-19", "kind": "equipment", "text": "Re-calibrating the handheld CO2 sniffer against the clean-air bottle takes five minutes and makes every duct check trustworthy."},
-    {"id": "af-20", "kind": "craft", "text": "Balancing the intake louvers across trunks A and B quiets a steady corridor whistle that had been bothering Deck 3 all week.", "skilled_notice": "You tune the louvers by ear and pressure drop simultaneously."},
-    {"id": "af-21", "kind": "oddity", "text": "You pull a bright green sprout of ring-farm basil out of a damp condensate screen—stubborn life finding a foothold in steel."},
-    {"id": "af-22", "kind": "people", "text": "A civic inspector walks through with a clipboard, checks your clean log numbers, and leaves without writing a single fault note."},
-    {"id": "af-23", "kind": "craft", "text": "Drying washed meshes on the warm exhaust rack in staggered rows cuts turnaround time by twenty minutes."},
-    {"id": "af-24", "kind": "equipment", "text": "The recovery bin compactor squeals on dry rails; a quick swipe of grease silences the press."},
-    {"id": "af-25", "kind": "hazard", "text": "A pressure-relief flap flutters hard during a trunk changeover; easing the bypass lever open first brings the line up smoothly."},
-    {"id": "af-26", "kind": "rush", "text": "End-of-week preventive swap hits twelve trays across three decks; steady handoffs keep every corridor breathing crisp."},
-    {"id": "af-27", "kind": "craft", "text": "Testing the odor-absorber charcoal granules by crush-test reveals one batch arrived damp and belongs back with the supplier."},
-    {"id": "af-28", "kind": "people", "text": "An elderly veteran of the 2140s Air Strike pauses by the annex grille to nod at the humming scrubbers—'Free air only stays free because somebody cleans the screens.'"},
-    {"id": "af-29", "kind": "equipment", "text": "Replacing a fogged sight-glass on the water separator lets the next shift check condensate levels at a glance."},
-    {"id": "af-30", "kind": "craft", "text": "At shift end you sweep the concrete-grey recovery dust clean, seal the waste drums, and note every bank running green."},
-    {"id": "af-31", "kind": "craft", "text": "Back-flushing a clogged secondary pre-filter with warm greywater drops the blower motor amperage by four percent immediately.", "skilled_notice": "You angle the rinse jet against the pleat grain so fine grit lifts clean instead of wedging deeper."},
-    {"id": "af-32", "kind": "equipment", "text": "A rubber clamp handle snaps off cartridge rack five; bolting on a spare steel toggle restores a tight seal against the plenum."},
-    {"id": "af-33", "kind": "hazard", "text": "Dry sorbent fines cling to a static-charged plastic scoop; grounding the bin strap first stops a grey puff from clouding the aisle."},
-    {"id": "af-34", "kind": "people", "text": "A Ring-farm gardener stops by the annex door to collect a sealed bucket of washed lint-free condensate water for her seedling trays."},
-    {"id": "af-35", "kind": "oddity", "text": "Lodged neatly against the coarse intake bars is a folded paper glider launched somewhere up on Middle Rings Plaza."},
-    {"id": "af-36", "kind": "craft", "text": "Checking the differential pressure tap tubing clears a tiny droplet of water that had been making bank one read falsely clogged."},
-    {"id": "af-37", "kind": "rush", "text": "A heavy welding run down at the repair yard fills the return duct with metallic haze, requiring an extra bank cycle to keep the air crisp."},
-    {"id": "af-38", "kind": "equipment", "text": "One of the wash-trough splash curtains tears off its hook; clipping on a fresh vinyl loop keeps mist off the concrete deck."},
-    {"id": "af-39", "kind": "hazard", "text": "A hot blower casing sits right beside the narrow ladder rail; hanging the bright heat-guard cloth saves an elbow burn during the swap."},
-    {"id": "af-40", "kind": "people", "text": "An older annex hand listens to trunk C with a screwdriver pressed to his ear and lets you hear the clean purr of a healthy bearing."},
-    {"id": "af-41", "kind": "craft", "text": "Brushing dried mineral crust off the ultrasonic humidifier plates keeps the residential ring air from feeling sharp and desert-dry.", "skilled_notice": "You spot white calcium streaks before the humidity readout even dips."},
-    {"id": "af-42", "kind": "oddity", "text": "A faint scent of real pine soap drifts through the Ring 2 return—somebody opened a rare Earth care parcel."},
-    {"id": "af-43", "kind": "equipment", "text": "Re-tensioning a slipping belt on the auxiliary exhaust fan ends a rhythmic rubber squeak echoing down the corridor."},
-    {"id": "af-44", "kind": "rush", "text": "Two carrier docking purges bump trace nitrogen readings across the Docks, keeping your team briskly rotating fresh carbon trays."},
-    {"id": "af-45", "kind": "people", "text": "A clinic tech drops off calibrated trace-gas test strips and jokes that the air plant keeps more people healthy than the spinning ward."},
-    {"id": "af-46", "kind": "craft", "text": "Inspecting the pleated steel frames for hairline welds catches one loose corner strut before it rattles against the fan shroud."},
-    {"id": "af-47", "kind": "hazard", "text": "A slick film of algae forms inside a forgotten condensate overflow pan; scrubbing it down with mild bleach clears the smell completely."},
-    {"id": "af-48", "kind": "equipment", "text": "Swapping a fogged plastic dial cover on pressure gauge four makes the green operating band readable from across the catwalk."},
-    {"id": "af-49", "kind": "craft", "text": "Stacking dried filter trays in alternating vertical pairs lets residual moisture drain clean without warping the rubber edge lips."},
-    {"id": "af-50", "kind": "people", "text": "A young courier peeks inside the annex doorway marveling at the size of the main scrubber drums before rushing off to her lift."},
-    {"id": "af-51", "kind": "oddity", "text": "Pinned inside the recovery bin lid is a decades-old cartoon of a choking scrubber fan captioned 'Change Me Before I Cough.'"},
-    {"id": "af-52", "kind": "rush", "text": "Scheduled ring-wide filter rotation stacks ten heavy cartridges onto the wash deck at once, keeping your scrub-and-rinse cadence brisk."},
-    {"id": "af-53", "kind": "craft", "text": "Checking airflow velocity with a pocket anemometer across every louver confirms no dead pocket is hiding stale air behind the rack."},
-    {"id": "af-54", "kind": "hazard", "text": "A loose access-panel screw drops toward the spinning intake screen; snagging it cleanly off the grating prevents a chipped fan blade."},
-    {"id": "af-55", "kind": "equipment", "text": "Flushing scale out of the rinse-trough float valve stops the tank from overfilling onto the grate."},
-    {"id": "af-56", "kind": "people", "text": "Two deck stewards drop off dusty corridor return screens and trade hot spiced tea for a quick blast from your air hose."},
-    {"id": "af-57", "kind": "craft", "text": "Weighing fresh desiccant packs before locking them into the instrument-air dryer catches two torn pouches before they spill beads."},
-    {"id": "af-58", "kind": "oddity", "text": "Caught cleanly on the intake mesh is a tiny brass collar button that nobody in the annex recognizes—taped neatly to the lost-and-found board."},
-    {"id": "af-59", "kind": "equipment", "text": "Wiping grease off the overhead hoist chain makes lifting full sixty-kilo carbon drums smooth and silent."},
-    {"id": "af-60", "kind": "rush", "text": "A dusty cargo unload on the concourse trips the coarse-particulate chime, keeping both wash bays running flat-out for an hour."},
-    {"id": "af-61", "kind": "craft", "text": "Checking every trunk door's silicone perimeter bead spots a flattened inch that was letting cool air hiss out into the annex."},
-    {"id": "af-62", "kind": "hazard", "text": "A frayed ground wire on the static dust-collector clips loose; crimping a fresh brass ring terminal restores safe earth."},
-    {"id": "af-63", "kind": "people", "text": "An off-shift supervisor taps your clean maintenance clipboard and nods—every differential reading logged to the tenth."},
-    {"id": "af-64", "kind": "craft", "text": "Pre-warming cold spare cartridges on the exhaust shelf stops condensation from wetting fresh carbon pellets on startup."},
-    {"id": "af-65", "kind": "equipment", "text": "Replacing a stiff rubber squeegee blade makes clearing the wet wash deck twice as fast."},
-    {"id": "af-66", "kind": "craft", "text": "You lock the final scrubbed frame home, watch every trunk needle settle squarely in the green, and wash the grey dust off your wrists."}
+    {
+      "id": "af-01",
+      "kind": "craft",
+      "text": "The primary intake screen comes out felted with dense grey cloth lint from the residential decks; peeling it off in one intact sheet keeps dust out of the blower.",
+      "skilled_notice": "You note the lint skews damp on the bottom quarter—a sign the upstream mist trap needs a drain."
+    },
+    {
+      "id": "af-02",
+      "kind": "equipment",
+      "text": "A stubborn latch on cartridge bank four refuses to drop until you tap the aluminum frame square and brush grit out of the slide."
+    },
+    {
+      "id": "af-03",
+      "kind": "hazard",
+      "text": "Fine lime sorbent puffs out of a torn recovery bag; you snap the breather mask tight and vacuum the cloud before it coats the relays."
+    },
+    {
+      "id": "af-04",
+      "kind": "craft",
+      "text": "Flushing six pleated steel meshes in the warm wash trough restores air flow enough that the trunk differential gauge drops three full ticks."
+    },
+    {
+      "id": "af-05",
+      "kind": "people",
+      "text": "An Inner Rings resident pokes their head in to thank the annex crew after yesterday's stale corridor smell vanished overnight."
+    },
+    {
+      "id": "af-06",
+      "kind": "oddity",
+      "text": "Caught flat against the coarse debris grille is a lost sock, two paper scrip receipts, and a tiny plastic chess pawn."
+    },
+    {
+      "id": "af-07",
+      "kind": "equipment",
+      "text": "One of the secondary blower fans carries a faint rhythmic tick; spotting a loose balancing clip saves the bearing from chewing itself apart.",
+      "skilled_notice": "Tightening the shroud bolt drops the trunk vibration immediately."
+    },
+    {
+      "id": "af-08",
+      "kind": "rush",
+      "text": "A heavy dock unloading kicks up dry mineral dust, forcing two back-to-back bank swaps before the sensor chimes yellow."
+    },
+    {
+      "id": "af-09",
+      "kind": "craft",
+      "text": "Packing fresh lithium-hydroxide backup canisters cleanly into their dry-locks keeps the emergency rack ready for peak load."
+    },
+    {
+      "id": "af-10",
+      "kind": "hazard",
+      "text": "Condensate drips off an uninsulated cold pipe near the main junction box; routing a catch funnel and drying the casing prevents a short."
+    },
+    {
+      "id": "af-11",
+      "kind": "people",
+      "text": "An off-duty tram mechanic stops by to borrow a feeler gauge and trades stories about air filters out at Occator crater."
+    },
+    {
+      "id": "af-12",
+      "kind": "craft",
+      "text": "Weighing spent carbon beds before tagging them shows bank two is pulling twice the load of bank three—pointing straight to a sticking damper."
+    },
+    {
+      "id": "af-13",
+      "kind": "equipment",
+      "text": "The wash-tank heating element trips its thermal switch; flushing mineral sludge off the coil brings the rinse bath back to temperature."
+    },
+    {
+      "id": "af-14",
+      "kind": "oddity",
+      "time_of_day": [
+        "morning",
+        "afternoon"
+      ],
+      "text": "A faint whiff of roasted coriander drifts right through the Docks return duct—evidence the noodle counter is having a busy lunch rush."
+    },
+    {
+      "id": "af-15",
+      "kind": "craft",
+      "text": "Checking every rubber frame gasket while the meshes dry catches two pinched corners that would have let unfiltered air bypass the stack."
+    },
+    {
+      "id": "af-16",
+      "kind": "rush",
+      "text": "A carrier vents clean nitrogen during berth purging, bumping local humidity monitors and triggering an extra round of moisture-trap checks."
+    },
+    {
+      "id": "af-17",
+      "kind": "people",
+      "text": "Two annex apprentices race to see who can re-seat a six-tray stack faster until the supervisor reminds them a leaky seal beats nobody."
+    },
+    {
+      "id": "af-18",
+      "kind": "hazard",
+      "text": "A sharp burr on a stamped aluminum tray edge nicks your outer glove; you file the corner round before putting the frame back in rotation."
+    },
+    {
+      "id": "af-19",
+      "kind": "equipment",
+      "text": "Re-calibrating the handheld CO2 sniffer against the clean-air bottle takes five minutes and makes every duct check trustworthy."
+    },
+    {
+      "id": "af-20",
+      "kind": "craft",
+      "text": "Balancing the intake louvers across trunks A and B quiets a steady corridor whistle that had been bothering Deck 3 all week.",
+      "skilled_notice": "You tune the louvers by ear and pressure drop simultaneously."
+    },
+    {
+      "id": "af-21",
+      "kind": "oddity",
+      "text": "You pull a bright green sprout of ring-farm basil out of a damp condensate screen—stubborn life finding a foothold in steel."
+    },
+    {
+      "id": "af-22",
+      "kind": "people",
+      "text": "A civic inspector walks through with a clipboard, checks your clean log numbers, and leaves without writing a single fault note."
+    },
+    {
+      "id": "af-23",
+      "kind": "craft",
+      "text": "Drying washed meshes on the warm exhaust rack in staggered rows cuts turnaround time by twenty minutes."
+    },
+    {
+      "id": "af-24",
+      "kind": "equipment",
+      "text": "The recovery bin compactor squeals on dry rails; a quick swipe of grease silences the press."
+    },
+    {
+      "id": "af-25",
+      "kind": "hazard",
+      "text": "A pressure-relief flap flutters hard during a trunk changeover; easing the bypass lever open first brings the line up smoothly."
+    },
+    {
+      "id": "af-26",
+      "kind": "rush",
+      "text": "End-of-week preventive swap hits twelve trays across three decks; steady handoffs keep every corridor breathing crisp."
+    },
+    {
+      "id": "af-27",
+      "kind": "craft",
+      "text": "Testing the odor-absorber charcoal granules by crush-test reveals one batch arrived damp and belongs back with the supplier."
+    },
+    {
+      "id": "af-28",
+      "kind": "people",
+      "text": "An elderly veteran of the 2140s Air Strike pauses by the annex grille to nod at the humming scrubbers—'Free air only stays free because somebody cleans the screens.'"
+    },
+    {
+      "id": "af-29",
+      "kind": "equipment",
+      "text": "Replacing a fogged sight-glass on the water separator lets the next shift check condensate levels at a glance."
+    },
+    {
+      "id": "af-30",
+      "kind": "craft",
+      "text": "At shift end you sweep the concrete-grey recovery dust clean, seal the waste drums, and note every bank running green."
+    },
+    {
+      "id": "af-31",
+      "kind": "craft",
+      "text": "Back-flushing a clogged secondary pre-filter with warm greywater drops the blower motor amperage by four percent immediately.",
+      "skilled_notice": "You angle the rinse jet against the pleat grain so fine grit lifts clean instead of wedging deeper."
+    },
+    {
+      "id": "af-32",
+      "kind": "equipment",
+      "text": "A rubber clamp handle snaps off cartridge rack five; bolting on a spare steel toggle restores a tight seal against the plenum."
+    },
+    {
+      "id": "af-33",
+      "kind": "hazard",
+      "text": "Dry sorbent fines cling to a static-charged plastic scoop; grounding the bin strap first stops a grey puff from clouding the aisle."
+    },
+    {
+      "id": "af-34",
+      "kind": "people",
+      "text": "A Ring-farm gardener stops by the annex door to collect a sealed bucket of washed lint-free condensate water for her seedling trays."
+    },
+    {
+      "id": "af-35",
+      "kind": "oddity",
+      "text": "Lodged neatly against the coarse intake bars is a folded paper glider launched somewhere up on Middle Rings Plaza."
+    },
+    {
+      "id": "af-36",
+      "kind": "craft",
+      "text": "Checking the differential pressure tap tubing clears a tiny droplet of water that had been making bank one read falsely clogged."
+    },
+    {
+      "id": "af-37",
+      "kind": "rush",
+      "text": "A heavy welding run down at the repair yard fills the return duct with metallic haze, requiring an extra bank cycle to keep the air crisp."
+    },
+    {
+      "id": "af-38",
+      "kind": "equipment",
+      "text": "One of the wash-trough splash curtains tears off its hook; clipping on a fresh vinyl loop keeps mist off the concrete deck."
+    },
+    {
+      "id": "af-39",
+      "kind": "hazard",
+      "text": "A hot blower casing sits right beside the narrow ladder rail; hanging the bright heat-guard cloth saves an elbow burn during the swap."
+    },
+    {
+      "id": "af-40",
+      "kind": "people",
+      "text": "An older annex hand listens to trunk C with a screwdriver pressed to his ear and lets you hear the clean purr of a healthy bearing."
+    },
+    {
+      "id": "af-41",
+      "kind": "craft",
+      "text": "Brushing dried mineral crust off the ultrasonic humidifier plates keeps the residential ring air from feeling sharp and desert-dry.",
+      "skilled_notice": "You spot white calcium streaks before the humidity readout even dips."
+    },
+    {
+      "id": "af-42",
+      "kind": "oddity",
+      "text": "A faint scent of real pine soap drifts through the Ring 2 return—somebody opened a rare Earth care parcel."
+    },
+    {
+      "id": "af-43",
+      "kind": "equipment",
+      "text": "Re-tensioning a slipping belt on the auxiliary exhaust fan ends a rhythmic rubber squeak echoing down the corridor."
+    },
+    {
+      "id": "af-44",
+      "kind": "rush",
+      "text": "Two carrier docking purges bump trace nitrogen readings across the Docks, keeping your team briskly rotating fresh carbon trays."
+    },
+    {
+      "id": "af-45",
+      "kind": "people",
+      "text": "A clinic tech drops off calibrated trace-gas test strips and jokes that the air plant keeps more people healthy than the spinning ward."
+    },
+    {
+      "id": "af-46",
+      "kind": "craft",
+      "text": "Inspecting the pleated steel frames for hairline welds catches one loose corner strut before it rattles against the fan shroud."
+    },
+    {
+      "id": "af-47",
+      "kind": "hazard",
+      "text": "A slick film of algae forms inside a forgotten condensate overflow pan; scrubbing it down with mild bleach clears the smell completely."
+    },
+    {
+      "id": "af-48",
+      "kind": "equipment",
+      "text": "Swapping a fogged plastic dial cover on pressure gauge four makes the green operating band readable from across the catwalk."
+    },
+    {
+      "id": "af-49",
+      "kind": "craft",
+      "text": "Stacking dried filter trays in alternating vertical pairs lets residual moisture drain clean without warping the rubber edge lips."
+    },
+    {
+      "id": "af-50",
+      "kind": "people",
+      "text": "A young courier peeks inside the annex doorway marveling at the size of the main scrubber drums before rushing off to her lift."
+    },
+    {
+      "id": "af-51",
+      "kind": "oddity",
+      "text": "Pinned inside the recovery bin lid is a decades-old cartoon of a choking scrubber fan captioned 'Change Me Before I Cough.'"
+    },
+    {
+      "id": "af-52",
+      "kind": "rush",
+      "text": "Scheduled ring-wide filter rotation stacks ten heavy cartridges onto the wash deck at once, keeping your scrub-and-rinse cadence brisk."
+    },
+    {
+      "id": "af-53",
+      "kind": "craft",
+      "text": "Checking airflow velocity with a pocket anemometer across every louver confirms no dead pocket is hiding stale air behind the rack."
+    },
+    {
+      "id": "af-54",
+      "kind": "hazard",
+      "text": "A loose access-panel screw drops toward the spinning intake screen; snagging it cleanly off the grating prevents a chipped fan blade."
+    },
+    {
+      "id": "af-55",
+      "kind": "equipment",
+      "text": "Flushing scale out of the rinse-trough float valve stops the tank from overfilling onto the grate."
+    },
+    {
+      "id": "af-56",
+      "kind": "people",
+      "text": "Two deck stewards drop off dusty corridor return screens and trade hot spiced tea for a quick blast from your air hose."
+    },
+    {
+      "id": "af-57",
+      "kind": "craft",
+      "text": "Weighing fresh desiccant packs before locking them into the instrument-air dryer catches two torn pouches before they spill beads."
+    },
+    {
+      "id": "af-58",
+      "kind": "oddity",
+      "text": "Caught cleanly on the intake mesh is a tiny brass collar button that nobody in the annex recognizes—taped neatly to the lost-and-found board."
+    },
+    {
+      "id": "af-59",
+      "kind": "equipment",
+      "text": "Wiping grease off the overhead hoist chain makes lifting full sixty-kilo carbon drums smooth and silent."
+    },
+    {
+      "id": "af-60",
+      "kind": "rush",
+      "text": "A dusty cargo unload on the concourse trips the coarse-particulate chime, keeping both wash bays running flat-out for an hour."
+    },
+    {
+      "id": "af-61",
+      "kind": "craft",
+      "text": "Checking every trunk door's silicone perimeter bead spots a flattened inch that was letting cool air hiss out into the annex."
+    },
+    {
+      "id": "af-62",
+      "kind": "hazard",
+      "text": "A frayed ground wire on the static dust-collector clips loose; crimping a fresh brass ring terminal restores safe earth."
+    },
+    {
+      "id": "af-63",
+      "kind": "people",
+      "text": "An off-shift supervisor taps your clean maintenance clipboard and nods—every differential reading logged to the tenth."
+    },
+    {
+      "id": "af-64",
+      "kind": "craft",
+      "text": "Pre-warming cold spare cartridges on the exhaust shelf stops condensation from wetting fresh carbon pellets on startup."
+    },
+    {
+      "id": "af-65",
+      "kind": "equipment",
+      "text": "Replacing a stiff rubber squeegee blade makes clearing the wet wash deck twice as fast."
+    },
+    {
+      "id": "af-66",
+      "kind": "craft",
+      "text": "You lock the final scrubbed frame home, watch every trunk needle settle squarely in the green, and wash the grey dust off your wrists."
+    }
   ]
 }

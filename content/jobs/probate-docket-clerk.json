@@ -1,0 +1,34 @@
+{
+  "id": "probate-docket-clerk",
+  "title": "Civic Registry probate and docket clerk shift",
+  "employer_id": "chidi-okonkwo",
+  "location_id": "civic-registry",
+  "pay": 74,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "probate-clerk",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": true,
+  "skill_id": "civic-records",
+  "difficulty": 2,
+  "requires": {
+    "or_proof": [
+      {
+        "skill": {
+          "id": "civic-records",
+          "min_rank": "competent"
+        }
+      },
+      {
+        "reference_from": "mirembe-castellanos"
+      },
+      {
+        "reference_from": "kofi-venkataraman"
+      }
+    ]
+  },
+  "notes": "Indexing estate filings, heir notices, and notarized archive cross-checks at the Civic Registry. Requires competent civic-records standing or a written reference from a Civic Registry or Council records master. Four hours while open (Mon-Sat 08:00-17:00), 74 scrip.",
+  "partial_pay": true
+}

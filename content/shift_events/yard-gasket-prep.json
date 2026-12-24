@@ -1,73 +1,363 @@
 {
   "id": "yard-gasket-prep",
-  "job_ids": ["yard-gasket-prep"],
+  "job_ids": [
+    "yard-gasket-prep",
+    "pressurized-bulkhead-bench",
+    "airlock-suit-bench-check"
+  ],
   "skill_id": "hull-and-seals",
   "events": [
-    {"id": "yg-01", "kind": "craft", "text": "You strip brittle, cold-cracked elastomer from a spare inspection hatch and dress the seating groove bright with a brass wire brush.", "skilled_notice": "You feel a tiny burr along the inner lip with your bare thumb and stone it flat before it can chew the new seal."},
-    {"id": "yg-02", "kind": "equipment", "text": "The torque wrench click-collar reads two Newton-meters high on the test anvil; resetting the spring keeps forty flange bolts uniform."},
-    {"id": "yg-03", "kind": "hazard", "text": "A fine curl of alloy shaving drifts off the deburring wheel toward the air return; you sweep it straight into the magnetic catch tray."},
-    {"id": "yg-04", "kind": "craft", "text": "Sorting three hundred salvaged titanium bolts by thread gauge turns up six stretched shanks that would have sheared under vacuum load.", "skilled_notice": "You spot thread necking at a glance without even reaching for the go/no-go ring."},
-    {"id": "yg-05", "kind": "people", "text": "A shuttle engineer drops by the bench hoping for a rush cut on an odd-sized ring; you trace the template accurately off his battered flange."},
-    {"id": "yg-06", "kind": "oddity", "text": "Stamped on the back of a twenty-year-old bulkhead clamp is the maker's mark of a first-generation Earth shop that closed before you were born."},
-    {"id": "yg-07", "kind": "craft", "text": "Cutting fresh fluorocarbon gasket rings on the rotary jig takes steady pressure so the bevel joint closes without a hair gap."},
-    {"id": "yg-08", "kind": "equipment", "text": "The bench vacuum clamp loses suction when rubber dust clogs the intake screen; blowing the mesh clean locks the plate rock-solid."},
-    {"id": "yg-09", "kind": "rush", "text": "Two repair bays call for full bolt-and-washer kits at once, keeping your hands flying between the ultrasonic bath and the sizing trays."},
-    {"id": "yg-10", "kind": "people", "text": "An older yard welder shows you how to chill a stubborn brass nut with a dab of cold-spray so it backs off without galling the stud."},
-    {"id": "yg-11", "kind": "hazard", "text": "Solvent fumes collect in the low corner of the degreasing hood; nudging the exhaust damper open clears the bench air in seconds."},
-    {"id": "yg-12", "kind": "craft", "text": "You lap a warped brass inspection cover across fine emery paste until the chalk-transfer test prints an unbroken grey ring."},
-    {"id": "yg-13", "kind": "equipment", "text": "One of the micrometer thimbles binds with dried graphite; a drop of light instrument oil brings back its silky spin."},
-    {"id": "yg-14", "kind": "oddity", "text": "Inside a returned cargo-door latch housing sits a petrified tea leaf—how it survived three Belt runs nobody in the yard can guess."},
-    {"id": "yg-15", "kind": "craft", "text": "Lubricating fresh O-rings with an ultra-thin film of vacuum grease—just enough to gleam, never enough to trap grit—prepares twelve valve kits."},
-    {"id": "yg-16", "kind": "people", "text": "Two dock hands carry in a dented hatch dog and wait anxiously while you straighten the hinge pin on the arbor press."},
-    {"id": "yg-17", "kind": "rush", "time_of_day": ["afternoon", "evening"], "text": "A carrier's auxiliary airlock needs thirty matched lock-washers bagged, tagged, and checked before its evening pressure test."},
-    {"id": "yg-18", "kind": "hazard", "text": "A spring-loaded retaining clip snaps off its pliers and pings off the visor shield; you track its ricochet and trap it before it enters the compressor louvers."},
-    {"id": "yg-19", "kind": "craft", "text": "You test a batch of discounted seal stock by bending it cold; two strips craze white along the fold and go straight into the reject bin.", "skilled_notice": "Catching stale elastomer stock before installation saves a whole shift of rework later."},
-    {"id": "yg-20", "kind": "equipment", "text": "The yard compressor hose develops a slow pinhole hiss near the bench coupler; trimming an inch and re-crimping restores full shop pressure."},
-    {"id": "yg-21", "kind": "people", "text": "A visiting purser inspects the clean pegboard of sorted rings and remarks this is the tightest-run bench on the Docks."},
-    {"id": "yg-22", "kind": "craft", "text": "Chasing battered internal threads on a bulkhead fitting with a hand tap turns a scrap-bound block back into flight-grade hardware."},
-    {"id": "yg-23", "kind": "oddity", "text": "You find a hand-engraved lucky tally scratched into the hidden underside of a heavy steel coaming plate: seventeen neat hash marks."},
-    {"id": "yg-24", "kind": "equipment", "text": "Replacing a chewed cutting blade on the gasket shears turns ragged edges into glass-smooth cuts."},
-    {"id": "yg-25", "kind": "hazard", "text": "A hot weld coupon cools on the adjacent bench; setting up the bright yellow heat marker saves the next hand from a blistered palm."},
-    {"id": "yg-26", "kind": "craft", "text": "You pack six emergency hull-patch kits with matched gaskets, sealant tubes, and torque cards, double-checking every seal date."},
-    {"id": "yg-27", "kind": "rush", "time_of_day": ["afternoon"], "text": "Late-afternoon surge brings four valve bonnets needing fresh copper crush-washers before the night shift takes over."},
-    {"id": "yg-28", "kind": "people", "text": "A junior yard hand asks why you always stage bolts in opposite star pairs; demonstrating even flange seating makes the lesson click."},
-    {"id": "yg-29", "kind": "craft", "text": "Checking dye-penetrant traces along a cast latch bracket reveals a faint hairline fracture right beside the pivot hole."},
-    {"id": "yg-30", "kind": "equipment", "text": "Closing down the shift, you wipe every gauge clean, rack the wrenches by torque range, and leave the bench gleaming for the next crew."},
-    {"id": "yg-31", "kind": "craft", "text": "You punch twenty matched bolt holes in a fresh sheet of braided elastomer without tearing a single fiber along the rim.", "skilled_notice": "Backing the sheet with hard scrap nylon gives every punch a razor-clean edge."},
-    {"id": "yg-32", "kind": "equipment", "text": "The bench caliper battery flickers low; swapping in a fresh cell and zeroing against the steel gauge block keeps tolerances honest."},
-    {"id": "yg-33", "kind": "hazard", "text": "A stubborn frozen bolt snaps its head under the breaker bar; keeping your body angled clear keeps your knuckles off the vise jaw."},
-    {"id": "yg-34", "kind": "people", "text": "A deck engineer stops by with a cracked sight-glass ring and watches approvingly as you cut a custom seat gasket on the first try."},
-    {"id": "yg-35", "kind": "oddity", "text": "Inside an old locker tray sits a perfectly machined brass nut with left-hand threads—nobody remembers which century's pump it fit."},
-    {"id": "yg-36", "kind": "craft", "text": "Dressing a scarred stainless flange face with a fine flat stone brings back an even satin gleam across every bolt land."},
-    {"id": "yg-37", "kind": "rush", "text": "Three shuttle bay doors queue up for fresh latch pins and matched split-rings before their departure checks close."},
-    {"id": "yg-38", "kind": "equipment", "text": "The magnetic parts tray picks up a fuzz of steel filings; wiping it clean with a sticky roller keeps grit out of fresh grease."},
-    {"id": "yg-39", "kind": "hazard", "text": "A wisp of old sealant dust lifts off the wire wheel; clicking the bench extraction hood up a notch pulls the haze away cleanly."},
-    {"id": "yg-40", "kind": "people", "text": "An older yard fitter borrows your thread-pitch comb and shows you how to spot counterfeit alloy bolts by the dull ring when dropped on steel."},
-    {"id": "yg-41", "kind": "craft", "text": "Sorting copper crush-washers by annealed softness catches a work-hardened lot that needs torch-softening before seating.", "skilled_notice": "You feel the stiff springiness between thumb and forefinger immediately."},
-    {"id": "yg-42", "kind": "oddity", "text": "A salvaged bulkhead dog carries three tiny stars punched into its handle—a quiet signature from some long-retired Belt machinist."},
-    {"id": "yg-43", "kind": "equipment", "text": "Tightening the gib screw on the bench arbor press removes a millimeter of slop and lets every pin press dead square."},
-    {"id": "yg-44", "kind": "rush", "text": "An emergency airlock door teardown dumps eighty mixed fasteners onto your sorting mat, each needing ultrasonic wash and gauge check."},
-    {"id": "yg-45", "kind": "people", "text": "A quiet apprentice from the air plant trades two fresh deburring blades for a strip of high-temp silicone stock."},
-    {"id": "yg-46", "kind": "craft", "text": "Beveling the splice ends of a large-diameter cord seal at forty-five degrees gives the vulcanizer twice the bonding surface."},
-    {"id": "yg-47", "kind": "hazard", "text": "A frayed wire on the shop task lamp sparks faintly near the clamp; unplugging it and wrapping fresh heat-shrink keeps the bench safe."},
-    {"id": "yg-48", "kind": "equipment", "text": "Flushing the ultrasonic cleaner tank and pouring fresh solvent bath turns blackened valve rings factory-bright in six minutes."},
-    {"id": "yg-49", "kind": "craft", "text": "Inspecting twelve stainless cotter pins under the magnifier reveals two with tiny bend-fatigue cracks right at the eye."},
-    {"id": "yg-50", "kind": "people", "text": "A passing ship's mate admires the color-coded torque cards taped beside every bolt tray and asks who organized the wall."},
-    {"id": "yg-51", "kind": "oddity", "text": "A shipment of replacement O-rings arrives packed inside a recycled tea tin from Mars that still smells faintly of dried mint."},
-    {"id": "yg-52", "kind": "rush", "text": "Four cargo-hatch clamp assemblies come in back-to-back needing stripped threads chased and fresh lock-nuts matched."},
-    {"id": "yg-53", "kind": "craft", "text": "Measuring flange runout with a dial indicator spots a half-millimeter high spot before anyone wastes a new gasket trying to crush it flat."},
-    {"id": "yg-54", "kind": "hazard", "text": "A pressurized spray can of mold-release rolls off the shelf; catching it gently keeps the brass nozzle intact."},
-    {"id": "yg-55", "kind": "equipment", "text": "Honing the dull brass scraper blades on a fine oilstone makes peeling baked-on sealant off aluminum grooves effortless."},
-    {"id": "yg-56", "kind": "people", "text": "A worried tug pilot hovers at the rail until you prove his bent hinge pin can be pressed true in ten minutes instead of costing a new casting."},
-    {"id": "yg-57", "kind": "craft", "text": "Color-striping vacuum-rated elastomer strips with white chalk keeps them clearly separated from ordinary water-line rubber on the rack."},
-    {"id": "yg-58", "kind": "oddity", "text": "Hidden inside a scrapped pump flange is a stamped aluminum coin wedged as a makeshift shim—it somehow held pressure for three years."},
-    {"id": "yg-59", "kind": "equipment", "text": "Swapping a cracked magnifying lens on the inspection arm brings hairline thread burrs back into razor-sharp focus."},
-    {"id": "yg-60", "kind": "rush", "text": "A port inspection sweep sends six independent vessels over for spare hatch-seal kits before the docket closes."},
-    {"id": "yg-61", "kind": "craft", "text": "Checking every bagged kit against the yard's pressure-rating chart ensures no low-grade washer sneaks into a hard-vacuum tray."},
-    {"id": "yg-62", "kind": "hazard", "text": "A sharp metal burr hides inside an uncleaned blind bolt hole; chasing it with a spiral brush saves a stripped stud on assembly."},
-    {"id": "yg-63", "kind": "people", "text": "Two tired fitters share a quick flask of strong black tea beside your bench while praising the spotless bolt bins."},
-    {"id": "yg-64", "kind": "craft", "text": "Cutting matched PTFE backup rings to back up soft O-rings prevents seal extrusion under high differential pressure."},
-    {"id": "yg-65", "kind": "equipment", "text": "Re-labeling six faded metric bin dividers with fresh grease-pencil saves the whole yard minutes on every rebuild."},
-    {"id": "yg-66", "kind": "people", "text": "You bag the final set of matched flange bolts, brush the metal bench clean, and hang the calipers back on their brass pegs."}
+    {
+      "id": "yg-01",
+      "kind": "craft",
+      "text": "You strip brittle, cold-cracked elastomer from a spare inspection hatch and dress the seating groove bright with a brass wire brush.",
+      "skilled_notice": "You feel a tiny burr along the inner lip with your bare thumb and stone it flat before it can chew the new seal."
+    },
+    {
+      "id": "yg-02",
+      "kind": "equipment",
+      "text": "The torque wrench click-collar reads two Newton-meters high on the test anvil; resetting the spring keeps forty flange bolts uniform."
+    },
+    {
+      "id": "yg-03",
+      "kind": "hazard",
+      "text": "A fine curl of alloy shaving drifts off the deburring wheel toward the air return; you sweep it straight into the magnetic catch tray."
+    },
+    {
+      "id": "yg-04",
+      "kind": "craft",
+      "text": "Sorting three hundred salvaged titanium bolts by thread gauge turns up six stretched shanks that would have sheared under vacuum load.",
+      "skilled_notice": "You spot thread necking at a glance without even reaching for the go/no-go ring."
+    },
+    {
+      "id": "yg-05",
+      "kind": "people",
+      "text": "A shuttle engineer drops by the bench hoping for a rush cut on an odd-sized ring; you trace the template accurately off his battered flange."
+    },
+    {
+      "id": "yg-06",
+      "kind": "oddity",
+      "text": "Stamped on the back of a twenty-year-old bulkhead clamp is the maker's mark of a first-generation Earth shop that closed before you were born."
+    },
+    {
+      "id": "yg-07",
+      "kind": "craft",
+      "text": "Cutting fresh fluorocarbon gasket rings on the rotary jig takes steady pressure so the bevel joint closes without a hair gap."
+    },
+    {
+      "id": "yg-08",
+      "kind": "equipment",
+      "text": "The bench vacuum clamp loses suction when rubber dust clogs the intake screen; blowing the mesh clean locks the plate rock-solid."
+    },
+    {
+      "id": "yg-09",
+      "kind": "rush",
+      "text": "Two repair bays call for full bolt-and-washer kits at once, keeping your hands flying between the ultrasonic bath and the sizing trays."
+    },
+    {
+      "id": "yg-10",
+      "kind": "people",
+      "text": "An older yard welder shows you how to chill a stubborn brass nut with a dab of cold-spray so it backs off without galling the stud."
+    },
+    {
+      "id": "yg-11",
+      "kind": "hazard",
+      "text": "Solvent fumes collect in the low corner of the degreasing hood; nudging the exhaust damper open clears the bench air in seconds."
+    },
+    {
+      "id": "yg-12",
+      "kind": "craft",
+      "text": "You lap a warped brass inspection cover across fine emery paste until the chalk-transfer test prints an unbroken grey ring."
+    },
+    {
+      "id": "yg-13",
+      "kind": "equipment",
+      "text": "One of the micrometer thimbles binds with dried graphite; a drop of light instrument oil brings back its silky spin."
+    },
+    {
+      "id": "yg-14",
+      "kind": "oddity",
+      "text": "Inside a returned cargo-door latch housing sits a petrified tea leaf—how it survived three Belt runs nobody in the yard can guess."
+    },
+    {
+      "id": "yg-15",
+      "kind": "craft",
+      "text": "Lubricating fresh O-rings with an ultra-thin film of vacuum grease—just enough to gleam, never enough to trap grit—prepares twelve valve kits."
+    },
+    {
+      "id": "yg-16",
+      "kind": "people",
+      "text": "Two dock hands carry in a dented hatch dog and wait anxiously while you straighten the hinge pin on the arbor press."
+    },
+    {
+      "id": "yg-17",
+      "kind": "rush",
+      "time_of_day": [
+        "afternoon",
+        "evening"
+      ],
+      "text": "A carrier's auxiliary airlock needs thirty matched lock-washers bagged, tagged, and checked before its evening pressure test."
+    },
+    {
+      "id": "yg-18",
+      "kind": "hazard",
+      "text": "A spring-loaded retaining clip snaps off its pliers and pings off the visor shield; you track its ricochet and trap it before it enters the compressor louvers."
+    },
+    {
+      "id": "yg-19",
+      "kind": "craft",
+      "text": "You test a batch of discounted seal stock by bending it cold; two strips craze white along the fold and go straight into the reject bin.",
+      "skilled_notice": "Catching stale elastomer stock before installation saves a whole shift of rework later."
+    },
+    {
+      "id": "yg-20",
+      "kind": "equipment",
+      "text": "The yard compressor hose develops a slow pinhole hiss near the bench coupler; trimming an inch and re-crimping restores full shop pressure."
+    },
+    {
+      "id": "yg-21",
+      "kind": "people",
+      "text": "A visiting purser inspects the clean pegboard of sorted rings and remarks this is the tightest-run bench on the Docks."
+    },
+    {
+      "id": "yg-22",
+      "kind": "craft",
+      "text": "Chasing battered internal threads on a bulkhead fitting with a hand tap turns a scrap-bound block back into flight-grade hardware."
+    },
+    {
+      "id": "yg-23",
+      "kind": "oddity",
+      "text": "You find a hand-engraved lucky tally scratched into the hidden underside of a heavy steel coaming plate: seventeen neat hash marks."
+    },
+    {
+      "id": "yg-24",
+      "kind": "equipment",
+      "text": "Replacing a chewed cutting blade on the gasket shears turns ragged edges into glass-smooth cuts."
+    },
+    {
+      "id": "yg-25",
+      "kind": "hazard",
+      "text": "A hot weld coupon cools on the adjacent bench; setting up the bright yellow heat marker saves the next hand from a blistered palm."
+    },
+    {
+      "id": "yg-26",
+      "kind": "craft",
+      "text": "You pack six emergency hull-patch kits with matched gaskets, sealant tubes, and torque cards, double-checking every seal date."
+    },
+    {
+      "id": "yg-27",
+      "kind": "rush",
+      "time_of_day": [
+        "afternoon"
+      ],
+      "text": "Late-afternoon surge brings four valve bonnets needing fresh copper crush-washers before the night shift takes over."
+    },
+    {
+      "id": "yg-28",
+      "kind": "people",
+      "text": "A junior yard hand asks why you always stage bolts in opposite star pairs; demonstrating even flange seating makes the lesson click."
+    },
+    {
+      "id": "yg-29",
+      "kind": "craft",
+      "text": "Checking dye-penetrant traces along a cast latch bracket reveals a faint hairline fracture right beside the pivot hole."
+    },
+    {
+      "id": "yg-30",
+      "kind": "equipment",
+      "text": "Closing down the shift, you wipe every gauge clean, rack the wrenches by torque range, and leave the bench gleaming for the next crew."
+    },
+    {
+      "id": "yg-31",
+      "kind": "craft",
+      "text": "You punch twenty matched bolt holes in a fresh sheet of braided elastomer without tearing a single fiber along the rim.",
+      "skilled_notice": "Backing the sheet with hard scrap nylon gives every punch a razor-clean edge."
+    },
+    {
+      "id": "yg-32",
+      "kind": "equipment",
+      "text": "The bench caliper battery flickers low; swapping in a fresh cell and zeroing against the steel gauge block keeps tolerances honest."
+    },
+    {
+      "id": "yg-33",
+      "kind": "hazard",
+      "text": "A stubborn frozen bolt snaps its head under the breaker bar; keeping your body angled clear keeps your knuckles off the vise jaw."
+    },
+    {
+      "id": "yg-34",
+      "kind": "people",
+      "text": "A deck engineer stops by with a cracked sight-glass ring and watches approvingly as you cut a custom seat gasket on the first try."
+    },
+    {
+      "id": "yg-35",
+      "kind": "oddity",
+      "text": "Inside an old locker tray sits a perfectly machined brass nut with left-hand threads—nobody remembers which century's pump it fit."
+    },
+    {
+      "id": "yg-36",
+      "kind": "craft",
+      "text": "Dressing a scarred stainless flange face with a fine flat stone brings back an even satin gleam across every bolt land."
+    },
+    {
+      "id": "yg-37",
+      "kind": "rush",
+      "text": "Three shuttle bay doors queue up for fresh latch pins and matched split-rings before their departure checks close."
+    },
+    {
+      "id": "yg-38",
+      "kind": "equipment",
+      "text": "The magnetic parts tray picks up a fuzz of steel filings; wiping it clean with a sticky roller keeps grit out of fresh grease."
+    },
+    {
+      "id": "yg-39",
+      "kind": "hazard",
+      "text": "A wisp of old sealant dust lifts off the wire wheel; clicking the bench extraction hood up a notch pulls the haze away cleanly."
+    },
+    {
+      "id": "yg-40",
+      "kind": "people",
+      "text": "An older yard fitter borrows your thread-pitch comb and shows you how to spot counterfeit alloy bolts by the dull ring when dropped on steel."
+    },
+    {
+      "id": "yg-41",
+      "kind": "craft",
+      "text": "Sorting copper crush-washers by annealed softness catches a work-hardened lot that needs torch-softening before seating.",
+      "skilled_notice": "You feel the stiff springiness between thumb and forefinger immediately."
+    },
+    {
+      "id": "yg-42",
+      "kind": "oddity",
+      "text": "A salvaged bulkhead dog carries three tiny stars punched into its handle—a quiet signature from some long-retired Belt machinist."
+    },
+    {
+      "id": "yg-43",
+      "kind": "equipment",
+      "text": "Tightening the gib screw on the bench arbor press removes a millimeter of slop and lets every pin press dead square."
+    },
+    {
+      "id": "yg-44",
+      "kind": "rush",
+      "text": "An emergency airlock door teardown dumps eighty mixed fasteners onto your sorting mat, each needing ultrasonic wash and gauge check."
+    },
+    {
+      "id": "yg-45",
+      "kind": "people",
+      "text": "A quiet apprentice from the air plant trades two fresh deburring blades for a strip of high-temp silicone stock."
+    },
+    {
+      "id": "yg-46",
+      "kind": "craft",
+      "text": "Beveling the splice ends of a large-diameter cord seal at forty-five degrees gives the vulcanizer twice the bonding surface."
+    },
+    {
+      "id": "yg-47",
+      "kind": "hazard",
+      "text": "A frayed wire on the shop task lamp sparks faintly near the clamp; unplugging it and wrapping fresh heat-shrink keeps the bench safe."
+    },
+    {
+      "id": "yg-48",
+      "kind": "equipment",
+      "text": "Flushing the ultrasonic cleaner tank and pouring fresh solvent bath turns blackened valve rings factory-bright in six minutes."
+    },
+    {
+      "id": "yg-49",
+      "kind": "craft",
+      "text": "Inspecting twelve stainless cotter pins under the magnifier reveals two with tiny bend-fatigue cracks right at the eye."
+    },
+    {
+      "id": "yg-50",
+      "kind": "people",
+      "text": "A passing ship's mate admires the color-coded torque cards taped beside every bolt tray and asks who organized the wall."
+    },
+    {
+      "id": "yg-51",
+      "kind": "oddity",
+      "text": "A shipment of replacement O-rings arrives packed inside a recycled tea tin from Mars that still smells faintly of dried mint."
+    },
+    {
+      "id": "yg-52",
+      "kind": "rush",
+      "text": "Four cargo-hatch clamp assemblies come in back-to-back needing stripped threads chased and fresh lock-nuts matched."
+    },
+    {
+      "id": "yg-53",
+      "kind": "craft",
+      "text": "Measuring flange runout with a dial indicator spots a half-millimeter high spot before anyone wastes a new gasket trying to crush it flat."
+    },
+    {
+      "id": "yg-54",
+      "kind": "hazard",
+      "text": "A pressurized spray can of mold-release rolls off the shelf; catching it gently keeps the brass nozzle intact."
+    },
+    {
+      "id": "yg-55",
+      "kind": "equipment",
+      "text": "Honing the dull brass scraper blades on a fine oilstone makes peeling baked-on sealant off aluminum grooves effortless."
+    },
+    {
+      "id": "yg-56",
+      "kind": "people",
+      "text": "A worried tug pilot hovers at the rail until you prove his bent hinge pin can be pressed true in ten minutes instead of costing a new casting."
+    },
+    {
+      "id": "yg-57",
+      "kind": "craft",
+      "text": "Color-striping vacuum-rated elastomer strips with white chalk keeps them clearly separated from ordinary water-line rubber on the rack."
+    },
+    {
+      "id": "yg-58",
+      "kind": "oddity",
+      "text": "Hidden inside a scrapped pump flange is a stamped aluminum coin wedged as a makeshift shim—it somehow held pressure for three years."
+    },
+    {
+      "id": "yg-59",
+      "kind": "equipment",
+      "text": "Swapping a cracked magnifying lens on the inspection arm brings hairline thread burrs back into razor-sharp focus."
+    },
+    {
+      "id": "yg-60",
+      "kind": "rush",
+      "text": "A port inspection sweep sends six independent vessels over for spare hatch-seal kits before the docket closes."
+    },
+    {
+      "id": "yg-61",
+      "kind": "craft",
+      "text": "Checking every bagged kit against the yard's pressure-rating chart ensures no low-grade washer sneaks into a hard-vacuum tray."
+    },
+    {
+      "id": "yg-62",
+      "kind": "hazard",
+      "text": "A sharp metal burr hides inside an uncleaned blind bolt hole; chasing it with a spiral brush saves a stripped stud on assembly."
+    },
+    {
+      "id": "yg-63",
+      "kind": "people",
+      "text": "Two tired fitters share a quick flask of strong black tea beside your bench while praising the spotless bolt bins."
+    },
+    {
+      "id": "yg-64",
+      "kind": "craft",
+      "text": "Cutting matched PTFE backup rings to back up soft O-rings prevents seal extrusion under high differential pressure."
+    },
+    {
+      "id": "yg-65",
+      "kind": "equipment",
+      "text": "Re-labeling six faded metric bin dividers with fresh grease-pencil saves the whole yard minutes on every rebuild."
+    },
+    {
+      "id": "yg-66",
+      "kind": "people",
+      "text": "You bag the final set of matched flange bolts, brush the metal bench clean, and hang the calipers back on their brass pegs."
+    },
+    {
+      "id": "yg-learned-cracked-flange",
+      "kind": "people",
+      "requires_learned": {
+        "person_id": "petra-solis",
+        "topic_key": "life:complaint",
+        "detail_keywords": ["cracked flange", "two weeks", "vacuum"]
+      },
+      "text": "A freight clerk leans over the tray asking whether a hairline-cracked door flange can wait two weeks; remembering Petra's rule that vacuum takes no holidays, you chalk it red for immediate replacement, and Petra gives a blunt nod from her rig."
+    }
   ]
 }
