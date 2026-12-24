@@ -351,6 +351,184 @@ class TestPlantedSealedMarkers(unittest.TestCase):
             self.assertNotIn("1,900", b_raw, f"Unlearned yard quote '1,900' leaked onto {place} board!")
             self.assertNotIn("yard chalk", b_raw.lower(), f"Unlearned 'yard chalk' leaked onto {place} board!")
 
+    def test_every_fact_alone_and_pair_never_leaks_unshown_facts_in_records_boards_or_talk(self) -> None:
+        """Show every hidden situation fact alone and in every pair to every reacting resident; fail if any reaction, board, trace, or talk names an unshown fact."""
+        from itertools import combinations
+        from methuselah.engine import Engine
+        from methuselah.operations import grant_claim
+        from methuselah.records import on_fact_shown, visible_public_records_for_place
+        from methuselah.boards import build_board_for_place
+        from methuselah.visibility import visible_traces
+
+        # Seeded directly from the real wording of each hidden fact in content/facts/*.json
+        situation_specs = [
+            {
+                "situation": "leaking-cargo-seal",
+                "facts": {
+                    "pm-inspection-pressurized": ("dock-air", "dock air", "pressurized", "predates prior voyage", "predates the last voyage"),
+                    "pm-seal-quote-deferred": ("1,900", "1900", "nineteen hundred", "yard seal", "yard chalk", "two days' work", "two-day seal"),
+                    "pm-seal-leaking-vacuum": ("0.2 kpa", "1.1 kpa", "leaks in vacuum", "vacuum pressure readings", "vacuum seal leak"),
+                },
+                "residents": [
+                    ("tomas-vermeer", "port-office", "Patient Margin inspection filing"),
+                    ("tunde-bhatt", "wanjiru-counter", "Patient Margin berth"),
+                    ("captain-oyelaran", "berth-14", "Patient Margin berth wage"),
+                    ("petra-solis", "repair-yard", "Patient Margin door seal"),
+                    ("farid-mensah", "claims-exchange", "Patient Margin credit"),
+                ],
+                "board_places": ("port-office", "docks-concourse", "berth-14", "repair-yard", "claims-exchange"),
+            },
+            {
+                "situation": "drifting-claim-sale",
+                "facts": {
+                    "kestrel4-drift-date": ("12-year", "twelve-year", "twelve years", "defence-envelope", "defence envelope", "35%", "ore-price discount", "bank ore"),
+                    "kestrel4-occupation-lapse": ("19-day", "nineteen-day", "nineteen days", "telemetry", "stopped transmitting"),
+                    "kestrel4-ravi-default": ("1,200", "2,400", "avoid seizure", "seller identity", "note-default"),
+                },
+                "residents": [
+                    ("farid-mensah", "claims-exchange", "Kestrel-4 claim prospectus"),
+                    ("naomi-keller", "claims-exchange", "Kestrel-4 escrow"),
+                    ("tomas-vermeer", "port-office", "Kestrel-4 rig"),
+                ],
+                "board_places": ("claims-exchange", "docks-concourse", "port-office"),
+            },
+            {
+                "situation": "altered-death-record",
+                "facts": {
+                    "mirembe-blackmail-note": ("unsigned inquiry", "mismatched timestamp", "timestamp inquiry", "timestamp discrepancy", "timestamp review"),
+                    "mirembe-altered-date": ("forty-eight hours", "48 hours", "altered death", "death-date discrepancy"),
+                    "sunniva-scan-witness": ("clinic intake", "childhood nickname", "intake scan"),
+                },
+                "residents": [
+                    ("mirembe-castellanos", "civic-registry", "archived estate death record"),
+                    ("naomi-keller", "claims-exchange", "archived estate death record"),
+                ],
+                "board_places": ("civic-registry", "claims-exchange", "docks-concourse"),
+            },
+        ]
+
+        leaks: list[str] = []
+        case_idx = 0
+        for spec in situation_specs:
+            all_fids = list(spec["facts"].keys())
+            subsets: list[tuple[str, ...]] = [(f,) for f in all_fids] + list(combinations(all_fids, 2))
+            for npc_id, place_id, talk_topic in spec["residents"]:
+                for shown_tuple in subsets:
+                    case_idx += 1
+                    shown_set = set(shown_tuple)
+                    unshown_fids = [f for f in all_fids if f not in shown_set]
+                    save_p = self.scratch / f"matrix_{case_idx:03d}.db"
+                    rc_n, _, _ = _cli(
+                        save_p,
+                        "new",
+                        "--seed",
+                        "940",
+                        "--clock",
+                        "test",
+                        "--content",
+                        str(CONTENT_DIR),
+                        "--player",
+                        "Kash",
+                        "--sealed",
+                    )
+                    self.assertEqual(rc_n, 0)
+
+                    with Engine(save_p) as eng:
+                        with eng._write_tx():
+                            now = eng._current_time()
+                            # Grant ONLY the exact subset of facts being tested
+                            for fid in shown_tuple:
+                                frow = eng.conn.execute("SELECT summary FROM facts WHERE id = ?", (fid,)).fetchone()
+                                grant_claim(
+                                    eng.conn,
+                                    eng.log,
+                                    sim_time=now,
+                                    person_id="kash",
+                                    fact_id=fid,
+                                    source_type="witnessed",
+                                    belief=str(frow["summary"]),
+                                    visibility="private",
+                                    location_id=place_id,
+                                )
+                            # Trigger on_fact_shown directly for this resident & subset
+                            reacts = on_fact_shown(
+                                eng.conn,
+                                eng.log,
+                                player_id="kash",
+                                recipient_id=npc_id,
+                                fact_ids=list(shown_tuple),
+                                sim_time=now,
+                                place_id=place_id,
+                            )
+
+                        # Check immediate reactions
+                        react_blob = json.dumps(reacts).lower()
+                        for ufid in unshown_fids:
+                            # Skip checking terms belonging to another fact that shares exact wording with a shown fact
+                            if ufid == "mirembe-blackmail-note" and "mirembe-altered-date" in shown_set:
+                                continue
+                            for phrase in spec["facts"][ufid]:
+                                if phrase in react_blob:
+                                    leaks.append(
+                                        f"[{spec['situation']}] npc={npc_id} shown={shown_tuple} -> REACTION leaked {ufid!r} ({phrase!r}): {react_blob[:260]}"
+                                    )
+
+                        # Check contradiction_talk_context directly (without letting authored unrelated topics confuse it)
+                        from methuselah.records import contradiction_talk_context
+
+                        ctalk = contradiction_talk_context(eng.conn, npc_id=npc_id, topic=talk_topic)
+                        if ctalk:
+                            ctalk_blob = json.dumps(ctalk).lower()
+                            for ufid in unshown_fids:
+                                if ufid == "mirembe-blackmail-note" and "mirembe-altered-date" in shown_set:
+                                    continue
+                                for phrase in spec["facts"][ufid]:
+                                    if phrase in ctalk_blob:
+                                        leaks.append(
+                                            f"[{spec['situation']}] npc={npc_id} shown={shown_tuple} -> TALK leaked {ufid!r} ({phrase!r}): {ctalk_blob[:260]}"
+                                        )
+
+                        # Advance 9 hours so every delayed public-record stage fires, then check all boards, public records, traces, and post-stage talk!
+                        eng.wait("9h", through=True)
+                        now2 = eng._current_time()
+                        # Check which facts are still NOT public and NOT in shown_set
+                        learned_or_pub = _player_learned_fact_ids(save_p)
+                        for bplace in spec["board_places"]:
+                            bdata = build_board_for_place(eng.conn, place_id=bplace, sim_time=now2)
+                            precs = visible_public_records_for_place(eng.conn, bplace)
+                            traces = visible_traces(eng.conn, "kash", place_id=bplace, storyteller=False)
+                            pub_blob = json.dumps({"board": bdata, "records": precs, "traces": traces}).lower()
+                            for ufid in unshown_fids:
+                                if ufid in learned_or_pub:
+                                    continue
+                                if ufid == "mirembe-blackmail-note" and "mirembe-altered-date" in shown_set:
+                                    continue
+                                for phrase in spec["facts"][ufid]:
+                                    if phrase in pub_blob:
+                                        leaks.append(
+                                            f"[{spec['situation']}] npc={npc_id} shown={shown_tuple} -> BOARD/TRACE@{bplace} leaked {ufid!r} ({phrase!r})"
+                                        )
+
+                        ctalk2 = contradiction_talk_context(eng.conn, npc_id=npc_id, topic=talk_topic)
+                        if ctalk2:
+                            ctalk2_blob = json.dumps(ctalk2).lower()
+                            for ufid in unshown_fids:
+                                if ufid in learned_or_pub:
+                                    continue
+                                if ufid == "mirembe-blackmail-note" and "mirembe-altered-date" in shown_set:
+                                    continue
+                                for phrase in spec["facts"][ufid]:
+                                    if phrase in ctalk2_blob:
+                                        leaks.append(
+                                            f"[{spec['situation']}] npc={npc_id} shown={shown_tuple} -> POST-9H TALK leaked {ufid!r} ({phrase!r}): {ctalk2_blob[:260]}"
+                                        )
+
+        self.assertEqual(
+            leaks,
+            [],
+            f"Found {len(leaks)} unshown-fact leak(s) across single/pair evidence matrix:\n" + "\n".join(leaks[:30]),
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
