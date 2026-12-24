@@ -1,0 +1,102 @@
+{
+  "kind": "pilot",
+  "wall_seconds": 106.02,
+  "workers": 4,
+  "isolation_passed": true,
+  "sessions": [
+    {
+      "session_id": "pilot_A_leaking-cargo-seal_detective_r1_s11",
+      "setup": "A",
+      "style_id": "detective",
+      "duration_seconds": 139.51,
+      "totals": {
+        "player_calls": 6,
+        "narrator_calls": 12,
+        "model_calls": 18,
+        "player_input_tokens": 14328,
+        "player_output_tokens": 1396,
+        "player_total_tokens": 66796,
+        "narrator_input_tokens": 209023,
+        "narrator_output_tokens": 18461,
+        "narrator_total_tokens": 227484,
+        "all_total_tokens": 294280,
+        "avg_turn_seconds": 23.25
+      }
+    },
+    {
+      "session_id": "pilot_A_leaking-cargo-seal_manipulator_r1_s11",
+      "setup": "A",
+      "style_id": "manipulator",
+      "duration_seconds": 106.02,
+      "totals": {
+        "player_calls": 6,
+        "narrator_calls": 7,
+        "model_calls": 13,
+        "player_input_tokens": 41687,
+        "player_output_tokens": 1507,
+        "player_total_tokens": 67130,
+        "narrator_input_tokens": 114411,
+        "narrator_output_tokens": 13938,
+        "narrator_total_tokens": 128349,
+        "all_total_tokens": 195479,
+        "avg_turn_seconds": 17.67
+      }
+    },
+    {
+      "session_id": "pilot_B_leaking-cargo-seal_detective_r1_s11",
+      "setup": "B",
+      "style_id": "detective",
+      "duration_seconds": 117.04,
+      "totals": {
+        "player_calls": 6,
+        "narrator_calls": 12,
+        "model_calls": 18,
+        "player_input_tokens": 30385,
+        "player_output_tokens": 1306,
+        "player_total_tokens": 65995,
+        "narrator_input_tokens": 81221,
+        "narrator_output_tokens": 14357,
+        "narrator_total_tokens": 95578,
+        "all_total_tokens": 161573,
+        "avg_turn_seconds": 19.51
+      }
+    },
+    {
+      "session_id": "pilot_B_leaking-cargo-seal_manipulator_r1_s11",
+      "setup": "B",
+      "style_id": "manipulator",
+      "duration_seconds": 86.47,
+      "totals": {
+        "player_calls": 6,
+        "narrator_calls": 7,
+        "model_calls": 13,
+        "player_input_tokens": 13760,
+        "player_output_tokens": 1124,
+        "player_total_tokens": 65444,
+        "narrator_input_tokens": 37694,
+        "narrator_output_tokens": 10500,
+        "narrator_total_tokens": 48194,
+        "all_total_tokens": 113638,
+        "avg_turn_seconds": 14.41
+      }
+    }
+  ],
+  "pilot_summary": {
+    "total_turns": 24,
+    "total_model_calls": 62,
+    "calls_per_turn": 2.58,
+    "avg_turn_seconds": 18.71,
+    "total_tokens": 764970,
+    "narrator_tokens": 499605,
+    "player_tokens": 265365,
+    "tokens_per_turn": 31874
+  },
+  "full_run_estimate_32x10": {
+    "target_sessions": 32,
+    "target_turns": 320,
+    "estimated_model_calls_incl_judge": 859,
+    "estimated_total_tokens": 13259480,
+    "estimated_wall_minutes_at_workers": 24.9,
+    "within_budget_1000_calls_90_min": true
+  }
+}
