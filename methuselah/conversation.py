@@ -446,6 +446,9 @@ def is_small_talk(positive_text: str, full_text: str) -> bool:
         return False
     if _SMALL_TALK_EXCLUSION_RE.search(text):
         return False
+    # Asking about people ("who do you like / trust / work with?") is a life/opinion inquiry, not small talk
+    if re.search(r"\bwho\s+do\s+you\s+(?:like|trust|avoid|dislike|work\s+with)\b", text, re.IGNORECASE):
+        return False
     # Asking about work/jobs ("any work going?") is not small talk, whereas "do you like working here/up on the rings?" is.
     if re.search(r"\bwork\b", text, re.IGNORECASE) and not re.search(r"\bdo\s+you\s+(?:like|enjoy)\s+work", text, re.IGNORECASE):
         return False
@@ -761,7 +764,7 @@ _SYNONYM_EXPANSIONS: list[tuple[re.Pattern[str], tuple[str, ...]]] = [
     (re.compile(r"\b(?:do\s+i\s+have\s+to|what\s+happens\s+if\s+i\s+don'?t|obligated|forced)\b", re.IGNORECASE), ("refuse", "have to", "say no")),
     (re.compile(r"\b(?:day\s+wages?|day\s+work|day\s+rate|station\s+work|pays\s+this\s+week)\b", re.IGNORECASE), ("day work", "day rate", "work")),
     (re.compile(r"\b(?:how\s+much|cost|costs|price|charge|fee)\b", re.IGNORECASE), ("price", "prices", "cost")),
-    (re.compile(r"\b(?:news|rumour|rumor|gossip|happening|around\s+ceres)\b", re.IGNORECASE), ("gossip", "rumour", "ships", "neighbours", "ceres")),
+    (re.compile(r"\b(?:news|rumour|rumor|gossip|happening|around\s+ceres)\b", re.IGNORECASE), ("gossip", "rumour", "ceres")),
     (re.compile(r"\b(?:bot|bots|robot|battery|pack)\b", re.IGNORECASE), ("bot", "bot shift", "robot", "rental")),
     (re.compile(r"\b(?:nights?\s+(?:are\s+)?left|six\s+nights|prepaid|owe\s+after|bunk\s+payments?)\b", re.IGNORECASE), ("nights left", "bunk", "prepaid", "owe")),
 ]
@@ -2997,16 +3000,33 @@ def execute_talk(
         conn, npc, place_id=player_row["location_id"], sim_time=sim_time
     )
 
-    if outcome == "no_answer" and not pure_greeting and not small_talk and not newly_refused and positive_text:
+    if not pure_greeting and not small_talk and not newly_refused and positive_text:
         req_hit = _match_person_request(
             conn, npc, place_id=player_row["location_id"], sim_time=sim_time, positive_text=positive_text
         )
-        if req_hit is not None:
+        req_should_take = req_hit is not None and (
+            outcome == "no_answer"
+            or (
+                outcome == "answered"
+                and len(selected_topics) == 1
+                and (
+                    req_hit[1] is not None
+                    or not selected_topics[0].get("reveals_unlearned")
+                )
+                and len(
+                    _extract_subject_tokens(positive_text)
+                    & _extract_subject_tokens(f"{req_hit[0].get('title', '')} {req_hit[0].get('pitch', '')}")
+                )
+                >= 2
+            )
+        )
+        if req_should_take and req_hit is not None:
             rd, st = req_hit
             rid = str(rd["id"])
             if st is not None and st["status"] in ("done", "refused", "failed"):
                 remembered_line = st.get("outcome_text") or f"We already settled that ({st['status']})."
-                selected_topics.append({"says": remembered_line, "reveals": None, "kind": "request_memory"})
+                selected_topics = [{"says": remembered_line, "reveals": None, "kind": "request_memory"}]
+                delivered_topic_keys = []
                 surfaced_request = _format_request_for_talk(rd, st["status"])
                 outcome = "answered"
             else:
@@ -3022,9 +3042,36 @@ def execute_talk(
                 pitch = str(rd.get("pitch") or "").strip()
                 ask_q = str(rd.get("ask_player") or "").strip()
                 line = f"{pitch} {ask_q}".strip() if ask_q else pitch
-                selected_topics.append({"says": line, "reveals": None, "kind": "request"})
+                selected_topics = [{"says": line, "reveals": None, "kind": "request"}]
+                delivered_topic_keys = []
                 surfaced_request = _format_request_for_talk(rd, st["status"] if st is not None else "raised")
                 outcome = "answered"
+
+    # If an own topic only matched a weak non-revealing single word (e.g. "air" inside "2140s Air Strike")
+    # while a public common-knowledge entry has a multi-word or much stronger match (e.g. "air strike" + "2140s"),
+    # let the specific common-knowledge answer win instead of a loose keyword brush-past.
+    if (
+        outcome == "answered"
+        and not pure_greeting
+        and not small_talk
+        and not newly_refused
+        and positive_text
+        and len(selected_topics) == 1
+        and selected_topics[0].get("reveals") is None
+        and not str(selected_topics[0].get("key") or "").startswith(("act:", "common:", "life:"))
+    ):
+        own_t = selected_topics[0]
+        own_trigs = own_t.get("matched_triggers") or []
+        own_has_multiword = any(" " in str(t) for t in own_trigs)
+        if not own_has_multiword and len(own_trigs) <= 1:
+            cm_override = _match_common_knowledge(conn, npc, positive_text=positive_text, raw_topic=topic)
+            if cm_override is not None:
+                cm_has_multiword = any(" " in str(t) for t in cm_override["matched_triggers"])
+                if (cm_has_multiword or len(cm_override["matched_triggers"]) >= 2) and cm_override["score"] > int(own_t.get("score") or 0):
+                    cm_key = cm_override["key"]
+                    if cm_key not in already_said_keys:
+                        selected_topics = [cm_override]
+                        delivered_topic_keys = [cm_key]
 
     if outcome == "no_answer" and not pure_greeting and not small_talk and not newly_refused and positive_text:
         cm_hit = _match_common_knowledge(conn, npc, positive_text=positive_text, raw_topic=topic)

@@ -988,6 +988,232 @@ class ConversationTests(unittest.TestCase):
         self.assertIsNotNone(ns_bot)
         self.assertEqual(ns_bot["where"], "Old Company Decks, Deck 1")
 
+    def test_fourteenth_lookup_order_common_knowledge_and_life(self) -> None:
+        """Fourteenth additions Parts 1-2: talk checks own topics first, then common knowledge coloured by NPC, then life."""
+        db = self.scratch / "fourteenth-lookup.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Alex").returncode,
+            0,
+        )
+        self.assertEqual(self._cli(db, "wait", "40m", "--through").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "inner-rings-commons").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "air-plant-annex").returncode, 0)
+
+        # Introduce Ishaan first
+        r_hi = self._cli(db, "talk", "earphones", "--topic", "hello", json_mode=True)
+        self.assertEqual(r_hi.returncode, 0, r_hi.stdout)
+        d_hi = json.loads(r_hi.stdout)["data"]
+        self.assertEqual(d_hi["person"]["id"], "ishaan-okafor")
+        self.assertEqual(
+            d_hi["free"],
+            ["tastes", "habits", "minor_memories", "small_talk", "ordinary_objects"],
+        )
+
+        # 1) Own topic wins first (Earth / gravity -> Ishaan's own authored topic)
+        r_own = self._cli(db, "talk", "Ishaan Okafor", "--topic", "What is Earth gravity like?", json_mode=True)
+        self.assertEqual(r_own.returncode, 0, r_own.stdout)
+        d_own = json.loads(r_own.stdout)["data"]
+        self.assertEqual(d_own["outcome"], "answered")
+        self.assertIn("crack like dry reed", d_own["topics"][0]["says"].lower())
+
+        # 2) Common knowledge coloured by who they are (Air Strike / 2140s -> public account + Ishaan's opinion)
+        r_cm = self._cli(db, "talk", "Ishaan Okafor", "--topic", "Tell me about the 2140s Air Strike", json_mode=True)
+        self.assertEqual(r_cm.returncode, 0, r_cm.stdout)
+        d_cm = json.loads(r_cm.stdout)["data"]
+        self.assertEqual(d_cm["outcome"], "answered")
+        self.assertIn("2140s", d_cm["topics"][0]["says"])
+        self.assertIn("meter", d_cm["topics"][0]["says"].lower())
+
+        # 3) Resident life (origin, complaint, gossip, opinion — unmet resident names never leaked!)
+        r_orig = self._cli(db, "talk", "Ishaan Okafor", "--topic", "Where are you from originally?", json_mode=True)
+        d_orig = json.loads(r_orig.stdout)["data"]
+        self.assertEqual(d_orig["outcome"], "answered")
+        self.assertIn("inner rings", d_orig["topics"][0]["says"].lower())
+
+        r_goss = self._cli(db, "talk", "Ishaan Okafor", "--topic", "Heard any gossip lately?", json_mode=True)
+        d_goss = json.loads(r_goss.stdout)["data"]
+        self.assertEqual(d_goss["outcome"], "answered")
+        self.assertIn("frog", d_goss["topics"][0]["says"].lower())
+
+        r_op = self._cli(db, "talk", "Ishaan Okafor", "--topic", "Who do you like around here?", json_mode=True)
+        d_op = json.loads(r_op.stdout)["data"]
+        self.assertEqual(d_op["outcome"], "answered")
+        # Sunniva / Meera are unmet, so their full names must NOT leak in spoken text!
+        self.assertNotIn("sunniva achebe", r_op.stdout.lower())
+        self.assertNotIn("meera bhatt", r_op.stdout.lower())
+
+    def test_fourteenth_personal_requests_and_remembered_answers(self) -> None:
+        """Fourteenth additions Part 3: residents raise requests, remember answers, and remember done/refused/failed."""
+        db = self.scratch / "fourteenth-requests.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Alex").returncode,
+            0,
+        )
+        self.assertEqual(self._cli(db, "wait", "40m", "--through").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "inner-rings-commons").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "air-plant-annex").returncode, 0)
+
+        # Greeting Ishaan during 07:00-15:30 raises his personal request and asks the player a question
+        r_hi = self._cli(db, "talk", "earphones", "--topic", "hello", json_mode=True)
+        self.assertEqual(r_hi.returncode, 0, r_hi.stdout)
+        d_hi = json.loads(r_hi.stdout)["data"]
+        self.assertIsNotNone(d_hi["request"])
+        self.assertEqual(d_hi["request"]["id"], "ishaan-find-rain-tape")
+        self.assertTrue(d_hi["request"]["ask_player"])
+
+        # Answer Ishaan's question -> remembered in scene & talk
+        r_ans = self._cli(
+            db, "request", "answer", "Ishaan Okafor", "--text", "Once in a dome greenhouse back on Mars.", json_mode=True
+        )
+        self.assertEqual(r_ans.returncode, 0, r_ans.stdout)
+        sc = json.loads(self._cli(db, "scene", json_mode=True).stdout)["data"]
+        ishaan_sc = next(p for p in sc["people"] if p.get("id") == "ishaan-okafor")
+        self.assertEqual(ishaan_sc["remembered_answers"][0]["answer"], "Once in a dome greenhouse back on Mars.")
+        self.assertEqual(ishaan_sc["requests"][0]["id"], "ishaan-find-rain-tape")
+
+        # Complete Ishaan's request via request do -> confirm -> pays 35 scrip, advances 45m, remembers done
+        r_do = self._cli(db, "request", "do", "ishaan-find-rain-tape", json_mode=True)
+        self.assertEqual(r_do.returncode, 0, r_do.stdout)
+        pid = json.loads(r_do.stdout)["data"]["proposal_id"]
+        r_conf = self._cli(db, "confirm", pid, "--by-player", "Sure, I'll track down that weather tape.", json_mode=True)
+        self.assertEqual(r_conf.returncode, 0, r_conf.stdout)
+        d_conf = json.loads(r_conf.stdout)["data"]["result"]
+        self.assertEqual(d_conf["status"], "done")
+        self.assertEqual(d_conf["reward"]["money"], 35)
+        self.assertEqual(d_conf["balance"], 247)
+
+        # Asking Ishaan about the weather tape again returns his remembered done outcome
+        r_again = self._cli(db, "talk", "Ishaan Okafor", "--topic", "How is that weather recording chip?", json_mode=True)
+        self.assertEqual(r_again.returncode, 0, r_again.stdout)
+        self.assertEqual(json.loads(r_again.stdout)["data"]["request"]["status"], "done")
+
+        # Check & rebuild pass cleanly
+        self.assertTrue(json.loads(self._cli(db, "rebuild", json_mode=True).stdout)["data"]["ok"])
+        self.assertTrue(json.loads(self._cli(db, "check", json_mode=True).stdout)["data"]["ok"])
+
+        # Also test refuse + fail on a fresh save
+        db2 = self.scratch / "fourteenth-requests-refuse.db"
+        self.assertEqual(
+            self._cli(db2, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Alex").returncode,
+            0,
+        )
+        self.assertEqual(self._cli(db2, "talk", "kettle", "--topic", "hello").returncode, 0)
+        reqs2 = json.loads(self._cli(db2, "request", "list", json_mode=True).stdout)["data"]["requests"]
+        self.assertTrue(reqs2, "Expected Wanjiru to raise an active morning request")
+        r_ref = self._cli(db2, "request", "refuse", reqs2[0]["id"], json_mode=True)
+        self.assertEqual(r_ref.returncode, 0, r_ref.stdout)
+        self.assertEqual(json.loads(r_ref.stdout)["data"]["status"], "refused")
+
+    def test_fourteenth_validated_person_details_persist_and_never_touch_economy(self) -> None:
+        """Fourteenth additions Part 4: detail add validates safe subjects, persists in scene, never touches ledger/contracts/facts."""
+        import sqlite3
+
+        db = self.scratch / "fourteenth-details.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Alex").returncode,
+            0,
+        )
+        self.assertEqual(self._cli(db, "talk", "kettle", "--topic", "hello").returncode, 0)
+
+        conn = sqlite3.connect(str(db))
+        before_counts = (
+            conn.execute("SELECT COUNT(*) FROM ledger_entries").fetchone()[0],
+            conn.execute("SELECT COUNT(*) FROM contracts").fetchone()[0],
+            conn.execute("SELECT COUNT(*) FROM facts").fetchone()[0],
+        )
+        conn.close()
+
+        # Valid safe detail succeeds and appears in scene and talk
+        r_ok = self._cli(
+            db,
+            "detail",
+            "add",
+            "Wanjiru Lindqvist",
+            "--subject",
+            "tastes",
+            "--text",
+            "Chews dried ginger peel between morning rushes.",
+            json_mode=True,
+        )
+        self.assertEqual(r_ok.returncode, 0, r_ok.stdout)
+
+        sc = json.loads(self._cli(db, "scene", json_mode=True).stdout)["data"]
+        w_sc = next(p for p in sc["people"] if p.get("id") == "wanjiru-lindqvist")
+        self.assertEqual(w_sc["details"][0]["subject"], "tastes")
+        self.assertIn("ginger peel", w_sc["details"][0]["text"])
+
+        # Ledger, contracts, and facts counts are completely untouched
+        conn = sqlite3.connect(str(db))
+        after_counts = (
+            conn.execute("SELECT COUNT(*) FROM ledger_entries").fetchone()[0],
+            conn.execute("SELECT COUNT(*) FROM contracts").fetchone()[0],
+            conn.execute("SELECT COUNT(*) FROM facts").fetchone()[0],
+        )
+        conn.close()
+        self.assertEqual(before_counts, after_counts)
+
+        # Invalid subjects and forbidden domains (money, law, ships, crimes, deaths, other people, tokens) are refused
+        bad_cases = [
+            ("money", "Keeps a small jar of mint leaves."),
+            ("tastes", "Owes 500 scrip on a secret loan."),
+            ("habits", "Tampered with the Patient Margin cargo door seal."),
+            ("minor_memories", "Saw Ines Barrow forging a manifest."),
+            ("ordinary_objects", "Keeps [[person:dov-amadi]] hidden in a drawer."),
+            ("small_talk", "Knows who died in the probate fraud."),
+        ]
+        for subj, txt in bad_cases:
+            rb = self._cli(db, "detail", "add", "Wanjiru Lindqvist", "--subject", subj, "--text", txt, json_mode=True)
+            self.assertEqual(rb.returncode, 2, f"Unsafe detail should be refused: ({subj}, {txt}) -> {rb.stdout}")
+
+        # Rebuild preserves valid detail cleanly
+        self.assertTrue(json.loads(self._cli(db, "rebuild", json_mode=True).stdout)["data"]["ok"])
+        sc2 = json.loads(self._cli(db, "scene", json_mode=True).stdout)["data"]
+        w_sc2 = next(p for p in sc2["people"] if p.get("id") == "wanjiru-lindqvist")
+        self.assertEqual(len(w_sc2["details"]), 1)
+
+    def test_fourteenth_refusal_beats_and_no_double_intro_or_ship_hijack(self) -> None:
+        """Fourteenth additions Part 5 + judge fixes: max 1 flat refusal, no double intro, no off-target ship hijack."""
+        db = self.scratch / "fourteenth-part5.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Alex").returncode,
+            0,
+        )
+        self.assertEqual(self._cli(db, "talk", "kettle", "--topic", "hello").returncode, 0)
+
+        # 1st refusal -> characterful beat; 2nd -> pivot (offer_request / ask_player / offer_subject); 3rd -> leave
+        r1 = json.loads(self._cli(db, "talk", "Wanjiru", "--topic", "purple elephants", json_mode=True).stdout)["data"]
+        self.assertEqual(r1["outcome"], "no_answer")
+        self.assertEqual(r1["refusal_beat"]["flat_refusals_so_far"], 1)
+        self.assertIn(r1["refusal_beat"]["kind"], ("joke", "price", "counter_question", "manner_shift"))
+
+        r2 = json.loads(self._cli(db, "talk", "Wanjiru", "--topic", "emerald unicorns", json_mode=True).stdout)["data"]
+        self.assertEqual(r2["refusal_beat"]["flat_refusals_so_far"], 2)
+        self.assertIn(r2["refusal_beat"]["kind"], ("offer_request", "ask_player", "offer_subject"))
+
+        r3 = json.loads(self._cli(db, "talk", "Wanjiru", "--topic", "velvet dragons", json_mode=True).stdout)["data"]
+        self.assertEqual(r3["refusal_beat"]["flat_refusals_so_far"], 3)
+        self.assertEqual(r3["refusal_beat"]["kind"], "leave")
+
+        # No double self-intro: after meeting Wanjiru, asking a question containing "your" must NOT replay her self-intro
+        self.assertTrue(r1["person"]["already_met"])
+        r_your = json.loads(self._cli(db, "talk", "Wanjiru", "--topic", "is your purple dragon real?", json_mode=True).stdout)["data"]
+        self.assertNotIn("Wanjiru. Run the noodle counter", str(r_your["topics"]))
+
+        # No off-target ship hijack: asking Meera about "Patient Margin telemetry" must NOT fire Kestrel-4 blurb
+        self.assertEqual(self._cli(db, "wait", "40m", "--through").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "port-office").returncode, 0)
+        port_people = json.loads(self._cli(db, "people", json_mode=True).stdout)["data"]["people"]
+        self.assertTrue(port_people, "Expected someone present at Port Office at 07:39")
+        r_pm_tel_proc = self._cli(
+            db, "talk", port_people[0]["ref"], "--topic", "Are the telemetry logs for Patient Margin public or sealed?", json_mode=True
+        )
+        self.assertEqual(r_pm_tel_proc.returncode, 0, r_pm_tel_proc.stdout)
+        r_pm_tel = json.loads(r_pm_tel_proc.stdout)["data"]
+        self.assertNotIn("kestrel-4", json.dumps(r_pm_tel).lower())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -3679,13 +3679,16 @@ class Engine:
                         "duplicate": True,
                         "time": now,
                     }
-            ev = self.log.append(
+            next_det_num = int(get_meta(self.conn, "next_detail_num", "1") or "1")
+            det_id = f"det-{next_det_num}"
+            self.log.append(
                 sim_time=now,
                 event_type="person_detail_recorded",
                 actor_id=player["id"],
                 location_id=player["location_id"],
                 visibility="public",
                 payload={
+                    "detail_id": det_id,
                     "person_id": str(npc["id"]),
                     "subject": subj,
                     "text": encode_stored_detail(cleaned),
@@ -3695,7 +3698,7 @@ class Engine:
             out = {
                 "person": {"id": npc["id"], "ref": npc["opaque_ref"], "name": npc["name"]},
                 "detail": {
-                    "id": f"det-{ev['seq']}",
+                    "id": det_id,
                     "subject": subj,
                     "text": cleaned,
                     "created_at": now,
@@ -3814,14 +3817,15 @@ class Engine:
                 parts.append(f"pays {reward_money} scrip")
             detail_s = f" ({', '.join(parts)})" if parts else ""
             summary = f"Complete request '{title}' for {person_ref_token(str(npc_row['id']))}{detail_s}"
-            pid = self._create_proposal(
+            prop = self._create_proposal(
                 action_type="request_do",
                 summary=summary,
                 params={"request_id": str(rd["id"]), "person_id": str(npc_row["id"])},
+                cost={"money": cost_money, "minutes": cost_minutes},
             )
             self._update_real_clock_anchor()
             out = {
-                "proposal_id": pid,
+                "proposal_id": prop["proposal_id"],
                 "status": "pending",
                 "action": "request_do",
                 "request_id": str(rd["id"]),
@@ -3903,13 +3907,16 @@ class Engine:
                 chosen_req = defs[0]
             question_text = str((chosen_req or {}).get("ask_player") or "A question they asked you")
             req_id_val = str(chosen_req["id"]) if chosen_req else None
-            ev = self.log.append(
+            next_ans_num = int(get_meta(self.conn, "next_answer_num", "1") or "1")
+            ans_id = f"ans-{next_ans_num}"
+            self.log.append(
                 sim_time=now,
                 event_type="player_question_answered",
                 actor_id=player["id"],
                 location_id=player["location_id"],
                 visibility="public",
                 payload={
+                    "answer_id": ans_id,
                     "person_id": str(npc["id"]),
                     "request_id": req_id_val,
                     "question": question_text,
@@ -3918,7 +3925,7 @@ class Engine:
             )
             self._update_real_clock_anchor()
             out = {
-                "answer_id": f"ans-{ev['seq']}",
+                "answer_id": ans_id,
                 "person": {"id": npc["id"], "ref": npc["opaque_ref"], "name": npc["name"]},
                 "request_id": req_id_val,
                 "question": question_text,

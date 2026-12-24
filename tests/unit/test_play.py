@@ -627,6 +627,56 @@ class TestPlaySession(unittest.TestCase):
         self.assertTrue(res.commands_run[1].get("blocked_by_runner"))
         self.assertEqual(sess.bridge.get_scene()["active_jobs"], [])
 
+    def test_shift_start_phrases_do_not_require_three_acceptances(self) -> None:
+        """Judge fix: natural shift start lines allow job work in one go without 3-turn re-acceptance."""
+        from tools.play import check_direct_command_allowed
+
+        for line in (
+            'I wipe my hands on my knees and stand. "Ready when you are—where do you want me first?"',
+            'I start tagging the nearest crate instead of pressing him on the drill calendar. "I\'ll take the four hours and the thirty-six."',
+            'I take the manifest sorting. "Put me on it now if the crates are ready."',
+            "I pull on a pair of mesh gloves and start on the nearest filter stack.",
+        ):
+            ok, reason = check_direct_command_allowed(["job", "work"], line)
+            self.assertTrue(ok, f"Expected job work allowed for {line!r}, blocked with: {reason}")
+
+        # Asking when to start (deferring) still blocks immediate job work
+        ok_defer, _ = check_direct_command_allowed(["job", "work"], "When can I start today, and do you pay out here?")
+        self.assertFalse(ok_defer)
+
+    def test_play_persists_safe_details_from_narration_and_rejects_unsafe(self) -> None:
+        """Fourteenth additions Part 4: play.py saves narrator details via detail add and surfaces them in scene."""
+        model = ScriptedModel([
+            {"commands": [["talk", "kettle", "--topic", "hello"]], "narration": None},
+            {
+                "commands": [],
+                "narration": "Wanjiru nods behind the kettle, stirring salt into her mug of barley tea.",
+                "details": [
+                    {
+                        "person": "Wanjiru Lindqvist",
+                        "subject": "tastes",
+                        "text": "Takes a pinch of salt in her morning barley tea.",
+                    },
+                    {
+                        "person": "Wanjiru Lindqvist",
+                        "subject": "tastes",
+                        "text": "Hides a forged contract worth 500 scrip.",
+                    },
+                ],
+            },
+        ])
+        sess = PlaySession(self.save_path, model_fn=model)
+        sess.start_new(seed=5, player_name="Alex", clock_mode="test")
+
+        res = sess.run_turn("Morning. Bowl of noodles when you have a second.")
+        self.assertTrue(res.ok)
+        sc = res.scene_after
+        self.assertIsNotNone(sc)
+        w = next(p for p in sc["people"] if p.get("id") == "wanjiru-lindqvist")
+        self.assertEqual(len(w["details"]), 1)
+        self.assertEqual(w["details"][0]["subject"], "tastes")
+        self.assertIn("barley tea", w["details"][0]["text"])
+
 
 if __name__ == "__main__":
     unittest.main()

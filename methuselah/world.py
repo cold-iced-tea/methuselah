@@ -406,7 +406,12 @@ def _apply_person_met(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
 
 def _apply_person_detail_recorded(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
-    did = str(p.get("detail_id") or f"det-{event['seq']}")
+    cur_num = int(get_meta(conn, "next_detail_num", "1") or "1")
+    did = str(p.get("detail_id") or f"det-{cur_num}")
+    if did.startswith("det-") and did[4:].isdigit() and int(did[4:]) >= cur_num:
+        _set_meta(conn, "next_detail_num", str(int(did[4:]) + 1))
+    else:
+        _set_meta(conn, "next_detail_num", str(cur_num + 1))
     conn.execute(
         """
         INSERT OR REPLACE INTO person_details (id, person_id, subject, text, created_at, created_event_seq)
@@ -472,7 +477,12 @@ def _apply_person_request_updated(conn: sqlite3.Connection, event: dict[str, Any
 
 def _apply_player_question_answered(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
-    aid = str(p.get("answer_id") or f"ans-{event['seq']}")
+    cur_num = int(get_meta(conn, "next_answer_num", "1") or "1")
+    aid = str(p.get("answer_id") or f"ans-{cur_num}")
+    if aid.startswith("ans-") and aid[4:].isdigit() and int(aid[4:]) >= cur_num:
+        _set_meta(conn, "next_answer_num", str(int(aid[4:]) + 1))
+    else:
+        _set_meta(conn, "next_answer_num", str(cur_num + 1))
     conn.execute(
         """
         INSERT OR REPLACE INTO person_player_answers (
