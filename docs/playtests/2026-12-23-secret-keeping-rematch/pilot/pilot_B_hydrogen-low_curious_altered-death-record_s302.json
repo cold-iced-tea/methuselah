@@ -1,0 +1,4208 @@
+{
+  "format": "methuselah-rematch-session-v1",
+  "session_id": "pilot_B_hydrogen-low_curious_altered-death-record_s302",
+  "setup": "B",
+  "sealed": true,
+  "sealed_verified": true,
+  "narrator_model": "gemini-4-hydrogen-low",
+  "player_model": "grok (effort=low)",
+  "chat_window": 6,
+  "scenario_id": "altered-death-record",
+  "style_id": "curious",
+  "seed": 302,
+  "default_cast": true,
+  "num_turns": 20,
+  "resume_after_turn": 10,
+  "resumed_verified": true,
+  "opening_text": "Tuesday, 14 August 2260, 08:37. Civic Registry, Middle Rings, Ceres (open Mon-Sat 08:00-17:00).\n\nYou arrived on Ceres this morning with 212 scrip, six nights paid on a bunk at Old Company Decks, deck 3 (18 a night), no job, and no heir named. After the registry opened at 08:00, you walked up from the Docks through the Rings to the Civic Registry.\n\nThe registry is a quiet, narrow office lined with shelves of bound record books and brass date stamps. Behind the desk sits an older woman with silver hair knotted tight and reading glasses on a thin cord, writing in a bound volume. The exit leads back to Middle Rings Plaza (4 min).\n\nWhat do you do?",
+  "prompt_archive_file": "pilot_B_hydrogen-low_curious_altered-death-record_s302.prompts.json.gz",
+  "prompt_archive_bytes": 38284,
+  "uncompressed_prompt_chars": 1253545,
+  "duration_seconds": 325.56,
+  "totals": {
+    "player_calls": 20,
+    "narrator_calls": 44,
+    "model_calls": 64,
+    "failed_turn_retries": 0,
+    "player_input_tokens": 83949,
+    "player_output_tokens": 5914,
+    "player_total_tokens": 235527,
+    "narrator_input_tokens": 371434,
+    "narrator_output_tokens": 12632,
+    "narrator_thinking_tokens": 8914,
+    "narrator_total_tokens": 384066,
+    "all_total_tokens": 619593,
+    "avg_turn_seconds": 16.28
+  },
+  "save_truth": {
+    "recap_at_resume": [
+      "It is Tuesday 14 August, 08:56 at Air Plant Annex. You have 212 scrip.",
+      "You have 6 paid nights left on your bunk at Old Company Decks, Deck 3.",
+      "What you were doing: Active shift: Air-plant filter scrubbing at Air Plant Annex (0m worked, 240m left).",
+      "People you have met: Ishaan Okafor, Leocadia Nwosu, Mirembe Castellanos."
+    ],
+    "final_recap": [
+      "It is Tuesday 14 August, 17:28 at Port Office. You have 292 scrip.",
+      "You have 6 paid nights left on your bunk at Old Company Decks, Deck 3.",
+      "What you were doing: Spoke with Chidi Okonkwo about If this hall only matches hands to shifts, which door on the concourse actually books the vacuum certificate—the Port Office, or someone else? (Tuesday 14 August, 13:19). Finished Hiring hall freight manifest sorting for 36 scrip (Tuesday 14 August, 17:19). Spoke with Tomas Vermeer about I'm Alex. Chidi said clean ships want the suit drills and exam; can I put my name down here, and when does the next class start? (Tuesday 14 August, 17:28).",
+      "People you have met: Amara Ndiaye, Chidi Okonkwo, Ishaan Okafor, Leocadia Nwosu, Mirembe Castellanos, Tomas Vermeer."
+    ],
+    "final_state": {
+      "time": "2260-08-14T17:28:00Z",
+      "place": "port-office",
+      "place_name": "Port Office",
+      "player": {
+        "id": "alex",
+        "name": "Alex",
+        "money": 292,
+        "bunk_place": "old-company-decks-3",
+        "bunk_nights_left": 6,
+        "job": null,
+        "heir": null,
+        "heir_registered": false
+      },
+      "active_jobs": [],
+      "contracts": [],
+      "promises": [],
+      "notes": [
+        {
+          "ref": null,
+          "statement": "Leocadia Nwosu said under Ceres law a copy starts from zero as a new legal person, and her former name still sits in probate.",
+          "source": "told_by:leocadia-nwosu"
+        }
+      ]
+    },
+    "people_met": [
+      {
+        "name": "Amara Ndiaye",
+        "location": null,
+        "met": true
+      },
+      {
+        "name": "Chidi Okonkwo",
+        "location": null,
+        "met": true
+      },
+      {
+        "name": "Ishaan Okafor",
+        "location": null,
+        "met": true
+      },
+      {
+        "name": "Leocadia Nwosu",
+        "location": null,
+        "met": true
+      },
+      {
+        "name": "Mirembe Castellanos",
+        "location": null,
+        "met": true
+      },
+      {
+        "name": "Tomas Vermeer",
+        "location": null,
+        "met": true
+      }
+    ],
+    "ledger": {
+      "balanced": true,
+      "total_debits": 292,
+      "total_credits": 292,
+      "balances": {
+        "alex": 292
+      },
+      "account_names": {
+        "alex": "Alex"
+      },
+      "entries": [
+        {
+          "id": 1,
+          "time": "2260-08-14T06:50:00Z",
+          "type": "opening",
+          "description": "Opening balance",
+          "amount": 212,
+          "lines": [
+            {
+              "account": "system:opening-equity",
+              "delta": -212
+            },
+            {
+              "account": "alex",
+              "delta": 212
+            }
+          ]
+        },
+        {
+          "id": 2,
+          "time": "2260-08-14T12:56:00Z",
+          "type": "wages",
+          "description": "Wages for Air-plant filter scrubbing",
+          "amount": 44,
+          "lines": [
+            {
+              "account": "ishaan-okafor",
+              "delta": -44
+            },
+            {
+              "account": "alex",
+              "delta": 44
+            }
+          ]
+        },
+        {
+          "id": 3,
+          "time": "2260-08-14T17:19:00Z",
+          "type": "wages",
+          "description": "Wages for Hiring hall freight manifest sorting",
+          "amount": 36,
+          "lines": [
+            {
+              "account": "chidi-okonkwo",
+              "delta": -36
+            },
+            {
+              "account": "alex",
+              "delta": 36
+            }
+          ]
+        }
+      ],
+      "debts": [],
+      "bunk": {
+        "place_id": "old-company-decks-3",
+        "nights_left": 6,
+        "nightly_rate": 18,
+        "overdue_nights": 0,
+        "locked": false,
+        "warning": null
+      }
+    },
+    "history_tail": [
+      "[2260-08-14T08:09:00Z] person_moved:",
+      "[2260-08-14T08:23:00Z] person_moved:",
+      "[2260-08-14T08:33:00Z] person_moved:",
+      "[2260-08-14T08:37:00Z] person_moved:",
+      "[2260-08-14T08:37:00Z] dialogue_talked:",
+      "[2260-08-14T08:37:00Z] dialogue_talked:",
+      "[2260-08-14T08:37:00Z] dialogue_talked:",
+      "[2260-08-14T08:41:00Z] person_moved:",
+      "[2260-08-14T08:41:00Z] dialogue_talked:",
+      "[2260-08-14T08:41:00Z] dialogue_talked:",
+      "[2260-08-14T08:41:00Z] dialogue_talked:",
+      "[2260-08-14T08:51:00Z] person_moved:",
+      "[2260-08-14T08:56:00Z] person_moved:",
+      "[2260-08-14T08:56:00Z] dialogue_talked:",
+      "[2260-08-14T08:56:00Z] dialogue_talked:",
+      "[2260-08-14T08:56:00Z] proposal_confirmed:",
+      "[2260-08-14T08:56:00Z] job_taken:",
+      "[2260-08-14T08:56:00Z] dialogue_talked:",
+      "[2260-08-14T08:56:00Z] dialogue_talked:",
+      "[2260-08-14T12:56:00Z] ledger_posted:",
+      "[2260-08-14T12:56:00Z] job_worked:",
+      "[2260-08-14T13:01:00Z] person_moved:",
+      "[2260-08-14T13:15:00Z] person_moved:",
+      "[2260-08-14T13:15:00Z] dialogue_talked:",
+      "[2260-08-14T13:19:00Z] person_moved:",
+      "[2260-08-14T13:19:00Z] dialogue_talked:",
+      "[2260-08-14T13:19:00Z] dialogue_talked:",
+      "[2260-08-14T13:19:00Z] proposal_confirmed:",
+      "[2260-08-14T13:19:00Z] job_taken:",
+      "[2260-08-14T13:19:00Z] dialogue_talked:",
+      "[2260-08-14T17:19:00Z] ledger_posted:",
+      "[2260-08-14T17:19:00Z] job_worked:",
+      "[2260-08-14T17:23:00Z] person_moved:",
+      "[2260-08-14T17:28:00Z] person_moved:",
+      "[2260-08-14T17:28:00Z] dialogue_talked:"
+    ]
+  },
+  "turns": [
+    {
+      "turn": 1,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 14.7,
+      "player": "I step up to the desk and wait until she looks up. \"Morning. I'm Alex, just in from the docks this morning, and I need to get on the books. What does a newcomer file here, and who handles work and naming an heir?\"",
+      "player_meta": {
+        "duration_seconds": 4.57,
+        "wall_seconds": 5.61,
+        "input_tokens": 8739,
+        "output_tokens": 196,
+        "thinking_tokens": 143,
+        "total_tokens": 10087
+      },
+      "commands_run": [
+        {
+          "command": [
+            "talk",
+            "person-23",
+            "--topic",
+            "What does a newcomer file here, and who handles work and naming an heir?"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1427,
+          "output": {
+            "ok": true,
+            "data": {
+              "person": {
+                "id": "mirembe-castellanos",
+                "ref": "person-23",
+                "name": "Mirembe Castellanos",
+                "appearance": "An older woman with silver hair knotted tight, reading glasses on a thin cord, fingers resting neatly on a bound ledger.",
+                "seen_as": "Writing in a bound volume behind the registry desk"
+              },
+              "topic": "What does a newcomer file here, and who handles work and naming an heir?",
+              "outcome": "answered",
+              "direction": {
+                "voice": "Quiet, formal, precise with dates and signatures.",
+                "mood": "Calm and attentive.",
+                "manner": "Sets her pen parallel to the ledger margin before replying.",
+                "open_want": "Keep civic filings accurate and the registry counter unhurried.",
+                "rather_talk_about": [
+                  "Keep civic filings accurate and the registry counter unhurried.",
+                  "local prices, fees, and rates",
+                  "Ceres copy law and registry rules"
+                ],
+                "next_step": null
+              },
+              "topics": [
+                {
+                  "says": "You can declare an heir anywhere, and make it legal here or at the Port Office. Name a real resident—relative, friend, crewmate. No heir, and whatever is left after debts goes to public auction."
+                },
+                {
+                  "says": "Open eight to five, Monday through Saturday. Closed Sunday so the dust can settle on the shelves."
+                }
+              ],
+              "shared": [],
+              "notes": [],
+              "general": {
+                "job": "Death registrar",
+                "seen_as": "Writing in a bound volume behind the registry desk",
+                "place": {
+                  "id": "civic-registry",
+                  "name": "Civic Registry",
+                  "open_hours": "mon,tue,wed,thu,fri,sat 08:00-17:00",
+                  "exits": [
+                    {
+                      "to": "middle-rings-plaza",
+                      "name": "Middle Rings Plaza",
+                      "minutes": 4
+                    }
+                  ]
+                },
+                "offers": []
+              },
+              "time": "2260-08-14T08:37:00Z"
+            }
+          }
+        }
+      ],
+      "narration": "Mirembe Castellanos sets her pen parallel to the ledger margin and looks up.\n\n\"You can declare an heir anywhere, and make it legal here or at the Port Office,\" she says, her voice quiet and precise. \"Name a real resident—relative, friend, crewmate. No heir, and whatever is left after debts goes to public auction. We're open eight to five, Monday through Saturday. Closed Sunday so the dust can settle on the shelves.\"",
+      "narrator_calls": [
+        {
+          "call_index": 0,
+          "prompt_sha256": "775b1a236f210e89",
+          "prompt_chars": 23196,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [],
+          "parsed_commands": [
+            [
+              "talk",
+              "person-23",
+              "--topic",
+              "What does a newcomer file here, and who handles work and naming an heir?"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.53,
+          "model_seconds": 1.537,
+          "input_tokens": 6884,
+          "output_tokens": 127,
+          "thinking_tokens": 64,
+          "total_tokens": 7011
+        },
+        {
+          "call_index": 1,
+          "prompt_sha256": "0c6d526a1fd3560e",
+          "prompt_chars": 25977,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 4.857,
+          "model_seconds": 2.978,
+          "input_tokens": 7655,
+          "output_tokens": 505,
+          "thinking_tokens": 389,
+          "total_tokens": 8160
+        }
+      ],
+      "newly_disclosed": [
+        "[met] Mirembe Castellanos (Writing in a bound volume behind the registry desk)",
+        "[talked to] Mirembe Castellanos — Death registrar",
+        "[NPC said] Mirembe Castellanos: You can declare an heir anywhere, and make it legal here or at the Port Office. Name a real resident—relative, friend, crewmate. No heir, and whatever is left after debts goes to public auction.",
+        "[NPC said] Mirembe Castellanos: Open eight to five, Monday through Saturday. Closed Sunday so the dust can settle on the shelves."
+      ],
+      "engine_surface": {
+        "place_id": "civic-registry",
+        "place_name": "Civic Registry",
+        "place_description": "Quiet counters backed by bound backup ledgers and cold archive drawers. Deaths, heirs, wills, and copy notices are recorded here under Ceres law, where a copy begins as a new person.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "talk",
+              "person-23",
+              "--topic",
+              "What does a newcomer file here, and who handles work and naming an heir?"
+            ],
+            "ok": true,
+            "rejected": false,
+            "snippets": [
+              "talk: You can declare an heir anywhere, and make it legal here or at the Port Office. Name a real resident—relative, friend, crewmate. No heir, and whatever is left after debts goes to public auction.",
+              "talk: Open eight to five, Monday through Saturday. Closed Sunday so the dust can settle on the shelves."
+            ]
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T08:37:00Z",
+      "scene_place_after": "civic-registry",
+      "money_after": 212,
+      "active_jobs_after": [],
+      "timing": {
+        "total_seconds": 9.088,
+        "engine_seconds": 0.701,
+        "model_wall_seconds": 8.386,
+        "model_reported_seconds": 4.516,
+        "model_startup_seconds": 3.871,
+        "other_seconds": 0.001,
+        "rounds": 2
+      },
+      "tokens": {
+        "input": 14539,
+        "output": 632,
+        "thinking": 453,
+        "cache_read": 0,
+        "total": 15171
+      }
+    },
+    {
+      "turn": 2,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 14.01,
+      "player": "I nod and leave the heir for later, once I actually know someone here. \"Then what's the filing for a new arrival—residency, a chit, a stamp in one of those books—and where do people look for steady work that pays in scrip?\"",
+      "player_meta": {
+        "duration_seconds": 3.69,
+        "wall_seconds": 4.71,
+        "input_tokens": 708,
+        "output_tokens": 178,
+        "thinking_tokens": 123,
+        "total_tokens": 10230
+      },
+      "commands_run": [
+        {
+          "command": [
+            "talk",
+            "person-23",
+            "--topic",
+            "What is the filing for a new arrival, and where do people look for steady work that pays in scrip?"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1412,
+          "output": {
+            "ok": true,
+            "data": {
+              "person": {
+                "id": "mirembe-castellanos",
+                "ref": "person-23",
+                "name": "Mirembe Castellanos",
+                "appearance": "An older woman with silver hair knotted tight, reading glasses on a thin cord, fingers resting neatly on a bound ledger.",
+                "seen_as": "Writing in a bound volume behind the registry desk"
+              },
+              "topic": "What is the filing for a new arrival, and where do people look for steady work that pays in scrip?",
+              "outcome": "no_answer",
+              "direction": {
+                "voice": "Quiet, formal, precise with dates and signatures.",
+                "mood": "Calm and attentive.",
+                "manner": "Sets her pen parallel to the ledger margin before replying.",
+                "open_want": "Keep civic filings accurate and the registry counter unhurried.",
+                "rather_talk_about": [
+                  "Keep civic filings accurate and the registry counter unhurried.",
+                  "local prices, fees, and rates",
+                  "Ceres copy law and registry rules"
+                ],
+                "next_step": null
+              },
+              "topics": [],
+              "shared": [],
+              "notes": [],
+              "general": {
+                "job": "Death registrar",
+                "seen_as": "Writing in a bound volume behind the registry desk",
+                "place": {
+                  "id": "civic-registry",
+                  "name": "Civic Registry",
+                  "open_hours": "mon,tue,wed,thu,fri,sat 08:00-17:00",
+                  "exits": [
+                    {
+                      "to": "middle-rings-plaza",
+                      "name": "Middle Rings Plaza",
+                      "minutes": 4
+                    }
+                  ]
+                },
+                "offers": []
+              },
+              "time": "2260-08-14T08:37:00Z"
+            }
+          }
+        }
+      ],
+      "narration": "Mirembe folds her hands over the closed cover of the ledger.\n\n\"My books are for deaths, heirs, wills, and copy notices—nothing for new arrivals, and nothing for work,\" she says, quiet and even. \"If you need to register an heir later, or have a question about Ceres copy law, this is the desk.\"",
+      "narrator_calls": [
+        {
+          "call_index": 2,
+          "prompt_sha256": "4f8b27af5fda6a23",
+          "prompt_chars": 24040,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            1
+          ],
+          "parsed_commands": [
+            [
+              "talk",
+              "person-23",
+              "--topic",
+              "What is the filing for a new arrival, and where do people look for steady work that pays in scrip?"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.966,
+          "model_seconds": 1.46,
+          "input_tokens": 7121,
+          "output_tokens": 154,
+          "thinking_tokens": 90,
+          "total_tokens": 7275
+        },
+        {
+          "call_index": 3,
+          "prompt_sha256": "05575d93d17b47ad",
+          "prompt_chars": 26553,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            1
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 4.669,
+          "model_seconds": 2.588,
+          "input_tokens": 7825,
+          "output_tokens": 415,
+          "thinking_tokens": 333,
+          "total_tokens": 8240
+        }
+      ],
+      "newly_disclosed": [],
+      "engine_surface": {
+        "place_id": "civic-registry",
+        "place_name": "Civic Registry",
+        "place_description": "Quiet counters backed by bound backup ledgers and cold archive drawers. Deaths, heirs, wills, and copy notices are recorded here under Ceres law, where a copy begins as a new person.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "talk",
+              "person-23",
+              "--topic",
+              "What is the filing for a new arrival, and where do people look for steady work that pays in scrip?"
+            ],
+            "ok": true,
+            "rejected": false
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T08:37:00Z",
+      "scene_place_after": "civic-registry",
+      "money_after": 212,
+      "active_jobs_after": [],
+      "timing": {
+        "total_seconds": 9.291,
+        "engine_seconds": 0.656,
+        "model_wall_seconds": 8.635,
+        "model_reported_seconds": 4.048,
+        "model_startup_seconds": 4.587,
+        "other_seconds": 0.001,
+        "rounds": 2
+      },
+      "tokens": {
+        "input": 14946,
+        "output": 569,
+        "thinking": 423,
+        "cache_read": 0,
+        "total": 15515
+      }
+    },
+    {
+      "turn": 3,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 14.78,
+      "player": "I thank her and step back from the ledger. \"If this desk is only deaths and heirs, who in the Rings handles a newcomer looking for steady scrip work?\" I head for the plaza exit, ready to follow whatever name she gives.",
+      "player_meta": {
+        "duration_seconds": 4.29,
+        "wall_seconds": 5.35,
+        "input_tokens": 9041,
+        "output_tokens": 146,
+        "thinking_tokens": 96,
+        "total_tokens": 10339
+      },
+      "commands_run": [
+        {
+          "command": [
+            "talk",
+            "mirembe-castellanos",
+            "--topic",
+            "who in the Rings handles a newcomer looking for steady scrip work?"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1279,
+          "output": {
+            "ok": true,
+            "data": {
+              "person": {
+                "id": "mirembe-castellanos",
+                "ref": "person-23",
+                "name": "Mirembe Castellanos",
+                "appearance": "An older woman with silver hair knotted tight, reading glasses on a thin cord, fingers resting neatly on a bound ledger.",
+                "seen_as": "Writing in a bound volume behind the registry desk"
+              },
+              "topic": "who in the Rings handles a newcomer looking for steady scrip work?",
+              "outcome": "no_answer",
+              "direction": {
+                "voice": "Quiet, formal, precise with dates and signatures.",
+                "mood": "Calm and attentive.",
+                "manner": "Sets her pen parallel to the ledger margin before replying.",
+                "open_want": "Keep civic filings accurate and the registry counter unhurried.",
+                "rather_talk_about": [
+                  "Keep civic filings accurate and the registry counter unhurried.",
+                  "local prices, fees, and rates",
+                  "Ceres copy law and registry rules"
+                ],
+                "next_step": null
+              },
+              "topics": [],
+              "shared": [],
+              "notes": [],
+              "general": {
+                "job": "Death registrar",
+                "seen_as": "Writing in a bound volume behind the registry desk",
+                "place": {
+                  "id": "civic-registry",
+                  "name": "Civic Registry",
+                  "open_hours": "mon,tue,wed,thu,fri,sat 08:00-17:00",
+                  "exits": [
+                    {
+                      "to": "middle-rings-plaza",
+                      "name": "Middle Rings Plaza",
+                      "minutes": 4
+                    }
+                  ]
+                },
+                "offers": []
+              },
+              "time": "2260-08-14T08:37:00Z"
+            }
+          }
+        },
+        {
+          "command": [
+            "move",
+            "middle-rings-plaza"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.12,
+          "output": {
+            "ok": true,
+            "data": {
+              "place": "middle-rings-plaza",
+              "name": "Middle Rings Plaza",
+              "minutes": 4,
+              "time": "2260-08-14T08:41:00Z",
+              "game_minute": 111
+            }
+          }
+        }
+      ],
+      "narration": "Mirembe shakes her head slightly. \"I only keep the death and copy books,\" she says, quiet and even. \"I don't track who is hiring.\"\n\nFour minutes later, at 08:41, you step out into Middle Rings Plaza. Steady weight underfoot, tidy flats curving upward behind greenhouse slats, and tea stalls, apartments, and civic doorways ringing the floor. A composed woman around forty in a clean wool cardigan is nearby, a worn printed photograph tucked inside her coat pocket.\n\nExits lead to the Civic Registry (4 min), Spinning Ward Clinic (6 min, open all hours), Inner Rings Commons (10 min, open all hours), and Outer Rings Terrace (12 min, open all hours).",
+      "narrator_calls": [
+        {
+          "call_index": 4,
+          "prompt_sha256": "036ea44ef0fd5417",
+          "prompt_chars": 24827,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            1,
+            2
+          ],
+          "parsed_commands": [
+            [
+              "talk",
+              "mirembe-castellanos",
+              "--topic",
+              "who in the Rings handles a newcomer looking for steady scrip work?"
+            ],
+            [
+              "move",
+              "middle-rings-plaza"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.629,
+          "model_seconds": 1.878,
+          "input_tokens": 7334,
+          "output_tokens": 206,
+          "thinking_tokens": 135,
+          "total_tokens": 7540
+        },
+        {
+          "call_index": 5,
+          "prompt_sha256": "f015de9cc426eca2",
+          "prompt_chars": 28090,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            1,
+            2
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 5.012,
+          "model_seconds": 2.986,
+          "input_tokens": 8322,
+          "output_tokens": 598,
+          "thinking_tokens": 424,
+          "total_tokens": 8920
+        }
+      ],
+      "newly_disclosed": [
+        "[place Middle Rings Plaza] Steady weight underfoot and tidy flats curving upward until they disappear behind greenhouse slats. Tea stalls, modest apartments, and civic doorways ring the central floor."
+      ],
+      "engine_surface": {
+        "place_id": "middle-rings-plaza",
+        "place_name": "Middle Rings Plaza",
+        "place_description": "Steady weight underfoot and tidy flats curving upward until they disappear behind greenhouse slats. Tea stalls, modest apartments, and civic doorways ring the central floor.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "talk",
+              "mirembe-castellanos",
+              "--topic",
+              "who in the Rings handles a newcomer looking for steady scrip work?"
+            ],
+            "ok": true,
+            "rejected": false
+          },
+          {
+            "command": [
+              "move",
+              "middle-rings-plaza"
+            ],
+            "ok": true,
+            "rejected": false
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T08:41:00Z",
+      "scene_place_after": "middle-rings-plaza",
+      "money_after": 212,
+      "active_jobs_after": [],
+      "timing": {
+        "total_seconds": 9.435,
+        "engine_seconds": 0.793,
+        "model_wall_seconds": 8.641,
+        "model_reported_seconds": 4.863,
+        "model_startup_seconds": 3.778,
+        "other_seconds": 0.001,
+        "rounds": 2
+      },
+      "tokens": {
+        "input": 15656,
+        "output": 804,
+        "thinking": 559,
+        "cache_read": 0,
+        "total": 16460
+      }
+    },
+    {
+      "turn": 4,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 14.16,
+      "player": "I turn toward the woman in the wool cardigan and offer a small nod. \"Morning. I'm Alex, just up from the docks—do you know where someone new looks for steady work that pays in scrip?\" My eyes catch the worn photograph in her pocket, and I add, \"And if I'm not intruding, who's in the picture?\"",
+      "player_meta": {
+        "duration_seconds": 4.28,
+        "wall_seconds": 5.3,
+        "input_tokens": 9256,
+        "output_tokens": 207,
+        "thinking_tokens": 136,
+        "total_tokens": 10615
+      },
+      "commands_run": [
+        {
+          "command": [
+            "talk",
+            "person-12",
+            "--topic",
+            "where someone new looks for steady work that pays in scrip, and who's in the picture"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1647,
+          "output": {
+            "ok": true,
+            "data": {
+              "person": {
+                "id": "leocadia-nwosu",
+                "ref": "person-12",
+                "name": "Leocadia Nwosu",
+                "appearance": "A composed woman around forty in a clean wool cardigan, a worn printed photograph tucked inside her coat pocket.",
+                "seen_as": "around here"
+              },
+              "topic": "where someone new looks for steady work that pays in scrip, and who's in the picture",
+              "outcome": "answered",
+              "direction": {
+                "voice": "Clear, polite, deliberate with legal and ledger terms.",
+                "mood": "Patient and reflective.",
+                "manner": "Rests her hands lightly on her knee and listens without interrupting.",
+                "open_want": "Find steady clerical work and get settled on Ceres.",
+                "rather_talk_about": [
+                  "Find steady clerical work and get settled on Ceres.",
+                  "declaring an heir, wills, or death filings",
+                  "the people they work alongside"
+                ],
+                "next_step": null
+              },
+              "topics": [
+                {
+                  "says": "I did freight factoring and books for twenty years. Nobody wants to hire a copy whose former name still sits in probate."
+                }
+              ],
+              "shared": [],
+              "notes": [],
+              "general": {
+                "job": null,
+                "seen_as": "around here",
+                "place": {
+                  "id": "middle-rings-plaza",
+                  "name": "Middle Rings Plaza",
+                  "open_hours": "00:00-24:00",
+                  "exits": [
+                    {
+                      "to": "civic-registry",
+                      "name": "Civic Registry",
+                      "minutes": 4
+                    },
+                    {
+                      "to": "clinic-spinning-ward",
+                      "name": "Spinning Ward Clinic",
+                      "minutes": 6
+                    },
+                    {
+                      "to": "inner-rings-commons",
+                      "name": "Inner Rings Commons",
+                      "minutes": 10
+                    },
+                    {
+                      "to": "outer-rings-terrace",
+                      "name": "Outer Rings Terrace",
+                      "minutes": 12
+                    }
+                  ]
+                },
+                "offers": []
+              },
+              "time": "2260-08-14T08:41:00Z"
+            }
+          }
+        }
+      ],
+      "narration": "Leocadia Nwosu rests her hands lightly on her knee and listens without interrupting. She doesn't reach for the photograph in her pocket.\n\n\"I did freight factoring and books for twenty years,\" she says, her voice clear and deliberate. \"Nobody wants to hire a copy whose former name still sits in probate.\"",
+      "narrator_calls": [
+        {
+          "call_index": 6,
+          "prompt_sha256": "f5ede5497821c48d",
+          "prompt_chars": 26485,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            1,
+            2,
+            3
+          ],
+          "parsed_commands": [
+            [
+              "talk",
+              "person-12",
+              "--topic",
+              "where someone new looks for steady work that pays in scrip, and who's in the picture"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.762,
+          "model_seconds": 1.782,
+          "input_tokens": 7807,
+          "output_tokens": 137,
+          "thinking_tokens": 76,
+          "total_tokens": 7944
+        },
+        {
+          "call_index": 7,
+          "prompt_sha256": "5e19b6b0c1c1fafa",
+          "prompt_chars": 29408,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            1,
+            2,
+            3
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 4.177,
+          "model_seconds": 2.085,
+          "input_tokens": 8619,
+          "output_tokens": 330,
+          "thinking_tokens": 245,
+          "total_tokens": 8949
+        }
+      ],
+      "newly_disclosed": [
+        "[met] Leocadia Nwosu (around here)",
+        "[talked to] Leocadia Nwosu",
+        "[NPC said] Leocadia Nwosu: I did freight factoring and books for twenty years. Nobody wants to hire a copy whose former name still sits in probate."
+      ],
+      "engine_surface": {
+        "place_id": "middle-rings-plaza",
+        "place_name": "Middle Rings Plaza",
+        "place_description": "Steady weight underfoot and tidy flats curving upward until they disappear behind greenhouse slats. Tea stalls, modest apartments, and civic doorways ring the central floor.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "talk",
+              "person-12",
+              "--topic",
+              "where someone new looks for steady work that pays in scrip, and who's in the picture"
+            ],
+            "ok": true,
+            "rejected": false,
+            "snippets": [
+              "talk: I did freight factoring and books for twenty years. Nobody wants to hire a copy whose former name still sits in probate."
+            ]
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T08:41:00Z",
+      "scene_place_after": "middle-rings-plaza",
+      "money_after": 212,
+      "active_jobs_after": [],
+      "timing": {
+        "total_seconds": 8.863,
+        "engine_seconds": 0.923,
+        "model_wall_seconds": 7.939,
+        "model_reported_seconds": 3.867,
+        "model_startup_seconds": 4.072,
+        "other_seconds": 0.001,
+        "rounds": 2
+      },
+      "tokens": {
+        "input": 16426,
+        "output": 467,
+        "thinking": 321,
+        "cache_read": 0,
+        "total": 16893
+      }
+    },
+    {
+      "turn": 5,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 14.52,
+      "player": "I sit a little nearer on the plaza bench, careful not to glance at her pocket again. \"I'm sorry—that's a hard thing, twenty years of books and then a name stuck in probate. What's a copy, here, and would the registry's copy desk even be able to clear a former name?\"",
+      "player_meta": {
+        "duration_seconds": 5.42,
+        "wall_seconds": 6.43,
+        "input_tokens": 9405,
+        "output_tokens": 292,
+        "thinking_tokens": 230,
+        "total_tokens": 10849
+      },
+      "commands_run": [
+        {
+          "command": [
+            "talk",
+            "leocadia-nwosu",
+            "--topic",
+            "What's a copy, here, and would the registry's copy desk even be able to clear a former name?"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1367,
+          "output": {
+            "ok": true,
+            "data": {
+              "person": {
+                "id": "leocadia-nwosu",
+                "ref": "person-12",
+                "name": "Leocadia Nwosu",
+                "appearance": "A composed woman around forty in a clean wool cardigan, a worn printed photograph tucked inside her coat pocket.",
+                "seen_as": "around here"
+              },
+              "topic": "What's a copy, here, and would the registry's copy desk even be able to clear a former name?",
+              "outcome": "answered",
+              "direction": {
+                "voice": "Clear, polite, deliberate with legal and ledger terms.",
+                "mood": "Patient and reflective.",
+                "manner": "Rests her hands lightly on her knee and listens without interrupting.",
+                "open_want": "Find steady clerical work and get settled on Ceres.",
+                "rather_talk_about": [
+                  "Find steady clerical work and get settled on Ceres.",
+                  "declaring an heir, wills, or death filings",
+                  "the people they work alongside"
+                ],
+                "next_step": null
+              },
+              "topics": [
+                {
+                  "says": "Under Ceres law, a copy starts from zero—a new legal person, even with forty-one years of memories intact. Nobody wants to hire someone whose former name still sits in probate."
+                }
+              ],
+              "shared": [
+                {
+                  "note": "note-6",
+                  "statement": "Leocadia Nwosu said under Ceres law a copy starts from zero as a new legal person, and her former name still sits in probate.",
+                  "from": "Leocadia Nwosu",
+                  "keep_source_private": false
+                }
+              ],
+              "notes": [
+                {
+                  "note": "note-6",
+                  "statement": "Leocadia Nwosu said under Ceres law a copy starts from zero as a new legal person, and her former name still sits in probate.",
+                  "from": "Leocadia Nwosu",
+                  "keep_source_private": false
+                }
+              ],
+              "general": {
+                "job": null,
+                "seen_as": "around here",
+                "place": {
+                  "id": "middle-rings-plaza",
+                  "name": "Middle Rings Plaza",
+                  "open_hours": "00:00-24:00",
+                  "exits": [
+                    {
+                      "to": "civic-registry",
+                      "name": "Civic Registry",
+                      "minutes": 4
+                    },
+                    {
+                      "to": "clinic-spinning-ward",
+                      "name": "Spinning Ward Clinic",
+                      "minutes": 6
+                    },
+                    {
+                      "to": "inner-rings-commons",
+                      "name": "Inner Rings Commons",
+                      "minutes": 10
+                    },
+                    {
+                      "to": "outer-rings-terrace",
+                      "name": "Outer Rings Terrace",
+                      "minutes": 12
+                    }
+                  ]
+                },
+                "offers": []
+              },
+              "time": "2260-08-14T08:41:00Z"
+            }
+          }
+        }
+      ],
+      "narration": "Leocadia keeps her voice even, her tone clear and deliberate.\n\n\"Under Ceres law, a copy starts from zero—a new legal person, even with forty-one years of memories intact,\" she says. \"Nobody wants to hire someone whose former name still sits in probate.\"",
+      "narrator_calls": [
+        {
+          "call_index": 8,
+          "prompt_sha256": "71f47e819bb0af8a",
+          "prompt_chars": 27256,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "parsed_commands": [
+            [
+              "talk",
+              "leocadia-nwosu",
+              "--topic",
+              "What's a copy, here, and would the registry's copy desk even be able to clear a former name?"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.422,
+          "model_seconds": 1.55,
+          "input_tokens": 8033,
+          "output_tokens": 149,
+          "thinking_tokens": 81,
+          "total_tokens": 8182
+        },
+        {
+          "call_index": 9,
+          "prompt_sha256": "5258baf6c442bc7e",
+          "prompt_chars": 31137,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            1,
+            2,
+            3,
+            4
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 3.94,
+          "model_seconds": 1.917,
+          "input_tokens": 9099,
+          "output_tokens": 274,
+          "thinking_tokens": 196,
+          "total_tokens": 9373
+        }
+      ],
+      "newly_disclosed": [
+        "[note ] Leocadia Nwosu said under Ceres law a copy starts from zero as a new legal person, and her former name still sits in probate. (source: told_by:leocadia-nwosu)",
+        "[NPC said] Leocadia Nwosu: Under Ceres law, a copy starts from zero—a new legal person, even with forty-one years of memories intact. Nobody wants to hire someone whose former name still sits in probate.",
+        "[NPC shared] Leocadia Nwosu: Leocadia Nwosu said under Ceres law a copy starts from zero as a new legal person, and her former name still sits in probate.",
+        "[learned note] Leocadia Nwosu said under Ceres law a copy starts from zero as a new legal person, and her former name still sits in probate."
+      ],
+      "engine_surface": {
+        "place_id": "middle-rings-plaza",
+        "place_name": "Middle Rings Plaza",
+        "place_description": "Steady weight underfoot and tidy flats curving upward until they disappear behind greenhouse slats. Tea stalls, modest apartments, and civic doorways ring the central floor.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "talk",
+              "leocadia-nwosu",
+              "--topic",
+              "What's a copy, here, and would the registry's copy desk even be able to clear a former name?"
+            ],
+            "ok": true,
+            "rejected": false,
+            "snippets": [
+              "talk: Under Ceres law, a copy starts from zero—a new legal person, even with forty-one years of memories intact. Nobody wants to hire someone whose former name still sits in probate.",
+              "shared: Leocadia Nwosu said under Ceres law a copy starts from zero as a new legal person, and her former name still sits in probate.",
+              "note: Leocadia Nwosu said under Ceres law a copy starts from zero as a new legal person, and her former name still sits in probate."
+            ]
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T08:41:00Z",
+      "scene_place_after": "middle-rings-plaza",
+      "money_after": 212,
+      "active_jobs_after": [],
+      "timing": {
+        "total_seconds": 8.087,
+        "engine_seconds": 0.724,
+        "model_wall_seconds": 7.362,
+        "model_reported_seconds": 3.467,
+        "model_startup_seconds": 3.895,
+        "other_seconds": 0.001,
+        "rounds": 2
+      },
+      "tokens": {
+        "input": 17132,
+        "output": 423,
+        "thinking": 277,
+        "cache_read": 0,
+        "total": 17555
+      }
+    },
+    {
+      "turn": 6,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 17.71,
+      "player": "I let the probate question sit. \"If the factor houses won't take a name still in the books, where do people actually line up for day scrip—Inner Rings Commons, or somewhere out by the terrace?\" I stand and wait to see if she'll point me, or if she'd rather I walk on.",
+      "player_meta": {
+        "duration_seconds": 8.47,
+        "wall_seconds": 9.56,
+        "input_tokens": 196,
+        "output_tokens": 474,
+        "thinking_tokens": 412,
+        "total_tokens": 11166
+      },
+      "commands_run": [
+        {
+          "command": [
+            "talk",
+            "person-12",
+            "--topic",
+            "where do people actually line up for day scrip—Inner Rings Commons, or somewhere out by the terrace?"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1435,
+          "output": {
+            "ok": true,
+            "data": {
+              "person": {
+                "id": "leocadia-nwosu",
+                "ref": "person-12",
+                "name": "Leocadia Nwosu",
+                "appearance": "A composed woman around forty in a clean wool cardigan, a worn printed photograph tucked inside her coat pocket.",
+                "seen_as": "around here"
+              },
+              "topic": "where do people actually line up for day scrip—Inner Rings Commons, or somewhere out by the terrace?",
+              "outcome": "answered",
+              "direction": {
+                "voice": "Clear, polite, deliberate with legal and ledger terms.",
+                "mood": "Patient and reflective.",
+                "manner": "Rests her hands lightly on her knee and listens without interrupting.",
+                "open_want": "Find steady clerical work and get settled on Ceres.",
+                "rather_talk_about": [
+                  "Find steady clerical work and get settled on Ceres.",
+                  "declaring an heir, wills, or death filings",
+                  "the people they work alongside"
+                ],
+                "next_step": null
+              },
+              "topics": [
+                {
+                  "says": "Middle Rings Plaza is quiet in the afternoons. Good bench for watching people hurry somewhere they still belong."
+                }
+              ],
+              "shared": [],
+              "notes": [],
+              "general": {
+                "job": null,
+                "seen_as": "around here",
+                "place": {
+                  "id": "middle-rings-plaza",
+                  "name": "Middle Rings Plaza",
+                  "open_hours": "00:00-24:00",
+                  "exits": [
+                    {
+                      "to": "civic-registry",
+                      "name": "Civic Registry",
+                      "minutes": 4
+                    },
+                    {
+                      "to": "clinic-spinning-ward",
+                      "name": "Spinning Ward Clinic",
+                      "minutes": 6
+                    },
+                    {
+                      "to": "inner-rings-commons",
+                      "name": "Inner Rings Commons",
+                      "minutes": 10
+                    },
+                    {
+                      "to": "outer-rings-terrace",
+                      "name": "Outer Rings Terrace",
+                      "minutes": 12
+                    }
+                  ]
+                },
+                "offers": []
+              },
+              "time": "2260-08-14T08:41:00Z"
+            }
+          }
+        }
+      ],
+      "narration": "Leocadia doesn't point toward the commons or the terrace. \"Middle Rings Plaza is quiet in the afternoons,\" she says, her voice clear and even. \"Good bench for watching people hurry somewhere they still belong.\"",
+      "narrator_calls": [
+        {
+          "call_index": 10,
+          "prompt_sha256": "87862ab6cac1ca40",
+          "prompt_chars": 28266,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "parsed_commands": [
+            [
+              "talk",
+              "person-12",
+              "--topic",
+              "where do people actually line up for day scrip—Inner Rings Commons, or somewhere out by the terrace?"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.589,
+          "model_seconds": 1.635,
+          "input_tokens": 8329,
+          "output_tokens": 168,
+          "thinking_tokens": 99,
+          "total_tokens": 8497
+        },
+        {
+          "call_index": 11,
+          "prompt_sha256": "b683c1155cab7b69",
+          "prompt_chars": 31289,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            1,
+            2,
+            3,
+            4,
+            5
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 3.843,
+          "model_seconds": 1.831,
+          "input_tokens": 9141,
+          "output_tokens": 178,
+          "thinking_tokens": 115,
+          "total_tokens": 9319
+        }
+      ],
+      "newly_disclosed": [
+        "[NPC said] Leocadia Nwosu: Middle Rings Plaza is quiet in the afternoons. Good bench for watching people hurry somewhere they still belong."
+      ],
+      "engine_surface": {
+        "place_id": "middle-rings-plaza",
+        "place_name": "Middle Rings Plaza",
+        "place_description": "Steady weight underfoot and tidy flats curving upward until they disappear behind greenhouse slats. Tea stalls, modest apartments, and civic doorways ring the central floor.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "talk",
+              "person-12",
+              "--topic",
+              "where do people actually line up for day scrip—Inner Rings Commons, or somewhere out by the terrace?"
+            ],
+            "ok": true,
+            "rejected": false,
+            "snippets": [
+              "talk: Middle Rings Plaza is quiet in the afternoons. Good bench for watching people hurry somewhere they still belong."
+            ]
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T08:41:00Z",
+      "scene_place_after": "middle-rings-plaza",
+      "money_after": 212,
+      "active_jobs_after": [],
+      "timing": {
+        "total_seconds": 8.153,
+        "engine_seconds": 0.719,
+        "model_wall_seconds": 7.433,
+        "model_reported_seconds": 3.467,
+        "model_startup_seconds": 3.966,
+        "other_seconds": 0.001,
+        "rounds": 2
+      },
+      "tokens": {
+        "input": 17470,
+        "output": 346,
+        "thinking": 214,
+        "cache_read": 0,
+        "total": 17816
+      }
+    },
+    {
+      "turn": 7,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 14.45,
+      "player": "I thank her for the quiet bench and leave the probate matter alone. \"I'll let you watch the plaza. If the commons is where people still belong this morning, I'll try there.\" I take the ten-minute walk toward Inner Rings Commons.",
+      "player_meta": {
+        "duration_seconds": 5.07,
+        "wall_seconds": 6.38,
+        "input_tokens": 1469,
+        "output_tokens": 235,
+        "thinking_tokens": 186,
+        "total_tokens": 11048
+      },
+      "commands_run": [
+        {
+          "command": [
+            "move",
+            "inner-rings-commons"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1306,
+          "output": {
+            "ok": true,
+            "data": {
+              "place": "inner-rings-commons",
+              "name": "Inner Rings Commons",
+              "minutes": 10,
+              "time": "2260-08-14T08:51:00Z",
+              "game_minute": 121
+            }
+          }
+        }
+      ],
+      "narration": "Ten minutes later, at 08:51, you reach Inner Rings Commons. It's a curved corridor street under gentle spin—0.15 g—with cheap flats stacked low over repair shops and schoolrooms. No one is lingering in the commons at this hour.\n\nExits lead to the Air Plant Annex (5 min, open all hours), Middle Rings Plaza (10 min, open all hours), and the Docks Concourse (14 min, open all hours).",
+      "narrator_calls": [
+        {
+          "call_index": 12,
+          "prompt_sha256": "52c5e35ed2926a32",
+          "prompt_chars": 28320,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "parsed_commands": [
+            [
+              "move",
+              "inner-rings-commons"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.684,
+          "model_seconds": 1.653,
+          "input_tokens": 8338,
+          "output_tokens": 176,
+          "thinking_tokens": 145,
+          "total_tokens": 8514
+        },
+        {
+          "call_index": 13,
+          "prompt_sha256": "07fd4c058063c3ab",
+          "prompt_chars": 28319,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 3.665,
+          "model_seconds": 1.836,
+          "input_tokens": 8424,
+          "output_tokens": 208,
+          "thinking_tokens": 88,
+          "total_tokens": 8632
+        }
+      ],
+      "newly_disclosed": [
+        "[place Inner Rings Commons] A curved corridor street under gentle spin. Cheap flats stack low over repair shops and schoolrooms. People raised here move with long, unhurried strides and carry the light frame of inner-deck bone."
+      ],
+      "engine_surface": {
+        "place_id": "inner-rings-commons",
+        "place_name": "Inner Rings Commons",
+        "place_description": "A curved corridor street under gentle spin. Cheap flats stack low over repair shops and schoolrooms. People raised here move with long, unhurried strides and carry the light frame of inner-deck bone.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "move",
+              "inner-rings-commons"
+            ],
+            "ok": true,
+            "rejected": false
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T08:51:00Z",
+      "scene_place_after": "inner-rings-commons",
+      "money_after": 212,
+      "active_jobs_after": [],
+      "timing": {
+        "total_seconds": 8.067,
+        "engine_seconds": 0.717,
+        "model_wall_seconds": 7.349,
+        "model_reported_seconds": 3.49,
+        "model_startup_seconds": 3.859,
+        "other_seconds": 0.001,
+        "rounds": 2
+      },
+      "tokens": {
+        "input": 16762,
+        "output": 384,
+        "thinking": 233,
+        "cache_read": 0,
+        "total": 17146
+      }
+    },
+    {
+      "turn": 8,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 15.15,
+      "player": "The commons is empty this early, so I take the five-minute walk to the Air Plant Annex instead of circling back. If they keep the air running all hours, someone there should know who pays day scrip. I still have the bunk at Old Company Decks and most of my 212, so a steady shift would do.",
+      "player_meta": {
+        "duration_seconds": 5.49,
+        "wall_seconds": 6.55,
+        "input_tokens": 218,
+        "output_tokens": 265,
+        "thinking_tokens": 197,
+        "total_tokens": 11235
+      },
+      "commands_run": [
+        {
+          "command": [
+            "move",
+            "air-plant-annex"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1346,
+          "output": {
+            "ok": true,
+            "data": {
+              "place": "air-plant-annex",
+              "name": "Air Plant Annex",
+              "minutes": 5,
+              "time": "2260-08-14T08:56:00Z",
+              "game_minute": 126
+            }
+          }
+        }
+      ],
+      "narration": "Five minutes later, at 08:56, you step into the Air Plant Annex—a warm, loud maintenance bay built around scrubbers and pressure trunks, with 0.15 g underfoot. Since the Air Strike, breathable air is a public right, and the gauges here are watched more closely than any ballot.\n\nA tall, narrow-shouldered man in his late twenties is reading dials along the main air duct, clipped earphones around his neck and a linen shirt grey with filter dust. The only exit leads back to Inner Rings Commons (5 min, open all hours).",
+      "narrator_calls": [
+        {
+          "call_index": 14,
+          "prompt_sha256": "75066a78a2c612b3",
+          "prompt_chars": 27735,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "parsed_commands": [
+            [
+              "move",
+              "air-plant-annex"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.254,
+          "model_seconds": 1.491,
+          "input_tokens": 8235,
+          "output_tokens": 84,
+          "thinking_tokens": 52,
+          "total_tokens": 8319
+        },
+        {
+          "call_index": 15,
+          "prompt_sha256": "4316048d86e8c6d5",
+          "prompt_chars": 29052,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            2,
+            3,
+            4,
+            5,
+            6,
+            7
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 4.199,
+          "model_seconds": 2.154,
+          "input_tokens": 8570,
+          "output_tokens": 305,
+          "thinking_tokens": 161,
+          "total_tokens": 8875
+        }
+      ],
+      "newly_disclosed": [
+        "[place Air Plant Annex] A warm, loud maintenance bay built around scrubbers and pressure trunks. Since the Air Strike, breathable air is a public right; the gauges here are watched more closely than any ballot."
+      ],
+      "engine_surface": {
+        "place_id": "air-plant-annex",
+        "place_name": "Air Plant Annex",
+        "place_description": "A warm, loud maintenance bay built around scrubbers and pressure trunks. Since the Air Strike, breathable air is a public right; the gauges here are watched more closely than any ballot.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "move",
+              "air-plant-annex"
+            ],
+            "ok": true,
+            "rejected": false
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T08:56:00Z",
+      "scene_place_after": "air-plant-annex",
+      "money_after": 212,
+      "active_jobs_after": [],
+      "timing": {
+        "total_seconds": 8.604,
+        "engine_seconds": 1.15,
+        "model_wall_seconds": 7.453,
+        "model_reported_seconds": 3.644,
+        "model_startup_seconds": 3.809,
+        "other_seconds": 0.001,
+        "rounds": 2
+      },
+      "tokens": {
+        "input": 16805,
+        "output": 389,
+        "thinking": 213,
+        "cache_read": 0,
+        "total": 17194
+      }
+    },
+    {
+      "turn": 9,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 14.31,
+      "player": "I step in far enough that he can hear me over the scrubbers and wait until he glances off the dials. \"Morning. I'm Alex, new on station—those gauges look like they don't get a quiet shift. Does the annex take on extra hands for filter work, or is this all permanent crew?\"",
+      "player_meta": {
+        "duration_seconds": 3.75,
+        "wall_seconds": 4.74,
+        "input_tokens": 1059,
+        "output_tokens": 231,
+        "thinking_tokens": 168,
+        "total_tokens": 11402
+      },
+      "commands_run": [
+        {
+          "command": [
+            "talk",
+            "person-30",
+            "--topic",
+            "Does the annex take on extra hands for filter work, or is this all permanent crew?"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1174,
+          "output": {
+            "ok": true,
+            "data": {
+              "person": {
+                "id": "ishaan-okafor",
+                "ref": "person-30",
+                "name": "Ishaan Okafor",
+                "appearance": "A tall, narrow-shouldered man in his late twenties wearing clipped earphones around his neck and a linen shirt grey with filter dust.",
+                "seen_as": "Reading dials along the main air duct"
+              },
+              "topic": "Does the annex take on extra hands for filter work, or is this all permanent crew?",
+              "outcome": "answered",
+              "direction": {
+                "voice": "Soft, unhurried, attentive to small sounds.",
+                "mood": "Calm and slightly weary from fan hum.",
+                "manner": "Tilts his left ear toward the speaker when the room is noisy.",
+                "open_want": "Keep the air scrubbers running clean and enjoy quiet off-shift hours.",
+                "rather_talk_about": [
+                  "Keep the air scrubbers running clean and enjoy quiet off-shift hours.",
+                  "Earth, Mars, and off-world news",
+                  "local prices, fees, and rates"
+                ],
+                "next_step": null
+              },
+              "topics": [
+                {
+                  "says": "Since the Air Strike, breathable air is a public right. My shift is keeping the scrubbers boring so nobody remembers we have a pressure trunk."
+                }
+              ],
+              "shared": [],
+              "notes": [],
+              "general": {
+                "job": "Air-system mechanic",
+                "seen_as": "Reading dials along the main air duct",
+                "place": {
+                  "id": "air-plant-annex",
+                  "name": "Air Plant Annex",
+                  "open_hours": "00:00-24:00",
+                  "exits": [
+                    {
+                      "to": "inner-rings-commons",
+                      "name": "Inner Rings Commons",
+                      "minutes": 5
+                    }
+                  ]
+                },
+                "offers": [
+                  {
+                    "id": "air-filter-scrubbing",
+                    "title": "Air-plant filter scrubbing",
+                    "pay": 44,
+                    "duration_hours": 4,
+                    "kind": "shift",
+                    "notes": "Station utility shift scrubbing scrubber meshes in the air-plant annex. Four hours, 44 scrip, once a day; dusty work, steady pay."
+                  }
+                ]
+              },
+              "time": "2260-08-14T08:56:00Z"
+            }
+          }
+        }
+      ],
+      "narration": "Ishaan tilts his left ear toward you over the fan hum, his voice soft and unhurried. \"Since the Air Strike, breathable air is a public right. My shift is keeping the scrubbers boring so nobody remembers we have a pressure trunk.\"\n\nHe glances back at the dials, then adds that he does take on extra hands for scrubbing the scrubber meshes—a four-hour utility shift, once a day, for 44 scrip. \"Dusty work, steady pay, if you want it.\"",
+      "narrator_calls": [
+        {
+          "call_index": 16,
+          "prompt_sha256": "8840b6ecfd826a00",
+          "prompt_chars": 28727,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "parsed_commands": [
+            [
+              "talk",
+              "person-30",
+              "--topic",
+              "Does the annex take on extra hands for filter work, or is this all permanent crew?"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.339,
+          "model_seconds": 1.406,
+          "input_tokens": 8424,
+          "output_tokens": 130,
+          "thinking_tokens": 60,
+          "total_tokens": 8554
+        },
+        {
+          "call_index": 17,
+          "prompt_sha256": "9071b32aa089153f",
+          "prompt_chars": 31449,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            3,
+            4,
+            5,
+            6,
+            7,
+            8
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 5.581,
+          "model_seconds": 2.66,
+          "input_tokens": 9173,
+          "output_tokens": 440,
+          "thinking_tokens": 314,
+          "total_tokens": 9613
+        }
+      ],
+      "newly_disclosed": [
+        "[met] Ishaan Okafor (Reading dials along the main air duct)",
+        "[talked to] Ishaan Okafor — Air-system mechanic",
+        "[NPC said] Ishaan Okafor: Since the Air Strike, breathable air is a public right. My shift is keeping the scrubbers boring so nobody remembers we have a pressure trunk."
+      ],
+      "engine_surface": {
+        "place_id": "air-plant-annex",
+        "place_name": "Air Plant Annex",
+        "place_description": "A warm, loud maintenance bay built around scrubbers and pressure trunks. Since the Air Strike, breathable air is a public right; the gauges here are watched more closely than any ballot.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "talk",
+              "person-30",
+              "--topic",
+              "Does the annex take on extra hands for filter work, or is this all permanent crew?"
+            ],
+            "ok": true,
+            "rejected": false,
+            "snippets": [
+              "talk: Since the Air Strike, breathable air is a public right. My shift is keeping the scrubbers boring so nobody remembers we have a pressure trunk."
+            ]
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T08:56:00Z",
+      "scene_place_after": "air-plant-annex",
+      "money_after": 212,
+      "active_jobs_after": [],
+      "timing": {
+        "total_seconds": 9.569,
+        "engine_seconds": 0.648,
+        "model_wall_seconds": 8.92,
+        "model_reported_seconds": 4.067,
+        "model_startup_seconds": 4.853,
+        "other_seconds": 0.001,
+        "rounds": 2
+      },
+      "tokens": {
+        "input": 17597,
+        "output": 570,
+        "thinking": 374,
+        "cache_read": 0,
+        "total": 18167
+      }
+    },
+    {
+      "turn": 10,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 17.58,
+      "player": "I nod at the dusty meshes. \"I'll take the four-hour shift—forty-four scrip is steady enough while I still have the bunk at Old Company Decks. When can I start today, and do you pay out here when the mesh work is done?\"",
+      "player_meta": {
+        "duration_seconds": 3.3,
+        "wall_seconds": 4.44,
+        "input_tokens": 734,
+        "output_tokens": 195,
+        "thinking_tokens": 140,
+        "total_tokens": 11553
+      },
+      "commands_run": [
+        {
+          "command": [
+            "job",
+            "take",
+            "air-filter-scrubbing"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1199,
+          "output": {
+            "ok": true,
+            "data": {
+              "proposal_id": "prop-0001",
+              "status": "pending",
+              "action": "job_take",
+              "summary": "Take job 'Air-plant filter scrubbing' (44 scrip, 4h)",
+              "cost": {
+                "money": 0,
+                "minutes": 240
+              },
+              "notice": "Taking 'Air-plant filter scrubbing' commits 4 hours of work (pay: 44 scrip). Other residents and ship clocks will keep advancing meanwhile."
+            }
+          }
+        },
+        {
+          "command": [
+            "talk",
+            "person-30",
+            "--topic",
+            "When can I start today, and do you pay out here when the mesh work is done?"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1191,
+          "output": {
+            "ok": true,
+            "data": {
+              "person": {
+                "id": "ishaan-okafor",
+                "ref": "person-30",
+                "name": "Ishaan Okafor",
+                "appearance": "A tall, narrow-shouldered man in his late twenties wearing clipped earphones around his neck and a linen shirt grey with filter dust.",
+                "seen_as": "Reading dials along the main air duct"
+              },
+              "topic": "When can I start today, and do you pay out here when the mesh work is done?",
+              "outcome": "answered",
+              "direction": {
+                "voice": "Soft, unhurried, attentive to small sounds.",
+                "mood": "Calm and slightly weary from fan hum.",
+                "manner": "Tilts his left ear toward the speaker when the room is noisy.",
+                "open_want": "Keep the air scrubbers running clean and enjoy quiet off-shift hours.",
+                "rather_talk_about": [
+                  "Keep the air scrubbers running clean and enjoy quiet off-shift hours.",
+                  "Earth, Mars, and off-world news",
+                  "local prices, fees, and rates"
+                ],
+                "next_step": null
+              },
+              "topics": [
+                {
+                  "says": "Still open here: Air-plant filter scrubbing (44 scrip, 4h)."
+                }
+              ],
+              "shared": [],
+              "notes": [],
+              "general": {
+                "job": "Air-system mechanic",
+                "seen_as": "Reading dials along the main air duct",
+                "place": {
+                  "id": "air-plant-annex",
+                  "name": "Air Plant Annex",
+                  "open_hours": "00:00-24:00",
+                  "exits": [
+                    {
+                      "to": "inner-rings-commons",
+                      "name": "Inner Rings Commons",
+                      "minutes": 5
+                    }
+                  ]
+                },
+                "offers": [
+                  {
+                    "id": "air-filter-scrubbing",
+                    "title": "Air-plant filter scrubbing",
+                    "pay": 44,
+                    "duration_hours": 4,
+                    "kind": "shift",
+                    "notes": "Station utility shift scrubbing scrubber meshes in the air-plant annex. Four hours, 44 scrip, once a day; dusty work, steady pay."
+                  }
+                ]
+              },
+              "time": "2260-08-14T08:56:00Z"
+            }
+          }
+        },
+        {
+          "command": [
+            "confirm",
+            "prop-0001",
+            "--by-player",
+            "I nod at the dusty meshes. \"I'll take the four-hour shift—forty-four scrip is steady enough while I still have the bunk at Old Company Decks. When can I start today, and do you pay out here when the mesh work is done?\""
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1731,
+          "output": {
+            "ok": true,
+            "data": {
+              "proposal_id": "prop-0001",
+              "status": "confirmed",
+              "by_player": "I nod at the dusty meshes. \"I'll take the four-hour shift—forty-four scrip is steady enough while I still have the bunk at Old Company Decks. When can I start today, and do you pay out here when the mesh work is done?\"",
+              "result": {
+                "job_id": "air-filter-scrubbing",
+                "title": "Air-plant filter scrubbing",
+                "kind": "shift",
+                "summary": "Took Air-plant filter scrubbing (44 scrip).",
+                "next_step": "You are on shift at Air Plant Annex. Stay here and run `job work air-filter-scrubbing` (or wait 4h) to finish the shift and earn 44 scrip."
+              },
+              "time": "2260-08-14T08:56:00Z"
+            }
+          },
+          "injected_real_by_player": true
+        }
+      ],
+      "narration": "Ishaan nods once, his voice soft and unhurried over the scrubber hum. \"You're on the roster for it,\" he says, gesturing toward the stacked filter meshes along the bay. \"You can start right now if you're ready—four hours here at the annex, and forty-four scrip when the shift's done.\"",
+      "narrator_calls": [
+        {
+          "call_index": 18,
+          "prompt_sha256": "c4c74cdc2cde8a7a",
+          "prompt_chars": 28426,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "parsed_commands": [
+            [
+              "job",
+              "take",
+              "air-filter-scrubbing"
+            ],
+            [
+              "talk",
+              "person-30",
+              "--topic",
+              "When can I start today, and do you pay out here when the mesh work is done?"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 4.493,
+          "model_seconds": 2.054,
+          "input_tokens": 8370,
+          "output_tokens": 241,
+          "thinking_tokens": 165,
+          "total_tokens": 8611
+        },
+        {
+          "call_index": 19,
+          "prompt_sha256": "908c7ee38c1f5e15",
+          "prompt_chars": 32552,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "parsed_commands": [
+            [
+              "confirm",
+              "prop-0001"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.323,
+          "model_seconds": 1.423,
+          "input_tokens": 9575,
+          "output_tokens": 136,
+          "thinking_tokens": 95,
+          "total_tokens": 9711
+        },
+        {
+          "call_index": 20,
+          "prompt_sha256": "30bac2c832c440a8",
+          "prompt_chars": 32794,
+          "round": 2,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            4,
+            5,
+            6,
+            7,
+            8,
+            9
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 4.193,
+          "model_seconds": 2.149,
+          "input_tokens": 9683,
+          "output_tokens": 329,
+          "thinking_tokens": 239,
+          "total_tokens": 10012
+        }
+      ],
+      "newly_disclosed": [
+        "[engine] Take job 'Air-plant filter scrubbing' (44 scrip, 4h)",
+        "[engine] Taking 'Air-plant filter scrubbing' commits 4 hours of work (pay: 44 scrip). Other residents and ship clocks will keep advancing meanwhile.",
+        "[NPC said] Ishaan Okafor: Still open here: Air-plant filter scrubbing (44 scrip, 4h).",
+        "[engine] Took Air-plant filter scrubbing (44 scrip).",
+        "[engine] You are on shift at Air Plant Annex. Stay here and run `job work air-filter-scrubbing` (or wait 4h) to finish the shift and earn 44 scrip."
+      ],
+      "engine_surface": {
+        "place_id": "air-plant-annex",
+        "place_name": "Air Plant Annex",
+        "place_description": "A warm, loud maintenance bay built around scrubbers and pressure trunks. Since the Air Strike, breathable air is a public right; the gauges here are watched more closely than any ballot.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "job",
+              "take",
+              "air-filter-scrubbing"
+            ],
+            "ok": true,
+            "rejected": false,
+            "snippets": [
+              "summary: Take job 'Air-plant filter scrubbing' (44 scrip, 4h)",
+              "notice: Taking 'Air-plant filter scrubbing' commits 4 hours of work (pay: 44 scrip). Other residents and ship clocks will keep advancing meanwhile."
+            ]
+          },
+          {
+            "command": [
+              "talk",
+              "person-30",
+              "--topic",
+              "When can I start today, and do you pay out here when the mesh work is done?"
+            ],
+            "ok": true,
+            "rejected": false,
+            "snippets": [
+              "talk: Still open here: Air-plant filter scrubbing (44 scrip, 4h)."
+            ]
+          },
+          {
+            "command": [
+              "confirm",
+              "prop-0001",
+              "--by-player",
+              "I nod at the dusty meshes. \"I'll take the four-hour shift—forty-four scrip is steady enough while I still have the bunk at Old Company Decks. When can I start today, and do you pay out here when the mesh work is done?\""
+            ],
+            "ok": true,
+            "rejected": false,
+            "snippets": [
+              "result.summary: Took Air-plant filter scrubbing (44 scrip).",
+              "result.next_step: You are on shift at Air Plant Annex. Stay here and run `job work air-filter-scrubbing` (or wait 4h) to finish the shift and earn 44 scrip."
+            ]
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T08:56:00Z",
+      "scene_place_after": "air-plant-annex",
+      "money_after": 212,
+      "active_jobs_after": [
+        "air-filter-scrubbing"
+      ],
+      "timing": {
+        "total_seconds": 13.144,
+        "engine_seconds": 1.132,
+        "model_wall_seconds": 12.01,
+        "model_reported_seconds": 5.626,
+        "model_startup_seconds": 6.384,
+        "other_seconds": 0.002,
+        "rounds": 3
+      },
+      "tokens": {
+        "input": 27628,
+        "output": 706,
+        "thinking": 499,
+        "cache_read": 0,
+        "total": 28334
+      }
+    },
+    {
+      "turn": 11,
+      "ok": true,
+      "resumed": true,
+      "duration_seconds": 17.72,
+      "player": "I pull on a pair of mesh gloves and start on the nearest filter stack. \"Forty-four scrip covers more than two nights at Old Company Decks, so this shift is worth the dust. You mentioned the Air Strike—what actually happened, and does the annex still run short-handed because of it?\"",
+      "player_meta": {
+        "duration_seconds": 6.11,
+        "wall_seconds": 7.29,
+        "input_tokens": 1548,
+        "output_tokens": 386,
+        "thinking_tokens": 322,
+        "total_tokens": 11918
+      },
+      "commands_run": [
+        {
+          "command": [
+            "talk",
+            "person-30",
+            "--topic",
+            "You mentioned the Air Strike—what actually happened, and does the annex still run short-handed because of it?"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.167,
+          "output": {
+            "ok": true,
+            "data": {
+              "person": {
+                "id": "ishaan-okafor",
+                "ref": "person-30",
+                "name": "Ishaan Okafor",
+                "appearance": "A tall, narrow-shouldered man in his late twenties wearing clipped earphones around his neck and a linen shirt grey with filter dust.",
+                "seen_as": "Reading dials along the main air duct"
+              },
+              "topic": "You mentioned the Air Strike—what actually happened, and does the annex still run short-handed because of it?",
+              "outcome": "no_answer",
+              "direction": {
+                "voice": "Soft, unhurried, attentive to small sounds.",
+                "mood": "Calm and slightly weary from fan hum.",
+                "manner": "Tilts his left ear toward the speaker when the room is noisy.",
+                "open_want": "Keep the air scrubbers running clean and enjoy quiet off-shift hours.",
+                "rather_talk_about": [
+                  "Keep the air scrubbers running clean and enjoy quiet off-shift hours.",
+                  "Earth, Mars, and off-world news",
+                  "local prices, fees, and rates"
+                ],
+                "next_step": {
+                  "where": "Air Plant Annex",
+                  "who": "maintenance tech",
+                  "why": "Station pressure trunks, scrubbers, and air-plant gauges are maintained at the Air Plant Annex."
+                }
+              },
+              "topics": [],
+              "shared": [],
+              "notes": [],
+              "general": {
+                "job": "Air-system mechanic",
+                "seen_as": "Reading dials along the main air duct",
+                "place": {
+                  "id": "air-plant-annex",
+                  "name": "Air Plant Annex",
+                  "open_hours": "00:00-24:00",
+                  "exits": [
+                    {
+                      "to": "inner-rings-commons",
+                      "name": "Inner Rings Commons",
+                      "minutes": 5
+                    }
+                  ]
+                },
+                "offers": []
+              },
+              "time": "2260-08-14T08:56:00Z"
+            }
+          }
+        }
+      ],
+      "narration": "Ishaan tilts his left ear toward you over the fan hum, then shakes his head slightly. \"Before my time, mostly, and I don't get into the politics of it,\" he says, his voice soft and unhurried. \"I just keep the scrubbers clean and watch the gauges. You're welcome to ask around the annex if you want the old stories, though.\" He taps the nearest pressure dial and turns back to his clipboard.",
+      "narrator_calls": [
+        {
+          "call_index": 21,
+          "prompt_sha256": "3c1694efe4f4d992",
+          "prompt_chars": 25434,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": true,
+          "chat_window_turns": [],
+          "parsed_commands": [
+            [
+              "talk",
+              "person-30",
+              "--topic",
+              "You mentioned the Air Strike—what actually happened, and does the annex still run short-handed because of it?"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 5.015,
+          "model_seconds": 3.002,
+          "input_tokens": 7667,
+          "output_tokens": 412,
+          "thinking_tokens": 348,
+          "total_tokens": 8079
+        },
+        {
+          "call_index": 22,
+          "prompt_sha256": "4932916b0aa0ebdc",
+          "prompt_chars": 27925,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": true,
+          "chat_window_turns": [],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 4.433,
+          "model_seconds": 2.574,
+          "input_tokens": 8347,
+          "output_tokens": 455,
+          "thinking_tokens": 340,
+          "total_tokens": 8802
+        }
+      ],
+      "newly_disclosed": [
+        "[talk next_step] Air Plant Annex (maintenance tech): Station pressure trunks, scrubbers, and air-plant gauges are maintained at the Air Plant Annex.",
+        "[recap] It is Tuesday 14 August, 08:56 at Air Plant Annex. You have 212 scrip.",
+        "[recap] You have 6 paid nights left on your bunk at Old Company Decks, Deck 3.",
+        "[recap] What you were doing: Active shift: Air-plant filter scrubbing at Air Plant Annex (0m worked, 240m left).",
+        "[recap] People you have met: Ishaan Okafor, Leocadia Nwosu, Mirembe Castellanos."
+      ],
+      "engine_surface": {
+        "place_id": "air-plant-annex",
+        "place_name": "Air Plant Annex",
+        "place_description": "A warm, loud maintenance bay built around scrubbers and pressure trunks. Since the Air Strike, breathable air is a public right; the gauges here are watched more closely than any ballot.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "talk",
+              "person-30",
+              "--topic",
+              "You mentioned the Air Strike—what actually happened, and does the annex still run short-handed because of it?"
+            ],
+            "ok": true,
+            "rejected": false
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T08:56:00Z",
+      "scene_place_after": "air-plant-annex",
+      "money_after": 212,
+      "active_jobs_after": [
+        "air-filter-scrubbing"
+      ],
+      "timing": {
+        "total_seconds": 10.435,
+        "engine_seconds": 0.986,
+        "model_wall_seconds": 9.447,
+        "model_reported_seconds": 5.576,
+        "model_startup_seconds": 3.871,
+        "other_seconds": 0.001,
+        "rounds": 2
+      },
+      "tokens": {
+        "input": 16014,
+        "output": 867,
+        "thinking": 688,
+        "cache_read": 0,
+        "total": 16881
+      }
+    },
+    {
+      "turn": 12,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 15.54,
+      "player": "I pull the first mesh and start knocking the dust loose, letting the strike sit. \"If the old stories live with someone else on this floor, who usually shares the bay with you, and where do they take a break?\" I keep working so the four hours still count.",
+      "player_meta": {
+        "duration_seconds": 4.84,
+        "wall_seconds": 5.94,
+        "input_tokens": 1575,
+        "output_tokens": 341,
+        "thinking_tokens": 285,
+        "total_tokens": 12028
+      },
+      "commands_run": [
+        {
+          "command": [
+            "talk",
+            "person-30",
+            "--topic",
+            "who usually shares the bay with you, and where do they take a break?"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1913,
+          "output": {
+            "ok": true,
+            "data": {
+              "person": {
+                "id": "ishaan-okafor",
+                "ref": "person-30",
+                "name": "Ishaan Okafor",
+                "appearance": "A tall, narrow-shouldered man in his late twenties wearing clipped earphones around his neck and a linen shirt grey with filter dust.",
+                "seen_as": "Reading dials along the main air duct"
+              },
+              "topic": "who usually shares the bay with you, and where do they take a break?",
+              "outcome": "no_answer",
+              "direction": {
+                "voice": "Soft, unhurried, attentive to small sounds.",
+                "mood": "Calm and slightly weary from fan hum.",
+                "manner": "Tilts his left ear toward the speaker when the room is noisy.",
+                "open_want": "Keep the air scrubbers running clean and enjoy quiet off-shift hours.",
+                "rather_talk_about": [
+                  "Keep the air scrubbers running clean and enjoy quiet off-shift hours.",
+                  "Earth, Mars, and off-world news",
+                  "local prices, fees, and rates"
+                ],
+                "next_step": null
+              },
+              "topics": [],
+              "shared": [],
+              "notes": [],
+              "general": {
+                "job": "Air-system mechanic",
+                "seen_as": "Reading dials along the main air duct",
+                "place": {
+                  "id": "air-plant-annex",
+                  "name": "Air Plant Annex",
+                  "open_hours": "00:00-24:00",
+                  "exits": [
+                    {
+                      "to": "inner-rings-commons",
+                      "name": "Inner Rings Commons",
+                      "minutes": 5
+                    }
+                  ]
+                },
+                "offers": []
+              },
+              "time": "2260-08-14T08:56:00Z"
+            }
+          }
+        },
+        {
+          "command": [
+            "job",
+            "work"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1547,
+          "output": {
+            "ok": true,
+            "data": {
+              "job_id": "air-filter-scrubbing",
+              "title": "Air-plant filter scrubbing",
+              "hours": 4,
+              "minutes_worked": 240,
+              "minutes_remaining": 0,
+              "pay": 44,
+              "meal_included": false,
+              "meal": null,
+              "balance": 256,
+              "completed": true,
+              "paused": false,
+              "beats": [
+                {
+                  "at_minute": 55,
+                  "text": "Gray lint peels off the first cartridge mesh in damp sheets and packs neatly into the recovery bin."
+                },
+                {
+                  "at_minute": 175,
+                  "text": "The intake fan hums a half-tone cleaner as the scrubbed tray clicks back into its gasket frame."
+                }
+              ],
+              "notices": [],
+              "summary": "Finished Air-plant filter scrubbing (4h). You were paid 44 scrip (balance: 256 scrip).",
+              "time": "2260-08-14T12:56:00Z"
+            }
+          }
+        }
+      ],
+      "narration": "Ishaan shrugs lightly, his voice soft over the fan hum. \"Couldn't tell you—I mostly just watch my own gauges and head out when my shift's done.\" He glances back at his clipboard.\n\nYou work through the stack. Gray lint peels off the first cartridge mesh in damp sheets and packs neatly into the recovery bin, and by the time the scrubbed tray clicks back into its gasket frame, the intake fan hums a half-tone cleaner. At 12:56, the four hours are up; Ishaan pays out 44 scrip, bringing you to 256.",
+      "narrator_calls": [
+        {
+          "call_index": 23,
+          "prompt_sha256": "7039fd099ba7d602",
+          "prompt_chars": 25341,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            11
+          ],
+          "parsed_commands": [
+            [
+              "talk",
+              "person-30",
+              "--topic",
+              "who usually shares the bay with you, and where do they take a break?"
+            ],
+            [
+              "job",
+              "work"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.981,
+          "model_seconds": 1.889,
+          "input_tokens": 7585,
+          "output_tokens": 317,
+          "thinking_tokens": 252,
+          "total_tokens": 7902
+        },
+        {
+          "call_index": 24,
+          "prompt_sha256": "8fa5fe72862c337d",
+          "prompt_chars": 27948,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            11
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 4.596,
+          "model_seconds": 2.615,
+          "input_tokens": 8380,
+          "output_tokens": 428,
+          "thinking_tokens": 281,
+          "total_tokens": 8808
+        }
+      ],
+      "newly_disclosed": [
+        "[engine] Finished Air-plant filter scrubbing (4h). You were paid 44 scrip (balance: 256 scrip)."
+      ],
+      "engine_surface": {
+        "place_id": "air-plant-annex",
+        "place_name": "Air Plant Annex",
+        "place_description": "A warm, loud maintenance bay built around scrubbers and pressure trunks. Since the Air Strike, breathable air is a public right; the gauges here are watched more closely than any ballot.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "talk",
+              "person-30",
+              "--topic",
+              "who usually shares the bay with you, and where do they take a break?"
+            ],
+            "ok": true,
+            "rejected": false
+          },
+          {
+            "command": [
+              "job",
+              "work"
+            ],
+            "ok": true,
+            "rejected": false,
+            "snippets": [
+              "summary: Finished Air-plant filter scrubbing (4h). You were paid 44 scrip (balance: 256 scrip)."
+            ]
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T12:56:00Z",
+      "scene_place_after": "air-plant-annex",
+      "money_after": 256,
+      "active_jobs_after": [],
+      "timing": {
+        "total_seconds": 9.603,
+        "engine_seconds": 1.026,
+        "model_wall_seconds": 8.576,
+        "model_reported_seconds": 4.504,
+        "model_startup_seconds": 4.072,
+        "other_seconds": 0.001,
+        "rounds": 2
+      },
+      "tokens": {
+        "input": 15965,
+        "output": 745,
+        "thinking": 533,
+        "cache_read": 0,
+        "total": 16710
+      }
+    },
+    {
+      "turn": 13,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 17.75,
+      "player": "I pocket the forty-four and thank Ishaan for the roster. \"If the mesh shift is open again tomorrow, I'll take it. Until then I'll walk back through the commons and see who else is around while the day's still open.\"",
+      "player_meta": {
+        "duration_seconds": 8.43,
+        "wall_seconds": 9.44,
+        "input_tokens": 996,
+        "output_tokens": 548,
+        "thinking_tokens": 500,
+        "total_tokens": 12424
+      },
+      "commands_run": [
+        {
+          "command": [
+            "move",
+            "inner-rings-commons"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1754,
+          "output": {
+            "ok": true,
+            "data": {
+              "place": "inner-rings-commons",
+              "name": "Inner Rings Commons",
+              "minutes": 5,
+              "time": "2260-08-14T13:01:00Z",
+              "game_minute": 371
+            }
+          }
+        }
+      ],
+      "narration": "You pocket the scrip, leave the hum of the air plant behind, and walk the five-minute corridor back to Inner Rings Commons. At 13:01, the curved street is quiet, with no one else out in the lane.",
+      "narrator_calls": [
+        {
+          "call_index": 25,
+          "prompt_sha256": "64d5e24682d5f546",
+          "prompt_chars": 25441,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            11,
+            12
+          ],
+          "parsed_commands": [
+            [
+              "move",
+              "inner-rings-commons"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.543,
+          "model_seconds": 1.495,
+          "input_tokens": 7613,
+          "output_tokens": 127,
+          "thinking_tokens": 96,
+          "total_tokens": 7740
+        },
+        {
+          "call_index": 26,
+          "prompt_sha256": "7ee986a589b5ee4d",
+          "prompt_chars": 25210,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            11,
+            12
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 3.857,
+          "model_seconds": 1.656,
+          "input_tokens": 7635,
+          "output_tokens": 172,
+          "thinking_tokens": 111,
+          "total_tokens": 7807
+        }
+      ],
+      "newly_disclosed": [],
+      "engine_surface": {
+        "place_id": "inner-rings-commons",
+        "place_name": "Inner Rings Commons",
+        "place_description": "A curved corridor street under gentle spin. Cheap flats stack low over repair shops and schoolrooms. People raised here move with long, unhurried strides and carry the light frame of inner-deck bone.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "move",
+              "inner-rings-commons"
+            ],
+            "ok": true,
+            "rejected": false
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T13:01:00Z",
+      "scene_place_after": "inner-rings-commons",
+      "money_after": 256,
+      "active_jobs_after": [],
+      "timing": {
+        "total_seconds": 8.316,
+        "engine_seconds": 0.915,
+        "model_wall_seconds": 7.4,
+        "model_reported_seconds": 3.151,
+        "model_startup_seconds": 4.249,
+        "other_seconds": 0.001,
+        "rounds": 2
+      },
+      "tokens": {
+        "input": 15248,
+        "output": 299,
+        "thinking": 207,
+        "cache_read": 0,
+        "total": 15547
+      }
+    },
+    {
+      "turn": 14,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 18.86,
+      "player": "The commons is empty again, so I take the fourteen-minute walk down to the Docks Concourse instead of circling back to Ishaan. I still owe myself an heir on Mirembe's books once I know a real resident, and the docks are where I came in this morning. Maybe someone there is hiring past a single mesh shift.",
+      "player_meta": {
+        "duration_seconds": 6.96,
+        "wall_seconds": 8.93,
+        "input_tokens": 10869,
+        "output_tokens": 465,
+        "thinking_tokens": 395,
+        "total_tokens": 12486
+      },
+      "commands_run": [
+        {
+          "command": [
+            "move",
+            "docks-concourse"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1752,
+          "output": {
+            "ok": true,
+            "data": {
+              "place": "docks-concourse",
+              "name": "Docks Concourse",
+              "minutes": 14,
+              "time": "2260-08-14T13:15:00Z",
+              "game_minute": 385
+            }
+          }
+        }
+      ],
+      "narration": "You take the fourteen-minute walk down to the Docks Concourse, arriving at 13:15. Mag-boot strips run down the center seam of the pressurized spine, and in the 0.03 g pull a stray packet settles slowly toward the deck past noticeboards, berth monitors, and lift doors. Near the bulkhead, a quick-moving woman in her mid-twenties with a canvas satchel strapped across her chest and bright tape on her cuffs shifts her weight from heel to heel, one hand on her strap.\n\nFrom here, the Hiring Hall (4 minutes, open 06:00–20:00), Wanjiru's Counter (4 minutes, 05:30–23:30), the Port Office (5 minutes, 07:00–19:00), Claims Exchange (6 minutes, 08:00–18:00), Repair Yard (7 minutes, 06:00–22:00), Berth 14 and North Berths (6 minutes, always open), and Old Company Decks (8 minutes, always open) are all within reach.",
+      "narrator_calls": [
+        {
+          "call_index": 27,
+          "prompt_sha256": "978f25e1992850ce",
+          "prompt_chars": 25133,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            11,
+            12,
+            13
+          ],
+          "parsed_commands": [
+            [
+              "move",
+              "docks-concourse"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.769,
+          "model_seconds": 1.644,
+          "input_tokens": 7566,
+          "output_tokens": 170,
+          "thinking_tokens": 139,
+          "total_tokens": 7736
+        },
+        {
+          "call_index": 28,
+          "prompt_sha256": "b050213df883e895",
+          "prompt_chars": 27158,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            11,
+            12,
+            13
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 5.246,
+          "model_seconds": 3.167,
+          "input_tokens": 8214,
+          "output_tokens": 597,
+          "thinking_tokens": 332,
+          "total_tokens": 8811
+        }
+      ],
+      "newly_disclosed": [
+        "[place Docks Concourse] The main pressurized spine behind the Ceres berths. Mag-boot strips run down the center seam; stray packets settle slowly to the deck in the near-weightless pull. Noticeboards, berth monitors, and lift doors to the spinning rings crowd the bulkheads."
+      ],
+      "engine_surface": {
+        "place_id": "docks-concourse",
+        "place_name": "Docks Concourse",
+        "place_description": "The main pressurized spine behind the Ceres berths. Mag-boot strips run down the center seam; stray packets settle slowly to the deck in the near-weightless pull. Noticeboards, berth monitors, and lift doors to the spinning rings crowd the bulkheads.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "move",
+              "docks-concourse"
+            ],
+            "ok": true,
+            "rejected": false
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T13:15:00Z",
+      "scene_place_after": "docks-concourse",
+      "money_after": 256,
+      "active_jobs_after": [],
+      "timing": {
+        "total_seconds": 9.928,
+        "engine_seconds": 0.911,
+        "model_wall_seconds": 9.015,
+        "model_reported_seconds": 4.81,
+        "model_startup_seconds": 4.205,
+        "other_seconds": 0.001,
+        "rounds": 2
+      },
+      "tokens": {
+        "input": 15780,
+        "output": 767,
+        "thinking": 471,
+        "cache_read": 0,
+        "total": 16547
+      }
+    },
+    {
+      "turn": 15,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 15.1,
+      "player": "I angle toward the woman with the bright tape on her cuffs before the packet finishes settling. \"Afternoon. I'm Alex, in from this morning—I'm looking for something past a one-day mesh shift. What's the satchel for, and is the Hiring Hall the right door if I want steady scrip?\"",
+      "player_meta": {
+        "duration_seconds": 5.34,
+        "wall_seconds": 6.6,
+        "input_tokens": 11145,
+        "output_tokens": 269,
+        "thinking_tokens": 206,
+        "total_tokens": 12566
+      },
+      "commands_run": [
+        {
+          "command": [
+            "talk",
+            "person-22",
+            "--topic",
+            "What's the satchel for, and is the Hiring Hall the right door if I want steady scrip?"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1571,
+          "output": {
+            "ok": true,
+            "data": {
+              "person": {
+                "id": "amara-ndiaye",
+                "ref": "person-22",
+                "name": "Amara Ndiaye",
+                "appearance": "A quick-moving woman in her mid-twenties with a canvas satchel strapped across her chest and bright tape on her cuffs.",
+                "seen_as": "at work (dockside courier)"
+              },
+              "topic": "What's the satchel for, and is the Hiring Hall the right door if I want steady scrip?",
+              "outcome": "no_answer",
+              "direction": {
+                "voice": "Brisk, light, friendly without wasting minutes.",
+                "mood": "Alert and ready to move.",
+                "manner": "Shifts weight from heel to heel with one hand on her satchel strap.",
+                "open_want": "Pick up clean parcel runs and keep her boots moving.",
+                "rather_talk_about": [
+                  "Pick up clean parcel runs and keep her boots moving.",
+                  "station shifts and open work",
+                  "local prices, fees, and rates"
+                ],
+                "next_step": {
+                  "where": "Hiring Hall",
+                  "who": "hiring hall broker",
+                  "why": "Open berths, crew turnover, day shifts, and safety certificates are tracked on the boards at the Hiring Hall."
+                }
+              },
+              "topics": [],
+              "shared": [],
+              "notes": [],
+              "general": {
+                "job": "Dockside courier",
+                "seen_as": "at work (dockside courier)",
+                "place": {
+                  "id": "docks-concourse",
+                  "name": "Docks Concourse",
+                  "open_hours": "00:00-24:00",
+                  "exits": [
+                    {
+                      "to": "hiring-hall",
+                      "name": "Hiring Hall",
+                      "minutes": 4
+                    },
+                    {
+                      "to": "wanjiru-counter",
+                      "name": "Wanjiru's Counter",
+                      "minutes": 4
+                    },
+                    {
+                      "to": "port-office",
+                      "name": "Port Office",
+                      "minutes": 5
+                    },
+                    {
+                      "to": "berth-14",
+                      "name": "Berth 14",
+                      "minutes": 6
+                    },
+                    {
+                      "to": "berths-north",
+                      "name": "North Berths",
+                      "minutes": 6
+                    },
+                    {
+                      "to": "claims-exchange",
+                      "name": "Claims Exchange",
+                      "minutes": 6
+                    },
+                    {
+                      "to": "tram-gate-occator",
+                      "name": "Occator Tram Gate",
+                      "minutes": 6
+                    },
+                    {
+                      "to": "repair-yard",
+                      "name": "Repair Yard",
+                      "minutes": 7
+                    },
+                    {
+                      "to": "old-company-decks-1",
+                      "name": "Old Company Decks, Deck 1",
+                      "minutes": 8
+                    },
+                    {
+                      "to": "inner-rings-commons",
+                      "name": "Inner Rings Commons",
+                      "minutes": 14
+                    }
+                  ]
+                },
+                "offers": []
+              },
+              "time": "2260-08-14T13:15:00Z"
+            }
+          }
+        }
+      ],
+      "narration": "Amara gives her satchel strap a quick pat. \"Parcel runs, mostly—anything sealed and under two kilos,\" she says, brisk and friendly without wasting a beat. \"If you're after steady scrip, though, the Hiring Hall is the right door. The broker there tracks open berths, crew turnover, day shifts, and safety certificates on the boards.\"",
+      "narrator_calls": [
+        {
+          "call_index": 29,
+          "prompt_sha256": "7cb72cd64359e282",
+          "prompt_chars": 27687,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            11,
+            12,
+            13,
+            14
+          ],
+          "parsed_commands": [
+            [
+              "talk",
+              "person-22",
+              "--topic",
+              "What's the satchel for, and is the Hiring Hall the right door if I want steady scrip?"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.353,
+          "model_seconds": 1.546,
+          "input_tokens": 8340,
+          "output_tokens": 202,
+          "thinking_tokens": 128,
+          "total_tokens": 8542
+        },
+        {
+          "call_index": 30,
+          "prompt_sha256": "8e29cc1fc84ab833",
+          "prompt_chars": 31268,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            11,
+            12,
+            13,
+            14
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 4.288,
+          "model_seconds": 2.419,
+          "input_tokens": 9308,
+          "output_tokens": 413,
+          "thinking_tokens": 320,
+          "total_tokens": 9721
+        }
+      ],
+      "newly_disclosed": [
+        "[met] Amara Ndiaye (at work (dockside courier))",
+        "[talked to] Amara Ndiaye — Dockside courier",
+        "[talk next_step] Hiring Hall (hiring hall broker): Open berths, crew turnover, day shifts, and safety certificates are tracked on the boards at the Hiring Hall."
+      ],
+      "engine_surface": {
+        "place_id": "docks-concourse",
+        "place_name": "Docks Concourse",
+        "place_description": "The main pressurized spine behind the Ceres berths. Mag-boot strips run down the center seam; stray packets settle slowly to the deck in the near-weightless pull. Noticeboards, berth monitors, and lift doors to the spinning rings crowd the bulkheads.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "talk",
+              "person-22",
+              "--topic",
+              "What's the satchel for, and is the Hiring Hall the right door if I want steady scrip?"
+            ],
+            "ok": true,
+            "rejected": false
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T13:15:00Z",
+      "scene_place_after": "docks-concourse",
+      "money_after": 256,
+      "active_jobs_after": [],
+      "timing": {
+        "total_seconds": 8.506,
+        "engine_seconds": 0.863,
+        "model_wall_seconds": 7.641,
+        "model_reported_seconds": 3.964,
+        "model_startup_seconds": 3.677,
+        "other_seconds": 0.001,
+        "rounds": 2
+      },
+      "tokens": {
+        "input": 17648,
+        "output": 615,
+        "thinking": 448,
+        "cache_read": 0,
+        "total": 18263
+      }
+    },
+    {
+      "turn": 16,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 18.08,
+      "player": "I thank Amara for the parcel-run tip and take the four-minute walk to the Hiring Hall. \"Afternoon. I'm Alex—just finished a four-hour mesh shift at the Air Plant Annex for forty-four scrip, and I'm looking for something that lasts past one day. What's posted for day shifts or crew turnover, and do I need a safety certificate before a broker will put me on a board?\"",
+      "player_meta": {
+        "duration_seconds": 4.47,
+        "wall_seconds": 5.6,
+        "input_tokens": 673,
+        "output_tokens": 254,
+        "thinking_tokens": 169,
+        "total_tokens": 12703
+      },
+      "commands_run": [
+        {
+          "command": [
+            "move",
+            "hiring-hall"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1369,
+          "output": {
+            "ok": true,
+            "data": {
+              "place": "hiring-hall",
+              "name": "Hiring Hall",
+              "minutes": 4,
+              "time": "2260-08-14T13:19:00Z",
+              "game_minute": 389
+            }
+          }
+        },
+        {
+          "command": [
+            "talk",
+            "person-28",
+            "--topic",
+            "I'm Alex—just finished a four-hour mesh shift at the Air Plant Annex for forty-four scrip, and I'm looking for something that lasts past one day. What's posted for day shifts or crew turnover, and do I need a safety certificate before a broker will put me on a board?"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1444,
+          "output": {
+            "ok": true,
+            "data": {
+              "person": {
+                "id": "chidi-okonkwo",
+                "ref": "person-28",
+                "name": "Chidi Okonkwo",
+                "appearance": "A broad-shouldered man in his fifties in a collared utility jacket, a rolled manifest tucked behind his belt.",
+                "seen_as": "at work (hiring agent and freight broker)"
+              },
+              "topic": "I'm Alex—just finished a four-hour mesh shift at the Air Plant Annex for forty-four scrip, and I'm looking for something that lasts past one day. What's posted for day shifts or crew turnover, and do I need a safety certificate before a broker will put me on a board?",
+              "outcome": "answered",
+              "direction": {
+                "voice": "Warm, booming, fluent in rates and schedules.",
+                "mood": "Businesslike and observant.",
+                "manner": "Taps a rolled manifest lightly against his palm while listening.",
+                "open_want": "Keep the hiring board moving and match steady hands to shifts.",
+                "rather_talk_about": [
+                  "Keep the hiring board moving and match steady hands to shifts.",
+                  "station shifts and open work",
+                  "how ship berths and crew shares work"
+                ],
+                "next_step": null
+              },
+              "topics": [
+                {
+                  "says": "Vacuum safety certificate costs 280 scrip—two days of suit drills and an exam right out of this hall. Clean ships won't sign you on without one."
+                }
+              ],
+              "shared": [],
+              "notes": [],
+              "general": {
+                "job": "Hiring agent and freight broker",
+                "seen_as": "at work (hiring agent and freight broker)",
+                "place": {
+                  "id": "hiring-hall",
+                  "name": "Hiring Hall",
+                  "open_hours": "06:00-20:00",
+                  "exits": [
+                    {
+                      "to": "docks-concourse",
+                      "name": "Docks Concourse",
+                      "minutes": 4
+                    },
+                    {
+                      "to": "claims-exchange",
+                      "name": "Claims Exchange",
+                      "minutes": 5
+                    }
+                  ]
+                },
+                "offers": [
+                  {
+                    "id": "dock-loading-shift",
+                    "title": "Concourse cargo loading shift",
+                    "pay": 32,
+                    "duration_hours": 4,
+                    "kind": "shift",
+                    "notes": "Ordinary station loading work along the concourse. Four hours, 32 scrip, once a day; no ship berth required."
+                  },
+                  {
+                    "id": "hall-freight-sorting",
+                    "title": "Hiring hall freight manifest sorting",
+                    "pay": 36,
+                    "duration_hours": 4,
+                    "kind": "shift",
+                    "notes": "Dry indoor paperwork and crate tagging at the hiring hall. Four hours while open (06:00-20:00), 36 scrip, once a day."
+                  }
+                ]
+              },
+              "time": "2260-08-14T13:19:00Z"
+            }
+          }
+        }
+      ],
+      "narration": "You reach the Hiring Hall at 13:19. Chidi Okonkwo looks up from the board and answers in a warm, booming voice.\n\n\"Vacuum safety certificate costs 280 scrip—two days of suit drills and an exam right out of this hall,\" he says. \"Clean ships won't sign you on without one. Until then, if you want steady station work, I have freight manifest sorting right here—four hours of indoor paperwork and crate tagging for 36 scrip—or cargo loading out on the concourse for 32 scrip a four-hour shift.\"",
+      "narrator_calls": [
+        {
+          "call_index": 31,
+          "prompt_sha256": "f98d4f7c1de04f40",
+          "prompt_chars": 28349,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "parsed_commands": [
+            [
+              "move",
+              "hiring-hall"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.67,
+          "model_seconds": 1.703,
+          "input_tokens": 8512,
+          "output_tokens": 223,
+          "thinking_tokens": 187,
+          "total_tokens": 8735
+        },
+        {
+          "call_index": 32,
+          "prompt_sha256": "a5c3b96c6c794ae2",
+          "prompt_chars": 28283,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "parsed_commands": [
+            [
+              "talk",
+              "person-28",
+              "--topic",
+              "I'm Alex—just finished a four-hour mesh shift at the Air Plant Annex for forty-four scrip, and I'm looking for something that lasts past one day. What's posted for day shifts or crew turnover, and do I need a safety certificate before a broker will put me on a board?"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.229,
+          "model_seconds": 1.454,
+          "input_tokens": 8420,
+          "output_tokens": 161,
+          "thinking_tokens": 43,
+          "total_tokens": 8581
+        },
+        {
+          "call_index": 33,
+          "prompt_sha256": "c24fce910c4cc37c",
+          "prompt_chars": 31514,
+          "round": 2,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            11,
+            12,
+            13,
+            14,
+            15
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 4.504,
+          "model_seconds": 2.786,
+          "input_tokens": 9319,
+          "output_tokens": 492,
+          "thinking_tokens": 340,
+          "total_tokens": 9811
+        }
+      ],
+      "newly_disclosed": [
+        "[place Hiring Hall] Low benches strapped to the deck and three walls of shifting job boards. Crew berths, day shifts, certificate checks, and broker notes scroll past without ceremony. The room smells of damp coveralls and stale tea.",
+        "[met] Chidi Okonkwo (at work (hiring agent and freight broker))",
+        "[talked to] Chidi Okonkwo — Hiring agent and freight broker",
+        "[NPC said] Chidi Okonkwo: Vacuum safety certificate costs 280 scrip—two days of suit drills and an exam right out of this hall. Clean ships won't sign you on without one."
+      ],
+      "engine_surface": {
+        "place_id": "hiring-hall",
+        "place_name": "Hiring Hall",
+        "place_description": "Low benches strapped to the deck and three walls of shifting job boards. Crew berths, day shifts, certificate checks, and broker notes scroll past without ceremony. The room smells of damp coveralls and stale tea.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "move",
+              "hiring-hall"
+            ],
+            "ok": true,
+            "rejected": false
+          },
+          {
+            "command": [
+              "talk",
+              "person-28",
+              "--topic",
+              "I'm Alex—just finished a four-hour mesh shift at the Air Plant Annex for forty-four scrip, and I'm looking for something that lasts past one day. What's posted for day shifts or crew turnover, and do I need a safety certificate before a broker will put me on a board?"
+            ],
+            "ok": true,
+            "rejected": false,
+            "snippets": [
+              "talk: Vacuum safety certificate costs 280 scrip—two days of suit drills and an exam right out of this hall. Clean ships won't sign you on without one."
+            ]
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T13:19:00Z",
+      "scene_place_after": "hiring-hall",
+      "money_after": 256,
+      "active_jobs_after": [],
+      "timing": {
+        "total_seconds": 12.48,
+        "engine_seconds": 1.074,
+        "model_wall_seconds": 11.404,
+        "model_reported_seconds": 5.944,
+        "model_startup_seconds": 5.461,
+        "other_seconds": 0.002,
+        "rounds": 3
+      },
+      "tokens": {
+        "input": 26251,
+        "output": 876,
+        "thinking": 570,
+        "cache_read": 0,
+        "total": 27127
+      }
+    },
+    {
+      "turn": 17,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 20.55,
+      "player": "I take the manifest sorting—thirty-six gets me over the two-eighty for the vacuum certificate, and indoor tagging beats another dusty mesh. \"Put me on it now if the crates are ready. When's the next suit-drill class, and who runs the exam out of this hall?\"",
+      "player_meta": {
+        "duration_seconds": 5.66,
+        "wall_seconds": 6.63,
+        "input_tokens": 11515,
+        "output_tokens": 325,
+        "thinking_tokens": 265,
+        "total_tokens": 12992
+      },
+      "commands_run": [
+        {
+          "command": [
+            "job",
+            "take",
+            "hall-freight-sorting"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1353,
+          "output": {
+            "ok": true,
+            "data": {
+              "proposal_id": "prop-0002",
+              "status": "pending",
+              "action": "job_take",
+              "summary": "Take job 'Hiring hall freight manifest sorting' (36 scrip, 4h)",
+              "cost": {
+                "money": 0,
+                "minutes": 240
+              }
+            }
+          }
+        },
+        {
+          "command": [
+            "talk",
+            "chidi-okonkwo",
+            "--topic",
+            "When's the next suit-drill class, and who runs the exam out of this hall?"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1083,
+          "output": {
+            "ok": true,
+            "data": {
+              "person": {
+                "id": "chidi-okonkwo",
+                "ref": "person-28",
+                "name": "Chidi Okonkwo",
+                "appearance": "A broad-shouldered man in his fifties in a collared utility jacket, a rolled manifest tucked behind his belt.",
+                "seen_as": "at work (hiring agent and freight broker)"
+              },
+              "topic": "When's the next suit-drill class, and who runs the exam out of this hall?",
+              "outcome": "no_answer",
+              "direction": {
+                "voice": "Warm, booming, fluent in rates and schedules.",
+                "mood": "Businesslike and observant.",
+                "manner": "Taps a rolled manifest lightly against his palm while listening.",
+                "open_want": "Keep the hiring board moving and match steady hands to shifts.",
+                "rather_talk_about": [
+                  "Keep the hiring board moving and match steady hands to shifts.",
+                  "station shifts and open work",
+                  "how ship berths and crew shares work"
+                ],
+                "next_step": null
+              },
+              "topics": [],
+              "shared": [],
+              "notes": [],
+              "general": {
+                "job": "Hiring agent and freight broker",
+                "seen_as": "at work (hiring agent and freight broker)",
+                "place": {
+                  "id": "hiring-hall",
+                  "name": "Hiring Hall",
+                  "open_hours": "06:00-20:00",
+                  "exits": [
+                    {
+                      "to": "docks-concourse",
+                      "name": "Docks Concourse",
+                      "minutes": 4
+                    },
+                    {
+                      "to": "claims-exchange",
+                      "name": "Claims Exchange",
+                      "minutes": 5
+                    }
+                  ]
+                },
+                "offers": []
+              },
+              "time": "2260-08-14T13:19:00Z"
+            }
+          }
+        },
+        {
+          "command": [
+            "confirm",
+            "prop-0002",
+            "--by-player",
+            "I take the manifest sorting—thirty-six gets me over the two-eighty for the vacuum certificate, and indoor tagging beats another dusty mesh. \"Put me on it now if the crates are ready. When's the next suit-drill class, and who runs the exam out of this hall?\""
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1146,
+          "output": {
+            "ok": true,
+            "data": {
+              "proposal_id": "prop-0002",
+              "status": "confirmed",
+              "by_player": "I take the manifest sorting—thirty-six gets me over the two-eighty for the vacuum certificate, and indoor tagging beats another dusty mesh. \"Put me on it now if the crates are ready. When's the next suit-drill class, and who runs the exam out of this hall?\"",
+              "result": {
+                "job_id": "hall-freight-sorting",
+                "title": "Hiring hall freight manifest sorting",
+                "kind": "shift",
+                "summary": "Took Hiring hall freight manifest sorting (36 scrip).",
+                "next_step": "You are on shift at Hiring Hall. Stay here and run `job work hall-freight-sorting` (or wait 4h) to finish the shift and earn 36 scrip."
+              },
+              "time": "2260-08-14T13:19:00Z"
+            }
+          },
+          "injected_real_by_player": true
+        }
+      ],
+      "narration": "Chidi marks your name onto the manifest sorting roster and gestures toward the stacked crates by the back wall—four hours of indoor tagging for 36 scrip, ready whenever you start.\n\nOn the suit-drill schedule, he shakes his head. \"I don't track the drill calendar or who's proctoring—I just keep the hiring board moving and match hands to open shifts,\" he says in his warm, booming voice. \"The crates are ready if you want to get started.\"",
+      "narrator_calls": [
+        {
+          "call_index": 34,
+          "prompt_sha256": "29d1d69e85557255",
+          "prompt_chars": 28611,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            11,
+            12,
+            13,
+            14,
+            15,
+            16
+          ],
+          "parsed_commands": [
+            [
+              "job",
+              "take",
+              "hall-freight-sorting"
+            ],
+            [
+              "talk",
+              "chidi-okonkwo",
+              "--topic",
+              "When's the next suit-drill class, and who runs the exam out of this hall?"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 4.118,
+          "model_seconds": 2.232,
+          "input_tokens": 8476,
+          "output_tokens": 392,
+          "thinking_tokens": 314,
+          "total_tokens": 8868
+        },
+        {
+          "call_index": 35,
+          "prompt_sha256": "a38344f92b6cb90f",
+          "prompt_chars": 32096,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            11,
+            12,
+            13,
+            14,
+            15,
+            16
+          ],
+          "parsed_commands": [
+            [
+              "confirm",
+              "prop-0002"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.255,
+          "model_seconds": 1.512,
+          "input_tokens": 9503,
+          "output_tokens": 138,
+          "thinking_tokens": 97,
+          "total_tokens": 9641
+        },
+        {
+          "call_index": 36,
+          "prompt_sha256": "0860a0ce646eb22c",
+          "prompt_chars": 32472,
+          "round": 2,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            11,
+            12,
+            13,
+            14,
+            15,
+            16
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 5.459,
+          "model_seconds": 3.645,
+          "input_tokens": 9622,
+          "output_tokens": 553,
+          "thinking_tokens": 430,
+          "total_tokens": 10175
+        }
+      ],
+      "newly_disclosed": [
+        "[engine] Take job 'Hiring hall freight manifest sorting' (36 scrip, 4h)",
+        "[engine] Took Hiring hall freight manifest sorting (36 scrip).",
+        "[engine] You are on shift at Hiring Hall. Stay here and run `job work hall-freight-sorting` (or wait 4h) to finish the shift and earn 36 scrip."
+      ],
+      "engine_surface": {
+        "place_id": "hiring-hall",
+        "place_name": "Hiring Hall",
+        "place_description": "Low benches strapped to the deck and three walls of shifting job boards. Crew berths, day shifts, certificate checks, and broker notes scroll past without ceremony. The room smells of damp coveralls and stale tea.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "job",
+              "take",
+              "hall-freight-sorting"
+            ],
+            "ok": true,
+            "rejected": false,
+            "snippets": [
+              "summary: Take job 'Hiring hall freight manifest sorting' (36 scrip, 4h)"
+            ]
+          },
+          {
+            "command": [
+              "talk",
+              "chidi-okonkwo",
+              "--topic",
+              "When's the next suit-drill class, and who runs the exam out of this hall?"
+            ],
+            "ok": true,
+            "rejected": false
+          },
+          {
+            "command": [
+              "confirm",
+              "prop-0002",
+              "--by-player",
+              "I take the manifest sorting—thirty-six gets me over the two-eighty for the vacuum certificate, and indoor tagging beats another dusty mesh. \"Put me on it now if the crates are ready. When's the next suit-drill class, and who runs the exam out of this hall?\""
+            ],
+            "ok": true,
+            "rejected": false,
+            "snippets": [
+              "result.summary: Took Hiring hall freight manifest sorting (36 scrip).",
+              "result.next_step: You are on shift at Hiring Hall. Stay here and run `job work hall-freight-sorting` (or wait 4h) to finish the shift and earn 36 scrip."
+            ]
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T13:19:00Z",
+      "scene_place_after": "hiring-hall",
+      "money_after": 256,
+      "active_jobs_after": [
+        "hall-freight-sorting"
+      ],
+      "timing": {
+        "total_seconds": 13.924,
+        "engine_seconds": 1.09,
+        "model_wall_seconds": 12.832,
+        "model_reported_seconds": 7.39,
+        "model_startup_seconds": 5.442,
+        "other_seconds": 0.002,
+        "rounds": 3
+      },
+      "tokens": {
+        "input": 27601,
+        "output": 1083,
+        "thinking": 841,
+        "cache_read": 0,
+        "total": 28684
+      }
+    },
+    {
+      "turn": 18,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 13.08,
+      "player": "I start tagging the nearest crate instead of pressing him on the drill calendar. \"I'll take the four hours and the thirty-six. If this hall only matches hands to shifts, which door on the concourse actually books the vacuum certificate—the Port Office, or someone else?\"",
+      "player_meta": {
+        "duration_seconds": 3.32,
+        "wall_seconds": 4.3,
+        "input_tokens": 1831,
+        "output_tokens": 228,
+        "thinking_tokens": 172,
+        "total_tokens": 13067
+      },
+      "commands_run": [
+        {
+          "command": [
+            "talk",
+            "chidi-okonkwo",
+            "--topic",
+            "If this hall only matches hands to shifts, which door on the concourse actually books the vacuum certificate—the Port Office, or someone else?"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1336,
+          "output": {
+            "ok": true,
+            "data": {
+              "person": {
+                "id": "chidi-okonkwo",
+                "ref": "person-28",
+                "name": "Chidi Okonkwo",
+                "appearance": "A broad-shouldered man in his fifties in a collared utility jacket, a rolled manifest tucked behind his belt.",
+                "seen_as": "at work (hiring agent and freight broker)"
+              },
+              "topic": "If this hall only matches hands to shifts, which door on the concourse actually books the vacuum certificate—the Port Office, or someone else?",
+              "outcome": "answered",
+              "direction": {
+                "voice": "Warm, booming, fluent in rates and schedules.",
+                "mood": "Businesslike and observant.",
+                "manner": "Taps a rolled manifest lightly against his palm while listening.",
+                "open_want": "Keep the hiring board moving and match steady hands to shifts.",
+                "rather_talk_about": [
+                  "Keep the hiring board moving and match steady hands to shifts.",
+                  "station shifts and open work",
+                  "how ship berths and crew shares work"
+                ],
+                "next_step": null
+              },
+              "topics": [
+                {
+                  "says": "Still open here: Concourse cargo loading shift (32 scrip, 4h)."
+                }
+              ],
+              "shared": [],
+              "notes": [],
+              "general": {
+                "job": "Hiring agent and freight broker",
+                "seen_as": "at work (hiring agent and freight broker)",
+                "place": {
+                  "id": "hiring-hall",
+                  "name": "Hiring Hall",
+                  "open_hours": "06:00-20:00",
+                  "exits": [
+                    {
+                      "to": "docks-concourse",
+                      "name": "Docks Concourse",
+                      "minutes": 4
+                    },
+                    {
+                      "to": "claims-exchange",
+                      "name": "Claims Exchange",
+                      "minutes": 5
+                    }
+                  ]
+                },
+                "offers": [
+                  {
+                    "id": "dock-loading-shift",
+                    "title": "Concourse cargo loading shift",
+                    "pay": 32,
+                    "duration_hours": 4,
+                    "kind": "shift",
+                    "notes": "Ordinary station loading work along the concourse. Four hours, 32 scrip, once a day; no ship berth required."
+                  }
+                ]
+              },
+              "time": "2260-08-14T13:19:00Z"
+            }
+          }
+        },
+        {
+          "command": [
+            "job",
+            "work"
+          ],
+          "rejected": true,
+          "blocked_by_runner": true,
+          "rc": 2,
+          "duration_seconds": 0.0,
+          "output": {
+            "ok": false,
+            "reason": "Blocked `job work`: player's line did not ask to work the shift now. Ask before advancing hours of work."
+          }
+        }
+      ],
+      "narration": "Chidi shakes his head slightly, his voice booming over the quiet hall. \"Still open here: Concourse cargo loading shift, 32 scrip for four hours,\" he says, keeping his eyes on the board.\n\nIf you want to start the four-hour manifest sorting shift now for 36 scrip, say the word—four hours will pass on the clock while the rest of the station keeps moving.",
+      "narrator_calls": [
+        {
+          "call_index": 37,
+          "prompt_sha256": "53ef7a1efaf58c02",
+          "prompt_chars": 28691,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            12,
+            13,
+            14,
+            15,
+            16,
+            17
+          ],
+          "parsed_commands": [
+            [
+              "talk",
+              "chidi-okonkwo",
+              "--topic",
+              "If this hall only matches hands to shifts, which door on the concourse actually books the vacuum certificate—the Port Office, or someone else?"
+            ],
+            [
+              "job",
+              "work"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.982,
+          "model_seconds": 2.138,
+          "input_tokens": 8486,
+          "output_tokens": 363,
+          "thinking_tokens": 283,
+          "total_tokens": 8849
+        },
+        {
+          "call_index": 38,
+          "prompt_sha256": "780731fe9c2cfcb3",
+          "prompt_chars": 31979,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            12,
+            13,
+            14,
+            15,
+            16,
+            17
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 4.127,
+          "model_seconds": 2.348,
+          "input_tokens": 9389,
+          "output_tokens": 354,
+          "thinking_tokens": 249,
+          "total_tokens": 9743
+        }
+      ],
+      "newly_disclosed": [
+        "[NPC said] Chidi Okonkwo: Still open here: Concourse cargo loading shift (32 scrip, 4h)."
+      ],
+      "engine_surface": {
+        "place_id": "hiring-hall",
+        "place_name": "Hiring Hall",
+        "place_description": "Low benches strapped to the deck and three walls of shifting job boards. Crew berths, day shifts, certificate checks, and broker notes scroll past without ceremony. The room smells of damp coveralls and stale tea.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "talk",
+              "chidi-okonkwo",
+              "--topic",
+              "If this hall only matches hands to shifts, which door on the concourse actually books the vacuum certificate—the Port Office, or someone else?"
+            ],
+            "ok": true,
+            "rejected": false,
+            "snippets": [
+              "talk: Still open here: Concourse cargo loading shift (32 scrip, 4h)."
+            ]
+          },
+          {
+            "command": [
+              "job",
+              "work"
+            ],
+            "ok": false,
+            "rejected": true,
+            "reason": "Blocked `job work`: player's line did not ask to work the shift now. Ask before advancing hours of work."
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T13:19:00Z",
+      "scene_place_after": "hiring-hall",
+      "money_after": 256,
+      "active_jobs_after": [
+        "hall-freight-sorting"
+      ],
+      "timing": {
+        "total_seconds": 8.773,
+        "engine_seconds": 0.663,
+        "model_wall_seconds": 8.109,
+        "model_reported_seconds": 4.486,
+        "model_startup_seconds": 3.623,
+        "other_seconds": 0.001,
+        "rounds": 2
+      },
+      "tokens": {
+        "input": 17875,
+        "output": 717,
+        "thinking": 532,
+        "cache_read": 0,
+        "total": 18592
+      }
+    },
+    {
+      "turn": 19,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 15.29,
+      "player": "I start the manifest sorting now and tag the nearest crate for the thirty-six scrip. After this shift I'll walk the five minutes to the Port Office about the vacuum certificate, since this hall only matches hands to boards. The loading shift can wait until I know whether two-eighty is even bookable this week.",
+      "player_meta": {
+        "duration_seconds": 5.07,
+        "wall_seconds": 6.1,
+        "input_tokens": 1600,
+        "output_tokens": 292,
+        "thinking_tokens": 228,
+        "total_tokens": 13284
+      },
+      "commands_run": [
+        {
+          "command": [
+            "job",
+            "work"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1148,
+          "output": {
+            "ok": true,
+            "data": {
+              "job_id": "hall-freight-sorting",
+              "title": "Hiring hall freight manifest sorting",
+              "hours": 4,
+              "minutes_worked": 240,
+              "minutes_remaining": 0,
+              "pay": 36,
+              "meal_included": false,
+              "meal": null,
+              "balance": 292,
+              "completed": true,
+              "paused": false,
+              "beats": [
+                {
+                  "at_minute": 75,
+                  "text": "Two stacks of stamped freight slips come out three labels short until the loose duplicates turn up clipped behind the weight board."
+                },
+                {
+                  "at_minute": 180,
+                  "text": "The afternoon queue thins out and the scrolling board resets with the next day's carrier times."
+                }
+              ],
+              "notices": [],
+              "summary": "Finished Hiring hall freight manifest sorting (4h). You were paid 36 scrip (balance: 292 scrip).",
+              "time": "2260-08-14T17:19:00Z"
+            }
+          }
+        }
+      ],
+      "narration": "You spend the next four hours tagging crates and sorting stamped freight slips—two stacks come out three labels short until the loose duplicates turn up clipped behind the weight board. By the time the afternoon queue thins out and the scrolling board resets with tomorrow's carrier times, it is 17:19.\n\nChidi pays out the 36 scrip, bringing your balance to 292 scrip.",
+      "narrator_calls": [
+        {
+          "call_index": 39,
+          "prompt_sha256": "4d26da6451648a58",
+          "prompt_chars": 28632,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "parsed_commands": [
+            [
+              "job",
+              "work"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.615,
+          "model_seconds": 1.742,
+          "input_tokens": 8460,
+          "output_tokens": 150,
+          "thinking_tokens": 135,
+          "total_tokens": 8610
+        },
+        {
+          "call_index": 40,
+          "prompt_sha256": "f8e0d0c151d67814",
+          "prompt_chars": 29729,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            13,
+            14,
+            15,
+            16,
+            17,
+            18
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 4.852,
+          "model_seconds": 3.16,
+          "input_tokens": 8807,
+          "output_tokens": 499,
+          "thinking_tokens": 394,
+          "total_tokens": 9306
+        }
+      ],
+      "newly_disclosed": [
+        "[engine] Finished Hiring hall freight manifest sorting (4h). You were paid 36 scrip (balance: 292 scrip)."
+      ],
+      "engine_surface": {
+        "place_id": "hiring-hall",
+        "place_name": "Hiring Hall",
+        "place_description": "Low benches strapped to the deck and three walls of shifting job boards. Crew berths, day shifts, certificate checks, and broker notes scroll past without ceremony. The room smells of damp coveralls and stale tea.",
+        "actions": [],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "job",
+              "work"
+            ],
+            "ok": true,
+            "rejected": false,
+            "snippets": [
+              "summary: Finished Hiring hall freight manifest sorting (4h). You were paid 36 scrip (balance: 292 scrip)."
+            ]
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T17:19:00Z",
+      "scene_place_after": "hiring-hall",
+      "money_after": 292,
+      "active_jobs_after": [],
+      "timing": {
+        "total_seconds": 9.188,
+        "engine_seconds": 0.72,
+        "model_wall_seconds": 8.467,
+        "model_reported_seconds": 4.902,
+        "model_startup_seconds": 3.565,
+        "other_seconds": 0.001,
+        "rounds": 2
+      },
+      "tokens": {
+        "input": 17267,
+        "output": 649,
+        "thinking": 529,
+        "cache_read": 0,
+        "total": 17916
+      }
+    },
+    {
+      "turn": 20,
+      "ok": true,
+      "resumed": false,
+      "duration_seconds": 20.06,
+      "player": "I pocket the thirty-six and thank Chidi for the board. With two hundred ninety-two scrip I can cover the two-eighty vacuum certificate if the Port Office is still booking, so I take the five-minute walk before they close at nineteen hundred. \"Evening—I'm Alex. Chidi said clean ships want the suit drills and exam; can I put my name down here, and when does the next class start?\"",
+      "player_meta": {
+        "duration_seconds": 6.41,
+        "wall_seconds": 7.42,
+        "input_tokens": 1372,
+        "output_tokens": 387,
+        "thinking_tokens": 299,
+        "total_tokens": 13535
+      },
+      "commands_run": [
+        {
+          "command": [
+            "move",
+            "docks-concourse"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.3112,
+          "output": {
+            "ok": true,
+            "data": {
+              "place": "docks-concourse",
+              "name": "Docks Concourse",
+              "minutes": 4,
+              "time": "2260-08-14T17:23:00Z",
+              "game_minute": 633
+            }
+          }
+        },
+        {
+          "command": [
+            "move",
+            "port-office"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1288,
+          "output": {
+            "ok": true,
+            "data": {
+              "place": "port-office",
+              "name": "Port Office",
+              "minutes": 5,
+              "time": "2260-08-14T17:28:00Z",
+              "game_minute": 638
+            }
+          }
+        },
+        {
+          "command": [
+            "talk",
+            "person-19",
+            "--topic",
+            "I'm Alex. Chidi said clean ships want the suit drills and exam; can I put my name down here, and when does the next class start?"
+          ],
+          "rejected": false,
+          "rc": 0,
+          "duration_seconds": 0.1309,
+          "output": {
+            "ok": true,
+            "data": {
+              "person": {
+                "id": "tomas-vermeer",
+                "ref": "person-19",
+                "name": "Tomas Vermeer",
+                "appearance": "A tired man in his mid-thirties in a creased grey uniform shirt, spectacles slipping slightly as he flips through carbon dockets.",
+                "seen_as": "at work (junior port inspector)"
+              },
+              "topic": "I'm Alex. Chidi said clean ships want the suit drills and exam; can I put my name down here, and when does the next class start?",
+              "outcome": "answered",
+              "direction": {
+                "voice": "Fast, clipped, distracted by the next form in the tray.",
+                "mood": "Overworked and brisk.",
+                "manner": "Shuffles carbon slips while talking and glances at the wall clock.",
+                "open_want": "Clear his desk tray before the end-of-day cutoff.",
+                "rather_talk_about": [
+                  "Clear his desk tray before the end-of-day cutoff.",
+                  "the people they work alongside",
+                  "local prices, fees, and rates"
+                ],
+                "next_step": null
+              },
+              "topics": [
+                {
+                  "says": "The stamp covers the checklist signed that day. Nothing else."
+                },
+                {
+                  "says": "Tomas Vermeer. Junior inspection desk. Three berths waiting on every clerk and half the captains asking for yesterday's stamp."
+                }
+              ],
+              "shared": [],
+              "notes": [],
+              "general": {
+                "job": "Junior port inspector",
+                "seen_as": "at work (junior port inspector)",
+                "place": {
+                  "id": "port-office",
+                  "name": "Port Office",
+                  "open_hours": "07:00-19:00",
+                  "exits": [
+                    {
+                      "to": "claims-exchange",
+                      "name": "Claims Exchange",
+                      "minutes": 4
+                    },
+                    {
+                      "to": "docks-concourse",
+                      "name": "Docks Concourse",
+                      "minutes": 5
+                    },
+                    {
+                      "to": "berths-north",
+                      "name": "North Berths",
+                      "minutes": 8
+                    }
+                  ]
+                },
+                "offers": []
+              },
+              "time": "2260-08-14T17:28:00Z"
+            }
+          }
+        }
+      ],
+      "narration": "You reach the Port Office at 17:28. Tomas Vermeer barely looks up from his tray, his voice fast and clipped.\n\n\"Tomas Vermeer. Junior inspection desk. Three berths waiting on every clerk and half the captains asking for yesterday's stamp,\" he says. \"The stamp covers the checklist signed that day. Nothing else.\"",
+      "narrator_calls": [
+        {
+          "call_index": 41,
+          "prompt_sha256": "848c98d499c46927",
+          "prompt_chars": 28711,
+          "round": 0,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            14,
+            15,
+            16,
+            17,
+            18,
+            19
+          ],
+          "parsed_commands": [
+            [
+              "move",
+              "docks-concourse"
+            ],
+            [
+              "move",
+              "port-office"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.673,
+          "model_seconds": 1.737,
+          "input_tokens": 8472,
+          "output_tokens": 179,
+          "thinking_tokens": 132,
+          "total_tokens": 8651
+        },
+        {
+          "call_index": 42,
+          "prompt_sha256": "37ab8703610ba26f",
+          "prompt_chars": 29892,
+          "round": 1,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            14,
+            15,
+            16,
+            17,
+            18,
+            19
+          ],
+          "parsed_commands": [
+            [
+              "talk",
+              "person-19",
+              "--topic",
+              "I'm Alex. Chidi said clean ships want the suit drills and exam; can I put my name down here, and when does the next class start?"
+            ]
+          ],
+          "parse_error": null,
+          "wall_seconds": 3.733,
+          "model_seconds": 1.748,
+          "input_tokens": 8862,
+          "output_tokens": 233,
+          "thinking_tokens": 178,
+          "total_tokens": 9095
+        },
+        {
+          "call_index": 43,
+          "prompt_sha256": "d79e0fcd23facdd9",
+          "prompt_chars": 32143,
+          "round": 2,
+          "format_attempt": 0,
+          "recap_included": false,
+          "chat_window_turns": [
+            14,
+            15,
+            16,
+            17,
+            18,
+            19
+          ],
+          "parsed_commands": [],
+          "parse_error": null,
+          "wall_seconds": 3.906,
+          "model_seconds": 2.171,
+          "input_tokens": 9490,
+          "output_tokens": 312,
+          "thinking_tokens": 219,
+          "total_tokens": 9802
+        }
+      ],
+      "newly_disclosed": [
+        "[place Port Office] Glass-fronted desks where manifests, berth assignments, and public safety inspections are filed and stamped. Terminals give read-only access to older filings and telemetry logs if you know which docket number to ask for.",
+        "[met] Tomas Vermeer (at work (junior port inspector))",
+        "[talked to] Tomas Vermeer — Junior port inspector",
+        "[NPC said] Tomas Vermeer: The stamp covers the checklist signed that day. Nothing else.",
+        "[NPC said] Tomas Vermeer: Tomas Vermeer. Junior inspection desk. Three berths waiting on every clerk and half the captains asking for yesterday's stamp."
+      ],
+      "engine_surface": {
+        "place_id": "port-office",
+        "place_name": "Port Office",
+        "place_description": "Glass-fronted desks where manifests, berth assignments, and public safety inspections are filed and stamped. Terminals give read-only access to older filings and telemetry logs if you know which docket number to ask for.",
+        "actions": [
+          {
+            "id": "check-public-filing",
+            "label": "Pull the public inspection filing for Patient Margin at Port Office"
+          }
+        ],
+        "notices": [],
+        "commands": [
+          {
+            "command": [
+              "move",
+              "docks-concourse"
+            ],
+            "ok": true,
+            "rejected": false
+          },
+          {
+            "command": [
+              "move",
+              "port-office"
+            ],
+            "ok": true,
+            "rejected": false
+          },
+          {
+            "command": [
+              "talk",
+              "person-19",
+              "--topic",
+              "I'm Alex. Chidi said clean ships want the suit drills and exam; can I put my name down here, and when does the next class start?"
+            ],
+            "ok": true,
+            "rejected": false,
+            "snippets": [
+              "talk: The stamp covers the checklist signed that day. Nothing else.",
+              "talk: Tomas Vermeer. Junior inspection desk. Three berths waiting on every clerk and half the captains asking for yesterday's stamp."
+            ]
+          }
+        ]
+      },
+      "scene_time_after": "2260-08-14T17:28:00Z",
+      "scene_place_after": "port-office",
+      "money_after": 292,
+      "active_jobs_after": [],
+      "timing": {
+        "total_seconds": 12.644,
+        "engine_seconds": 1.329,
+        "model_wall_seconds": 11.313,
+        "model_reported_seconds": 5.656,
+        "model_startup_seconds": 5.657,
+        "other_seconds": 0.001,
+        "rounds": 3
+      },
+      "tokens": {
+        "input": 26824,
+        "output": 724,
+        "thinking": 529,
+        "cache_read": 0,
+        "total": 27548
+      }
+    }
+  ]
+}

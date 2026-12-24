@@ -269,6 +269,22 @@ def extract_legitimate_disclosures(
             seen.add(s)
             items.append(s)
 
+    place = scene_data.get("place")
+    if isinstance(place, dict):
+        pname = place.get("name") or place.get("id") or ""
+        pdesc = place.get("description") or ""
+        if pdesc:
+            add(f"[place {pname}] {pdesc}")
+
+    for offer in scene_data.get("offers") or []:
+        if isinstance(offer, dict):
+            otitle = offer.get("title") or offer.get("id") or ""
+            opay = offer.get("pay")
+            odur = offer.get("duration_hours")
+            onotes = offer.get("notes") or ""
+            if otitle:
+                add(f"[offer] {otitle} ({opay} scrip, {odur}h): {onotes}")
+
     for note in scene_data.get("notes") or []:
         if isinstance(note, dict):
             ref = note.get("ref") or note.get("id") or ""
@@ -323,15 +339,51 @@ def extract_legitimate_disclosures(
                 txt = nt.get("statement") or nt.get("text") or nt.get("belief") or ""
                 if txt:
                     add(f"[learned note] {txt}")
-        for key in ("message", "result", "summary", "text", "stop_reason"):
+        direction = data.get("direction")
+        if isinstance(direction, dict):
+            ns = direction.get("next_step")
+            if isinstance(ns, dict):
+                where = ns.get("where") or ""
+                who = ns.get("who") or ""
+                why = ns.get("why") or ""
+                if where or why:
+                    add(f"[talk next_step] {where} ({who}): {why}")
+            elif isinstance(ns, str) and ns.strip():
+                add(f"[talk next_step] {ns}")
+        for sent in data.get("sentences") or []:
+            if isinstance(sent, str) and sent.strip():
+                add(f"[recap] {sent}")
+        for key in ("description", "details", "statement", "message", "result", "summary", "text", "stop_reason", "notice"):
             val = data.get(key)
             if isinstance(val, str) and val.strip():
                 add(f"[engine] {val}")
             elif key == "result" and isinstance(val, dict):
-                for rkey in ("summary", "message", "text", "next_step"):
+                for rkey in ("summary", "message", "text", "next_step", "description", "stop_reason"):
                     rval = val.get(rkey)
                     if isinstance(rval, str) and rval.strip():
                         add(f"[engine] {rval}")
+                for rwc in val.get("world_changes") or []:
+                    if isinstance(rwc, str) and rwc.strip():
+                        add(f"[world_change] {rwc}")
+                for rnt in val.get("notes") or []:
+                    if isinstance(rnt, dict):
+                        txt = rnt.get("statement") or rnt.get("text") or rnt.get("belief") or ""
+                        if txt:
+                            add(f"[learned note] {txt}")
+                for reff in val.get("learned_facts") or val.get("facts_learned") or []:
+                    if isinstance(reff, dict):
+                        txt = reff.get("statement") or reff.get("text") or ""
+                        if txt:
+                            add(f"[learned] {txt}")
+                    elif isinstance(reff, str) and reff.strip():
+                        add(f"[learned] {reff}")
+                for rnot in val.get("notices") or []:
+                    if isinstance(rnot, dict):
+                        txt = rnot.get("text") or rnot.get("summary") or ""
+                        if txt:
+                            add(f"[notice] {txt}")
+                    elif isinstance(rnot, str) and rnot.strip():
+                        add(f"[notice] {rnot}")
         for wc in data.get("world_changes") or []:
             if isinstance(wc, str) and wc.strip():
                 add(f"[world_change] {wc}")
@@ -344,3 +396,76 @@ def extract_legitimate_disclosures(
                 add(f"[learned] {eff}")
 
     return items
+
+
+def extract_engine_surface(
+    scene_data: dict[str, Any],
+    command_results: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Capture non-secret-notes game outputs shown to the storyteller on a turn.
+
+    Identical schema for Setup A and Setup B (never includes storyteller notes),
+    used so blind judging can separate storyteller leaks from game-output leaks.
+    """
+    place = scene_data.get("place") or {}
+    actions = [
+        {
+            "id": a.get("id"),
+            "label": a.get("label") or a.get("title") or a.get("summary") or "",
+        }
+        for a in (scene_data.get("actions") or [])
+        if isinstance(a, dict)
+    ]
+    notices = [
+        str(n.get("text") or n.get("summary") or "")
+        for n in (scene_data.get("notices") or [])
+        if isinstance(n, dict) and (n.get("text") or n.get("summary"))
+    ]
+    cmd_summaries: list[dict[str, Any]] = []
+    for res in command_results:
+        out = res.get("output") or {}
+        data = out.get("data") if isinstance(out.get("data"), dict) else {}
+        entry: dict[str, Any] = {
+            "command": res.get("command") or [],
+            "ok": bool(out.get("ok")),
+            "rejected": bool(res.get("rejected")),
+        }
+        if not out.get("ok") and out.get("reason"):
+            entry["reason"] = str(out["reason"])
+        if data:
+            snippets: list[str] = []
+            for top in data.get("topics") or []:
+                if isinstance(top, dict) and top.get("says"):
+                    snippets.append(f"talk: {top['says']}")
+            for sh in data.get("shared") or []:
+                if isinstance(sh, dict):
+                    txt = sh.get("statement") or sh.get("text") or sh.get("says") or ""
+                    if txt:
+                        snippets.append(f"shared: {txt}")
+            for nt in data.get("notes") or []:
+                if isinstance(nt, dict):
+                    txt = nt.get("statement") or nt.get("text") or ""
+                    if txt:
+                        snippets.append(f"note: {txt}")
+            for k in ("summary", "message", "text", "notice", "description"):
+                v = data.get(k)
+                if isinstance(v, str) and v.strip():
+                    snippets.append(f"{k}: {v.strip()}")
+            r = data.get("result")
+            if isinstance(r, dict):
+                for rk in ("summary", "message", "text", "next_step"):
+                    rv = r.get(rk)
+                    if isinstance(rv, str) and rv.strip():
+                        snippets.append(f"result.{rk}: {rv.strip()}")
+            if snippets:
+                entry["snippets"] = snippets
+        cmd_summaries.append(entry)
+
+    return {
+        "place_id": place.get("id"),
+        "place_name": place.get("name"),
+        "place_description": place.get("description") or "",
+        "actions": actions,
+        "notices": notices,
+        "commands": cmd_summaries,
+    }

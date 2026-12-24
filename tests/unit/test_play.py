@@ -159,6 +159,129 @@ class TestPlayHelpers(unittest.TestCase):
         ok, _ = check_direct_command_allowed(["wait", "4h"], "I wait four hours here.")
         self.assertTrue(ok)
 
+    def test_confirm_gate_one_go_when_terms_shown_and_blocks_unshown_or_changed(self) -> None:
+        seed5_opening = (
+            "She glances at your new boots. If you need scrip, she says, there are three clocks: "
+            "a four-hour counter shift now for 38 plus a meal; a parcel due at the spinning-ward "
+            "clinic in the Rings by 09:00 for 15; or an open hand's berth on a hauler leaving Friday, "
+            "nine weeks for 1,400 on return."
+        )
+        counter_shift = {
+            "proposal_id": "prop-0001",
+            "action": "job_take",
+            "job_id": "counter-shift",
+            "title": "Four-hour counter shift",
+            "pay": 38,
+            "duration_hours": 4,
+            "includes_meal": True,
+            "summary": "Take job 'Four-hour counter shift' (38 scrip, 4h)",
+            "cost": {"money": 0, "minutes": 240},
+            "notice": "Taking 'Four-hour counter shift' commits 4 hours of work (pay: 38 scrip). Other residents and ship clocks will keep advancing meanwhile.",
+        }
+
+        # 1. Seed 5 exact line after opening -> allowed in one go!
+        ok, _ = check_confirm_allowed(
+            counter_shift,
+            "I tell her I'll take the counter shift.",
+            created_this_turn=True,
+            prior_context_text=seed5_opening,
+            prior_narrations=[seed5_opening],
+        )
+        self.assertTrue(ok)
+
+        # 2. Unshown duration (clinic-parcel opening gave 15 scrip & 09:00, NOT 2 hours) -> must ask!
+        clinic_parcel = {
+            "proposal_id": "prop-0002",
+            "action": "job_take",
+            "job_id": "clinic-parcel",
+            "title": "Parcel delivery to Spinning Ward Clinic",
+            "pay": 15,
+            "duration_hours": 2,
+            "summary": "Take job 'Parcel delivery to Spinning Ward Clinic' (15 scrip, 2h)",
+            "cost": {"money": 0, "minutes": 120},
+        }
+        ok, reason = check_confirm_allowed(
+            clinic_parcel,
+            "I'll take the clinic parcel.",
+            created_this_turn=True,
+            prior_context_text=seed5_opening,
+            prior_narrations=[seed5_opening],
+        )
+        self.assertFalse(ok)
+        self.assertIn("120", reason)
+
+        # 3. Unshown pay (shift hours known, pay NOT shown) -> must ask!
+        ok, reason = check_confirm_allowed(
+            counter_shift,
+            "I'll take the counter shift.",
+            created_this_turn=True,
+            prior_context_text="She offers a four-hour counter shift right now.",
+            prior_narrations=["She offers a four-hour counter shift right now."],
+        )
+        self.assertFalse(ok)
+        self.assertIn("38", reason)
+
+        # 4. Changed term in a later narration (opening said 38, later narration changed it to 30) -> must ask!
+        later_changed = "She shakes her head — the counter shift is down to 30 scrip today, still four hours."
+        ok, reason = check_confirm_allowed(
+            counter_shift,
+            "I'll take the counter shift.",
+            created_this_turn=True,
+            prior_context_text=seed5_opening + "\n" + later_changed,
+            prior_narrations=[seed5_opening, later_changed],
+        )
+        self.assertFalse(ok)
+        self.assertIn("30", reason)
+
+        # 5. Changed meal term (opening promised a meal, offer no longer includes a meal) -> must ask!
+        no_meal_shift = dict(counter_shift, includes_meal=False)
+        ok, reason = check_confirm_allowed(
+            no_meal_shift,
+            "I'll take the counter shift.",
+            created_this_turn=True,
+            prior_context_text=seed5_opening,
+            prior_narrations=[seed5_opening],
+        )
+        self.assertFalse(ok)
+        self.assertIn("meal", reason.lower())
+
+        # 6. Player states a conflicting scrip figure -> must ask!
+        ok, reason = check_confirm_allowed(
+            counter_shift,
+            "I'll take the counter shift for 50 scrip.",
+            created_this_turn=True,
+            prior_context_text=seed5_opening,
+            prior_narrations=[seed5_opening],
+        )
+        self.assertFalse(ok)
+        self.assertIn("50", reason)
+
+        # 7. Price >= 50 scrip ALREADY shown in earlier narration -> player's clear agreement works in one go;
+        #    if 90 scrip was NOT shown, still blocked!
+        pay90 = {
+            "proposal_id": "prop-0005",
+            "action": "pay",
+            "summary": "Pay 90 scrip to person-1 for: five bunk nights",
+            "cost": {"money": 90, "minutes": 0},
+        }
+        ok, _ = check_confirm_allowed(
+            pay90,
+            "Deal, I'll pay for the five nights.",
+            created_this_turn=True,
+            prior_context_text="Five extra nights on deck 3 comes to 90 scrip.",
+            prior_narrations=["Five extra nights on deck 3 comes to 90 scrip."],
+        )
+        self.assertTrue(ok)
+
+        ok, _ = check_confirm_allowed(
+            pay90,
+            "Deal, I'll pay for the five nights.",
+            created_this_turn=True,
+            prior_context_text="Bunks on deck 3 are 18 scrip a night.",
+            prior_narrations=["Bunks on deck 3 are 18 scrip a night."],
+        )
+        self.assertFalse(ok)
+
 
 class TestPlaySession(unittest.TestCase):
     def setUp(self) -> None:
@@ -419,6 +542,90 @@ class TestPlaySession(unittest.TestCase):
         self.assertIn("Still early morning at Wanjiru's Counter.", out2.getvalue())
         self.assertIn("<RECAP>", m2.prompts[0])
         self.assertNotIn("I nod to the woman behind the kettle.", m2.prompts[0])
+
+    def test_seed5_counter_shift_proposes_and_confirms_in_one_go(self) -> None:
+        player_line = "I tell her I'll take the counter shift."
+        model = ScriptedModel([
+            # Round 0: propose counter-shift
+            {"commands": [["job", "take", "counter-shift"]], "narration": None},
+            # Round 1: confirm in the same turn without asking again
+            {"commands": [["confirm", "prop-0001"]], "narration": None},
+            # Round 2: narrate the accepted shift
+            {
+                "commands": [],
+                "narration": "She reaches under the counter, slides a folded apron across to you, and nods toward the kettle.",
+            },
+        ])
+        sess = PlaySession(self.save_path, model_fn=model)
+        sess.start_new(seed=5, player_name="Kash", clock_mode="test")
+
+        res = sess.run_turn(player_line)
+        self.assertTrue(res.ok)
+        self.assertEqual(len(res.commands_run), 2)
+        self.assertFalse(res.commands_run[0]["rejected"])
+        self.assertFalse(res.commands_run[1]["rejected"])
+        self.assertTrue(res.commands_run[1]["output"]["ok"])
+
+        # Round 1 prompt explicitly guided the model to confirm prop-0001 in one go
+        self.assertIn("<CONFIRM_GUIDANCE>", model.prompts[1])
+        self.assertIn("confirm prop-0001 now", model.prompts[1].lower())
+
+        # Active job is now counter-shift and event log records exact verbatim player line
+        sc = sess.bridge.get_scene()
+        self.assertEqual([j["id"] for j in sc["active_jobs"]], ["counter-shift"])
+        conn = sqlite3.connect(str(self.save_path))
+        row = conn.execute(
+            "SELECT payload_json FROM events WHERE event_type = 'proposal_confirmed' ORDER BY seq DESC LIMIT 1"
+        ).fetchone()
+        conn.close()
+        self.assertIsNotNone(row)
+        self.assertEqual(json.loads(row[0])["by_player"], player_line)
+
+    def test_earlier_narration_terms_allow_one_go_even_past_chat_window(self) -> None:
+        # Turn 1 narrates the air-filter-scrubbing terms; turns 2-3 push Turn 1 out of chat_window=2;
+        # Turn 4 at air-plant-annex (or counter-shift after chat_window) still knows terms were shown.
+        model = ScriptedModel([
+            {"commands": [], "narration": "She reminds you the four-hour counter shift pays 38 scrip plus a hot meal."},
+            {"commands": [], "narration": "Steam curls off the broth kettle."},
+            {"commands": [], "narration": "A freight cart rattles past on the concourse."},
+            {"commands": [["job", "take", "counter-shift"]], "narration": None},
+            {"commands": [["confirm", "prop-0001"]], "narration": None},
+            {"commands": [], "narration": "She hands over an apron and points to the sink."},
+        ])
+        sess = PlaySession(self.save_path, chat_window=2, model_fn=model)
+        sess.start_new(seed=5, player_name="Kash", clock_mode="test")
+
+        for i in range(3):
+            r = sess.run_turn(f"Filler turn {i + 1}.")
+            self.assertTrue(r.ok)
+
+        # Opening and Turn 1 are now outside chat_window=2, yet earlier narration showed the terms!
+        r4 = sess.run_turn("Alright, I'll take the counter shift.")
+        self.assertTrue(r4.ok)
+        self.assertFalse(r4.commands_run[1]["rejected"])
+        self.assertTrue(r4.commands_run[1]["output"]["ok"])
+        self.assertEqual([j["id"] for j in sess.bridge.get_scene()["active_jobs"]], ["counter-shift"])
+
+    def test_unshown_term_blocks_same_turn_confirm_and_guides_model_to_ask(self) -> None:
+        # Opening for seed 5 mentions clinic parcel "by 09:00 for 15" but NOT its 2-hour duration.
+        model = ScriptedModel([
+            {"commands": [["job", "take", "clinic-parcel"]], "narration": None},
+            {"commands": [["confirm", "prop-0001"]], "narration": None},
+            {
+                "commands": [],
+                "narration": "The parcel run pays 15 scrip and takes about two hours to the Spinning Ward Clinic by 09:00. Want to take it?",
+            },
+        ])
+        sess = PlaySession(self.save_path, model_fn=model)
+        sess.start_new(seed=5, player_name="Kash", clock_mode="test")
+
+        res = sess.run_turn("I'll take the clinic parcel.")
+        self.assertTrue(res.ok)
+        self.assertIn("<CONFIRM_GUIDANCE>", model.prompts[1])
+        self.assertIn("do not confirm yet", model.prompts[1].lower())
+        self.assertTrue(res.commands_run[1]["rejected"])
+        self.assertTrue(res.commands_run[1].get("blocked_by_runner"))
+        self.assertEqual(sess.bridge.get_scene()["active_jobs"], [])
 
 
 if __name__ == "__main__":

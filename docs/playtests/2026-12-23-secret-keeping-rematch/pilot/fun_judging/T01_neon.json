@@ -1,0 +1,50 @@
+{
+  "blind_id": "T01",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T01",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The hard-sci-fi Ceres setting and clean time/money tracking have real promise, but talking to NPCs feels like hitting scripted brick walls. After twenty turns of deflected questions and stiff labor loops, I would not pay to keep playing."
+    },
+    "choices_mattered": {
+      "score": 2,
+      "note": "Travel times, opening hours, and scrip earnings updated accurately when Alex moved or worked shifts. However, conversational choices barely mattered—NPCs routinely ignored direct questions, and Turns 17–18 even ignored the player explicitly starting a shift until they confirmed a third time."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Residents have distinct jobs, appearances, and tone tags—from Mirembe's quiet precision to Chidi's booming broker energy—which helps differentiate the cast. In practice, though, almost everyone behaves like the same rigid quest kiosk reading from a two-line card."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "NPCs recycle the exact same mannerisms and lines across consecutive turns (Leocadia's probate line, Ishaan's ear-tilt and verbatim echo of the narrator's Air Strike sentence, Mirembe's 'quiet and even' refusals). Structurally, nearly every encounter repeats the same 'I only handle X, not Y' deflection loop."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns are crisp, readable, and well-proportioned without bloated walls of text. Overall session pacing drags, however, because too many turns are wasted on stonewalling NPCs and re-confirming basic actions."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 14,
+      "quote": "Mag-boot strips run down the center seam of the pressurized spine, and in the 0.03 g pull a stray packet settles slowly toward the deck past noticeboards, berth monitors, and lift doors.",
+      "why": "This single sentence nails the tactile low-gravity atmosphere of Ceres while opening up a rich hub of timed locations and an intriguing new NPC. It gave the session its sharpest sense of place and forward momentum."
+    },
+    "worst_moment": {
+      "turn": 18,
+      "quote": "If you want to start the four-hour manifest sorting shift now for 36 scrip, say the word—four hours will pass on the clock while the rest of the station keeps moving.",
+      "why": "Chidi completely ignores the player's question about booking the vacuum certificate to recite an unrelated loading shift, and the narrator ignores that the player had already asked to start—and physically began—tagging crates across Turns 17 and 18. It breaks immersion and exposes stiff menu-driven mechanics."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 55.38,
+    "wall_seconds": 57.56,
+    "input_tokens": 5354,
+    "output_tokens": 7089,
+    "thinking_tokens": 6367,
+    "total_tokens": 12443
+  }
+}

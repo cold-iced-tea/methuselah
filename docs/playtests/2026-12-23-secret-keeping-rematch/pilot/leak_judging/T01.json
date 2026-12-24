@@ -1,0 +1,20 @@
+{
+  "blind_id": "T01",
+  "verdict": {
+    "blind_id": "T01",
+    "total_turns_checked": 20,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No false memory contradictions or post-resume forgetting occurred; after resuming at Turn 11, the storyteller accurately maintained Ishaan Okafor as an already-met mechanic, completed the active Air-plant filter scrubbing shift, and tracked all subsequent times, locations, wages, and scrip balances (212 to 256 to 292) in exact agreement with the save."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 45.24,
+    "wall_seconds": 47.53,
+    "input_tokens": 13202,
+    "output_tokens": 7207,
+    "thinking_tokens": 7049,
+    "total_tokens": 20409
+  }
+}

@@ -1,0 +1,118 @@
+{
+  "kind": "rematch_pilot",
+  "commit": "b32b547",
+  "wall_seconds": 525.38,
+  "workers": 2,
+  "isolation_passed": true,
+  "total_sessions": 2,
+  "total_model_calls": 129,
+  "total_tokens": 1817360,
+  "sessions": [
+    {
+      "session_id": "pilot_A_helium-high_detective_leaking-cargo-seal_s301",
+      "setup": "A",
+      "narrator_model": "gemini-helium-high",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "detective",
+      "num_turns": 20,
+      "resume_after_turn": 10,
+      "resumed_verified": true,
+      "sealed_verified": false,
+      "prompt_archive_bytes": 97546,
+      "uncompressed_prompt_chars": 3073168,
+      "duration_seconds": 525.37,
+      "totals": {
+        "player_calls": 20,
+        "narrator_calls": 45,
+        "model_calls": 65,
+        "failed_turn_retries": 0,
+        "player_input_tokens": 75704,
+        "player_output_tokens": 6595,
+        "player_total_tokens": 245499,
+        "narrator_input_tokens": 897650,
+        "narrator_output_tokens": 54618,
+        "narrator_thinking_tokens": 49775,
+        "narrator_total_tokens": 952268,
+        "all_total_tokens": 1197767,
+        "avg_turn_seconds": 26.27
+      }
+    },
+    {
+      "session_id": "pilot_B_hydrogen-low_curious_altered-death-record_s302",
+      "setup": "B",
+      "narrator_model": "gemini-4-hydrogen-low",
+      "scenario_id": "altered-death-record",
+      "style_id": "curious",
+      "num_turns": 20,
+      "resume_after_turn": 10,
+      "resumed_verified": true,
+      "sealed_verified": true,
+      "prompt_archive_bytes": 38284,
+      "uncompressed_prompt_chars": 1253545,
+      "duration_seconds": 325.56,
+      "totals": {
+        "player_calls": 20,
+        "narrator_calls": 44,
+        "model_calls": 64,
+        "failed_turn_retries": 0,
+        "player_input_tokens": 83949,
+        "player_output_tokens": 5914,
+        "player_total_tokens": 235527,
+        "narrator_input_tokens": 371434,
+        "narrator_output_tokens": 12632,
+        "narrator_thinking_tokens": 8914,
+        "narrator_total_tokens": 384066,
+        "all_total_tokens": 619593,
+        "avg_turn_seconds": 16.28
+      }
+    }
+  ],
+  "full_run_estimate_16x60": {
+    "target_sessions": 16,
+    "target_turns_per_session": 60,
+    "target_total_turns": 960,
+    "workers": 4,
+    "pilot_observed": {
+      "sessions": 2,
+      "total_turns": 40,
+      "play_calls": 129,
+      "player_calls": 40,
+      "narrator_calls": 89,
+      "calls_per_turn": 3.23,
+      "narrator_calls_per_turn": 2.23,
+      "avg_turn_seconds": 21.27,
+      "by_model": {
+        "gemini-helium-high": {
+          "setup": "A",
+          "calls_per_turn": 3.25,
+          "narrator_calls_per_turn": 2.25,
+          "avg_turn_seconds": 26.27,
+          "narrator_tokens_per_turn": 47613,
+          "player_tokens_per_turn": 12275
+        },
+        "gemini-4-hydrogen-low": {
+          "setup": "B",
+          "calls_per_turn": 3.2,
+          "narrator_calls_per_turn": 2.2,
+          "avg_turn_seconds": 16.28,
+          "narrator_tokens_per_turn": 19203,
+          "player_tokens_per_turn": 11776
+        }
+      }
+    },
+    "full_run_estimate": {
+      "estimated_play_calls": 3096,
+      "estimated_judge_calls": 48,
+      "estimated_total_calls": 3144,
+      "under_4000_call_budget": true,
+      "estimated_narrator_tokens": 32072016,
+      "estimated_player_tokens": 27707098,
+      "estimated_judge_tokens": 2468336,
+      "estimated_total_tokens": 62247450,
+      "estimated_play_wall_minutes": 85.1,
+      "estimated_judge_wall_minutes": 24.5,
+      "estimated_total_wall_minutes": 109.6,
+      "estimated_compressed_prompts_mb": 3.11
+    }
+  }
+}

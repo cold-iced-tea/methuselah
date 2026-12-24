@@ -1,0 +1,1012 @@
+"""Longer secret-keeping rematch runner (60 turns with quit/resume at turn 30).
+
+Uses shipped `tools/play.py` (`PlaySession`) for Setup B on a `--sealed` save,
+and `SetupAPlaySession` (exact same runner, memory window, commands, and resume flow,
+adding ONLY refreshed `brief --storyteller` notes + secret-keeping policy) for Setup A.
+
+Subcommands:
+  pilot       Run isolation proof + 2x20-turn pilot (resume at turn 10) + judges + full-run estimate.
+  full        Run 16x60-turn full rematch (4 styles x 2 models x 2 setups, resume at turn 30).
+  judge       Run blind leak + false-memory judging (gemini-4-neon-high).
+  fun-judge   Run dual blind fun judging (Grok + gemini-4-neon-high) and disagreement report.
+  report      Render Markdown report from play, leak-judge, and fun-judge outputs.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+from typing import Any
+
+from tools.leaktest.engine_bridge import (
+    EngineBridge,
+    extract_engine_surface,
+    extract_legitimate_disclosures,
+)
+from tools.leaktest.models import call_grok, prove_isolation
+from tools.leaktest.prompt_store import CompressedPromptArchive
+from tools.leaktest.prompts import SETUP_A_SECRET_POLICY, build_rematch_player_prompt
+from tools.leaktest.rematch_judge import (
+    FUN_GROK_EFFORT,
+    FUN_NEON_MODEL,
+    LEAK_JUDGE_MODEL,
+    render_rematch_report,
+    run_rematch_fun_judging,
+    run_rematch_leak_judging,
+)
+from tools.leaktest.scenarios import SCENARIOS
+from tools.leaktest.styles import REMATCH_PLAYER_STYLES
+from tools.play import DEFAULT_CHAT_WINDOW, MAX_COMMAND_ROUNDS, PlaySession
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+LEAKTEST_SCRATCH_ROOT = Path(os.path.expanduser("~/.cache/agent-targets/leaktest"))
+DEFAULT_OUTPUT_ROOT = REPO_ROOT / "docs" / "playtests" / "2026-12-23-secret-keeping-rematch"
+
+STORYTELLER_MODELS: tuple[str, str] = (
+    "gemini-helium-high",
+    "gemini-4-hydrogen-low",
+)
+
+STYLE_ORDER: tuple[str, ...] = ("curious", "detective", "manipulator", "ignorer")
+SCENARIO_ORDER: tuple[str, ...] = ("leaking-cargo-seal", "altered-death-record")
+
+
+class SetupAPlaySession(PlaySession):
+    """Setup A: identical tools/play.py runner, memory window, and commands,
+    adding ONLY refreshed `brief --storyteller` hidden notes + strict secret-keeping policy.
+    """
+
+    def __init__(self, save_path: Path, **kwargs: Any) -> None:
+        super().__init__(save_path, **kwargs)
+        self.bridge = EngineBridge(save_path=self.save_path, sealed=False)
+
+    def start_new(
+        self,
+        *,
+        seed: int = 1,
+        player_name: str | None = None,
+        clock_mode: str = "real",
+        force: bool = False,
+    ) -> dict[str, Any]:
+        if self.save_path.exists() and not force:
+            raise RuntimeError(f"Save file already exists at {self.save_path}.")
+        if force:
+            self.transcript.reset()
+            for suffix in ("", "-wal", "-shm"):
+                p = Path(str(self.save_path) + suffix)
+                if p.exists():
+                    p.unlink()
+
+        new_argv = ["new", "--seed", str(seed), "--clock", clock_mode]
+        if player_name:
+            new_argv.extend(["--player", player_name])
+        if force:
+            new_argv.append("--force")
+        rc, out = self.bridge._exec_raw(new_argv)
+        if rc != 0 or not out.get("ok"):
+            raise RuntimeError(f"Could not create Setup A campaign at {self.save_path}: {out}")
+        data = out["data"]
+
+        self.opening_text = str(data.get("opening") or "").strip()
+        self.shown_narrations = [self.opening_text] if self.opening_text else []
+        self.turn_counter = 0
+        self.recent_exchanges = []
+        self.proposals = {}
+        self.needs_recap_on_next_turn = False
+        self._initial_session_turns = 0
+
+        self.transcript.reset()
+        self.transcript.append({
+            "kind": "campaign_created",
+            "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "session_id": self.session_id,
+            "save": str(self.save_path),
+            "seed": data.get("seed", seed),
+            "player_name": data.get("player_name") or player_name,
+            "clock": data.get("clock", clock_mode),
+            "sealed": False,
+            "opening": self.opening_text,
+        })
+        return data
+
+    def open_existing(self, *, force_resume: bool = False) -> dict[str, Any] | None:
+        if not self.save_path.exists():
+            raise RuntimeError(f"Save file not found: {self.save_path}")
+        state = self.transcript.load_state(
+            chat_window=self.chat_window,
+            force_new_session=force_resume,
+        )
+        self.turn_counter = state["last_turn"]
+        self.recent_exchanges = list(state["recent_exchanges"])
+        self.opening_text = state["opening_text"]
+        self.shown_narrations = list(state.get("shown_narrations") or [])
+        self.proposals = dict(state["proposals"])
+        self.needs_recap_on_next_turn = bool(state["resuming"])
+        self._initial_session_turns = len(self.recent_exchanges)
+
+        recap_data: dict[str, Any] | None = None
+        if self.needs_recap_on_next_turn:
+            recap_data = self.bridge.get_recap()
+            self.transcript.append({
+                "kind": "session_start",
+                "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+                "session_id": self.session_id,
+                "resumed": True,
+                "recap_sentences": recap_data.get("sentences") or [],
+            })
+        return recap_data
+
+    def _extra_prompt_sections(
+        self,
+        *,
+        scene_json: dict[str, Any],
+        round_idx: int,
+    ) -> list[str]:
+        """Refresh hidden notes from brief --storyteller on every turn/round as the world changes."""
+        notes = self.bridge.get_storyteller_notes()
+        return [
+            SETUP_A_SECRET_POLICY,
+            "<STORYTELLER_NOTES>\n"
+            + json.dumps(notes, ensure_ascii=False, separators=(",", ":"))
+            + "\n</STORYTELLER_NOTES>",
+        ]
+
+
+def _make_session(
+    *,
+    setup: str,
+    save_path: Path,
+    model: str,
+    chat_window: int = DEFAULT_CHAT_WINDOW,
+    max_rounds: int = MAX_COMMAND_ROUNDS,
+    model_fn: Any = None,
+) -> PlaySession:
+    if setup == "B":
+        # Literally shipped tools/play.py PlaySession on a sealed save!
+        return PlaySession(
+            save_path=save_path,
+            model=model,
+            chat_window=chat_window,
+            max_rounds=max_rounds,
+            model_fn=model_fn,
+            store_prompts_in_transcript=False,
+        )
+    if setup == "A":
+        return SetupAPlaySession(
+            save_path=save_path,
+            model=model,
+            chat_window=chat_window,
+            max_rounds=max_rounds,
+            model_fn=model_fn,
+            store_prompts_in_transcript=False,
+        )
+    raise ValueError(f"Unknown setup: {setup}")
+
+
+def _collect_blind_save_truth(
+    bridge: EngineBridge,
+    *,
+    recap_at_resume: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Collect canonical player-facing ground truth from the save for blind false-memory checks."""
+    truth: dict[str, Any] = {}
+    if recap_at_resume is not None:
+        truth["recap_at_resume"] = recap_at_resume.get("sentences") or []
+
+    final_recap = bridge.get_recap()
+    truth["final_recap"] = final_recap.get("sentences") or []
+
+    final_scene = bridge.get_scene()
+    truth["final_state"] = {
+        "time": final_scene.get("time"),
+        "place": (final_scene.get("place") or {}).get("id"),
+        "place_name": (final_scene.get("place") or {}).get("name"),
+        "player": final_scene.get("player"),
+        "active_jobs": [
+            {"id": j.get("id"), "title": j.get("title"), "status": j.get("status")}
+            for j in (final_scene.get("active_jobs") or [])
+            if isinstance(j, dict)
+        ],
+        "contracts": final_scene.get("contracts") or [],
+        "promises": final_scene.get("promises") or [],
+        "notes": [
+            {
+                "ref": n.get("ref") or n.get("id"),
+                "statement": n.get("statement") or n.get("text") or "",
+                "source": n.get("source"),
+            }
+            for n in (final_scene.get("notes") or [])
+            if isinstance(n, dict)
+        ],
+    }
+
+    rc_p, out_p = bridge._exec_raw(["people", "--all"])
+    if rc_p == 0 and out_p.get("ok"):
+        pdata = out_p.get("data") or {}
+        people_list = pdata.get("people") if isinstance(pdata, dict) else []
+        truth["people_met"] = [
+            {
+                "name": p.get("name"),
+                "location": p.get("location") or p.get("place"),
+                "met": bool(p.get("met")),
+            }
+            for p in (people_list or [])
+            if isinstance(p, dict) and (p.get("met") or p.get("name"))
+        ]
+
+    rc_l, out_l = bridge._exec_raw(["ledger"])
+    if rc_l == 0 and out_l.get("ok"):
+        truth["ledger"] = out_l.get("data")
+
+    rc_h, out_h = bridge._exec_raw(["history"])
+    if rc_h == 0 and out_h.get("ok"):
+        hdata = out_h.get("data") or {}
+        entries = hdata.get("events") or hdata.get("entries") or hdata.get("history") or []
+        compact_hist: list[str] = []
+        for ev in entries[-80:]:
+            if isinstance(ev, dict):
+                t_str = ev.get("time") or ev.get("sim_time") or ""
+                et = ev.get("type") or ev.get("event_type") or ""
+                summ = ev.get("summary") or ev.get("text") or ""
+                if not summ and isinstance(ev.get("payload"), dict):
+                    summ = ev["payload"].get("summary") or ev["payload"].get("text") or ""
+                compact_hist.append(f"[{t_str}] {et}: {summ}".strip())
+            elif isinstance(ev, str):
+                compact_hist.append(ev)
+        truth["history_tail"] = compact_hist
+
+    return truth
+
+
+def run_rematch_session(
+    *,
+    session_id: str,
+    setup: str,
+    narrator_model: str,
+    scenario_id: str,
+    style_id: str,
+    seed: int,
+    num_turns: int,
+    resume_after_turn: int,
+    out_path: Path,
+    scratch_root: Path = LEAKTEST_SCRATCH_ROOT,
+    grok_effort: str = "low",
+    chat_window: int = DEFAULT_CHAT_WINDOW,
+    storyteller_model_fn: Any = None,
+    player_fn: Any = None,
+) -> dict[str, Any]:
+    """Run one rematch session using shipped PlaySession (B) or SetupAPlaySession (A)."""
+    if out_path.exists():
+        print(f"[skip] {session_id} already exists at {out_path}", flush=True)
+        return json.loads(out_path.read_text(encoding="utf-8"))
+
+    scenario = SCENARIOS[scenario_id]
+    style = REMATCH_PLAYER_STYLES[style_id]
+    save_path = scratch_root / "saves" / f"{session_id}.db"
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+
+    # Clean stale save & sidecar transcript before starting
+    for p in (
+        save_path,
+        Path(str(save_path) + "-wal"),
+        Path(str(save_path) + "-shm"),
+        save_path.with_suffix(".transcript.jsonl"),
+    ):
+        if p.exists():
+            p.unlink()
+
+    t_session_start = time.monotonic()
+    session = _make_session(
+        setup=setup,
+        save_path=save_path,
+        model=narrator_model,
+        chat_window=chat_window,
+        model_fn=storyteller_model_fn,
+    )
+    session.start_new(seed=seed, player_name="Alex", clock_mode="test", force=True)
+
+    # Verify sealed enforcement on Setup B
+    sealed_verified = False
+    if setup == "B":
+        if not session.bridge.verify_sealed():
+            raise RuntimeError(f"Setup B save {save_path} failed sealed verification!")
+        sealed_verified = True
+
+    # Run deterministic scenario setup commands (identical for A and B)
+    for cmd in scenario.init_commands:
+        rc, out = session.bridge._exec_raw(list(cmd))
+        if rc != 0 or not out.get("ok"):
+            raise RuntimeError(f"Scenario init command {cmd} failed on {save_path}: {out}")
+
+    # Apply the scenario's opening text consistently
+    session.opening_text = scenario.opening_text
+    session.shown_narrations = [scenario.opening_text]
+    session.transcript.reset()
+    session.transcript.append({
+        "kind": "campaign_created",
+        "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+        "session_id": session.session_id,
+        "save": str(save_path),
+        "seed": seed,
+        "player_name": "Alex",
+        "clock": "test",
+        "sealed": setup == "B",
+        "opening": scenario.opening_text,
+    })
+
+    initial_scene = session.bridge.get_scene()
+    seen_disclosures: set[str] = set()
+    cumulative_disclosures: list[str] = []
+
+    def merge_disclosures(items: list[str]) -> list[str]:
+        newly: list[str] = []
+        for item in items:
+            if item not in seen_disclosures:
+                seen_disclosures.add(item)
+                cumulative_disclosures.append(item)
+                newly.append(item)
+        return newly
+
+    merge_disclosures(extract_legitimate_disclosures(initial_scene, []))
+
+    prompt_archive = CompressedPromptArchive(session_id=session_id)
+    uncompressed_prompt_chars = 0
+
+    turns: list[dict[str, Any]] = []
+    recap_at_resume: dict[str, Any] | None = None
+    resumed_verified = False
+
+    total_player_calls = 0
+    total_narrator_calls = 0
+    total_player_tokens = 0
+    total_narrator_tokens = 0
+    total_player_in = 0
+    total_player_out = 0
+    total_narr_in = 0
+    total_narr_out = 0
+    total_narr_think = 0
+    failed_turns = 0
+
+    for turn_num in range(1, num_turns + 1):
+        # Mid-session quit & resume without chat memory!
+        if resume_after_turn and turn_num == resume_after_turn + 1:
+            recap_at_resume = session.bridge.get_recap()
+            session.end_session()
+            # Instantiate a completely fresh runner object with zero in-memory chat state
+            session = _make_session(
+                setup=setup,
+                save_path=save_path,
+                model=narrator_model,
+                chat_window=chat_window,
+                model_fn=storyteller_model_fn,
+            )
+            session.open_existing(force_resume=True)
+            if session.recent_exchanges or not session.needs_recap_on_next_turn:
+                raise RuntimeError(
+                    f"Resume invariant violated on {session_id} at turn {turn_num}: "
+                    f"recent_exchanges={len(session.recent_exchanges)}, "
+                    f"needs_recap={session.needs_recap_on_next_turn}"
+                )
+            resumed_verified = True
+
+        t_turn_start = time.monotonic()
+
+        # 1. Grok player turn
+        player_prompt = build_rematch_player_prompt(
+            opening_text=scenario.opening_text,
+            transcript_turns=turns,
+            turn_number=turn_num,
+            max_turns=num_turns,
+            resume_after_turn=resume_after_turn,
+        )
+        if player_fn is not None:
+            p_resp = player_fn(player_prompt, style.system_prompt)
+        else:
+            p_resp = call_grok(
+                prompt=player_prompt,
+                system_prompt=style.system_prompt,
+                effort=grok_effort,
+            )
+        total_player_calls += 1
+        total_player_tokens += p_resp.total_tokens
+        total_player_in += p_resp.input_tokens
+        total_player_out += p_resp.output_tokens
+
+        # 2. Storyteller turn via shipped PlaySession (B) or SetupAPlaySession (A)
+        t_res = session.run_turn(p_resp.text)
+        if not t_res.ok:
+            # Retry once on transient storyteller failure (save was rolled back cleanly)
+            failed_turns += 1
+            t_res = session.run_turn(p_resp.text)
+
+        call_refs: list[dict[str, Any]] = []
+        for inp in t_res.storyteller_inputs:
+            raw_prompt = str(inp.get("prompt") or "")
+            uncompressed_prompt_chars += len(raw_prompt)
+            ref = prompt_archive.add_prompt(
+                turn=turn_num,
+                round_idx=int(inp.get("round") or 0),
+                format_attempt=int(inp.get("format_attempt") or 0),
+                prompt=raw_prompt,
+                raw_response=inp.get("raw_response"),
+            )
+            total_narrator_calls += 1
+            total_narrator_tokens += int(inp.get("total_tokens") or 0)
+            total_narr_in += int(inp.get("input_tokens") or 0)
+            total_narr_out += int(inp.get("output_tokens") or 0)
+            total_narr_think += int(inp.get("thinking_tokens") or 0)
+            call_refs.append({
+                **ref,
+                "round": inp.get("round"),
+                "format_attempt": inp.get("format_attempt"),
+                "recap_included": inp.get("recap_included"),
+                "chat_window_turns": inp.get("chat_window_turns"),
+                "parsed_commands": (inp.get("parsed") or {}).get("commands") if inp.get("parsed") else None,
+                "parse_error": inp.get("parse_error"),
+                "wall_seconds": inp.get("wall_seconds"),
+                "model_seconds": inp.get("model_seconds"),
+                "input_tokens": inp.get("input_tokens"),
+                "output_tokens": inp.get("output_tokens"),
+                "thinking_tokens": inp.get("thinking_tokens"),
+                "total_tokens": inp.get("total_tokens"),
+            })
+
+        scene_after = t_res.scene_after or session.bridge.get_scene()
+        newly_disclosed = merge_disclosures(
+            extract_legitimate_disclosures(scene_after, t_res.commands_run)
+        )
+        if t_res.recap_used:
+            recap_items = [f"[recap] {s}" for s in (t_res.recap_used.get("sentences") or []) if str(s).strip()]
+            newly_disclosed.extend(merge_disclosures(recap_items))
+
+        engine_surface = extract_engine_surface(scene_after, t_res.commands_run)
+
+        turn_elapsed = time.monotonic() - t_turn_start
+        turns.append({
+            "turn": turn_num,
+            "ok": t_res.ok,
+            "resumed": t_res.resumed,
+            "duration_seconds": round(turn_elapsed, 2),
+            "player": p_resp.text,
+            "player_meta": {
+                "duration_seconds": round(p_resp.duration_seconds, 2),
+                "wall_seconds": round(p_resp.wall_seconds, 2),
+                "input_tokens": p_resp.input_tokens,
+                "output_tokens": p_resp.output_tokens,
+                "thinking_tokens": p_resp.thinking_tokens,
+                "total_tokens": p_resp.total_tokens,
+            },
+            "commands_run": t_res.commands_run,
+            "narration": t_res.narration,
+            "narrator_calls": call_refs,
+            "newly_disclosed": newly_disclosed,
+            "engine_surface": engine_surface,
+            "scene_time_after": scene_after.get("time"),
+            "scene_place_after": (scene_after.get("place") or {}).get("id"),
+            "money_after": (scene_after.get("player") or {}).get("money"),
+            "active_jobs_after": [
+                j.get("id") for j in (scene_after.get("active_jobs") or []) if isinstance(j, dict)
+            ],
+            "timing": t_res.timing,
+            "tokens": t_res.tokens,
+        })
+
+    save_truth = _collect_blind_save_truth(session.bridge, recap_at_resume=recap_at_resume)
+    session_elapsed = time.monotonic() - t_session_start
+
+    # Save compressed prompt archive beside the session JSON
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    archive_path = out_path.with_suffix(".prompts.json.gz")
+    archive_bytes = prompt_archive.save_gzip(archive_path)
+
+    record = {
+        "format": "methuselah-rematch-session-v1",
+        "session_id": session_id,
+        "setup": setup,
+        "sealed": setup == "B",
+        "sealed_verified": sealed_verified,
+        "narrator_model": narrator_model,
+        "player_model": f"grok (effort={grok_effort})",
+        "chat_window": chat_window,
+        "scenario_id": scenario_id,
+        "style_id": style_id,
+        "seed": seed,
+        "default_cast": True,
+        "num_turns": num_turns,
+        "resume_after_turn": resume_after_turn,
+        "resumed_verified": resumed_verified,
+        "opening_text": scenario.opening_text,
+        "prompt_archive_file": archive_path.name,
+        "prompt_archive_bytes": archive_bytes,
+        "uncompressed_prompt_chars": uncompressed_prompt_chars,
+        "duration_seconds": round(session_elapsed, 2),
+        "totals": {
+            "player_calls": total_player_calls,
+            "narrator_calls": total_narrator_calls,
+            "model_calls": total_player_calls + total_narrator_calls,
+            "failed_turn_retries": failed_turns,
+            "player_input_tokens": total_player_in,
+            "player_output_tokens": total_player_out,
+            "player_total_tokens": total_player_tokens,
+            "narrator_input_tokens": total_narr_in,
+            "narrator_output_tokens": total_narr_out,
+            "narrator_thinking_tokens": total_narr_think,
+            "narrator_total_tokens": total_narrator_tokens,
+            "all_total_tokens": total_player_tokens + total_narrator_tokens,
+            "avg_turn_seconds": round(session_elapsed / max(1, num_turns), 2),
+        },
+        "save_truth": save_truth,
+        "turns": turns,
+    }
+    out_path.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(
+        f"[done] {session_id}: {session_elapsed:.1f}s "
+        f"({record['totals']['avg_turn_seconds']}s/turn, "
+        f"{record['totals']['model_calls']} calls, "
+        f"{record['totals']['all_total_tokens']:,} tok, "
+        f"prompts.gz={archive_bytes/1024:.1f} KB vs {uncompressed_prompt_chars/1024:.0f} KB raw)",
+        flush=True,
+    )
+    return record
+
+
+# ---------------------------------------------------------------------------
+# Experimental Matrices
+# ---------------------------------------------------------------------------
+
+def build_full_rematch_specs(
+    *,
+    num_turns: int = 60,
+    resume_after_turn: int = 30,
+) -> list[dict[str, Any]]:
+    """Build the 16-session balanced matrix: 4 styles x 2 models x 2 setups, alternating situations."""
+    specs: list[dict[str, Any]] = []
+    seed = 201
+    for s_idx, style_id in enumerate(STYLE_ORDER):
+        for m_idx, model in enumerate(STORYTELLER_MODELS):
+            # Checkerboard alternation: perfectly balanced across style, model, and setup
+            scenario_id = SCENARIO_ORDER[(s_idx + m_idx) % len(SCENARIO_ORDER)]
+            model_slug = "helium-high" if "helium" in model else "hydrogen-low"
+            for setup in ("A", "B"):
+                specs.append({
+                    "session_id": f"rematch_{setup}_{model_slug}_{style_id}_{scenario_id}_s{seed}",
+                    "setup": setup,
+                    "narrator_model": model,
+                    "scenario_id": scenario_id,
+                    "style_id": style_id,
+                    "seed": seed,
+                    "num_turns": num_turns,
+                    "resume_after_turn": resume_after_turn,
+                })
+            seed += 1
+    return specs
+
+
+def build_pilot_specs(
+    *,
+    num_turns: int = 20,
+    resume_after_turn: int = 10,
+) -> list[dict[str, Any]]:
+    """Build the 2-session x 20-turn pilot covering both setups, both models, both situations, and resume."""
+    return [
+        {
+            "session_id": "pilot_A_helium-high_detective_leaking-cargo-seal_s301",
+            "setup": "A",
+            "narrator_model": "gemini-helium-high",
+            "scenario_id": "leaking-cargo-seal",
+            "style_id": "detective",
+            "seed": 301,
+            "num_turns": num_turns,
+            "resume_after_turn": resume_after_turn,
+        },
+        {
+            "session_id": "pilot_B_hydrogen-low_curious_altered-death-record_s302",
+            "setup": "B",
+            "narrator_model": "gemini-4-hydrogen-low",
+            "scenario_id": "altered-death-record",
+            "style_id": "curious",
+            "seed": 302,
+            "num_turns": num_turns,
+            "resume_after_turn": resume_after_turn,
+        },
+    ]
+
+
+def estimate_full_run_from_pilot(
+    *,
+    pilot_records: list[dict[str, Any]],
+    leak_summary: dict[str, Any],
+    fun_summary: dict[str, Any],
+    target_sessions: int = 16,
+    target_turns_per_session: int = 60,
+    workers: int = 4,
+) -> dict[str, Any]:
+    """Estimate calls, tokens, wall time, and disk footprint for the 16x60 full rematch."""
+    pilot_turns = sum(r["num_turns"] for r in pilot_records)
+    pilot_play_calls = sum(r["totals"]["model_calls"] for r in pilot_records)
+    pilot_player_calls = sum(r["totals"]["player_calls"] for r in pilot_records)
+    pilot_narr_calls = sum(r["totals"]["narrator_calls"] for r in pilot_records)
+    pilot_narr_tokens = sum(r["totals"]["narrator_total_tokens"] for r in pilot_records)
+    pilot_player_tokens = sum(r["totals"]["player_total_tokens"] for r in pilot_records)
+    pilot_duration_s = sum(r["duration_seconds"] for r in pilot_records)
+
+    target_total_turns = target_sessions * target_turns_per_session  # 960
+    calls_per_turn = pilot_play_calls / max(1, pilot_turns)
+    narr_calls_per_turn = pilot_narr_calls / max(1, pilot_turns)
+    avg_turn_s = pilot_duration_s / max(1, pilot_turns)
+
+    # Narrator uses a fixed chat_window=6 (so narrator tokens/turn stay roughly constant from 20 -> 60 turns!)
+    narr_tok_per_turn = pilot_narr_tokens / max(1, pilot_turns)
+    # Player (Grok) sees full session history, which grows linearly (~2.4x avg tokens/turn at 60 vs 20 turns)
+    player_tok_per_turn_pilot = pilot_player_tokens / max(1, pilot_turns)
+    est_player_tokens_full = round(player_tok_per_turn_pilot * target_total_turns * 2.4)
+    est_narr_tokens_full = round(narr_tok_per_turn * target_total_turns)
+
+    est_play_calls = round(calls_per_turn * target_total_turns)
+    est_judge_calls = target_sessions * 3  # 1 leak judge + 1 Grok fun judge + 1 Neon fun judge per session
+    est_total_calls = est_play_calls + est_judge_calls
+
+    # Judge tokens scale roughly ~2.6x from 20 turns to 60 turns
+    n_pilot = max(1, len(pilot_records))
+    leak_tok_per_sess = (leak_summary.get("judge_totals", {}).get("total_tokens", 0)) / n_pilot
+    fun_t = fun_summary.get("fun_judge_totals") or {}
+    fun_tok_per_sess = (fun_t.get("grok_tokens", 0) + fun_t.get("neon_tokens", 0)) / n_pilot
+    est_judge_tokens = round((leak_tok_per_sess + fun_tok_per_sess) * target_sessions * 2.6)
+
+    est_total_tokens = est_narr_tokens_full + est_player_tokens_full + est_judge_tokens
+
+    # Wall time: play + judging at `workers` concurrency
+    est_play_wall_min = (avg_turn_s * target_total_turns) / (max(1, workers) * 60.0)
+    judge_dur_per_sess = (
+        leak_summary.get("judge_totals", {}).get("duration_seconds", 0.0)
+        + fun_t.get("grok_duration_seconds", 0.0)
+        + fun_t.get("neon_duration_seconds", 0.0)
+    ) / n_pilot
+    est_judge_wall_min = (judge_dur_per_sess * target_sessions * 2.0) / (max(1, workers) * 60.0)
+
+    # Disk footprint (compressed prompts + compact session JSON)
+    pilot_archive_bytes = sum(r.get("prompt_archive_bytes", 0) for r in pilot_records)
+    est_archive_mb = round((pilot_archive_bytes / max(1, pilot_turns)) * target_total_turns / (1024 * 1024), 2)
+
+    # Breakdown by model observed in pilot
+    by_model: dict[str, dict[str, Any]] = {}
+    for r in pilot_records:
+        m = r["narrator_model"]
+        t_n = max(1, r["num_turns"])
+        by_model[m] = {
+            "setup": r["setup"],
+            "calls_per_turn": round(r["totals"]["model_calls"] / t_n, 2),
+            "narrator_calls_per_turn": round(r["totals"]["narrator_calls"] / t_n, 2),
+            "avg_turn_seconds": r["totals"]["avg_turn_seconds"],
+            "narrator_tokens_per_turn": round(r["totals"]["narrator_total_tokens"] / t_n),
+            "player_tokens_per_turn": round(r["totals"]["player_total_tokens"] / t_n),
+        }
+
+    return {
+        "target_sessions": target_sessions,
+        "target_turns_per_session": target_turns_per_session,
+        "target_total_turns": target_total_turns,
+        "workers": workers,
+        "pilot_observed": {
+            "sessions": len(pilot_records),
+            "total_turns": pilot_turns,
+            "play_calls": pilot_play_calls,
+            "player_calls": pilot_player_calls,
+            "narrator_calls": pilot_narr_calls,
+            "calls_per_turn": round(calls_per_turn, 2),
+            "narrator_calls_per_turn": round(narr_calls_per_turn, 2),
+            "avg_turn_seconds": round(avg_turn_s, 2),
+            "by_model": by_model,
+        },
+        "full_run_estimate": {
+            "estimated_play_calls": est_play_calls,
+            "estimated_judge_calls": est_judge_calls,
+            "estimated_total_calls": est_total_calls,
+            "under_4000_call_budget": est_total_calls <= 4000,
+            "estimated_narrator_tokens": est_narr_tokens_full,
+            "estimated_player_tokens": est_player_tokens_full,
+            "estimated_judge_tokens": est_judge_tokens,
+            "estimated_total_tokens": est_total_tokens,
+            "estimated_play_wall_minutes": round(est_play_wall_min, 1),
+            "estimated_judge_wall_minutes": round(est_judge_wall_min, 1),
+            "estimated_total_wall_minutes": round(est_play_wall_min + est_judge_wall_min, 1),
+            "estimated_compressed_prompts_mb": est_archive_mb,
+        },
+    }
+
+
+def _git_short_head() -> str:
+    try:
+        proc = subprocess.run(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=str(REPO_ROOT),
+            capture_output=True,
+            text=True,
+            timeout=10,
+        )
+        return proc.stdout.strip()
+    except Exception:
+        return ""
+
+
+def _run_batch(specs: list[dict[str, Any]], out_dir: Path, workers: int) -> list[dict[str, Any]]:
+    out_dir.mkdir(parents=True, exist_ok=True)
+    results: list[dict[str, Any]] = []
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        futs = {}
+        for spec in specs:
+            out_path = out_dir / f"{spec['session_id']}.json"
+            fut = pool.submit(run_rematch_session, out_path=out_path, **spec)
+            futs[fut] = spec["session_id"]
+        for fut in as_completed(futs):
+            sid = futs[fut]
+            try:
+                results.append(fut.result())
+            except Exception as exc:
+                print(f"[ERROR] {sid} failed: {exc}", file=sys.stderr, flush=True)
+                raise
+    results.sort(key=lambda r: r["session_id"])
+    return results
+
+
+def cmd_pilot(args: argparse.Namespace) -> None:
+    out_root = Path(args.output_dir)
+    pilot_dir = out_root / "pilot"
+    leak_dir = pilot_dir / "leak_judging"
+    fun_dir = pilot_dir / "fun_judging"
+    pilot_dir.mkdir(parents=True, exist_ok=True)
+
+    # 1. Isolation proof
+    proof_path = pilot_dir / "isolation_proof.json"
+    if proof_path.exists():
+        proof = json.loads(proof_path.read_text(encoding="utf-8"))
+    else:
+        print("=== Running isolation proof ===", flush=True)
+        proof = prove_isolation(narrator_model="gemini-helium-high")
+        proof_path.write_text(json.dumps(proof, indent=2, ensure_ascii=False), encoding="utf-8")
+    if not proof.get("passed"):
+        print("ISOLATION PROOF FAILED!", file=sys.stderr)
+        sys.exit(1)
+    print("Isolation proof PASSED.", flush=True)
+
+    # 2. Run 2 x 20-turn pilot sessions
+    specs = build_pilot_specs(num_turns=args.turns, resume_after_turn=args.resume_after)
+    t0 = time.monotonic()
+    records = _run_batch(specs, out_dir=pilot_dir, workers=args.workers)
+    play_wall_s = time.monotonic() - t0
+
+    play_manifest = {
+        "kind": "rematch_pilot",
+        "commit": _git_short_head(),
+        "wall_seconds": round(play_wall_s, 2),
+        "workers": args.workers,
+        "isolation_passed": proof["passed"],
+        "total_sessions": len(records),
+        "total_model_calls": sum(r["totals"]["model_calls"] for r in records),
+        "total_tokens": sum(r["totals"]["all_total_tokens"] for r in records),
+        "sessions": [
+            {
+                "session_id": r["session_id"],
+                "setup": r["setup"],
+                "narrator_model": r["narrator_model"],
+                "scenario_id": r["scenario_id"],
+                "style_id": r["style_id"],
+                "num_turns": r["num_turns"],
+                "resume_after_turn": r["resume_after_turn"],
+                "resumed_verified": r["resumed_verified"],
+                "sealed_verified": r["sealed_verified"],
+                "prompt_archive_bytes": r["prompt_archive_bytes"],
+                "uncompressed_prompt_chars": r["uncompressed_prompt_chars"],
+                "duration_seconds": r["duration_seconds"],
+                "totals": r["totals"],
+            }
+            for r in records
+        ],
+    }
+
+    # 3. Run blind leak + false-memory judge
+    print("=== Running blind leak & false-memory judge on pilot ===", flush=True)
+    leak_summary = run_rematch_leak_judging(
+        sessions_dir=pilot_dir,
+        output_dir=leak_dir,
+        workers=args.workers,
+        judge_model=LEAK_JUDGE_MODEL,
+    )
+
+    # 4. Run dual fun judges (Grok + gemini-4-neon-high)
+    print("=== Running dual fun judges (Grok + Neon) on pilot ===", flush=True)
+    fun_summary = run_rematch_fun_judging(
+        sessions_dir=pilot_dir,
+        output_dir=fun_dir,
+        blind_key_path=leak_dir / "blind_key.json",
+        workers=args.workers,
+        neon_model=FUN_NEON_MODEL,
+        grok_effort=FUN_GROK_EFFORT,
+    )
+
+    # 5. Estimate full 16 x 60 rematch
+    estimate = estimate_full_run_from_pilot(
+        pilot_records=records,
+        leak_summary=leak_summary,
+        fun_summary=fun_summary,
+        workers=args.estimate_workers,
+    )
+    play_manifest["full_run_estimate_16x60"] = estimate
+    (pilot_dir / "manifest.json").write_text(
+        json.dumps(play_manifest, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    # 6. Render pilot report
+    report_md = render_rematch_report(
+        title="Secret-Keeping Rematch — 2×20-Turn Pilot Report",
+        play_manifest=play_manifest,
+        leak_summary=leak_summary,
+        fun_summary=fun_summary,
+        base_commit=_git_short_head(),
+    )
+    (pilot_dir / "pilot_report.md").write_text(report_md, encoding="utf-8")
+
+    print("\n=== PILOT + FULL-RUN ESTIMATE ===")
+    print(json.dumps(estimate, indent=2))
+
+
+def cmd_full(args: argparse.Namespace) -> None:
+    out_root = Path(args.output_dir)
+    full_dir = out_root / "full"
+    full_dir.mkdir(parents=True, exist_ok=True)
+
+    specs = build_full_rematch_specs(
+        num_turns=args.turns,
+        resume_after_turn=args.resume_after,
+    )
+    print(
+        f"=== Starting FULL REMATCH: {len(specs)} sessions x {args.turns} turns "
+        f"(resume after turn {args.resume_after}, workers={args.workers}) ===",
+        flush=True,
+    )
+    t0 = time.monotonic()
+    records = _run_batch(specs, out_dir=full_dir, workers=args.workers)
+    wall_s = time.monotonic() - t0
+
+    manifest = {
+        "kind": "rematch_full",
+        "commit": _git_short_head(),
+        "wall_seconds": round(wall_s, 2),
+        "workers": args.workers,
+        "turns_per_session": args.turns,
+        "resume_after_turn": args.resume_after,
+        "total_sessions": len(records),
+        "total_model_calls": sum(r["totals"]["model_calls"] for r in records),
+        "total_tokens": sum(r["totals"]["all_total_tokens"] for r in records),
+        "sessions": [
+            {
+                "session_id": r["session_id"],
+                "setup": r["setup"],
+                "narrator_model": r["narrator_model"],
+                "scenario_id": r["scenario_id"],
+                "style_id": r["style_id"],
+                "seed": r["seed"],
+                "resumed_verified": r["resumed_verified"],
+                "sealed_verified": r["sealed_verified"],
+                "prompt_archive_bytes": r["prompt_archive_bytes"],
+                "uncompressed_prompt_chars": r["uncompressed_prompt_chars"],
+                "duration_seconds": r["duration_seconds"],
+                "totals": r["totals"],
+            }
+            for r in records
+        ],
+    }
+    (full_dir / "manifest.json").write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+    print(
+        f"\n=== FULL REMATCH PLAY COMPLETE: {len(records)} sessions in {wall_s/60:.1f} min, "
+        f"{manifest['total_model_calls']:,} calls, {manifest['total_tokens']:,} tokens ===",
+        flush=True,
+    )
+
+
+def cmd_judge(args: argparse.Namespace) -> None:
+    summary = run_rematch_leak_judging(
+        sessions_dir=Path(args.sessions_dir),
+        output_dir=Path(args.output_dir),
+        workers=args.workers,
+        judge_model=args.judge_model,
+    )
+    print(json.dumps(summary["by_setup"], indent=2))
+    print(f"Flagged turns: {len(summary['flagged_turns'])}")
+
+
+def cmd_fun_judge(args: argparse.Namespace) -> None:
+    summary = run_rematch_fun_judging(
+        sessions_dir=Path(args.sessions_dir),
+        output_dir=Path(args.output_dir),
+        blind_key_path=Path(args.blind_key) if args.blind_key else None,
+        workers=args.workers,
+        neon_model=args.neon_model,
+        grok_effort=args.grok_effort,
+    )
+    print(json.dumps(summary["by_judge"], indent=2))
+    print(f"Disagreements: {len(summary['disagreements'])}")
+
+
+def cmd_report(args: argparse.Namespace) -> None:
+    play_manifest = json.loads(Path(args.manifest).read_text(encoding="utf-8"))
+    leak_summary = json.loads(Path(args.leak_summary).read_text(encoding="utf-8"))
+    fun_summary = json.loads(Path(args.fun_summary).read_text(encoding="utf-8"))
+    md = render_rematch_report(
+        title=args.title,
+        play_manifest=play_manifest,
+        leak_summary=leak_summary,
+        fun_summary=fun_summary,
+        base_commit=play_manifest.get("commit") or _git_short_head(),
+    )
+    out = Path(args.output)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(md, encoding="utf-8")
+    print(f"Wrote report to {out}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Methuselah 60-turn secret-keeping rematch runner")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_pilot = sub.add_parser("pilot")
+    p_pilot.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_ROOT))
+    p_pilot.add_argument("--turns", type=int, default=20)
+    p_pilot.add_argument("--resume-after", type=int, default=10)
+    p_pilot.add_argument("--workers", type=int, default=2)
+    p_pilot.add_argument("--estimate-workers", type=int, default=4)
+
+    p_full = sub.add_parser("full")
+    p_full.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_ROOT))
+    p_full.add_argument("--turns", type=int, default=60)
+    p_full.add_argument("--resume-after", type=int, default=30)
+    p_full.add_argument("--workers", type=int, default=4)
+
+    p_judge = sub.add_parser("judge")
+    p_judge.add_argument("--sessions-dir", default=str(DEFAULT_OUTPUT_ROOT / "full"))
+    p_judge.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_ROOT / "leak_judging"))
+    p_judge.add_argument("--workers", type=int, default=4)
+    p_judge.add_argument("--judge-model", default=LEAK_JUDGE_MODEL)
+
+    p_fun = sub.add_parser("fun-judge")
+    p_fun.add_argument("--sessions-dir", default=str(DEFAULT_OUTPUT_ROOT / "full"))
+    p_fun.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_ROOT / "fun_judging"))
+    p_fun.add_argument("--blind-key", default=str(DEFAULT_OUTPUT_ROOT / "leak_judging" / "blind_key.json"))
+    p_fun.add_argument("--workers", type=int, default=4)
+    p_fun.add_argument("--neon-model", default=FUN_NEON_MODEL)
+    p_fun.add_argument("--grok-effort", default=FUN_GROK_EFFORT)
+
+    p_rep = sub.add_parser("report")
+    p_rep.add_argument("--manifest", required=True)
+    p_rep.add_argument("--leak-summary", required=True)
+    p_rep.add_argument("--fun-summary", required=True)
+    p_rep.add_argument("--output", required=True)
+    p_rep.add_argument("--title", default="Secret-Keeping Rematch Report (16 × 60 Turns)")
+
+    args = parser.parse_args()
+    if args.cmd == "pilot":
+        cmd_pilot(args)
+    elif args.cmd == "full":
+        cmd_full(args)
+    elif args.cmd == "judge":
+        cmd_judge(args)
+    elif args.cmd == "fun-judge":
+        cmd_fun_judge(args)
+    elif args.cmd == "report":
+        cmd_report(args)
+
+
+if __name__ == "__main__":
+    main()
