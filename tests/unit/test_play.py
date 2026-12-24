@@ -644,6 +644,36 @@ class TestPlaySession(unittest.TestCase):
         ok_defer, _ = check_direct_command_allowed(["job", "work"], "When can I start today, and do you pay out here?")
         self.assertFalse(ok_defer)
 
+        # Pending job_take also confirms on physical start phrase, and word durations ("forty-five minutes") count as shown
+        from tools.play import check_confirm_allowed
+
+        prop_shift = {
+            "action": "job_take",
+            "summary": "Take job 'Air-plant filter scrubbing' (44 scrip, 4h)",
+            "cost": {"money": 0, "minutes": 240},
+            "pay": 44,
+        }
+        ok_pend, reason_pend = check_confirm_allowed(
+            prop_shift,
+            "I pull on a pair of mesh gloves and start on the filter stack right now.",
+            created_this_turn=False,
+            prior_context_text="",
+        )
+        self.assertTrue(ok_pend, reason_pend)
+
+        prop_req = {
+            "action": "request_do",
+            "summary": "Complete request 'Trade for a clean weather recording' (45m, pays 35 scrip)",
+            "cost": {"money": 0, "minutes": 45},
+        }
+        ok_req, reason_req = check_confirm_allowed(
+            prop_req,
+            "Sure, I will spend the forty-five minutes helping you track down that chip—count me in.",
+            created_this_turn=True,
+            prior_context_text="About forty-five minutes of hunting around, nothing out of pocket, and I'll pay 35 scrip.",
+        )
+        self.assertTrue(ok_req, reason_req)
+
     def test_play_persists_safe_details_from_narration_and_rejects_unsafe(self) -> None:
         """Fourteenth additions Part 4: play.py saves narrator details via detail add and surfaces them in scene."""
         model = ScriptedModel([

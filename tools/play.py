@@ -383,6 +383,15 @@ _WORD_TO_INT: dict[str, int] = {
     "eleven": 11,
     "twelve": 12,
     "fourteen": 14,
+    "fifteen": 15,
+    "twenty": 20,
+    "twenty-five": 25,
+    "thirty": 30,
+    "thirty-five": 35,
+    "forty": 40,
+    "forty-five": 45,
+    "fifty": 50,
+    "sixty": 60,
 }
 
 
@@ -390,9 +399,9 @@ def _duration_mentioned(text: str, minutes: int) -> bool:
     if minutes <= 0:
         return True
     low = text.lower()
+    words = {v: k for k, v in _WORD_TO_INT.items()}
     if minutes % 60 == 0:
         hours = minutes // 60
-        words = {v: k for k, v in _WORD_TO_INT.items()}
         w = words.get(hours)
         if re.search(rf"\b{hours}\s*(?:-?\s*)?(?:h|hr|hrs|hour|hours)\b", low):
             return True
@@ -414,6 +423,9 @@ def _duration_mentioned(text: str, minutes: int) -> bool:
                 return True
     if re.search(rf"\b{minutes}\s*(?:-?\s*)?(?:m|min|mins|minute|minutes)\b", low):
         return True
+    w_m = words.get(minutes)
+    if w_m and re.search(rf"\b{re.escape(w_m).replace(r'\-', r'[-\s]+')}\s*(?:min|mins|minute|minutes)\b", low):
+        return True
     return False
 
 
@@ -434,10 +446,14 @@ def _extract_explicit_scrip_amounts(text: str) -> list[int]:
 
 
 def _extract_explicit_durations_minutes(text: str) -> list[int]:
-    """Extract explicit durations in minutes from a line (e.g. '2-hour', 'three hours', '9 weeks')."""
+    """Extract explicit durations in minutes from a line (e.g. '2-hour', 'forty-five minutes', '9 weeks')."""
     low = text.lower()
     found: list[int] = []
-    num_pat = r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fourteen)"
+    num_pat = (
+        r"(\d+|forty[-\s]+five|thirty[-\s]+five|twenty[-\s]+five|"
+        r"sixty|fifty|forty|thirty|twenty|fifteen|fourteen|twelve|eleven|"
+        r"ten|nine|eight|seven|six|five|four|three|two|one)"
+    )
     unit_mult = [
         (r"(?:w|wk|wks|week|weeks)", 7 * 24 * 60),
         (r"(?:d|day|days)", 24 * 60),
@@ -446,7 +462,7 @@ def _extract_explicit_durations_minutes(text: str) -> list[int]:
     ]
     for u_pat, mult in unit_mult:
         for m in re.finditer(rf"\b{num_pat}\s*(?:-?\s*)?{u_pat}\b", low):
-            tok = m.group(1)
+            tok = re.sub(r"\s+", "-", m.group(1))
             val = int(tok) if tok.isdigit() else _WORD_TO_INT.get(tok, 0)
             if val > 0:
                 found.append(val * mult)
@@ -610,8 +626,14 @@ def check_confirm_allowed(
         )
 
     if not created_this_turn:
-        # Pending from an earlier turn: require clear affirmative agreement on this turn.
-        if not _AFFIRMATIVE_RE.search(line):
+        # Pending from an earlier turn: require clear agreement (verbal OR action-specific start phrase)
+        verb_re = _COMMIT_VERBS_BY_ACTION.get(action)
+        agreed = (
+            bool(_AFFIRMATIVE_RE.search(line))
+            or bool(verb_re and verb_re.search(line))
+            or (action == "job_take" and bool(_WORK_INTENT_RE.search(line)) and not bool(_WORK_DEFER_RE.search(line)))
+        )
+        if not agreed:
             return (
                 False,
                 "Player's line did not clearly agree to this pending proposal "
