@@ -27,6 +27,12 @@ from methuselah.clock import (
     seconds_between,
 )
 from methuselah.events import EventLog
+from methuselah.gateways import (
+    assert_on_station_for_action,
+    change_trust,
+    require_acting_person,
+    spend_player_hours,
+)
 from methuselah.knowledge import get_attribute
 from methuselah.operations import RefusalError
 from methuselah.queue import PRIORITY_SCHEDULE, schedule_due_event
@@ -318,18 +324,18 @@ def on_appointment_missed(
 ) -> None:
     """Record real consequences when the player misses a promised appointment."""
     npc_tok = person_ref_token(npc_id)
-    event_log.append(
+    change_trust(
+        conn,
+        event_log,
         sim_time=sim_time,
-        event_type="relationship_updated",
-        actor_id=npc_id,
+        npc_id=npc_id,
+        target_id=player_id,
+        delta=APPOINTMENT_MISSED_TRUST_DELTA,
+        note=f"Missed promised appointment at {place_name} ({format_human_time(meet_at)}): {promised_words}",
         location_id=place_id,
+        actor_id=npc_id,
         visibility="private",
-        payload={
-            "person_id": npc_id,
-            "target_id": player_id,
-            "trust_delta": APPOINTMENT_MISSED_TRUST_DELTA,
-            "note": f"Missed promised appointment at {place_name} ({format_human_time(meet_at)}): {promised_words}",
-        },
+        source="appointment_missed",
     )
     event_log.append(
         sim_time=sim_time,
@@ -410,12 +416,9 @@ def go_to_appointment(
         engine._ensure_loaded()
         engine._sync_real_clock_if_needed()
         player = engine._player_row()
-        if player["status"] != "alive":
-            raise RefusalError("Cannot attend an appointment while deceased")
-        if player["ship_id"] is not None:
-            raise RefusalError("Cannot attend a station appointment while aboard an underway ship")
-
         pid = str(player["id"])
+        assert_on_station_for_action(engine.conn, pid, action_label="attend an appointment")
+
         appts = list_open_appointments(engine.conn, pid)
         if not appts:
             raise RefusalError("You have no upcoming scheduled appointments")
@@ -440,11 +443,13 @@ def go_to_appointment(
         until = chosen["until"] or add_duration(meet_at, minutes=APPOINTMENT_WINDOW_MINUTES)
         promised_words = chosen["promised_words"]
 
-        npc_row = engine.conn.execute("SELECT * FROM people WHERE id = ?", (npc_id,)).fetchone()
-        if npc_row is None or npc_row["status"] != "alive":
-            raise RefusalError("That person is no longer available for the appointment")
-
         now = engine._current_time()
+        require_acting_person(
+            engine.conn,
+            npc_id,
+            sim_time=now,
+            action_label="keep the appointment",
+        )
         if now >= until:
             raise RefusalError("That appointment window has already passed")
 
@@ -454,11 +459,13 @@ def go_to_appointment(
             plan = find_route_plan(engine.conn, str(player["location_id"]), place_id, at_time=now, check_open=False)
             walk_minutes = int(plan["total_minutes"])
 
-        # Step 1: If we have waiting time before needing to start walking, advance straight to departure time!
+        # Step 1: If we have waiting time before needing to start walking, advance through the single time gateway!
         depart_time = add_duration(meet_at, minutes=-walk_minutes) if walk_minutes > 0 else meet_at
         if depart_time > now:
-            adv_wait = engine._advance_to(
-                depart_time,
+            adv_wait = spend_player_hours(
+                engine,
+                activity="appointment",
+                target_time=depart_time,
                 through=True,
                 stop_on_notices=False,
                 reason=f"appointment:wait:{prom_id}",
@@ -473,6 +480,16 @@ def go_to_appointment(
                     "stop_reason": adv_wait.get("stop_reason") or "A pending decision requires your attention first.",
                     "time": engine._current_time(),
                 }
+        else:
+            # Even when departing immediately or already at the venue, enforce single-body availability!
+            spend_player_hours(
+                engine,
+                activity="appointment",
+                minutes=0,
+                reason=f"appointment:check:{prom_id}",
+                actor_id=pid,
+                expected_place=str(player["location_id"]),
+            )
 
         # Step 2: Walk to the appointment place if not already there
         player = engine._player_row()
@@ -484,8 +501,10 @@ def go_to_appointment(
         # Step 3: Advance any remaining minutes to exact `meet_at`
         now_cur = engine._current_time()
         if now_cur < meet_at:
-            adv_arr = engine._advance_to(
-                meet_at,
+            adv_arr = spend_player_hours(
+                engine,
+                activity="appointment",
+                target_time=meet_at,
                 through=True,
                 stop_on_notices=False,
                 reason=f"appointment:arrive:{prom_id}",
@@ -502,9 +521,12 @@ def go_to_appointment(
                 }
 
         now_arr = engine._current_time()
-        npc_live = engine.conn.execute("SELECT * FROM people WHERE id = ?", (npc_id,)).fetchone()
-        if npc_live is None or npc_live["status"] != "alive" or npc_live["ship_id"] is not None:
-            raise RefusalError(f"{person_ref_token(npc_id)} could not make the appointment.")
+        require_acting_person(
+            engine.conn,
+            npc_id,
+            sim_time=now_arr,
+            action_label="keep the appointment",
+        )
 
         # Mark the promise KEPT, reward bond/trust, and cancel leftover pending appointment timers FIRST,
         # then set the resident's live override for the active appointment scene window so they stay present!
@@ -536,18 +558,19 @@ def go_to_appointment(
                 "until": scene_until,
             },
         )
-        engine.log.append(
+        change_trust(
+            engine.conn,
+            engine.log,
             sim_time=now_arr,
-            event_type="relationship_updated",
-            actor_id=npc_id,
+            npc_id=npc_id,
+            target_id=pid,
+            delta=APPOINTMENT_KEPT_TRUST_DELTA,
+            note=f"Showed up on time for the promised hour: {promised_words}",
             location_id=place_id,
+            actor_id=npc_id,
             visibility="private",
-            payload={
-                "person_id": npc_id,
-                "target_id": pid,
-                "trust_delta": APPOINTMENT_KEPT_TRUST_DELTA,
-                "note": f"Showed up on time for the promised hour: {promised_words}",
-            },
+            source="appointment_kept",
+            max_daily_for_source=APPOINTMENT_KEPT_TRUST_DELTA,
         )
         scene_info = {
             "appointment_id": prom_id,

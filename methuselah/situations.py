@@ -2467,13 +2467,13 @@ def execute_effect(
         return
 
     if etype == "adjust_trust":
-        from methuselah.friendship import apply_capped_trust_gain
+        from methuselah.gateways import change_trust
 
         person = resolve_ref(effect["person"], bindings, player_id)
         other = resolve_ref(effect["other"], bindings, player_id)
         delta = int(effect["delta"])
         note = render_prose(effect.get("note", ""), bindings, conn, player_id)
-        apply_capped_trust_gain(
+        change_trust(
             conn,
             event_log,
             sim_time=sim_time,
@@ -2481,6 +2481,7 @@ def execute_effect(
             target_id=str(other),
             delta=delta,
             note=note,
+            source="situation_effect",
         )
         return
 

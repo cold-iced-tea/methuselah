@@ -985,9 +985,9 @@ def apply_request_effects(
                 src_row = conn.execute("SELECT status FROM people WHERE id = ?", (src,)).fetchone()
                 dst_row = conn.execute("SELECT status FROM people WHERE id = ?", (dst,)).fetchone()
                 if src_row is not None and dst_row is not None and src_row["status"] == "alive":
-                    from methuselah.friendship import apply_capped_trust_gain
+                    from methuselah.gateways import change_trust
 
-                    applied_d, _ = apply_capped_trust_gain(
+                    applied_d, _ = change_trust(
                         conn,
                         event_log,
                         sim_time=sim_time,
@@ -996,6 +996,7 @@ def apply_request_effects(
                         delta=delta,
                         note=note,
                         location_id=place_id,
+                        source="request_effect",
                     )
                     if applied_d != 0:
                         applied_summary["trust_changes"].append(
@@ -1008,9 +1009,9 @@ def apply_request_effects(
             if player_id and target and target != player_id and outcome_kind != "drifted":
                 trow = conn.execute("SELECT status FROM people WHERE id = ?", (target,)).fetchone()
                 if trow is not None and trow["status"] == "alive":
-                    from methuselah.friendship import apply_capped_trust_gain
+                    from methuselah.gateways import change_trust
 
-                    apply_capped_trust_gain(
+                    change_trust(
                         conn,
                         event_log,
                         sim_time=sim_time,
@@ -1019,6 +1020,7 @@ def apply_request_effects(
                         delta=delta,
                         note=note,
                         location_id=place_id,
+                        source="request_introduction",
                     )
                     ref_id = f"ref-intro-{rid}-{target}"
                     event_log.append(

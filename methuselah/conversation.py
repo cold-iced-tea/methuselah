@@ -30,13 +30,13 @@ from methuselah.details_and_requests import (
     request_can_reach_player,
 )
 from methuselah.events import EventLog
+from methuselah.gateways import change_trust
 from methuselah.lives import (
     is_how_have_you_been_query,
     project_life_for_viewer,
     record_life_turn_shared,
 )
 from methuselah.friendship import (
-    apply_capped_trust_gain,
     auto_keep_return_promise_on_talk,
     is_broken_promise_cooldown_active,
     maybe_vouch_or_introduce_friend,
@@ -49,7 +49,8 @@ from methuselah.knowledge import (
     person_knows,
     topic_matches,
 )
-from methuselah.operations import RefusalError, transfer_money
+from methuselah.obligations import settle_shift_wages
+from methuselah.operations import RefusalError
 from methuselah.situations import (
     evaluate_all_situations_resolutions,
     evaluate_condition,
@@ -1754,25 +1755,18 @@ def _adjust_trust_event(
     note: str,
     location_id: str,
 ) -> int:
-    rel = conn.execute(
-        "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
-        (npc_id, target_id),
-    ).fetchone()
-    cur = int(rel["trust"]) if rel else 0
-    new_trust = max(-100, min(100, cur + int(delta)))
-    event_log.append(
+    _, new_trust = change_trust(
+        conn,
+        event_log,
         sim_time=sim_time,
-        event_type="relationship_updated",
-        actor_id=npc_id,
+        npc_id=npc_id,
+        target_id=target_id,
+        delta=int(delta),
+        note=note,
         location_id=location_id,
+        actor_id=npc_id,
         visibility="system",
-        payload={
-            "person_id": npc_id,
-            "target_id": target_id,
-            "trust": new_trust,
-            "delta": int(delta),
-            "note": note,
-        },
+        source="conversation",
     )
     return new_trust
 
@@ -2823,7 +2817,7 @@ def _small_social_trust_bump(
     ).fetchone()
     if already is not None:
         return
-    apply_capped_trust_gain(
+    change_trust(
         conn,
         event_log,
         sim_time=sim_time,
@@ -2832,6 +2826,7 @@ def _small_social_trust_bump(
         delta=1,
         note=f"social:{act}",
         location_id=place_id,
+        source="social",
     )
 
 
@@ -4186,18 +4181,15 @@ def execute_talk(
                 continue
             pay = int(djob["pay"])
             if pay > 0:
-                transfer_money(
+                settle_shift_wages(
                     conn,
                     event_log,
+                    job=djob,
+                    person_id=str(player_row["id"]),
+                    pay=pay,
                     sim_time=sim_time,
-                    from_account=djob["employer_id"],
-                    to_account=player_row["id"],
-                    amount=pay,
-                    description=f"Delivery payment for {djob['title']}",
-                    entry_type="wages",
-                    actor_id=djob["employer_id"],
-                    location_id=player_row["location_id"],
-                    allow_default=True,
+                    location_id=str(player_row["location_id"]),
+                    kind="delivery_wage",
                 )
             event_log.append(
                 sim_time=sim_time,

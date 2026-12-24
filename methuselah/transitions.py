@@ -57,10 +57,13 @@ from methuselah.clock import (
     add_duration,
     add_duration_spec,
     deterministic_float,
+    format_sim_time,
     parse_duration_seconds,
+    parse_sim_time,
     seconds_between,
 )
 from methuselah.events import EventLog
+from methuselah.gateways import dispatch_open_things, pay_or_charge
 from methuselah.ledger import account_balance
 from methuselah.lodging import (
     default_opening_lodging,
@@ -83,7 +86,7 @@ from methuselah.obligations import (
     settle_dead_credit_line,
     settle_voyage_arrival,
 )
-from methuselah.operations import RefusalError, ensure_account, transfer_money
+from methuselah.operations import RefusalError, ensure_account
 from methuselah.refs import person_ref_token
 from methuselah.queue import (
     PRIORITY_CONTRACT,
@@ -422,6 +425,8 @@ def _cancel_pending_ship_events(
               'ship_carrier_arrive',
               'ship_voyage_depart',
               'ship_voyage_arrive',
+              'ship_independent_depart',
+              'ship_independent_arrive',
               'scheduled_effects'
           )
         ORDER BY due_time ASC, priority ASC, id ASC
@@ -647,6 +652,15 @@ def book_ship_berth(
                 payload={"obligation_id": existing_b["id"], "contract_id": linked_cid, "job_id": actual_job_id},
             )
 
+    # Schedule departure for independent ships whose advertised berth was just booked (Finding 7).
+    _schedule_independent_ship_departure_if_needed(
+        conn,
+        event_log,
+        ship=ship,
+        berth_job=berth_job,
+        sim_time=sim_time,
+    )
+
     return {
         "ship_id": ship_id,
         "job_id": actual_job_id,
@@ -654,6 +668,124 @@ def book_ship_berth(
         "pay": wage,
         "title": job_title,
     }
+
+
+def _ship_has_pending_departure(conn: sqlite3.Connection, ship_id: str) -> bool:
+    """Return True if `ship_id` already has any pending departure on the due-event queue."""
+    rows = conn.execute(
+        """
+        SELECT kind, payload_json FROM due_events
+        WHERE status = 'pending'
+          AND kind IN (
+              'ship_carrier_depart',
+              'ship_voyage_depart',
+              'ship_independent_depart',
+              'scheduled_effects',
+              'situation_pressure'
+          )
+        """
+    ).fetchall()
+    for r in rows:
+        try:
+            p = json.loads(r["payload_json"] or "{}")
+        except (ValueError, TypeError):
+            continue
+        k = str(r["kind"])
+        if k in ("ship_carrier_depart", "ship_voyage_depart", "ship_independent_depart"):
+            if str(p.get("ship_id") or "") == ship_id:
+                return True
+        elif k == "scheduled_effects":
+            bindings = p.get("bindings") or {}
+            for eff in p.get("effects") or []:
+                et = str(eff.get("type") or eff.get("op") or "").lower().replace("-", "_")
+                if et in ("ship_departs", "depart_ship") or (et == "ship_status" and eff.get("status") == "departed"):
+                    raw_s = eff.get("ship")
+                    ts = raw_s
+                    if isinstance(raw_s, str) and raw_s.startswith("$"):
+                        b = bindings.get(raw_s[1:])
+                        ts = b["id"] if isinstance(b, dict) else b
+                    if str(ts or "") == ship_id:
+                        return True
+        elif k == "situation_pressure":
+            sid = str(p.get("situation_id") or "")
+            if not sid:
+                continue
+            srow = conn.execute("SELECT template_id, bindings_json, resolved FROM situations WHERE id = ?", (sid,)).fetchone()
+            if srow is not None and not srow["resolved"]:
+                try:
+                    sb = json.loads(srow["bindings_json"] or "{}")
+                except (ValueError, TypeError):
+                    continue
+                bound_ship = sb.get("ship")
+                bound_sid = bound_ship.get("id") if isinstance(bound_ship, dict) else bound_ship
+                if str(bound_sid or "") == ship_id:
+                    return True
+    return False
+
+
+def _schedule_independent_ship_departure_if_needed(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    ship: sqlite3.Row,
+    berth_job: sqlite3.Row | None,
+    sim_time: str,
+) -> str | None:
+    """Schedule a real departure & return for an independent ship when its advertised berth is booked."""
+    ship_id = str(ship["id"])
+    if str(ship["ship_kind"] or "") != "independent":
+        return None
+    if str(ship["status"] or "") not in ("berthed", "docked"):
+        return None
+    if _ship_has_pending_departure(conn, ship_id):
+        return None
+
+    try:
+        dep_cond = json.loads(ship["departure_conditions_json"] or "{}")
+    except (ValueError, TypeError):
+        dep_cond = {}
+
+    voyage_hours = int(ship["voyage_hours"] or 0)
+    if voyage_hours <= 0 and berth_job is not None and int(berth_job["duration_hours"] or 0) >= 24:
+        voyage_hours = int(berth_job["duration_hours"])
+    if voyage_hours <= 0 and dep_cond.get("voyage_duration"):
+        voyage_hours = max(24, parse_duration_seconds(str(dep_cond["voyage_duration"])) // 3600)
+    if voyage_hours <= 0:
+        # Check berth metadata from ship's route string (e.g. "6 weeks", "3 weeks") as fallback
+        route_s = str(ship["destination"] or "")
+        import re as _re
+        m_w = _re.search(r"(\d+)\s*weeks?", route_s, _re.IGNORECASE)
+        if m_w:
+            voyage_hours = int(m_w.group(1)) * 7 * 24
+        else:
+            voyage_hours = 336
+
+    dep_time: str | None = None
+    raw_target = dep_cond.get("target_departure")
+    if raw_target:
+        try:
+            cand = format_sim_time(parse_sim_time(str(raw_target)))
+            if cand >= add_duration(sim_time, hours=2):
+                dep_time = cand
+        except Exception:
+            dep_time = None
+    if not dep_time:
+        dep_time = add_duration(sim_time, hours=24)
+
+    due_id = f"ship:{ship_id}:independent_depart:{dep_time}"
+    existing = conn.execute("SELECT 1 FROM due_events WHERE id = ? AND status = 'pending'", (due_id,)).fetchone()
+    if existing is not None:
+        return dep_time
+    schedule_due_event(
+        event_log,
+        sim_time=sim_time,
+        due_id=due_id,
+        due_time=dep_time,
+        priority=PRIORITY_SHIP,
+        kind="ship_independent_depart",
+        payload={"ship_id": ship_id, "voyage_hours": voyage_hours},
+    )
+    return dep_time
 
 
 def release_ship_berth(
@@ -709,6 +841,19 @@ def release_ship_berth(
                 actor_id="system",
                 visibility="system",
                 payload={"obligation_id": o["id"], "status": "cancelled", "reason": reason},
+            )
+        # If no active berth holders remain on this independent ship, cancel its berth-triggered departure.
+        rem_holders = conn.execute(
+            "SELECT 1 FROM jobs WHERE job_kind = 'berth' AND subject_id = ? AND status = 'active' LIMIT 1",
+            (ship_id,),
+        ).fetchone()
+        if rem_holders is None:
+            cancel_pending_by_prefix(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                prefix=f"ship:{ship_id}:independent_depart:",
+                reason="berth_released",
             )
     event_log.append(
         sim_time=sim_time,
@@ -787,39 +932,18 @@ def person_boards_ship(
         return False
 
     ship_place = f"ship:{ship_id}"
-    # 1. Forfeit any active station shifts immediately upon boarding.
-    on_person_boards_ship_shifts(
-        conn,
-        event_log,
-        person_id=person_id,
-        ship_id=ship_id,
-        sim_time=sim_time,
-    )
-
-    # 2. Pause station schedule ticks and nightly bunk ticks while aboard ship.
+    # 1. Dispatch registered departure lifecycle handlers for all open things (shifts, lodging, promises, lives, salvage, records, requests).
     cancel_pending_by_prefix(
         conn, event_log, sim_time=sim_time, prefix=f"sched:{person_id}:", reason="boarded_ship"
     )
-    on_person_boards_ship_lodging(
+    dispatch_open_things(
         conn,
         event_log,
-        person_id=person_id,
-        ship_id=ship_id,
-        sim_time=sim_time,
-    )
-    on_person_boards_ship_appointments_and_promises(
-        conn,
-        event_log,
-        person_id=person_id,
-        ship_id=ship_id,
-        sim_time=sim_time,
-    )
-    close_person_threads_on_unavailable(
-        conn,
-        event_log,
+        transition="departure",
         person_id=person_id,
         sim_time=sim_time,
-        reason="person_boarded",
+        reason="boarded_ship",
+        context={"ship_id": ship_id},
     )
 
     # 3. Ensure person is on the ship's crew roster and mark aboard via person_boarded.
@@ -892,22 +1016,18 @@ def person_disembarks_ship(
             reason=reason,
         )
 
-    on_person_disembarks_ship_lodging(
+    dispatch_open_things(
         conn,
         event_log,
+        transition="return",
         person_id=person_id,
         sim_time=sim_time,
+        reason=reason,
+        context={
+            "ship_id": ship_id,
+            "is_player": bool(int(person["is_player"] or 0) == 1),
+        },
     )
-    if person["status"] == "alive" and int(person["is_player"] or 0) == 0:
-        from methuselah.lives import on_person_disembarks_ship_lives
-
-        on_person_disembarks_ship_lives(
-            conn,
-            event_log,
-            person_id=person_id,
-            ship_id=ship_id,
-            sim_time=sim_time,
-        )
     return True
 
 
@@ -968,37 +1088,19 @@ def person_becomes_player(
                 "activity": "active",
             },
         )
-        on_person_becomes_player_lodging(
+        dispatch_open_things(
             conn,
             event_log,
+            transition="takeover",
             person_id=actual_id,
             sim_time=sim_time,
+            reason="became_player",
+            context={
+                "previous_player_id": previous_player_id,
+                "via": via,
+                "location_id": heir_loc,
+            },
         )
-        on_person_becomes_player_appointments_and_promises(
-            conn,
-            event_log,
-            person_id=actual_id,
-            previous_player_id=previous_player_id,
-            sim_time=sim_time,
-        )
-        if previous_player_id and via == "heir":
-            apply_apprentice_heir_inheritance(
-                conn,
-                event_log,
-                deceased_id=previous_player_id,
-                heir_id=actual_id,
-                sim_time=sim_time,
-            )
-            from methuselah.details_and_requests import on_heir_takeover
-
-            on_heir_takeover(
-                conn,
-                event_log,
-                deceased_id=previous_player_id,
-                heir_id=actual_id,
-                sim_time=sim_time,
-                location_id=heir_loc,
-            )
         return actual_id
 
     # Spawn a fresh New Arrival when there is no living heir.
@@ -1061,7 +1163,7 @@ def person_becomes_player(
         name="Opening Equity",
         allow_negative=True,
     )
-    transfer_money(
+    pay_or_charge(
         conn,
         event_log,
         sim_time=sim_time,
@@ -1087,18 +1189,18 @@ def person_becomes_player(
             "increment_arrival_num": True,
         },
     )
-    on_person_becomes_player_lodging(
+    dispatch_open_things(
         conn,
         event_log,
+        transition="takeover",
         person_id=actual_id,
         sim_time=sim_time,
-    )
-    on_person_becomes_player_appointments_and_promises(
-        conn,
-        event_log,
-        person_id=actual_id,
-        previous_player_id=previous_player_id,
-        sim_time=sim_time,
+        reason="became_player",
+        context={
+            "previous_player_id": previous_player_id,
+            "via": "public_auction_new_arrival",
+            "location_id": start_place,
+        },
     )
     return actual_id
 
@@ -1199,26 +1301,23 @@ def person_dies(
         },
     )
 
-    # 2. Cancel personal due events (schedules, bunk ticks, appointments, cast visits)
+    # 2. Cancel personal due events and dispatch ALL registered open-thing death handlers
+    #    (salvage runs/tickets, lodging/living, appointments/promises, life turns, courses,
+    #    apprenticeships, public records in progress, requests, shifts, proposals).
     cancel_pending_by_prefix(
         conn, event_log, sim_time=sim_time, prefix=f"sched:{person_id}:", reason="person_died"
     )
-    on_person_dies_lodging(conn, event_log, person_id=person_id, sim_time=sim_time)
-    on_person_dies_appointments_and_promises(
-        conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_died"
-    )
-    on_person_dies_skills_and_apprenticeships(
-        conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_died"
-    )
-    on_person_dies_courses(
-        conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_died"
-    )
-    close_person_threads_on_unavailable(
-        conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_died"
+    dispatch_open_things(
+        conn,
+        event_log,
+        transition="death",
+        person_id=person_id,
+        sim_time=sim_time,
+        reason="person_died",
+        context={"location_id": loc_id},
     )
 
-    # 3. End active shifts held by the deceased (via time_flow), plus held deliveries/berths and crew rosters
-    on_person_dies_shifts(conn, event_log, person_id=person_id, sim_time=sim_time)
+    # 3. End held deliveries/berths and crew rosters (active shifts already closed via open-thing dispatch)
 
     held_other = conn.execute(
         "SELECT id, job_kind, subject_id FROM jobs WHERE holder_id = ? AND status = 'active' ORDER BY created_event_seq ASC",
@@ -1440,7 +1539,7 @@ def person_dies(
         cred_dest, _ = resolve_receivable_destination(
             conn, event_log, sim_time=sim_time, original_payee_id=d["creditor_account_id"]
         )
-        transfer_money(
+        pay_or_charge(
             conn,
             event_log,
             sim_time=sim_time,
@@ -1451,6 +1550,8 @@ def person_dies(
             entry_type="estate_settlement",
             actor_id="system",
             debt_id=d["id"],
+            route_dead_payee=False,
+            allow_dead_payer=True,
         )
         debts_paid += pay_amt
         if pay_amt < remaining and not has_open_receivables:
@@ -1480,7 +1581,7 @@ def person_dies(
         estate_destination = str(heir_row["id"])
         if heir_registered:
             if remainder > 0:
-                transfer_money(
+                pay_or_charge(
                     conn,
                     event_log,
                     sim_time=sim_time,
@@ -1490,6 +1591,7 @@ def person_dies(
                     description=f"Estate inheritance from {person_ref_token(person_id)}",
                     entry_type="inheritance",
                     actor_id="system",
+                    allow_dead_payer=True,
                 )
         else:
             if remainder > 0 or has_open_receivables:
@@ -1504,7 +1606,7 @@ def person_dies(
                     name=f"Delayed estate hold for {person_ref_token(person_id)}",
                 )
                 if remainder > 0:
-                    transfer_money(
+                    pay_or_charge(
                         conn,
                         event_log,
                         sim_time=sim_time,
@@ -1514,6 +1616,7 @@ def person_dies(
                         description=f"Estate of {person_ref_token(person_id)} held 10 days pending probate for declared heir {person_ref_token(heir_row['id'])}",
                         entry_type="estate_hold",
                         actor_id="system",
+                        allow_dead_payer=True,
                     )
                 existing_release = conn.execute(
                     "SELECT 1 FROM due_events WHERE id = ? AND status = 'pending'",
@@ -1556,7 +1659,7 @@ def person_dies(
             allow_negative=False,
         )
         if remainder > 0:
-            transfer_money(
+            pay_or_charge(
                 conn,
                 event_log,
                 sim_time=sim_time,
@@ -1566,6 +1669,7 @@ def person_dies(
                 description=f"Unclaimed estate of {person_ref_token(person_id)} sent to public auction",
                 entry_type="estate_auction",
                 actor_id="system",
+                allow_dead_payer=True,
             )
         if was_player:
             new_player_id = person_becomes_player(
@@ -1654,21 +1758,15 @@ def person_goes_missing(
     cancel_pending_by_prefix(
         conn, event_log, sim_time=sim_time, prefix=f"sched:{person_id}:", reason="person_missing"
     )
-    on_person_dies_lodging(conn, event_log, person_id=person_id, sim_time=sim_time)
-    on_person_dies_appointments_and_promises(
-        conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_missing"
+    dispatch_open_things(
+        conn,
+        event_log,
+        transition="death",
+        person_id=person_id,
+        sim_time=sim_time,
+        reason="person_missing",
+        context={"location_id": loc_id},
     )
-    on_person_dies_skills_and_apprenticeships(
-        conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_missing"
-    )
-    on_person_dies_courses(
-        conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_missing"
-    )
-    close_person_threads_on_unavailable(
-        conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_missing"
-    )
-
-    on_person_dies_shifts(conn, event_log, person_id=person_id, sim_time=sim_time)
     held_other = conn.execute(
         "SELECT id, job_kind, subject_id FROM jobs WHERE holder_id = ? AND status = 'active' ORDER BY created_event_seq ASC",
         (person_id,),
@@ -2458,6 +2556,83 @@ def handle_carrier_arrive(
     )
 
 
+def handle_independent_depart(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    due_time: str,
+    payload: dict[str, Any],
+) -> None:
+    """Independent ship departure triggered by a booked berth (Iron Lantern, Second Thought, etc.)."""
+    sid = str(payload["ship_id"])
+    ship = conn.execute("SELECT * FROM ships WHERE id = ?", (sid,)).fetchone()
+    if ship is None or ship["status"] not in ("berthed", "docked"):
+        return
+    # Do not depart Second Thought out from under an active salvage run; defer 24h cleanly.
+    if sid == "second-thought":
+        try:
+            active_run = conn.execute(
+                "SELECT 1 FROM salvage_runs WHERE status = 'active' LIMIT 1"
+            ).fetchone()
+        except sqlite3.OperationalError:
+            active_run = None
+        if active_run is not None:
+            next_t = add_duration(due_time, hours=24)
+            schedule_due_event(
+                event_log,
+                sim_time=due_time,
+                due_id=f"ship:{sid}:independent_depart:{next_t}",
+                due_time=next_t,
+                priority=PRIORITY_SHIP,
+                kind="ship_independent_depart",
+                payload=payload,
+            )
+            return
+
+    voyage_hours = max(24, int(payload.get("voyage_hours") or ship["voyage_hours"] or 336))
+    arrive_time = add_duration(due_time, hours=voyage_hours)
+    ship_departs(
+        conn,
+        event_log,
+        sim_time=due_time,
+        ship_id=sid,
+        expected_return_at=arrive_time,
+    )
+    schedule_due_event(
+        event_log,
+        sim_time=due_time,
+        due_id=f"ship:{sid}:independent_arrive:{arrive_time}",
+        due_time=arrive_time,
+        priority=PRIORITY_SHIP,
+        kind="ship_independent_arrive",
+        payload={"ship_id": sid},
+    )
+
+
+def handle_independent_arrive(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    due_time: str,
+    payload: dict[str, Any],
+) -> None:
+    """Independent ship return via unified ship_arrives + berth wage settlement."""
+    sid = str(payload["ship_id"])
+    ship = conn.execute("SELECT status, departed_at FROM ships WHERE id = ?", (sid,)).fetchone()
+    if ship is None or ship["status"] in ("lost", "grounded") or not ship["departed_at"]:
+        return
+    ship_arrives(
+        conn,
+        event_log,
+        sim_time=due_time,
+        ship_id=sid,
+        status="berthed",
+        condition="nominal",
+        outcome="returned",
+        settle_obligations=True,
+    )
+
+
 def handle_voyage_outcome(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -2597,6 +2772,8 @@ __all__ = [
     "handle_voyage_depart",
     "handle_carrier_depart",
     "handle_carrier_arrive",
+    "handle_independent_depart",
+    "handle_independent_arrive",
     "handle_voyage_outcome",
     # Compatibility aliases
     "process_person_death",

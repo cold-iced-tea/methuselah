@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from methuselah import salvage
 from methuselah.engine import Engine
 from methuselah.operations import RefusalError
 from methuselah.world import shortest_path
@@ -459,12 +460,21 @@ class TestSalvageTrade(unittest.TestCase):
             self.assertTrue(eng.check()["ok"])
 
     def test_round5_3_salvage_step_surfaces_real_ledger_charges_and_marks_tally_not_charge(self) -> None:
-        """Round 5 #3: Automatic daily living charges crossing 23:55 are surfaced explicitly, and hardware tally clearly states 0 charged now."""
+        """Round 5 #3: station charges are reported, none run while out on a wreck, and hardware tally clearly states 0 charged now."""
         db = self._new_sealed("r5_ledger.db", seed=81)
         with Engine(db) as eng:
             _walk_to(eng, "repair-yard")
             eng.confirm(eng.propose_salvage_strip("lot-valve-crates", mode="careful")["proposal_id"], by_player="Strip")
-            # Advance so launch arrives near 23:40 and inspection crosses the 23:55 daily living tick
+            # A living charge taken on the station is reported with its real amount.
+            pid = eng.status()["player"]["id"]
+            before = eng.status()["player"]["money"]
+            last_id = salvage._max_player_ledger_id(eng.conn, pid)
+            eng.wait("until 23:58", through=True)
+            charged = salvage._ledger_changes_since(eng.conn, pid, last_id)
+            self.assertLess(eng.status()["player"]["money"], before)
+            self.assertEqual(sum(int(x["amount"]) for x in charged), eng.status()["player"]["money"] - before)
+
+            # Launch the next day so inspection crosses 23:55 out on the wreck.
             eng.wait("until 17:40", through=True)
             _walk_to(eng, "berths-north")
             eng.confirm(eng.propose_salvage_launch("glass-kettle")["proposal_id"], by_player="Launch")
@@ -472,10 +482,8 @@ class TestSalvageTrade(unittest.TestCase):
             insp = eng.salvage_inspect_compartment("pilot-cubby")
             bal_after_insp = eng.status()["player"]["money"]
             delta_insp = bal_after_insp - bal_before_insp
-            self.assertLess(delta_insp, 0, "Expected 23:55 daily living charge during inspection")
-            self.assertIn("ledger_changes_during_step", insp, f"Silent ledger debit not surfaced: {insp}")
-            reported_delta = sum(int(x["amount"]) for x in insp["ledger_changes_during_step"])
-            self.assertEqual(reported_delta, delta_insp)
+            self.assertEqual(delta_insp, 0, "Ceres living costs pause while the player is out on a wreck")
+            self.assertEqual(sum(int(x["amount"]) for x in insp.get("ledger_changes_during_step") or []), 0)
             self.assertEqual(insp["balance"], bal_after_insp)
 
             # Working compartments adds gross tally (35 and 40) with 0 charged now!

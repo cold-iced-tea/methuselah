@@ -225,10 +225,9 @@ def promote_passerby(
         engine._ensure_loaded()
         engine._sync_real_clock_if_needed()
         player = engine._player_row()
-        if player["status"] != "alive":
-            raise RefusalError("Cannot meet someone while deceased")
-        if player["ship_id"] is not None:
-            raise RefusalError("There are no station passersby aboard an underway ship")
+        from methuselah.gateways import assert_on_station_for_action
+
+        assert_on_station_for_action(engine.conn, str(player["id"]), action_label="meet a passerby")
 
         now = engine._current_time()
         place_id = str(player["location_id"])

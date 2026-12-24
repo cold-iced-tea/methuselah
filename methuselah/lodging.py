@@ -14,9 +14,10 @@ from typing import Any
 
 from methuselah.clock import DEFAULT_START_TIME, add_duration, format_sim_time, parse_sim_time
 from methuselah.events import EventLog
+from methuselah.gateways import pay_or_charge, post_balanced_ledger
 from methuselah.knowledge import get_attribute
 from methuselah.ledger import account_balance
-from methuselah.operations import RefusalError, ensure_account, transfer_money
+from methuselah.operations import RefusalError, ensure_account
 from methuselah.refs import person_ref_token, protect_player_text
 from methuselah.queue import PRIORITY_OBLIGATION, cancel_pending_by_prefix, schedule_due_event
 from methuselah.world import effective_person_location, get_meta
@@ -359,18 +360,18 @@ def handle_due_event_living_costs_tick(
             lines.append({"account_id": housing_payee, "delta": paid_housing})
             parts.append(f"rent {paid_housing}")
 
-        # ONE quiet balanced double-entry ledger line per day (no daily notice spam).
-        event_log.append(
+        # ONE quiet balanced double-entry ledger line per day via the single money gateway.
+        post_balanced_ledger(
+            conn,
+            event_log,
             sim_time=due_time,
-            event_type="ledger_posted",
+            entry_type="living_costs",
+            description=f"Daily living costs ({', '.join(parts)})",
+            lines=lines,
             actor_id=person_id,
             location_id=person["location_id"],
             visibility="system",
-            payload={
-                "entry_type": "living_costs",
-                "description": f"Daily living costs ({', '.join(parts)})",
-                "lines": lines,
-            },
+            route_dead_payees=True,
         )
         st["totals"]["rations"] = int(st["totals"]["rations"]) + paid_rations
         st["totals"]["utilities"] = int(st["totals"]["utilities"]) + paid_utilities
@@ -820,11 +821,24 @@ def verify_lodging(conn: sqlite3.Connection) -> list[str]:
                 errors.append(
                     f"Lodging invariant: person '{pid}' has no bunk_place_id but is marked locked/overdue"
                 )
-        # 2. Living active player on station with paid bunk nights MUST have a pending bunk_night_tick.
+        # 2. Living active player on station (not aboard ship or on an active salvage run)
+        #    with paid bunk nights MUST have a pending bunk_night_tick.
+        on_salvage = False
+        try:
+            on_salvage = (
+                conn.execute(
+                    "SELECT 1 FROM salvage_runs WHERE player_id = ? AND status = 'active' LIMIT 1",
+                    (pid,),
+                ).fetchone()
+                is not None
+            )
+        except sqlite3.OperationalError:
+            on_salvage = False
         if (
             int(p["is_player"] or 0) == 1
             and p["status"] == "alive"
             and p["ship_id"] is None
+            and not on_salvage
             and p["bunk_place_id"]
             and nights > 0
         ):
@@ -1091,7 +1105,7 @@ def execute_payment(
         nights=nights,
     )
 
-    transfer_money(
+    pay_or_charge(
         conn,
         event_log,
         sim_time=sim_time,

@@ -17,11 +17,23 @@ from typing import Any
 from methuselah.clock import add_duration, parse_sim_time
 from methuselah.courses import has_valid_certificate
 from methuselah.events import EventLog, canonical_json
-from methuselah.friendship import apply_capped_trust_gain
+from methuselah.gateways import (
+    assert_on_station_for_action,
+    change_trust,
+    dispatch_open_things,
+    pay_or_charge,
+    require_acting_person,
+    resolve_acting_official,
+)
 from methuselah.ledger import account_balance
-from methuselah.operations import RefusalError, transfer_money
+from methuselah.operations import RefusalError
 from methuselah.queue import PRIORITY_OBLIGATION, schedule_due_event
-from methuselah.skills import RANK_ORDER, effective_skill_rank, record_skill_practice
+from methuselah.skills import (
+    RANK_ORDER,
+    assert_body_available_for_activity,
+    effective_skill_rank,
+    record_skill_practice,
+)
 from methuselah.world import get_meta, is_place_open, people_at_place
 
 SALVAGE_CAPTAIN_ID = "sanaa-haddad"
@@ -109,6 +121,7 @@ def register_salvage_handlers(event_log: EventLog) -> None:
     event_log.register("salvage_compartment_worked", _apply_salvage_compartment_worked)
     event_log.register("salvage_find_resolved", _apply_salvage_find_resolved)
     event_log.register("salvage_run_completed", _apply_salvage_run_completed)
+    event_log.register("salvage_ticket_closed", _apply_salvage_ticket_closed)
 
 
 def _apply_salvage_lot_stripped(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -349,6 +362,155 @@ def _apply_salvage_run_completed(conn: sqlite3.Connection, event: dict[str, Any]
             str(p["run_id"]),
         ),
     )
+
+
+def _apply_salvage_ticket_closed(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    conn.execute(
+        "UPDATE salvage_tickets SET status = ?, used_at = ?, event_seq = ? WHERE id = ?",
+        (str(p.get("status") or "expired"), event["sim_time"], event["seq"], str(p["ticket_id"])),
+    )
+
+
+# ---------- Open-Thing Lifecycle Handlers (registered in gateways.py) ----------
+
+
+def on_person_dies_salvage(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    sim_time: str,
+    reason: str = "person_died",
+) -> int:
+    """Close/abort any active salvage run when the player or captain dies or goes missing."""
+    rows = conn.execute(
+        """
+        SELECT id, player_id, captain_id, wreck_id
+        FROM salvage_runs
+        WHERE status = 'active' AND (player_id = ? OR captain_id = ?)
+        ORDER BY updated_event_seq ASC
+        """,
+        (person_id, person_id),
+    ).fetchall()
+    wrecks = _wrecks_map(conn)
+    closed = 0
+    for r in rows:
+        run_id = str(r["id"])
+        run_player = str(r["player_id"])
+        run_captain = str(r["captain_id"] or "")
+        wreck_id = str(r["wreck_id"])
+        wreck_name = str((wrecks.get(wreck_id) or {}).get("name") or wreck_id)
+        if run_player == person_id:
+            summary = f"Salvage run on {wreck_name} aborted ({reason})."
+        else:
+            summary = f"Salvage run on {wreck_name} aborted after captain became unavailable ({reason}); Second Thought returned on emergency recall."
+        event_log.append(
+            sim_time=sim_time,
+            event_type="salvage_run_completed",
+            actor_id="system",
+            location_id=SALVAGE_BERTH_PLACE_ID,
+            visibility="public",
+            payload={
+                "run_id": run_id,
+                "player_id": run_player,
+                "wreck_id": wreck_id,
+                "wreck_name": wreck_name,
+                "status": "aborted",
+                "gross_haul": 0,
+                "player_haul_pay": 0,
+                "sanaa_share": 0,
+                "damage_paid": 0,
+                "reason": reason,
+                "summary": summary,
+            },
+        )
+        # If the captain died while the player is still alive, bring the living player back to Ceres and resume station ticks.
+        if run_captain == person_id and run_player != person_id:
+            prow = conn.execute("SELECT status, location_id FROM people WHERE id = ?", (run_player,)).fetchone()
+            if prow is not None and prow["status"] == "alive":
+                if str(prow["location_id"]) != SALVAGE_BERTH_PLACE_ID:
+                    event_log.append(
+                        sim_time=sim_time,
+                        event_type="person_moved",
+                        actor_id=run_player,
+                        location_id=SALVAGE_BERTH_PLACE_ID,
+                        visibility="public",
+                        payload={
+                            "person_id": run_player,
+                            "from_place_id": str(prow["location_id"]),
+                            "to_place_id": SALVAGE_BERTH_PLACE_ID,
+                            "minutes": 0,
+                        },
+                    )
+                dispatch_open_things(
+                    conn,
+                    event_log,
+                    transition="return",
+                    person_id=run_player,
+                    sim_time=sim_time,
+                    reason="salvage_aborted_captain_died",
+                    context={"ship_id": SALVAGE_SHIP_ID, "is_player": True},
+                    names=("lodging_and_living",),
+                )
+        closed += 1
+    return closed
+
+
+def on_person_departs_salvage(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    sim_time: str,
+    reason: str = "boarded_ship",
+    ship_id: str | None = None,
+) -> int:
+    """Abort any active salvage run if a participant departs Ceres on another ship."""
+    if ship_id == SALVAGE_SHIP_ID and reason == "salvage_launch":
+        return 0
+    return on_person_dies_salvage(conn, event_log, person_id=person_id, sim_time=sim_time, reason=reason)
+
+
+def on_person_becomes_player_salvage(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    new_player_id: str,
+    previous_player_id: str | None = None,
+    sim_time: str,
+) -> int:
+    """Ensure no active salvage run carries over from a predecessor onto a new player."""
+    closed = 0
+    if previous_player_id:
+        closed += on_person_dies_salvage(
+            conn, event_log, person_id=previous_player_id, sim_time=sim_time, reason="player_switched"
+        )
+    return closed
+
+
+def on_person_dies_salvage_tickets(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    sim_time: str,
+    reason: str = "person_died",
+) -> int:
+    """Close any open salvage tickets held by a deceased/missing player."""
+    rows = conn.execute(
+        "SELECT id FROM salvage_tickets WHERE player_id = ? AND status IN ('owned', 'inspected') ORDER BY event_seq ASC",
+        (person_id,),
+    ).fetchall()
+    for r in rows:
+        event_log.append(
+            sim_time=sim_time,
+            event_type="salvage_ticket_closed",
+            actor_id="system",
+            visibility="system",
+            payload={"ticket_id": str(r["id"]), "status": "expired", "reason": reason},
+        )
+    return len(rows)
 
 
 # ---------- Live Ceres Water Market ----------
@@ -1235,8 +1397,15 @@ def validate_yard_strip(
     mode: str,
     sim_time: str,
 ) -> tuple[dict[str, Any], str]:
-    if active_salvage_run(conn, str(player_row["id"])) is not None:
-        raise RefusalError("Finish or return from your current salvage run before taking yard work.")
+    player_id = str(player_row["id"])
+    assert_on_station_for_action(conn, player_id, action_label="strip a yard salvage lot")
+    require_acting_person(
+        conn,
+        SALVAGE_SUPERVISOR_ID,
+        sim_time=sim_time,
+        required_office="salvage_supervisor",
+        action_label="supervise yard salvage stripping",
+    )
     if str(player_row["location_id"]) != SALVAGE_YARD_PLACE_ID:
         raise RefusalError("You must be at Repair Yard (repair-yard) to strip salvage lots.")
     place_row = conn.execute("SELECT * FROM places WHERE id = ?", (SALVAGE_YARD_PLACE_ID,)).fetchone()
@@ -1246,9 +1415,16 @@ def validate_yard_strip(
             raise RefusalError(reason)
     lot = _resolve_lot(conn, lot_query)
     mode_norm = "fast" if str(mode or "careful").strip().lower() in ("fast", "quick", "greedy", "rush") else "careful"
-    if lot["id"] in yard_lots_done_today(conn, str(player_row["id"]), sim_time):
+    assert_body_available_for_activity(
+        conn,
+        person_id=player_id,
+        activity="salvage_strip",
+        duration_minutes=int(lot[mode_norm]["minutes"]),
+        sim_time=sim_time,
+    )
+    if lot["id"] in yard_lots_done_today(conn, player_id, sim_time):
         raise RefusalError(f"You already stripped '{lot['name']}' today; pick another lot or come back tomorrow.")
-    done_n = completed_yard_lots_count(conn, str(player_row["id"]))
+    done_n = completed_yard_lots_count(conn, player_id)
     req_n = int(lot.get("requires_lots_done", 0))
     if done_n < req_n:
         raise RefusalError(f"Petra wants {req_n} simpler yard lot(s) finished before putting you on '{lot['name']}'.")
@@ -1289,7 +1465,7 @@ def execute_yard_strip(
 
     # Pay from Petra if she has funds, otherwise yard customer settlement account (never overdraw Petra)
     payer = SALVAGE_SUPERVISOR_ID if account_balance(conn, SALVAGE_SUPERVISOR_ID) >= total_pay else "external:cargo-settlement"
-    transfer_money(
+    pay_or_charge(
         conn,
         event_log,
         sim_time=after_time,
@@ -1332,7 +1508,7 @@ def execute_yard_strip(
 
     tdelta = int(cfg.get("trust_delta", 0))
     if tdelta != 0:
-        apply_capped_trust_gain(
+        change_trust(
             conn,
             event_log,
             sim_time=after_time,
@@ -1341,6 +1517,7 @@ def execute_yard_strip(
             delta=tdelta,
             note=f"salvage_strip:{lot['id']}",
             location_id=SALVAGE_YARD_PLACE_ID,
+            source="salvage_strip",
         )
 
     strip_id = f"strip:{player_id}:{lot['id']}:{after_time}"
@@ -1396,6 +1573,7 @@ def execute_inspect_filing(
     sim_time: str,
     advance_fn: Any,
 ) -> dict[str, Any]:
+    assert_on_station_for_action(conn, str(player_row["id"]), action_label="read salvage filings")
     if str(player_row["location_id"]) != SALVAGE_EXCHANGE_PLACE_ID:
         raise RefusalError("Read salvage filings at Claims Exchange (claims-exchange).")
     place_row = conn.execute("SELECT * FROM places WHERE id = ?", (SALVAGE_EXCHANGE_PLACE_ID,)).fetchone()
@@ -1433,6 +1611,7 @@ def validate_buy_ticket(
     wreck_query: str,
     sim_time: str,
 ) -> tuple[dict[str, Any], int, bool]:
+    assert_on_station_for_action(conn, str(player_row["id"]), action_label="buy salvage tickets")
     if str(player_row["location_id"]) != SALVAGE_EXCHANGE_PLACE_ID:
         raise RefusalError("Buy salvage tickets at Claims Exchange (claims-exchange).")
     place_row = conn.execute("SELECT * FROM places WHERE id = ?", (SALVAGE_EXCHANGE_PLACE_ID,)).fetchone()
@@ -1469,7 +1648,7 @@ def execute_buy_ticket(
     wreck, price, blind_bid = validate_buy_ticket(conn, player_row, wreck_id, sim_time)
     player_id = str(player_row["id"])
     filing = wreck.get("official_filing") or {}
-    transfer_money(
+    pay_or_charge(
         conn,
         event_log,
         sim_time=sim_time,
@@ -1519,17 +1698,29 @@ def validate_launch_run(
     sim_time: str,
 ) -> tuple[dict[str, Any], str, int]:
     player_id = str(player_row["id"])
-    if active_salvage_run(conn, player_id) is not None:
-        raise RefusalError("You are already out on an active salvage run.")
+    assert_on_station_for_action(conn, player_id, action_label="launch a salvage run")
     place_id = str(player_row["location_id"])
     if place_id not in (SALVAGE_BERTH_PLACE_ID, SALVAGE_YARD_PLACE_ID) or not _sanaa_present_here(conn, place_id, sim_time):
         raise RefusalError(
             "Meet Sanaa Haddad at North Berths (07:00-13:00, 15:10-24:00) or Repair Yard (13:10-15:00) to launch a salvage run aboard Second Thought."
         )
-    sanaa = conn.execute("SELECT status FROM people WHERE id = ?", (SALVAGE_CAPTAIN_ID,)).fetchone()
-    if sanaa is None or sanaa["status"] != "alive":
-        raise RefusalError("Sanaa Haddad is unavailable to fly Second Thought.")
+    require_acting_person(
+        conn,
+        SALVAGE_CAPTAIN_ID,
+        sim_time=sim_time,
+        required_place_id=place_id,
+        must_be_present=True,
+        required_office="salvage_captain",
+        action_label="fly Second Thought",
+    )
     wreck = _resolve_wreck(conn, wreck_query)
+    assert_body_available_for_activity(
+        conn,
+        person_id=player_id,
+        activity="salvage_launch",
+        duration_minutes=int(wreck.get("transit_hours_one_way", 6)) * 60,
+        sim_time=sim_time,
+    )
     wid = str(wreck["id"])
     if wid in completed_wreck_ids(conn, player_id):
         raise RefusalError(f"{wreck['name']} has already been stripped.")
@@ -1572,6 +1763,17 @@ def execute_launch_run(
     player_id = str(player_row["id"])
     transit_h = int(wreck.get("transit_hours_one_way", 6))
     prev_lid = _max_player_ledger_id(conn, player_id)
+    # Leaving Ceres aboard Second Thought pauses station bunk/living ticks & conflicting appointments.
+    dispatch_open_things(
+        conn,
+        event_log,
+        transition="departure",
+        person_id=player_id,
+        sim_time=sim_time,
+        reason="salvage_launch",
+        context={"ship_id": SALVAGE_SHIP_ID},
+        names=("lodging_and_living", "promises"),
+    )
     advance_fn(add_duration(sim_time, minutes=transit_h * 60), reason=f"salvage_transit_out:{wreck['id']}")
     after_time = get_meta(conn, "current_time") or add_duration(sim_time, minutes=transit_h * 60)
     step_ledger = _ledger_changes_since(conn, player_id, prev_lid)
@@ -1831,7 +2033,7 @@ def execute_work_compartment(
             summary_text = str(hazard.get("blind_result") or act_cfg.get("summary") or "")
             tdelta = int(hazard.get("blind_trust_delta", -10))
         if tdelta != 0:
-            apply_capped_trust_gain(
+            change_trust(
                 conn,
                 event_log,
                 sim_time=after_time,
@@ -1840,6 +2042,7 @@ def execute_work_compartment(
                 delta=tdelta,
                 note=f"salvage_hazard:{wreck['id']}:{cid}",
                 location_id=str(player_row["location_id"]),
+                source="salvage_hazard",
             )
     else:
         val_gained = int(act_cfg.get("base_value", 0))
@@ -1850,7 +2053,7 @@ def execute_work_compartment(
         if is_skilled and act_cfg.get("skilled_notice"):
             summary_text = f"{summary_text} {act_cfg['skilled_notice']}"
         if mode_norm == "careful":
-            apply_capped_trust_gain(
+            change_trust(
                 conn,
                 event_log,
                 sim_time=after_time,
@@ -1859,6 +2062,7 @@ def execute_work_compartment(
                 delta=3,
                 note=f"salvage_careful:{wreck['id']}:{cid}",
                 location_id=str(player_row["location_id"]),
+                source="salvage_careful",
             )
 
     sk_res = record_skill_practice(
@@ -2067,10 +2271,14 @@ def execute_return_from_wreck(
     stipend = est["stipend_scrip"]
     sanaa_share = est["sanaa_share_scrip"]
 
-    # Settle haul shares via external:cargo-settlement (real market clearing, conservation preserved)
+    # Settle haul shares via pay_or_charge gateway (routes deceased captain share cleanly to estate)
+    captain_alive, _ = resolve_acting_official(
+        conn, SALVAGE_CAPTAIN_ID, office_title="Second Thought", require_on_station=False
+    )
+    settlement_actor = SALVAGE_CAPTAIN_ID if captain_alive else "system"
     total_haul_pay = est["player_haul_pay"]
     if total_haul_pay > 0:
-        transfer_money(
+        pay_or_charge(
             conn,
             event_log,
             sim_time=after_time,
@@ -2079,11 +2287,11 @@ def execute_return_from_wreck(
             amount=total_haul_pay,
             description=f"Salvage haul share ({share_pct}% + {stipend} stipend) from {wreck['name']}",
             entry_type="salvage_settlement",
-            actor_id=SALVAGE_CAPTAIN_ID,
+            actor_id=settlement_actor,
             location_id=SALVAGE_BERTH_PLACE_ID,
         )
     if sanaa_share > 0:
-        transfer_money(
+        pay_or_charge(
             conn,
             event_log,
             sim_time=after_time,
@@ -2092,8 +2300,9 @@ def execute_return_from_wreck(
             amount=sanaa_share,
             description=f"Second Thought salvage share from {wreck['name']}",
             entry_type="salvage_settlement",
-            actor_id=SALVAGE_CAPTAIN_ID,
+            actor_id=settlement_actor,
             location_id=SALVAGE_BERTH_PLACE_ID,
+            route_dead_payee=True,
         )
 
     # Settle resolved find payouts & trust/record effects now that we are back at Ceres
@@ -2112,7 +2321,7 @@ def execute_return_from_wreck(
         cid = str(fr["choice_id"])
         payout = int(fr["payout_scrip"] or 0)
         if payout > 0:
-            transfer_money(
+            pay_or_charge(
                 conn,
                 event_log,
                 sim_time=after_time,
@@ -2152,7 +2361,7 @@ def execute_return_from_wreck(
         for target_npc, tdelta in (ch_def.get("trust_deltas") or {}).items():
             td = int(tdelta)
             if td != 0:
-                apply_capped_trust_gain(
+                change_trust(
                     conn,
                     event_log,
                     sim_time=after_time,
@@ -2161,6 +2370,7 @@ def execute_return_from_wreck(
                     delta=td,
                     note=f"salvage_find:{wreck['id']}:{cid}",
                     location_id=SALVAGE_EXCHANGE_PLACE_ID,
+                    source="salvage_find",
                 )
         find_settlements.append({
             "find_id": fid,
@@ -2175,7 +2385,7 @@ def execute_return_from_wreck(
     worked = dict(json.loads(run["worked_json"] or "{}"))
     probate_note = ""
     if wreck["id"] == "marigold-seven" and "cabin-bulkhead" not in worked and len(worked) > 0:
-        apply_capped_trust_gain(
+        change_trust(
             conn,
             event_log,
             sim_time=after_time,
@@ -2184,6 +2394,7 @@ def execute_return_from_wreck(
             delta=6,
             note="salvage_probate_honoured:marigold-seven",
             location_id=SALVAGE_EXCHANGE_PLACE_ID,
+            source="salvage_probate",
         )
         probate_note = "You honoured the probate order and left the cabin seal untouched; Naomi Keller logs a clean chain of custody."
 
@@ -2194,7 +2405,7 @@ def execute_return_from_wreck(
         cur_bal = account_balance(conn, player_id)
         damage_paid = min(damage_bill, max(0, cur_bal))
         if damage_paid > 0:
-            transfer_money(
+            pay_or_charge(
                 conn,
                 event_log,
                 sim_time=after_time,
@@ -2209,7 +2420,7 @@ def execute_return_from_wreck(
 
     # Clean run warms Sanaa's trust if no hazard blowback occurred
     if not bool(run["suit_damaged"]) and gross_haul > 0:
-        apply_capped_trust_gain(
+        change_trust(
             conn,
             event_log,
             sim_time=after_time,
@@ -2218,6 +2429,7 @@ def execute_return_from_wreck(
             delta=6,
             note=f"salvage_clean_return:{wreck['id']}",
             location_id=SALVAGE_BERTH_PLACE_ID,
+            source="salvage_clean_return",
         )
 
     # Dock back at North Berths if not already there
@@ -2273,6 +2485,17 @@ def execute_return_from_wreck(
             "summary": summary_text,
         },
     )
+    # Back on Ceres: resume daily bunk and living-cost ticks cleanly.
+    dispatch_open_things(
+        conn,
+        event_log,
+        transition="return",
+        person_id=player_id,
+        sim_time=after_time,
+        reason="salvage_return",
+        context={"ship_id": SALVAGE_SHIP_ID, "is_player": True},
+        names=("lodging_and_living",),
+    )
 
     return {
         "wreck_id": wreck["id"],
@@ -2311,7 +2534,7 @@ def handle_due_event_salvage_post_return_grant(
     prow = conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone()
     if prow is None or str(prow["status"]) != "alive":
         return
-    transfer_money(
+    pay_or_charge(
         conn,
         event_log,
         sim_time=sim_time,

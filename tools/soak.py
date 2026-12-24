@@ -322,6 +322,42 @@ def check_db_invariants(db_path: Path) -> list[Violation]:
                             )
                         )
 
+        # Check active salvage runs and resident life turns (Eighth review open-thing invariants)
+        for sr in conn.execute(
+            "SELECT id, player_id, captain_id FROM salvage_runs WHERE status = 'active'"
+        ).fetchall():
+            if sr["player_id"] in non_living_ids or sr["captain_id"] in non_living_ids:
+                violations.append(
+                    Violation(
+                        "INV_DEAD_SALVAGE_RUN",
+                        f"active salvage_run {sr['id']} has non-living player={sr['player_id']} or captain={sr['captain_id']}",
+                    )
+                )
+            for d in pending_due:
+                if d["kind"] in ("bunk_night_tick", "living_costs_tick") and (
+                    str(d["id"]).startswith(f"bunk:{sr['player_id']}:")
+                    or str(d["id"]).startswith(f"living:{sr['player_id']}:")
+                ):
+                    violations.append(
+                        Violation(
+                            "INV_SALVAGE_LIVING_TICK",
+                            f"player {sr['player_id']} on active salvage_run {sr['id']} still has pending station tick {d['id']}",
+                        )
+                    )
+        cur_player_ids = {pid for pid, prow in people.items() if prow.get("is_player")}
+        for lt in conn.execute(
+            "SELECT turn_id, person_id, other_person_id FROM resident_life_turns WHERE status = 'active'"
+        ).fetchall():
+            if lt["person_id"] in cur_player_ids or lt["person_id"] in non_living_ids or (
+                lt["other_person_id"] and lt["other_person_id"] in non_living_ids
+            ):
+                violations.append(
+                    Violation(
+                        "INV_INVALID_LIFE_TURN",
+                        f"active life turn {lt['turn_id']} invalid for person={lt['person_id']} other={lt['other_person_id']} players={sorted(cur_player_ids)}",
+                    )
+                )
+
         # 5. Part 3 #2: Crew lists match where people are + grounded crew + stranded ships
         living_crew_ship: dict[str, str] = {}
         active_berths_by_holder: dict[str, list[str]] = {}
@@ -404,7 +440,7 @@ def check_db_invariants(db_path: Path) -> list[Violation]:
                 # Must have a pending return / outcome / situation_default due event so ship is not stranded forever!
                 has_return = False
                 for d in pending_due:
-                    if d["kind"] in ("ship_carrier_arrive", "voyage_outcome", "situation_default", "scheduled_effects"):
+                    if d["kind"] in ("ship_carrier_arrive", "ship_voyage_arrive", "ship_independent_arrive", "voyage_outcome", "situation_default", "scheduled_effects"):
                         if sid in d["id"] or sid in d["payload_json"]:
                             has_return = True
                             break
@@ -691,8 +727,15 @@ def check_db_invariants(db_path: Path) -> list[Violation]:
                                     f"active player {apid} status reports locked bunk with place_id=None: {bunk_obj}",
                                 )
                             )
-                # Frozen bunk tick after returning from voyage: on station with nights_left > 0 but no pending bunk_night_tick
-                if ap["ship_id"] is None and int(ap["bunk_nights_left"] or 0) > 0:
+                # Frozen bunk tick after returning from voyage: on station (not aboard ship or active salvage) with nights_left > 0
+                on_active_salvage = (
+                    conn.execute(
+                        "SELECT 1 FROM salvage_runs WHERE player_id = ? AND status = 'active' LIMIT 1",
+                        (apid,),
+                    ).fetchone()
+                    is not None
+                )
+                if ap["ship_id"] is None and not on_active_salvage and int(ap["bunk_nights_left"] or 0) > 0:
                     has_tick = any(
                         d["kind"] == "bunk_night_tick" and d["id"].startswith(f"bunk:{apid}:")
                         for d in pending_due
@@ -1164,7 +1207,7 @@ def _inspect_state_for_picker(db_path: Path) -> dict[str, Any]:
             berth_ships = {aj["subject_id"] for aj in active_jobs if aj["job_kind"] == "berth" and aj["subject_id"]}
             for dr in conn.execute(
                 "SELECT id, due_time, kind, payload_json FROM due_events WHERE status = 'pending' "
-                "AND kind IN ('ship_carrier_depart', 'ship_voyage_depart', 'situation_pressure') ORDER BY due_time ASC"
+                "AND kind IN ('ship_carrier_depart', 'ship_voyage_depart', 'ship_independent_depart', 'situation_pressure') ORDER BY due_time ASC"
             ).fetchall():
                 if any(bs in str(dr["id"]) or bs in str(dr["payload_json"]) for bs in berth_ships):
                     diff = _minutes_between(now, str(dr["due_time"]))
@@ -1186,6 +1229,29 @@ def _inspect_state_for_picker(db_path: Path) -> dict[str, Any]:
                 (pid,),
             ).fetchall()
         ]
+        open_appointments = [
+            str(r["id"])
+            for r in conn.execute(
+                """
+                SELECT p.id FROM promises p
+                JOIN attributes a ON a.subject_id = p.promiser_id AND a.key = ('appointment:' || p.id)
+                WHERE p.status = 'open' AND p.promiser_id = ?
+                ORDER BY p.id
+                """,
+                (pid,),
+            ).fetchall()
+        ]
+        active_salvage_row = conn.execute(
+            "SELECT id, wreck_id, captain_id, worked_json, findings_json FROM salvage_runs WHERE player_id = ? AND status = 'active' ORDER BY updated_event_seq DESC LIMIT 1",
+            (pid,),
+        ).fetchone()
+        active_salvage = dict(active_salvage_row) if active_salvage_row is not None else None
+        salvage_yard_done = int(
+            conn.execute(
+                "SELECT COUNT(*) FROM salvage_yard_log WHERE player_id = ?",
+                (pid,),
+            ).fetchone()[0]
+        )
         known_facts = [
             str(r["fact_id"])
             for r in conn.execute(
@@ -1282,6 +1348,9 @@ def _inspect_state_for_picker(db_path: Path) -> dict[str, Any]:
             "next_ship_dep_mins": next_ship_dep_mins,
             "offered_contracts": offered_contracts,
             "open_promises": open_promises,
+            "open_appointments": open_appointments,
+            "active_salvage": active_salvage,
+            "salvage_yard_done": salvage_yard_done,
             "known_facts": known_facts,
             "known_fact_refs": known_fact_refs,
             "any_ship_departed": any_ship_departed,
@@ -1416,13 +1485,22 @@ def choose_random_step(save: Path, rng: random.Random, state: dict[str, Any], st
         candidates.append((4.0, Step(["attempt", "--text", "pass time", "--acts", acts_json], followup="confirm")))
 
     # --- 3. Movement (`move` and `attempt walk`) ---
-    if not aboard and exits:
+    active_salvage_mv = state.get("active_salvage")
+    if not aboard and active_salvage_mv is None and exits:
         # Prefer unvisited places / places with traces, or exits longer than remaining shift time
         max_ex_m = max((ex["minutes"] for ex in exits), default=0)
+        salvage_targets = [
+            ex for ex in exits
+            if (state.get("salvage_yard_done", 0) == 0 and ex["to"] in ("repair-yard", "docks-concourse"))
+            or (state.get("salvage_yard_done", 0) >= 1 and ex["to"] in ("berths-north", "repair-yard", "docks-concourse"))
+        ]
         if shift_due is not None and 0 < shift_due < max_ex_m:
             long_exits = [ex for ex in exits if ex["minutes"] > shift_due]
             ex = rng.choice(long_exits) if long_exits else rng.choice(exits)
             move_w = 34.0
+        elif salvage_targets and rng.random() < 0.30:
+            ex = rng.choice(salvage_targets)
+            move_w = 18.0
         else:
             unvisited = [ex for ex in exits if ex["to"] not in state["visited_places"]]
             traced = [ex for ex in exits if ex["to"] in state["trace_places"]]
@@ -1465,6 +1543,49 @@ def choose_random_step(save: Path, rng: random.Random, state: dict[str, Any], st
                 candidates.append((16.0, Step(["job", "work"])))
         if rng.random() < 0.25:
             candidates.append((3.0, Step(["job", "quit", aj["id"]])))
+
+    # --- 4b. Salvage trips & mid-salvage actions/deaths (Eighth review coverage) ---
+    active_salvage = state.get("active_salvage")
+    if active_salvage is not None:
+        # Out on a salvage wreck: inspect, work, decide finds, wait, return, try station-blocked passerby, or die/kill captain!
+        worked = json.loads(active_salvage.get("worked_json") or "{}")
+        findings = json.loads(active_salvage.get("findings_json") or "{}")
+        pending_finds = [fid for fid, st in findings.items() if isinstance(st, dict) and st.get("status") != "resolved"]
+        if pending_finds:
+            fid = pending_finds[0]
+            choice = "report-and-return" if fid == "kemi-osei-tin" else "pocket-quietly"
+            candidates.append((28.0, Step(["salvage", "decide", fid, choice], followup="confirm")))
+        else:
+            comps_for_wreck = {
+                "glass-kettle": ["manifold-bay", "aft-tank-collar", "pilot-cubby"],
+                "quiet-meridian": ["bus-locker", "core-drawer"],
+                "marigold-seven": ["tail-thruster-cage", "cargo-spine"],
+            }.get(str(active_salvage["wreck_id"]), ["manifold-bay"])
+            unworked = [c for c in comps_for_wreck if c not in worked]
+            if unworked:
+                comp = rng.choice(unworked)
+                candidates.append((18.0, Step(["salvage", "inspect", comp])))
+                candidates.append((18.0, Step(["salvage", "work", comp, "--mode", rng.choice(["careful", "fast"])], followup="confirm")))
+            candidates.append((20.0, Step(["salvage", "return"], followup="confirm")))
+        # Also test waiting on wreck (verifies living/bunk ticks stay paused!), blocked passerby, and mid-salvage deaths!
+        candidates.append((8.0, Step(["wait", rng.choice(["4h", "2d"]), "--through"])))
+        candidates.append((4.0, Step(["passerby", "meet"])))
+        if rng.random() < 0.55:
+            candidates.append((12.0, Step(["attempt", "--text", "eva tether snap", "--acts", json.dumps([{"act": "die", "hazard": "vacuum"}])], followup="confirm")))
+        else:
+            cap_id = str(active_salvage.get("captain_id") or "sanaa-haddad")
+            candidates.append((12.0, Step(["attempt", "--text", "captain stroke", "--acts", json.dumps([{"act": "die", "who": cap_id, "hazard": "accident"}])], followup="confirm")))
+    elif not aboard:
+        if loc == "repair-yard":
+            candidates.append((16.0, Step(["salvage", "strip", "lot-valve-crates", "--mode", rng.choice(["careful", "fast"])], followup="confirm")))
+        if loc in ("berths-north", "repair-yard") and state.get("salvage_yard_done", 0) >= 1:
+            candidates.append((20.0, Step(["salvage", "launch", "glass-kettle"], followup="confirm")))
+
+    # --- 4c. Direct `appointment go` & `appointment list` (Eighth review coverage) ---
+    if not aboard and active_salvage is None and state.get("open_appointments"):
+        appt_id = rng.choice(state["open_appointments"])
+        candidates.append((18.0, Step(["appointment", "go", appt_id])))
+        candidates.append((3.0, Step(["appointment", "list"])))
 
     # --- 5. Talk & Tell ---
     if here_refs:
