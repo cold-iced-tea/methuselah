@@ -78,6 +78,7 @@ def load_content_bundle(content_dir: str | Path) -> dict[str, Any]:
     courses = _load_json_dir(root / "courses")
     shift_events = _load_json_dir(root / "shift_events")
     common = _load_json_dir(root / "common")
+    life_parts = _load_json_dir(root / "life_parts")
 
     if not places:
         raise ContentValidationError(f"No place files found in {root / 'places'}")
@@ -235,4 +236,5 @@ def load_content_bundle(content_dir: str | Path) -> dict[str, Any]:
         "courses": courses or world_cfg.get("courses", []),
         "shift_events": shift_events or world_cfg.get("shift_events", []),
         "common": common,
+        "life_parts": life_parts,
     }

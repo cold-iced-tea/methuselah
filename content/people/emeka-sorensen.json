@@ -498,7 +498,7 @@
       "id": "emeka-rack-dust-wipe",
       "thread": "yellow-bot-bay-four",
       "step": 1,
-      "min_day": 3,
+      "min_day": 110,
       "spoken": false,
       "scene_cue": "Bay four on the Deck 1 charger row spits tiny blue sparks against the metal rail while the tired technician hunts for dry alcohol pads.",
       "title": "Help clear sparking contacts on bay four",
@@ -526,12 +526,12 @@
         "money": 4,
         "trust_delta": 18
       },
-      "drift_after_days": 24,
+      "drift_after_days": 38,
       "outcomes": {
         "done": "He flips the main switch and bay four hums steady green. 'Clean as new. Four scrip, and I remember who helped.'",
         "refused": "He rubs his grease-ringed knuckles. 'No worry—I'll tackle it solo.'",
         "failed": "A damp pad left streaks across pin three. 'Still blinking yellow—we'll pull the fuse tomorrow.'",
-        "drift": "Bay four's back pins arced again on a busy evening, so Emeka wrapped the slot in yellow caution tape and worked through midnight."
+        "drift": "Petra loaned Emeka a brass relay clip on bay four after the scrub-rack hum tripped his breaker."
       },
       "done_effects": [
         {
@@ -558,10 +558,67 @@
         {
           "type": "place_notice",
           "place": "old-company-decks-1",
-          "key": "bay-four-charger",
-          "text": "Deck 1 charger row: Bay four is wrapped in yellow caution tape after an evening pin arc; Emeka's battery backlog spills along the rail."
+          "key": "emeka-bay-four-rack",
+          "text": "Deck-1 relay bay four: A brass relay clip from Petra's bench holds the cooling rack steady under a quiet green LED."
+        },
+        {
+          "type": "set_flag",
+          "flag": "emeka_thread_outcome",
+          "value": "drifted_with_petra"
+        },
+        {
+          "type": "adjust_trust",
+          "person": "emeka-sorensen",
+          "other": "petra-solis",
+          "delta": 8,
+          "note": "Petra stepped in with a brass clip when bay four began sparking."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "emeka-sorensen",
+          "audience": "world",
+          "topics": [
+            "bay",
+            "deck",
+            "petra",
+            "whistle",
+            "rack"
+          ],
+          "text": "Petra walked up from the yard with a brass shim when bay four started throwing sparks—stopped the low-C whistle, though now I owe her two rounds of tea."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "petra-solis",
+          "audience": "world",
+          "topics": [
+            "emeka",
+            "deck",
+            "clip",
+            "bay"
+          ],
+          "text": "Climbed up to Deck 1 to clip Emeka's rattling bay-four relay before it scorched his console—good man, terrible with a wrench."
         }
-      ]
+      ],
+      "start_triggers": {
+        "min_day": 0,
+        "any": [
+          {
+            "type": "talked_times",
+            "person": "emeka-sorensen",
+            "min": 3
+          },
+          {
+            "type": "shift_completed_any"
+          },
+          {
+            "type": "trust_any",
+            "people": [
+              "emeka-sorensen"
+            ],
+            "min": 8
+          }
+        ]
+      }
     },
     {
       "id": "emeka-bay-four-dry-cloths",

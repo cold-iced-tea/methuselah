@@ -525,7 +525,7 @@
       "id": "mariam-cardamom-pods",
       "thread": "cardamom-and-tuition",
       "step": 1,
-      "min_day": 6,
+      "min_day": 160,
       "title": "Pick up green cardamom pods for her tin",
       "when_active": {
         "days": [
@@ -549,12 +549,12 @@
         "money": 6,
         "trust_delta": 16
       },
-      "drift_after_days": 28,
+      "drift_after_days": 46,
       "outcomes": {
         "done": "She cracks a pod open and grins. 'Smells like home. Six scrip, clean.'",
         "refused": "She snaps the tin shut. 'Plain water keeps me humble.'",
         "failed": "She blinks at the cinnamon sticks. 'Wrong bark—tastes like a bakery. Keep them.'",
-        "drift": "Mariam boiled plain dock leaves all week and weighed her brother's Mars textbook pouch alone before cutoff."
+        "drift": "Harun weighed Mariam's Mars tuition pouch on the Salt Ledger scale and stamped the carrier courier slip himself."
       },
       "fail_effects": [
         {
@@ -573,10 +573,67 @@
         {
           "type": "place_notice",
           "place": "berths-north",
-          "key": "mariam-tuition-receipt",
-          "text": "North Berths locker rail: Mariam's battered tea tin sits shut tight beside a hurried mail stub."
+          "key": "mariam-mars-tuition",
+          "text": "North Berths manifest clip: Stamped Mars orbital-mechanics term receipt countersigned by Harun on the carrier pouch."
+        },
+        {
+          "type": "set_flag",
+          "flag": "mariam_thread_outcome",
+          "value": "drifted_with_harun"
+        },
+        {
+          "type": "adjust_trust",
+          "person": "mariam-abebe",
+          "other": "harun-taleb",
+          "delta": 8,
+          "note": "Harun countersigned Mariam's Mars tuition courier pouch before undock."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "mariam-abebe",
+          "audience": "world",
+          "topics": [
+            "cardamom",
+            "mars",
+            "tuition",
+            "harun",
+            "pouch"
+          ],
+          "text": "Harun ended up weighing my daughter's Mars tuition pouch on the berth scale and signing the courier slip himself—made the carrier window with ten minutes spare."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "harun-taleb",
+          "audience": "world",
+          "topics": [
+            "mariam",
+            "mars",
+            "pouch",
+            "berth"
+          ],
+          "text": "Countersigned Mariam's Mars term pouch on the north gantry so it wouldn't miss the carrier—she rewarded the whole deck crew with cardamom tea."
         }
-      ]
+      ],
+      "start_triggers": {
+        "min_day": 0,
+        "any": [
+          {
+            "type": "talked_times",
+            "person": "mariam-abebe",
+            "min": 3
+          },
+          {
+            "type": "ship_arrived_any"
+          },
+          {
+            "type": "trust_any",
+            "people": [
+              "mariam-abebe"
+            ],
+            "min": 8
+          }
+        ]
+      }
     },
     {
       "id": "mariam-cinnamon-retry",

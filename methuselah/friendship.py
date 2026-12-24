@@ -39,12 +39,364 @@ _MEAL_REASON_RE = re.compile(
 )
 
 
+# Unified trust-gain policy (Seventh review Finding 3):
+# Single daily cap across ALL positive trust sources combined for one `(npc_id, target_id)` pair.
+DAILY_TRUST_GAIN_CAP = 18
+
+# Diminishing curves for repeated kindnesses across distinct days (0-indexed by prior days of that kind)
+_VISIT_AM_DIMINISHING = (3, 2, 2, 1)
+_VISIT_PM_DELTA = 1
+_MEAL_DIMINISHING = (3, 2, 1)
+_QUICK_PROMISE_DIMINISHING = (3, 2, 1)
+_SUBSTANTIVE_PROMISE_SAME_DAY = (10, 4, 2, 0)
+_SUBSTANTIVE_PROMISE_MIN_HOURS = 6.0
+
+
 def _current_trust(conn: sqlite3.Connection, npc_id: str, player_id: str) -> int:
     row = conn.execute(
         "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
         (npc_id, player_id),
     ).fetchone()
     return int(row["trust"]) if row is not None else 0
+
+
+def daily_trust_gained(
+    conn: sqlite3.Connection,
+    npc_id: str,
+    target_id: str,
+    day_str: str,
+) -> int:
+    """Return total positive trust gained by `target_id` from `npc_id` on UTC day `day_str` (YYYY-MM-DD)."""
+    total = 0
+    for row in conn.execute(
+        """
+        SELECT payload_json FROM events
+        WHERE event_type = ? AND sim_time LIKE ?
+        """,
+        ("relationship_updated", f"{day_str}%"),
+    ).fetchall():
+        try:
+            p = json.loads(row["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        if str(p.get("person_id") or "") != npc_id or str(p.get("target_id") or "") != target_id:
+            continue
+        d = int(p.get("trust_delta") if "trust_delta" in p else p.get("delta", 0) or 0)
+        if d > 0:
+            total += d
+    return total
+
+
+def is_broken_promise_cooldown_active(
+    conn: sqlite3.Connection,
+    player_id: str,
+    npc_id: str,
+) -> bool:
+    """Return True if the player's latest resolved promise to `npc_id` was broken."""
+    last_pr = conn.execute(
+        """
+        SELECT status FROM promises
+        WHERE promiser_id = ? AND promisee_id = ? AND status IN ('kept', 'broken')
+        ORDER BY created_event_seq DESC LIMIT 1
+        """,
+        (player_id, npc_id),
+    ).fetchone()
+    return bool(last_pr is not None and last_pr["status"] == "broken")
+
+
+def _count_prior_kindness_days(
+    conn: sqlite3.Connection,
+    npc_id: str,
+    target_id: str,
+    note_prefix: str,
+    *,
+    exclude_day: str | None = None,
+) -> int:
+    """Count distinct prior calendar days on which `npc_id` granted positive trust to `target_id` with `note_prefix`."""
+    days: set[str] = set()
+    for row in conn.execute(
+        """
+        SELECT sim_time, payload_json FROM events
+        WHERE event_type = ? AND payload_json LIKE ?
+        """,
+        ("relationship_updated", f"%{note_prefix}%"),
+    ).fetchall():
+        try:
+            p = json.loads(row["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        if str(p.get("person_id") or "") != npc_id or str(p.get("target_id") or "") != target_id:
+            continue
+        d = int(p.get("trust_delta") if "trust_delta" in p else p.get("delta", 0) or 0)
+        if d <= 0:
+            continue
+        note = str(p.get("note") or "")
+        if not note.startswith(note_prefix):
+            continue
+        day_s = str(row["sim_time"])[:10]
+        if exclude_day and day_s == exclude_day:
+            continue
+        days.add(day_s)
+    return len(days)
+
+
+def _count_same_day_note_prefix(
+    conn: sqlite3.Connection,
+    npc_id: str,
+    target_id: str,
+    day_str: str,
+    note_prefix: str,
+) -> int:
+    """Count same-day positive trust events matching `note_prefix`."""
+    count = 0
+    for row in conn.execute(
+        """
+        SELECT payload_json FROM events
+        WHERE event_type = ? AND sim_time LIKE ? AND payload_json LIKE ?
+        """,
+        ("relationship_updated", f"{day_str}%", f"%{note_prefix}%"),
+    ).fetchall():
+        try:
+            p = json.loads(row["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        if str(p.get("person_id") or "") != npc_id or str(p.get("target_id") or "") != target_id:
+            continue
+        d = int(p.get("trust_delta") if "trust_delta" in p else p.get("delta", 0) or 0)
+        if d <= 0:
+            continue
+        if str(p.get("note") or "").startswith(note_prefix):
+            count += 1
+    return count
+
+
+def apply_capped_trust_gain(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    npc_id: str,
+    target_id: str,
+    delta: int,
+    note: str,
+    location_id: str | None = None,
+    visibility: str = "private",
+    actor_id: str | None = None,
+) -> tuple[int, int]:
+    """Single central gateway for applying trust changes from `npc_id` toward `target_id`.
+
+    Positive gains toward the active player are clamped to `DAILY_TRUST_GAIN_CAP` across ALL
+    trust sources combined on the same calendar day. Negative deltas are never clamped by the
+    positive daily cap.
+
+    Returns `(applied_delta, new_trust)`.
+    """
+    cur = _current_trust(conn, npc_id, target_id)
+    req_delta = int(delta)
+    if req_delta == 0:
+        return 0, cur
+    if req_delta > 0:
+        # Enforce unified daily cap on positive trust toward player characters
+        target_row = conn.execute(
+            "SELECT is_player FROM people WHERE id = ?", (target_id,)
+        ).fetchone()
+        if target_row is not None and int(target_row["is_player"] or 0) == 1:
+            gained_today = daily_trust_gained(conn, npc_id, target_id, sim_time[:10])
+            remaining = max(0, DAILY_TRUST_GAIN_CAP - gained_today)
+            applied_delta = min(req_delta, remaining)
+        else:
+            applied_delta = req_delta
+    else:
+        applied_delta = req_delta
+
+    if applied_delta == 0:
+        return 0, cur
+
+    new_t = max(-100, min(100, cur + applied_delta))
+    rel = conn.execute(
+        "SELECT kind FROM relationships WHERE person_id = ? AND target_id = ?",
+        (npc_id, target_id),
+    ).fetchone()
+    kind = str(rel["kind"]) if (rel is not None and rel["kind"]) else "acquaintance"
+    event_log.append(
+        sim_time=sim_time,
+        event_type="relationship_updated",
+        actor_id=actor_id if actor_id is not None else npc_id,
+        location_id=location_id,
+        visibility=visibility,
+        payload={
+            "person_id": npc_id,
+            "target_id": target_id,
+            "trust": new_t,
+            "trust_delta": applied_delta,
+            "kind": kind,
+            "note": note,
+        },
+    )
+    return applied_delta, new_t
+
+
+def promise_is_substantive(
+    conn: sqlite3.Connection,
+    *,
+    promise_id: str,
+    promiser_id: str,
+    promisee_id: str,
+    created_seq: int,
+    sim_time: str,
+) -> bool:
+    """Return True iff keeping this promise cost real effort, scrip, work, or a real span of time.
+
+    A promise counts as substantive when ANY of the following holds:
+      1. It is attached to a scheduled appointment (`appointment:<promise_id>`).
+      2. Since creating it, the promiser paid scrip to `promisee_id`.
+      3. Since creating it, the promiser completed a request for `promisee_id`.
+      4. Since creating it, the promiser finished a job/shift/delivery for `promisee_id`.
+      5. At least 6 sim-hours have elapsed between creating and keeping it.
+    """
+    if get_attribute(conn, promiser_id, f"appointment:{promise_id}", None) is not None:
+        return True
+
+    # Check elapsed time since promise creation
+    ev_row = conn.execute(
+        "SELECT sim_time FROM events WHERE seq = ?",
+        (int(created_seq),),
+    ).fetchone()
+    if ev_row is not None and ev_row["sim_time"]:
+        try:
+            elapsed_h = (
+                parse_sim_time(sim_time) - parse_sim_time(str(ev_row["sim_time"]))
+            ).total_seconds() / 3600.0
+            if elapsed_h >= _SUBSTANTIVE_PROMISE_MIN_HOURS:
+                return True
+        except (ValueError, TypeError):
+            pass
+
+    # Paid scrip to promisee since creating the promise
+    for lrow in conn.execute(
+        """
+        SELECT payload_json FROM events
+        WHERE event_type = ? AND seq > ?
+        """,
+        ("ledger_posted", int(created_seq)),
+    ).fetchall():
+        try:
+            lp = json.loads(lrow["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        lines = lp.get("lines") or []
+        paid_from = any(
+            str(ln.get("account_id") or "") == promiser_id and int(ln.get("delta", 0)) < 0
+            for ln in lines
+        )
+        paid_to = any(
+            str(ln.get("account_id") or "") == promisee_id and int(ln.get("delta", 0)) > 0
+            for ln in lines
+        )
+        if paid_from and paid_to:
+            return True
+
+    # Completed a request for promisee since creating the promise
+    for rrow in conn.execute(
+        """
+        SELECT payload_json FROM events
+        WHERE event_type = ? AND actor_id = ? AND seq > ?
+        """,
+        ("person_request_updated", promiser_id, int(created_seq)),
+    ).fetchall():
+        try:
+            rp = json.loads(rrow["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        if str(rp.get("person_id") or "") == promisee_id and rp.get("status") == "done":
+            return True
+
+    # Completed a job/shift/delivery for promisee since creating the promise
+    for jrow in conn.execute(
+        """
+        SELECT payload_json FROM events
+        WHERE event_type = ? AND actor_id = ? AND seq > ?
+        """,
+        ("job_worked", promiser_id, int(created_seq)),
+    ).fetchall():
+        try:
+            jp = json.loads(jrow["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        jid = jp.get("job_id")
+        if not jid:
+            continue
+        jrec = conn.execute(
+            "SELECT employer_id, recipient_id FROM jobs WHERE id = ?",
+            (jid,),
+        ).fetchone()
+        if jrec is not None and (
+            str(jrec["employer_id"] or "") == promisee_id
+            or str(jrec["recipient_id"] or "") == promisee_id
+        ):
+            return True
+
+    return False
+
+
+def apply_kept_promise_trust(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    promise_id: str,
+    promiser_id: str,
+    promisee_id: str,
+    created_seq: int,
+    summary: str,
+    sim_time: str,
+    location_id: str | None = None,
+) -> int:
+    """Grant trust for a kept promise: real weight for substantive promises, small diminishing
+    weight (max once/day) for quick zero-cost promises, always under `DAILY_TRUST_GAIN_CAP`.
+    """
+    day_str = sim_time[:10]
+    substantive = promise_is_substantive(
+        conn,
+        promise_id=promise_id,
+        promiser_id=promiser_id,
+        promisee_id=promisee_id,
+        created_seq=created_seq,
+        sim_time=sim_time,
+    )
+    if substantive:
+        prior_today = _count_same_day_note_prefix(
+            conn, promisee_id, promiser_id, day_str, "promise_kept_substantive:"
+        )
+        idx = min(prior_today, len(_SUBSTANTIVE_PROMISE_SAME_DAY) - 1)
+        raw_delta = _SUBSTANTIVE_PROMISE_SAME_DAY[idx]
+        note = f"promise_kept_substantive: {summary}"
+    else:
+        # Quick / zero-cost promise: at most ONE small gain per day, diminishing across days.
+        already_today = _count_same_day_note_prefix(
+            conn, promisee_id, promiser_id, day_str, "promise_kept_quick:"
+        )
+        if already_today >= 1:
+            return 0
+        prior_days = _count_prior_kindness_days(
+            conn, promisee_id, promiser_id, "promise_kept_quick:", exclude_day=day_str
+        )
+        idx = min(prior_days, len(_QUICK_PROMISE_DIMINISHING) - 1)
+        raw_delta = _QUICK_PROMISE_DIMINISHING[idx]
+        note = f"promise_kept_quick: {summary}"
+
+    if raw_delta <= 0:
+        return 0
+    applied, _ = apply_capped_trust_gain(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        npc_id=promisee_id,
+        target_id=promiser_id,
+        delta=raw_delta,
+        note=note,
+        location_id=location_id,
+    )
+    return applied
 
 
 def _adjust_trust(
@@ -58,27 +410,15 @@ def _adjust_trust(
     note: str,
     location_id: str | None = None,
 ) -> int:
-    cur = _current_trust(conn, npc_id, player_id)
-    new_t = max(-100, min(100, cur + int(delta)))
-    rel = conn.execute(
-        "SELECT kind FROM relationships WHERE person_id = ? AND target_id = ?",
-        (npc_id, player_id),
-    ).fetchone()
-    kind = str(rel["kind"]) if (rel is not None and rel["kind"]) else "acquaintance"
-    event_log.append(
+    _, new_t = apply_capped_trust_gain(
+        conn,
+        event_log,
         sim_time=sim_time,
-        event_type="relationship_updated",
-        actor_id=npc_id,
+        npc_id=npc_id,
+        target_id=player_id,
+        delta=delta,
+        note=note,
         location_id=location_id,
-        visibility="private",
-        payload={
-            "person_id": npc_id,
-            "target_id": player_id,
-            "trust": new_t,
-            "trust_delta": int(delta),
-            "kind": kind,
-            "note": note,
-        },
     )
     return new_t
 
@@ -388,21 +728,12 @@ def record_daily_visit_rapport(
     place_id: str,
     sim_time: str,
 ) -> None:
-    """Build steady rapport across distinct visits/days (capped to prevent 0-minute farming)."""
+    """Build steady rapport across distinct visits/days with diminishing returns and unified daily cap."""
     npc_id = str(npc["id"])
     cur = _current_trust(conn, npc_id, player_id)
     if cur < -5:
         return
-    # Respect broken promises: if player broke a promise and hasn't kept one since, require a kept promise first
-    last_pr = conn.execute(
-        """
-        SELECT status FROM promises
-        WHERE promiser_id = ? AND promisee_id = ? AND status IN ('kept', 'broken')
-        ORDER BY created_event_seq DESC LIMIT 1
-        """,
-        (player_id, npc_id),
-    ).fetchone()
-    if last_pr is not None and last_pr["status"] == "broken":
+    if is_broken_promise_cooldown_active(conn, player_id, npc_id):
         return
 
     day_str = sim_time[:10]
@@ -419,13 +750,23 @@ def record_daily_visit_rapport(
     ).fetchone()
     if already is not None:
         return
+    prior_same_day = _count_same_day_note_prefix(
+        conn, npc_id, player_id, day_str, "visit_rapport:"
+    )
+    if prior_same_day >= 1:
+        delta = _VISIT_PM_DELTA
+    else:
+        prior_days = _count_prior_kindness_days(
+            conn, npc_id, player_id, "visit_rapport:", exclude_day=day_str
+        )
+        delta = _VISIT_AM_DIMINISHING[min(prior_days, len(_VISIT_AM_DIMINISHING) - 1)]
     _adjust_trust(
         conn,
         event_log,
         sim_time=sim_time,
         npc_id=npc_id,
         player_id=player_id,
-        delta=3,
+        delta=delta,
         note=tag,
         location_id=place_id,
     )
@@ -467,6 +808,8 @@ def record_meal_sharing_rapport(
         cur = _current_trust(conn, tid, player_id)
         if cur < -10:
             continue
+        if is_broken_promise_cooldown_active(conn, player_id, tid):
+            continue
         already = conn.execute(
             """
             SELECT 1 FROM events
@@ -477,13 +820,17 @@ def record_meal_sharing_rapport(
         ).fetchone()
         if already is not None:
             continue
+        prior_days = _count_prior_kindness_days(
+            conn, tid, player_id, "shared_meal:", exclude_day=day_str
+        )
+        delta = _MEAL_DIMINISHING[min(prior_days, len(_MEAL_DIMINISHING) - 1)]
         _adjust_trust(
             conn,
             event_log,
             sim_time=sim_time,
             npc_id=tid,
             player_id=player_id,
-            delta=3,
+            delta=delta,
             note=tag,
             location_id=place_id,
         )
@@ -536,14 +883,15 @@ def auto_keep_return_promise_on_talk(
             actor_id=player_id,
             cancel_reason="promise_kept",
         )
-        _adjust_trust(
+        apply_kept_promise_trust(
             conn,
             event_log,
+            promise_id=str(pr["id"]),
+            promiser_id=player_id,
+            promisee_id=npc_id,
+            created_seq=int(pr["created_event_seq"]),
+            summary=summ,
             sim_time=sim_time,
-            npc_id=npc_id,
-            player_id=player_id,
-            delta=10,
-            note=f"Promise kept: {summ}",
             location_id=place_id,
         )
         kept_ids.append(str(pr["id"]))

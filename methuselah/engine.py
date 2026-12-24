@@ -34,6 +34,8 @@ from methuselah.details_and_requests import (
     check_request_conditions,
     encode_stored_detail,
     find_request_by_id,
+    fire_life_pulse,
+    fire_life_thread_next,
     fire_thread_drift,
     is_request_active_now,
     is_request_eligible,
@@ -43,12 +45,16 @@ from methuselah.details_and_requests import (
     person_requests_defs,
     person_visible_requests,
     pick_answerable_request,
+    player_request_exposure,
+    record_noticed_requests,
     scene_noticed_requests,
     schedule_initial_thread_drifts,
     validate_person_detail,
 )
 from methuselah.events import EventLog
 from methuselah.friendship import (
+    apply_capped_trust_gain,
+    apply_kept_promise_trust,
     maybe_friend_comes_to_find_player,
     record_meal_sharing_rapport,
 )
@@ -152,8 +158,10 @@ from methuselah.lodging import (
 from methuselah import courses as courses_mod
 from methuselah import skills as skills_mod
 from methuselah.time_flow import (
+    active_commitments_summary,
     check_job_slot_and_window,
     clear_contract_decision_stops,
+    commitments_at_risk,
     complete_shift,
     ensure_shift_completion_scheduled,
     forfeit_unattended_shifts,
@@ -262,6 +270,34 @@ def _act_effects_are_irreversible(act_def: dict[str, Any], *, cost_money: int = 
         if isinstance(ef, dict) and str(ef.get("type") or "") in _IRREVERSIBLE_ACT_EFFECTS:
             return True
     return False
+
+
+def _act_is_free_short_undoable(
+    act_def: dict[str, Any],
+    *,
+    cost_money: int = 0,
+    cost_minutes: int = 0,
+    notice: str | None = None,
+) -> bool:
+    """Return True ONLY when an action is genuinely free, short (<30m), has no warning,
+    and its effects only let the player observe/learn a fact without mutating world state,
+    ending a situation, or disclosing anything to another person.
+    """
+    if int(cost_money or 0) > 0 or int(cost_minutes or 0) >= 30 or bool(notice):
+        return False
+    if _act_effects_are_irreversible(act_def, cost_money=cost_money):
+        return False
+    effects = act_def.get("effects") or []
+    if not effects:
+        return False
+    for ef in effects:
+        if not isinstance(ef, dict):
+            return False
+        etype = str(ef.get("type") or "").replace("-", "_")
+        who = str(ef.get("who") or "$player")
+        if etype not in ("learn_fact", "fact_learned") or who != "$player":
+            return False
+    return True
 
 
 def _slugify_player_id(name: str) -> str:
@@ -1130,6 +1166,7 @@ class Engine:
                         "job_kind": j.get("job_kind", "shift"),
                         "repeatable": bool(j.get("repeatable", False)),
                         "includes_meal": bool(j["includes_meal"]) if "includes_meal" in j else ("meal" in str(j.get("notes", "")).lower()),
+                        "partial_pay": bool(j.get("partial_pay", False)),
                         "slot": j.get("slot"),
                         "max_per_day": int(j.get("max_per_day", 1) or 1),
                         "open_hours_required": bool(j["open_hours_required"]) if "open_hours_required" in j else (j.get("job_kind", "shift") == "shift"),
@@ -1212,6 +1249,14 @@ class Engine:
                         jid = b.get("id") or f"{ship['id']}-{b.get('role', f'berth-{idx}')}"
                         if jid in seeded_job_ids:
                             continue
+                        vd_raw = b.get("voyage_duration") or ship.get("voyage_duration")
+                        if vd_raw:
+                            try:
+                                dur_hours = max(1, int(parse_duration_seconds(str(vd_raw)) // 3600))
+                            except Exception:
+                                dur_hours = 24 * 63
+                        else:
+                            dur_hours = 24 * 63
                         self.log.append(
                             sim_time=start_time,
                             event_type="job_created",
@@ -1224,7 +1269,7 @@ class Engine:
                                 "employer_id": captain_id,
                                 "location_id": berth_place,
                                 "pay": int(b.get("pay", 1400)),
-                                "duration_hours": 24 * 63,
+                                "duration_hours": dur_hours,
                                 "job_kind": "berth",
                                 "subject_id": ship["id"],
                                 "notes": b.get("note", ""),
@@ -1725,6 +1770,26 @@ class Engine:
             )
             return
 
+        if kind == "life_thread_next":
+            fire_life_thread_next(
+                self.conn,
+                self.log,
+                person_id=str(p["person_id"]),
+                gen_index=int(p.get("gen_index", 1) or 1),
+                circumstance=str(p.get("circumstance") or "aftermath_seasonal_check"),
+                due_time=due_time,
+            )
+            return
+
+        if kind == "life_pulse":
+            fire_life_pulse(
+                self.conn,
+                self.log,
+                quarter_index=int(p.get("quarter_index", 2) or 2),
+                due_time=due_time,
+            )
+            return
+
     def _advance_to(
         self,
         target_time: str,
@@ -1824,6 +1889,14 @@ class Engine:
             )
             for fid in trace_fact_ids:
                 self._mark_lead_pointed(f"fact:{fid}")
+            record_noticed_requests(
+                self.conn,
+                self.log,
+                player_id=player["id"],
+                place_id=player["location_id"],
+                sim_time=self._current_time(),
+                noticed_list=result.get("noticed") or [],
+            )
             bk = bunk_status_for_person(self.conn, player)
             if bk.get("place_id") and bk["place_id"] == player["location_id"]:
                 n_left = int(bk["nights_left"])
@@ -1856,6 +1929,14 @@ class Engine:
             )
             for fid in trace_fact_ids:
                 self._mark_lead_pointed(f"fact:{fid}")
+            record_noticed_requests(
+                self.conn,
+                self.log,
+                player_id=player["id"],
+                place_id=player["location_id"],
+                sim_time=self._current_time(),
+                noticed_list=result.get("noticed") or [],
+            )
             bk = bunk_status_for_person(self.conn, player)
             if bk.get("place_id") and bk["place_id"] == player["location_id"]:
                 n_left = int(bk["nights_left"])
@@ -1914,14 +1995,17 @@ class Engine:
         if not open_ok:
             raise RefusalError(open_reason)
 
-        # Continuous attendance: leaving the workplace forfeits any active station shift at departure
-        # (rolled back automatically if a pending decision gate blocks the move during `_advance_to`).
+        # Continuous attendance: leaving the workplace ends any active station shift at departure
+        # (paying partial hourly wages where the job allows it and recording the boss's reaction;
+        # rolled back automatically if a pending decision gate blocks the move during `_advance_to`).
+        left_shift_details: list[dict[str, Any]] = []
         person_leaves_workplace(
             self.conn,
             self.log,
             person_id=player["id"],
             new_place_id=dest["id"],
             sim_time=self._current_time(),
+            details_out=left_shift_details,
         )
 
         # Advance clock through travel time via the unified spend_time path (never bypasses pending decisions)
@@ -1963,6 +2047,10 @@ class Engine:
             "time": self._current_time(),
             "game_minute": self._game_minute(),
         }
+        if left_shift_details:
+            out_move["shift_left_early"] = project_output_for_viewer(
+                self.conn, player["id"], left_shift_details, storyteller=False
+            )
         friend_visit = maybe_friend_comes_to_find_player(
             self.conn,
             self.log,
@@ -1985,6 +2073,62 @@ class Engine:
             out = self._execute_move_in_tx(destination_query, reason_prefix="move")
             self._update_real_clock_anchor()
             return out
+
+    def commitments(
+        self,
+        *,
+        for_move: str | None = None,
+        for_wait: str | None = None,
+    ) -> dict[str, Any]:
+        """Read-only player-safe inspection of active commitments and any put at risk by a move or wait."""
+        self._sync_real_clock_for_read()
+        with self._read_tx():
+            self._ensure_loaded()
+            player = self._player_row()
+            pid = str(player["id"])
+            now = self._current_time()
+            active = active_commitments_summary(self.conn, pid, now)
+            at_risk: list[dict[str, Any]] = []
+            if for_move:
+                try:
+                    dest = self._resolve_place(for_move)
+                except RefusalError:
+                    dest = None
+                if dest is not None and dest["id"] != player["location_id"]:
+                    route = self.conn.execute(
+                        "SELECT travel_minutes FROM routes WHERE from_place_id = ? AND to_place_id = ?",
+                        (player["location_id"], dest["id"]),
+                    ).fetchone()
+                    if route is not None:
+                        arr_time = add_duration(now, minutes=int(route["travel_minutes"]))
+                        at_risk = commitments_at_risk(
+                            self.conn,
+                            pid,
+                            sim_time=now,
+                            action_kind="move",
+                            target_place_id=str(dest["id"]),
+                            target_time=arr_time,
+                        )
+            elif for_wait:
+                try:
+                    secs = parse_duration_seconds(for_wait, now_iso=now)
+                except ValueError:
+                    secs = 0
+                if secs > 0:
+                    target_time = add_duration(now, seconds=secs)
+                    at_risk = commitments_at_risk(
+                        self.conn,
+                        pid,
+                        sim_time=now,
+                        action_kind="wait",
+                        target_time=target_time,
+                    )
+            out = {
+                "time": now,
+                "active": active,
+                "at_risk": at_risk,
+            }
+            return project_output_for_viewer(self.conn, pid, out, storyteller=False)
 
     def wait(self, duration_spec: str, *, through: bool = False) -> dict[str, Any]:
         with self._write_tx():
@@ -2159,13 +2303,23 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
-            npc = self._resolve_person(with_person, prefer_here=True)
             now = self._current_time()
-            met_ids = met_person_ids(self.conn, player["id"])
-            with_label = npc["id"] if npc["id"] in met_ids else (npc["opaque_ref"] or npc["id"])
+            wp_low = (with_person or "").strip().lower()
+            is_bystander = wp_low in ("bystander", "crowd", "passerby") or wp_low.startswith("bystander:")
+            if is_bystander:
+                target_pid = (
+                    wp_low if wp_low.startswith("bystander:") else f"bystander:{player['location_id']}"
+                )
+                with_label = target_pid
+                npc = None
+            else:
+                npc = self._resolve_person(with_person, prefer_here=True)
+                target_pid = str(npc["id"])
+                met_ids = met_person_ids(self.conn, player["id"])
+                with_label = npc["id"] if npc["id"] in met_ids else (npc["opaque_ref"] or npc["id"])
 
             if has_exchange:
-                if npc["id"] == player["id"]:
+                if target_pid == player["id"]:
                     raise RefusalError("Cannot record an exchange with yourself")
                 next_ex_num = int(get_meta(self.conn, "next_exchange_num", "1") or "1")
                 ex_id = f"ex-{next_ex_num}"
@@ -2181,7 +2335,7 @@ class Engine:
                     payload={
                         "exchange_id": ex_id,
                         "player_id": player["id"],
-                        "person_id": str(npc["id"]),
+                        "person_id": target_pid,
                         "player_said": encode_stored_detail(p_clean),
                         "npc_said": encode_stored_detail(n_clean),
                         "act": str(act or "").strip().lower()[:32],
@@ -2203,6 +2357,8 @@ class Engine:
                     out["subject"] = s_clean
                 return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
 
+            if npc is None:
+                raise RefusalError("Use --player-said / --npc-said when recording a bystander exchange")
             validate_live_interaction(self.conn, player, npc, sim_time=now, verb="record")
             ev = self.log.append(
                 sim_time=now,
@@ -2231,6 +2387,8 @@ class Engine:
         improvised: bool = False,
         notice: str | None = None,
         irreversible: bool = False,
+        free_short_undoable: bool = False,
+        extra_fields: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         next_num = int(get_meta(self.conn, "next_proposal_num", "1") or "1")
         pid = f"prop-{next_num:04d}"
@@ -2264,6 +2422,12 @@ class Engine:
             out["notice"] = notice
         if irreversible:
             out["irreversible"] = True
+        if free_short_undoable:
+            out["free_short_undoable"] = True
+        if extra_fields:
+            for k, v in extra_fields.items():
+                if k not in out and v is not None:
+                    out[k] = v
         return project_output_for_viewer(self.conn, player_id, out, storyteller=False)
 
     def propose_pay(
@@ -2297,9 +2461,135 @@ class Engine:
                 product=product,
                 nights=nights,
             )
+
+            # Prevent money from vanishing into words (Marcus 280-scrip fix):
+            # 1. Lodging reason aimed at a real lodging provider with a non-multiple of nightly rate -> refuse with right way.
+            #    (Paying a non-provider without --product lodging / --nights falls through to the goodwill-only notice below.)
+            if lodging_plan is None and re.search(r"\b(?:bunk|bunks|lodging|pod|pods|rent)\b", reason or "", re.IGNORECASE):
+                from methuselah.lodging import lodging_provider_info
+
+                lprov = lodging_provider_info(self.conn, acc_id, player_row=player)
+                if lprov is not None:
+                    rate = int(lprov["nightly_rate"])
+                    raise RefusalError(
+                        f"Bunk lodging costs {rate} scrip per night; pay an exact multiple of {rate} with --nights (e.g. {rate} for 1 night)."
+                    )
+
+            # 2. Course / certificate payment -> convert to real `course enroll` or refuse with the right command.
+            reason_low = (reason or "").strip().lower()
+            matched_course: dict[str, Any] | None = None
+            for cid, cdef in courses_mod.course_catalog(self.conn).items():
+                cname_low = str(cdef.get("name") or "").lower()
+                c_tokens = [
+                    cid.replace("-", " "),
+                    cname_low,
+                ]
+                if cid == "vacuum-safety-cert":
+                    c_tokens.extend(["vacuum safety", "vacuum cert", "suit drill", "safety certificate"])
+                elif cid == "bot-operator-check":
+                    c_tokens.extend(["bot operator", "loader-bot", "bot check"])
+                elif cid == "medical-fitness-stamp":
+                    c_tokens.extend(["medical fitness", "medical stamp", "fitness stamp"])
+                elif cid == "piloting-ticket":
+                    c_tokens.extend(["piloting ticket", "pilot ticket"])
+                if any(tok and tok in reason_low for tok in c_tokens):
+                    matched_course = cdef
+                    break
+            if matched_course is not None:
+                cid = str(matched_course["id"])
+                c_price = int(matched_course["price"])
+                c_loc = str(matched_course["location_id"])
+                c_examiner = str(matched_course.get("examiner_id") or "")
+                c_issuer = str(matched_course.get("issuer_account") or "")
+                if acc_id in (c_examiner, c_issuer) and player["location_id"] == c_loc and amount == c_price:
+                    # Convert directly into the real course enrollment proposal so confirming enrolls & starts drills!
+                    course = courses_mod.validate_course_enroll(
+                        self.conn, cid, person_row=player, sim_time=self._current_time()
+                    )
+                    return self._create_proposal(
+                        action_type="course_enroll",
+                        summary=f"Enroll in {course['name']} for {c_price} scrip",
+                        params={"course_id": cid, "price": c_price},
+                        cost={"money": c_price, "minutes": 0},
+                    )
+                if acc_id in (c_examiner, c_issuer):
+                    raise RefusalError(
+                        f"Do not use plain pay for {matched_course['name']} ({c_price} scrip); "
+                        f"at {c_loc} use: course enroll {cid} (or course exam {cid} for a retake)."
+                    )
+                raise RefusalError(
+                    f"{target_label} does not run {matched_course['name']}; "
+                    f"enroll at {c_loc} for {c_price} scrip using: course enroll {cid}."
+                )
+
+            # 3. Apprenticeship / teaching / lessons payment -> refuse with exact `apprentice ask` command.
+            if re.search(
+                r"\b(?:apprentice|apprenticeship|lessons?|tuition|mentoring|coaching|shop\s+talk|bench\s+time)\b",
+                reason_low,
+            ):
+                from methuselah.skills import RANK_ORDER, effective_skill_rank, skill_catalog
+
+                taught_skills: list[str] = []
+                if _person is not None:
+                    now_ts = self._current_time()
+                    for sk_row in self.conn.execute(
+                        "SELECT skill_id FROM person_skills WHERE person_id = ? ORDER BY level DESC",
+                        (_person["id"],),
+                    ).fetchall():
+                        rk = effective_skill_rank(self.conn, str(_person["id"]), str(sk_row["skill_id"]), now_ts)
+                        if RANK_ORDER.get(rk, 0) >= RANK_ORDER["expert"]:
+                            taught_skills.append(str(sk_row["skill_id"]))
+                if taught_skills:
+                    chosen_sk = taught_skills[0]
+                    sk_cat = skill_catalog(self.conn)
+                    for sid in taught_skills:
+                        sname = str((sk_cat.get(sid) or {}).get("name") or sid).lower()
+                        if sid in reason_low or sname in reason_low:
+                            chosen_sk = sid
+                            break
+                    raise RefusalError(
+                        f"Do not use plain pay for training with {target_label}; "
+                        f"use: apprentice ask {target_label} {chosen_sk} --fee {amount}."
+                    )
+                raise RefusalError(
+                    f"{target_label} does not sell lessons or shop talk through plain payment; "
+                    "check available teachers in scene or with `masters`."
+                )
+
+            # 4. Discovered ship fault repair payment -> refuse with exact repair path (strictly gated by player knowledge!)
+            if re.search(r"\b(?:seal\s+repair|hull\s+repair|cargo\s+seal|repair\s+loan|fix\s+the\s+seal)\b", reason_low):
+                from methuselah.improvise import _physical_fault_context
+
+                for srow in self.conn.execute(
+                    "SELECT id, name FROM ships WHERE status IN ('berthed', 'docked')"
+                ).fetchall():
+                    fctx = _physical_fault_context(self.conn, subj_id=str(srow["id"]), key="seal_leak_kpa_hr")
+                    if fctx is None:
+                        continue
+                    disc_fid = fctx.get("discovery_fact_id")
+                    if not disc_fid or not person_knows(self.conn, player["id"], str(disc_fid)):
+                        continue
+                    if acc_id == str(fctx.get("fitter_id") or ""):
+                        raise RefusalError(
+                            f"Do not use plain pay for the {srow['name']} seal repair; "
+                            "use the repair action in `act` or `attempt` with a `repair` act."
+                        )
+
             bal = account_balance(self.conn, player["id"])
             if bal < amount:
                 raise RefusalError(f"Insufficient funds: have {bal} scrip, need {amount}")
+
+            # 5. If this is neither lodging nor a meal/drink from a food vendor, warn clearly that it buys only goodwill!
+            is_food_purchase = _is_food_vendor(self.conn, acc_id) and bool(
+                _MEAL_FOOD_RE.search(reason or "") or _DRINK_ONLY_RE.search(reason or "")
+            )
+            goodwill_notice: str | None = None
+            if lodging_plan is None and not is_food_purchase:
+                goodwill_notice = (
+                    "Goodwill transfer only: this payment buys no course, lodging, lesson, repair, passage, "
+                    "or engine service—only goodwill. Tell the player plainly before confirming."
+                )
+
             pay_params: dict[str, Any] = {
                 "to_account": acc_id,
                 "amount": amount,
@@ -2318,6 +2608,8 @@ class Engine:
                 summary=f"Pay {amount} scrip to {target_ref} for: {protect_player_text(reason)}",
                 params=pay_params,
                 cost={"money": amount, "minutes": 0},
+                notice=goodwill_notice,
+                extra_fields={"to": target_ref, "reason": protect_player_text(reason)},
             )
 
     def _validate_tell_live(
@@ -2420,19 +2712,27 @@ class Engine:
                 actor_id=self._player_id(),
                 cancel_reason=f"promise_{status}",
             )
-            delta = 10 if status == "kept" else -15
-            self.log.append(
-                sim_time=now,
-                event_type="relationship_updated",
-                actor_id=row["promisee_id"],
-                visibility="private",
-                payload={
-                    "person_id": row["promisee_id"],
-                    "target_id": row["promiser_id"],
-                    "trust_delta": delta,
-                    "note": f"Promise {status}: {row['summary']}",
-                },
-            )
+            if status == "kept":
+                apply_kept_promise_trust(
+                    self.conn,
+                    self.log,
+                    promise_id=promise_id,
+                    promiser_id=str(row["promiser_id"]),
+                    promisee_id=str(row["promisee_id"]),
+                    created_seq=int(row["created_event_seq"]),
+                    summary=str(row["summary"] or ""),
+                    sim_time=now,
+                )
+            else:
+                apply_capped_trust_gain(
+                    self.conn,
+                    self.log,
+                    sim_time=now,
+                    npc_id=str(row["promisee_id"]),
+                    target_id=str(row["promiser_id"]),
+                    delta=-15,
+                    note=f"Promise broken: {row['summary']}",
+                )
             return {"promise_id": promise_id, "status": status, "time": now}
 
     def promise_list(self, *, open_only: bool = False, storyteller: bool = False) -> dict[str, Any]:
@@ -3573,6 +3873,7 @@ class Engine:
                 if berth_act is None:
                     raise
                 self._validate_berth_inspection_live(berth_act["ship_id"], player)
+                berth_mins = int(berth_act["cost"]["minutes"])
                 return self._create_proposal(
                     action_type="act",
                     summary=berth_act["label"],
@@ -3581,9 +3882,10 @@ class Engine:
                         "action_id": berth_act["id"],
                         "berth_ship_id": berth_act["ship_id"],
                         "label": berth_act["label"],
-                        "cost_minutes": int(berth_act["cost"]["minutes"]),
+                        "cost_minutes": berth_mins,
                     },
-                    cost={"money": 0, "minutes": int(berth_act["cost"]["minutes"])},
+                    cost={"money": 0, "minutes": berth_mins},
+                    free_short_undoable=(berth_mins < 30),
                 )
             label = render_prose(act.get("label", act["id"]), bindings, self.conn, player["id"])
             if cost_minutes > 0:
@@ -3596,12 +3898,18 @@ class Engine:
                     allow_active_shift=False,
                     is_self=True,
                 )
+            fsu = _act_is_free_short_undoable(
+                act,
+                cost_money=cost_money,
+                cost_minutes=cost_minutes,
+            )
             return self._create_proposal(
                 action_type="act",
                 summary=label,
                 params={"situation_id": sit["id"], "action_id": act["id"]},
                 cost={"money": cost_money, "minutes": cost_minutes},
                 irreversible=_act_effects_are_irreversible(act, cost_money=cost_money),
+                free_short_undoable=fsu,
             )
 
     def propose_attempt(self, *, text: str, acts: list[dict[str, Any]]) -> dict[str, Any]:
@@ -4285,7 +4593,10 @@ class Engine:
                 npc_loc, _ = effective_person_location(self.conn, npc_row, now)
                 if npc_row["status"] != "alive" or npc_loc != player["location_id"]:
                     raise RefusalError("The person who made that request is no longer here")
-                states = person_request_states(self.conn, str(npc_row["id"]))
+                exp = player_request_exposure(self.conn, player["id"], req_id)
+                if exp is None or exp["seen_via"] not in ("raised", "noticed"):
+                    raise RefusalError("Unknown request")
+                states = person_request_states(self.conn, str(npc_row["id"]), world=True)
                 st = states.get(req_id)
                 if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
                     raise RefusalError(f"Request '{req_id}' is already {st['status']}")
@@ -4296,7 +4607,7 @@ class Engine:
                     player_id=player["id"],
                     place_id=player["location_id"],
                     sim_time=now,
-                    check_schedule=(st is None),
+                    check_schedule=False,
                 )
                 if not ok_cond:
                     raise RefusalError(f"Request '{req_id}' is no longer available ({cond_reason})")
@@ -4362,27 +4673,17 @@ class Engine:
                             location_id=player["location_id"],
                         )
                 if trust_delta != 0:
-                    cur_rel = self.conn.execute(
-                        "SELECT trust, kind FROM relationships WHERE person_id = ? AND target_id = ?",
-                        (str(npc_row["id"]), player["id"]),
-                    ).fetchone()
-                    cur_t = int(cur_rel["trust"]) if cur_rel is not None else 0
-                    new_t = max(-100, min(100, cur_t + trust_delta))
-                    self.log.append(
+                    applied_td, _ = apply_capped_trust_gain(
+                        self.conn,
+                        self.log,
                         sim_time=now,
-                        event_type="relationship_updated",
-                        actor_id=str(npc_row["id"]),
+                        npc_id=str(npc_row["id"]),
+                        target_id=str(player["id"]),
+                        delta=trust_delta,
+                        note=f"Completed request: {rd.get('title') or req_id}",
                         location_id=player["location_id"],
-                        visibility="private",
-                        payload={
-                            "person_id": str(npc_row["id"]),
-                            "target_id": player["id"],
-                            "trust": new_t,
-                            "delta": trust_delta,
-                            "kind": cur_rel["kind"] if cur_rel is not None else "acquaintance",
-                            "note": f"Completed request: {rd.get('title') or req_id}",
-                        },
                     )
+                    trust_delta = applied_td
                 outcomes = rd.get("outcomes") if isinstance(rd.get("outcomes"), dict) else {}
                 done_line = str(outcomes.get("done") or f"Completed {rd.get('title') or req_id}.")
                 self.log.append(
@@ -4394,6 +4695,7 @@ class Engine:
                     payload={
                         "request_id": req_id,
                         "person_id": str(npc_row["id"]),
+                        "player_id": player["id"],
                         "status": "done",
                         "outcome_text": done_line,
                     },
@@ -4500,6 +4802,7 @@ class Engine:
                     payload={
                         "detail_id": det_id,
                         "person_id": target_pid,
+                        "player_id": player["id"],
                         "subject": subj,
                         "text": encode_stored_detail(cleaned),
                     },
@@ -4544,6 +4847,7 @@ class Engine:
                 payload={
                     "detail_id": det_id,
                     "person_id": str(npc["id"]),
+                    "player_id": player["id"],
                     "subject": subj,
                     "text": encode_stored_detail(cleaned),
                 },
@@ -4628,8 +4932,6 @@ class Engine:
                 pid = str(prow["id"])
                 loc, _ = effective_person_location(self.conn, prow, now)
                 here = prow["status"] == "alive" and loc == player["location_id"]
-                if not here and pid not in met_ids:
-                    continue
                 for req in person_visible_requests(
                     self.conn,
                     prow,
@@ -4642,24 +4944,6 @@ class Engine:
                     req_copy["person"] = pid if pid in met_ids else prow["opaque_ref"]
                     req_copy["person_name"] = prow["name"] if pid in met_ids else prow["opaque_ref"]
                     out_reqs.append(req_copy)
-            noticed_here = scene_noticed_requests(self.conn, player["id"], player["location_id"], now)
-            seen_rids = {r["id"] for r in out_reqs}
-            for nr in noticed_here:
-                if nr["id"] not in seen_rids:
-                    out_reqs.append(
-                        {
-                            "id": nr["id"],
-                            "title": nr["title"],
-                            "status": "noticed",
-                            "spoken": False,
-                            "scene_cue": nr["cue"],
-                            "cost": nr["cost"],
-                            "reward": nr["reward"],
-                            "person": nr["person"],
-                            "person_name": nr["person"],
-                            "active_now": True,
-                        }
-                    )
             return project_output_for_viewer(
                 self.conn,
                 player["id"],
@@ -4682,10 +4966,17 @@ class Engine:
             npc_loc, _ = effective_person_location(self.conn, npc_row, now)
             if npc_row["status"] != "alive" or npc_loc != player["location_id"]:
                 raise RefusalError("Unknown request")
-            states = person_request_states(self.conn, str(npc_row["id"]))
-            st = states.get(str(rd["id"]))
-            if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
-                raise RefusalError(f"That request is already {st['status']}.")
+            # 7a: A request cannot be acted on until this resident raised it with THIS player
+            # or THIS player noticed an unspoken cue in look/scene. Refusal never leaks existence.
+            exp = player_request_exposure(self.conn, player["id"], str(rd["id"]))
+            if exp is None or exp["seen_via"] not in ("raised", "noticed"):
+                raise RefusalError("Unknown request")
+            world_states = person_request_states(self.conn, str(npc_row["id"]), world=True)
+            wst = world_states.get(str(rd["id"]))
+            if exp["status"] in TERMINAL_REQUEST_STATUSES:
+                raise RefusalError(f"That request is already {exp['status']}.")
+            if wst is not None and wst["status"] in TERMINAL_REQUEST_STATUSES:
+                raise RefusalError(f"That request is already {wst['status']}.")
             ok_cond, _ = check_request_conditions(
                 self.conn,
                 npc_row,
@@ -4693,7 +4984,7 @@ class Engine:
                 player_id=player["id"],
                 place_id=player["location_id"],
                 sim_time=now,
-                check_schedule=(st is None),
+                check_schedule=False,
             )
             if not ok_cond:
                 raise RefusalError("Unknown request")
@@ -4759,11 +5050,17 @@ class Engine:
                 raise RefusalError("Unknown request")
             npc_row, rd = found
             npc_loc, _ = effective_person_location(self.conn, npc_row, now)
-            states = person_request_states(self.conn, str(npc_row["id"]))
-            st = states.get(str(rd["id"]))
+            # 7a: Cannot refuse or fail a request this player has never had raised or noticed.
+            exp = player_request_exposure(self.conn, player["id"], str(rd["id"]))
+            if exp is None or exp["seen_via"] not in ("raised", "noticed"):
+                raise RefusalError("Unknown request")
+            world_states = person_request_states(self.conn, str(npc_row["id"]), world=True)
+            wst = world_states.get(str(rd["id"]))
             here = npc_row["status"] == "alive" and npc_loc == player["location_id"]
-            if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
-                raise RefusalError(f"That request is already {st['status']}.")
+            if exp["status"] in TERMINAL_REQUEST_STATUSES:
+                raise RefusalError(f"That request is already {exp['status']}.")
+            if wst is not None and wst["status"] in TERMINAL_REQUEST_STATUSES:
+                raise RefusalError(f"That request is already {wst['status']}.")
             ok_cond, _ = check_request_conditions(
                 self.conn,
                 npc_row,
@@ -4771,11 +5068,9 @@ class Engine:
                 player_id=player["id"],
                 place_id=player["location_id"] if here else None,
                 sim_time=now,
-                check_schedule=(st is None),
+                check_schedule=False,
             )
-            if st is None and (not here or not ok_cond):
-                raise RefusalError("Unknown request")
-            if st is not None and not ok_cond and status == "failed":
+            if not ok_cond and status == "failed":
                 raise RefusalError("That request is no longer active.")
             outcomes = rd.get("outcomes") if isinstance(rd.get("outcomes"), dict) else {}
             outcome_text = str(outcomes.get(status) or f"Request '{rd.get('title') or rd['id']}' marked {status}.")
@@ -4788,6 +5083,7 @@ class Engine:
                 payload={
                     "request_id": str(rd["id"]),
                     "person_id": str(npc_row["id"]),
+                    "player_id": player["id"],
                     "status": status,
                     "outcome_text": outcome_text,
                 },
@@ -4861,6 +5157,8 @@ class Engine:
                 sim_time=now,
                 request_id=request_id,
             )
+            if request_id and chosen_req is None:
+                raise RefusalError("Unknown request")
             question_text = str((chosen_req or {}).get("ask_player") or "A question they asked you")
             req_id_val = str(chosen_req["id"]) if chosen_req else None
             next_ans_num = int(get_meta(self.conn, "next_answer_num", "1") or "1")
@@ -4874,6 +5172,7 @@ class Engine:
                 payload={
                     "answer_id": ans_id,
                     "person_id": str(npc["id"]),
+                    "player_id": player["id"],
                     "request_id": req_id_val,
                     "question": question_text,
                     "answer": encode_stored_detail(cleaned),

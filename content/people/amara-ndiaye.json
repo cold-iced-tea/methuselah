@@ -412,7 +412,7 @@
           "fri"
         ],
         "from": "08:10",
-        "to": "12:00",
+        "to": "18:30",
         "place": "docks-concourse"
       },
       "pitch": "Lift B jammed and I need ten minutes to tag two incoming lockers. Keep one boot on this empty crate spot—don't touch the mail straps—and I'll slip you 4 scrip and owe you a courier tip.",
@@ -425,19 +425,56 @@
         "money": 4,
         "trust_delta": 15
       },
-      "drift_after_days": 24,
+      "drift_after_days": 38,
       "outcomes": {
         "done": "She trots back grinning, cuffs bright with tape. 'Nothing tipped, nobody pinched it. Four scrip.'",
         "refused": "She hitches the strap higher. 'No sweat, I'll haul the stack myself.'",
         "failed": "She catches the empty crate drifting three feet off the strip. 'Hey—good try, least the mail's untouched.'",
-        "drift": "Amara hauled her Lift B crates solo and kept her crooked mouth-organ tucked inside her satchel."
+        "drift": "Tunde stepped in on Lift B while you were elsewhere, hauling the jammed locker crate with Amara before the shift bell."
       },
       "drift_effects": [
         {
           "type": "place_notice",
           "place": "docks-concourse",
-          "key": "lift-b-recital",
-          "text": "Beside Lift B on Docks Concourse: The freight shaft hums flatly with nobody playing Saturday reeds."
+          "key": "amara-lift-b-recital",
+          "text": "Lift B locker wall: Tunde and Amara chalked a quick grease schedule beside the freed parcel chute."
+        },
+        {
+          "type": "set_flag",
+          "flag": "amara_thread_outcome",
+          "value": "drifted_with_tunde"
+        },
+        {
+          "type": "adjust_trust",
+          "person": "amara-ndiaye",
+          "other": "tunde-bhatt",
+          "delta": 8,
+          "note": "Tunde covered Lift B locker clearance when Amara needed a hand."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "amara-ndiaye",
+          "audience": "world",
+          "topics": [
+            "lift",
+            "crate",
+            "parcel",
+            "tunde",
+            "docks"
+          ],
+          "text": "While you were tied up elsewhere, Tunde helped me wrestle that jammed Lift B parcel rack clear—cost me two cups of broth, worth every drop."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "tunde-bhatt",
+          "audience": "world",
+          "topics": [
+            "lift",
+            "amara",
+            "crate",
+            "docks"
+          ],
+          "text": "Helped Amara unjam Lift B last week when nobody else was around—she let me keep the spare buckle strap off the shipping frame."
         }
       ]
     },

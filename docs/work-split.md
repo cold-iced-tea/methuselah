@@ -216,3 +216,24 @@ From docs/playtests/round-3/marcus.md and dee.md, and from Kash: EVE Online, Run
 4. **Specialists are scarce.** There are far more skills than one life can master, and they support each other in families. Each trade has a few known names at the top, with reputations, who can be met, worked under, rivalled and one day passed. Jobs above a level ask for proof: a card, a reference, or having done it. Prices follow how few people can do a thing.
 5. **Teachers and apprentices.** A master takes an apprentice for reasons: trust, a debt, a gift, need. An apprentice learns faster and owes something. Kash has decided that an heir trained as an apprentice keeps part of the dead master's skill, and an untrained heir starts fresh. Default: the apprentice's own skill, raised toward half of the master's lead over them. Keep the figure in one place.
 6. **Robots do the ordinary work.** Machines set the floor on what routine labour earns. What people are paid for is judgement, being answerable, access, trust and odd cases. Robots can be rented by a skilled person to multiply what they do.
+
+## Seventeenth additions: the truth moves things
+
+From docs/playtests/round-4. Rafe proved a ship's inspection meant nothing, and the board went on saying clean. "Memory without a consequence is a diary."
+
+1. **Public facts move.** When something true becomes known to someone whose business it is, the public record follows: a board drops a word, a wage rises, a hand does not sign, a captain answers, a clerk files a correction. It takes the time it would take, others can argue or bury it, and it stays changed. A person who has told the player they see the contradiction does not go back to the old line.
+2. **Every refusal has a door.** Someone who cannot act names who can, that person exists, and the player can get there from here. A place that people name can be walked to by name, with the time stated.
+3. **The boards carry life, not only wages.** Lost things, names, rooms, music, warnings, complaints, thanks, things for sale, corrections, news of what residents did. They come from what is happening in the world, and change daily.
+4. **An appointment is an event.** A promised hour is in the recap and in what is due next, in the words it was made in. The player can go straight to it. When it comes, it is played as a scene, and it was worth waiting for. Missing it matters.
+5. **A stranger can become someone.** If the player stays with a passer-by and asks their name, they get one, with a place and hours, and are there next time. They have the world's shared names and ways, hold no secret or office, and cannot be used for gain.
+6. **The machinery is never heard.** No note about what was or was not recorded reaches the player.
+
+## Eighteenth additions: a life goes on
+
+What follows after an authored thread must be a life, not a chore. The first set of reusable parts (borrow a tool, sort a crate, trim a screw) is the errand desk again.
+
+1. **Lives turn on what people care about**: money, love, a child, a parent, a quarrel, work won or lost, health, a move, a secret kept from a friend, faith, pride, a debt, growing old or refusing to, someone copied, someone gone to the belt, a letter from Earth. A resident's life file says which of these can touch them and how.
+2. **The engine keeps the facts; the storyteller finds the words.** A turn in a life is structured: who, what changed, why now, what they want, what stands in the way, who else is touched, what they would say to a stranger, to an acquaintance and to a friend, and what happens if nobody helps. It is not a sentence with blanks. The storyteller speaks it in that person's voice, and what was said is remembered.
+3. **One turn causes another.** A turn changes standing facts (household, job, money, health, home, ties), and those facts decide which turns can come next, for them and for others. Two residents' turns can meet.
+4. **Mostly not about the player.** Most turns are seen, heard of or confided, and ask nothing. When there is a part for the player it is a real choice, with something to lose, and seldom a task with a wage.
+5. **Few and slow.** At any time perhaps a third of the residents have something under way, over weeks or months, and quiet is allowed.

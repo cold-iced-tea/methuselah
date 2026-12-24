@@ -1,0 +1,183 @@
+{
+  "id": "life-parts-circumstances",
+  "version": 1,
+  "authored_flag_map": {
+    "loft_echo_outcome:choir_echo_open": "aftermath_choir_open",
+    "loft_echo_outcome:quiet_hours_enforced": "aftermath_quiet_enforced",
+    "loft_echo_outcome:half_baffle_compromise": "aftermath_shared_compromise",
+    "loft_echo_outcome:drifted_kofi_curtain": "aftermath_drifted_helper",
+    "adaeze_quiet_outcome:drifted_kofi_curtain": "aftermath_drifted_helper",
+    "emeka_thread_outcome:drifted_with_petra": "aftermath_drifted_helper",
+    "amara_thread_outcome:drifted_with_tunde": "aftermath_drifted_helper",
+    "wanjiru_thread_outcome:drifted_with_meera": "aftermath_drifted_helper",
+    "tunde_thread_outcome:drifted_with_amara": "aftermath_drifted_helper",
+    "petra_thread_outcome:drifted_with_emeka": "aftermath_drifted_helper",
+    "leocadia_thread_outcome:drifted_with_sunniva": "aftermath_drifted_helper",
+    "chidi_thread_outcome:drifted_with_amara": "aftermath_drifted_helper",
+    "jorgen_thread_outcome:drifted_with_dov": "aftermath_drifted_helper",
+    "sunniva_thread_outcome:drifted_with_leocadia": "aftermath_drifted_helper",
+    "mariam_thread_outcome:drifted_with_harun": "aftermath_drifted_helper"
+  },
+  "circumstances": {
+    "aftermath_choir_open": {
+      "label": "Open-space upkeep after winning a room dispute",
+      "hooks": [
+        "With the Thursday echo nights still drawing extra boots through here,",
+        "Since that acoustic vote stayed open and twice as many folks drop by,",
+        "Keeping the open rehearsal slot smooth means staying ahead of wear—",
+        "Now that the open-room ruling brought regular traffic back,"
+      ],
+      "preferred_templates": ["host-small-gathering", "tune-shared-fixture", "mediate-corridor-grumble", "test-quiet-upgrade"]
+    },
+    "aftermath_quiet_enforced": {
+      "label": "Adapting after strict quiet-hour rules took hold",
+      "hooks": [
+        "Since the strict quiet hours clamped down on the old schedule,",
+        "Working around the new afternoon hush has shifted half my timing—",
+        "With the posted quiet board locking down the usual slot,",
+        "Ever since the quiet ruling forced us to juggle hours,"
+      ],
+      "preferred_templates": ["swap-shift-slot", "test-quiet-upgrade", "improvise-spare-part", "deliver-courtesy-note"]
+    },
+    "aftermath_shared_compromise": {
+      "label": "Maintaining a shared compromise across neighbors",
+      "hooks": [
+        "Keeping the shared compromise running fair takes regular upkeep—",
+        "That middle-ground fix held up well, though the hardware needs a check—",
+        "Since both corridors signed off on the shared arrangement,",
+        "Now that neither side is glaring across the bulkhead,"
+      ],
+      "preferred_templates": ["tune-shared-fixture", "winterize-seals-check", "deliver-courtesy-note", "swap-shift-slot"]
+    },
+    "aftermath_drifted_helper": {
+      "label": "Repaying a neighbor who stepped in while you were away",
+      "hooks": [
+        "Since {partner} bailed me out last month while things were stretched thin,",
+        "After {partner} stepped in on the fly to keep things from stalling,",
+        "Now that {partner}'s quick patch bought us a few quiet weeks,",
+        "Still owe {partner} a clean turn after they covered my bench earlier—"
+      ],
+      "preferred_templates": ["repay-helper-favour", "borrow-and-return-tool", "deliver-courtesy-note", "recover-misplaced-kit"]
+    },
+    "aftermath_refused_solo": {
+      "label": "Coping after handling an earlier job solo",
+      "hooks": [
+        "Had to cobble that last mess together on my own, and the rough edge shows—",
+        "After muddling through the earlier rush solo,",
+        "Doing the last stretch shorthanded left a few loose ends behind—",
+        "Since I patched the previous tangle alone on a tight clock,"
+      ],
+      "preferred_templates": ["unspoken-fixture-rattle", "improvise-spare-part", "unspoken-supply-sort", "winterize-seals-check"]
+    },
+    "aftermath_failed_patch": {
+      "label": "Salvaging a botched earlier attempt",
+      "hooks": [
+        "After the last hasty fix slipped loose before the week was out,",
+        "Still cleaning up after that first rough try went sideways—",
+        "Learned my lesson from the last fumbled repair—",
+        "Before the old workaround gives out a second time,"
+      ],
+      "preferred_templates": ["improvise-spare-part", "borrow-and-return-tool", "test-quiet-upgrade", "unspoken-fixture-rattle"]
+    },
+    "aftermath_returned_voyage": {
+      "label": "Catching up after returning to Ceres from a run",
+      "hooks": [
+        "Just got my sea legs off the deck plates and found a whole stack waiting—",
+        "Nine weeks out-system and half the locker tags went crooked—",
+        "Coming back into Ceres spin always dumps a week of catch-up on the bench—",
+        "First week back off the gantry and the gear is already complaining—"
+      ],
+      "preferred_templates": ["recover-misplaced-kit", "audit-tally-slips", "unspoken-supply-sort", "deliver-courtesy-note"]
+    },
+    "aftermath_new_routine": {
+      "label": "Growing a new station routine that took root",
+      "hooks": [
+        "Now that the new weekly rhythm actually caught on with the regulars,",
+        "Ever since that last project turned into a steady habit here,",
+        "With more folks stopping by since last quarter's change,",
+        "Keeping a good new habit tidy takes a second pair of eyes—"
+      ],
+      "preferred_templates": ["host-small-gathering", "train-new-hand-briefing", "audit-tally-slips", "tune-shared-fixture"]
+    },
+    "aftermath_worn_gear": {
+      "label": "Heavy use wearing down workspace fixtures",
+      "hooks": [
+        "Months of nonstop spin finally chewed into the brass mounts here—",
+        "Heavy traffic this quarter left half the fittings rattling—",
+        "The old brackets held out all season until this morning's shift—",
+        "Spin vibration has been working these bolts loose since last month—"
+      ],
+      "preferred_templates": ["unspoken-fixture-rattle", "winterize-seals-check", "borrow-and-return-tool", "test-quiet-upgrade"]
+    },
+    "aftermath_debt_to_neighbor": {
+      "label": "Settling a borrowed-tool or supply favour",
+      "hooks": [
+        "Promised {partner} I'd send something useful back down their corridor—",
+        "Borrowed {partner}'s spare kit twice already and hate staying in arrears—",
+        "Time to square the small favour {partner} did for my bench—",
+        "Want to return {partner}'s kit cleaner than when I borrowed it—"
+      ],
+      "preferred_templates": ["repay-helper-favour", "deliver-courtesy-note", "recover-misplaced-kit", "borrow-and-return-tool"]
+    },
+    "aftermath_short_supply": {
+      "label": "Improvising through thin carrier deliveries",
+      "hooks": [
+        "Carrier crates came in light again, so we're stretching what's on the shelf—",
+        "With fresh spares delayed past the outer berth window,",
+        "Two supply runs ran short this month, leaving thin margins here—",
+        "Shelf stock dipped lower than the tally board admitted—"
+      ],
+      "preferred_templates": ["unspoken-supply-sort", "improvise-spare-part", "audit-tally-slips", "repay-helper-favour"]
+    },
+    "aftermath_schedule_clash": {
+      "label": "Resolving overlapping shift and corridor hours",
+      "hooks": [
+        "Two shift rotations started colliding right outside this hatch—",
+        "New tram and berth timings stacked everybody into the same half-hour—",
+        "Ever since the quarter rota slid twenty minutes late,",
+        "Crowded turnover hours have folks tripping over each other here—"
+      ],
+      "preferred_templates": ["swap-shift-slot", "mediate-corridor-grumble", "train-new-hand-briefing", "host-small-gathering"]
+    },
+    "aftermath_record_backlog": {
+      "label": "Clearing accumulated tallies and sign-off slips",
+      "hooks": [
+        "Quarterly sign-offs piled up faster than anybody could stamp them—",
+        "Three weeks of scribbled chalk marks never made it onto clean sheets—",
+        "Half the drawer tallies don't match the corridor board anymore—",
+        "Before the quarterly ledger check locks the filing drawer,"
+      ],
+      "preferred_templates": ["audit-tally-slips", "unspoken-ledger-mismatch", "train-new-hand-briefing", "deliver-courtesy-note"]
+    },
+    "aftermath_new_contact": {
+      "label": "Following up with an expanding circle of colleagues",
+      "hooks": [
+        "{partner} put in a good word and sent two fresh faces my way—",
+        "Ever since {partner} linked our benches up last month,",
+        "Word got around from {partner}'s deck that we run a tidy shop—",
+        "New folks keep stopping by after {partner} pointed them here—"
+      ],
+      "preferred_templates": ["train-new-hand-briefing", "host-small-gathering", "deliver-courtesy-note", "repay-helper-favour"]
+    },
+    "aftermath_civic_friction": {
+      "label": "Smoothing corridor tensions after a public notice",
+      "hooks": [
+        "Last month's posted notice ruffled a few shoulders down the corridor—",
+        "Folk from the next deck keep muttering over the board rules—",
+        "Before a petty corridor squabble turns into a formal filing,",
+        "A quiet word now beats a loud committee row next Tuesday—"
+      ],
+      "preferred_templates": ["mediate-corridor-grumble", "swap-shift-slot", "tune-shared-fixture", "deliver-courtesy-note"]
+    },
+    "aftermath_seasonal_check": {
+      "label": "Routine quarterly inspection and upkeep",
+      "hooks": [
+        "Quarterly deck inspection is rolling around again next week—",
+        "Every three months the air seals and hinges ask for honest grease—",
+        "Time for the quiet quarter-turn check before anything snaps—",
+        "Regular upkeep beats emergency patches every single time—"
+      ],
+      "preferred_templates": ["winterize-seals-check", "unspoken-ledger-mismatch", "test-quiet-upgrade", "recover-misplaced-kit"]
+    }
+  }
+}

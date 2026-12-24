@@ -111,9 +111,14 @@ _CALENDAR_MONTH_DAY_RE = re.compile(
     re.IGNORECASE,
 )
 
+_CLOCK_UNTIL_RE = re.compile(
+    r"^(?:(?:until|by|to|at)\s+)?(?:(tomorrow|tonight|today)\s+(?:at\s+)?)?(\d{1,2}):(\d{2})$",
+    re.IGNORECASE,
+)
+
 
 def parse_duration_seconds(spec: str | int | float, *, now_iso: str | None = None) -> int:
-    """Parse duration like '90m', '4h', '2d', '12w', '6h10m', or a weekday/date ('Friday', 'tomorrow', '16 August')."""
+    """Parse duration like '90m', '4h', '2d', '12w', '6h10m', 'until 18:00', or a weekday/date ('Friday', 'tomorrow', '16 August')."""
     if isinstance(spec, (int, float)):
         if spec < 0:
             raise ValueError(f"Duration must be non-negative: {spec}")
@@ -125,6 +130,20 @@ def parse_duration_seconds(spec: str | int | float, *, now_iso: str | None = Non
         raise ValueError(f"Duration '{spec}' must include a unit (s, m, h, d, w)")
 
     low = text.lower()
+    # Explicit clock target like "until 18:00", "18:00", "tomorrow 05:30"
+    clk_m = _CLOCK_UNTIL_RE.match(text)
+    if clk_m:
+        day_word = (clk_m.group(1) or "").lower()
+        hh, mm = int(clk_m.group(2)), int(clk_m.group(3))
+        if not (0 <= hh <= 23 and 0 <= mm <= 59):
+            raise ValueError(f"Invalid clock time in duration: '{spec}'")
+        base_dt = parse_sim_time(now_iso or DEFAULT_START_TIME)
+        target = base_dt.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        if day_word == "tomorrow":
+            target += timedelta(days=1)
+        elif target <= base_dt:
+            target += timedelta(days=1)
+        return int((target - base_dt).total_seconds())
     # Natural relative words & weekdays (Ninth additions: durations accept weekdays)
     if low in ("tomorrow", "tonight", "next day") or _WEEKDAY_SPEC_RE.match(text) or _CALENDAR_DAY_MONTH_RE.match(text) or _CALENDAR_MONTH_DAY_RE.match(text):
         base_dt = parse_sim_time(now_iso or DEFAULT_START_TIME)

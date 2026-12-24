@@ -16,9 +16,18 @@
   "requires": {
     "certificate": "vacuum-safety-cert",
     "or_proof": [
-      {"skill": {"id": "hull-and-seals", "min_rank": "expert"}},
-      {"apprentice_of": "petra-solis", "skill_id": "hull-and-seals"}
+      {
+        "skill": {
+          "id": "hull-and-seals",
+          "min_rank": "expert"
+        }
+      },
+      {
+        "apprentice_of": "petra-solis",
+        "skill_id": "hull-and-seals"
+      }
     ]
   },
-  "notes": "High-scarcity structural pressure welding on alloy coamings and bulkhead patches. Requires a Vacuum Safety Certificate plus expert hull fitting or apprenticeship under Petra Solis. Four hours, 135 scrip."
+  "notes": "High-scarcity structural pressure welding on alloy coamings and bulkhead patches. Requires a Vacuum Safety Certificate plus expert hull fitting or apprenticeship under Petra Solis. Four hours, 135 scrip.",
+  "partial_pay": false
 }

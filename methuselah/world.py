@@ -78,7 +78,10 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("dialogue_told", _apply_noop)
     event_log.register("person_detail_recorded", _apply_person_detail_recorded)
     event_log.register("person_request_raised", _apply_person_request_raised)
+    event_log.register("person_request_noticed", _apply_person_request_noticed)
     event_log.register("person_request_updated", _apply_person_request_updated)
+    event_log.register("life_thread_generated", _apply_life_thread_generated)
+    event_log.register("heir_knowledge_inherited", _apply_heir_knowledge_inherited)
     event_log.register("player_question_answered", _apply_player_question_answered)
     event_log.register("person_exchange_recorded", _apply_person_exchange_recorded)
     event_log.register("place_notice_set", _apply_place_notice_set)
@@ -426,14 +429,16 @@ def _apply_person_detail_recorded(conn: sqlite3.Connection, event: dict[str, Any
         _set_meta(conn, "next_detail_num", str(int(did[4:]) + 1))
     else:
         _set_meta(conn, "next_detail_num", str(cur_num + 1))
+    player_id = str(p.get("player_id") or event.get("actor_id") or get_meta(conn, "player_id") or "")
     conn.execute(
         """
-        INSERT OR REPLACE INTO person_details (id, person_id, subject, text, created_at, created_event_seq)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT OR REPLACE INTO person_details (id, person_id, player_id, subject, text, created_at, created_event_seq)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
         (
             did,
             str(p["person_id"]),
+            player_id,
             str(p["subject"]),
             str(p["text"]),
             event["sim_time"],
@@ -445,26 +450,66 @@ def _apply_person_detail_recorded(conn: sqlite3.Connection, event: dict[str, Any
 def _apply_person_request_raised(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
     rid = str(p["request_id"])
+    person_id = str(p["person_id"])
+    player_id = str(p.get("player_id") or get_meta(conn, "player_id") or "")
     existing = conn.execute(
         "SELECT status FROM person_requests WHERE request_id = ?",
         (rid,),
     ).fetchone()
-    if existing is not None and existing["status"] in ("done", "refused", "failed", "accepted", "closed", "drifted"):
+    if existing is None or existing["status"] not in ("done", "refused", "failed", "accepted", "closed", "drifted"):
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO person_requests (
+                request_id, person_id, status, raised_at, resolved_at, outcome_text, updated_event_seq
+            ) VALUES (?, ?, 'raised', ?, NULL, '', ?)
+            """,
+            (rid, person_id, event["sim_time"], int(event["seq"])),
+        )
+    if player_id:
+        ex_p = conn.execute(
+            "SELECT status FROM player_request_log WHERE player_id = ? AND request_id = ?",
+            (player_id, rid),
+        ).fetchone()
+        if ex_p is None or ex_p["status"] not in ("done", "refused", "failed", "closed", "drifted"):
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO player_request_log (
+                    player_id, request_id, person_id, status, seen_via, raised_at, resolved_at, outcome_text, updated_event_seq
+                ) VALUES (?, ?, ?, 'raised', 'raised', ?, NULL, '', ?)
+                """,
+                (player_id, rid, person_id, event["sim_time"], int(event["seq"])),
+            )
+
+
+def _apply_person_request_noticed(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    rid = str(p["request_id"])
+    person_id = str(p["person_id"])
+    player_id = str(p.get("player_id") or event.get("actor_id") or get_meta(conn, "player_id") or "")
+    if not player_id:
+        return
+    ex_p = conn.execute(
+        "SELECT status FROM player_request_log WHERE player_id = ? AND request_id = ?",
+        (player_id, rid),
+    ).fetchone()
+    if ex_p is not None:
         return
     conn.execute(
         """
-        INSERT OR REPLACE INTO person_requests (
-            request_id, person_id, status, raised_at, resolved_at, outcome_text, updated_event_seq
-        ) VALUES (?, ?, 'raised', ?, NULL, '', ?)
+        INSERT INTO player_request_log (
+            player_id, request_id, person_id, status, seen_via, raised_at, resolved_at, outcome_text, updated_event_seq
+        ) VALUES (?, ?, ?, 'noticed', 'noticed', ?, NULL, '', ?)
         """,
-        (rid, str(p["person_id"]), event["sim_time"], int(event["seq"])),
+        (player_id, rid, person_id, event["sim_time"], int(event["seq"])),
     )
 
 
 def _apply_person_request_updated(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
     rid = str(p["request_id"])
+    person_id = str(p["person_id"])
     status = str(p["status"])
+    outcome_text = str(p.get("outcome_text") or "")
     existing = conn.execute(
         "SELECT raised_at FROM person_requests WHERE request_id = ?",
         (rid,),
@@ -479,14 +524,208 @@ def _apply_person_request_updated(conn: sqlite3.Connection, event: dict[str, Any
         """,
         (
             rid,
-            str(p["person_id"]),
+            person_id,
             status,
             raised_at,
             resolved_at,
-            str(p.get("outcome_text") or ""),
+            outcome_text,
             int(event["seq"]),
         ),
     )
+    player_id = str(p.get("player_id") or "")
+    if not player_id and status in ("done", "refused", "failed"):
+        act = str(event.get("actor_id") or "")
+        if act and act != "system" and act != person_id:
+            player_id = act
+    if player_id and status in ("done", "refused", "failed", "raised"):
+        ex_p = conn.execute(
+            "SELECT seen_via, raised_at FROM player_request_log WHERE player_id = ? AND request_id = ?",
+            (player_id, rid),
+        ).fetchone()
+        seen_via = str(ex_p["seen_via"]) if ex_p is not None else "raised"
+        p_raised = ex_p["raised_at"] if ex_p is not None else raised_at
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO player_request_log (
+                player_id, request_id, person_id, status, seen_via, raised_at, resolved_at, outcome_text, updated_event_seq
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                player_id,
+                rid,
+                person_id,
+                status,
+                seen_via,
+                p_raised,
+                resolved_at,
+                outcome_text,
+                int(event["seq"]),
+            ),
+        )
+    elif status in ("closed", "drifted"):
+        # Only update players who already had this request raised or noticed; never leak to players who never saw it.
+        conn.execute(
+            """
+            UPDATE player_request_log
+            SET status = ?, resolved_at = ?, outcome_text = ?, updated_event_seq = ?
+            WHERE request_id = ? AND status IN ('raised', 'noticed')
+            """,
+            (status, resolved_at, outcome_text, int(event["seq"]), rid),
+        )
+
+
+def _apply_life_thread_generated(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    person_id = str(p["person_id"])
+    thread_id = str(p["thread_id"])
+    gen_index = int(p.get("gen_index", 1) or 1)
+    source_circ = str(p.get("source_circumstance") or "")
+    template_id = str(p.get("template_id") or "")
+    detail_id = str(p.get("detail_id") or "")
+    req_defs = p.get("requests") or []
+    prow = conn.execute("SELECT requests_json FROM people WHERE id = ?", (person_id,)).fetchone()
+    if prow is None:
+        return
+    try:
+        existing_defs = json.loads(prow["requests_json"] or "[]")
+        if not isinstance(existing_defs, list):
+            existing_defs = []
+    except (ValueError, TypeError):
+        existing_defs = []
+    existing_ids = {str(r.get("id")) for r in existing_defs if isinstance(r, dict) and r.get("id")}
+    added = False
+    for rd in req_defs:
+        if not isinstance(rd, dict) or not rd.get("id"):
+            continue
+        rid = str(rd["id"])
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO generated_requests (
+                request_id, person_id, thread_id, gen_index, source_circumstance,
+                template_id, detail_id, request_json, created_at, created_event_seq
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                rid,
+                person_id,
+                thread_id,
+                gen_index,
+                source_circ,
+                template_id,
+                detail_id,
+                canonical_json(rd),
+                event["sim_time"],
+                int(event["seq"]),
+            ),
+        )
+        if rid not in existing_ids:
+            existing_defs.append(rd)
+            existing_ids.add(rid)
+            added = True
+    if added:
+        conn.execute(
+            "UPDATE people SET requests_json = ? WHERE id = ?",
+            (canonical_json(existing_defs), person_id),
+        )
+
+
+def _apply_heir_knowledge_inherited(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    heir_id = str(p["heir_id"])
+    deceased_id = str(p["deceased_id"])
+    seq = int(event["seq"])
+    sim_time = event["sim_time"]
+
+    # 1. Non-private facts plausibly told to the heir before death
+    for claim in p.get("claims") or []:
+        fid = str(claim["fact_id"])
+        exists = conn.execute(
+            "SELECT 1 FROM knowledge_claims WHERE person_id = ? AND fact_id = ? LIMIT 1",
+            (heir_id, fid),
+        ).fetchone()
+        if exists is not None:
+            continue
+        conn.execute(
+            """
+            INSERT INTO knowledge_claims (
+                person_id, fact_id, belief, belief_bool, confidence, is_accurate,
+                source_type, source_detail, source_person_id, keep_source_private,
+                willing_when_json, source_event_seq, learned_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 'heir_told', ?, ?, 0, NULL, ?, ?)
+            """,
+            (
+                heir_id,
+                fid,
+                str(claim["belief"]),
+                claim.get("belief_bool"),
+                str(claim.get("confidence") or "certain"),
+                int(claim.get("is_accurate", 1)),
+                str(claim.get("source_detail") or f"Told by {deceased_id}"),
+                deceased_id,
+                seq,
+                sim_time,
+            ),
+        )
+
+    # 2. Safe personal details noted by predecessor
+    for det in p.get("details") or []:
+        did = str(det["id"])
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO person_details (
+                id, person_id, player_id, subject, text, created_at, created_event_seq
+            ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                did,
+                str(det["person_id"]),
+                heir_id,
+                str(det["subject"]),
+                str(det["text"]),
+                sim_time,
+                seq,
+            ),
+        )
+
+    # 3. Physical keepsake story items from predecessor's estate
+    for item in p.get("items") or []:
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO player_items (
+                player_id, item_id, label, note, source_person_id, source_request_id, granted_at, created_event_seq
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                heir_id,
+                str(item["item_id"]),
+                str(item["label"]),
+                str(item.get("note") or ""),
+                item.get("source_person_id"),
+                item.get("source_request_id"),
+                sim_time,
+                seq,
+            ),
+        )
+
+    # 4. Completed errands predecessor plausibly told the heir about (never open/unasked requests!)
+    for rq in p.get("completed_requests") or []:
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO player_request_log (
+                player_id, request_id, person_id, status, seen_via, raised_at, resolved_at, outcome_text, updated_event_seq
+            ) VALUES (?, ?, ?, ?, 'told_by_predecessor', ?, ?, ?, ?)
+            """,
+            (
+                heir_id,
+                str(rq["request_id"]),
+                str(rq["person_id"]),
+                str(rq["status"]),
+                rq.get("raised_at"),
+                rq.get("resolved_at"),
+                str(rq.get("outcome_text") or ""),
+                seq,
+            ),
+        )
 
 
 def _apply_place_notice_set(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -550,8 +789,9 @@ def _apply_thread_remark_queued(conn: sqlite3.Connection, event: dict[str, Any])
     conn.execute(
         """
         INSERT OR REPLACE INTO thread_remarks (
-            id, person_id, request_id, text, topics_json, spoken_at, spoken_to_player_id, created_at, created_event_seq
-        ) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?)
+            id, person_id, request_id, text, topics_json, target_player_id,
+            spoken_at, spoken_to_player_id, created_at, created_event_seq
+        ) VALUES (?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)
         """,
         (
             str(p["remark_id"]),
@@ -559,6 +799,7 @@ def _apply_thread_remark_queued(conn: sqlite3.Connection, event: dict[str, Any])
             str(p["request_id"]),
             str(p["text"]),
             canonical_json(p.get("topics") or []),
+            p.get("target_player_id"),
             event["sim_time"],
             int(event["seq"]),
         ),
@@ -567,14 +808,36 @@ def _apply_thread_remark_queued(conn: sqlite3.Connection, event: dict[str, Any])
 
 def _apply_thread_remark_spoken(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
-    conn.execute(
-        """
-        UPDATE thread_remarks
-        SET spoken_at = ?, spoken_to_player_id = ?
-        WHERE id = ? AND spoken_at IS NULL
-        """,
-        (event["sim_time"], p.get("player_id"), str(p["remark_id"])),
-    )
+    rem_id = str(p["remark_id"])
+    pid = p.get("player_id")
+    if pid:
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO thread_remark_seen (remark_id, player_id, spoken_at)
+            VALUES (?, ?, ?)
+            """,
+            (rem_id, str(pid), event["sim_time"]),
+        )
+        row = conn.execute("SELECT target_player_id FROM thread_remarks WHERE id = ?", (rem_id,)).fetchone()
+        # Personal remarks (targeted at one player) close once spoken; world remarks stay available for other players once each.
+        if row is not None and row["target_player_id"] is not None:
+            conn.execute(
+                """
+                UPDATE thread_remarks
+                SET spoken_at = ?, spoken_to_player_id = ?
+                WHERE id = ? AND spoken_at IS NULL
+                """,
+                (event["sim_time"], str(pid), rem_id),
+            )
+    else:
+        conn.execute(
+            """
+            UPDATE thread_remarks
+            SET spoken_at = ?, spoken_to_player_id = NULL
+            WHERE id = ? AND spoken_at IS NULL
+            """,
+            (event["sim_time"], rem_id),
+        )
 
 
 def _apply_player_question_answered(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -585,15 +848,17 @@ def _apply_player_question_answered(conn: sqlite3.Connection, event: dict[str, A
         _set_meta(conn, "next_answer_num", str(int(aid[4:]) + 1))
     else:
         _set_meta(conn, "next_answer_num", str(cur_num + 1))
+    player_id = str(p.get("player_id") or event.get("actor_id") or get_meta(conn, "player_id") or "")
     conn.execute(
         """
         INSERT OR REPLACE INTO person_player_answers (
-            id, person_id, request_id, question, answer, created_at, created_event_seq
-        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+            id, person_id, player_id, request_id, question, answer, created_at, created_event_seq
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             aid,
             str(p["person_id"]),
+            player_id,
             p.get("request_id"),
             str(p.get("question") or ""),
             str(p["answer"]),
@@ -1089,15 +1354,16 @@ def _apply_job_created(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
         if "open_hours_required" in p
         else (p.get("job_kind", "shift") == "shift")
     )
+    partial_pay = bool(p.get("partial_pay", False))
     conn.execute(
         """
         INSERT OR REPLACE INTO jobs (
             id, title, employer_id, location_id, pay, duration_hours, minutes_worked, job_kind,
-            repeatable, meal_included, slot, max_per_day, completed_today_count, open_hours_required,
+            repeatable, meal_included, partial_pay, slot, max_per_day, completed_today_count, open_hours_required,
             events_json, skill_id, difficulty, requires_json, last_completed_day, due_at,
             destination_place_id, recipient_id, subject_id,
             situation_id, status, holder_id, notes, outcome_note, created_event_seq
-        ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, '', ?)
         """,
         (
             p["job_id"],
@@ -1109,6 +1375,7 @@ def _apply_job_created(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
             p.get("job_kind", "shift"),
             1 if p.get("repeatable", False) else 0,
             1 if meal_inc else 0,
+            1 if partial_pay else 0,
             p.get("slot"),
             int(p.get("max_per_day", 1) or 1),
             1 if open_req else 0,

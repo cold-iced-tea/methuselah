@@ -397,12 +397,12 @@
         "money": 4,
         "trust_delta": 16
       },
-      "drift_after_days": 25,
+      "drift_after_days": 46,
       "outcomes": {
         "done": "He flips the cover and smiles faintly. 'Dog-eared, missing page two—perfect. Four scrip, fair trade.'",
         "refused": "He marks his page calmly. 'No rush. I've still got the glossary.'",
         "failed": "He peers at the shiny transit brochure. 'Nice photos, no plot. Good try.'",
-        "drift": "Jorgen taped his loose detective paperback back together with cargo duct tape and reread the back glossary."
+        "drift": "Dov stitched a canvas belly-band around Jorgen's loose paperback and bolted a small swap crate beside the Deck-3 rail."
       },
       "fail_effects": [
         {
@@ -420,10 +420,72 @@
         {
           "type": "place_notice",
           "place": "old-company-decks-3",
-          "key": "deck-3-book-box",
-          "text": "Deck 3 tea rail: A single duct-taped detective paperback rests beside the electric kettle."
+          "key": "jorgen-book-box",
+          "text": "Deck-3 handrail crate: Four battered paperbacks held down with Dov's stitched canvas straps for corridor loan."
+        },
+        {
+          "type": "set_flag",
+          "flag": "jorgen_thread_outcome",
+          "value": "drifted_with_dov"
+        },
+        {
+          "type": "adjust_trust",
+          "person": "jorgen-maki",
+          "other": "dov-amadi",
+          "delta": 8,
+          "note": "Dov stitched a spine strap for Jorgen's paperback and mounted the corridor book box."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "jorgen-maki",
+          "audience": "world",
+          "topics": [
+            "book",
+            "paperback",
+            "dov",
+            "crate",
+            "deck"
+          ],
+          "text": "Dov stitched a canvas strap around my falling-apart paperback while you were off the deck—even helped bolt a swap box by the rail."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "dov-amadi",
+          "audience": "world",
+          "topics": [
+            "jorgen",
+            "book",
+            "box",
+            "strap"
+          ],
+          "text": "Put two heavy stitches through Jorgen's old novel and screwed a crate to the rail—better than chasing loose chapters down the vent."
         }
-      ]
+      ],
+      "start_triggers": {
+        "min_day": 0,
+        "any": [
+          {
+            "type": "talked_times",
+            "person": "jorgen-maki",
+            "min": 3
+          },
+          {
+            "type": "trust_any",
+            "people": [
+              "dov-amadi",
+              "meera-bhatt"
+            ],
+            "min": 8
+          },
+          {
+            "type": "trust_any",
+            "people": [
+              "jorgen-maki"
+            ],
+            "min": 8
+          }
+        ]
+      }
     },
     {
       "id": "jorgen-brochure-retry",

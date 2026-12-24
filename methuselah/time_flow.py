@@ -33,6 +33,7 @@ from methuselah.obligations import (
     settle_shift_wages,
 )
 from methuselah.operations import RefusalError
+from methuselah.refs import person_ref_token
 from methuselah.skills import (
     check_job_proof,
     effective_skill_rank,
@@ -277,6 +278,73 @@ def clear_contract_decision_stops(
     )
 
 
+def shift_early_leave_terms(
+    conn: sqlite3.Connection,
+    job: sqlite3.Row,
+    person_id: str,
+    sim_time: str,
+) -> dict[str, Any]:
+    """Compute exact remaining time, pro-rata pay (from job.partial_pay), and boss trust impact."""
+    duration_hours = max(1, int(job["duration_hours"] or 1))
+    total_min = duration_hours * 60
+    worked_min = shift_attended_minutes(conn, job, person_id, sim_time)
+    remaining_min = max(0, total_min - worked_min)
+
+    base_pay = int(job["pay"] or 0)
+    skill_id = job["skill_id"] if "skill_id" in job.keys() else None
+    rank_now = effective_skill_rank(conn, person_id, str(skill_id), sim_time) if skill_id else "novice"
+    full_pay = int(round(base_pay * skill_pay_multiplier(rank_now))) if skill_id else base_pay
+
+    partial_allowed = bool(job["partial_pay"]) if "partial_pay" in job.keys() else False
+    completed_hours = worked_min // 60
+    if partial_allowed and completed_hours >= 1 and remaining_min > 0:
+        partial_pay_now = int((full_pay * completed_hours) // duration_hours)
+    else:
+        partial_pay_now = 0
+    lost_pay = max(0, full_pay - partial_pay_now)
+    includes_meal = bool(job["meal_included"])
+
+    pending = conn.execute(
+        """
+        SELECT due_time FROM due_events
+        WHERE id LIKE ? AND status = 'pending'
+        ORDER BY due_time ASC, id ASC LIMIT 1
+        """,
+        (f"job:{job['id']}:shift:%",),
+    ).fetchone()
+    ends_at = str(pending["due_time"]) if pending is not None else add_duration(sim_time, minutes=remaining_min)
+
+    boss_trust_delta = -4 if worked_min >= 60 else -6
+    return {
+        "job_id": str(job["id"]),
+        "title": str(job["title"]),
+        "location_id": str(job["location_id"]),
+        "employer_id": str(job["employer_id"]),
+        "duration_hours": duration_hours,
+        "worked_minutes": worked_min,
+        "remaining_minutes": remaining_min,
+        "ends_at": ends_at,
+        "full_pay": full_pay,
+        "partial_pay_allowed": partial_allowed,
+        "completed_hours": completed_hours,
+        "partial_pay_if_leave_now": partial_pay_now,
+        "lost_pay_if_leave_now": lost_pay,
+        "includes_meal": includes_meal,
+        "boss_trust_delta": boss_trust_delta,
+        "paused": worked_min > 0 and remaining_min > 0,
+    }
+
+
+def _fmt_minutes_human(minutes: int) -> str:
+    m = max(0, int(minutes))
+    h, rem = divmod(m, 60)
+    if h and rem:
+        return f"{h}h {rem}m"
+    if h:
+        return f"{h}h"
+    return f"{rem}m"
+
+
 def forfeit_unattended_shifts(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -284,8 +352,15 @@ def forfeit_unattended_shifts(
     person_id: str,
     new_place_id: str,
     sim_time: str,
+    pay_partial_for_hours: bool = True,
+    details_out: list[dict[str, Any]] | None = None,
 ) -> list[str]:
-    """Cancel any active shift when its holder leaves the workplace (continuous attendance rule)."""
+    """End any active shift when its holder leaves the workplace.
+
+    Where the job's own data allows partial hourly pay (`partial_pay = 1`) and the worker
+    has completed at least 1 full hour before walking off, pays pro-rata wages via the
+    obligations path; always records the boss's reaction and trust impact.
+    """
     rows = conn.execute(
         """
         SELECT * FROM jobs
@@ -296,13 +371,95 @@ def forfeit_unattended_shifts(
     ).fetchall()
     forfeited: list[str] = []
     for job in rows:
-        jid = job["id"]
+        jid = str(job["id"])
+        terms = shift_early_leave_terms(conn, job, person_id, sim_time)
         cancel_pending_by_prefix(
             conn, event_log, sim_time=sim_time, prefix=f"job:{jid}:shift:", reason="left_workplace"
         )
         next_status = "open" if int(job["repeatable"] or 0) else "abandoned"
         if job["due_at"] and sim_time > job["due_at"]:
             next_status = "expired"
+
+        partial_wage = terms["partial_pay_if_leave_now"] if pay_partial_for_hours else 0
+        if partial_wage > 0:
+            obl_id = create_obligation(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                obligation_id=f"obl:shift_partial:{jid}:{person_id}:{sim_time}",
+                kind="shift_wage",
+                payer_id=job["employer_id"],
+                payee_id=person_id,
+                amount=partial_wage,
+                due_kind="immediate",
+                job_id=jid,
+                reason=f"Partial wages ({terms['completed_hours']}h) for {job['title']}",
+            )
+            pay_obligation(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                obligation_id=obl_id,
+                description=f"Partial wages ({terms['completed_hours']}h) for {job['title']}",
+                entry_type="wages",
+                actor_id=job["employer_id"],
+                location_id=job["location_id"],
+                allow_default=True,
+            )
+
+        emp_id = str(job["employer_id"] or "")
+        emp_tok = person_ref_token(emp_id) if emp_id else "the boss"
+        trust_delta = 0
+        if emp_id and emp_id != person_id and terms["remaining_minutes"] > 0:
+            emp_row = conn.execute("SELECT status FROM people WHERE id = ?", (emp_id,)).fetchone()
+            if emp_row is not None and emp_row["status"] == "alive":
+                cur_rel = conn.execute(
+                    "SELECT trust, kind FROM relationships WHERE person_id = ? AND target_id = ?",
+                    (emp_id, person_id),
+                ).fetchone()
+                cur_t = int(cur_rel["trust"]) if cur_rel is not None else 0
+                trust_delta = terms["boss_trust_delta"]
+                new_t = max(-100, min(100, cur_t + trust_delta))
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="relationship_updated",
+                    actor_id=emp_id,
+                    location_id=job["location_id"],
+                    visibility="private",
+                    payload={
+                        "person_id": emp_id,
+                        "target_id": person_id,
+                        "trust": new_t,
+                        "delta": trust_delta,
+                        "kind": cur_rel["kind"] if cur_rel is not None else "acquaintance",
+                        "note": (
+                            f"Walked off {job['title']} with {_fmt_minutes_human(terms['remaining_minutes'])} left"
+                        ),
+                    },
+                )
+
+        if partial_wage > 0:
+            employer_reaction = (
+                f"{emp_tok} paid {partial_wage} scrip for {terms['completed_hours']}h worked "
+                f"(out of {terms['full_pay']} scrip) and took a dim view of leaving with "
+                f"{_fmt_minutes_human(terms['remaining_minutes'])} still on the clock."
+            )
+            outcome_note = (
+                f"Left workplace at {format_human_time(sim_time)} with "
+                f"{_fmt_minutes_human(terms['remaining_minutes'])} left; paid {partial_wage} scrip for "
+                f"{terms['completed_hours']}h worked."
+            )
+        else:
+            meal_bit = " and no meal" if terms["includes_meal"] else ""
+            employer_reaction = (
+                f"{emp_tok} paid nothing{meal_bit} for the unfinished shift and was displeased "
+                f"you walked off with {_fmt_minutes_human(terms['remaining_minutes'])} left."
+            )
+            outcome_note = (
+                f"Left workplace at {format_human_time(sim_time)} with "
+                f"{_fmt_minutes_human(terms['remaining_minutes'])} left; shift forfeited (0 scrip)."
+            )
+
         event_log.append(
             sim_time=sim_time,
             event_type="job_ended",
@@ -313,7 +470,11 @@ def forfeit_unattended_shifts(
                 "job_id": jid,
                 "status": next_status,
                 "reason": "left_workplace",
-                "outcome_note": f"Left workplace at {format_human_time(sim_time)}; shift forfeited.",
+                "worked_minutes": terms["worked_minutes"],
+                "remaining_minutes": terms["remaining_minutes"],
+                "partial_pay": partial_wage,
+                "employer_reaction": employer_reaction,
+                "outcome_note": outcome_note,
             },
         )
         event_log.append(
@@ -332,9 +493,31 @@ def forfeit_unattended_shifts(
             payload={
                 "subject_id": job["employer_id"],
                 "key": f"job_outcome:{jid}",
-                "value": {"status": "abandoned", "at": sim_time, "by": person_id},
+                "value": {
+                    "status": "left_early",
+                    "at": sim_time,
+                    "by": person_id,
+                    "worked_minutes": terms["worked_minutes"],
+                    "remaining_minutes": terms["remaining_minutes"],
+                    "partial_pay": partial_wage,
+                },
             },
         )
+        if details_out is not None:
+            details_out.append(
+                {
+                    "job_id": jid,
+                    "title": terms["title"],
+                    "employer": emp_tok,
+                    "worked_minutes": terms["worked_minutes"],
+                    "remaining_minutes": terms["remaining_minutes"],
+                    "partial_pay_allowed": terms["partial_pay_allowed"],
+                    "partial_pay": partial_wage,
+                    "full_pay": terms["full_pay"],
+                    "lost_meal": terms["includes_meal"],
+                    "employer_reaction": employer_reaction,
+                }
+            )
         forfeited.append(jid)
     return forfeited
 
@@ -346,14 +529,17 @@ def on_person_leaves_workplace_shifts(
     person_id: str,
     new_place_id: str,
     sim_time: str,
+    details_out: list[dict[str, Any]] | None = None,
 ) -> list[str]:
-    """Transition handler: leaving a workplace immediately forfeits any active station shift there."""
+    """Transition handler: leaving a workplace ends any active station shift there (with partial pay where allowed)."""
     return forfeit_unattended_shifts(
         conn,
         event_log,
         person_id=person_id,
         new_place_id=new_place_id,
         sim_time=sim_time,
+        pay_partial_for_hours=True,
+        details_out=details_out,
     )
 
 
@@ -372,7 +558,594 @@ def on_person_boards_ship_shifts(
         person_id=person_id,
         new_place_id=f"ship:{ship_id}",
         sim_time=sim_time,
+        pay_partial_for_hours=False,
     )
+
+
+def active_commitments_summary(
+    conn: sqlite3.Connection,
+    player_id: str,
+    sim_time: str,
+) -> list[dict[str, Any]]:
+    """Return a player-safe summary of all currently active commitments from engine tables."""
+    items: list[dict[str, Any]] = []
+    today = sim_time[:10]
+
+    # 1. Active shifts & deliveries
+    for job in conn.execute(
+        "SELECT * FROM jobs WHERE status = 'active' AND holder_id = ? ORDER BY created_event_seq ASC",
+        (player_id,),
+    ).fetchall():
+        kind = str(job["job_kind"])
+        if kind == "shift":
+            terms = shift_early_leave_terms(conn, job, player_id, sim_time)
+            items.append(
+                {
+                    "kind": "shift",
+                    "key": f"shift:{job['id']}",
+                    "job_id": str(job["id"]),
+                    "title": terms["title"],
+                    "place_id": terms["location_id"],
+                    "employer": person_ref_token(terms["employer_id"]),
+                    "minutes_worked": terms["worked_minutes"],
+                    "minutes_remaining": terms["remaining_minutes"],
+                    "ends_at": terms["ends_at"],
+                    "full_pay": terms["full_pay"],
+                    "partial_pay_allowed": terms["partial_pay_allowed"],
+                    "partial_pay_if_leave_now": terms["partial_pay_if_leave_now"],
+                    "includes_meal": terms["includes_meal"],
+                    "paused": terms["paused"],
+                }
+            )
+        elif kind == "delivery" and job["due_at"]:
+            items.append(
+                {
+                    "kind": "delivery",
+                    "key": f"delivery:{job['id']}",
+                    "job_id": str(job["id"]),
+                    "title": str(job["title"]),
+                    "destination": str(job["destination_place_id"] or job["location_id"]),
+                    "pay": int(job["pay"] or 0),
+                    "due_at": str(job["due_at"]),
+                }
+            )
+        elif kind == "berth" and job["subject_id"]:
+            ship = conn.execute("SELECT * FROM ships WHERE id = ?", (job["subject_id"],)).fetchone()
+            if ship is not None and ship["status"] in ("berthed", "docked"):
+                dep = conn.execute(
+                    """
+                    SELECT due_time FROM due_events
+                    WHERE status = 'pending' AND kind IN ('ship_voyage_depart', 'ship_carrier_depart')
+                      AND json_extract(payload_json, '$.ship_id') = ?
+                    ORDER BY due_time ASC LIMIT 1
+                    """,
+                    (ship["id"],),
+                ).fetchone()
+                if dep is not None:
+                    items.append(
+                        {
+                            "kind": "passage",
+                            "key": f"passage:{ship['id']}:{dep['due_time']}",
+                            "ship_id": str(ship["id"]),
+                            "ship_name": str(ship["name"]),
+                            "destination": str(ship["destination"] or ""),
+                            "berth_place_id": str(ship["berth_place_id"] or ""),
+                            "departs_at": str(dep["due_time"]),
+                        }
+                    )
+
+    # 2. Enrolled courses (drill days / practical exam)
+    from methuselah.courses import course_catalog
+
+    catalog = course_catalog(conn)
+    for enr in conn.execute(
+        "SELECT * FROM course_enrollments WHERE person_id = ? AND status = 'enrolled' ORDER BY enrolled_at ASC",
+        (player_id,),
+    ).fetchall():
+        cid = str(enr["course_id"])
+        cdef = catalog.get(cid)
+        if not cdef:
+            continue
+        drills_done = int(enr["drills_done"] or 0)
+        drills_req = int(enr["drills_required"] or 0)
+        needs_drill = drills_done < drills_req
+        items.append(
+            {
+                "kind": "course_drill" if needs_drill else "course_exam",
+                "key": f"course:{cid}:{today}",
+                "course_id": cid,
+                "course_name": str(cdef["name"]),
+                "location_id": str(cdef["location_id"]),
+                "drills_done": drills_done,
+                "drills_required": drills_req,
+                "done_today": str(enr["last_drill_day"] or "") == today if needs_drill else False,
+                "span_minutes": int(cdef.get("drill_hours", 4)) * 60 if needs_drill else int(cdef.get("exam_minutes", 120)),
+            }
+        )
+
+    # 3. Active apprenticeships
+    for appr in conn.execute(
+        """
+        SELECT * FROM apprenticeships
+        WHERE status = 'active' AND (master_id = ? OR apprentice_id = ?)
+        ORDER BY started_at ASC
+        """,
+        (player_id, player_id),
+    ).fetchall():
+        other_id = str(appr["master_id"]) if str(appr["apprentice_id"]) == player_id else str(appr["apprentice_id"])
+        other = conn.execute("SELECT status FROM people WHERE id = ?", (other_id,)).fetchone()
+        if other is None or other["status"] != "alive":
+            continue
+        items.append(
+            {
+                "kind": "apprenticeship",
+                "key": f"apprenticeship:{appr['id']}:{today}",
+                "apprenticeship_id": str(appr["id"]),
+                "skill_id": str(appr["skill_id"]),
+                "other_person": person_ref_token(other_id),
+                "sessions_done": int(appr["sessions_done"] or 0),
+                "done_today": str(appr["last_session_day"] or "") == today,
+                "session_hours": 3,
+            }
+        )
+
+    # 4. Raised life-thread steps in progress
+    from methuselah.details_and_requests import find_request_by_id, is_request_active_now
+
+    for rrow in conn.execute(
+        "SELECT request_id, person_id FROM person_requests WHERE status = 'raised' ORDER BY updated_event_seq ASC"
+    ).fetchall():
+        rid = str(rrow["request_id"])
+        found = find_request_by_id(conn, rid)
+        if found is None:
+            continue
+        npc_row, rd = found
+        if npc_row["status"] != "alive":
+            continue
+        drift_ev = conn.execute(
+            "SELECT due_time FROM due_events WHERE id = ? AND status = 'pending' LIMIT 1",
+            (f"thread_drift:{rid}",),
+        ).fetchone()
+        wa = rd.get("when_active") if isinstance(rd.get("when_active"), dict) else {}
+        req_place = str(wa.get("place") or "")
+        win_open_now = bool(wa) and is_request_active_now(
+            rd, place_id=req_place or str(npc_row["location_id"]), sim_time=sim_time
+        )
+        items.append(
+            {
+                "kind": "life_thread",
+                "key": f"thread:{rid}",
+                "request_id": rid,
+                "title": str(rd.get("title") or rid),
+                "person": person_ref_token(str(npc_row["id"])),
+                "drift_at": str(drift_ev["due_time"]) if drift_ev is not None else None,
+                "window_open_now": win_open_now,
+                "window_closes_at": str(wa.get("to")) if (win_open_now and wa.get("to")) else None,
+            }
+        )
+
+    return items
+
+
+def commitments_at_risk(
+    conn: sqlite3.Connection,
+    player_id: str,
+    *,
+    sim_time: str,
+    action_kind: str,
+    target_place_id: str | None = None,
+    target_time: str | None = None,
+) -> list[dict[str, Any]]:
+    """Return every active commitment that executing `move` or `wait` would silently end, forfeit, or miss.
+
+    Purely driven by engine tables and job/course/apprenticeship/thread/ship data (zero word lists).
+    """
+    player = conn.execute("SELECT * FROM people WHERE id = ?", (player_id,)).fetchone()
+    if player is None or player["status"] != "alive":
+        return []
+    cur_loc = str(player["location_id"])
+    eff_target_time = target_time or sim_time
+    today = sim_time[:10]
+    risks: list[dict[str, Any]] = []
+
+    # 1. Active shifts & deliveries
+    for job in conn.execute(
+        "SELECT * FROM jobs WHERE status = 'active' AND holder_id = ? ORDER BY created_event_seq ASC",
+        (player_id,),
+    ).fetchall():
+        jid = str(job["id"])
+        kind = str(job["job_kind"])
+        if kind == "shift":
+            terms = shift_early_leave_terms(conn, job, player_id, sim_time)
+            if terms["remaining_minutes"] <= 0:
+                continue
+            emp_id = terms["employer_id"]
+            emp_tok = person_ref_token(emp_id)
+            emp_row = conn.execute("SELECT * FROM people WHERE id = ?", (emp_id,)).fetchone()
+            emp_loc = effective_person_location(conn, emp_row, sim_time)[0] if emp_row is not None else None
+            boss_present = bool(emp_row is not None and emp_row["status"] == "alive" and emp_loc == cur_loc)
+            rem_s = _fmt_minutes_human(terms["remaining_minutes"])
+            worked_s = _fmt_minutes_human(terms["worked_minutes"])
+
+            if action_kind == "move" and target_place_id and target_place_id != terms["location_id"]:
+                if terms["partial_pay_allowed"] and terms["partial_pay_if_leave_now"] > 0:
+                    cost_line = (
+                        f"leaving now pays {terms['partial_pay_if_leave_now']} scrip for "
+                        f"{terms['completed_hours']}h worked instead of the full {terms['full_pay']} scrip"
+                    )
+                elif terms["partial_pay_allowed"]:
+                    cost_line = (
+                        f"leaving before completing a full hour pays 0 scrip instead of {terms['full_pay']} scrip"
+                    )
+                else:
+                    meal_s = " and the included meal" if terms["includes_meal"] else ""
+                    cost_line = (
+                        f"this shift does not pay partial hours, so leaving now forfeits all "
+                        f"{terms['full_pay']} scrip{meal_s}"
+                    )
+                risks.append(
+                    {
+                        "kind": "shift",
+                        "key": f"shift:{jid}",
+                        "job_id": jid,
+                        "title": terms["title"],
+                        "employer": emp_tok,
+                        "boss_present": boss_present,
+                        "minutes_worked": terms["worked_minutes"],
+                        "minutes_remaining": terms["remaining_minutes"],
+                        "ends_at": terms["ends_at"],
+                        "full_pay": terms["full_pay"],
+                        "partial_pay_allowed": terms["partial_pay_allowed"],
+                        "partial_pay_if_leave_now": terms["partial_pay_if_leave_now"],
+                        "includes_meal": terms["includes_meal"],
+                        "warning": (
+                            f"Active shift '{terms['title']}' still has {rem_s} left "
+                            f"({worked_s} worked, finishes at {format_human_time(terms['ends_at'])}); "
+                            f"{cost_line}, and {emp_tok} will take a dim view of walking off."
+                        ),
+                    }
+                )
+            elif action_kind == "wait" and eff_target_time > sim_time:
+                shift_end = terms["ends_at"]
+                closes_early = False
+                if int(job["open_hours_required"] or 0):
+                    prow = conn.execute("SELECT * FROM places WHERE id = ?", (terms["location_id"],)).fetchone()
+                    if prow is not None:
+                        ok_span, _ = check_place_open_for_span(prow, sim_time, terms["remaining_minutes"])
+                        closes_early = not ok_span
+                expires_during = bool(job["due_at"] and sim_time < str(job["due_at"]) <= eff_target_time)
+                waits_past_end = eff_target_time > shift_end
+                if waits_past_end or closes_early or expires_during:
+                    if cur_loc != terms["location_id"]:
+                        w_msg = (
+                            f"Waiting until {format_human_time(eff_target_time)} runs past active shift "
+                            f"'{terms['title']}' while away from the workplace, forfeiting {terms['full_pay']} scrip."
+                        )
+                    else:
+                        w_msg = (
+                            f"Active shift '{terms['title']}' still has {rem_s} remaining "
+                            f"(ends at {format_human_time(shift_end)}); waiting until "
+                            f"{format_human_time(eff_target_time)} passes its end instead of working or wrapping it up."
+                        )
+                    risks.append(
+                        {
+                            "kind": "shift",
+                            "key": f"shift_wait:{jid}",
+                            "job_id": jid,
+                            "title": terms["title"],
+                            "employer": emp_tok,
+                            "boss_present": boss_present,
+                            "minutes_worked": terms["worked_minutes"],
+                            "minutes_remaining": terms["remaining_minutes"],
+                            "ends_at": shift_end,
+                            "full_pay": terms["full_pay"],
+                            "partial_pay_allowed": terms["partial_pay_allowed"],
+                            "partial_pay_if_leave_now": terms["partial_pay_if_leave_now"],
+                            "includes_meal": terms["includes_meal"],
+                            "warning": w_msg,
+                        }
+                    )
+        elif kind == "delivery" and job["due_at"]:
+            due_at = str(job["due_at"])
+            if sim_time <= due_at < eff_target_time:
+                risks.append(
+                    {
+                        "kind": "delivery",
+                        "key": f"delivery:{jid}",
+                        "job_id": jid,
+                        "title": str(job["title"]),
+                        "due_at": due_at,
+                        "pay": int(job["pay"] or 0),
+                        "warning": (
+                            f"Delivery '{job['title']}' ({int(job['pay'] or 0)} scrip) is due at "
+                            f"{format_human_time(due_at)}; proceeding to {format_human_time(eff_target_time)} "
+                            f"will miss the deadline and forfeit the delivery."
+                        ),
+                    }
+                )
+
+    # 2. Course drill day / practical exam window lost today
+    from methuselah.courses import course_catalog
+
+    catalog = course_catalog(conn)
+    for enr in conn.execute(
+        "SELECT * FROM course_enrollments WHERE person_id = ? AND status = 'enrolled' ORDER BY enrolled_at ASC",
+        (player_id,),
+    ).fetchall():
+        cid = str(enr["course_id"])
+        cdef = catalog.get(cid)
+        if not cdef:
+            continue
+        drills_done = int(enr["drills_done"] or 0)
+        drills_req = int(enr["drills_required"] or 0)
+        needs_drill = drills_done < drills_req
+        if needs_drill and str(enr["last_drill_day"] or "") == today:
+            continue
+        span_min = int(cdef.get("drill_hours", 4)) * 60 if needs_drill else int(cdef.get("exam_minutes", 120))
+        cplace = conn.execute("SELECT * FROM places WHERE id = ?", (cdef["location_id"],)).fetchone()
+        if cplace is None:
+            continue
+        open_now, _ = check_place_open_for_span(cplace, sim_time, span_min)
+        if not open_now:
+            continue
+        still_open_after = (
+            eff_target_time[:10] == today
+            and check_place_open_for_span(cplace, eff_target_time, span_min)[0]
+        )
+        if not still_open_after:
+            step_label = (
+                f"drill day {drills_done + 1} of {drills_req} ({int(cdef.get('drill_hours', 4))}h)"
+                if needs_drill
+                else f"the practical exam ({span_min}m)"
+            )
+            risks.append(
+                {
+                    "kind": "course_drill" if needs_drill else "course_exam",
+                    "key": f"course:{cid}:{today}",
+                    "course_id": cid,
+                    "course_name": str(cdef["name"]),
+                    "location_id": str(cdef["location_id"]),
+                    "warning": (
+                        f"Enrolled course '{cdef['name']}' still has time for {step_label} at "
+                        f"{cplace['name']} today; advancing to {format_human_time(eff_target_time)} "
+                        f"misses today's open window (open {format_open_hours(cplace['open_hours_json'])})."
+                    ),
+                }
+            )
+
+    # 3. Active apprenticeship session window lost today
+    from methuselah.world import next_schedule_transition
+
+    for appr in conn.execute(
+        """
+        SELECT * FROM apprenticeships
+        WHERE status = 'active' AND (master_id = ? OR apprentice_id = ?)
+        ORDER BY started_at ASC
+        """,
+        (player_id, player_id),
+    ).fetchall():
+        if str(appr["last_session_day"] or "") == today:
+            continue
+        aid = str(appr["id"])
+        sid = str(appr["skill_id"])
+        other_id = str(appr["master_id"]) if str(appr["apprentice_id"]) == player_id else str(appr["apprentice_id"])
+        other = conn.execute("SELECT * FROM people WHERE id = ?", (other_id,)).fetchone()
+        if other is None or other["status"] != "alive":
+            continue
+        other_loc, _ = effective_person_location(conn, other, sim_time)
+        other_tok = person_ref_token(other_id)
+        crosses_day = eff_target_time[:10] != today
+        leaves_shared_room = False
+        if other_loc == cur_loc and eff_target_time > sim_time:
+            nxt = next_schedule_transition(conn, other_id, sim_time)
+            if nxt is not None and nxt[0] <= eff_target_time and nxt[1] != cur_loc:
+                leaves_shared_room = True
+            prow = conn.execute("SELECT * FROM places WHERE id = ?", (cur_loc,)).fetchone()
+            if prow is not None and is_place_open(prow, sim_time)[0] and not is_place_open(prow, eff_target_time)[0]:
+                leaves_shared_room = True
+        if crosses_day or leaves_shared_room:
+            reason_bit = (
+                f"{other_tok} leaves or the room closes before {format_human_time(eff_target_time)}"
+                if leaves_shared_room and not crosses_day
+                else f"advancing to {format_human_time(eff_target_time)} skips past today's session day"
+            )
+            risks.append(
+                {
+                    "kind": "apprenticeship",
+                    "key": f"apprenticeship:{aid}:{today}",
+                    "apprenticeship_id": aid,
+                    "skill_id": sid,
+                    "other_person": other_tok,
+                    "warning": (
+                        f"Your daily 3h {sid.replace('-', ' ')} apprenticeship session with {other_tok} "
+                        f"has not been run today; {reason_bit}."
+                    ),
+                }
+            )
+
+    # 4. Raised life-thread step in progress (drift timer OR active schedule window)
+    from methuselah.details_and_requests import find_request_by_id, is_request_active_now
+
+    for rrow in conn.execute(
+        "SELECT request_id, person_id FROM person_requests WHERE status = 'raised' ORDER BY updated_event_seq ASC"
+    ).fetchall():
+        rid = str(rrow["request_id"])
+        found = find_request_by_id(conn, rid)
+        if found is None:
+            continue
+        npc_row, rd = found
+        if npc_row["status"] != "alive":
+            continue
+        npc_tok = person_ref_token(str(npc_row["id"]))
+        title = str(rd.get("title") or rid)
+
+        drift_ev = conn.execute(
+            "SELECT due_time FROM due_events WHERE id = ? AND status = 'pending' LIMIT 1",
+            (f"thread_drift:{rid}",),
+        ).fetchone()
+        if drift_ev is not None and sim_time < str(drift_ev["due_time"]) <= eff_target_time:
+            risks.append(
+                {
+                    "kind": "life_thread",
+                    "key": f"thread_drift:{rid}",
+                    "request_id": rid,
+                    "title": title,
+                    "person": npc_tok,
+                    "drift_at": str(drift_ev["due_time"]),
+                    "warning": (
+                        f"Life-thread request '{title}' for {npc_tok} will drift closed at "
+                        f"{format_human_time(str(drift_ev['due_time']))}; advancing to "
+                        f"{format_human_time(eff_target_time)} will lose it permanently."
+                    ),
+                }
+            )
+            continue
+
+        wa = rd.get("when_active") if isinstance(rd.get("when_active"), dict) else {}
+        if wa and eff_target_time > sim_time:
+            req_place = str(wa.get("place") or str(npc_row["location_id"]))
+            if is_request_active_now(rd, place_id=req_place, sim_time=sim_time) and not is_request_active_now(
+                rd, place_id=req_place, sim_time=eff_target_time
+            ):
+                closes_txt = f" (closes at {wa['to']})" if wa.get("to") else ""
+                risks.append(
+                    {
+                        "kind": "life_thread",
+                        "key": f"thread_window:{rid}:{today}",
+                        "request_id": rid,
+                        "title": title,
+                        "person": npc_tok,
+                        "window_closes_at": wa.get("to"),
+                        "warning": (
+                            f"Life-thread step '{title}' with {npc_tok} is open right now{closes_txt}; "
+                            f"advancing to {format_human_time(eff_target_time)} will miss this window."
+                        ),
+                    }
+                )
+
+    # 5. Booked ship passage / berth about to depart
+    seen_ships: set[str] = set()
+    for srow in conn.execute(
+        "SELECT * FROM ships WHERE status IN ('berthed', 'docked') ORDER BY id ASC"
+    ).fetchall():
+        sid = str(srow["id"])
+        crew_ids = json.loads(srow["crew_ids_json"] or "[]")
+        has_berth_job = (
+            conn.execute(
+                "SELECT 1 FROM jobs WHERE job_kind = 'berth' AND subject_id = ? AND holder_id = ? AND status = 'active' LIMIT 1",
+                (sid, player_id),
+            ).fetchone()
+            is not None
+        )
+        if player_id not in crew_ids and not has_berth_job:
+            continue
+        if sid in seen_ships:
+            continue
+        seen_ships.add(sid)
+        dep = conn.execute(
+            """
+            SELECT due_time FROM due_events
+            WHERE status = 'pending' AND kind IN ('ship_voyage_depart', 'ship_carrier_depart')
+              AND json_extract(payload_json, '$.ship_id') = ?
+            ORDER BY due_time ASC LIMIT 1
+            """,
+            (sid,),
+        ).fetchone()
+        if dep is None:
+            continue
+        dep_time = str(dep["due_time"])
+        crosses_dep = sim_time < dep_time <= eff_target_time
+        leaving_berth_imminent = (
+            action_kind == "move"
+            and target_place_id
+            and srow["berth_place_id"]
+            and cur_loc == str(srow["berth_place_id"])
+            and target_place_id != cur_loc
+            and 0 < seconds_between(sim_time, dep_time) <= 3600
+        )
+        if crosses_dep or leaving_berth_imminent:
+            dest_txt = f" for {srow['destination']}" if srow["destination"] else ""
+            if crosses_dep:
+                p_msg = (
+                    f"Your booked passage aboard {srow['name']}{dest_txt} departs at "
+                    f"{format_human_time(dep_time)}; proceeding to {format_human_time(eff_target_time)} "
+                    f"will board you off Ceres for the voyage (and forfeit any active station shift)."
+                )
+            else:
+                mins_left = max(1, seconds_between(sim_time, dep_time) // 60)
+                p_msg = (
+                    f"Your booked passage aboard {srow['name']}{dest_txt} departs in {mins_left}m "
+                    f"({format_human_time(dep_time)}); leaving the berth now cuts it close."
+                )
+            risks.append(
+                {
+                    "kind": "passage",
+                    "key": f"passage:{sid}:{dep_time}",
+                    "ship_id": sid,
+                    "ship_name": str(srow["name"]),
+                    "departs_at": dep_time,
+                    "warning": p_msg,
+                }
+            )
+
+    # 6. Open promises with due_at & open appointments crossed during wait/move
+    if eff_target_time > sim_time:
+        for prow in conn.execute(
+            "SELECT * FROM promises WHERE promiser_id = ? AND status = 'open' AND due_at IS NOT NULL ORDER BY due_at ASC",
+            (player_id,),
+        ).fetchall():
+            due_at = str(prow["due_at"])
+            if sim_time < due_at <= eff_target_time:
+                to_tok = person_ref_token(str(prow["promisee_id"]))
+                risks.append(
+                    {
+                        "kind": "promise",
+                        "key": f"promise:{prow['id']}",
+                        "promise_id": str(prow["id"]),
+                        "to": to_tok,
+                        "due_at": due_at,
+                        "warning": (
+                            f"Your promise to {to_tok} ('{prow['summary']}') is due at "
+                            f"{format_human_time(due_at)}; advancing to {format_human_time(eff_target_time)} "
+                            f"will pass its deadline."
+                        ),
+                    }
+                )
+        for arow in conn.execute(
+            """
+            SELECT id, due_time, payload_json FROM due_events
+            WHERE status = 'pending' AND kind = 'appointment_visit_start'
+            ORDER BY due_time ASC
+            """
+        ).fetchall():
+            sched_at = str(arow["due_time"])
+            if sim_time < sched_at <= eff_target_time:
+                try:
+                    ap = json.loads(arow["payload_json"] or "{}")
+                except (ValueError, TypeError):
+                    ap = {}
+                if str(ap.get("player_id") or "") != player_id:
+                    continue
+                other_id = str(ap.get("person_id") or "")
+                other_tok = person_ref_token(other_id) if other_id else "someone"
+                place_lbl = str(ap.get("place_name") or ap.get("place_id") or "the meeting spot")
+                risks.append(
+                    {
+                        "kind": "appointment",
+                        "key": f"appointment:{arow['id']}",
+                        "appointment_id": str(arow["id"]),
+                        "with_person": other_tok,
+                        "scheduled_at": sched_at,
+                        "place_id": str(ap.get("place_id") or ""),
+                        "warning": (
+                            f"You have a scheduled meeting with {other_tok} at {place_lbl} at "
+                            f"{format_human_time(sched_at)}; advancing to {format_human_time(eff_target_time)} "
+                            f"passes it."
+                        ),
+                    }
+                )
+
+    return risks
 
 
 def on_person_dies_shifts(

@@ -1244,7 +1244,13 @@ def validate_and_plan_acts(
                     )
                 dim_cap = TRUST_GAIN_DIMINISHING_CAPS[count]
                 remaining = MAX_DAILY_TRUST_GAIN_PER_PERSON - gained
-                effective_delta = min(delta, dim_cap, remaining)
+                from methuselah.friendship import DAILY_TRUST_GAIN_CAP, daily_trust_gained
+
+                total_day_gained = daily_trust_gained(engine.conn, npc_id, ctx.player_id, day) + max(
+                    0, ctx.trust_deltas.get(npc_id, 0)
+                )
+                global_remaining = max(0, DAILY_TRUST_GAIN_CAP - total_day_gained)
+                effective_delta = min(delta, dim_cap, remaining, global_remaining)
                 if effective_delta <= 0:
                     raise RefusalError(
                         "You have already built as much rapport with this person today as they will accept; "
@@ -2460,7 +2466,14 @@ def confirm_attempt(
                     )
                 dim_cap = TRUST_GAIN_DIMINISHING_CAPS[day_rec["count"]]
                 remaining = MAX_DAILY_TRUST_GAIN_PER_PERSON - day_rec["gained"]
-                applied_delta = min(requested_delta, dim_cap, remaining)
+                from methuselah.friendship import DAILY_TRUST_GAIN_CAP, daily_trust_gained
+
+                global_remaining = max(
+                    0,
+                    DAILY_TRUST_GAIN_CAP
+                    - daily_trust_gained(engine.conn, str(npc["id"]), str(cur_player["id"]), cur_time[:10]),
+                )
+                applied_delta = min(requested_delta, dim_cap, remaining, global_remaining)
                 if applied_delta <= 0:
                     raise RefusalError(
                         "You have already built as much rapport with this person today as they will accept; "
@@ -3394,19 +3407,19 @@ def confirm_heir_name(
             "accepted": accepts,
         },
     )
-    if trust_delta != 0:
-        engine.log.append(
+    already_named = get_attribute(engine.conn, str(heir["id"]), f"named_heir_by:{player['id']}", None) is not None
+    if trust_delta != 0 and not (already_named and trust_delta > 0):
+        from methuselah.friendship import apply_capped_trust_gain
+
+        apply_capped_trust_gain(
+            engine.conn,
+            engine.log,
             sim_time=now,
-            event_type="relationship_updated",
-            actor_id=heir["id"],
+            npc_id=str(heir["id"]),
+            target_id=str(player["id"]),
+            delta=trust_delta,
+            note=f"Named as heir by {person_ref_token(player['id'])} ({'accepted' if accepts else 'declined'})",
             location_id=player["location_id"],
-            visibility="private",
-            payload={
-                "person_id": heir["id"],
-                "target_id": player["id"],
-                "trust_delta": trust_delta,
-                "note": f"Named as heir by {person_ref_token(player['id'])} ({'accepted' if accepts else 'declined'})",
-            },
         )
     engine.log.append(
         sim_time=now,
