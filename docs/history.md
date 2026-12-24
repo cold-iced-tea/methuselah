@@ -43,6 +43,16 @@ Earth is not one country (proposed; Kash undecided). The powers share a treaty p
 - About 1.5 million people (proposed): roughly 60,000 at the takeover, then 75 years of a boomtown growing about 4 percent a year.
 - A few people who took the station are still alive and disagree about what happened (proposed).
 
+## Who runs Ceres
+
+- Power comes from **founding shares**, inherited by the families of the workers who took the station (Kash). There were about 60,000, one per worker. A share is a vote and a cut of the water money, and it passes whole to one heir (proposed).
+- **Some families take it seriously**, or at least have a history of doing so (Kash). Each is known for something it has kept running since the takeover, such as air, locks, water or records (proposed).
+- **A growing number have checked out** (Kash). They attach themselves to a powerful company and ride it to wealth. They are corrupt, but mostly they do not know or care: they want to spend their water money.
+- They do it by signing over their vote. The company advances next year's water money, and the family never attends another meeting (proposed).
+- So the council is weak and the companies stand behind it (Kash). No company broke a law or seized anything. They hold the votes of people who stopped showing up (proposed).
+- About 4 in 100 residents hold a share. Everyone else works without a vote (proposed).
+- **The duty clause** (proposed, awaiting Kash). In 2105 every share came with a duty: one shift a month keeping the station alive. It is still law. Checked-out families pay newcomers to work it for them.
+
 ## What moving to 2180 changes
 
 - Long life is younger. The first rich patients are well past 100, but most people still die at ordinary ages.
@@ -52,7 +62,7 @@ Earth is not one country (proposed; Kash undecided). The powers share a treaty p
 
 ## Open
 
-- Who governs Ceres, and who counts as a citizen?
+- Can someone who arrived later ever hold a share?
 - What did America demand in the Quiet Week?
 - What became of China's other stations?
 - Which African states lead, and which war is remembered?
