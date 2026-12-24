@@ -196,6 +196,11 @@ _COMMIT_VERBS_BY_ACTION: dict[str, re.Pattern[str]] = {
     "heir_name": re.compile(r"\b(name|register|declare|make)\b", flags=re.IGNORECASE),
     "tell": re.compile(r"\b(tell|share|disclose|show|hand\s+over|give)\b", flags=re.IGNORECASE),
     "promise_add": re.compile(r"\b(promise|swear|commit|give\s+my\s+word)\b", flags=re.IGNORECASE),
+    "request_do": re.compile(
+        r"\b(do\s+it|take|accept|help|find|bring|grab|look\s+for|deal|sure|yes|yeah|ok|okay|"
+        r"i(?:'ll|\s+will)\s+(?:do|help|grab|get|find|look|run|fetch|bring))\b",
+        flags=re.IGNORECASE,
+    ),
 }
 
 _WAIT_INTENT_RE = re.compile(
@@ -211,11 +216,20 @@ _WAIT_INTENT_RE = re.compile(
 
 _WORK_INTENT_RE = re.compile(
     r"\b("
-    r"work|shift|clock\s+in|start\s+(?:the\s+)?(?:shift|work|job)|"
+    r"work|shift|clock\s+in|start\s+(?:the\s+)?(?:shift|work|job|clock|tagging|sorting|scrubbing|loading|washing|on\s+the)|"
     r"finish\s+(?:the\s+)?(?:shift|work|job)|continue\s+(?:the\s+)?(?:shift|work|job)|"
-    r"keep\s+working|do\s+(?:the\s+)?shift|get\s+to\s+work|scrub|sort|sweep|load|tend\s+the\s+counter|"
-    r"yes|yeah|sure|ok|okay|go\s+ahead|do\s+it|proceed"
+    r"keep\s+working|do\s+(?:the\s+)?shift|get\s+to\s+work|get\s+started|"
+    r"put\s+me\s+on\s+it|ready\s+when\s+you\s+are|where\s+do\s+you\s+want\s+me|"
+    r"i(?:'ll|\s+will)\s+take\s+(?:the\s+)?(?:four|two|three|one|\d+)(?:[\s-]hour)?|"
+    r"step\s+behind\s+the\s+counter|pull\s+on\b[^.?!]{0,30}\bgloves|knocking\s+the\s+dust|"
+    r"scrub|sort|sweep|load|tag(?:ging)?\s+(?:the\s+)?(?:nearest\s+)?crates?|tend\s+the\s+counter|"
+    r"yes|yeah|sure|ok|okay|go\s+ahead|do\s+it|proceed|let'?s\s+go"
     r")\b",
+    flags=re.IGNORECASE,
+)
+
+_WORK_DEFER_RE = re.compile(
+    r"\b(?:when\s+can\s+i\s+start|start\s+later|not\s+now|not\s+yet|hold\s+off|maybe\s+later|don'?t\s+start)\b",
     flags=re.IGNORECASE,
 )
 
@@ -705,7 +719,7 @@ def check_direct_command_allowed(argv: list[str], player_line: str) -> tuple[boo
             )
 
     if sub == "job" and len(argv) >= 2:
-        if argv[1] == "work" and not _WORK_INTENT_RE.search(line):
+        if argv[1] == "work" and (not _WORK_INTENT_RE.search(line) or _WORK_DEFER_RE.search(line)):
             return (
                 False,
                 "Blocked `job work`: player's line did not ask to work the shift now. "
@@ -755,6 +769,8 @@ Rules:
    - `["contract", "show"]`, `["contract", "offer", "<id>"]`, `["contract", "sign", "<id>"]`, `["contract", "cancel", "<id>"]`.
    - `["promise", "list"]`, `["promise", "add", "--to", "<person>", "--text", "<text>"]`, `["promise", "keep", "<id>"]`, `["promise", "break", "<id>"]`.
    - `["heir", "name", "<person>"]`, `["tell", "<person>", "--fact", "<note-ref>"]`, `["record", "--with", "<person>", "--text", "<text>"]`.
+   - `["detail", "add", "<person>", "--subject", "<subject>", "--text", "<text>"]`, `["detail", "list"]` — save small invented personal details (safe subjects ONLY: `tastes`, `habits`, `minor_memories`, `small_talk`, `ordinary_objects`; never money, law, ships, crimes, deaths, other people's conduct, or investigations). You may also return `"details": [{"person": "...", "subject": "...", "text": "..."}]` alongside `"narration"` and the runner will save each one through `detail add`.
+   - `["request", "list"]`, `["request", "do", "<request-id>"]`, `["request", "refuse", "<request-id>"]`, `["request", "fail", "<request-id>"]`, `["request", "answer", "<person>", "--text", "<answer>"]` — handle personal requests residents raise and remember the player's answers to their questions.
    - `["act"]`, `["act", "<action-id>"]`.
    - `["attempt", "--text", "<description>", "--acts", "<json-array>"]` — e.g. `["attempt", "--text", "Slip 15 scrip to Tunde", "--acts", "[{\"act\":\"pay\",\"to\":\"Tunde Bhatt\",\"amount\":15,\"for\":\"a tip\"}]"]`.
    - `["confirm", "<proposal-id>"]` / `["decline", "<proposal-id>"]` — do NOT write `--by-player`; the runner supplies the player's exact line automatically.
@@ -763,11 +779,15 @@ Rules:
    - Keep narration crisp and grounded: usually 1–2 short paragraphs (around 40–110 words). Avoid walls of text.
    - NEVER print internal engine IDs (`prop-0001`, `prom-0001`, `note-1`, `person-4`) or game-UI phrasing (`queued`, `Confirm or decline?`, `- **Cost:**` bullet cards, `the room is open`). Always ask for confirmation in plain, natural in-world prose.
    - Do NOT repeat room descriptions, exit lists, or NPC appearance/mannerisms when `description_seen` / `exits_seen` is `true` in the same ongoing scene or already shown in `<RECENT_EXCHANGES>`.
+   - NEVER re-introduce a person when `already_met` is `true` or `<SCENE>` already gives their name.
+   - NEVER recycle stock imagery or filler refrains (such as the opening's three-second falling spoon, or repeating "while the rest of the docks/station keeps moving"). Mention clock passage plainly once when proposing an unshown multi-hour wait/shift, not as a repeated catchphrase.
    - Exception: if the player only passed through a room on an earlier multi-hop walk without stopping, describe the room and who is there briefly when they actually stop. NEVER use meta-words like "unintroduced people" or say "the X from earlier is still here" for an unnamed stranger not described in `<RECENT_EXCHANGES>` — give a brief visual cue instead.
    - Batch independent commands (such as multi-hop `move` steps) in one `commands` array to avoid extra rounds. Do NOT call `talk` for a passing goodbye ("Thanks, I head out") unless the player asks a question or engages the person.
    - When a listed `act` already covers a conversation or warning (e.g. `warn-applicant`), do NOT also queue redundant `tell` proposals for the same facts on the same turn.
    - Do NOT volunteer unrelated jobs, exits, or unrequested `scene.actions` as unsolicited hints.
-   - If the player has already been shown the terms (price/pay, hours/duration, meal or key conditions) in the opening or any earlier narration, and now clearly agrees (for example, "I tell her I'll take the counter shift" after the opening already gave four hours, 38 scrip, and a meal), propose AND confirm in one go (confirm the new proposal in the follow-up command round instead of asking again). Ask again ONLY for a term not yet shown to the player or one that has changed.
+   - If the player has already been shown a shift's hours and pay (or a proposal's terms) in the opening or any earlier narration, and now clearly agrees to take and start it (e.g., "I'll take the four hours here", "Put me on it now"), propose, confirm, AND run `["job", "work"]` in the same turn (across follow-up command rounds) so the player never has to accept the same shift twice or three times. Pause before `job work` only if the player asked to hold off / asked when they can start, or if the hours/pay were not shown yet.
+   - When `talk` returns `refusal_beat`, follow its `kind` (`joke`, `price`, `counter_question`, `manner_shift`, `offer_request`, `ask_player`, `offer_subject`, `leave`): never give more than one flat refusal from the same person in a conversation.
+   - When `talk` returns a `request` (with `pitch` and `ask_player`), let the resident raise it naturally in voice; when `people[*].details` or `remembered_answers` appear in `<SCENE>`, keep them true.
    - When pausing to ask about an unshown or changed commitment, state exact scrip prices, durations, deadlines, and clock-advance warnings clearly in natural prose.
    - Never act or speak for the player. Never use canned template lines.
 """
@@ -1559,6 +1579,7 @@ class PlaySession:
                         obj = extract_json_object(resp.text)
                         cmds = obj.get("commands")
                         narr = obj.get("narration")
+                        raw_details = obj.get("details")
                         if cmds is None:
                             cmds = []
                         if not isinstance(cmds, list):
@@ -1567,14 +1588,31 @@ class PlaySession:
                             isinstance(c, list) and all(isinstance(t, str) for t in c) for c in cmds
                         ):
                             raise ValueError("each entry in 'commands' must be a list of strings")
+                        details_list: list[dict[str, str]] = []
+                        if isinstance(raw_details, list):
+                            for item in raw_details:
+                                if (
+                                    isinstance(item, dict)
+                                    and isinstance(item.get("person"), str)
+                                    and isinstance(item.get("subject"), str)
+                                    and isinstance(item.get("text"), str)
+                                    and item["person"].strip()
+                                    and item["subject"].strip()
+                                    and item["text"].strip()
+                                ):
+                                    details_list.append({
+                                        "person": item["person"].strip(),
+                                        "subject": item["subject"].strip(),
+                                        "text": item["text"].strip(),
+                                    })
                         if must_narrate:
                             cmds = []
                         if not cmds and (not isinstance(narr, str) or not narr.strip()):
                             raise ValueError("must provide non-empty 'narration' when 'commands' is empty")
-                        call_rec["parsed"] = {"commands": cmds, "narration": narr}
+                        call_rec["parsed"] = {"commands": cmds, "narration": narr, "details": details_list}
                         call_rec["parse_error"] = None
                         storyteller_inputs.append(call_rec)
-                        parsed = {"commands": cmds, "narration": narr}
+                        parsed = {"commands": cmds, "narration": narr, "details": details_list}
                         break
                     except Exception as exc:
                         last_parse_err = str(exc)
@@ -1616,6 +1654,26 @@ class PlaySession:
                     continue
 
                 narration = str(parsed["narration"] or "").strip()
+                # Persist any safe per-person invented details returned with the narration via the one validated command
+                saved_any_detail = False
+                for det in (parsed.get("details") or [])[:4]:
+                    det_cmd = [
+                        "detail",
+                        "add",
+                        det["person"],
+                        "--subject",
+                        det["subject"],
+                        "--text",
+                        det["text"],
+                    ]
+                    det_res = self.bridge.run_narrator_command(det_cmd)
+                    engine_seconds += float(det_res.get("duration_seconds") or 0.0)
+                    command_results.append(det_res)
+                    if not det_res.get("rejected") and det_res.get("rc") == 0:
+                        saved_any_detail = True
+                if saved_any_detail:
+                    scene_json = self.bridge.get_scene()
+                    engine_seconds += self.bridge.last_exec_seconds
                 break
 
             if failure_reason is not None or not narration:
