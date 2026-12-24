@@ -342,7 +342,7 @@ class TestRound5PlaytestFixes(unittest.TestCase):
         )
 
     def test_08_playcheck3_wanjiru_dried_chili_at_concourse_not_unknown_request(self) -> None:
-        """Playcheck 3 #1 (s301 T26): Running request do wanjiru-dried-chili on Docks Concourse must NOT say 'Unknown request'."""
+        """Playcheck 3 #1 (s301 T26) & Rematch #8a: Running request do wanjiru-dried-chili on Docks Concourse works cleanly at the spice bin."""
         with self._new(seed=301, player="Alex", sealed=True) as eng:
             # Raise wanjiru-dried-chili at Wanjiru's Counter during her active window
             eng.wait("8h30m", through=True)  # 15:20
@@ -350,30 +350,36 @@ class TestRound5PlaytestFixes(unittest.TestCase):
             w_ref = next(p["ref"] for p in lk["people"] if "watchful" in (p.get("description") or "").lower())
             t = eng.talk(w_ref, topic="hello")
             self.assertEqual((t.get("request") or {}).get("id"), "wanjiru-dried-chili")
-            # Walk to Docks Concourse (where the spice bin is!) and attempt request do wanjiru-dried-chili
+            # Walk to Docks Concourse (where the spice bin is!) and complete wanjiru-dried-chili directly
             eng.move("docks-concourse")
-            with self.assertRaises(RefusalError) as ctx:
-                eng.propose_request_do("wanjiru-dried-chili")
-            msg = str(ctx.exception)
-            self.assertNotEqual(msg.strip().lower(), "unknown request")
-            self.assertIn("Wanjiru's Counter", msg)
-            self.assertNotIn("no spice bin", msg.lower())
+            prop = eng.propose_request_do("wanjiru-dried-chili")
+            self.assertEqual(prop["status"], "pending")
+            conf = eng.confirm(prop["proposal_id"], by_player="grab crushed chili from the concourse spice bin for Wanjiru")
+            self.assertEqual(conf["status"], "confirmed")
 
     def test_09_playcheck3_unstaffed_counter_reports_staffing_and_next_hour(self) -> None:
-        """Playcheck 3 #2 (s305 T19-20): When Wanjiru's Counter is unstaffed (21:44), scene/look states it is unstaffed and when next staffed."""
+        """Playcheck 3 #2 & Rematch #6: Wanjiru's Counter matches posted hours (05:30-21:30); genuinely unstaffed 24h desks report next_staffed_at."""
         with self._new(seed=305, player="Alex", sealed=True) as eng:
-            # Advance to 21:44 (Wanjiru left at 20:00; counter space open until 23:30)
-            eng.wait("14h54m", through=True)
+            # At 21:20 (inside 05:30-21:30), Wanjiru's Counter is open AND staffed
+            eng.wait("14h30m", through=True)  # 21:20
+            sc_open = eng.scene()
+            self.assertNotIn("staffing", sc_open["place"], f"Expected staffed counter at 21:20: {sc_open['place']}")
+            self.assertTrue(
+                any(a.get("kind") == "food" for a in (sc_open.get("available_here") or [])),
+                f"Staffed counter should offer meals at 21:20: {sc_open.get('available_here')}",
+            )
+            # At 21:44 (past 21:30 closing), Wanjiru is gone, counter reports unstaffed with next_staffed_at 05:30
+            eng.wait("24m", through=True)  # 21:44
             sc = eng.scene()
             staffing = sc["place"].get("staffing") or {}
             self.assertFalse(staffing.get("staffed", True), f"Expected unstaffed counter at 21:44: {sc['place']}")
             self.assertTrue(staffing.get("next_staffed_at"), f"Missing next_staffed_at: {staffing}")
-            self.assertIn("06:00", str(staffing.get("next_staffed_at")))
+            self.assertIn("05:30", str(staffing.get("next_staffed_at")))
             # Crowd summary must not falsely claim diners are being served / waiting on bowls when unstaffed
             crowd_sum = str((sc.get("crowd") or {}).get("summary") or "").lower()
             self.assertNotIn("waiting on early bowls", crowd_sum)
             # And available_here must not list a buy-a-bowl offer while unstaffed
-            meal_offers = [a for a in (sc.get("available_here") or []) if a.get("kind") == "meal"]
+            meal_offers = [a for a in (sc.get("available_here") or []) if a.get("kind") == "food"]
             self.assertEqual(meal_offers, [], f"Unstaffed counter should not offer meals: {meal_offers}")
 
     def test_10_playcheck3_unbooked_talk_plan_survives_resume_in_recap_and_person_memory(self) -> None:

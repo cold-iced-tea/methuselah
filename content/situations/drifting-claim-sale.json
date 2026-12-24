@@ -1520,7 +1520,9 @@
           "protection",
           "defence",
           "defense",
-          "calendar"
+          "calendar",
+          "orbital",
+          "chart"
         ],
         "says": "Since you asked plainly: $claim drifts outside Ceres's defence envelope in twelve years. Once protection drops, banks cut the ore price sharply.",
         "when": [
@@ -1555,6 +1557,10 @@
                 "type": "person_knows",
                 "person": "$player",
                 "fact": "$drift_fact"
+              },
+              {
+                "type": "asked_about",
+                "topic": "orbital"
               }
             ]
           }
@@ -1989,10 +1995,9 @@
           "note",
           "1200",
           "default",
-          "money",
-          "prices",
-          "buy",
-          "stake"
+          "stake",
+          "seizure",
+          "$claim"
         ],
         "says": "I owe 1,200 on the claim note due at month's end. If escrow doesn't close or the rig doesn't wake, the bank takes the whole rock.",
         "when": [

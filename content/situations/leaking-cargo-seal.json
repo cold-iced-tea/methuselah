@@ -439,9 +439,10 @@
         "inspection",
         "filing",
         "docket",
-        "door",
         "seal",
-        "pressurized"
+        "pressurized",
+        "vacuum",
+        "cargo door"
       ],
       "at": "$port_office",
       "if": [
@@ -475,8 +476,7 @@
         "former hand",
         "last hand",
         "quit",
-        "walked",
-        "door",
+        "walked off",
         "seal",
         "readings",
         "silence"
@@ -533,14 +533,13 @@
     },
     {
       "id": "ask-repair-quote",
-      "label": "Check $fitter's quote board at $yard for $ship",
+      "label": "Check the work board at $yard for $ship",
       "lead_topics": [
         "quote",
-        "repair",
         "gasket",
         "seal",
         "estimate",
-        "yard"
+        "deferred"
       ],
       "at": "$yard",
       "if": [
@@ -2987,7 +2986,6 @@
           "silence",
           "pay",
           "1400",
-          "money",
           "owed",
           "report",
           "name off",
@@ -3202,8 +3200,7 @@
           "quote",
           "repair",
           "$fitter",
-          "yard",
-          "work"
+          "yard"
         ],
         "says": "$fitter at the yard priced a new seal at 1,900 fitted, two days' work. Captain said after the next voyage. Same thing everyone says until a seal tears.",
         "when": [
@@ -3267,8 +3264,7 @@
           "quote",
           "repair",
           "$fitter",
-          "yard",
-          "work"
+          "yard"
         ],
         "says": "Word is the seal finally got replaced—1,900 at $fitter's yard. About time.",
         "when": [
@@ -3327,8 +3323,7 @@
           "quote",
           "repair",
           "$fitter",
-          "yard",
-          "work"
+          "yard"
         ],
         "says": "Port finally held her at the collar. About time someone stopped pushing $fitter's 1,900 quote off.",
         "when": [
@@ -3392,8 +3387,7 @@
           "quote",
           "repair",
           "$fitter",
-          "yard",
-          "work"
+          "yard"
         ],
         "says": "Port posted her overdue and lost. Told them a tired seal doesn't care what a voyage owes.",
         "when": [
@@ -3450,8 +3444,7 @@
           "quote",
           "repair",
           "$fitter",
-          "yard",
-          "work"
+          "yard"
         ],
         "says": "She sailed without replacing $fitter's 1,900 seal. Hope the hull holds.",
         "when": [
@@ -3682,9 +3675,7 @@
           "tab",
           "credit",
           "$creditor",
-          "slate",
-          "money",
-          "prices"
+          "slate"
         ],
         "says": "We put meals on the slate here while loading. $creditor gets paid out of freight like everyone else once we sail and get back.",
         "when": [
@@ -5075,13 +5066,13 @@
                 "topic": "credit"
               },
               {
-                "type": "asked_about",
-                "topic": "slate"
-              },
-              {
                 "type": "person_knows",
                 "person": "$player",
                 "fact": "$tab_fact"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$ship"
               }
             ]
           }
@@ -5123,13 +5114,13 @@
                 "topic": "credit"
               },
               {
-                "type": "asked_about",
-                "topic": "slate"
-              },
-              {
                 "type": "person_knows",
                 "person": "$player",
                 "fact": "$tab_fact"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$ship"
               }
             ]
           }
@@ -5181,13 +5172,13 @@
                 "topic": "credit"
               },
               {
-                "type": "asked_about",
-                "topic": "slate"
-              },
-              {
                 "type": "person_knows",
                 "person": "$player",
                 "fact": "$tab_fact"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$ship"
               }
             ]
           }
@@ -5229,13 +5220,13 @@
                 "topic": "credit"
               },
               {
-                "type": "asked_about",
-                "topic": "slate"
-              },
-              {
                 "type": "person_knows",
                 "person": "$player",
                 "fact": "$tab_fact"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$ship"
               }
             ]
           }
@@ -5277,13 +5268,13 @@
                 "topic": "credit"
               },
               {
-                "type": "asked_about",
-                "topic": "slate"
-              },
-              {
                 "type": "person_knows",
                 "person": "$player",
                 "fact": "$tab_fact"
+              },
+              {
+                "type": "asked_about",
+                "topic": "$ship"
               }
             ]
           }
@@ -5337,7 +5328,7 @@
           "last hand",
           "$former_hand",
           "quit",
-          "walked",
+          "walked off",
           "door"
         ],
         "says": "Their last hand walked off—$former_hand, been bunking on $bunks since. He's not a man who quits a berth for nothing. Tell him I sent you if he tries to shut the curtain.",

@@ -794,6 +794,330 @@ def _filter_refused_offer_sentences(says: str, effective_refusals: set[str], unr
 
 _GENERIC_TRIGGERS = frozenset({"you", "self", "here", "me", "it", "this", "that"})
 
+# Single everyday station words that may appear in ordinary chatter.
+# None of these may by themselves (or paired only with each other) open a private (hidden) fact;
+# opening a hidden fact requires >= 2 distinct subject signals including >= 1 strong entity or
+# domain-specific subject signal.
+_CASUAL_EVERYDAY_TRIGGERS = frozenset(
+    {
+        "money",
+        "price",
+        "prices",
+        "pay",
+        "buy",
+        "work",
+        "ship",
+        "ships",
+        "hauler",
+        "door",
+        "walked",
+        "held",
+        "last time",
+        "note",
+        "date",
+        "copy",
+        "copies",
+        "wake",
+        "waking",
+        "intake",
+        "slate",
+        "credit",
+        "tab",
+        "quote",
+        "repair",
+        "yard",
+        "gauge",
+        "filing",
+        "inspection",
+        "claim",
+        "rig",
+        "orbit",
+        "orbital",
+        "chart",
+        "calendar",
+        "occupation",
+        "lease",
+        "patrol",
+        "mother",
+        "family",
+        "gossip",
+        "rumour",
+        "rumor",
+        "law",
+        "ceres",
+        "ledger",
+        "settlement",
+        "report",
+        "proof",
+        "quit",
+        "mutter",
+        "quiet",
+        "stake",
+        "debt",
+        "protection",
+        "north berths",
+        "port office",
+        "civic registry",
+        "claims exchange",
+        "hiring hall",
+        "repair yard",
+        "clinic",
+        "spinning ward clinic",
+        "middle rings plaza",
+        "docks concourse",
+    }
+)
+
+_PRIVATE_INQUIRY_CUE_RE = re.compile(
+    r"\?|\b(?:what|who|why|where|when|how|which|did|does|do|is|are|was|were|have|has|had|"
+    r"can|could|would|tell\s+me|heard|know\s+about|ask|asking|about|check|confirm|true)\b",
+    re.IGNORECASE,
+)
+
+
+def _private_topic_subject_matched(
+    conn: sqlite3.Connection,
+    *,
+    entry: dict[str, Any],
+    rev_fact_id: str,
+    matched_triggers: list[str],
+    syn_hits: int,
+    positive_text: str,
+    full_text: str,
+    norm_act: str,
+    npc_row: sqlite3.Row,
+    place_id: str,
+    player_id_for_followup: str = "",
+) -> bool:
+    """Enforce that a hidden fact is NEVER opened by a single casual shared word or synonym hit.
+
+    Requires:
+      1. Direct match (never synonym-only expansion).
+      2. If norm_act is a casual non-question act (tell/comfort/joke/invite/etc.) with no inquiry cue,
+         require an explicit bound entity + domain subject match rather than a passing remark.
+      3. At least 2 distinct subject signals AND at least 1 strong signal (either a bound non-speaker,
+         non-place entity such as a ship/claim/other resident, or a distinctive non-everyday subject term).
+    """
+    if syn_hits > 0 or not positive_text:
+        return False
+
+    pos_low = positive_text.lower().replace("-", " ").replace("_", " ")
+    place_rows = conn.execute("SELECT id, name FROM places").fetchall()
+    place_ids = {str(r["id"]) for r in place_rows}
+    place_names_low = {str(r["name"]).strip().lower().replace("-", " ") for r in place_rows}
+
+    npc_id = str(npc_row["id"])
+    f_row = conn.execute("SELECT about_json, summary FROM facts WHERE id = ?", (rev_fact_id,)).fetchone()
+    if f_row is None:
+        return False
+
+    # 1. Gather bound non-speaker, non-place entities associated with this hidden fact (and its situation)
+    entity_ids: set[str] = set()
+    try:
+        for eid in json.loads(f_row["about_json"] or "[]"):
+            if str(eid) not in place_ids and str(eid) != npc_id:
+                entity_ids.add(str(eid))
+    except (ValueError, TypeError):
+        pass
+
+    # Also include non-place entities bound in the situation owning this hidden fact (e.g. $creditor Wanjiru
+    # when speaking to Dov, or $ship Patient Margin when speaking to Petra/Teo/Tomas)
+    sit_rows = conn.execute("SELECT bindings_json FROM situations").fetchall()
+    for srow in sit_rows:
+        try:
+            bnds = json.loads(srow["bindings_json"] or "{}")
+        except (ValueError, TypeError):
+            continue
+        fact_ids_in_sit = {
+            str(v.get("id")) for v in bnds.values() if isinstance(v, dict) and v.get("type") == "fact"
+        }
+        if rev_fact_id not in fact_ids_in_sit:
+            continue
+        for v in bnds.values():
+            if not isinstance(v, dict):
+                continue
+            btype = v.get("type")
+            bid = str(v.get("id") or "")
+            if btype in ("person", "ship", "object") and bid and bid != npc_id and bid not in place_ids:
+                entity_ids.add(bid)
+
+    matched_entities: set[str] = set()
+    for eid in entity_ids:
+        names_to_check: set[str] = set()
+        prow = conn.execute("SELECT name FROM people WHERE id = ?", (eid,)).fetchone()
+        if prow is not None and prow["name"]:
+            full_n = str(prow["name"]).strip().lower()
+            names_to_check.add(full_n)
+            for pt in re.findall(r"[a-z]+", full_n):
+                if len(pt) >= 3 and pt not in ("captain", "the", "and"):
+                    names_to_check.add(pt)
+        else:
+            srow = conn.execute("SELECT name FROM ships WHERE id = ?", (eid,)).fetchone()
+            if srow is not None and srow["name"]:
+                names_to_check.add(str(srow["name"]).strip().lower())
+            else:
+                names_to_check.add(eid.lower().replace("-", " "))
+        for nm in names_to_check:
+            nm_norm = nm.replace("-", " ").replace("_", " ").strip()
+            if nm_norm and re.search(rf"\b{re.escape(nm_norm)}\b", pos_low):
+                matched_entities.add(eid)
+                break
+
+    # 2. Classify matched triggers into strong vs casual-supporting (deduplicated by stem)
+    strong_signals: set[str] = {f"ent:{eid}" for eid in matched_entities}
+    all_signals: set[str] = set(strong_signals)
+
+    for mt in matched_triggers:
+        t_norm = mt.strip().lower().replace("-", " ").replace("_", " ")
+        if not t_norm or t_norm in _GENERIC_TRIGGERS:
+            continue
+        # Skip triggers that just duplicate a matched entity name
+        stem = t_norm[:-1] if (len(t_norm) >= 4 and t_norm.endswith("s") and " " not in t_norm) else t_norm
+        # Check if this trigger is a matched entity alias (avoid double-counting entity + trigger)
+        is_entity_alias = False
+        for eid in matched_entities:
+            eid_norm = eid.lower().replace("-", " ")
+            if t_norm == eid_norm or (len(t_norm) >= 3 and t_norm in eid_norm.split()):
+                is_entity_alias = True
+                break
+        if is_entity_alias:
+            continue
+
+        sig_key = f"trig:{stem}"
+        all_signals.add(sig_key)
+        if t_norm not in _CASUAL_EVERYDAY_TRIGGERS and t_norm not in place_names_low:
+            strong_signals.add(sig_key)
+
+    # 3. Also recognize distinctive subject words from the fact's own summary (so plain language works!)
+    summary_low = str(f_row["summary"] or "").lower().replace("-", " ")
+    place_word_tokens = {
+        pt for pn in place_names_low for pt in re.findall(r"[a-z]{4,}", pn)
+    } | {"berth", "berths", "dock", "docks", "port", "office", "registry", "civic", "north", "clinic", "ward", "plaza", "hall", "yard", "deck", "decks", "ring", "rings", "bay", "bays"}
+    _FACT_STOP = frozenset(
+        {
+            "about", "after", "against", "before", "behind", "between", "could", "every", "first",
+            "from", "going", "have", "here", "into", "just", "keep", "keeps", "last", "leaving",
+            "more", "most", "much", "need", "needs", "only", "other", "over", "said", "says",
+            "should", "since", "some", "still", "than", "that", "their", "them", "then", "there",
+            "these", "they", "this", "through", "under", "until", "very", "want", "wants", "were",
+            "what", "when", "where", "which", "while", "with", "without", "would", "years", "days",
+            "hours", "left", "long", "made", "make", "next", "once", "open", "part", "same", "take",
+            "time", "told", "took", "well", "will", "work", "back", "been", "being", "both", "call",
+            "came", "come", "does", "done", "down", "even", "four", "give", "good", "held", "high",
+            "hold", "holds", "home", "know", "late", "line", "little", "look", "name", "near",
+            "paid", "past", "place", "quiet", "quietly", "rather", "real", "right", "runs", "running",
+            "said", "seen", "sent", "ship", "ships", "short", "side", "sign", "signed", "small",
+            "soon", "stay", "stop", "stopped", "sure", "talk", "thing", "think", "three", "today",
+            "turn", "twelve", "twenty", "week", "weeks", "went", "whole", "whose", "word", "year",
+            "alone", "also", "another", "around", "asked", "avoid", "avoids", "body", "broken",
+            "buying", "ceres", "check", "clear", "closes", "cutting", "earth", "entry", "final",
+            "flat", "fresh", "heard", "inner", "layer", "local", "losing", "moved", "moving",
+            "named", "naming", "never", "night", "notes", "office", "older", "original", "outside",
+            "owes", "person", "point", "public", "puts", "reading", "really", "reason", "recent",
+            "record", "records", "release", "residual", "return", "room", "runs", "sale", "scrip",
+            "selling", "shift", "slipped", "spot", "stand", "standard", "start", "station", "story",
+            "strip", "table", "tally", "their", "there", "these", "three", "tight", "times", "tried",
+            "trying", "using", "value", "waiting", "walks", "watch", "water", "woke", "woman",
+            "working", "wrote", "young", "cargo", "pressure", "company", "family", "forty", "eight",
+            "nineteen", "second", "third", "seven", "hundred", "thousand",
+        }
+    ) | _CASUAL_EVERYDAY_TRIGGERS | place_word_tokens
+    for tok in set(re.findall(r"[a-z0-9]{4,}", summary_low)):
+        if tok in _FACT_STOP or tok in place_names_low:
+            continue
+        # Skip tokens that are parts of already-matched entity names
+        if any(tok in eid.lower().replace("-", " ").split() for eid in entity_ids):
+            continue
+        stem = tok[:-1] if (len(tok) >= 5 and tok.endswith("s")) else tok
+        if re.search(rf"\b{re.escape(stem)}[a-z]{{0,3}}\b", pos_low):
+            sig_key = f"fact:{stem}"
+            # Don't double-count an already-counted trigger stem
+            if f"trig:{stem}" not in all_signals:
+                all_signals.add(sig_key)
+                strong_signals.add(sig_key)
+
+    # 3b. Also count explicit non-everyday `when.asked_about` triggers matched in positive_text
+    # (e.g. "I was offered your berth on Patient Margin" matches `asked_about: offered` + `Patient Margin`).
+    def _collect_when_asked(conds: Any) -> set[str]:
+        out: set[str] = set()
+        if isinstance(conds, list):
+            for c in conds:
+                out.update(_collect_when_asked(c))
+        elif isinstance(conds, dict):
+            if conds.get("type") == "asked_about" and conds.get("topic"):
+                out.add(str(conds["topic"]).strip().lower().replace("-", " "))
+            for sub in ("conds", "cond"):
+                if sub in conds:
+                    out.update(_collect_when_asked(conds[sub]))
+        return out
+
+    when_asked = _collect_when_asked(entry.get("when", []))
+    for wa in when_asked:
+        if not wa or wa in _CASUAL_EVERYDAY_TRIGGERS or wa in place_names_low:
+            continue
+        if any(wa == eid.lower().replace("-", " ") or (len(wa) >= 3 and wa in eid.lower().replace("-", " ").split()) for eid in matched_entities):
+            continue
+        if re.search(rf"\b{re.escape(wa)}\b", pos_low):
+            stem = wa[:-1] if (len(wa) >= 4 and wa.endswith("s") and " " not in wa) else wa
+            if f"trig:{stem}" not in all_signals and f"fact:{stem}" not in all_signals:
+                all_signals.add(f"when:{stem}")
+
+    # Non-question casual remarks (tell/comfort/joke/invite/etc.) must never spill secrets accidentally
+    if norm_act in ("tell", "comfort", "joke", "invite", "sit_quietly", "say_goodbye"):
+        if not _PRIVATE_INQUIRY_CUE_RE.search(full_text):
+            if not (matched_entities and len(all_signals) >= 2 and len(strong_signals) >= 2):
+                return False
+
+    if len(all_signals) >= 2 and len(strong_signals) >= 1:
+        return True
+
+    # Direct proper-name lookup (e.g. `talk wanjiru --topic "dov"` or `--topic "Dov Amadi"`):
+    # When the entire topic is ONLY the proper name (1-2 words) of a bound non-speaker person
+    # explicitly listed in this topic's `when` `asked_about` condition, accept it cleanly.
+    pos_words = re.findall(r"[a-z0-9]+", pos_low)
+    if matched_entities and 1 <= len(pos_words) <= 2 and norm_act not in ("tell", "comfort", "joke", "invite", "sit_quietly", "say_goodbye"):
+        if any(
+            wa and (wa == pos_low.strip() or any(w == wa or wa in w for w in pos_words))
+            for wa in when_asked
+            if wa not in _CASUAL_EVERYDAY_TRIGGERS and wa not in place_names_low
+        ):
+            return True
+
+    # Follow-up exception: if THIS exact NPC has ALREADY shared a hidden fact from the SAME situation
+    # with this player, allow a direct plain-language follow-up question (e.g. "What did the gauges show?"
+    # or "Why won't you put your name on a report?") without forcing the player to repeat the ship's name.
+    if _PRIVATE_INQUIRY_CUE_RE.search(full_text) and len(all_signals) >= 1:
+        same_sit_hidden: set[str] = set()
+        for srow in sit_rows:
+            try:
+                bnds = json.loads(srow["bindings_json"] or "{}")
+            except (ValueError, TypeError):
+                continue
+            fids = {str(v.get("id")) for v in bnds.values() if isinstance(v, dict) and v.get("type") == "fact"}
+            if rev_fact_id in fids:
+                same_sit_hidden.update(fids)
+        if same_sit_hidden:
+            q_marks = ",".join("?" for _ in same_sit_hidden)
+            already_shared = conn.execute(
+                f"""
+                SELECT 1 FROM knowledge_claims c
+                JOIN facts f ON f.id = c.fact_id
+                WHERE c.person_id = ?
+                  AND f.visibility = 'hidden'
+                  AND c.fact_id IN ({q_marks})
+                  AND (
+                      (c.source_type = 'told_by' AND c.source_person_id = ?)
+                      OR c.source_type = ?
+                  )
+                LIMIT 1
+                """,
+                (str(player_id_for_followup), *sorted(same_sit_hidden), npc_id, f"conversation:{npc_id}"),
+            ).fetchone()
+            if already_shared is not None:
+                return True
+
+    return False
+
 _SYNONYM_EXPANSIONS: list[tuple[re.Pattern[str], tuple[str, ...]]] = [
     (re.compile(r"\b(?:bed|beds|sleep|sleeping|pod|curtain)\b", re.IGNORECASE), ("bunk", "deck 3")),
     (re.compile(r"\b(?:way\s+out|directions?|where\s+is|find\s+my|get\s+to|exits?)\b", re.IGNORECASE), ("places", "directions", "deck 3")),
@@ -3266,6 +3590,27 @@ def execute_talk(
         if not matched_triggers:
             continue
 
+        # Rematch Leak Fix 1: Hidden facts must NEVER open on one casual shared word or synonym hit.
+        # Require genuine subject relevance (>= 2 distinct signals including >= 1 strong entity/domain signal).
+        if rev:
+            rev_row = conn.execute("SELECT visibility FROM facts WHERE id = ?", (str(rev),)).fetchone()
+            is_hidden_rev = rev_row is not None and str(rev_row["visibility"]) == "hidden"
+            if is_hidden_rev and not person_knows(conn, player_row["id"], str(rev)):
+                if not _private_topic_subject_matched(
+                    conn,
+                    entry=entry,
+                    rev_fact_id=str(rev),
+                    matched_triggers=matched_triggers,
+                    syn_hits=syn_hits,
+                    positive_text=positive_text,
+                    full_text=topic,
+                    norm_act=norm_act,
+                    npc_row=npc,
+                    place_id=player_row["location_id"],
+                    player_id_for_followup=str(player_row["id"]),
+                ):
+                    continue
+
         asks_low_set = {w.strip().lower() for w in asks}
         if "self" in asks_low_set and already_met and not explicit_intro_asked:
             non_identity_matches = [
@@ -3356,6 +3701,18 @@ def execute_talk(
                     if st > best_act_stem.get(stem, 0):
                         best_act_stem[stem] = st
             act_score = sum(best_act_stem.values())
+            if matched_act_trigs:
+                from methuselah.situations import is_lead_action
+
+                if is_lead_action(act_def, bnds, player_row["id"]):
+                    # Never fire open-action talk on a single casual word (e.g. "Nothing that didn't fit the slate")
+                    non_casual_act = [t for t in matched_act_trigs if t not in _CASUAL_EVERYDAY_TRIGGERS and t not in _GENERIC_TRIGGERS]
+                    if len(best_act_stem) < 2 and not non_casual_act:
+                        matched_act_trigs = []
+                        act_score = 0
+                    elif norm_act in ("tell", "comfort", "joke", "invite", "sit_quietly", "say_goodbye") and not _PRIVATE_INQUIRY_CUE_RE.search(topic):
+                        matched_act_trigs = []
+                        act_score = 0
             if not matched_act_trigs:
                 # Fallback: match >=2 substantive tokens from the action's rendered label
                 label_tokens = _extract_subject_tokens(str(oa.get("label") or ""))

@@ -25,6 +25,32 @@ from methuselah.world import effective_person_location, get_meta
 TERMINAL_REQUEST_STATUSES: frozenset[str] = frozenset({"done", "refused", "failed", "closed", "drifted"})
 PRIORITY_THREAD_DRIFT = 65
 
+_FETCH_PLACE_CUES: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("middle-rings-plaza", re.compile(r"\b(?:middle\s+rings\s+plaza|plaza\s+(?:stall|tray|shelf|bench|swap))\b", re.IGNORECASE)),
+    ("docks-concourse", re.compile(r"\b(?:docks?\s+concourse|concourse\s+(?:spice\s+bin|bin)|on\s+the\s+concourse)\b", re.IGNORECASE)),
+    ("repair-yard", re.compile(r"\brepair\s+yard\b", re.IGNORECASE)),
+    ("hiring-hall", re.compile(r"\bhiring\s+hall\b", re.IGNORECASE)),
+)
+
+
+def request_action_places(conn: sqlite3.Connection, rd: dict[str, Any]) -> set[str]:
+    """Return remote station places (stalls, bins, shelves, desks) where a fetch/errand request can be done."""
+    places: set[str] = set()
+    explicit = rd.get("action_places")
+    if isinstance(explicit, list):
+        for p in explicit:
+            if p:
+                places.add(str(p))
+    pitch = str(rd.get("pitch") or "")
+    wa = rd.get("when_active") if isinstance(rd.get("when_active"), dict) else {}
+    wa_place = str(wa.get("place") or "")
+    for pid, pat in _FETCH_PLACE_CUES:
+        if pid != wa_place and pat.search(pitch):
+            row = conn.execute("SELECT 1 FROM places WHERE id = ? LIMIT 1", (pid,)).fetchone()
+            if row is not None:
+                places.add(pid)
+    return places
+
 SAFE_INVENTION_SUBJECTS: tuple[str, ...] = (
     "tastes",
     "habits",

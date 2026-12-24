@@ -3441,15 +3441,93 @@ def _lead_topic_matches_action(
     conn: sqlite3.Connection,
     player_id: str,
 ) -> bool:
-    """Return True if a substantive topic raised by the player points to this lead action."""
+    """Return True if a substantive topic raised by the player points to this lead action.
+
+    For lead actions whose target fact is hidden, a single casual everyday word (like 'yard',
+    'repair', 'door', 'slate', 'clinic', 'mail') must NEVER prematurely expose the action.
+    Require either:
+      - naming a non-place bound entity of the target fact + >= 1 lead_topics hit, OR
+      - matching a multi-word lead_topics phrase, OR
+      - matching >= 2 distinct lead_topics terms.
+    """
     from methuselah.knowledge import topic_matches
 
     topic_s = (raised_topic or "").strip()
     if not topic_s:
         return False
+    target_facts = _extract_unlearned_target_facts(action.get("if", []), bindings, player_id)
+    has_hidden_target = False
+    target_entity_names: set[str] = set()
+    place_ids = {str(r["id"]) for r in conn.execute("SELECT id FROM places").fetchall()}
+    for fid in target_facts:
+        frow = conn.execute("SELECT visibility, about_json FROM facts WHERE id = ?", (fid,)).fetchone()
+        if frow is None:
+            continue
+        if str(frow["visibility"]) == "hidden":
+            has_hidden_target = True
+        try:
+            about_ids = json.loads(frow["about_json"] or "[]")
+        except (ValueError, TypeError):
+            about_ids = []
+        for aid in about_ids:
+            aid_s = str(aid)
+            if aid_s in place_ids:
+                continue
+            prow = conn.execute("SELECT name FROM people WHERE id = ?", (aid_s,)).fetchone()
+            if prow is not None and prow["name"]:
+                target_entity_names.add(str(prow["name"]).strip().lower())
+                for pt in re.findall(r"[a-z]+", str(prow["name"]).lower()):
+                    if len(pt) >= 3 and pt not in ("captain", "the", "and"):
+                        target_entity_names.add(pt)
+            else:
+                srow = conn.execute("SELECT name FROM ships WHERE id = ?", (aid_s,)).fetchone()
+                if srow is not None and srow["name"]:
+                    target_entity_names.add(str(srow["name"]).strip().lower())
+                else:
+                    target_entity_names.add(aid_s.lower().replace("-", " "))
+    # Also include non-place object bindings (e.g. kestrel-4)
+    for b in bindings.values():
+        if isinstance(b, dict) and b.get("type") in ("ship", "object") and b.get("id"):
+            target_entity_names.add(str(b["id"]).lower().replace("-", " "))
+            if b.get("label"):
+                lbl = str(b["label"]).lower()
+                if len(lbl.split()) <= 3:
+                    target_entity_names.add(lbl)
+
     lead_topics = action.get("lead_topics")
     if isinstance(lead_topics, list) and lead_topics:
-        return any(topic_matches(str(lt), topic_s) for lt in lead_topics if str(lt).strip())
+        rendered_lts = [
+            render_prose(str(lt), bindings, conn, player_id).strip().lower()
+            for lt in lead_topics
+            if str(lt).strip()
+        ]
+        if not has_hidden_target:
+            return any(topic_matches(lt, topic_s) for lt in rendered_lts)
+
+        # Hidden target: match LITERALLY against topic_s (no synonym double-counting where one word
+        # like 'filings' hits both 'filing' and 'docket' or 'quote' hits both 'quote' and 'estimate').
+        topic_low = topic_s.lower().replace("-", " ").replace("_", " ")
+
+        def _literal_hit(term: str) -> bool:
+            t = term.replace("-", " ").replace("_", " ").strip()
+            if not t:
+                return False
+            if " " in t:
+                return bool(re.search(rf"\b{re.escape(t)}\b", topic_low))
+            stem = t[:-1] if (len(t) >= 4 and t.endswith("s")) else t
+            return bool(re.search(rf"\b{re.escape(stem)}(?:s|es|ed|ing)?\b", topic_low))
+
+        literal_hits = [lt for lt in rendered_lts if _literal_hit(lt)]
+        if not literal_hits:
+            return False
+        # Distinct multi-word lead phrase (excluding generic 'repair quote' which is handled by entity check)
+        if any(" " in lt and lt != "repair quote" for lt in literal_hits):
+            return True
+        if len(set(literal_hits)) >= 2:
+            return True
+        if any(en and re.search(rf"\b{re.escape(en.replace('-', ' '))}\b", topic_low) for en in target_entity_names):
+            return True
+        return False
 
     # Fallback for custom/fixture actions without explicit lead_topics: require matching
     # substantive non-generic subject words from the action id/label (excluding person/place names).
@@ -3549,11 +3627,14 @@ def is_lead_pointed(
             return True
 
     # Check if the player learned a related fact pointing to this lead's target entity:
-    # - A fact from the same situation that shares a non-place entity with the target fact(s), OR
+    # - A hidden situation fact that shares a non-place entity AND either shares this action's
+    #   place/person OR whose summary matches this action's lead topics, OR
     # - A ship-related fact that shares both the ship and this action's place (e.g. inspection claim -> port filing).
-    # Sharing only a public place (like civic-registry or port-office) or an unrelated identity fact is NOT enough.
+    # Learning a public berth advertisement or an unrelated crew tab MUST NOT prematurely expose
+    # repair-yard quote leads or other unpointed hidden actions.
     place_ids = {str(r["id"]) for r in conn.execute("SELECT id FROM places").fetchall()}
     ship_ids = {str(r["id"]) for r in conn.execute("SELECT id FROM ships").fetchall()}
+    with_id = resolve_ref(action.get("with"), bindings, player_id) if action.get("with") else None
     situation_fact_ids = {
         str(b["id"])
         for b in bindings.values()
@@ -3568,7 +3649,7 @@ def is_lead_pointed(
     if target_non_place_about:
         known_rows = conn.execute(
             """
-            SELECT c.fact_id, f.about_json FROM knowledge_claims c
+            SELECT c.fact_id, f.about_json, f.summary, f.visibility FROM knowledge_claims c
             JOIN facts f ON f.id = c.fact_id
             WHERE c.person_id = ?
             """,
@@ -3579,7 +3660,23 @@ def is_lead_pointed(
             full_about = set(json.loads(kr["about_json"]))
             non_place_about = full_about - place_ids
             if fid in situation_fact_ids and (non_place_about & target_non_place_about):
-                return True
+                if at_id and at_id in full_about:
+                    return True
+                if with_id and with_id in full_about:
+                    return True
+                if str(kr["visibility"]) == "hidden":
+                    fsum = str(kr["summary"] or "").strip()
+                    if fsum and _lead_topic_matches_action(fsum, action, bindings, conn, player_id):
+                        return True
+                    # A hidden mechanical/inspection/readings fact about the same ship points to the
+                    # ship's other mechanical leads (e.g. pressurized filing -> yard quote), whereas
+                    # an unrelated financial crew-tab fact does NOT prematurely expose the yard quote.
+                    if (non_place_about & ship_ids & target_non_place_about) and re.search(
+                        r"\b(?:seal|door|leak|inspection|pressuriz\w*|vacuum|readings|quote|gasket|silence)\b",
+                        fsum,
+                        re.IGNORECASE,
+                    ):
+                        return True
             if at_id and at_id in full_about and (non_place_about & ship_ids & target_non_place_about):
                 return True
 

@@ -86,7 +86,7 @@
         "sun"
       ],
       "from": "06:00",
-      "to": "18:00",
+      "to": "19:00",
       "place": "repair-yard",
       "activity": "Fitting gaskets, welding locks, and running pressure tests",
       "seen_as": "Working with a weld rig along the yard bay"
@@ -101,9 +101,9 @@
         "sat",
         "sun"
       ],
-      "from": "18:00",
-      "to": "18:30",
-      "place": "repair-yard",
+      "from": "19:00",
+      "to": "19:30",
+      "place": "old-company-decks-3",
       "activity": "Transit to Old Company Decks, Deck 3"
     },
     {
@@ -116,7 +116,7 @@
         "sat",
         "sun"
       ],
-      "from": "18:30",
+      "from": "19:30",
       "to": "24:00",
       "place": "old-company-decks-3",
       "activity": "Off shift on Deck 3"
@@ -214,7 +214,7 @@
         "yard",
         "repair yard"
       ],
-      "says": "Repair Yard is open six to twenty-two. Bolt prep shifts run 48 a day if you've got steady hands.",
+      "says": "Repair Yard is open six to nineteen. Bolt prep shifts run 48 a day if you've got steady hands.",
       "when": [
         {
           "type": "always"

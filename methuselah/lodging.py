@@ -1062,6 +1062,53 @@ def credit_bunk_nights(
     return nights_after
 
 
+_KIOSK_BOT_RE = re.compile(r"\b(?:bot|loader|shift|rent|rental|kiosk)\b", re.IGNORECASE)
+_KIOSK_BATTERY_RE = re.compile(r"\b(?:battery|pack|swap|charge)\b", re.IGNORECASE)
+
+
+def _is_kiosk_clerk(conn: sqlite3.Connection, account_id: str) -> bool:
+    row = conn.execute("SELECT id, job_title, job_place_id FROM people WHERE id = ?", (account_id,)).fetchone()
+    if row is None:
+        return False
+    jt = str(row["job_title"] or "").lower()
+    return str(row["id"]) == "emeka-sorensen" or "bot-rental" in jt or "rental clerk" in jt
+
+
+def resolve_kiosk_purchase(
+    conn: sqlite3.Connection,
+    *,
+    to_account: str,
+    amount: int,
+    reason: str,
+) -> dict[str, Any] | None:
+    """Match Emeka's Deck 1 kiosk quoted rentals & battery swaps (22/40/4 scrip)."""
+    if not _is_kiosk_clerk(conn, to_account):
+        return None
+    r_low = str(reason or "").lower()
+    if amount == 22 and (_KIOSK_BOT_RE.search(r_low) or not _KIOSK_BATTERY_RE.search(r_low)):
+        return {
+            "product": "kiosk_bot_shift_4h",
+            "label": "4-hour loader-bot shift rental",
+            "hours": 4,
+            "price": 22,
+        }
+    if amount == 40 and (_KIOSK_BOT_RE.search(r_low) or "day" in r_low or "8" in r_low):
+        return {
+            "product": "kiosk_bot_shift_8h",
+            "label": "8-hour full-day loader-bot rental",
+            "hours": 8,
+            "price": 40,
+        }
+    if amount == 4 and (_KIOSK_BATTERY_RE.search(r_low) or not _KIOSK_BOT_RE.search(r_low)):
+        return {
+            "product": "kiosk_battery_swap",
+            "label": "suit battery pack swap",
+            "hours": 0,
+            "price": 4,
+        }
+    return None
+
+
 def execute_payment(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -1095,14 +1142,24 @@ def execute_payment(
     if bal_before < amount:
         raise RefusalError(f"Insufficient funds: have {bal_before} scrip, need {amount}")
 
-    lodging = resolve_lodging_purchase(
-        conn,
-        player_row=player_row,
-        to_account=to_account,
-        amount=amount,
-        reason=reason,
-        product=product,
-        nights=nights,
+    is_kiosk_prod = bool(product and str(product).startswith("kiosk_"))
+    lodging = (
+        None
+        if is_kiosk_prod
+        else resolve_lodging_purchase(
+            conn,
+            player_row=player_row,
+            to_account=to_account,
+            amount=amount,
+            reason=reason,
+            product=product,
+            nights=nights,
+        )
+    )
+    kiosk = (
+        resolve_kiosk_purchase(conn, to_account=to_account, amount=amount, reason=reason)
+        if lodging is None
+        else None
     )
 
     pay_or_charge(
@@ -1136,6 +1193,38 @@ def execute_payment(
         )
         night_word = "night" if bunk_added == 1 else "nights"
         extras.append(f"added {bunk_added} bunk {night_word} ({nights_after} paid)")
+    elif kiosk is not None:
+        event_log.append(
+            sim_time=sim_time,
+            event_type="attribute_set",
+            actor_id=pid,
+            location_id=player_row["location_id"],
+            visibility="public",
+            payload={
+                "subject_id": pid,
+                "key": f"kiosk_rental:{kiosk['product']}",
+                "value": {
+                    "product": kiosk["product"],
+                    "label": kiosk["label"],
+                    "hours": kiosk["hours"],
+                    "paid": amount,
+                    "vendor_id": to_account,
+                    "at": sim_time,
+                },
+            },
+        )
+        event_log.append(
+            sim_time=sim_time,
+            event_type="notice_observed",
+            actor_id=pid,
+            location_id=player_row["location_id"],
+            visibility="public",
+            payload={
+                "text": f"Signed out {kiosk['label']} at Deck 1 kiosk ({amount} scrip).",
+                "kiosk_product": kiosk["product"],
+            },
+        )
+        extras.append(f"signed out {kiosk['label']}")
     elif _is_food_vendor(conn, to_account) and _FOOD_REASON_RE.search(reason or ""):
         event_log.append(
             sim_time=sim_time,
@@ -1186,4 +1275,7 @@ def execute_payment(
     if bunk_added > 0:
         out["product"] = "lodging"
         out["bunk_nights_added"] = bunk_added
+    elif kiosk is not None:
+        out["product"] = kiosk["product"]
+        out["kiosk_item"] = kiosk["label"]
     return out

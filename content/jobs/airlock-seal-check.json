@@ -16,6 +16,6 @@
   "requires": {
     "certificate": "vacuum-safety-cert"
   },
-  "notes": "Suited exterior lock cycling and differential pressure checks at the repair yard. Requires a valid Ceres Vacuum Safety Certificate. Four hours while open (06:00-22:00), 76 scrip.",
+  "notes": "Suited exterior lock cycling and differential pressure checks at the repair yard. Requires a valid Ceres Vacuum Safety Certificate. Four hours while open (06:00-19:00), 76 scrip.",
   "partial_pay": false
 }
