@@ -1017,6 +1017,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p_talk = sub.add_parser("talk")
     p_talk.add_argument("person", nargs="+")
     p_talk.add_argument("--topic", default="")
+    p_talk.add_argument("--act", default=None)
+    p_talk.add_argument("--subject", default="")
 
     p_tell = sub.add_parser("tell")
     p_tell.add_argument("person", nargs="+")
@@ -1226,7 +1228,14 @@ def main(argv: list[str] | None = None) -> int:
                 dur_str = " ".join(args.duration) if isinstance(args.duration, list) else str(args.duration)
                 data = eng.wait(dur_str, through=args.through)
             elif cmd == "talk":
-                data = eng.talk(" ".join(args.person), topic=args.topic, storyteller=storyteller)
+                effective_topic = args.topic or args.subject
+                data = eng.talk(
+                    " ".join(args.person),
+                    topic=effective_topic,
+                    act=args.act,
+                    subject=args.subject,
+                    storyteller=storyteller,
+                )
             elif cmd == "tell":
                 data = eng.propose_tell(" ".join(args.person), fact_id=args.fact, reveal_source=args.reveal_source)
             elif cmd == "record":

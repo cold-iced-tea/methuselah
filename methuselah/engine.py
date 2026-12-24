@@ -1852,7 +1852,15 @@ class Engine:
             self._update_real_clock_anchor()
             return res
 
-    def talk(self, person_query: str, *, topic: str = "", storyteller: bool = False) -> dict[str, Any]:
+    def talk(
+        self,
+        person_query: str,
+        *,
+        topic: str = "",
+        act: str | None = None,
+        subject: str = "",
+        storyteller: bool = False,
+    ) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
             require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
@@ -1866,7 +1874,9 @@ class Engine:
                 player_row=player,
                 npc=npc,
                 sim_time=now,
-                topic=topic,
+                topic=topic or subject,
+                act=act,
+                subject=subject,
                 storyteller=storyteller,
                 mark_person_met=self._mark_person_met,
                 mark_lead_pointed=self._mark_lead_pointed,

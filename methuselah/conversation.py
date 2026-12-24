@@ -2369,6 +2369,193 @@ def _build_refusal_beat(
     )
 
 
+# ---------- Fifteenth Additions Part 2: Explicit Talk Acts ----------
+
+TALK_ACTS: tuple[str, ...] = (
+    "ask",
+    "tell",
+    "offer",
+    "comfort",
+    "joke",
+    "threaten",
+    "insult",
+    "invite",
+    "say_goodbye",
+    "sit_quietly",
+)
+TALK_ACT_SET: frozenset[str] = frozenset(TALK_ACTS)
+
+
+def normalize_talk_act(act: str | None) -> str | None:
+    if act is None or not str(act).strip():
+        return None
+    norm = re.sub(r"[\s-]+", "_", str(act).strip().lower())
+    if norm not in TALK_ACT_SET:
+        raise RefusalError(
+            f"Unknown talk act {act!r}. Allowed acts: {', '.join(TALK_ACTS)}."
+        )
+    return norm
+
+
+def _apply_tell_known_facts(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    player_row: sqlite3.Row,
+    npc: sqlite3.Row,
+    sim_time: str,
+    utterance: str,
+) -> list[dict[str, Any]]:
+    """Share any facts the player already knows that match `utterance` directly to `npc`.
+
+    Respects `keep_source_private` (never reveals private sources via plain talk --act tell).
+    Never accesses or leaks any fact the player does not already know.
+    """
+    from methuselah.visibility import known_facts_for_viewer, latest_belief_for_relay
+
+    q_toks = _extract_subject_tokens(utterance)
+    if not q_toks:
+        return []
+    low_u = utterance.lower()
+    told_out: list[dict[str, Any]] = []
+    known = known_facts_for_viewer(conn, str(player_row["id"]))
+    for kf in known:
+        fid = str(kf["fact"])
+        f_row = conn.execute("SELECT id, about_json, summary FROM facts WHERE id = ?", (fid,)).fetchone()
+        if f_row is None:
+            continue
+        stmt = str(kf.get("belief") or f_row["summary"] or "")
+        about_ids = json.loads(f_row["about_json"] or "[]")
+        about_names: list[str] = []
+        for aid in about_ids:
+            for tbl in ("people", "ships", "places"):
+                r = conn.execute(f"SELECT name FROM {tbl} WHERE id = ?", (aid,)).fetchone()
+                if r and r["name"]:
+                    about_names.append(str(r["name"]))
+                    break
+        fact_toks = _extract_subject_tokens(f"{stmt} {' '.join(about_names)}")
+        overlap = q_toks & fact_toks
+        # Match if >=2 substantive tokens overlap, OR an entity name + >=1 substantive word overlaps
+        named_entity_hit = any(
+            an.lower() in low_u or any(pt in low_u for pt in re.findall(r"[a-z]{4,}", an.lower()))
+            for an in about_names
+        )
+        if len(overlap) < 2 and not (named_entity_hit and len(overlap) >= 1):
+            continue
+        relay = latest_belief_for_relay(conn, str(player_row["id"]), fid, reveal_source=False)
+        if relay is None:
+            continue
+        relayed_stmt = str(relay["statement"] or stmt)
+        grant_claim(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            person_id=str(npc["id"]),
+            fact_id=fid,
+            source_type="told_by",
+            source_person_id=str(player_row["id"]),
+            belief=relayed_stmt,
+            keep_source_private=False,
+            visibility="private",
+            location_id=player_row["location_id"],
+        )
+        event_log.append(
+            sim_time=sim_time,
+            event_type="dialogue_told",
+            actor_id=str(player_row["id"]),
+            location_id=player_row["location_id"],
+            visibility="public",
+            payload={
+                "to_person_id": str(npc["id"]),
+                "fact_id": fid,
+                "statement": relayed_stmt,
+                "reveal_source": False,
+            },
+        )
+        told_out.append({"note": kf["note"], "statement": relayed_stmt})
+    return told_out
+
+
+def _evaluate_invite_direct(
+    conn: sqlite3.Connection,
+    npc: sqlite3.Row,
+    *,
+    player_id: str,
+    npc_act: str,
+    utterance: str,
+) -> dict[str, Any]:
+    """Evaluate a direct invitation without 'press the ask' proposal machinery."""
+    rel_row = conn.execute(
+        "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
+        (npc["id"], player_id),
+    ).fetchone()
+    trust = int(rel_row["trust"]) if rel_row is not None else 0
+    low = (utterance or "").lower()
+    leaving_room = bool(
+        re.search(
+            r"\b(?:walk|come\s+with|go\s+with|step\s+out|head\s+over|meet\s+me|deck\s+3|concourse|plaza|yard|berth|counter|annex|office)\b",
+            low,
+        )
+    )
+    act_low = (npc_act or "").lower()
+    on_duty = bool(
+        npc["job_place_id"]
+        and npc["job_place_id"] == npc["location_id"]
+        and any(w in act_low for w in ("work", "shift", "desk", "serving", "running", "board", "watch", "sorting", "clerk", "inspector", "registrar"))
+    )
+    if leaving_room:
+        if on_duty:
+            return {"accepted": False, "reason": "Still on shift here and cannot leave their post right now."}
+        if trust < 10:
+            return {"accepted": False, "reason": "Staying put for now; does not know you well enough yet to walk off."}
+        return {"accepted": True, "reason": "Off shift and willing to walk along with you."}
+    # Staying here (sit together, share a bowl/tea, keep company)
+    if trust < -10:
+        return {"accepted": False, "reason": "Not in the mood for company right now."}
+    return {"accepted": True, "reason": "Willing to sit and share a few minutes here."}
+
+
+def _small_social_trust_bump(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    npc: sqlite3.Row,
+    player_id: str,
+    place_id: str,
+    sim_time: str,
+    act: str,
+) -> None:
+    """Grant at most one small +1 social rapport bump per resident per day (never farmable)."""
+    rel_row = conn.execute(
+        "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
+        (npc["id"], player_id),
+    ).fetchone()
+    cur_trust = int(rel_row["trust"]) if rel_row is not None else 0
+    if cur_trust < -10:
+        return
+    day_prefix = sim_time[:10]
+    already = conn.execute(
+        """
+        SELECT 1 FROM events
+        WHERE event_type = ? AND actor_id = ? AND sim_time LIKE ? AND payload_json LIKE ?
+        LIMIT 1
+        """,
+        ("relationship_updated", npc["id"], f"{day_prefix}%", f'%social:{act}%'),
+    ).fetchone()
+    if already is not None:
+        return
+    _adjust_trust_event(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        npc_id=str(npc["id"]),
+        target_id=player_id,
+        delta=1,
+        note=f"social:{act}",
+        location_id=place_id,
+    )
+
+
 # ---------- Main Conversation Entry Point ----------
 
 
@@ -2380,11 +2567,17 @@ def execute_talk(
     npc: sqlite3.Row,
     sim_time: str,
     topic: str,
+    act: str | None = None,
+    subject: str = "",
     storyteller: bool,
     mark_person_met: Any,
     mark_lead_pointed: Any,
 ) -> dict[str, Any]:
     """Execute one full `talk` interaction and return viewer-filtered response."""
+    norm_act = normalize_talk_act(act)
+    effective_topic = (topic or subject or "").strip()
+    if not topic and subject:
+        topic = subject
     npc_loc, npc_act = validate_live_interaction(
         conn, player_row, npc, sim_time=sim_time, verb="talk"
     )
@@ -2430,10 +2623,19 @@ def execute_talk(
 
     mark_person_met(npc["id"])
 
-    # 1b. Tenth additions: Threats, lies, and insults are NOT keys!
-    # They trigger the resident's reaction (trust loss, warning, port report, word spreading)
-    # and NEVER unlock guarded topics or reveal secrets just by containing trigger words.
-    hostile_type = classify_hostile_utterance(topic)
+    # 1b. Tenth + Fifteenth Part 2: Threats, lies, and insults are NOT keys!
+    # When the storyteller names an explicit `--act`, use it for hostility and NEVER guess
+    # hostility from keywords (so a kind question is never misread as a threat). Disclosure rules
+    # remain identical regardless of `--act`, so calling a threat a kind question still reveals nothing.
+    if norm_act is not None:
+        if norm_act == "threaten":
+            hostile_type = "threat"
+        elif norm_act == "insult":
+            hostile_type = "insult"
+        else:
+            hostile_type = None
+    else:
+        hostile_type = classify_hostile_utterance(topic)
     if hostile_type is not None:
         rx = _handle_hostile_reaction(
             conn,
@@ -2514,11 +2716,13 @@ def execute_talk(
         resp_h: dict[str, Any] = {
             "person": person_info_h,
             "topic": topic,
+            "act": norm_act,
             "outcome": "hostile_reaction",
             "direction": direction_h,
             "free": list(SAFE_INVENTION_SUBJECTS),
             "request": None,
             "refusal_beat": None,
+            "told": [],
             "topics": [{"says": rx["says"]}],
             "shared": [],
             "notes": [],
@@ -2553,6 +2757,21 @@ def execute_talk(
                 "trust_toward_player": rx["new_trust"],
             }
         return filter_talk_response(resp_h, storyteller=storyteller)
+
+    # 1c. Fifteenth Part 2: Handle non-question social/direct acts (sit_quietly, say_goodbye, invite, tell)
+    told_items: list[dict[str, Any]] = []
+    invite_result: dict[str, Any] | None = None
+    if norm_act == "tell" and effective_topic:
+        told_items = _apply_tell_known_facts(
+            conn,
+            event_log,
+            player_row=player_row,
+            npc=npc,
+            sim_time=sim_time,
+            utterance=effective_topic,
+        )
+        if told_items:
+            evaluate_all_situations_resolutions(conn, event_log, sim_time=sim_time)
 
     # 2. Load open jobs actually offered by this NPC (never attach a counter's jobs to a visiting customer!)
     open_jobs = list(
@@ -2633,8 +2852,8 @@ def execute_talk(
     )
     new_subject_tokens = _extract_subject_tokens(positive_text)
 
-    pure_greeting = is_pure_greeting(topic) and not newly_refused
-    small_talk = (not pure_greeting) and (not newly_refused) and is_small_talk(positive_text, topic)
+    pure_greeting = is_pure_greeting(topic) and not newly_refused and norm_act not in ("sit_quietly", "say_goodbye", "invite", "comfort", "joke", "tell")
+    small_talk = (not pure_greeting) and (not newly_refused) and norm_act not in ("sit_quietly", "say_goodbye", "invite", "tell") and is_small_talk(positive_text, topic)
     syn_tags = _synonym_tags_for_text(positive_text) if not small_talk else set()
 
     # 4. Evaluate EVERY topic (both matching and gated) so storyteller sees the full picture
@@ -2865,7 +3084,22 @@ def execute_talk(
     repeat_triggered = False
     outcome = "no_answer"
 
-    if pure_greeting:
+    if norm_act == "sit_quietly":
+        _small_social_trust_bump(
+            conn, event_log, npc=npc, player_id=str(player_row["id"]),
+            place_id=player_row["location_id"], sim_time=sim_time, act="sit_quietly",
+        )
+        outcome = "quiet_moment"
+    elif norm_act == "say_goodbye":
+        outcome = "goodbye"
+    elif norm_act == "invite":
+        invite_result = _evaluate_invite_direct(
+            conn, npc, player_id=str(player_row["id"]), npc_act=npc_act, utterance=effective_topic
+        )
+        outcome = "invite_response"
+    elif norm_act == "tell" and told_items:
+        outcome = "told"
+    elif pure_greeting:
         greeting_line = greeting_for_person(npc, already_met=already_met, sim_time=sim_time)
         selected_topics.append({"says": greeting_line, "reveals": None, "kind": "greeting"})
         outcome = "greeting"
@@ -3139,6 +3373,15 @@ def execute_talk(
                 selected_topics.append(life_hit)
                 delivered_topic_keys.append(life_hit["key"])
                 outcome = "answered"
+
+    # For comfort / joke acts that didn't hit a specific authored topic, treat as a genuine social moment
+    # (never a flat refusal or Hiring Hall redirect) with a small once-per-day rapport bump.
+    if outcome == "no_answer" and norm_act in ("comfort", "joke"):
+        _small_social_trust_bump(
+            conn, event_log, npc=npc, player_id=str(player_row["id"]),
+            place_id=player_row["location_id"], sim_time=sim_time, act=norm_act,
+        )
+        outcome = "social_moment"
 
     # Auto-record player's answer if this resident previously asked them a question from a raised request
     if not pure_greeting and positive_text:
@@ -3465,7 +3708,8 @@ def execute_talk(
     ).fetchall()
     npc_seen_as = effective_person_seen_as(conn, npc, sim_time)
 
-    include_next_step = is_refusal_turn
+    no_unsolicited_redirect = outcome in ("small_talk", "quiet_moment", "goodbye", "social_moment", "invite_response", "told")
+    include_next_step = is_refusal_turn and not no_unsolicited_redirect
     direction = _build_talk_direction(
         conn,
         npc,
@@ -3473,7 +3717,7 @@ def execute_talk(
         positive_text=positive_text,
         current_place_id=player_row["location_id"],
         include_next_step=include_next_step,
-        include_rather_talk_about=(outcome != "small_talk"),
+        include_rather_talk_about=(not no_unsolicited_redirect),
     )
 
     # 9. Auto-complete an active delivery job when talking to the recipient at the destination
@@ -3614,17 +3858,21 @@ def execute_talk(
     resp: dict[str, Any] = {
         "person": person_info,
         "topic": topic,
+        "act": norm_act,
         "outcome": outcome,
         "direction": direction,
         "free": list(SAFE_INVENTION_SUBJECTS),
         "request": surfaced_request,
         "refusal_beat": refusal_beat,
+        "told": told_items,
         "topics": topics_out,
         "shared": shared_out,
         "notes": shared_out,
         "general": general,
         "time": sim_time,
     }
+    if invite_result is not None:
+        resp["invite_result"] = invite_result
     if storyteller and repeat_triggered:
         resp["repeated"] = True
     if woken_info is not None:
