@@ -401,39 +401,5 @@
       }
     ]
   },
-  "requests": [
-    {
-      "id": "helena-pouch-weigh",
-      "title": "Verify wax tags on empty mail sacks",
-      "when_active": {
-        "days": [
-          "mon",
-          "tue",
-          "wed",
-          "thu",
-          "fri",
-          "sat",
-          "sun"
-        ],
-        "from": "07:30",
-        "to": "11:00",
-        "place": "berths-north"
-      },
-      "pitch": "Six empty return sacks need their brass rings matched against the tag list before loading. Give me fifteen quiet minutes and I'll pay 24 scrip.",
-      "ask_player": "If you had a ticket back down to 1 g tomorrow, would you take it?",
-      "cost": {
-        "money": 0,
-        "minutes": 15
-      },
-      "reward": {
-        "money": 24,
-        "trust_delta": 10
-      },
-      "outcomes": {
-        "done": "She ticks the sixth line crisply. 'Exact. A pleasure working with someone who reads numbers.'",
-        "refused": "She closes the clip smoothly. 'Quite fine. Efficiency prefers volunteers.'",
-        "failed": "She sets sack four aside. 'You paired ring 12 with tag 14. Careful—customs never laughs.'"
-      }
-    }
-  ]
+  "requests": []
 }

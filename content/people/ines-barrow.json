@@ -399,39 +399,5 @@
       }
     ]
   },
-  "requests": [
-    {
-      "id": "ines-pallet-count",
-      "title": "Help tally strapped ration packs",
-      "when_active": {
-        "days": [
-          "mon",
-          "tue",
-          "wed",
-          "thu",
-          "fri",
-          "sat",
-          "sun"
-        ],
-        "from": "09:20",
-        "to": "18:00",
-        "place": "berth-14"
-      },
-      "pitch": "My thumb's bruised from counting straps all morning. Walk the two ration crates with me for fifteen minutes and I'll pay 18 scrip plus a squeeze-pack.",
-      "ask_player": "You pull your weight on a quiet shift, or do you wait for someone to yell?",
-      "cost": {
-        "money": 0,
-        "minutes": 15
-      },
-      "reward": {
-        "money": 18,
-        "trust_delta": 12
-      },
-      "outcomes": {
-        "done": "She marks the top lid with grease pencil. 'Every pack accounted for. Eighteen scrip, clean.'",
-        "refused": "She shrugs briskly. 'Fine. Saves me explaining the galley rules twice.'",
-        "failed": "She frowns at the miscount. 'Off by two packs—we'll catch it before seal-up. Forget it.'"
-      }
-    }
-  ]
+  "requests": []
 }

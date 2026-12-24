@@ -270,6 +270,24 @@
         }
       ],
       "reveals": null
+    },
+    {
+      "ask": [
+        "choir",
+        "loft echo",
+        "baffle",
+        "thursday choir"
+      ],
+      "says": " Ada's crew needs afternoon quiet and the choir just wants one Thursday hour with decent resonance. If you stood at that railing, you heard how far a clap drops—maybe a half-baffle beats locking the door.",
+      "when": [
+        {
+          "type": "trust_at_least",
+          "person": "ishaan-okafor",
+          "other": "$player",
+          "min": 15
+        }
+      ],
+      "reveals": null
     }
   ],
   "greeting": "Hey. Speak toward my left ear—the scrubber hum hangs in my head for an hour after shift.",
@@ -365,36 +383,31 @@
   },
   "requests": [
     {
-      "id": "ishaan-find-rain-tape",
-      "title": "Trade for a clean weather recording",
+      "id": "ishaan-loft-echo-check",
+      "title": "Stand in the filter loft while he tests a baffle",
       "when_active": {
         "days": [
-          "mon",
-          "tue",
           "wed",
-          "thu",
-          "fri",
-          "sat",
-          "sun"
+          "thu"
         ],
         "from": "07:00",
         "to": "15:30",
         "place": "air-plant-annex"
       },
-      "pitch": "If you come across an old audio chip up in the Rings or off a carrier crew, grab it for me? I'll pay 35 scrip if it's real weather and not synthetic hiss.",
-      "ask_player": "You ever hear real rain before you came up here?",
+      "pitch": "The Thursday choir wants to keep the dry-filter loft echo alive, and half the night shift wants foam panels slapped over the grates. If you have twenty minutes, listen from the far railing while I clap once and tell me how loud it carries.",
+      "ask_player": "",
       "cost": {
         "money": 0,
-        "minutes": 45
+        "minutes": 20
       },
       "reward": {
-        "money": 35,
-        "trust_delta": 15
+        "money": 0,
+        "trust_delta": 18
       },
       "outcomes": {
-        "done": "He holds the tiny chip up to the duct light like glass. 'Wait—is that gravel underneath it? Real gravel? Take the 35 before I change my mind and keep your boots dry.'",
-        "refused": "He shrugs one narrow shoulder, headphones sliding. 'Yeah, fair enough. Figured you had enough to carry without chasing old clouds.'",
-        "failed": "He plays three seconds of flat white noise and grins crookedly. 'Nah, that's a fan loop from a ship dorm. Thanks for looking, though.'"
+        "done": "He jots a small tick beside the north grate. 'So it bounces right down to deck 4—no wonder Adaeze's cranky. Owe you a decent tape listen.'",
+        "refused": "He pushes his earphones down. 'Fair enough. I'll wedge a broom on the rail and guess.'",
+        "failed": "The intake fan kicked on mid-clap and swallowed the whole reading. 'Ah, bad timing. We'll catch the lull another shift.'"
       }
     }
   ]

@@ -246,6 +246,21 @@
         }
       ],
       "reveals": null
+    },
+    {
+      "ask": [
+        "exam",
+        "exam times",
+        "cert schedule",
+        "vacuum cert"
+      ],
+      "says": "I don't schedule hall exams. Chidi Okonkwo runs the Vacuum Safety drills at the Hiring Hall (06:00-20:00 daily).",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ],
   "greeting": "Afternoon. Step clear of the hatch cables and speak plain.",
@@ -338,39 +353,5 @@
       }
     ]
   },
-  "requests": [
-    {
-      "id": "oyelaran-strong-tea",
-      "title": "Fetch bitter black tea from the concourse",
-      "when_active": {
-        "days": [
-          "mon",
-          "tue",
-          "wed",
-          "thu",
-          "fri",
-          "sat",
-          "sun"
-        ],
-        "from": "12:00",
-        "to": "19:30",
-        "place": "berth-14"
-      },
-      "pitch": "My galley kettle threw its element this morning and my knees don't want another trip up the arm. Bring me a tin of plain black tea—no cardamom—and I'll pay you 18 scrip.",
-      "ask_player": "You ever get tired of keeping both feet on the same rock?",
-      "cost": {
-        "money": 4,
-        "minutes": 20
-      },
-      "reward": {
-        "money": 18,
-        "trust_delta": 12
-      },
-      "outcomes": {
-        "done": "He pops the tin lid and sniffs once, visibly relieved. 'Proper tea. Keeps the hull honest. Here's eighteen, keep the change.'",
-        "refused": "He waves a thick hand. 'Fair enough. Boiled water's cheaper anyway.'",
-        "failed": "He takes one sip and grimaces. 'That's ginger-sweetened dock tea. Appreciate the walk, friend, just not in my mug.'"
-      }
-    }
-  ]
+  "requests": []
 }

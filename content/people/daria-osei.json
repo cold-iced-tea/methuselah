@@ -326,6 +326,22 @@
         }
       ],
       "reveals": null
+    },
+    {
+      "ask": [
+        "certificate",
+        "cert",
+        "vacuum cert",
+        "require",
+        "exam"
+      ],
+      "says": "Yes—Veridian Loop's open cargo-hand berth (1,100 scrip, eleven weeks) strictly requires a valid Vacuum Safety Certificate. Chidi runs the 280-scrip two-day drill and airlock exam at the Hiring Hall (06:00-20:00).",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ],
   "greeting": "Morning. Keep it short—we turn cargo fast on this loop.",
@@ -418,39 +434,5 @@
       }
     ]
   },
-  "requests": [
-    {
-      "id": "daria-pencil-pack",
-      "title": "Bring sharpened blue tally pencils",
-      "when_active": {
-        "days": [
-          "mon",
-          "tue",
-          "wed",
-          "thu",
-          "fri",
-          "sat",
-          "sun"
-        ],
-        "from": "07:15",
-        "to": "15:00",
-        "place": "berths-north"
-      },
-      "pitch": "My cargo stylus died mid-count and I hate digital sheets for dock tallies. Fetch two blue grease pencils from the concourse stall and I'll pay you 16 scrip.",
-      "ask_player": "Ever kept books before, or do you just count what lands in your palm?",
-      "cost": {
-        "money": 3,
-        "minutes": 20
-      },
-      "reward": {
-        "money": 16,
-        "trust_delta": 12
-      },
-      "outcomes": {
-        "done": "She tests one tip on her thumb and hands over sixteen scrip. 'Crisp mark. That'll hold for eleven weeks.'",
-        "refused": "She clicks her tongue once. 'Alright—I'll borrow a stub off the next barge.'",
-        "failed": "She glances at the black lead pencils. 'Wrong colour, wrong wax. Thanks for the trot, though.'"
-      }
-    }
-  ]
+  "requests": []
 }

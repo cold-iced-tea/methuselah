@@ -399,35 +399,33 @@
   "requests": [
     {
       "id": "amara-lift-parcel-swap",
-      "title": "Watch her satchel while she checks a lift stall",
+      "title": "Keep a boot on her crate while she tags Lift B",
       "when_active": {
         "days": [
           "mon",
           "tue",
           "wed",
           "thu",
-          "fri",
-          "sat",
-          "sun"
+          "fri"
         ],
         "from": "08:10",
-        "to": "14:00",
+        "to": "12:00",
         "place": "docks-concourse"
       },
-      "pitch": "Lift B jammed between decks and I need ten minutes to tag two incoming lockers. Hold this empty crate spot—don't touch the mail straps—and I'll slip you 14 scrip and a tea.",
-      "ask_player": "What's the weirdest thing you ever carried across a port before landing here?",
+      "pitch": "Lift B jammed and I need ten minutes to tag two incoming lockers. Keep one boot on this empty crate spot—don't touch the mail straps—and I'll slip you 4 scrip and owe you a courier tip.",
+      "ask_player": "What's the oddest thing you hauled across a port before landing here?",
       "cost": {
         "money": 0,
         "minutes": 15
       },
       "reward": {
-        "money": 14,
+        "money": 4,
         "trust_delta": 15
       },
       "outcomes": {
-        "done": "She trots back grinning, cuffs bright with tape. 'Still standing, nothing tipped—you're better than half the trainees. Here's fourteen.'",
-        "refused": "She hitches the strap higher. 'No sweat, I'll haul the whole pile myself. Good for the calves anyway.'",
-        "failed": "She finds the empty crate drifted three feet off the mag-strip. 'Hey—I said keep a boot on it! Never mind, nobody pinched it.'"
+        "done": "She trots back grinning, cuffs bright with tape. 'Nothing tipped, nobody pinched it. Four scrip.'",
+        "refused": "She hitches the strap higher. 'No sweat, I'll haul the stack myself.'",
+        "failed": "She catches the empty crate drifting three feet off the strip. 'Hey—good try, least the mail's untouched.'"
       }
     }
   ]

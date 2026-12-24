@@ -286,7 +286,7 @@
         "bunk",
         "noodles"
       ],
-      "says": "Deck 3 is 18 a night and thin curtains. If you're saving, eat here once and skip the tea stalls up on the Middle Rings.",
+      "says": "Eighteen a night on Deck 3 buys a sagging pad and everybody else's alarm chime. If you're saving, eat here once and skip the tea stalls up on the Middle Rings.",
       "when": [
         {
           "type": "always"
@@ -439,7 +439,7 @@
   "requests": [
     {
       "id": "tunde-mag-boot-patch",
-      "title": "Hold a strap while he glues his boot strip",
+      "title": "Hold a rail clamp while he glues his heel",
       "when_active": {
         "days": [
           "mon",
@@ -450,24 +450,24 @@
           "sat",
           "sun"
         ],
-        "from": "07:35",
-        "to": "12:00",
+        "from": "14:15",
+        "to": "17:30",
         "place": "docks-concourse"
       },
-      "pitch": "My left mag-strip's peeling off and the glue takes ten minutes flat. Hold my boot pressed against the rail clamp for a minute while I tape the heel—10 scrip and a grin.",
-      "ask_player": "What's the furthest rock you've ever actually set boot on?",
+      "pitch": "Left mag-strip's peeling right off the heel. Hold it pinned against the clamp ten minutes while the glue sets—I'll pass you 2 scrip and remember who didn't laugh.",
+      "ask_player": "",
       "cost": {
         "money": 0,
         "minutes": 10
       },
       "reward": {
-        "money": 10,
-        "trust_delta": 15
+        "money": 2,
+        "trust_delta": 16
       },
       "outcomes": {
-        "done": "He stomps once against the spine—solid click! 'Nice. Ten scrip, owe you one.'",
-        "refused": "He laughs awkwardly. 'Fine, I'll borrow Amara's knee instead.'",
-        "failed": "He takes a step and the strip curls straight back up. 'Oops—moved too quick. Forget the scrip.'"
+        "done": "He stomps once against the spine—solid click! 'Nice. Two scrip, owe you a lift tip.'",
+        "refused": "He grins awkwardly. 'Fine, I'll borrow Amara's knee instead.'",
+        "failed": "He takes a step and the strip curls right back up. 'Oops—moved too quick. Keep the scrip.'"
       }
     }
   ]

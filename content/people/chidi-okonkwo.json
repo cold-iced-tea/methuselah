@@ -286,6 +286,38 @@
         }
       ],
       "reveals": null
+    },
+    {
+      "ask": [
+        "exam times",
+        "when exam",
+        "cert schedule",
+        "next exam",
+        "retake",
+        "vacuum cert requirement"
+      ],
+      "says": "Vacuum Safety Cert runs right here at the Hiring Hall (06:00-20:00 daily): 280 scrip (60 retake), two four-hour drill days plus a two-hour airlock exam, valid two years. Veridian Loop requires it; Iron Lantern and the short salvage tug on North Berths do NOT.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "iron lantern cert",
+        "second thought cert",
+        "which ships require",
+        "ship requirements"
+      ],
+      "says": "Of the open berths: Veridian Loop (1,100, 11 weeks) requires a valid Vacuum Safety Certificate. Iron Lantern (950, 6 weeks) and the short salvage tug on North Berths (600, 3 weeks) do not require one. Cinnabar Express and Salt Ledger berths are currently closed.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ],
   "greeting": "Morning. Looking for a board posting, a day shift, or a cert date?",
@@ -381,7 +413,7 @@
   "requests": [
     {
       "id": "chidi-chalk-update",
-      "title": "Sort stray hiring slips by route",
+      "title": "Separate carrier slips from day shifts",
       "when_active": {
         "days": [
           "mon",
@@ -389,27 +421,26 @@
           "wed",
           "thu",
           "fri",
-          "sat",
-          "sun"
+          "sat"
         ],
-        "from": "07:00",
-        "to": "17:30",
+        "from": "13:00",
+        "to": "17:00",
         "place": "hiring-hall"
       },
-      "pitch": "The morning rush knocked my route box onto the deck plates. Spend twenty minutes sorting the carrier slips from the day shifts and I'll hand you 20 scrip.",
-      "ask_player": "You looking for fast scrip, or a rock you can actually stand to live on?",
+      "pitch": "Morning rush knocked my route tray sideways. Twenty minutes sorting carrier slips from station shifts earns 5 scrip and first look at tomorrow's clean postings.",
+      "ask_player": "Looking for fast pay or a steady corner of Ceres?",
       "cost": {
         "money": 0,
         "minutes": 20
       },
       "reward": {
-        "money": 20,
-        "trust_delta": 12
+        "money": 5,
+        "trust_delta": 14
       },
       "outcomes": {
-        "done": "He scans the neat rubber-banded stacks with a broad nod. 'Clean eye. Come back when you want steady work.'",
-        "refused": "He shrugs cheerfully. 'No mark against you—I've got two good elbows left.'",
-        "failed": "He flips the middle stack and chuckles. 'You filed two day-shifts under Outer Belt relay. Good try, though.'"
+        "done": "He taps the tidy rubber-banded stacks. 'Sharp eye. Five scrip, and stop by when you want an honest shift.'",
+        "refused": "He shrugs cheerfully. 'No mark against you—still got two good elbows.'",
+        "failed": "He flips the middle stack and chuckles. 'Two day shifts slid under the carrier tab. Good try, though.'"
       }
     }
   ]

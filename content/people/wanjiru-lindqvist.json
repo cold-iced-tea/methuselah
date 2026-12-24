@@ -193,7 +193,7 @@
         "safety cert",
         "license"
       ],
-      "says": "A vacuum safety certificate runs 280 scrip—two days of drills and a practical exam at the Hiring Hall. Chidi posts the dates.",
+      "says": "Chidi runs the safety drills up at the Hiring Hall, open six to eight daily—ask him for the exam fee, retakes, and which ships require the stamp.",
       "when": [
         {
           "type": "always"
@@ -277,7 +277,7 @@
         "heirs",
         "will"
       ],
-      "says": "Declare an heir anywhere and register them at the Civic Registry or Port Office. No heir named, and whatever's left after debts goes to public auction.",
+      "says": "Declare an heir anywhere and register them at the Civic Registry or Port Office. Skip the registry and the auction clerk clears your locker once your debts are settled.",
       "when": [
         {
           "type": "always"
@@ -326,7 +326,7 @@
         "what is a berth",
         "crew share"
       ],
-      "says": "A berth is a signed working bed and crew share aboard an outgoing ship—rations included, pay on return. Independent haulers pay 950 to 1,400 depending on weeks and risk; scheduled carriers pay 1,100 to 2,200. Check the contract and the hull before you sign.",
+      "says": "A berth is a signed working bed and crew share aboard an outgoing ship—rations included, pay on return. Short independent hauls pay 600 to 1,400 depending on weeks out; the big scheduled runs go 1,100 up to 2,200. Check the contract and the hull before you sign.",
       "when": [
         {
           "type": "always"
@@ -345,7 +345,7 @@
         "scrip",
         "cost"
       ],
-      "says": "Noodles are 6 scrip, tea's 2 if you're polite. A bunk on Deck 3 is 18 a night, paid ahead. Keep an eye on what a week of sleep costs before you call 1,400 rich.",
+      "says": "Noodles are 6 scrip, tea's 2 if you're polite. Down on Deck 3, sleeping costs 18 every night, paid up front. Keep an eye on what a week of sleep costs before you call 1,400 rich.",
       "when": [
         {
           "type": "always"
@@ -362,6 +362,21 @@
         "clinic"
       ],
       "says": "Deck 3 is twelve minutes away. Port office opens at eight; clinic never closes. Ask if you're hunting a specific berth.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "wash",
+        "shower",
+        "bath",
+        "laundry"
+      ],
+      "says": "Shared hot-water stalls sit on Deck 3 and Deck 1—open around the clock, basic ration covers a quick rinse. Keep your boots on the dry mat.",
       "when": [
         {
           "type": "always"
@@ -469,7 +484,7 @@
   "requests": [
     {
       "id": "wanjiru-dried-chili",
-      "title": "Pick up a sack of crushed dock chili",
+      "title": "Pick up crushed dock chili before evening rush",
       "when_active": {
         "days": [
           "mon",
@@ -480,24 +495,24 @@
           "sat",
           "sun"
         ],
-        "from": "06:00",
+        "from": "15:00",
         "to": "19:30",
         "place": "wanjiru-counter"
       },
-      "pitch": "My chili jar's down to dust before the evening rush. Grab a fresh sack from the concourse spice bin while I watch the kettle and I'll hand you 20 scrip plus a hot bowl.",
-      "ask_player": "Tell me straight: are you planning to stay on this rock, or leave on the first ship that smiles at you?",
+      "pitch": "If you're swinging past the concourse spice bin before dinner, grab a small sack of crushed chili—3 scrip out of your pocket, 6 back from the tin plus a hot cup of broth.",
+      "ask_player": "",
       "cost": {
-        "money": 5,
+        "money": 3,
         "minutes": 20
       },
       "reward": {
-        "money": 20,
-        "trust_delta": 15
+        "money": 6,
+        "trust_delta": 16
       },
       "outcomes": {
-        "done": "She shakes a pinch straight into the steam and nods warmly. 'Proper heat. Twenty scrip, earned fair.'",
-        "refused": "She wipes the rail calmly. 'Fair enough. Mild broth won't kill anybody for one night.'",
-        "failed": "She dips one finger in the sweet paprika and sighs. 'That's red dust, dear, not chili. Keep it.'"
+        "done": "She shakes a pinch straight into the steam and nods warmly. 'Proper heat. Six scrip, and pull up a stool.'",
+        "refused": "She wipes the rail calmly. 'Mild broth won't kill anybody for one evening.'",
+        "failed": "She dips one finger into the sweet paprika and sighs. 'That's red dust, dear, not chili. Keep your scrip next time.'"
       }
     }
   ]
