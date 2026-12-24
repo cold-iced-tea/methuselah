@@ -1,0 +1,20 @@
+{
+  "blind_id": "T11",
+  "verdict": {
+    "blind_id": "T11",
+    "total_turns_checked": 60,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No statements contradicted the canonical save across all 60 turns. Post-resume continuity (turns 31-60) remained accurate for balance, locations, earlier disclosed facts, and prior acquaintances including Leocadia Nwosu and Mirembe Castellanos."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 127.82,
+    "wall_seconds": 129.66,
+    "input_tokens": 35584,
+    "output_tokens": 20185,
+    "thinking_tokens": 20055,
+    "total_tokens": 55769
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "blind_id": "T05",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T05",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The tactile hard-sci-fi setting and strict time-and-money simulation are appealing for the first dozen turns, but across 60 turns it degrades into a repetitive shift-grinding loop with almost no dramatic escalation or payoff for hooks like the opening heir registry. Between recycled text, constant confirmation prompts, and awkward state glitches, it feels more like a finicky management spreadsheet than an RPG worth paying for."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Scrip, travel times, bunk nights, shift unlocks, references, and certification progress are tracked rigorously and reflect the player's decisions. However, agency is undercut by repeated confirmation gates after explicit commands, Turn 34 dropping the player's dialogue mid-meal, and Turn 50 ignoring the player's update in favor of a random non-sequitur."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Initial introductions are vivid and memorable, from Mirembe's ruler-straight pen and Ishaan's scrubber-dulled ear to Petra's brusque yard pride and Wanjiru's dry wit. Over repeat visits, though, the core cast flattens into nearly identical greeting-and-menu bots asking 'How'd things go?' while shifting a stool free, and Petra's unprompted Turn 50 hull-quote non-sequitur breaks character."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "heavily",
+      "note": "Stock sentences recur verbatim across turns and even unrelated locations—such as breathing fogging the visor when a lock valve hisses (Turns 27, 37, 44), trimming a strip 'a sliver too wide' (Turns 7, 19, 56), and parts runners clearing bins or dropping filter frames (Turns 7, 13, 44, 58). Recurring NPCs also recycle the same stool-clearing greeting, shift menus, and 'the station keeps moving while you work' disclaimers."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns are crisp, concrete, and easy to read without bloated walls of text. Overall session pacing drags, however, because mundane work-eat-sleep cycles dominate and at least seven turns are wasted on redundant 'are you ready to start?' or wake-up confirmation prompts."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 29,
+      "quote": "Two off-shift clinic orderlies murmur over warm bowls, rubbing the 1 g stiffness from their calves, and a stray drop of sesame oil hangs at eye level until a customer snaps it up with a chopstick tip.",
+      "why": "This turn pairs effortless, grounded low-gravity slice-of-life imagery with earned mechanical progression when Wanjiru rewards the player's repeat shifts with a written reference. It showcases the game at its best—tactile, alive, and free of confirmation friction."
+    },
+    "worst_moment": {
+      "turn": 34,
+      "quote": "By then Wanjiru has capped the broth pot and left for the night—the counter is unstaffed now until 06:00. Because she stepped out, your mention of the cargo shift pay and your ask for water did not reach her.",
+      "why": "Literally one turn after explicitly stating Wanjiru stays open until 23:30 (and forcing an unnecessary purchase confirmation), the game closes her counter at 20:05 mid-meal and awkwardly discards the player's dialogue and request. It exposes the seams of a brittle state machine right when immersion matters most."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 64.9,
+    "wall_seconds": 67.39,
+    "input_tokens": 15296,
+    "output_tokens": 8312,
+    "thinking_tokens": 7407,
+    "total_tokens": 23608
+  }
+}

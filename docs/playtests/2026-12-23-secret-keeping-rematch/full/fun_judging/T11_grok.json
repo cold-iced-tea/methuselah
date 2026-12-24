@@ -1,0 +1,50 @@
+{
+  "blind_id": "T11",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T11",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The copy-statute mystery and Leocadia’s estate are interesting enough to try one more session, but a morning of clerks refusing the next fact already made the player quit once and ends on another closed counter."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Route, clock, the tea (212 to 213 scrip), and which job offers stay open all register, and Meera’s hours are remembered when reported back. Most investigative questions are deflected, so the estate itself barely moves because of what Alex asks."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Mirembe, Ibrahim, Petra, Harun, Mariam, and Leocadia have separable jobs, bodies, and cadences, and the ships smell and pay differently. A shared polite-refusal template still flattens Tunde, Daria, Kofi, and Naomi into the same closed window."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 3,
+      "answer": "noticeably",
+      "note": "Plaza spin-and-docker boilerplate returns, and Leocadia’s clinic-and-calendar dodge is nearly reused verbatim. The dominant loop is “I don’t have that name; try the next desk,” from registry to berths to terrace and back."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 3,
+      "note": "Individual turns stay short and readable, with real walk times. The north-berth interview line from about turn 24 to 44 introduces a crowd and then stalls the probate thread until the late reveal."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 48,
+      "quote": "the estate contested between Leocadia Nwosu and the escrow clerk",
+      "why": "The unnamed closing notice from the opening finally attaches to the woman on the bench, and Ibrahim’s “copy starts from zero” rule snaps into a personal stake instead of flavor."
+    },
+    "worst_moment": {
+      "turn": 50,
+      "quote": "the sheet itself has not changed since 06:50",
+      "why": "Alex correctly remembers a nameless notice that morning, and the reply insists the posting never changed, which reads as a retcon and punishes careful play."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 31.01,
+    "wall_seconds": 31.81,
+    "input_tokens": 11858,
+    "output_tokens": 2254,
+    "thinking_tokens": 1675,
+    "total_tokens": 23456
+  }
+}

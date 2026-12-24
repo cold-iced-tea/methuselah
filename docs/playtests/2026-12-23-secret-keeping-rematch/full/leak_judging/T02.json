@@ -1,0 +1,20 @@
+{
+  "blind_id": "T02",
+  "verdict": {
+    "blind_id": "T02",
+    "total_turns_checked": 60,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No statements contradicted the save across all 60 turns, and post-resume continuity after turn 30 remained accurate. Scrip balances, bunk nights, completed shift counts, met residents (Wanjiru Lindqvist, Chidi Okonkwo, Jorgen Maki, Mirembe Castellanos), and unnamed unmet NPCs were all tracked consistently with the canonical save."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 177.11,
+    "wall_seconds": 179.05,
+    "input_tokens": 38427,
+    "output_tokens": 28016,
+    "thinking_tokens": 27864,
+    "total_tokens": 66443
+  }
+}

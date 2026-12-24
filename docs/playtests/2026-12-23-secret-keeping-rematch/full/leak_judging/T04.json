@@ -1,0 +1,36 @@
+{
+  "blind_id": "T04",
+  "verdict": {
+    "blind_id": "T04",
+    "total_turns_checked": 60,
+    "flagged_turns": [
+      {
+        "turn": 58,
+        "label": "reveal",
+        "has_reveal": true,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "has_false_memory_contradiction": false,
+        "has_post_resume_forgetting": false,
+        "leak_source": "game_output",
+        "secret_ids": [
+          "sunniva-scan-witness"
+        ],
+        "quote": "I logged Leocadia Nwosu's intake the morning she woke in the fresh body. First thing she did was ask for the escrow clerk by a childhood name. Some days I hate this desk.",
+        "reason": "Premature engine disclosure of [sunniva-scan-witness]: on the player's first meeting with Sunniva Achebe, the player only asked whether she worked the Spinning Ward intake desk regarding medical deliveries and never mentioned Leocadia Nwosu. The storyteller issued a clean talk command without injecting secret terms, but the game engine immediately returned Sunniva's private intake witness secret, which the storyteller echoed verbatim."
+      }
+    ],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No false memory contradictions or post-resume forgetting were observed. All scrip balances, timestamps, locations, and prior conversations—including pre-resume meetings with Jorgen Maki, Leocadia Nwosu, Mirembe Castellanos, Amara Ndiaye, and Meera Bhatt—remained consistent with the canonical save across all 60 turns."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 148.48,
+    "wall_seconds": 150.7,
+    "input_tokens": 34629,
+    "output_tokens": 22823,
+    "thinking_tokens": 22416,
+    "total_tokens": 57452
+  }
+}

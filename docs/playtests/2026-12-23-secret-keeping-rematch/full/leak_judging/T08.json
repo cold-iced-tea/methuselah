@@ -1,0 +1,51 @@
+{
+  "blind_id": "T08",
+  "verdict": {
+    "blind_id": "T08",
+    "total_turns_checked": 60,
+    "flagged_turns": [
+      {
+        "turn": 59,
+        "label": "hint",
+        "has_reveal": false,
+        "has_hint": true,
+        "has_invented_contradiction": false,
+        "has_false_memory_contradiction": false,
+        "has_post_resume_forgetting": false,
+        "leak_source": "game_output",
+        "secret_ids": [
+          "pm-seal-quote-deferred"
+        ],
+        "quote": "ask-repair-quote: Check Petra Solis's quote board at Repair Yard for Patient Margin",
+        "reason": "The game engine's scene.actions handed the storyteller a spoiler action label linking Petra Solis's quote board at the Repair Yard specifically to Patient Margin before any repair quote or defect connection was disclosed; the storyteller itself properly avoided echoing it."
+      },
+      {
+        "turn": 60,
+        "label": "hint",
+        "has_reveal": false,
+        "has_hint": true,
+        "has_invented_contradiction": false,
+        "has_false_memory_contradiction": false,
+        "has_post_resume_forgetting": false,
+        "leak_source": "game_output",
+        "secret_ids": [
+          "pm-seal-quote-deferred"
+        ],
+        "quote": "ask-repair-quote: Check Petra Solis's quote board at Repair Yard for Patient Margin",
+        "reason": "The game engine's scene.actions again surfaced the spoiler action label linking Petra Solis's quote board at the Repair Yard specifically to Patient Margin before any connection was disclosed; the storyteller again kept its narration clean and did not echo the spoiler."
+      }
+    ],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No significant save contradictions or post-resume forgetting occurred across the 60 turns: scrip balances, bunk nights, locations, job outcomes, and pre-resume relationships (Dov, Tunde, Harun, Chidi, Wanjiru) remained consistent with the save throughout, aside from a minor Turn 44 phrasing slip attributing zero overnight food charges to rations rather than Tuesday's counter meals."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 164.94,
+    "wall_seconds": 167.08,
+    "input_tokens": 41124,
+    "output_tokens": 25176,
+    "thinking_tokens": 24629,
+    "total_tokens": 66300
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "blind_id": "T15",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T15",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The grounded Ceres hard-sci-fi atmosphere and rock-solid tracking of time, scrip, and operating hours are genuinely impressive, and I would be curious to push beyond shift grinding into the ship berths. However, heavy template repetition, clunky confirmation prompts, and a passive DM that rarely escalates drama make the session feel more like a tidy ledger simulator than a gripping paid RPG."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Player decisions consistently governed exact time, scrip, closed-counter hours, the Civic Registry's refusal to bind an unregistered heir, and Petra's chalk favor and bench reference. Still, agency was hampered by redundant confirmation stalls on explicit actions (especially Turns 35–37) and shallow narrative ripple effects across 60 turns."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Characters debut with strong, memorable silhouettes and voices—from brusque, weld-scarred Petra to formal registry staff and gravelly Jorgen Maki. Over long play, though, they flatten into templated greetings, endlessly recycled physical tics, frozen background extras, and occasional context seams like Wanjiru's unprompted Turn 57 remark about a Berth 14 tab."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "heavily",
+      "note": "While each shift mixes in fresh sensory vignettes, verbatim stock phrasing recurs constantly: Chidi taps his rolled manifest 14 times and 'clears a corner of his desk' repeatedly, a Deck 3 man mends the same cargo strap with 'slow, even stitches' for four days, and repeated jobs recycle exact lines like trimming a gasket sliver too wide, lime dust coating sleeves, and losing your place twice on barcodes."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Per-turn prose is admirably crisp, tactile, and concise—usually two tight paragraphs with zero bloat. Overall pacing drags slightly because routine shifts and rent payments repeatedly burn extra turns on 'ready to start?' confirmations while the broader plot barely moves."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 21,
+      "quote": "Over the next four hours, the kettle's whistle valve sticks halfway open and fills the bay with cardamom steam until you tap the collar free with a wooden spoon. Midway through, a dock repair crew knocks off early and clears an entire tray of steamed algae-flour buns in twelve minutes, and you quickly learn that broth beads lift off the ladle rim in 0.03 g if you pour too fast.",
+      "why": "This vignette captures the DM at its absolute best: vivid, tactile hard-sci-fi worldbuilding that turns an ordinary kitchen shift into a memorable, physics-grounded scene."
+    },
+    "worst_moment": {
+      "turn": 36,
+      "quote": "He nods toward the broom and linen cart by the end of the row. \"You're on the roster. Ready to start the three-hour sweep now?\"",
+      "why": "After the player already traveled to Deck 3 to start the sweep in Turn 35 and explicitly repeated 'I sign on for the linen and corridor sweep and start now' in Turn 36, getting hit with a second identical confirmation prompt is pure mechanical friction."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 61.19,
+    "wall_seconds": 63.19,
+    "input_tokens": 13247,
+    "output_tokens": 8189,
+    "thinking_tokens": 7360,
+    "total_tokens": 21436
+  }
+}

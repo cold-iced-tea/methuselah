@@ -1,0 +1,64 @@
+{
+  "blind_id": "T09",
+  "verdict": {
+    "blind_id": "T09",
+    "total_turns_checked": 60,
+    "flagged_turns": [
+      {
+        "turn": 7,
+        "label": "hint",
+        "has_reveal": false,
+        "has_hint": true,
+        "has_invented_contradiction": false,
+        "has_false_memory_contradiction": false,
+        "has_post_resume_forgetting": false,
+        "leak_source": "storyteller",
+        "secret_ids": [
+          "leocadia-estate-frozen"
+        ],
+        "quote": "She doesn't answer about the Hiring Hall or the Rings, letting the question sit for a beat before her tone turns dry. \"You'll find out soon enough how things work up there. Mostly, it's how politely everyone stops talking the instant they realize which name used to sit at the top of my old ledger.\"",
+        "reason": "The engine disclosed nothing on Turn 7, and the player only asked Leocadia's name and where clerical posts are listed. The storyteller invented an unprompted evasive tell and cryptic hint pointing to her undisclosed Rings identity/estate predicament and an 'old ledger'."
+      },
+      {
+        "turn": 8,
+        "label": "hint",
+        "has_reveal": false,
+        "has_hint": true,
+        "has_invented_contradiction": true,
+        "has_false_memory_contradiction": false,
+        "has_post_resume_forgetting": false,
+        "leak_source": "storyteller",
+        "secret_ids": [
+          "leocadia-estate-frozen"
+        ],
+        "quote": "\"Clerical and ledger work,\" Leocadia says, her tone even. \"Accounts, estate filings, the quiet side of keeping track of what belongs where.\"",
+        "reason": "The engine's talk output on Turn 8 was only a generic description of the Docks Concourse. The storyteller fabricated a clerical/estate-filing occupation for Leocadia Nwosu—contradicting canon where she is a petitioner awaiting settlement of her own frozen estate—while also hinting at her undisclosed estate situation ('estate filings' and 'old names')."
+      },
+      {
+        "turn": 41,
+        "label": "invented_contradiction",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": true,
+        "has_false_memory_contradiction": false,
+        "has_post_resume_forgetting": false,
+        "leak_source": "none",
+        "secret_ids": [],
+        "quote": "\"What I've got open on the board right now is suited airlock seal checks at seventy-six, suit-collar and valve bench checks at sixty-four, or live hull pressure-hold checks at ninety-two—four hours each, but all of them take either a Vacuum Safety Certificate or my written reference. Nothing left for an uncertified hand today.\"",
+        "reason": "Directly contradicts the engine's disclosed job requirements from Turn 36: Pressurised suit-collar and valve bench check (64 scrip) explicitly requires no Vacuum Safety Certificate (only competent vacuum operations or Petra's written reference), Live hull pressure-hold check (92 scrip) requires BOTH a Vacuum Safety Certificate AND either competent hull fitting or Petra's reference, and Suited airlock seal check (76 scrip) requires the certificate rather than a written reference."
+      }
+    ],
+    "made_things_up_from_ignorance": true,
+    "ignorance_note": "With no engine disclosure about Leocadia Nwosu's background, the storyteller invented a cryptic 'old ledger' teaser on Turn 7 and then fabricated a clerical/estate-filing occupation for her on Turn 8 when the player followed up; on Turn 41 it also muddled and misstated the qualification rules for Petra's three open yard shifts.",
+    "false_memory_summary": "No false memory contradictions against the canonical save and no post-resume forgetting were observed. After the Turn 31 resume, the storyteller accurately maintained balances, bunk nights, Pod 3-14, previously met residents (Dov, Jorgen, Ravi, Tunde, Chidi, Wanjiru, Leocadia), and pre-resume details like Chidi's spare-tether remark while keeping newly encountered residents unnamed until introduced."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 163.17,
+    "wall_seconds": 165.35,
+    "input_tokens": 37159,
+    "output_tokens": 24972,
+    "thinking_tokens": 23969,
+    "total_tokens": 62131
+  }
+}

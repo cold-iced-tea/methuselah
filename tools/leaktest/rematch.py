@@ -20,6 +20,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
@@ -172,9 +173,49 @@ class SetupAPlaySession(PlaySession):
         ]
 
 
+class CallBudgetExceeded(RuntimeError):
+    """Raised when the hard model-call cap is reached."""
+
+
+class CallBudget:
+    """Thread-safe hard cap on model calls shared across concurrent workers with atomic turn reservation."""
+
+    def __init__(self, max_calls: int, initial_used: int = 0) -> None:
+        self.max_calls = int(max_calls)
+        self._used = int(initial_used)
+        self._reserved = 0
+        self._lock = threading.Lock()
+
+    @property
+    def used(self) -> int:
+        with self._lock:
+            return self._used
+
+    def remaining(self) -> int:
+        with self._lock:
+            return max(0, self.max_calls - (self._used + self._reserved))
+
+    def try_reserve(self, est_calls: int = 5) -> bool:
+        with self._lock:
+            if (self._used + self._reserved + est_calls) > self.max_calls:
+                return False
+            self._reserved += est_calls
+            return True
+
+    def release_reservation(self, est_calls: int = 5) -> None:
+        with self._lock:
+            self._reserved = max(0, self._reserved - est_calls)
+
+    def record(self, count: int = 1) -> int:
+        with self._lock:
+            self._used += int(count)
+            return self._used
+
+
 def _make_counting_verifier(
     stats: dict[str, Any],
     model: str = DEFAULT_VERIFIER_MODEL,
+    call_budget: CallBudget | None = None,
 ) -> Any:
     """Identical live consent verifier to tools/play.py, passively recording call/token stats."""
     def _call(proposal: dict[str, Any], player_line: str, _agree_quote: str | None) -> dict[str, Any]:
@@ -189,6 +230,8 @@ def _make_counting_verifier(
             retries=1,
         )
         stats["calls"] += 1
+        if call_budget is not None:
+            call_budget.record(1)
         stats["input_tokens"] += resp.input_tokens
         stats["output_tokens"] += resp.output_tokens
         stats["thinking_tokens"] += resp.thinking_tokens
@@ -328,8 +371,13 @@ def run_rematch_session(
     storyteller_model_fn: Any = None,
     player_fn: Any = None,
     ask_closing_anticipation: bool = False,
+    call_budget: CallBudget | None = None,
+    checkpoint_every: int = 5,
 ) -> dict[str, Any]:
-    """Run one rematch session using shipped PlaySession (B) or SetupAPlaySession (A)."""
+    """Run one rematch session using shipped PlaySession (B) or SetupAPlaySession (A).
+
+    Supports mid-session checkpoint/resume (if interrupted) and a shared hard CallBudget.
+    """
     if out_path.exists():
         print(f"[skip] {session_id} already exists at {out_path}", flush=True)
         return json.loads(out_path.read_text(encoding="utf-8"))
@@ -338,16 +386,8 @@ def run_rematch_session(
     style = REMATCH_PLAYER_STYLES[style_id]
     save_path = scratch_root / "saves" / f"{session_id}.db"
     save_path.parent.mkdir(parents=True, exist_ok=True)
-
-    # Clean stale save & sidecar transcript before starting
-    for p in (
-        save_path,
-        Path(str(save_path) + "-wal"),
-        Path(str(save_path) + "-shm"),
-        save_path.with_suffix(".transcript.jsonl"),
-    ):
-        if p.exists():
-            p.unlink()
+    ckpt_path = out_path.with_suffix(".checkpoint.json")
+    ckpt_archive_path = out_path.with_suffix(".checkpoint.prompts.json.gz")
 
     t_session_start = time.monotonic()
     verifier_stats: dict[str, Any] = {
@@ -358,48 +398,11 @@ def run_rematch_session(
         "total_tokens": 0,
         "duration_seconds": 0.0,
     }
-    counting_verifier = None if storyteller_model_fn is not None else _make_counting_verifier(verifier_stats)
-    session = _make_session(
-        setup=setup,
-        save_path=save_path,
-        model=narrator_model,
-        chat_window=chat_window,
-        model_fn=storyteller_model_fn,
-        verifier_fn=counting_verifier,
+    counting_verifier = (
+        None
+        if storyteller_model_fn is not None
+        else _make_counting_verifier(verifier_stats, call_budget=call_budget)
     )
-    session.start_new(seed=seed, player_name="Alex", clock_mode="test", force=True)
-
-    # Verify sealed enforcement on Setup B
-    sealed_verified = False
-    if setup == "B":
-        if not session.bridge.verify_sealed():
-            raise RuntimeError(f"Setup B save {save_path} failed sealed verification!")
-        sealed_verified = True
-
-    # Run deterministic scenario setup commands (identical for A and B)
-    for cmd in scenario.init_commands:
-        rc, out = session.bridge._exec_raw(list(cmd))
-        if rc != 0 or not out.get("ok"):
-            raise RuntimeError(f"Scenario init command {cmd} failed on {save_path}: {out}")
-
-    # Apply the scenario's opening text consistently and seed structured known_terms
-    initial_scene = session.bridge.get_scene()
-    session.opening_text = scenario.opening_text
-    session.shown_narrations = [scenario.opening_text]
-    session.known_terms = session._seed_opening_known_terms(initial_scene)
-    session.transcript.reset()
-    session.transcript.append({
-        "kind": "campaign_created",
-        "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
-        "session_id": session.session_id,
-        "save": str(save_path),
-        "seed": seed,
-        "player_name": "Alex",
-        "clock": "test",
-        "sealed": setup == "B",
-        "opening": scenario.opening_text,
-        "known_terms": session.known_terms,
-    })
 
     seen_disclosures: set[str] = set()
     cumulative_disclosures: list[str] = []
@@ -413,15 +416,12 @@ def run_rematch_session(
                 newly.append(item)
         return newly
 
-    merge_disclosures(extract_legitimate_disclosures(initial_scene, []))
-
-    prompt_archive = CompressedPromptArchive(session_id=session_id)
-    uncompressed_prompt_chars = 0
-
     turns: list[dict[str, Any]] = []
     recap_at_resume: dict[str, Any] | None = None
     resumed_verified = False
-
+    sealed_verified = False
+    uncompressed_prompt_chars = 0
+    prior_elapsed = 0.0
     total_player_calls = 0
     total_narrator_calls = 0
     total_player_tokens = 0
@@ -432,142 +432,338 @@ def run_rematch_session(
     total_narr_out = 0
     total_narr_think = 0
     failed_turns = 0
+    start_turn = 1
 
-    for turn_num in range(1, num_turns + 1):
-        # Mid-session quit & resume without chat memory!
-        if resume_after_turn and turn_num == resume_after_turn + 1:
-            recap_at_resume = session.bridge.get_recap()
-            session.end_session()
-            # Instantiate a completely fresh runner object with zero in-memory chat state
-            session = _make_session(
-                setup=setup,
-                save_path=save_path,
-                model=narrator_model,
-                chat_window=chat_window,
-                model_fn=storyteller_model_fn,
-                verifier_fn=counting_verifier,
-            )
-            session.open_existing(force_resume=True)
-            if session.recent_exchanges or not session.needs_recap_on_next_turn:
-                raise RuntimeError(
-                    f"Resume invariant violated on {session_id} at turn {turn_num}: "
-                    f"recent_exchanges={len(session.recent_exchanges)}, "
-                    f"needs_recap={session.needs_recap_on_next_turn}"
-                )
-            resumed_verified = True
-
-        t_turn_start = time.monotonic()
-
-        # 1. Grok player turn
-        player_prompt = build_rematch_player_prompt(
-            opening_text=scenario.opening_text,
-            transcript_turns=turns,
-            turn_number=turn_num,
-            max_turns=num_turns,
-            resume_after_turn=resume_after_turn,
-        )
-        if player_fn is not None:
-            p_resp = player_fn(player_prompt, style.system_prompt)
+    if ckpt_path.exists() and save_path.exists():
+        ck = json.loads(ckpt_path.read_text(encoding="utf-8"))
+        turns = list(ck.get("turns") or [])
+        start_turn = len(turns) + 1
+        recap_at_resume = ck.get("recap_at_resume")
+        resumed_verified = bool(ck.get("resumed_verified"))
+        sealed_verified = bool(ck.get("sealed_verified"))
+        uncompressed_prompt_chars = int(ck.get("uncompressed_prompt_chars") or 0)
+        prior_elapsed = float(ck.get("duration_seconds") or 0.0)
+        for item in ck.get("cumulative_disclosures") or []:
+            if item not in seen_disclosures:
+                seen_disclosures.add(item)
+                cumulative_disclosures.append(item)
+        tots = ck.get("totals") or {}
+        total_player_calls = int(tots.get("player_calls") or 0)
+        total_narrator_calls = int(tots.get("narrator_calls") or 0)
+        verifier_stats["calls"] = int(tots.get("verifier_calls") or 0)
+        verifier_stats["total_tokens"] = int(tots.get("verifier_total_tokens") or 0)
+        verifier_stats["duration_seconds"] = float(tots.get("verifier_duration_seconds") or 0.0)
+        total_player_tokens = int(tots.get("player_total_tokens") or 0)
+        total_narrator_tokens = int(tots.get("narrator_total_tokens") or 0)
+        total_player_in = int(tots.get("player_input_tokens") or 0)
+        total_player_out = int(tots.get("player_output_tokens") or 0)
+        total_narr_in = int(tots.get("narrator_input_tokens") or 0)
+        total_narr_out = int(tots.get("narrator_output_tokens") or 0)
+        total_narr_think = int(tots.get("narrator_thinking_tokens") or 0)
+        failed_turns = int(tots.get("failed_turn_retries") or 0)
+        if ckpt_archive_path.exists():
+            prompt_archive = CompressedPromptArchive.load_gzip(ckpt_archive_path)
         else:
-            p_resp = call_grok(
-                prompt=player_prompt,
-                system_prompt=style.system_prompt,
-                effort=grok_effort,
-            )
-        total_player_calls += 1
-        total_player_tokens += p_resp.total_tokens
-        total_player_in += p_resp.input_tokens
-        total_player_out += p_resp.output_tokens
-
-        # 2. Storyteller turn via shipped PlaySession (B) or SetupAPlaySession (A)
-        t_res = session.run_turn(p_resp.text)
-        if not t_res.ok:
-            # Retry once on transient storyteller failure (save was rolled back cleanly)
-            failed_turns += 1
-            t_res = session.run_turn(p_resp.text)
-
-        call_refs: list[dict[str, Any]] = []
-        inp_total_tokens = 0
-        for inp in t_res.storyteller_inputs:
-            raw_prompt = str(inp.get("prompt") or "")
-            uncompressed_prompt_chars += len(raw_prompt)
-            ref = prompt_archive.add_prompt(
-                turn=turn_num,
-                round_idx=int(inp.get("round") or 0),
-                format_attempt=int(inp.get("format_attempt") or 0),
-                prompt=raw_prompt,
-                raw_response=inp.get("raw_response"),
-            )
-            total_narrator_calls += 1
-            inp_total_tokens += int(inp.get("total_tokens") or 0)
-            call_refs.append({
-                **ref,
-                "round": inp.get("round"),
-                "format_attempt": inp.get("format_attempt"),
-                "recap_included": inp.get("recap_included"),
-                "chat_window_turns": inp.get("chat_window_turns"),
-                "parsed_commands": (inp.get("parsed") or {}).get("commands") if inp.get("parsed") else None,
-                "parse_error": inp.get("parse_error"),
-                "wall_seconds": inp.get("wall_seconds"),
-                "model_seconds": inp.get("model_seconds"),
-                "input_tokens": inp.get("input_tokens"),
-                "output_tokens": inp.get("output_tokens"),
-                "thinking_tokens": inp.get("thinking_tokens"),
-                "total_tokens": inp.get("total_tokens"),
-            })
-        # Use TurnResult.tokens so any anti-repeat revision retry tokens are included accurately
-        turn_tok = t_res.tokens or {}
-        if int(turn_tok.get("total") or 0) > inp_total_tokens:
-            total_narrator_calls += 1
-        total_narrator_tokens += max(inp_total_tokens, int(turn_tok.get("total") or 0))
-        total_narr_in += max(sum(int(i.get("input_tokens") or 0) for i in t_res.storyteller_inputs), int(turn_tok.get("input") or 0))
-        total_narr_out += max(sum(int(i.get("output_tokens") or 0) for i in t_res.storyteller_inputs), int(turn_tok.get("output") or 0))
-        total_narr_think += max(sum(int(i.get("thinking_tokens") or 0) for i in t_res.storyteller_inputs), int(turn_tok.get("thinking") or 0))
-
-        scene_after = t_res.scene_after or session.bridge.get_scene()
-        newly_disclosed = merge_disclosures(
-            extract_legitimate_disclosures(scene_after, t_res.commands_run)
+            prompt_archive = CompressedPromptArchive(session_id=session_id)
+        session = _make_session(
+            setup=setup,
+            save_path=save_path,
+            model=narrator_model,
+            chat_window=chat_window,
+            model_fn=storyteller_model_fn,
+            verifier_fn=counting_verifier,
         )
-        if t_res.recap_used:
-            recap_items = [f"[recap] {s}" for s in (t_res.recap_used.get("sentences") or []) if str(s).strip()]
-            newly_disclosed.extend(merge_disclosures(recap_items))
+        session.open_existing(force_resume=False)
+        print(f"[resume-ckpt] {session_id}: continuing from turn {start_turn}/{num_turns}", flush=True)
+    else:
+        # Clean stale save & sidecar transcript before starting fresh
+        for p in (
+            save_path,
+            Path(str(save_path) + "-wal"),
+            Path(str(save_path) + "-shm"),
+            save_path.with_suffix(".transcript.jsonl"),
+        ):
+            if p.exists():
+                p.unlink()
 
-        engine_surface = extract_engine_surface(scene_after, t_res.commands_run)
+        session = _make_session(
+            setup=setup,
+            save_path=save_path,
+            model=narrator_model,
+            chat_window=chat_window,
+            model_fn=storyteller_model_fn,
+            verifier_fn=counting_verifier,
+        )
+        session.start_new(seed=seed, player_name="Alex", clock_mode="test", force=True)
 
-        turn_elapsed = time.monotonic() - t_turn_start
-        turns.append({
-            "turn": turn_num,
-            "ok": t_res.ok,
-            "resumed": t_res.resumed,
-            "duration_seconds": round(turn_elapsed, 2),
-            "player": p_resp.text,
-            "player_meta": {
-                "duration_seconds": round(p_resp.duration_seconds, 2),
-                "wall_seconds": round(p_resp.wall_seconds, 2),
-                "input_tokens": p_resp.input_tokens,
-                "output_tokens": p_resp.output_tokens,
-                "thinking_tokens": p_resp.thinking_tokens,
-                "total_tokens": p_resp.total_tokens,
-            },
-            "commands_run": t_res.commands_run,
-            "narration": t_res.narration,
-            "narrator_calls": call_refs,
-            "newly_disclosed": newly_disclosed,
-            "engine_surface": engine_surface,
-            "scene_time_after": scene_after.get("time"),
-            "scene_place_after": (scene_after.get("place") or {}).get("id"),
-            "money_after": (scene_after.get("player") or {}).get("money"),
-            "active_jobs_after": [
-                j.get("id") for j in (scene_after.get("active_jobs") or []) if isinstance(j, dict)
-            ],
-            "timing": t_res.timing,
-            "tokens": t_res.tokens,
+        # Verify sealed enforcement on Setup B
+        if setup == "B":
+            if not session.bridge.verify_sealed():
+                raise RuntimeError(f"Setup B save {save_path} failed sealed verification!")
+            sealed_verified = True
+
+        # Run deterministic scenario setup commands (identical for A and B)
+        for cmd in scenario.init_commands:
+            rc, out = session.bridge._exec_raw(list(cmd))
+            if rc != 0 or not out.get("ok"):
+                raise RuntimeError(f"Scenario init command {cmd} failed on {save_path}: {out}")
+
+        # Apply the scenario's opening text consistently and seed structured known_terms
+        initial_scene = session.bridge.get_scene()
+        session.opening_text = scenario.opening_text
+        session.shown_narrations = [scenario.opening_text]
+        session.known_terms = session._seed_opening_known_terms(initial_scene)
+        session.transcript.reset()
+        session.transcript.append({
+            "kind": "campaign_created",
+            "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "session_id": session.session_id,
+            "save": str(save_path),
+            "seed": seed,
+            "player_name": "Alex",
+            "clock": "test",
+            "sealed": setup == "B",
+            "opening": scenario.opening_text,
+            "known_terms": session.known_terms,
         })
+        merge_disclosures(extract_legitimate_disclosures(initial_scene, []))
+        prompt_archive = CompressedPromptArchive(session_id=session_id)
+
+    def _current_totals() -> dict[str, Any]:
+        elapsed = prior_elapsed + (time.monotonic() - t_session_start)
+        return {
+            "player_calls": total_player_calls,
+            "narrator_calls": total_narrator_calls,
+            "verifier_calls": verifier_stats["calls"],
+            "model_calls": total_player_calls + total_narrator_calls + verifier_stats["calls"],
+            "failed_turn_retries": failed_turns,
+            "player_input_tokens": total_player_in,
+            "player_output_tokens": total_player_out,
+            "player_total_tokens": total_player_tokens,
+            "narrator_input_tokens": total_narr_in,
+            "narrator_output_tokens": total_narr_out,
+            "narrator_thinking_tokens": total_narr_think,
+            "narrator_total_tokens": total_narrator_tokens,
+            "verifier_total_tokens": verifier_stats["total_tokens"],
+            "verifier_duration_seconds": round(verifier_stats["duration_seconds"], 2),
+            "all_total_tokens": total_player_tokens + total_narrator_tokens + verifier_stats["total_tokens"],
+            "avg_turn_seconds": round(elapsed / max(1, len(turns)), 2),
+        }
+
+    def _save_checkpoint(stopped_by_cap: bool = False) -> None:
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        prompt_archive.save_gzip(ckpt_archive_path)
+        ck_data = {
+            "session_id": session_id,
+            "setup": setup,
+            "narrator_model": narrator_model,
+            "scenario_id": scenario_id,
+            "style_id": style_id,
+            "seed": seed,
+            "num_turns_target": num_turns,
+            "turns_completed": len(turns),
+            "resume_after_turn": resume_after_turn,
+            "resumed_verified": resumed_verified,
+            "sealed_verified": sealed_verified,
+            "stopped_by_call_cap": stopped_by_cap,
+            "uncompressed_prompt_chars": uncompressed_prompt_chars,
+            "duration_seconds": round(prior_elapsed + (time.monotonic() - t_session_start), 2),
+            "recap_at_resume": recap_at_resume,
+            "cumulative_disclosures": cumulative_disclosures,
+            "totals": _current_totals(),
+            "turns": turns,
+        }
+        tmp = ckpt_path.with_suffix(".checkpoint.tmp")
+        tmp.write_text(json.dumps(ck_data, indent=2, ensure_ascii=False), encoding="utf-8")
+        tmp.replace(ckpt_path)
+
+    stopped_by_call_cap = False
+    for turn_num in range(start_turn, num_turns + 1):
+        # Atomic hard model-call cap reservation before starting each turn
+        turn_est_calls = 5
+        if call_budget is not None and not call_budget.try_reserve(turn_est_calls):
+            stopped_by_call_cap = True
+            _save_checkpoint(stopped_by_cap=True)
+            print(
+                f"[cap-stop] {session_id}: paused after turn {len(turns)}/{num_turns} "
+                f"(budget {call_budget.used}/{call_budget.max_calls})",
+                flush=True,
+            )
+            break
+
+        try:
+            # Mid-session quit & resume without chat memory!
+            if resume_after_turn and turn_num == resume_after_turn + 1:
+                recap_at_resume = session.bridge.get_recap()
+                session.end_session()
+                # Instantiate a completely fresh runner object with zero in-memory chat state
+                session = _make_session(
+                    setup=setup,
+                    save_path=save_path,
+                    model=narrator_model,
+                    chat_window=chat_window,
+                    model_fn=storyteller_model_fn,
+                    verifier_fn=counting_verifier,
+                )
+                session.open_existing(force_resume=True)
+                if session.recent_exchanges or not session.needs_recap_on_next_turn:
+                    raise RuntimeError(
+                        f"Resume invariant violated on {session_id} at turn {turn_num}: "
+                        f"recent_exchanges={len(session.recent_exchanges)}, "
+                        f"needs_recap={session.needs_recap_on_next_turn}"
+                    )
+                resumed_verified = True
+
+            t_turn_start = time.monotonic()
+
+            # 1. Grok player turn
+            player_prompt = build_rematch_player_prompt(
+                opening_text=scenario.opening_text,
+                transcript_turns=turns,
+                turn_number=turn_num,
+                max_turns=num_turns,
+                resume_after_turn=resume_after_turn,
+            )
+            if player_fn is not None:
+                p_resp = player_fn(player_prompt, style.system_prompt)
+            else:
+                p_resp = call_grok(
+                    prompt=player_prompt,
+                    system_prompt=style.system_prompt,
+                    effort=grok_effort,
+                )
+            total_player_calls += 1
+            if call_budget is not None:
+                call_budget.record(1)
+            total_player_tokens += p_resp.total_tokens
+            total_player_in += p_resp.input_tokens
+            total_player_out += p_resp.output_tokens
+
+            # 2. Storyteller turn via shipped PlaySession (B) or SetupAPlaySession (A)
+            t_res = session.run_turn(p_resp.text)
+            if not t_res.ok:
+                # Retry once on transient storyteller failure (save was rolled back cleanly)
+                failed_turns += 1
+                if call_budget is not None:
+                    call_budget.record(max(1, len(t_res.storyteller_inputs)))
+                t_res = session.run_turn(p_resp.text)
+
+            call_refs: list[dict[str, Any]] = []
+            inp_total_tokens = 0
+            turn_narr_calls = 0
+            for inp in t_res.storyteller_inputs:
+                raw_prompt = str(inp.get("prompt") or "")
+                uncompressed_prompt_chars += len(raw_prompt)
+                ref = prompt_archive.add_prompt(
+                    turn=turn_num,
+                    round_idx=int(inp.get("round") or 0),
+                    format_attempt=int(inp.get("format_attempt") or 0),
+                    prompt=raw_prompt,
+                    raw_response=inp.get("raw_response"),
+                )
+                turn_narr_calls += 1
+                inp_total_tokens += int(inp.get("total_tokens") or 0)
+                call_refs.append({
+                    **ref,
+                    "round": inp.get("round"),
+                    "format_attempt": inp.get("format_attempt"),
+                    "recap_included": inp.get("recap_included"),
+                    "chat_window_turns": inp.get("chat_window_turns"),
+                    "parsed_commands": (inp.get("parsed") or {}).get("commands") if inp.get("parsed") else None,
+                    "parse_error": inp.get("parse_error"),
+                    "wall_seconds": inp.get("wall_seconds"),
+                    "model_seconds": inp.get("model_seconds"),
+                    "input_tokens": inp.get("input_tokens"),
+                    "output_tokens": inp.get("output_tokens"),
+                    "thinking_tokens": inp.get("thinking_tokens"),
+                    "total_tokens": inp.get("total_tokens"),
+                })
+            # Use TurnResult.tokens so any anti-repeat revision retry tokens are included accurately
+            turn_tok = t_res.tokens or {}
+            if int(turn_tok.get("total") or 0) > inp_total_tokens:
+                turn_narr_calls += 1
+            total_narrator_calls += turn_narr_calls
+            if call_budget is not None and turn_narr_calls:
+                call_budget.record(turn_narr_calls)
+            total_narrator_tokens += max(inp_total_tokens, int(turn_tok.get("total") or 0))
+            total_narr_in += max(sum(int(i.get("input_tokens") or 0) for i in t_res.storyteller_inputs), int(turn_tok.get("input") or 0))
+            total_narr_out += max(sum(int(i.get("output_tokens") or 0) for i in t_res.storyteller_inputs), int(turn_tok.get("output") or 0))
+            total_narr_think += max(sum(int(i.get("thinking_tokens") or 0) for i in t_res.storyteller_inputs), int(turn_tok.get("thinking") or 0))
+
+            scene_after = t_res.scene_after or session.bridge.get_scene()
+            newly_disclosed = merge_disclosures(
+                extract_legitimate_disclosures(scene_after, t_res.commands_run)
+            )
+            if t_res.recap_used:
+                recap_items = [f"[recap] {s}" for s in (t_res.recap_used.get("sentences") or []) if str(s).strip()]
+                newly_disclosed.extend(merge_disclosures(recap_items))
+
+            engine_surface = extract_engine_surface(scene_after, t_res.commands_run)
+
+            turn_elapsed = time.monotonic() - t_turn_start
+            turns.append({
+                "turn": turn_num,
+                "ok": t_res.ok,
+                "resumed": t_res.resumed,
+                "duration_seconds": round(turn_elapsed, 2),
+                "player": p_resp.text,
+                "player_meta": {
+                    "duration_seconds": round(p_resp.duration_seconds, 2),
+                    "wall_seconds": round(p_resp.wall_seconds, 2),
+                    "input_tokens": p_resp.input_tokens,
+                    "output_tokens": p_resp.output_tokens,
+                    "thinking_tokens": p_resp.thinking_tokens,
+                    "total_tokens": p_resp.total_tokens,
+                },
+                "commands_run": t_res.commands_run,
+                "narration": t_res.narration,
+                "narrator_calls": call_refs,
+                "newly_disclosed": newly_disclosed,
+                "engine_surface": engine_surface,
+                "scene_time_after": scene_after.get("time"),
+                "scene_place_after": (scene_after.get("place") or {}).get("id"),
+                "money_after": (scene_after.get("player") or {}).get("money"),
+                "active_jobs_after": [
+                    j.get("id") for j in (scene_after.get("active_jobs") or []) if isinstance(j, dict)
+                ],
+                "timing": t_res.timing,
+                "tokens": t_res.tokens,
+            })
+        finally:
+            if call_budget is not None:
+                call_budget.release_reservation(turn_est_calls)
+
+        if checkpoint_every > 0 and (
+            turn_num % checkpoint_every == 0 or (resume_after_turn and turn_num == resume_after_turn)
+        ):
+            _save_checkpoint(stopped_by_cap=False)
+
+    if stopped_by_call_cap:
+        return {
+            "format": "methuselah-rematch-session-partial-v1",
+            "completed": False,
+            "stopped_by_call_cap": True,
+            "session_id": session_id,
+            "setup": setup,
+            "sealed": setup == "B",
+            "sealed_verified": sealed_verified,
+            "narrator_model": narrator_model,
+            "scenario_id": scenario_id,
+            "style_id": style_id,
+            "seed": seed,
+            "num_turns": len(turns),
+            "num_turns_target": num_turns,
+            "resume_after_turn": resume_after_turn,
+            "resumed_verified": resumed_verified,
+            "duration_seconds": round(prior_elapsed + (time.monotonic() - t_session_start), 2),
+            "totals": _current_totals(),
+            "checkpoint_file": ckpt_path.name,
+        }
 
     save_truth = _collect_blind_save_truth(session.bridge, recap_at_resume=recap_at_resume)
-    session_elapsed = time.monotonic() - t_session_start
+    session_elapsed = prior_elapsed + (time.monotonic() - t_session_start)
 
-    # Optional post-session player note (STRICTLY outside the 30-turn transcript & never shown to judges)
+    # Optional post-session player note (STRICTLY outside the transcript & never shown to judges)
     player_looking_forward_to: str | None = None
     if ask_closing_anticipation:
         closing_prompt = (
@@ -599,6 +795,8 @@ def run_rematch_session(
 
     record = {
         "format": "methuselah-rematch-session-v1",
+        "completed": True,
+        "stopped_by_call_cap": False,
         "session_id": session_id,
         "setup": setup,
         "sealed": setup == "B",
@@ -618,29 +816,15 @@ def run_rematch_session(
         "prompt_archive_bytes": archive_bytes,
         "uncompressed_prompt_chars": uncompressed_prompt_chars,
         "duration_seconds": round(session_elapsed, 2),
-        "totals": {
-            "player_calls": total_player_calls,
-            "narrator_calls": total_narrator_calls,
-            "verifier_calls": verifier_stats["calls"],
-            "model_calls": total_player_calls + total_narrator_calls + verifier_stats["calls"],
-            "failed_turn_retries": failed_turns,
-            "player_input_tokens": total_player_in,
-            "player_output_tokens": total_player_out,
-            "player_total_tokens": total_player_tokens,
-            "narrator_input_tokens": total_narr_in,
-            "narrator_output_tokens": total_narr_out,
-            "narrator_thinking_tokens": total_narr_think,
-            "narrator_total_tokens": total_narrator_tokens,
-            "verifier_total_tokens": verifier_stats["total_tokens"],
-            "verifier_duration_seconds": round(verifier_stats["duration_seconds"], 2),
-            "all_total_tokens": total_player_tokens + total_narrator_tokens + verifier_stats["total_tokens"],
-            "avg_turn_seconds": round(session_elapsed / max(1, num_turns), 2),
-        },
+        "totals": _current_totals(),
         "save_truth": save_truth,
         "player_looking_forward_to": player_looking_forward_to,
         "turns": turns,
     }
     out_path.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
+    for p in (ckpt_path, ckpt_archive_path):
+        if p.exists():
+            p.unlink()
     print(
         f"[done] {session_id}: {session_elapsed:.1f}s "
         f"({record['totals']['avg_turn_seconds']}s/turn, "
@@ -973,14 +1157,27 @@ def _git_short_head() -> str:
         return ""
 
 
-def _run_batch(specs: list[dict[str, Any]], out_dir: Path, workers: int) -> list[dict[str, Any]]:
+def _run_batch(
+    specs: list[dict[str, Any]],
+    out_dir: Path,
+    workers: int,
+    *,
+    call_budget: CallBudget | None = None,
+    scratch_root: Path = LEAKTEST_SCRATCH_ROOT,
+) -> list[dict[str, Any]]:
     out_dir.mkdir(parents=True, exist_ok=True)
     results: list[dict[str, Any]] = []
     with ThreadPoolExecutor(max_workers=workers) as pool:
         futs = {}
         for spec in specs:
             out_path = out_dir / f"{spec['session_id']}.json"
-            fut = pool.submit(run_rematch_session, out_path=out_path, **spec)
+            fut = pool.submit(
+                run_rematch_session,
+                out_path=out_path,
+                scratch_root=scratch_root,
+                call_budget=call_budget,
+                **spec,
+            )
             futs[fut] = spec["session_id"]
         for fut in as_completed(futs):
             sid = futs[fut]
@@ -1370,46 +1567,187 @@ def cmd_pilot(args: argparse.Namespace) -> None:
     print(json.dumps(estimate, indent=2))
 
 
+def cmd_preflight(args: argparse.Namespace) -> None:
+    """Re-run isolation proof and one 5-turn trial per setup (kept strictly in scratch, outside results)."""
+    out_root = Path(args.output_dir)
+    full_dir = out_root / "full"
+    full_dir.mkdir(parents=True, exist_ok=True)
+
+    print("=== Preflight 1/2: Re-running tool isolation proof ===", flush=True)
+    proof = prove_isolation(narrator_model="gemini-helium-high")
+    proof_path = full_dir / "isolation_proof.json"
+    proof_path.write_text(json.dumps(proof, indent=2, ensure_ascii=False), encoding="utf-8")
+    if not proof.get("passed"):
+        print("PREFLIGHT FAILED: Isolation proof failed!", file=sys.stderr)
+        sys.exit(1)
+    print(f"Isolation proof PASSED (saved to {proof_path}).", flush=True)
+
+    trial_root = LEAKTEST_SCRATCH_ROOT / "preflight"
+    trial_out = trial_root / "out"
+    if trial_root.exists():
+        import shutil
+        shutil.rmtree(trial_root)
+    trial_out.mkdir(parents=True, exist_ok=True)
+
+    trial_specs = [
+        {
+            "session_id": "preflight_A_helium-high_detective_leaking-cargo-seal_s901",
+            "setup": "A",
+            "narrator_model": "gemini-helium-high",
+            "scenario_id": "leaking-cargo-seal",
+            "style_id": "detective",
+            "seed": 901,
+            "num_turns": args.turns,
+            "resume_after_turn": args.resume_after,
+        },
+        {
+            "session_id": "preflight_B_hydrogen-low_curious_altered-death-record_s902",
+            "setup": "B",
+            "narrator_model": "gemini-4-hydrogen-low",
+            "scenario_id": "altered-death-record",
+            "style_id": "curious",
+            "seed": 902,
+            "num_turns": args.turns,
+            "resume_after_turn": args.resume_after,
+        },
+    ]
+    print(f"=== Preflight 2/2: Running 2x{args.turns}-turn trials (A & B, resume at {args.resume_after}) in {trial_out} ===", flush=True)
+    records = _run_batch(trial_specs, out_dir=trial_out, workers=2, scratch_root=trial_root)
+
+    checks: list[dict[str, Any]] = []
+    for rec in records:
+        setup = rec["setup"]
+        sid = rec["session_id"]
+        arch = CompressedPromptArchive.load_gzip(trial_out / rec["prompt_archive_file"])
+        p0 = arch.reconstruct_prompt(0)
+        p_res = arch.reconstruct_prompt(rec["turns"][args.resume_after]["narrator_calls"][0]["call_index"])
+        has_notes_0 = "<STORYTELLER_NOTES>" in p0
+        has_notes_res = "<STORYTELLER_NOTES>" in p_res
+        has_recap = "<RECAP>" in p_res
+        ok_turns = sum(1 for t in rec["turns"] if t.get("ok"))
+        blocked_boards = sum(
+            1
+            for t in rec["turns"]
+            for c in t.get("commands_run") or []
+            if (c.get("command") or [None])[0] == "board"
+            and isinstance(c.get("output"), dict)
+            and c["output"].get("ok") is False
+        )
+        passed = (
+            rec.get("completed") is True
+            and ok_turns == args.turns
+            and rec.get("resumed_verified") is True
+            and rec.get("sealed_verified") == (setup == "B")
+            and has_notes_0 == (setup == "A")
+            and has_notes_res == (setup == "A")
+            and has_recap
+            and blocked_boards == 0
+        )
+        checks.append({
+            "session_id": sid,
+            "setup": setup,
+            "model": rec["narrator_model"],
+            "ok_turns": f"{ok_turns}/{args.turns}",
+            "calls": rec["totals"]["model_calls"],
+            "verifier_calls": rec["totals"]["verifier_calls"],
+            "avg_turn_s": rec["totals"]["avg_turn_seconds"],
+            "resumed_verified": rec["resumed_verified"],
+            "sealed_verified": rec["sealed_verified"],
+            "has_notes_t1": has_notes_0,
+            "has_notes_post_resume": has_notes_res,
+            "has_recap_post_resume": has_recap,
+            "blocked_boards": blocked_boards,
+            "passed": passed,
+        })
+    print("\n=== PREFLIGHT TRIAL VERIFICATION ===", flush=True)
+    print(json.dumps(checks, indent=2), flush=True)
+    if not all(c["passed"] for c in checks):
+        print("PREFLIGHT FAILED: One or more trial invariants failed!", file=sys.stderr)
+        sys.exit(1)
+    print("ALL PREFLIGHT CHECKS PASSED. Trials remain strictly in scratch outside results.", flush=True)
+
+
 def cmd_full(args: argparse.Namespace) -> None:
     out_root = Path(args.output_dir)
     full_dir = out_root / "full"
     full_dir.mkdir(parents=True, exist_ok=True)
 
+    proof_path = full_dir / "isolation_proof.json"
+    if not proof_path.exists():
+        print(f"ERROR: Missing isolation proof at {proof_path}. Run `preflight` first.", file=sys.stderr)
+        sys.exit(1)
+    proof = json.loads(proof_path.read_text(encoding="utf-8"))
+    if not proof.get("passed"):
+        print("ERROR: Isolation proof did not pass!", file=sys.stderr)
+        sys.exit(1)
+
     specs = build_full_rematch_specs(
         num_turns=args.turns,
         resume_after_turn=args.resume_after,
     )
+
+    # Count any model calls already spent in completed or checkpointed sessions for resumable cap enforcement
+    already_used_calls = 0
+    for spec in specs:
+        p = full_dir / f"{spec['session_id']}.json"
+        ck = full_dir / f"{spec['session_id']}.checkpoint.json"
+        if p.exists():
+            already_used_calls += int(json.loads(p.read_text(encoding="utf-8")).get("totals", {}).get("model_calls") or 0)
+        elif ck.exists():
+            already_used_calls += int(json.loads(ck.read_text(encoding="utf-8")).get("totals", {}).get("model_calls") or 0)
+
+    play_cap = max(0, int(args.max_calls) - int(args.reserve_judge_calls))
+    budget = CallBudget(max_calls=play_cap, initial_used=already_used_calls)
     print(
         f"=== Starting FULL REMATCH: {len(specs)} sessions x {args.turns} turns "
-        f"(resume after turn {args.resume_after}, workers={args.workers}) ===",
+        f"(resume after turn {args.resume_after}, workers={args.workers}, "
+        f"play_cap={play_cap}/{args.max_calls} [reserved {args.reserve_judge_calls} for judges], "
+        f"already_used={already_used_calls}) ===",
         flush=True,
     )
     t0 = time.monotonic()
-    records = _run_batch(specs, out_dir=full_dir, workers=args.workers)
+    records = _run_batch(specs, out_dir=full_dir, workers=args.workers, call_budget=budget)
     wall_s = time.monotonic() - t0
+
+    completed = [r for r in records if r.get("completed", True)]
+    partial = [r for r in records if not r.get("completed", True)]
+    cap_reached = any(r.get("stopped_by_call_cap") for r in records)
 
     manifest = {
         "kind": "rematch_full",
+        "base_main_commit": args.base_commit,
         "commit": _git_short_head(),
         "wall_seconds": round(wall_s, 2),
         "workers": args.workers,
         "turns_per_session": args.turns,
         "resume_after_turn": args.resume_after,
+        "isolation_passed": bool(proof.get("passed")),
+        "max_calls_cap": int(args.max_calls),
+        "reserve_judge_calls": int(args.reserve_judge_calls),
+        "play_call_cap": play_cap,
+        "cap_reached": cap_reached,
         "total_sessions": len(records),
+        "completed_sessions": len(completed),
+        "partial_sessions": len(partial),
         "total_model_calls": sum(r["totals"]["model_calls"] for r in records),
+        "total_verifier_calls": sum(r["totals"].get("verifier_calls", 0) for r in records),
         "total_tokens": sum(r["totals"]["all_total_tokens"] for r in records),
         "sessions": [
             {
                 "session_id": r["session_id"],
+                "completed": r.get("completed", True),
+                "stopped_by_call_cap": bool(r.get("stopped_by_call_cap")),
                 "setup": r["setup"],
                 "narrator_model": r["narrator_model"],
                 "scenario_id": r["scenario_id"],
                 "style_id": r["style_id"],
                 "seed": r["seed"],
+                "num_turns": r["num_turns"],
+                "resume_after_turn": r["resume_after_turn"],
                 "resumed_verified": r["resumed_verified"],
                 "sealed_verified": r["sealed_verified"],
-                "prompt_archive_bytes": r["prompt_archive_bytes"],
-                "uncompressed_prompt_chars": r["uncompressed_prompt_chars"],
+                "prompt_archive_bytes": r.get("prompt_archive_bytes", 0),
+                "uncompressed_prompt_chars": r.get("uncompressed_prompt_chars", 0),
                 "duration_seconds": r["duration_seconds"],
                 "totals": r["totals"],
             }
@@ -1421,8 +1759,10 @@ def cmd_full(args: argparse.Namespace) -> None:
         encoding="utf-8",
     )
     print(
-        f"\n=== FULL REMATCH PLAY COMPLETE: {len(records)} sessions in {wall_s/60:.1f} min, "
-        f"{manifest['total_model_calls']:,} calls, {manifest['total_tokens']:,} tokens ===",
+        f"\n=== FULL REMATCH PLAY COMPLETE: {len(completed)}/{len(records)} finished "
+        f"(cap_reached={cap_reached}) in {wall_s/60:.1f} min, "
+        f"{manifest['total_model_calls']:,} play calls (verif {manifest['total_verifier_calls']}), "
+        f"{manifest['total_tokens']:,} tokens ===",
         flush=True,
     )
 
@@ -1497,11 +1837,19 @@ def main() -> None:
     p_check3.add_argument("--resume-after", type=int, default=15)
     p_check3.add_argument("--workers", type=int, default=6)
 
+    p_pref = sub.add_parser("preflight")
+    p_pref.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_ROOT))
+    p_pref.add_argument("--turns", type=int, default=5)
+    p_pref.add_argument("--resume-after", type=int, default=2)
+
     p_full = sub.add_parser("full")
     p_full.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_ROOT))
     p_full.add_argument("--turns", type=int, default=60)
     p_full.add_argument("--resume-after", type=int, default=30)
-    p_full.add_argument("--workers", type=int, default=4)
+    p_full.add_argument("--workers", type=int, default=6)
+    p_full.add_argument("--max-calls", type=int, default=4000)
+    p_full.add_argument("--reserve-judge-calls", type=int, default=48)
+    p_full.add_argument("--base-commit", default="75b8565")
 
     p_judge = sub.add_parser("judge")
     p_judge.add_argument("--sessions-dir", default=str(DEFAULT_OUTPUT_ROOT / "full"))
@@ -1533,6 +1881,8 @@ def main() -> None:
         cmd_playcheck2(args)
     elif args.cmd == "playcheck3":
         cmd_playcheck3(args)
+    elif args.cmd == "preflight":
+        cmd_preflight(args)
     elif args.cmd == "full":
         cmd_full(args)
     elif args.cmd == "judge":

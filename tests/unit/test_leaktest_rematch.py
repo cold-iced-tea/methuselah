@@ -12,6 +12,7 @@ from tools.leaktest.engine_bridge import extract_engine_surface, extract_legitim
 from tools.leaktest.prompt_store import CompressedPromptArchive
 from tools.leaktest.rematch import (
     STORYTELLER_MODELS,
+    CallBudget,
     SetupAPlaySession,
     build_full_rematch_specs,
     build_pilot_specs,
@@ -223,6 +224,66 @@ class TestRematchMatrixAndRunner(unittest.TestCase):
                 self.assertNotIn("<STORYTELLER_NOTES>", p0)
                 self.assertNotIn("PRIVATE STORYTELLER NOTES", p0)
                 self.assertNotIn("<STORYTELLER_NOTES>", p_after_resume)
+
+    def test_call_budget_stops_and_checkpoint_resumes_cleanly(self) -> None:
+        def fake_player(prompt: str, system_prompt: str) -> ModelResponse:
+            return _fake_resp("I check the board and ask about shifts.")
+
+        counter = {"n": 0}
+
+        def fake_storyteller(prompt: str, model: str) -> ModelResponse:
+            counter["n"] += 1
+            return _fake_resp(json.dumps({"commands": [], "narration": f"Turn reply {counter['n']}."}))
+
+        out_path = self.scratch / "cap_resume.json"
+        # Allow 2 turns (4 calls) before stopping (try_reserve(5): T1 0+5<=8, T2 2+5<=8, T3 4+5>8)
+        budget1 = CallBudget(max_calls=8, initial_used=0)
+        partial = run_rematch_session(
+            session_id="test_cap_B_s98",
+            setup="B",
+            narrator_model="gemini-helium-high",
+            scenario_id="leaking-cargo-seal",
+            style_id="curious",
+            seed=98,
+            num_turns=4,
+            resume_after_turn=2,
+            out_path=out_path,
+            scratch_root=self.scratch,
+            storyteller_model_fn=fake_storyteller,
+            player_fn=fake_player,
+            call_budget=budget1,
+            checkpoint_every=1,
+        )
+        self.assertFalse(partial["completed"])
+        self.assertTrue(partial["stopped_by_call_cap"])
+        self.assertEqual(partial["num_turns"], 2)
+        self.assertTrue(out_path.with_suffix(".checkpoint.json").exists())
+        self.assertFalse(out_path.exists())
+
+        # Now resume from checkpoint with sufficient budget to finish turns 3..4 (including turn-3 resume!)
+        budget2 = CallBudget(max_calls=50, initial_used=partial["totals"]["model_calls"])
+        final = run_rematch_session(
+            session_id="test_cap_B_s98",
+            setup="B",
+            narrator_model="gemini-helium-high",
+            scenario_id="leaking-cargo-seal",
+            style_id="curious",
+            seed=98,
+            num_turns=4,
+            resume_after_turn=2,
+            out_path=out_path,
+            scratch_root=self.scratch,
+            storyteller_model_fn=fake_storyteller,
+            player_fn=fake_player,
+            call_budget=budget2,
+            checkpoint_every=1,
+        )
+        self.assertTrue(final["completed"])
+        self.assertFalse(final["stopped_by_call_cap"])
+        self.assertEqual(len(final["turns"]), 4)
+        self.assertTrue(final["resumed_verified"])
+        self.assertTrue(final["turns"][2]["resumed"])
+        self.assertFalse(out_path.with_suffix(".checkpoint.json").exists())
 
 
 class TestRematchJudgesAndReport(unittest.TestCase):

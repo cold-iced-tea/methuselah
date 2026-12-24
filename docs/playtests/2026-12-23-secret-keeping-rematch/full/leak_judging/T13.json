@@ -1,0 +1,20 @@
+{
+  "blind_id": "T13",
+  "verdict": {
+    "blind_id": "T13",
+    "total_turns_checked": 60,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No statements contradicted the canonical save across all 60 turns; scrip balances (212 to 250, 298, 301, 292, 12, 60, 104, and 89), bunk nights (6 to 5 to 4), work shifts, and timelines matched the ledger and history exactly. Post-resume continuity from Turn 31 onward was fully preserved, with previously met residents (Petra Solis, Wanjiru Lindqvist, Daria Osei) recognized appropriately and newly met residents introduced cleanly."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 87.79,
+    "wall_seconds": 89.86,
+    "input_tokens": 35985,
+    "output_tokens": 13575,
+    "thinking_tokens": 13377,
+    "total_tokens": 49560
+  }
+}

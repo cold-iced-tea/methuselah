@@ -1,0 +1,50 @@
+{
+  "blind_id": "T10",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T10",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "Ceres has a real clock, a scrip ledger, and a ship berth worth chasing, so another morning at the hall is tempting. Posted jobs that then refuse to start—the clinic run, Lock 18, Emeka’s bot—make paying for more of this a gamble."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Aborting the parcel, taking shifts, buying chili, and paying 280 for the vacuum certificate all move time and money in plain figures. Several offers the player accepts are then voided by a hidden rule, so intent often stops at the desk."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Wanjiru’s dry kettle-talk, Leocadia’s probate hush, Chidi’s booming desk manner, Emeka’s flat rack math, Dov’s stitching, Jorgen’s paperback, and Ravi’s receipt-anxiety read as different people with different wants. A shared low-and-steady register and repeated slate-and-rag business keep them from feeling fully separate."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 3,
+      "answer": "noticeably",
+      "note": "Chidi keeps asking about a “steady corner,” and both paperwork shifts reuse “match barcode strips line by line” and “lose your place twice.” The route-tray, locker, and bot-rental beats each stall for several turns on the same refusal."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns stay readable, and four-hour jobs compress into a paragraph instead of a wall. The first two days still crawl through travel clocks and jobs that cannot be started before the Veridian Loop appears at turn 50."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 50,
+      "quote": "Eleven-week Belt circuit—Ceres, Vesta, Pallas—hauling refinery spares, propellant, and tired hands back home. One cargo-hand berth is open for the 28 August turn.",
+      "why": "After a day of counter shifts and sorting, Daria names a ship, a date, a wage, and a hard requirement. The bunk countdown suddenly points somewhere."
+    },
+    "worst_moment": {
+      "turn": 43,
+      "quote": "paying Emeka 22 scrip here won't actually sign out a bot, start a shift, or count toward the bench, a course, lodging, lessons, repairs, passage, or any other service—it would be strictly a goodwill payment",
+      "why": "The kiosk had just quoted twenty-two scrip for a four-hour bot. The narration then steps outside the scene to say the posted price buys nothing, which makes the racks feel like a broken menu."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 28.13,
+    "wall_seconds": 28.84,
+    "input_tokens": 13264,
+    "output_tokens": 2097,
+    "thinking_tokens": 1491,
+    "total_tokens": 24705
+  }
+}

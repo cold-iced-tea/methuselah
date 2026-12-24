@@ -1,0 +1,50 @@
+{
+  "blind_id": "T12",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T12",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The Ceres setting and early mystery around Leocadia and Naomi are genuinely intriguing, but the second half degenerates into rigid dialogue triggers, contradictory opening hours, and bureaucratic dead ends. By Turn 60 it feels more like poking a brittle state machine than playing with a responsive dungeon master."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Economic and logistical choices clearly updated scrip, shift logs, travel times, and clue discovery (like pulling Kestrel-4's telemetry at the Port Office). However, narrative agency frequently hit brick walls: promised clocks like Naomi's escrow review went nowhere, NPCs gave wrong hours that wasted turns, and Turn 60 flatly refused to let the player walk to the Repair Yard or wait 18 minutes."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "The cast has strong concepts and distinct physical silhouettes, especially Naomi Keller's cold grief and Jorgen Maki's quiet watchfulness. Too often, though, they slip into canned encyclopedia blurbs, gamey prompt-bait ('Ask me if you want to hear...', 'Ask straight if you want to know...'), and an immersion-breaking voice mix-up where Hiring Hall boss Chidi recites a nineteen-year-old's complaint about his own certification fee."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "NPC mannerisms are recycled mechanically—Chidi taps his rolled manifest five times, Leocadia's hands rest lightly on her knee four times, Ravi is 'quick and earnest' three turns in a row while repeating his exact 1,200 scrip debt, and 'children's voices echo faintly from an upper walkway' appears verbatim in two different districts. Bureaucratic deflections about closed counters and wrong desks also loop repeatedly."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Per-turn narration is crisp, readable, and nicely grounded in physical station details without bloating into walls of text. Across 60 turns, however, overall plot momentum drags as errands, unstaffed desks, and stonewalling NPCs stall both mysteries without reaching a payoff."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 17,
+      "quote": "\"We held a Mourner's funeral for Leocadia Nwosu,\" she says, her voice flat and even. \"I buried them. I don't want someone walking out of a clinic with that voice asking why I won't open the door.\"",
+      "why": "This sharp, restrained reveal pays off the opening investigation from the plaza to the clinic to the Claims Exchange with genuine emotional weight. It crystallizes the setting's Mourner-versus-Continuer divide in a single human conflict."
+    },
+    "worst_moment": {
+      "turn": 41,
+      "quote": "\"A Ceres vacuum safety certificate costs 280 scrip and takes two days of suit drills and a practical exam through the Hiring Hall,\" he says, his voice warm and matter-of-fact. \"Two days of checking seals I already check on the concourse, priced so broke nineteen-year-olds stay broke.\"",
+      "why": "Chidi Okonkwo—the broad-shouldered Hiring Hall manager who runs the drills and collects the 280 scrip—suddenly speaks a line clearly written for nineteen-year-old dockhand Tunde. Combined with repeating his manifest-tapping tic a fifth time, it completely shatters immersion and exposes the canned lore-snippet seams underneath."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 130.24,
+    "wall_seconds": 132.11,
+    "input_tokens": 12683,
+    "output_tokens": 7219,
+    "thinking_tokens": 6335,
+    "total_tokens": 19902
+  }
+}

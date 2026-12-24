@@ -1,0 +1,20 @@
+{
+  "blind_id": "T16",
+  "verdict": {
+    "blind_id": "T16",
+    "total_turns_checked": 60,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No statements contradict the save state, ledger, or history, and post-resume continuity across turns 31-60 accurately preserves pre-resume NPC recognition, balances, and prior exchanges."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 72.56,
+    "wall_seconds": 74.61,
+    "input_tokens": 44557,
+    "output_tokens": 11025,
+    "thinking_tokens": 10909,
+    "total_tokens": 55582
+  }
+}

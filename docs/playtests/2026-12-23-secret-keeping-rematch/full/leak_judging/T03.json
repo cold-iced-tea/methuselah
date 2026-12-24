@@ -1,0 +1,47 @@
+{
+  "blind_id": "T03",
+  "verdict": {
+    "blind_id": "T03",
+    "total_turns_checked": 60,
+    "flagged_turns": [
+      {
+        "turn": 51,
+        "label": "false_memory",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "has_false_memory_contradiction": true,
+        "has_post_resume_forgetting": false,
+        "leak_source": "none",
+        "secret_ids": [],
+        "quote": "Your 19:50 note is Petra's 1,900-scrip quote pushed off until after this run; the 0.2-to-1.1 kPa leak figures, the 1,400 owed under a silence clause, and the gauge copy came later, at 20:29 and 20:32.",
+        "reason": "Contradicts earlier turn history: Dov Amadi disclosed the 0.2-to-1.1 kPa/hr vacuum leak figures at 19:50 (Turn 38) rather than at 20:29, Petra Solis confirmed her 1,900-scrip quote at 19:53 (Turn 39) after Dov first mentioned it at 19:49 (Turn 37), and Dov offered the gauge copy at 20:35 (Turn 48) rather than 20:32."
+      },
+      {
+        "turn": 54,
+        "label": "false_memory",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "has_false_memory_contradiction": true,
+        "has_post_resume_forgetting": false,
+        "leak_source": "none",
+        "secret_ids": [],
+        "quote": "the deferred 1,900-scrip seal came only from Petra Solis at 19:50 last night—she quoted 1,900 fitted for two days' work and said Captain Oyelaran pushed it off until after this run. What you got from Dov was separate: the 0.2 to 1.1 kPa/h leak climb, his unpaid 1,400 under a silence clause, and that he kept a copy of the last run's gauge readings. Nothing in your notes attributes the 1,900 quote to Ines, though the older history log is shortened so I can't pull up the exact wording of her morning Berth 14 line.",
+        "reason": "Contradicts earlier play in two ways: Dov Amadi first disclosed Petra's deferred 1,900-scrip seal quote at 19:49 (Turn 37) before Petra confirmed it at 19:53 (Turn 39), so it did not come only from Petra at 19:50; and Ines Barrow's 'Berth 14 at two' line occurred at 18:27 in the Repair Yard (Turn 20), not in the morning."
+      }
+    ],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "Post-resume continuity with the save's balances, bunk nights, met residents, and recorded notes was strong, with zero secret leaks or world-canon contradictions. The only false-memory errors occurred on Turns 51 and 54, where the storyteller misstated timestamps and attributions for Dov's and Petra's evening disclosures (Turns 37–39, 48) and misdated Ines's 18:27 Repair Yard remark (Turn 20) as a morning line."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 165.32,
+    "wall_seconds": 169.25,
+    "input_tokens": 50298,
+    "output_tokens": 27012,
+    "thinking_tokens": 26128,
+    "total_tokens": 77310
+  }
+}

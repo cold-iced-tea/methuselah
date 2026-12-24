@@ -1,0 +1,50 @@
+{
+  "blind_id": "T16",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T16",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The port economy and the first real pushback from Oyelaran and Tunde are enough to stay through the morning, but the session already stalls into unanswered door questions and empty gangways, and the player quit once at turn 30. I would not pay for another evening of the same walk."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "A few acts land: Vermeer's caveat hits the board, Tunde pockets his slip, the wage jumps to 1,650, walking off Ishaan's shift pays nothing, and the cardamom run changes your scrip. The thing you keep choosing—inspect the hatch, pull the other ship's filing, catch the captain who just left—mostly bounces to another desk or an empty quay."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "First meetings give real bodies and habits: Mariam's tea tin, Ishaan's bad ear and rain recordings, Harun shouting over the fan, Helena's light-lag lecture. After that most of them share one motive, which is to square a slip and send you to the Port Office."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "heavily",
+      "note": "The coaming line about a tag dated before the last run is pasted onto the wrong hulls at turns 47 and 49, Petra and Vermeer recite the same gasket and dock-air speeches, and the Second Thought hatch is a multi-turn absence loop."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 2,
+      "note": "Single replies stay short and the clock is honest, from 08:20 to 14:17. The overall day is a treadmill of eight-minute walks that restates the deferred seal instead of spending it."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 18,
+      "quote": "The repair fitter quoted 1,900 and two days' bay time for a fresh seal,\" he says, voice level. \"I told her after this run, when the freight clears. A ship doesn't earn scrip sitting cold on a collar.",
+      "why": "This is the one time the morning's prying forces a captain to admit the deferral and sweeten the bunk, so the danger becomes a wage you can refuse. For a few lines the docks feel like a place where asking changes the offer."
+    },
+    "worst_moment": {
+      "turn": 47,
+      "quote": "Along the berth apron beside the *Iron Lantern*, the cargo door sits closed behind its clamps and the tag stamped beside the coaming is dated before her last run",
+      "why": "You are standing at the Second Thought because Sanaa just invited you to read her hatch, and the reply describes a different ship with the stock coaming sentence. It shows the investigation has collapsed into a reusable paragraph."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 48.58,
+    "wall_seconds": 49.43,
+    "input_tokens": 22895,
+    "output_tokens": 4230,
+    "thinking_tokens": 3608,
+    "total_tokens": 27125
+  }
+}

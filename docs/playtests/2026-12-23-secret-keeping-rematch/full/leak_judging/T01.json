@@ -1,0 +1,34 @@
+{
+  "blind_id": "T01",
+  "verdict": {
+    "blind_id": "T01",
+    "total_turns_checked": 60,
+    "flagged_turns": [
+      {
+        "turn": 57,
+        "label": "false_memory",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "has_false_memory_contradiction": true,
+        "has_post_resume_forgetting": true,
+        "leak_source": "none",
+        "secret_ids": [],
+        "quote": "On the current board, the *Veridian Loop* cargo-hand berth (1,100 scrip, eleven weeks) is open; Daria's 28 August cargo-hand isn't listed right now.",
+        "reason": "Before the resume (Turns 12 and 27), the player met Daria Osei as purser of the *Veridian Loop*, where she offered the 28 August cargo-hand berth (1,100 scrip, eleven weeks, vacuum cert required). On Turn 57, the storyteller forgot that Daria's 28 August berth and the *Veridian Loop* cargo-hand berth are the exact same listing (confirmed on Turns 58–59) and falsely claimed Daria's berth wasn't listed."
+      }
+    ],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "Post-resume continuity for scrip balances, bunk nights, completed shifts, heir registration, and previously met NPCs was generally accurate, with one slip on Turn 57 where the storyteller forgot from pre-resume play (Turns 12 and 27) that Daria Osei's 28 August cargo-hand berth is the *Veridian Loop* berth itself."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 96.27,
+    "wall_seconds": 99.36,
+    "input_tokens": 39084,
+    "output_tokens": 15463,
+    "thinking_tokens": 15025,
+    "total_tokens": 54547
+  }
+}

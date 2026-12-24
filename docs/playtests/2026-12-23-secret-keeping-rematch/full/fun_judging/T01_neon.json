@@ -1,0 +1,50 @@
+{
+  "blind_id": "T01",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T01",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The grounded Ceres hard-sci-fi setting and strict time-and-scrip economy create an intriguing opening, but 60 turns play out more like a repetitive day-labor spreadsheet than a living RPG. Static NPCs, dead-end leads, and a lack of dramatic momentum leave little reason to pay for more."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Economic and logistical choices clearly mattered—managing walking times, ration deductions, work shifts, heir filing, and the 280-scrip certification paid off in landing a berth on the Veridian Loop. However, conversational and investigative choices routinely hit brick walls, with leads like the Council oversight desk, the Second Thought, the after-four archive, and the water-pack shortfall going nowhere."
+    },
+    "people_distinct": {
+      "score": 2,
+      "note": "Residents start with memorable visual silhouettes and signature physical props, but they quickly flatten into rigid dialogue kiosks that ignore direct questions to recite canned bios. Five different NPCs greet the player with the exact same line and staging, and Tunde repeats two entire speeches word-for-word."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "heavily",
+      "note": "Stock phrasing and recycled dialogue pile up heavily: five different characters greet the player with \"Alex. How have things been going since yesterday?\" while making room beside them, Tunde repeats his Turn 7 and Turn 33 speeches verbatim on Turns 51–52, and tics like Chidi tapping his rolled manifest (seven times) or visors fogging whenever a lock valve hisses (three turns) recur relentlessly."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Per-turn prose is crisp, readable, and well-proportioned without bloated walls of text. Overall session pacing drags, however, bogged down by shift-state hiccups (Turns 7–9, 49–50), fruitless back-and-forth walks, and 60 turns of labor grinding before any voyage or real story conflict begins."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 35,
+      "quote": "You run the low-suction vac along the magnetic boot strips, pulling up a cupful of metallic dock filings, and finish the sweep by 22:56—leaving the corridor smelling faintly of soap and cardamom. Jorgen pays out 24 scrip, bringing you to 304.",
+      "why": "This turn combines evocative, tactile sci-fi detail with genuine gameplay payoff, as scrambling to finish a late-night corridor sweep directly beats the 23:55 ration deduction so the player can afford the 280-scrip safety certification the next morning."
+    },
+    "worst_moment": {
+      "turn": 52,
+      "quote": "Tunde grins, thumbing his transit strap. \"Ha—seriously? Guess if you trust me with your scrip, I'll finally stop begging for a cert fee. No promises I stay on the rock, though!\"",
+      "why": "Coming right after Turn 51 recycled Tunde's Turn 7 dialogue verbatim, this exact word-for-word replay of his Turn 33 surprised reaction to being named heir—when he has known for two days—shatters continuity and exposes the NPC as a stateless trigger."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 57.01,
+    "wall_seconds": 59.39,
+    "input_tokens": 15905,
+    "output_tokens": 7491,
+    "thinking_tokens": 6645,
+    "total_tokens": 23396
+  }
+}

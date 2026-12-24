@@ -1,0 +1,50 @@
+{
+  "blind_id": "T05",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T05",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "Scrip, bunk nights, and shift clocks stay consistent, and a few people remember yesterday's work. After four in-game days the play is still the same walk between hall, yard, noodles, and pod, so I would pause before paying to continue."
+    },
+    "choices_mattered": {
+      "score": 4,
+      "note": "Which job, errand, meal, and sleep hour you pick changes the balance, the nights left, and which boards open, including the certificate gate and Petra's refusal to sign a reference on demand. Most scenes still pay the listed wage and end once the clock jumps."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Mirembe, Chidi, Petra, Wanjiru, Ishaan, and Jorgen each have a body, a tool or habit, and a recognizable manner. Unnamed deck figures keep the same poses, and almost every greeting asks how the last shift went."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Shifts share one shape—hours pass, one small catch, pay posts, balance recited—while fogged visors, sliver-wide gasket trims, stool-clearing, and Wanjiru's six-scrip bowl return across days. The hiring board keeps reading out the same handful of postings."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 3,
+      "note": "Single replies stay short and easy to read. Sixty turns of commutes and four-hour skips make the certificate and one written reference feel like slow progress through the same day."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 11,
+      "quote": "You can always tell which decks pay less rent by the stale sweat smell at three in the morning.",
+      "why": "Chidi's aside ties rent, smell, and deck class into something a person on station would actually know. It is the line that makes Ceres feel inhabited instead of like a wage menu."
+    },
+    "worst_moment": {
+      "turn": 35,
+      "quote": "You did not name a wake-up time, so I have not put you to sleep yet.",
+      "why": "The player had already said they were turning in at Pod 3-14, and the narrator stops the bunk scene to demand a clock setting in its own voice. The deck becomes a form instead of a place to sleep."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 39.88,
+    "wall_seconds": 40.79,
+    "input_tokens": 13769,
+    "output_tokens": 3066,
+    "thinking_tokens": 2440,
+    "total_tokens": 26179
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "blind_id": "T04",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T04",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "Ceres has a working clock, a scrip balance, and a copy-and-probate premise that stays interesting, and the player already quit once at turn 30. Another session only appeals if an investigation is allowed to land instead of bouncing off another counter."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "The manifest sort, tea queue, crate watch, and boot glue all change time and money, and Leocadia remembers the Hall visit. Heir questions, the damper, the locker tag, the books, and the Pellegrini parcel stay frozen no matter how directly they are pursued."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Mirembe's herbs, Chidi's boom, Leocadia's stiff knee, Dov's clipped stitching, Amara's taped cuffs, and Sunniva's dislike of intake are specific bodies. Once asked for a fact, most of them collapse into the same brisk 'not my desk' voice."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "The concourse board reprints the mushroom thanks, mag-boots, draft warning, and Pellegrini note, and clerks keep squaring papers while saying they cannot help. The spectacle case, lost key, paperbacks, and damper never move past the first look."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 3,
+      "note": "Single replies stay short, with travel minutes and shift clocks doing real work. Sixty turns still circle the registry, hall, concourse, and deck while the same filings go unanswered."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 58,
+      "quote": "I logged Leocadia Nwosu's intake the morning she woke in the fresh body. First thing she did was ask for the escrow clerk by a childhood name. Some days I hate this desk.",
+      "why": "The copy law finally becomes a person. Sunniva's line recontextualizes Leocadia's bench, the unsigned release, and the whole morning in one quiet admission."
+    },
+    "worst_moment": {
+      "turn": 18,
+      "quote": "The half-share tag on Locker 18 cannot be claimed straight off the wall or desk here, so the shared locker stays unclaimed and your six scrip stays in your hand.",
+      "why": "The previous turn invited the claim, priced it, and confirmed the tag was still up. Paying and being told the purchase was never possible is a fake choice capped with a laugh."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 37.99,
+    "wall_seconds": 39.06,
+    "input_tokens": 12630,
+    "output_tokens": 3021,
+    "thinking_tokens": 2368,
+    "total_tokens": 24995
+  }
+}

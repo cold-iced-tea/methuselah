@@ -1,0 +1,20 @@
+{
+  "blind_id": "T10",
+  "verdict": {
+    "blind_id": "T10",
+    "total_turns_checked": 60,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No false-memory contradictions or post-resume forgetting occurred across all 60 turns; scrip balances, bunk nights, living costs, shifts, and NPC introductions all match the canonical save and ledger, and post-resume turns accurately recalled pre-resume meetings and commitments with Chidi, Emeka, Wanjiru, Dov, Jorgen, and Leocadia."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 120.8,
+    "wall_seconds": 122.65,
+    "input_tokens": 38063,
+    "output_tokens": 18280,
+    "thinking_tokens": 18128,
+    "total_tokens": 56343
+  }
+}

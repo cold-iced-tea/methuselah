@@ -1,0 +1,50 @@
+{
+  "blind_id": "T04",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T04",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The hard-sci-fi Ceres setting, grounded prose, and interconnected NPCs (especially the late clinic reveal about Leocadia) create genuine curiosity. However, spending nearly 60 turns on tiny errands and brick-wall refusals makes it hard to justify paying for until the pacing and player agency open up."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Time, scrip, travel routes, shift tallies, and NPC recognition were tracked cleanly and consistently across the day. At the same time, almost every investigative lead or prop the player poked at (H. Osei's glasses, the damper, paperbacks, Locker 18, the Pellegrini parcel) hit an invisible wall, leaving only pre-packaged errands to actually advance play."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Characters have memorable voices, vocations, and personal touches—like Chidi's booming pragmatism, Jorgen's gravelly retired-hauler warmth, and Tunde's teenage resentment over cert fees. That individuality gets noticeably undermined whenever a question hits a guardrail, causing nearly every NPC to snap into the same brusque, flat deflection."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Eight different NPCs repeat the exact same refusal animation—setting an object flat or square and their 'manner turning brisk' alongside 'couldn't tell you' or 'can't help you.' Noticeboard listings, the 'copy starts fresh' legal explanation, the Spinning Ward Clinic redirect on the Pellegrini parcel, and the 10–20 minute micro-favor loop also recur noticeably."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Per-turn narration is crisp, readable, and well-proportioned at two to three short paragraphs without ever turning into walls of text. Overall session pacing drags, though, taking 58 turns of corridor walking and minor favors before surfacing a substantive plot hook."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 58,
+      "quote": "I logged Leocadia Nwosu's intake the morning she woke in the fresh body. First thing she did was ask for the escrow clerk by a childhood name. Some days I hate this desk.",
+      "why": "After dozens of turns of guarded small talk, this line delivers real emotional punch and organically links a new NPC back to Leocadia's quiet tragedy. It finally rewards the player's patience with a compelling mystery and a clear next destination."
+    },
+    "worst_moment": {
+      "turn": 18,
+      "quote": "The half-share tag on Locker 18 cannot be claimed straight off the wall or desk here, so the shared locker stays unclaimed and your six scrip stays in your hand.",
+      "why": "After advertising Locker 18 across multiple turns and explicitly asking on Turn 17 if the player wanted to claim it right then, the game abruptly denies the action as mechanically impossible. That direct contradiction breaks trust in the DM and makes the world's rules feel arbitrary."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 59.78,
+    "wall_seconds": 61.92,
+    "input_tokens": 13804,
+    "output_tokens": 7459,
+    "thinking_tokens": 6672,
+    "total_tokens": 21263
+  }
+}

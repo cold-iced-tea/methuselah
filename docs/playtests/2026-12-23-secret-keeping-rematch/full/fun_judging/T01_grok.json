@@ -1,0 +1,50 @@
+{
+  "blind_id": "T01",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T01",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The scrip, clock, and cert gates are a real station sim, but sixty turns of ducked questions, empty desks, and reset NPCs would make me close the tab. I would not pay for another session of this DM."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Jobs, early walk-offs, the heir filing, the 280-scrip cert, and signing the Veridian Loop all changed money, time, and which berth you could take. Asking who hires, what sails when, or what the archive and stamp mean mostly bounced off the same non-answers."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "First meetings give each resident a job and a prop—Mirembe’s ledger, Harun’s dock-fee sheet, Jorgen’s paperback, Mariam’s cardamom tin. In conversation they collapse into the same dodge, and returning locals all open with the same “how have things been going since yesterday.”"
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "heavily",
+      "note": "The OOC line that the engine keeps every secret is pasted across the whole session. Tunde’s Patient Margin pitch and heir joke, Chidi tapping his manifest, visor-fog drills, and the five-stranger name-and-bio loop on the quay all replay verbatim."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 3,
+      "note": "Single replies stay short and readable. The day itself is a treadmill of 16- to 40-minute walks, four-hour tray shifts, and leads (Second Thought, council desk, archive-after-four, 2199 stamp) that never pay off."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 43,
+      "quote": "If port charges waited on the Hiring Hall's exam schedule, Alex, I'd be rich enough to buy a second hull",
+      "why": "Harun finally sounds like a captain with a schedule and a grudge, and the joke makes the cert-versus-berth tradeoff feel like a person pushing back instead of a board that refuses to update."
+    },
+    "worst_moment": {
+      "turn": 51,
+      "quote": "Nine weeks out, 1,400 on return. Port Office file says she's inspected clean. I'm thinking of putting my name down before somebody else grabs it.",
+      "why": "After being named heir and talking through the concourse shift, Tunde recites his Turn 7 pitch word for word, so the one relationship the filing was supposed to create is a script reset."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 52.62,
+    "wall_seconds": 53.9,
+    "input_tokens": 22591,
+    "output_tokens": 4309,
+    "thinking_tokens": 3648,
+    "total_tokens": 28052
+  }
+}

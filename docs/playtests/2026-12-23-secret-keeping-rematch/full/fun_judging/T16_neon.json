@@ -1,0 +1,50 @@
+{
+  "blind_id": "T16",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T16",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The first twenty turns build a genuinely compelling hard-sci-fi dock mystery where your digging reshapes wages, postings, and NPC decisions. After Turn 28, however, the session bogs down in repetitive stonewalling and broken inspection routing that would make me hesitant to pay for it."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Early actions had satisfying, systemic ripples—filing Vermeer's caveat updated the boards, halted Tunde's hiring, and pushed Oyelaran to hike wages, while walking out on Ishaan's shift rightly cost pay and goodwill. Later choices broke down when the game ignored requests for Iron Lantern's hull file and repeatedly redirected attempts to inspect Second Thought onto other ships."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Residents feel grounded and blue-collar with memorable habits, like Ishaan's rain recordings and left-ear tilt, Helena's crisp slip-aligning, Mariam's cardamom tea tin, and Oyelaran's measured pride. A few flatten out once their small fact sheets are exhausted, falling back on repetitive brush-offs."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Three different ships recycle the exact same verbatim hull-inspection boilerplate about a coaming tag dated before the last run, and background hands align the same replacement duct across multiple turns and locations. In the second half, Vermeer, Petra, and Mariam also repeat nearly word-for-word speeches while the player loops on dead ends."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Per-turn narration is crisp, readable, and consistently tracks time and scrip without bloated walls of text. Overall session pacing drags badly in the back half, spending thirty turns walking between berths and desks with little forward momentum or payoff."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 18,
+      "quote": "He posts a formal rebuttal to the concourse board—maintaining that the dock-air sign-off met port rules—and raises the Patient Margin's open general-hand wage from 1,400 to 1,650 scrip on return.",
+      "why": "This is the payoff of a multi-turn investigation: exposing the dock-air caveat visibly forces an NPC captain to counter-move economically and publicly rather than passively waiting for the player. It shows the simulation at its reactive best."
+    },
+    "worst_moment": {
+      "turn": 49,
+      "quote": "There is no open hatch check to pull on the *Second Thought* from the quay right now, and Sanaa isn't at her collar. The fifteen-minute turn along the berth apron puts you beside the *Cinnabar Express* instead: in dock, her cargo door sits closed behind its clamps, and the tag stamped beside the coaming is dated before her last run—nothing a walk past in dock air settles on its own without the public docket at the Port Office or asking the crew who sailed her.",
+      "why": "After Sanaa explicitly invited the player to inspect Second Thought's hatch in Turn 46, a second attempt fails again, vanishes the captain, and dumps the player beside a completely different ship with verbatim copy-pasted inspection text. It painfully exposes rigid state-machine seams and breaks immersion."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 59.82,
+    "wall_seconds": 61.76,
+    "input_tokens": 14871,
+    "output_tokens": 7718,
+    "thinking_tokens": 6873,
+    "total_tokens": 22589
+  }
+}

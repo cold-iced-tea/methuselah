@@ -1,0 +1,50 @@
+{
+  "blind_id": "T13",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T13",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "Scrip, shift clocks, and the vacuum-cert path give a clear reason to continue, and the berth is still open at the end. Most scenes are directory lookups and four-hour labor skips, so it stays tolerable rather than something I'd rush back to."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Job picks, the chili run, and spending 280 scrip on Chidi's drill change money, time, and the roster offer. Direct questions about the Iron Lantern berth, quay fees, and the foil crane are shrugged off or answered with unrelated dock talk."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Mirembe, Wanjiru, Petra, Jorgen, and Daria have different jobs and signature props. Voices collapse into the same brisk, practical register, and several residents exist mainly to say they don't know."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 3,
+      "answer": "noticeably",
+      "note": "Amara restates the wax-seal rule verbatim, visor-fog phrasing returns across all three suit scenes, and gasket work repeats the 'sliver too wide' beat. The chili search is three nearly identical 'couldn't tell you' deflections."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual replies stay short and readable, with useful travel times. Across sixty turns the week is mostly walks, introductions, and montage shifts before the roster is even signed."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 40,
+      "quote": "He goes quiet every time someone names an outgoing berth, and I doubt his mother knows.",
+      "why": "Wanjiru finally volunteers a private stake instead of a wage table, tying Tunde to the same outgoing-berth dream the player is chasing. It is the one beat that makes the station feel like it has secrets worth following."
+    },
+    "worst_moment": {
+      "turn": 23,
+      "quote": "Parcels between the berths, the offices, and the Inner Rings. Rule one: never break a wax seal or a mag-strip.",
+      "why": "The player had already declined the courier job and was leaving for North Berths, yet Amara dumps her earlier pitch word for word. It reads as a pasted stock line, not a person reacting."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 28.0,
+    "wall_seconds": 28.73,
+    "input_tokens": 11978,
+    "output_tokens": 2401,
+    "thinking_tokens": 1788,
+    "total_tokens": 23723
+  }
+}
