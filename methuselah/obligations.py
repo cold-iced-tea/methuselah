@@ -313,28 +313,50 @@ def resolve_receivable_destination(
     return dest, f"Estate receivable from {person_ref_token(original_payee_id)}"
 
 
-def _estate_unpaid_payables_total(conn: sqlite3.Connection, person_id: str) -> int:
-    """Return total unpaid open obligations + unlinked open debts owed by a deceased/missing person."""
-    obl_sum = int(
-        conn.execute(
-            "SELECT COALESCE(SUM(MAX(0, amount - paid_amount)), 0) AS s FROM obligations WHERE payer_id = ? AND status = 'open'",
-            (person_id,),
-        ).fetchone()["s"]
-    )
-    debt_sum = int(
-        conn.execute(
-            """
-            SELECT COALESCE(SUM(d.remaining), 0) AS s
-            FROM debts d
-            WHERE d.debtor_account_id = ? AND d.status = 'open'
-              AND NOT EXISTS (
-                  SELECT 1 FROM obligations o WHERE o.debt_id = d.id AND o.status = 'open'
-              )
-            """,
-            (person_id,),
-        ).fetchone()["s"]
-    )
-    return obl_sum + debt_sum
+def _estate_unpaid_payables_total(
+    conn: sqlite3.Connection,
+    person_id: str,
+    *,
+    exclude_beneficiary_id: str | None = None,
+) -> int:
+    """Return total unpaid open obligations + unlinked open debts owed by a deceased/missing person.
+
+    When `exclude_beneficiary_id` is given, excludes payables whose effective beneficiary IS
+    `exclude_beneficiary_id` (mutual offset / merger between an heir and the deceased estate).
+    """
+    total = 0
+    for o in conn.execute(
+        "SELECT payee_id, amount, paid_amount FROM obligations WHERE payer_id = ? AND status = 'open'",
+        (person_id,),
+    ).fetchall():
+        rem = max(0, int(o["amount"]) - int(o["paid_amount"]))
+        if rem <= 0:
+            continue
+        if exclude_beneficiary_id:
+            ep = str(o["payee_id"])
+            if ep == exclude_beneficiary_id or resolve_living_heir(conn, ep) == exclude_beneficiary_id:
+                continue
+        total += rem
+    for d in conn.execute(
+        """
+        SELECT d.creditor_account_id, d.remaining
+        FROM debts d
+        WHERE d.debtor_account_id = ? AND d.status = 'open'
+          AND NOT EXISTS (
+              SELECT 1 FROM obligations o WHERE o.debt_id = d.id AND o.status = 'open'
+          )
+        """,
+        (person_id,),
+    ).fetchall():
+        rem = max(0, int(d["remaining"]))
+        if rem <= 0:
+            continue
+        if exclude_beneficiary_id:
+            ec = str(d["creditor_account_id"])
+            if ec == exclude_beneficiary_id or resolve_living_heir(conn, ec) == exclude_beneficiary_id:
+                continue
+        total += rem
+    return total
 
 
 def _is_obligation_self_owed_for_merger(
@@ -364,7 +386,7 @@ def _is_obligation_self_owed_for_merger(
         return False, ""
     if resolve_living_heir(conn, payee_id) != payer_id:
         return False, ""
-    if _estate_unpaid_payables_total(conn, payee_id) > 0:
+    if _estate_unpaid_payables_total(conn, payee_id, exclude_beneficiary_id=payer_id) > 0:
         return False, ""
     return (
         True,
@@ -443,6 +465,26 @@ def settle_obligation_by_merger(
     if payee_id != payer_id:
         p_payee = conn.execute("SELECT status FROM people WHERE id = ?", (payee_id,)).fetchone()
         if p_payee is not None and p_payee["status"] != "alive":
+            # Also extinguish any mutual counter-obligations owed BY the deceased estate TO payer_id (sole heir).
+            mutual_obls = conn.execute(
+                "SELECT * FROM obligations WHERE payer_id = ? AND status = 'open' ORDER BY created_event_seq ASC",
+                (payee_id,),
+            ).fetchall()
+            for mo in mutual_obls:
+                mo_payee = str(mo["payee_id"])
+                if mo_payee == payer_id or resolve_living_heir(conn, mo_payee) == payer_id:
+                    settle_obligation_by_merger(
+                        conn,
+                        event_log,
+                        sim_time=sim_time,
+                        obligation_row=mo,
+                        reason=reason,
+                        detail=(
+                            f"Mutual debt offset and merged on inheritance between "
+                            f"{person_ref_token(payer_id)} and estate of {person_ref_token(payee_id)}."
+                        ),
+                        location_id=location_id,
+                    )
             finalize_estate_if_closed(conn, event_log, sim_time=sim_time, person_id=payee_id)
     return remaining
 
@@ -1090,7 +1132,7 @@ def handle_loan_due(
         and not _is_probate_pending(conn, payee_row_chk, due_time)
         and resolve_living_heir(conn, payee_id) == payer_id
     ):
-        estate_need = _estate_unpaid_payables_total(conn, payee_id)
+        estate_need = _estate_unpaid_payables_total(conn, payee_id, exclude_beneficiary_id=payer_id)
         cash_needed = min(remaining, estate_need)
 
     if payer_alive and bal >= cash_needed:

@@ -1546,7 +1546,8 @@ def person_dies(
                 fallback_location_id=loc_id,
             )
 
-    # 9. Close any dead credit line, extinguish self-owed inherited claims, and cascade estate finalization.
+    # 9. Close any dead credit line, extinguish self-owed inherited claims, finalize this estate if its
+    #    own receivables closed during settlement, and cascade estate finalization.
     if not has_open_receivables:
         settle_dead_credit_line(conn, event_log, sim_time=sim_time, person_id=person_id)
     extinguish_self_owed_obligations_and_debts(
@@ -1556,6 +1557,7 @@ def person_dies(
         reason="estate_inheritance_merger",
         location_id=loc_id,
     )
+    finalize_estate_if_closed(conn, event_log, sim_time=sim_time, person_id=person_id)
     for payee_id in sorted(affected_payees):
         if payee_id != person_id:
             finalize_estate_if_closed(conn, event_log, sim_time=sim_time, person_id=payee_id)

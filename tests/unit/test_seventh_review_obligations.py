@@ -371,6 +371,32 @@ class TestSeventhReviewObligationsAndLiving(ReviewCase):
         self.assertEqual(self.ok("status")["living"]["hunger"], "fed")
         self.assertTrue(self.ok("check", storyteller=True)["ok"])
 
+    def test_01_variant_mutual_loan_and_counter_tab_double_death_closes_both_estates(self) -> None:
+        """Soak seed 52062 regression: Kash lends to Wanjiru, accrues counter tab to Wanjiru, both die -> both estates close cleanly."""
+        self.start(seed=52062)
+        self.ok("talk", WANJIRU, "--topic", "hello")
+        self.do(
+            "contract", "offer", "--with", WANJIRU, "--title", "loan-mutual",
+            "--amount", "150", "--interest", "10",
+        )
+        self.ok("contract", "sign", "contract-0001", "--by", WANJIRU)
+        self.wait("70d")  # Kash accrues 48-scrip counter tab owed to Wanjiru
+        # Kash dies with no heir
+        self.do("attempt", "--text", "accident", "--acts", json.dumps([{"act": "die", "hazard": "accident"}]))
+        # Drain Wanjiru down to 80 scrip and kill Wanjiru -> mutual offset settles Kash's tab and closes both estates!
+        with Engine(self.save) as eng:
+            with eng._write_tx():
+                bal = account_balance(eng.conn, WANJIRU)
+                if bal > 80:
+                    transfer_money(
+                        eng.conn, eng.log, sim_time=eng._current_time(),
+                        from_account=WANJIRU, to_account="civic:port-authority",
+                        amount=bal - 80, description="drain for double-death test",
+                    )
+                person_dies(eng.conn, eng.log, sim_time=eng._current_time(), person_id=WANJIRU, cause="fight")
+        self.assertTrue(self.ok("check", storyteller=True)["ok"])
+        self.assertTrue(self.ok("rebuild")["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()
