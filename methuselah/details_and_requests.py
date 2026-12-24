@@ -419,7 +419,7 @@ def person_memory_for_viewer(
             {
                 "id": str(pr["id"]),
                 "by": "you" if pr["promiser_id"] == viewer_id else npc_id,
-                "text": unprotect_player_text(str(pr["summary"] or "")),
+                "text": str(pr["summary"] or ""),
                 "status": str(pr["status"]),
                 "due_at": pr["due_at"],
             }

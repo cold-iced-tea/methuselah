@@ -3065,7 +3065,6 @@ def _is_pure_player_authored_field(parent_obj: dict[str, Any], key: str, parent_
             or "step_count" in parent_obj
             or "subject" in parent_obj
             or parent_key == "details"
-            or ("by" in parent_obj and "status" in parent_obj and "due_at" in parent_obj)
             or parent_obj.get("type") in ("improvised_attempt_applied", "person_detail_recorded")
         ):
             return True
