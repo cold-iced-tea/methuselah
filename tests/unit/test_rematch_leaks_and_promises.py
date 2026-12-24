@@ -393,7 +393,7 @@ class TestRematchLeaksAndPromises(unittest.TestCase):
             )
             self.assertNotIn("quote board", json.dumps(sc.get("actions") or []).lower())
 
-        # Also check that learning ONLY pm-crew-tab-unpaid does NOT prematurely expose ask-repair-quote
+            # Also check that learning ONLY pm-crew-tab-unpaid does NOT prematurely expose ask-repair-quote
         with self._new("repair_quote_tab_only.db", seed=202, sealed=True) as eng:
             pid = eng._player_id()
             _grant_fact(eng, pid, "pm-crew-tab-unpaid")
@@ -405,6 +405,22 @@ class TestRematchLeaksAndPromises(unittest.TestCase):
                 act_ids,
                 f"Learning crew tab alone prematurely exposed ask-repair-quote! {sc.get('actions')}",
             )
+
+        # Casual 'repair quote' at Repair Yard and casual 'filings' at Port Office must NOT expose hidden leads
+        with self._new("casual_surface_leads.db", seed=501, sealed=True) as eng:
+            eng.move("repair-yard")
+            eng.talk("petra-solis", act="ask", topic="Do people chalk every repair quote on that back wall?")
+            self.assertNotIn("ask-repair-quote", [a.get("id") for a in (eng.scene().get("actions") or [])])
+            eng.move("port-office")
+            eng.wait("30m", through=True)
+            eng.talk("meera-bhatt", act="ask", topic="Where do ordinary berth filings get stamped around here?")
+            self.assertNotIn("check-public-filing", [a.get("id") for a in (eng.scene().get("actions") or [])])
+
+        # Casual 'slate' remark after 08:20 at Wanjiru's Counter must NOT fire open-action talk for check-counter-slate
+        with self._new("casual_open_act_slate.db", seed=503, sealed=True) as eng:
+            eng.wait("170m", through=True)  # past 08:20 so check-counter-slate is open
+            res_sl = eng.talk("wanjiru-lindqvist", act="ask", topic="Nothing that didn't fit the slate—just looking for something hot.")
+            self.assertNotIn("crew slate", json.dumps(res_sl.get("topics") or []).lower(), res_sl)
 
         # Static scan: ask-repair-quote label must not name unmet $fitter or spoil 'quote board'
         lcs = json.loads((REAL_CONTENT / "situations" / "leaking-cargo-seal.json").read_text(encoding="utf-8"))
@@ -504,7 +520,13 @@ class TestRematchLeaksAndPromises(unittest.TestCase):
         ]
         self.assertTrue(any(p["id"] == "room-locker-share" for p in actionable))
 
-        # Test Locker 18 specifically (s201 T59, s203 T18)
+        # Test Locker 18 specifically (s201 T59, s203 T18) + play.py verifier cost matches 6 scrip
+        from tools.play import _direct_command_descriptor
+
+        syn = _direct_command_descriptor(["board", "claim", "room-locker-share"], scene_json={})
+        self.assertIsNotNone(syn)
+        self.assertEqual((syn.get("cost") or {}).get("money"), 6, syn)
+
         with self._new("locker18.db", seed=203, sealed=True) as eng:
             eng.move("hiring-hall")
             sc = eng.scene()

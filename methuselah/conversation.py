@@ -3701,6 +3701,18 @@ def execute_talk(
                     if st > best_act_stem.get(stem, 0):
                         best_act_stem[stem] = st
             act_score = sum(best_act_stem.values())
+            if matched_act_trigs:
+                from methuselah.situations import is_lead_action
+
+                if is_lead_action(act_def, bnds, player_row["id"]):
+                    # Never fire open-action talk on a single casual word (e.g. "Nothing that didn't fit the slate")
+                    non_casual_act = [t for t in matched_act_trigs if t not in _CASUAL_EVERYDAY_TRIGGERS and t not in _GENERIC_TRIGGERS]
+                    if len(best_act_stem) < 2 and not non_casual_act:
+                        matched_act_trigs = []
+                        act_score = 0
+                    elif norm_act in ("tell", "comfort", "joke", "invite", "sit_quietly", "say_goodbye") and not _PRIVATE_INQUIRY_CUE_RE.search(topic):
+                        matched_act_trigs = []
+                        act_score = 0
             if not matched_act_trigs:
                 # Fallback: match >=2 substantive tokens from the action's rendered label
                 label_tokens = _extract_subject_tokens(str(oa.get("label") or ""))

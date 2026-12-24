@@ -793,10 +793,23 @@ def _direct_command_descriptor(
     if key == ("board", "claim") and parsed is not None:
         parts = list(getattr(parsed, "place", None) or [])
         item_id = " ".join(parts[1:]).strip() if len(parts) >= 2 else "board item"
+        price_scrip = 0
+        try:
+            from methuselah.boards import _load_community_postings
+
+            spec = next(
+                (s for s in _load_community_postings() if str(s.get("id") or "").lower() == item_id.lower()),
+                None,
+            )
+            if spec is not None:
+                price_scrip = int(spec.get("price_scrip", 0) or 0)
+        except Exception:
+            price_scrip = 0
+        price_bit = f" for {price_scrip} scrip" if price_scrip > 0 else ""
         return {
             "action": "board_claim",
-            "summary": f"Claim item '{item_id}' from the station noticeboard",
-            "cost": {"money": 0, "minutes": 5},
+            "summary": f"Claim item '{item_id}' from the station noticeboard{price_bit}",
+            "cost": {"money": price_scrip, "minutes": 5},
             "item_id": item_id,
             "irreversible": True,
         }

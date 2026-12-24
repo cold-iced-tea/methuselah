@@ -3501,17 +3501,30 @@ def _lead_topic_matches_action(
             for lt in lead_topics
             if str(lt).strip()
         ]
-        matched_lts = [lt for lt in rendered_lts if topic_matches(lt, topic_s)]
-        if not matched_lts:
-            return False
         if not has_hidden_target:
+            return any(topic_matches(lt, topic_s) for lt in rendered_lts)
+
+        # Hidden target: match LITERALLY against topic_s (no synonym double-counting where one word
+        # like 'filings' hits both 'filing' and 'docket' or 'quote' hits both 'quote' and 'estimate').
+        topic_low = topic_s.lower().replace("-", " ").replace("_", " ")
+
+        def _literal_hit(term: str) -> bool:
+            t = term.replace("-", " ").replace("_", " ").strip()
+            if not t:
+                return False
+            if " " in t:
+                return bool(re.search(rf"\b{re.escape(t)}\b", topic_low))
+            stem = t[:-1] if (len(t) >= 4 and t.endswith("s")) else t
+            return bool(re.search(rf"\b{re.escape(stem)}(?:s|es|ed|ing)?\b", topic_low))
+
+        literal_hits = [lt for lt in rendered_lts if _literal_hit(lt)]
+        if not literal_hits:
+            return False
+        # Distinct multi-word lead phrase (excluding generic 'repair quote' which is handled by entity check)
+        if any(" " in lt and lt != "repair quote" for lt in literal_hits):
             return True
-        # Hidden target: prevent single everyday word from exposing lead action
-        if any(" " in lt for lt in matched_lts):
+        if len(set(literal_hits)) >= 2:
             return True
-        if len(set(matched_lts)) >= 2:
-            return True
-        topic_low = topic_s.lower().replace("-", " ")
         if any(en and re.search(rf"\b{re.escape(en.replace('-', ' '))}\b", topic_low) for en in target_entity_names):
             return True
         return False
