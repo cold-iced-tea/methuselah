@@ -1091,10 +1091,112 @@ class TestPlaySession(unittest.TestCase):
         )
         for cmd, reason in STORYTELLER_BLOCKED_SUBCOMMANDS.items():
             self.assertTrue(str(reason).strip(), f"Blocked command {cmd!r} lacks a reason")
-        for req_cmd in ("course", "skills", "masters", "apprentice", "commitments"):
+        for req_cmd in ("course", "skills", "masters", "apprentice", "commitments", "board", "appointment", "show", "passerby"):
             self.assertIn(req_cmd, ALLOWED_SUBCOMMANDS)
         for cmd in ALLOWED_SUBCOMMANDS:
             self.assertIn(f'["{cmd}"', COMMAND_PROTOCOL, f"Allowed command {cmd!r} missing from COMMAND_PROTOCOL")
+
+    def test_taking_a_board_item_is_guarded_but_reading_is_free(self):
+        from methuselah.cli import command_consent_mark
+
+        self.assertEqual(command_consent_mark(["board", "claim", "found-book"]), "guarded_direct")
+        self.assertEqual(command_consent_mark(["board"]), "free_short_undoable")
+        self.assertEqual(command_consent_mark(["board", "docks-concourse"]), "free_short_undoable")
+
+    def test_every_cli_command_has_engine_consent_mark(self) -> None:
+        """Every CLI command and subcommand must declare an engine-owned consent mark in methuselah.cli."""
+        from methuselah.cli import (
+            CLI_COMMAND_CONSENT_MARKS,
+            VALID_CONSENT_MARKS,
+            all_cli_command_keys,
+            command_consent_mark,
+        )
+        from tools.play import _direct_command_descriptor
+
+        parser_keys = all_cli_command_keys()
+        marked_keys = set(CLI_COMMAND_CONSENT_MARKS.keys())
+        self.assertEqual(
+            marked_keys,
+            parser_keys,
+            f"Drift between CLI parser commands and CLI_COMMAND_CONSENT_MARKS: "
+            f"unmarked={sorted(parser_keys - marked_keys)}, extra={sorted(marked_keys - parser_keys)}",
+        )
+        for key, mark in CLI_COMMAND_CONSENT_MARKS.items():
+            self.assertIn(mark, VALID_CONSENT_MARKS, f"Invalid consent mark {mark!r} for {key!r}")
+
+        self.assertEqual(command_consent_mark(["contract", "sign", "c1"]), "guarded_direct")
+        self.assertEqual(command_consent_mark(["board"]), "free_short_undoable")
+        self.assertEqual(command_consent_mark(["board", "docks-concourse"]), "free_short_undoable")
+        self.assertEqual(command_consent_mark(["appointment", "list"]), "free_short_undoable")
+        self.assertEqual(command_consent_mark(["appointment", "go", "prom-0001"]), "guarded_direct")
+        self.assertEqual(command_consent_mark(["unknown_future_cmd"]), "guarded_direct")
+
+        # Structural rule: NO read-only CLI command may ever be consent-gated.
+        readonly_commands = [
+            ["scene"],
+            ["look"],
+            ["people"],
+            ["people", "--all"],
+            ["status"],
+            ["recap"],
+            ["next"],
+            ["what"],
+            ["help"],
+            ["history"],
+            ["why", "note-1"],
+            ["ledger"],
+            ["commitments"],
+            ["skills"],
+            ["masters"],
+            ["board"],
+            ["board", "docks-concourse"],
+            ["appointment", "list"],
+            ["apprentice", "list"],
+            ["contract", "show"],
+            ["course", "list"],
+            ["detail", "list"],
+            ["job", "list"],
+            ["promise", "list"],
+            ["request", "list"],
+            ["salvage", "status"],
+            ["salvage", "market"],
+            ["salvage", "lots"],
+            ["salvage", "wrecks"],
+            ["salvage", "filing", "glass-kettle"],
+            ["salvage", "inspect", "manifold-bay"],
+        ]
+        for ro_cmd in readonly_commands:
+            with self.subTest(readonly_cmd=ro_cmd):
+                self.assertEqual(command_consent_mark(ro_cmd), "free_short_undoable")
+                self.assertIsNone(_direct_command_descriptor(ro_cmd, scene_json={"time": "2260-08-14T07:00:00Z"}))
+                ok_ro, reason_ro = check_direct_command_allowed(
+                    ro_cmd,
+                    "Just looking around.",
+                    agree_quote=None,
+                    scene_json={"time": "2260-08-14T07:00:00Z"},
+                    verifier_fn=None,
+                )
+                self.assertTrue(ok_ro, f"Read-only command {ro_cmd!r} was wrongly gated: {reason_ro}")
+
+        cs_desc = _direct_command_descriptor(
+            ["contract", "sign", "c-1"],
+            scene_json={"time": "2260-08-14T07:00:00Z", "contracts": [{"id": "c-1", "title": "Repair Loan", "amount": 200}]},
+        )
+        self.assertIsNotNone(cs_desc)
+        self.assertEqual(cs_desc["action"], "contract_sign")
+        self.assertTrue(cs_desc["irreversible"])
+        self.assertEqual(cs_desc["cost"]["money"], 200)
+
+        ag_desc = _direct_command_descriptor(
+            ["appointment", "go", "prom-0001"],
+            scene_json={
+                "time": "2260-08-14T07:00:00Z",
+                "promises": [{"id": "prom-0001", "to": "Wanjiru Lindqvist", "text": "Meet at 09:00", "due_at": "2260-08-15T09:00:00Z"}],
+            },
+        )
+        self.assertIsNotNone(ag_desc)
+        self.assertEqual(ag_desc["action"], "appointment_go")
+        self.assertEqual(ag_desc["cost"]["minutes"], 26 * 60)
 
     def test_complete_engine_terms_passed_to_verifier_never_zero(self) -> None:
         """Every guarded direct command passes complete real engine terms (pay, times, fees) to the consent verifier, never 0."""

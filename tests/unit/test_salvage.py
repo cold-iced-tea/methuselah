@@ -326,6 +326,166 @@ class TestSalvageTrade(unittest.TestCase):
         self.assertTrue(s_lethal["dangerous"])
         self.assertTrue(s_lethal["always_wait_turn"])
 
+    def test_blind_careful_bites_while_inspected_careful_succeeds_and_empty_run_pays_zero(self) -> None:
+        """Uninspected hazard bites even in careful mode; inspecting makes care effective; empty run pays 0."""
+        db_blind = self._new_sealed("blind_careful.db", seed=11)
+        with Engine(db_blind) as eng:
+            _walk_to(eng, "repair-yard")
+            eng.confirm(eng.propose_salvage_strip("lot-valve-crates", mode="careful")["proposal_id"], by_player="Strip")
+            _walk_to(eng, "berths-north")
+            # First test empty launch->return: pays 0 and does NOT strip the wreck
+            bal0 = eng.status()["player"]["money"]
+            eng.confirm(eng.propose_salvage_launch("glass-kettle")["proposal_id"], by_player="Launch")
+            ret0 = eng.confirm(eng.propose_salvage_return()["proposal_id"], by_player="Return empty")["result"]
+            self.assertEqual(ret0["player_haul_pay"], 0)
+            self.assertEqual(ret0["balance"], bal0)
+            gk0 = next(w for w in eng.salvage_status()["wrecks"] if w["id"] == "glass-kettle")
+            self.assertFalse(gk0["completed"], "Empty turnaround must not mark untouched wreck stripped")
+
+            # Now launch again and work manifold-bay BLIND in careful mode -> hazard MUST bite!
+            if eng.scene()["time"][11:16] >= "13:00" and eng.scene()["time"][11:16] < "15:15":
+                eng.wait("until 15:20", through=True)
+            eng.confirm(eng.propose_salvage_launch("glass-kettle")["proposal_id"], by_player="Launch")
+            rw = eng.confirm(eng.propose_salvage_work("manifold-bay", mode="careful")["proposal_id"], by_player="Work carefully")["result"]
+            self.assertTrue(rw["hazard_triggered"], rw)
+            self.assertLess(rw["value_gained_scrip"], 240, rw)
+            self.assertGreater(rw["damage_bill_scrip"], 0, rw)
+            self.assertEqual(rw["water_tonnes"], 0, rw)
+            self.assertFalse(rw.get("fatal", False))
+            self.assertTrue(eng.check()["ok"])
+            eng.rebuild()
+            self.assertTrue(eng.check()["ok"])
+
+    def test_round5_1_settlement_estimate_on_hull_matches_paid_settlement(self) -> None:
+        """Round 5 #1: Before returning, scene, Sanaa, and return proposal state itemized net/estimates matching actual settlement."""
+        db = self._new_sealed("r5_net.db", seed=81)
+        with Engine(db) as eng:
+            _walk_to(eng, "repair-yard")
+            eng.confirm(eng.propose_salvage_strip("lot-valve-crates", mode="careful")["proposal_id"], by_player="Strip")
+            # Launch early next morning (07:10) so the 6h burn out, hull work, and 6h burn back land on the SAME day (same water price)
+            eng.wait("until 07:10", through=True)
+            _walk_to(eng, "berths-north")
+            eng.confirm(eng.propose_salvage_launch("glass-kettle")["proposal_id"], by_player="Launch")
+            eng.salvage_inspect_compartment("pilot-cubby")
+            eng.confirm(eng.propose_salvage_work("pilot-cubby", mode="careful")["proposal_id"], by_player="Secure tin")
+            eng.salvage_inspect_compartment("aft-tank-collar")
+            eng.confirm(eng.propose_salvage_work("aft-tank-collar", mode="careful")["proposal_id"], by_player="Strap ice")
+            eng.confirm(eng.propose_salvage_decide("kemi-osei-tin", "report-and-return")["proposal_id"], by_player="Turn in tin")
+
+            sc = eng.scene()
+            est = (sc.get("active_salvage") or {}).get("settlement_estimate")
+            self.assertIsInstance(est, dict, f"Missing settlement_estimate on active_salvage: {sc.get('active_salvage')}")
+            for k in (
+                "hardware_scrip",
+                "water_tonnes",
+                "water_price_scrip_per_t",
+                "water_value_scrip",
+                "gross_haul_scrip",
+                "bunkering_deduction_scrip",
+                "player_share_scrip",
+                "stipend_scrip",
+                "player_haul_pay",
+                "damage_bill_scrip",
+                "expected_net_scrip",
+                "estimate_fields",
+            ):
+                self.assertIn(k, est, f"Missing key {k!r} in settlement_estimate: {est}")
+            self.assertTrue(est["estimate_fields"], "Water-dependent figures must be marked as estimates")
+
+            # Asking Sanaa on the hull about deductions/net returns the engine breakdown, never 'no_answer'
+            talk_net = eng.talk("sanaa-haddad", topic="What comes off the gross before my twenty percent share?", act="ask")
+            self.assertEqual(talk_net["outcome"], "answered", talk_net)
+            sanaa_blob = " ".join(str(t.get("says") or "") for t in (talk_net.get("topics") or []))
+            self.assertIn(str(est["expected_net_scrip"]), sanaa_blob)
+            self.assertIn("estimate", sanaa_blob.lower())
+
+            # Return proposal states itemized expected net before player confirms
+            prop_ret = eng.propose_salvage_return()
+            self.assertIn("settlement_estimate", prop_ret)
+            self.assertIn(str(est["expected_net_scrip"]), prop_ret["summary"])
+
+            # Confirming return on the same day (unchanged price) pays EXACTLY what was estimated
+            bal_before = eng.status()["player"]["money"]
+            ret = eng.confirm(prop_ret["proposal_id"], by_player="Burn home")["result"]
+            self.assertEqual(ret["player_haul_pay"], est["player_haul_pay"])
+            self.assertEqual(ret["gross_haul_scrip"], est["gross_haul_scrip"])
+            self.assertEqual(ret["player_haul_pay"] - ret["damage_paid_scrip"], est["expected_net_scrip"])
+            # Actual ledger change equals expected_net_scrip (modulo any daily living tick during the 6h burn)
+            living_delta = sum(int(x["amount"]) for x in (ret.get("ledger_changes_during_step") or []))
+            self.assertEqual(ret["balance"] - bal_before, est["expected_net_scrip"] + living_delta)
+
+    def test_round5_2_honest_family_returns_have_zero_bounty_attached(self) -> None:
+        """Round 5 #2: Returning Kemi Osei's tin or Bram Verhoeven's sextant has 0 scrip attached to the choice; any insurer act comes later."""
+        db = self._new_sealed("r5_nobounty.db", seed=82)
+        with Engine(db) as eng:
+            _walk_to(eng, "repair-yard")
+            eng.confirm(eng.propose_salvage_strip("lot-valve-crates", mode="careful")["proposal_id"], by_player="Strip")
+            # Launch early next morning (07:10) so the 6h burn out, hull work, and 6h burn back land on the SAME day (same water price)
+            eng.wait("until 07:10", through=True)
+            _walk_to(eng, "berths-north")
+            eng.confirm(eng.propose_salvage_launch("glass-kettle")["proposal_id"], by_player="Launch")
+            eng.salvage_inspect_compartment("pilot-cubby")
+            eng.confirm(eng.propose_salvage_work("pilot-cubby", mode="careful")["proposal_id"], by_player="Secure tin")
+
+            prop_dec = eng.propose_salvage_decide("kemi-osei-tin", "report-and-return")
+            self.assertEqual(int(prop_dec.get("pay") or 0), 0, f"Decent act must not advertise a bounty: {prop_dec}")
+            eng.confirm(prop_dec["proposal_id"], by_player="Turn in the tin for her family")
+
+            ret = eng.confirm(eng.propose_salvage_return()["proposal_id"], by_player="Return")["result"]
+            find_s = next(f for f in ret["find_settlements"] if f["find_id"] == "kemi-osei-tin")
+            self.assertEqual(find_s["payout_scrip"], 0, f"Immediate return must not pay a bounty: {find_s}")
+
+            # Marigold Seven's return-to-probate must also carry 0 immediate bounty in content
+            marigold = json.loads((REAL_CONTENT / "salvage" / "wrecks" / "marigold-seven.json").read_text(encoding="utf-8"))
+            cab = next(c for c in marigold["compartments"] if c["id"] == "cabin-bulkhead")
+            ret_prob = next(ch for ch in cab["hidden_find"]["choices"] if ch["id"] == "return-to-probate")
+            self.assertEqual(int(ret_prob.get("payout_scrip") or 0), 0, f"Marigold probate return still has bounty: {ret_prob}")
+
+            # Days later, insurer/family may send their own independent reimbursement through the ledger (not attached to the choice)
+            bal_after_return = eng.status()["player"]["money"]
+            eng.wait("4d", through=True)
+            rows = eng.conn.execute(
+                """
+                SELECT le.description, ll.delta
+                FROM ledger_lines ll
+                JOIN ledger_entries le ON le.id = ll.entry_id
+                WHERE ll.account_id = 'alex' AND le.entry_type = 'salvage_insurer_grant'
+                """
+            ).fetchall()
+            self.assertTrue(rows, "Expected delayed independent insurer/family settlement days later")
+            self.assertGreater(int(rows[0]["delta"]), 0)
+            self.assertTrue(eng.check()["ok"])
+            eng.rebuild()
+            self.assertTrue(eng.check()["ok"])
+
+    def test_round5_3_salvage_step_surfaces_real_ledger_charges_and_marks_tally_not_charge(self) -> None:
+        """Round 5 #3: Automatic daily living charges crossing 23:55 are surfaced explicitly, and hardware tally clearly states 0 charged now."""
+        db = self._new_sealed("r5_ledger.db", seed=81)
+        with Engine(db) as eng:
+            _walk_to(eng, "repair-yard")
+            eng.confirm(eng.propose_salvage_strip("lot-valve-crates", mode="careful")["proposal_id"], by_player="Strip")
+            # Advance so launch arrives near 23:40 and inspection crosses the 23:55 daily living tick
+            eng.wait("until 17:40", through=True)
+            _walk_to(eng, "berths-north")
+            eng.confirm(eng.propose_salvage_launch("glass-kettle")["proposal_id"], by_player="Launch")
+            bal_before_insp = eng.status()["player"]["money"]
+            insp = eng.salvage_inspect_compartment("pilot-cubby")
+            bal_after_insp = eng.status()["player"]["money"]
+            delta_insp = bal_after_insp - bal_before_insp
+            self.assertLess(delta_insp, 0, "Expected 23:55 daily living charge during inspection")
+            self.assertIn("ledger_changes_during_step", insp, f"Silent ledger debit not surfaced: {insp}")
+            reported_delta = sum(int(x["amount"]) for x in insp["ledger_changes_during_step"])
+            self.assertEqual(reported_delta, delta_insp)
+            self.assertEqual(insp["balance"], bal_after_insp)
+
+            # Working compartments adds gross tally (35 and 40) with 0 charged now!
+            bal_pre_work = eng.status()["player"]["money"]
+            w1 = eng.confirm(eng.propose_salvage_work("pilot-cubby", mode="careful")["proposal_id"], by_player="Secure tin")["result"]
+            self.assertEqual(w1["charged_now_scrip"], 0)
+            self.assertEqual(w1["settlement_status"], "tally_only_settled_on_return")
+            self.assertEqual(w1["balance"], bal_pre_work)
+            self.assertEqual(eng.status()["player"]["money"], bal_pre_work)
+
 
 if __name__ == "__main__":
     unittest.main()

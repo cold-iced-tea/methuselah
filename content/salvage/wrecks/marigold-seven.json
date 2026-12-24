@@ -135,10 +135,15 @@
             "id": "return-to-probate",
             "label": "Deliver the sextant, letter, and bearer box intact to Naomi Keller at Claims Exchange for Bram's family and copy",
             "kind": "honest",
-            "payout_scrip": 180,
+            "payout_scrip": 0,
+            "delayed_insurer_grant": {
+              "delay_hours": 72,
+              "amount_scrip": 100,
+              "description": "Independent Verhoeven probate estate expense reimbursement after Marigold Seven delivery"
+            },
             "trust_deltas": {"naomi-keller": 12, "sanaa-haddad": 6, "petra-solis": 4},
             "record_note": "Probate docket SAL-2260-141 updated: Bram Verhoeven's sextant, logbook letter, and bearer chits delivered intact.",
-            "summary": "Naomi Keller's hands steady on the brass sextant; she logs the letter and bearer chits intact into probate, and the family's escrow releases a 180 scrip gratitude payment."
+            "summary": "Naomi Keller's hands steady on the brass sextant; she logs the letter and bearer chits intact into probate so Bram's family and copy receive what belongs to them."
           },
           {
             "id": "pocket-chits-and-sextant",

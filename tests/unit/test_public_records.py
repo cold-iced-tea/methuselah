@@ -139,15 +139,19 @@ class TestPublicFactsMove(unittest.TestCase):
         self.assertEqual(_cli(self.save, "move", "docks-concourse")[0], 0)
         self.assertEqual(_cli(self.save, "move", "claims-exchange")[0], 0)
 
-        # Ask Farid about the prospectus (which discloses kestrel4-prospectus-vague / drift) and show to Farid Mensah
-        rc_ft, d_ft = _cli(self.save, "talk", "farid-mensah", "--topic", "prospectus kestrel drift")
+        # Ask Farid about the prospectus (which discloses only the public kestrel4-prospectus-vague)
+        rc_ft, d_ft = _cli(self.save, "talk", "farid-mensah", "--topic", "prospectus kestrel")
         self.assertEqual(rc_ft, 0, d_ft)
-        # If inspect-prospectus is still available, pull it too
-        rc_p, d_p = _cli(self.save, "act", "prospectus")
-        if rc_p == 0:
-            self.assertEqual(_cli(self.save, "confirm", d_p["data"]["proposal_id"], "--by-player", "Yes")[0], 0)
+        # Showing ONLY the vague public prospectus must NOT publish the unlearned drift cutoff or haircut!
+        rc_sh0, d_sh0 = _cli(self.save, "show", "prospectus", "--to", "farid-mensah")
+        self.assertEqual(rc_sh0, 0, d_sh0)
+        self.assertEqual(d_sh0["data"]["reactions"], [], d_sh0)
 
-        rc_sh, d_sh = _cli(self.save, "show", "prospectus drift kestrel", "--to", "farid-mensah")
+        # Now actually ask Farid about the orbital drift chart to learn `kestrel4-drift-date`, then show it to Farid!
+        rc_o, d_o = _cli(self.save, "talk", "farid-mensah", "--topic", "orbital drift chart")
+        self.assertEqual(rc_o, 0, d_o)
+
+        rc_sh, d_sh = _cli(self.save, "show", "twelve years defence envelope", "--to", "farid-mensah")
         self.assertEqual(rc_sh, 0, d_sh)
         self.assertTrue(any(r["kind"] == "exchange_prospectus_amendment_filed" for r in d_sh["data"]["reactions"]), d_sh)
 

@@ -1444,6 +1444,139 @@ def all_cli_subcommands() -> dict[str, list[str]]:
     return out
 
 
+VALID_CONSENT_MARKS: frozenset[str] = frozenset({
+    "free_short_undoable",
+    "proposes",
+    "guarded_direct",
+    "admin_blocked",
+})
+
+# Engine-owned consent classification for EVERY CLI command and subcommand.
+# Adding a new command to `_build_parser()` without marking it here fails the unit test.
+CLI_COMMAND_CONSENT_MARKS: dict[tuple[str, ...], str] = {
+    # Maintenance / runner-owned / admin commands (never allowed for an in-play storyteller)
+    ("new",): "admin_blocked",
+    ("load",): "admin_blocked",
+    ("brief",): "admin_blocked",
+    ("check",): "admin_blocked",
+    ("rebuild",): "admin_blocked",
+    ("repair",): "admin_blocked",
+    ("unseal",): "admin_blocked",
+    ("backup",): "admin_blocked",
+    # Read-only views, ordinary talk/move/bookkeeping, or short free inspection
+    ("scene",): "free_short_undoable",
+    ("look",): "free_short_undoable",
+    ("people",): "free_short_undoable",
+    ("status",): "free_short_undoable",
+    ("recap",): "free_short_undoable",
+    ("next",): "free_short_undoable",
+    ("what",): "free_short_undoable",
+    ("help",): "free_short_undoable",
+    ("history",): "free_short_undoable",
+    ("why",): "free_short_undoable",
+    ("ledger",): "free_short_undoable",
+    ("commitments",): "free_short_undoable",
+    ("skills",): "free_short_undoable",
+    ("masters",): "free_short_undoable",
+    ("board",): "free_short_undoable",
+    ("talk",): "free_short_undoable",
+    ("record",): "free_short_undoable",
+    ("move",): "free_short_undoable",
+    ("confirm",): "free_short_undoable",
+    ("decline",): "free_short_undoable",
+    ("appointment", "list"): "free_short_undoable",
+    ("apprentice", "list"): "free_short_undoable",
+    ("contract", "show"): "free_short_undoable",
+    ("course", "list"): "free_short_undoable",
+    ("detail", "list"): "free_short_undoable",
+    ("detail", "add"): "free_short_undoable",
+    ("job", "list"): "free_short_undoable",
+    ("passerby", "meet"): "free_short_undoable",
+    ("passerby", "name"): "free_short_undoable",
+    ("promise", "list"): "free_short_undoable",
+    ("request", "list"): "free_short_undoable",
+    ("request", "answer"): "free_short_undoable",
+    ("salvage", "status"): "free_short_undoable",
+    ("salvage", "market"): "free_short_undoable",
+    ("salvage", "lots"): "free_short_undoable",
+    ("salvage", "wrecks"): "free_short_undoable",
+    ("salvage", "filing"): "free_short_undoable",
+    ("salvage", "inspect"): "free_short_undoable",
+    # Proposal-creating commands (queue only; `confirm` enforces consent)
+    ("act",): "proposes",
+    ("attempt",): "proposes",
+    ("pay",): "proposes",
+    ("tell",): "proposes",
+    ("heir", "name"): "proposes",
+    ("life", "choose"): "proposes",
+    ("job", "take"): "proposes",
+    ("contract", "offer"): "proposes",
+    ("course", "enroll"): "proposes",
+    ("apprentice", "ask"): "proposes",
+    ("apprentice", "take"): "proposes",
+    ("promise", "add"): "proposes",
+    ("request", "do"): "proposes",
+    ("salvage", "strip"): "proposes",
+    ("salvage", "ticket"): "proposes",
+    ("salvage", "launch"): "proposes",
+    ("salvage", "work"): "proposes",
+    ("salvage", "decide"): "proposes",
+    ("salvage", "return"): "proposes",
+    # Direct mutating / binding / time-committing commands (require consent gate in runner)
+    ("wait",): "guarded_direct",
+    ("advance",): "guarded_direct",
+    ("appointment", "go"): "guarded_direct",
+    ("contract", "sign"): "guarded_direct",
+    ("contract", "cancel"): "guarded_direct",
+    ("job", "work"): "guarded_direct",
+    ("job", "quit"): "guarded_direct",
+    ("course", "drill"): "guarded_direct",
+    ("course", "exam"): "guarded_direct",
+    ("apprentice", "train"): "guarded_direct",
+    ("apprentice", "end"): "guarded_direct",
+    ("promise", "keep"): "guarded_direct",
+    ("promise", "break"): "guarded_direct",
+    ("request", "refuse"): "guarded_direct",
+    ("request", "fail"): "guarded_direct",
+    ("show",): "guarded_direct",
+}
+
+
+def all_cli_command_keys() -> set[tuple[str, ...]]:
+    """Return every executable `(cmd,)` or `(cmd, sub)` key from `_build_parser()`."""
+    keys: set[tuple[str, ...]] = set()
+    for top, nested in all_cli_subcommands().items():
+        if nested:
+            for sub in nested:
+                keys.add((top, sub))
+        else:
+            keys.add((top,))
+    return keys
+
+
+def command_consent_mark(argv: list[str]) -> str:
+    """Return the engine's consent mark for `argv`. Unknown commands fail closed as `guarded_direct`."""
+    if not argv:
+        return "free_short_undoable"
+    top = str(argv[0])
+    sub = str(argv[1]) if len(argv) >= 2 and not str(argv[1]).startswith("-") else ""
+    if top == "board" and sub.lower() == "claim":
+        # `board` takes free text, so argparse has no `claim` subcommand to mark. Taking an item is not reading.
+        return "guarded_direct"
+    if sub and (top, sub) in CLI_COMMAND_CONSENT_MARKS:
+        return CLI_COMMAND_CONSENT_MARKS[(top, sub)]
+    if (top,) in CLI_COMMAND_CONSENT_MARKS:
+        return CLI_COMMAND_CONSENT_MARKS[(top,)]
+    if not sub:
+        if top == "appointment":
+            return CLI_COMMAND_CONSENT_MARKS[("appointment", "list")]
+        if top == "salvage":
+            return CLI_COMMAND_CONSENT_MARKS[("salvage", "status")]
+        if top == "passerby":
+            return CLI_COMMAND_CONSENT_MARKS[("passerby", "meet")]
+    return "guarded_direct"
+
+
 def main(argv: list[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     cleaned, save_path, json_mode, storyteller = _extract_global_flags(raw_argv)

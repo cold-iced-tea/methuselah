@@ -40,7 +40,8 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from methuselah.clock import add_duration, parse_duration_seconds, parse_sim_time  # noqa: E402
+from methuselah.cli import command_consent_mark  # noqa: E402
+from methuselah.clock import add_duration, parse_duration_seconds, parse_sim_time, seconds_between  # noqa: E402
 from tools.runtime.bridge import (  # noqa: E402
     ALLOWED_SUBCOMMANDS,
     CLI_SUBCOMMANDS,
@@ -761,67 +762,19 @@ def check_confirm_allowed(
     return True, "ok"
 
 
-# Explicit allowlist of direct commands that are genuinely free, short, and non-committing/undoable.
-# Every other direct command (including `promise break`, `promise keep`, `request fail/refuse`,
-# `apprentice end/train`, `course drill/exam`, `wait >= 1h`, `job work/quit`, `contract cancel`,
-# and any future mutating subcommand) fails closed and requires `--agree` + consent verifier.
-_FREE_SHORT_UNDOABLE_TOP_COMMANDS = frozenset({
-    "scene",
-    "look",
-    "people",
-    "status",
-    "recap",
-    "next",
-    "help",
-    "history",
-    "why",
-    "ledger",
-    "what",
-    "commitments",
-    "skills",
-    "masters",
-    "talk",
-    "record",
-    "move",
-    "confirm",
-    "decline",
-    # Proposal-creating top commands (queue only; `confirm` enforces consent):
-    "pay",
-    "tell",
-    "heir",
-    "attempt",
-    "act",
-})
-
-_FREE_SHORT_UNDOABLE_SUBCOMMANDS: dict[str, frozenset[str]] = {
-    "job": frozenset({"list", "take"}),
-    "contract": frozenset({"show", "offer", "sign"}),
-    "promise": frozenset({"list", "add"}),
-    "request": frozenset({"list", "do", "answer"}),
-    "detail": frozenset({"list", "add"}),
-    "course": frozenset({"list", "enroll"}),
-    "apprentice": frozenset({"list", "ask", "take"}),
-    "life": frozenset({"choose"}),
-    "salvage": frozenset({"status", "market", "lots", "wrecks", "filing", "inspect", "strip", "ticket", "launch", "work", "decide", "return"}),
-}
-
-
 def _direct_command_descriptor(
     argv: list[str],
     scene_json: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
-    """Return a structured proposal descriptor for any direct command NOT explicitly free, short, and undoable."""
+    """Return a structured proposal descriptor for any direct command NOT marked free_short_undoable/proposes by the engine."""
     if not argv:
         return None
     sub = argv[0]
-    sub2 = argv[1] if len(argv) >= 2 else ""
+    sub2 = argv[1] if len(argv) >= 2 and not argv[1].startswith("-") else ""
 
-    if sub in _FREE_SHORT_UNDOABLE_TOP_COMMANDS:
+    mark = command_consent_mark(argv)
+    if mark in ("free_short_undoable", "proposes"):
         return None
-
-    if sub in _FREE_SHORT_UNDOABLE_SUBCOMMANDS:
-        if sub2 in _FREE_SHORT_UNDOABLE_SUBCOMMANDS[sub]:
-            return None
 
     if sub in ("wait", "advance"):
         until_flag: str | None = None
@@ -924,8 +877,8 @@ def _direct_command_descriptor(
                 desc_q["partial_pay"] = bool(active["partial_pay"])
             return desc_q
 
-    if sub == "contract" and sub2 == "cancel":
-        cid = argv[2] if len(argv) >= 3 else "contract"
+    if sub == "contract" and sub2 in ("sign", "cancel"):
+        cid = argv[2] if len(argv) >= 3 and not argv[2].startswith("-") else "contract"
         c_match = next(
             (
                 c
@@ -937,11 +890,105 @@ def _direct_command_descriptor(
         ctitle = str(c_match.get("title") or cid)
         camt = int(c_match.get("amount") or 0)
         amt_txt = f" ({camt} scrip)" if camt > 0 else ""
+        if sub2 == "sign":
+            return {
+                "action": "contract_sign",
+                "summary": f"Sign binding contract '{ctitle}'{amt_txt}",
+                "cost": {"money": camt, "minutes": 0},
+                "pay": camt,
+                "irreversible": True,
+            }
         return {
             "action": "contract_cancel",
             "summary": f"Cancel contract '{ctitle}'{amt_txt}",
             "cost": {"money": 0, "minutes": 0},
             "pay": camt,
+            "irreversible": True,
+        }
+
+    if sub == "appointment" and sub2 == "go":
+        appt_id = argv[2] if len(argv) >= 3 and not argv[2].startswith("-") else ""
+        candidates: list[dict[str, Any]] = []
+        for key in ("appointments", "promises"):
+            for item in (scene_json or {}).get(key) or []:
+                if isinstance(item, dict):
+                    candidates.append(item)
+        matched: dict[str, Any] = {}
+        if appt_id:
+            for item in candidates:
+                if str(item.get("id") or "") == appt_id:
+                    matched = item
+                    break
+        if not matched:
+            with_due = [c for c in candidates if str(c.get("due_at") or "").strip()]
+            with_due.sort(key=lambda c: str(c.get("due_at") or ""))
+            if with_due:
+                matched = with_due[0]
+            elif candidates:
+                matched = candidates[0]
+        now_iso = str((scene_json or {}).get("time") or "").strip()
+        due_iso = str(matched.get("due_at") or "").strip()
+        mins = 0
+        from_hhmm: str | None = None
+        until_hhmm: str | None = None
+        if now_iso and due_iso:
+            try:
+                secs = seconds_between(now_iso, due_iso)
+                mins = max(1, (secs + 59) // 60) if secs > 0 else 15
+                start_dt = parse_sim_time(now_iso)
+                end_dt = parse_sim_time(due_iso)
+                from_hhmm = start_dt.strftime("%H:%M")
+                day_suffix = " (next day)" if end_dt.date() > start_dt.date() else ""
+                until_hhmm = f"{end_dt.strftime('%H:%M')}{day_suffix}"
+            except Exception:
+                mins = 60
+        else:
+            mins = 60
+        to_who = str(matched.get("to") or matched.get("person") or "")
+        at_place = str(matched.get("place") or matched.get("place_name") or "")
+        appt_text = str(matched.get("text") or appt_id or "scheduled appointment")
+        who_txt = f" with {to_who}" if to_who else ""
+        where_txt = f" at {at_place}" if at_place else ""
+        desc_appt: dict[str, Any] = {
+            "action": "appointment_go",
+            "summary": f"Go to appointment{who_txt}{where_txt}: '{appt_text}' ({mins}m)",
+            "cost": {"money": 0, "minutes": mins},
+            "irreversible": True,
+        }
+        if to_who:
+            desc_appt["to"] = to_who
+        if at_place:
+            desc_appt["place"] = at_place
+        if from_hhmm:
+            desc_appt["from_time"] = from_hhmm
+        if until_hhmm:
+            desc_appt["until_time"] = until_hhmm
+        return desc_appt
+
+    if sub == "show":
+        to_person = ""
+        fact_tokens: list[str] = []
+        i = 1
+        while i < len(argv):
+            tok = argv[i]
+            if tok == "--to" and i + 1 < len(argv):
+                to_person = argv[i + 1]
+                i += 2
+                continue
+            if tok.startswith("--to="):
+                to_person = tok.split("=", 1)[1]
+                i += 1
+                continue
+            if not tok.startswith("-"):
+                fact_tokens.append(tok)
+            i += 1
+        fact_q = " ".join(fact_tokens) or "known note"
+        to_txt = f" to {to_person}" if to_person else ""
+        return {
+            "action": "show",
+            "summary": f"Show '{fact_q}'{to_txt} (may move public records, boards, or prices)",
+            "cost": {"money": 0, "minutes": 5},
+            "to": to_person or None,
             "irreversible": True,
         }
 
@@ -1347,9 +1394,9 @@ def check_narration_repetition(
 _COMMAND_USAGE_DOCS: dict[str, str] = {
     "talk": '`["talk", "<ref-or-name>", "--act", "<act>", "--topic", "<subject-in-plain-words>"]` — use whenever the player speaks to, sits with, comforts, jokes with, invites, tells, or says goodbye to someone here. ALWAYS pass `--act` from: `ask`, `tell`, `offer`, `comfort`, `joke`, `threaten`, `insult`, `invite`, `say_goodbye`, `sit_quietly`.',
     "move": '`["move", "<place-id-or-name>"]` — walk straight to any reachable station place by name in one command (the engine walks the full route and states total time). If the runner warned that leaving ends/misses an active commitment and the player explicitly chooses to go anyway, append `"--agree", "<exact agreeing words from LATEST_PLAYER_LINE>"`.',
-    "board": '`["board"]`, `["board", "<place>"]`, or `["board", "claim", "<posting-id>"]` — read today\'s living station noticeboard or pick up a live claimable item when standing at its location.',
-    "show": '`["show", "<fact-or-topic>", "--to", "<person>"]` — show something the player knows directly to someone whose business it is so public records, boards, and wages can move.',
-    "appointment": '`["appointment", "list"]`, `["appointment", "go"]` (or `["appointment", "go", "<id>"]`) — list upcoming promised hours or go straight to an appointment to play the scene.',
+    "board": '`["board"]`, `["board", "<place>"]`, or `["board", "claim", "<posting-id>", "--agree", "<exact words>"]` — read today\'s living station noticeboard or pick up a live claimable item when standing at its location.',
+    "show": '`["show", "<fact-or-topic>", "--to", "<person>", "--agree", "<exact words>"]` — show something the player knows directly to someone whose business it is so public records, boards, and wages can move.',
+    "appointment": '`["appointment", "list"]`, `["appointment", "go", "--agree", "<exact words>"]` (or `["appointment", "go", "<id>", "--agree", "<exact words>"]`) — list upcoming promised hours or go straight to an appointment to play the scene.',
     "passerby": '`["passerby", "meet", "--role", "<short-role>"]` — when the player stays with a passerby from `scene.crowd` and asks their name, give them a lasting name, place, and daily hours.',
     "look": '`["look"]` or `["look", "<target>"]` — inspect the room or something here.',
     "people": '`["people"]` or `["people", "--all"]` — check who is here or who the player has met.',
@@ -1372,7 +1419,7 @@ _COMMAND_USAGE_DOCS: dict[str, str] = {
     "skills": '`["skills"]` — view the player\'s skill ranks, practice, references, and certificates.',
     "masters": '`["masters"]` or `["masters", "<skill>"]` — list known masters and apprenticeship terms.',
     "apprentice": '`["apprentice", "list"]`, `["apprentice", "ask", "<master>", "<skill>"]`, `["apprentice", "take", "<person>", "<skill>"]`, `["apprentice", "train", "<id>", "--agree", "<exact words>"]`, `["apprentice", "end", "<id>", "--agree", "<exact words>"]`.',
-    "contract": '`["contract", "show"]`, `["contract", "offer", "<id>"]`, `["contract", "sign", "<id>"]`, `["contract", "cancel", "<id>", "--agree", "<exact words>"]`.',
+    "contract": '`["contract", "show"]`, `["contract", "offer", "<id>"]`, `["contract", "sign", "<id>", "--agree", "<exact words>"]`, `["contract", "cancel", "<id>", "--agree", "<exact words>"]`.',
     "promise": '`["promise", "list"]`, `["promise", "add", "--to", "<person>", "--text", "<text>"]`, `["promise", "keep", "<id>", "--agree", "<exact words>"]`, `["promise", "break", "<id>", "--agree", "<exact words>"]`.',
     "heir": '`["heir", "name", "<person>"]` — name an heir.',
     "tell": '`["tell", "<person>", "--fact", "<note-ref>"]` — formally disclose a known note.',
@@ -1430,6 +1477,7 @@ Rules:
 4. Never request `--storyteller`, {blocked_list}.
 5. Pacing, prose & restraint:
    - **Check `scene.available_here` BEFORE quoting prices or running purchases/trades:** `scene.available_here` lists every real course, teacher/apprenticeship, lodging night, counter meal, repair, passage/berth, job, raised request, and visible action available here and now, together with its exact price/pay and engine command. NEVER guess plain `pay` when `available_here` gives a specific command (`course enroll`, `apprentice ask`, `job take`, `request do`, `act`, `attempt`). NEVER let a resident promise a barter or trade the engine cannot keep: any price or deal a resident offers MUST come from `scene.available_here` OR be recorded as a real `promise add` that they then keep or break. If a `pay` proposal carries a goodwill-only `notice`, tell the player plainly before confirming that it buys nothing but goodwill.
+   - **Every announced charge or payout must match the ledger:** On a salvage wreck, `value_gained_scrip` / `haul_hardware_scrip` is gross hardware haul added to the ship's tally (settled on return to Ceres, NOT a charge), `damage_owed_on_return_scrip` is a suit/clinic bill owed on docking (NOT charged yet), and `settlement_estimate` gives the exact engine net breakdown (marking which water-dependent numbers are estimates). Whenever any command reports `ledger_changes_during_step` (such as the 23:55 daily living/rations charge of 15 scrip), mention that real debit plainly so the player always knows why their balance changed.
    - Keep narration crisp and grounded: usually 1–2 short paragraphs (around 40–110 words). Avoid walls of text.
    - NEVER print internal engine IDs (`prop-0001`, `prom-0001`, `note-1`, `person-4`) or game-UI phrasing (`queued`, `Confirm or decline?`, `- **Cost:**` bullet cards, `the room is open`). Always ask for confirmation in plain, natural in-world prose.
    - Do NOT repeat room descriptions, exit lists, or NPC appearance/mannerisms when `description_seen` / `exits_seen` is `true` in the same ongoing scene or already shown in `<RECENT_EXCHANGES>`.

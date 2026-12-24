@@ -134,10 +134,15 @@
             "id": "report-and-return",
             "label": "Turn in the tin and heater log at Claims Exchange so Kemi's family and insurer get the truth",
             "kind": "honest",
-            "payout_scrip": 160,
+            "payout_scrip": 0,
+            "delayed_insurer_grant": {
+              "delay_hours": 72,
+              "amount_scrip": 90,
+              "description": "Independent insurer & Osei family expense reimbursement after Glass Kettle filing review"
+            },
             "trust_deltas": {"sanaa-haddad": 6, "naomi-keller": 8, "petra-solis": 4},
             "record_note": "Salvage filing SAL-2260-114 amended: Glass Kettle relief-heater failure and pilot Kemi Osei's effects logged.",
-            "summary": "Naomi Keller logs the tin and heater pages into the public claims file, amending Occator Tankage's false abandonment sheet; the family's escrow releases a 160 scrip finder's reward."
+            "summary": "Naomi Keller logs Kemi Osei's tin, silver watch, and heater pages into the public claims file, amending Occator Tankage's false abandonment sheet so her family and insurer have the record."
           },
           {
             "id": "pocket-quietly",

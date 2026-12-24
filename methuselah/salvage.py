@@ -20,6 +20,7 @@ from methuselah.events import EventLog, canonical_json
 from methuselah.friendship import apply_capped_trust_gain
 from methuselah.ledger import account_balance
 from methuselah.operations import RefusalError, transfer_money
+from methuselah.queue import PRIORITY_OBLIGATION, schedule_due_event
 from methuselah.skills import RANK_ORDER, effective_skill_rank, record_skill_practice
 from methuselah.world import get_meta, is_place_open, people_at_place
 
@@ -417,18 +418,26 @@ def yard_lots_done_today(conn: sqlite3.Connection, player_id: str, sim_time: str
 
 def completed_salvage_runs_count(conn: sqlite3.Connection, player_id: str) -> int:
     row = conn.execute(
-        "SELECT COUNT(*) AS n FROM salvage_runs WHERE player_id = ? AND status = 'completed'",
+        """
+        SELECT COUNT(*) AS n FROM salvage_runs
+        WHERE player_id = ? AND status = 'completed'
+          AND (worked_json != '{}' OR haul_value > 0 OR water_tonnes > 0)
+        """,
         (player_id,),
     ).fetchone()
     return int(row["n"]) if row else 0
 
 
-def completed_wreck_ids(conn: sqlite3.Connection, player_id: str) -> set[str]:
+def completed_wreck_ids(conn: sqlite3.Connection, player_id: str | None = None) -> set[str]:
+    """Wrecks stripped by any player are stripped for good across the whole world (including heirs)."""
     return {
         str(r["wreck_id"])
         for r in conn.execute(
-            "SELECT wreck_id FROM salvage_runs WHERE player_id = ? AND status = 'completed'",
-            (player_id,),
+            """
+            SELECT DISTINCT wreck_id FROM salvage_runs
+            WHERE status = 'completed'
+              AND (worked_json != '{}' OR haul_value > 0 OR water_tonnes > 0)
+            """
         ).fetchall()
     }
 
@@ -595,6 +604,112 @@ def public_wreck_summary(
     return out
 
 
+def _max_player_ledger_id(conn: sqlite3.Connection, player_id: str) -> int:
+    row = conn.execute(
+        "SELECT COALESCE(MAX(id), 0) AS mx FROM ledger_lines WHERE account_id = ?",
+        (player_id,),
+    ).fetchone()
+    return int(row["mx"]) if row else 0
+
+
+def _ledger_changes_since(
+    conn: sqlite3.Connection,
+    player_id: str,
+    prev_max_id: int,
+) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """
+        SELECT ll.id, le.sim_time, le.entry_type, le.description, ll.delta
+        FROM ledger_lines ll
+        JOIN ledger_entries le ON le.id = ll.entry_id
+        WHERE ll.account_id = ? AND ll.id > ?
+        ORDER BY ll.id ASC
+        """,
+        (player_id, prev_max_id),
+    ).fetchall()
+    return [
+        {
+            "time": str(r["sim_time"]),
+            "entry_type": str(r["entry_type"]),
+            "description": str(r["description"]),
+            "amount": int(r["delta"]),
+        }
+        for r in rows
+    ]
+
+
+def compute_salvage_settlement(
+    conn: sqlite3.Connection,
+    run: sqlite3.Row,
+    sim_time: str,
+) -> dict[str, Any]:
+    """Single source of truth for on-hull settlement estimates and final return payout math.
+
+    When the Ceres water/propellant price does not change between the hull estimate and docking,
+    every number here matches what `execute_return_from_wreck` settles to the exact scrip.
+    """
+    wm = water_market_snapshot(conn, sim_time)
+    worked = dict(json.loads(run["worked_json"] or "{}"))
+    hw_val = int(run["haul_value"] or 0)
+    water_t = int(run["water_tonnes"] or 0)
+    water_rate = int(wm["propellant_price_scrip_per_t"])
+    water_val = water_t * water_rate
+    gross_haul = hw_val + water_val
+    did_work = bool(worked) or gross_haul > 0
+
+    bunkering_deduction = 0  # Second Thought covers burn fuel/bunkering out of the boat's share
+    share_pct = int(run["share_pct"])
+    role = str(run["role"])
+    player_share = int(round(gross_haul * (share_pct / 100.0))) if did_work else 0
+    stipend = SPARE_HAND_STIPEND if (role == "spare_hand" and did_work) else 0
+    player_haul_pay = player_share + stipend
+    sanaa_share = max(0, gross_haul - player_share)
+    damage_bill = int(run["damage_scrip"] or 0)
+    expected_net = player_haul_pay - damage_bill
+
+    estimate_fields: list[str] = []
+    if water_t > 0:
+        estimate_fields = [
+            "water_price_scrip_per_t",
+            "water_value_scrip",
+            "gross_haul_scrip",
+            "player_share_scrip",
+            "player_haul_pay",
+            "expected_net_scrip",
+        ]
+    estimate_note = (
+        f"Water/propellant rate ({water_rate} scrip/t) is an estimate until docking at Ceres; "
+        f"hardware tally ({hw_val} scrip), bunkering deduction (0 scrip — covered by Second Thought's boat share), "
+        f"stipend ({stipend} scrip), and suit damage bill ({damage_bill} scrip owed on docking) are fixed."
+        if water_t > 0
+        else (
+            f"All figures fixed (no water cargo yet): hardware tally {hw_val} scrip, "
+            f"bunkering deduction 0 scrip (covered by Second Thought's boat share), "
+            f"stipend {stipend} scrip, suit damage bill {damage_bill} scrip owed on docking."
+        )
+    )
+    return {
+        "did_work": did_work,
+        "hardware_scrip": hw_val,
+        "water_tonnes": water_t,
+        "water_price_scrip_per_t": water_rate,
+        "water_value_scrip": water_val,
+        "gross_haul_scrip": gross_haul,
+        "bunkering_deduction_scrip": bunkering_deduction,
+        "bunkering_note": "0 scrip (burn fuel and bunkering come out of Second Thought's boat share, not your cut)",
+        "share_pct": share_pct,
+        "role": role,
+        "player_share_scrip": player_share,
+        "stipend_scrip": stipend,
+        "player_haul_pay": player_haul_pay,
+        "sanaa_share_scrip": sanaa_share,
+        "damage_bill_scrip": damage_bill,
+        "expected_net_scrip": expected_net,
+        "estimate_fields": estimate_fields,
+        "estimate_note": estimate_note,
+    }
+
+
 def active_run_view(conn: sqlite3.Connection, player_id: str, sim_time: str) -> dict[str, Any] | None:
     """Return sealed-safe view of the player's current on-wreck salvage run (ONLY discovered details!)."""
     run = active_salvage_run(conn, player_id)
@@ -660,7 +775,7 @@ def active_run_view(conn: sqlite3.Connection, player_id: str, sim_time: str) -> 
                 })
         comps_view.append(c_out)
 
-    est_water_val = int(run["water_tonnes"]) * int(wm["propellant_price_scrip_per_t"])
+    est = compute_salvage_settlement(conn, run, sim_time)
     return {
         "run_id": str(run["id"]),
         "wreck_id": wid,
@@ -673,11 +788,12 @@ def active_run_view(conn: sqlite3.Connection, player_id: str, sim_time: str) -> 
         "share_pct": int(run["share_pct"]),
         "started_at": str(run["started_at"]),
         "transit_back_hours": int(wreck.get("transit_hours_one_way", 6)),
-        "haul_hardware_scrip": int(run["haul_value"]),
-        "haul_water_tonnes": int(run["water_tonnes"]),
-        "haul_water_value_scrip": est_water_val,
+        "haul_hardware_scrip": est["hardware_scrip"],
+        "haul_water_tonnes": est["water_tonnes"],
+        "haul_water_value_scrip": est["water_value_scrip"],
         "suit_damaged": bool(run["suit_damaged"]),
-        "damage_bill_scrip": int(run["damage_scrip"]),
+        "damage_bill_scrip": est["damage_bill_scrip"],
+        "settlement_estimate": est,
         "compartments": comps_view,
         "pending_finds": pending_finds,
     }
@@ -765,8 +881,8 @@ def salvage_available_here(
                 g_label = str(g_act.get("label") or f"Strip {c['name']} fast")
                 if not c["inspected"]:
                     # Before inspection, keep labels purely exterior/method-based so no secret leaks!
-                    c_label = f"Work {c['name']} carefully and slowly"
-                    g_label = f"Cut into {c['name']} fast (without inspecting first)"
+                    c_label = f"Work {c['name']} carefully (blind — uninspected)"
+                    g_label = f"Cut into {c['name']} fast (blind — uninspected)"
                 items.append({
                     "kind": "salvage",
                     "id": f"work:{cid}:careful",
@@ -795,12 +911,21 @@ def salvage_available_here(
                     "price_scrip": 0,
                     "command": ["salvage", "decide", pf["id"], ch["id"]],
                 })
+        est = run_v["settlement_estimate"]
+        est_tag = " (estimated; water price can move before docking)" if est["estimate_fields"] else ""
         items.append({
             "kind": "salvage",
             "id": "salvage:return",
             "name": f"Stop here and return to Ceres aboard Second Thought ({run_v['transit_back_hours']}h burn, settle haul)",
             "price_scrip": 0,
             "duration": f"{run_v['transit_back_hours']}h",
+            "note": (
+                f"Expected net {est['expected_net_scrip']} scrip{est_tag}: "
+                f"gross {est['gross_haul_scrip']} ({est['hardware_scrip']} hardware + {est['water_tonnes']}t water at {est['water_price_scrip_per_t']}/t), "
+                f"bunkering 0 scrip, your {est['share_pct']}% share {est['player_share_scrip']}"
+                + (f" + {est['stipend_scrip']} stipend" if est["stipend_scrip"] else "")
+                + (f" minus {est['damage_bill_scrip']} suit bill" if est["damage_bill_scrip"] else "")
+            ),
             "command": ["salvage", "return"],
         })
         return items
@@ -935,6 +1060,57 @@ def salvage_talk_context(
         if wid in low or wname in low or short_w in low or (docket and docket in low):
             asked_wreck = w
             break
+
+    # Active on-wreck run: Sanaa ALWAYS gives the exact engine settlement breakdown when asked about net/share/deductions/pay/bunkering!
+    active_run = active_salvage_run(conn, player_id)
+    if active_run is not None and npc_id == SALVAGE_CAPTAIN_ID:
+        is_net_q = any(
+            k in low
+            for k in (
+                "net", "gross", "share", "bunkering", "deduction", "deductions", "comes off",
+                "tally", "twenty percent", "20%", "40%", "55%", "stipend", "earn", "left",
+                "what do i make", "how much", "settle", "payout", "burn home", "scale", "split",
+            )
+        )
+        if is_net_q:
+            est = compute_salvage_settlement(conn, active_run, sim_time)
+            if not est["did_work"]:
+                says = (
+                    "Right now nothing is strapped or logged on the tally—hardware 0, water 0, bunkering 0 "
+                    "(Second Thought covers her own burn fuel out of the boat's cut). If we burn home empty, "
+                    "no share and no stipend gets paid: 0 scrip net."
+                )
+            else:
+                water_clause = (
+                    f"plus {est['water_tonnes']} tonnes of water at today's {est['water_price_scrip_per_t']} scrip a tonne "
+                    f"({est['water_value_scrip']} scrip, estimate—the dock rate can move before we berth)"
+                    if est["water_tonnes"] > 0
+                    else "no water strapped yet"
+                )
+                stipend_clause = f" plus your {est['stipend_scrip']} scrip spare-hand stipend" if est["stipend_scrip"] else ""
+                dmg_clause = (
+                    f", minus {est['damage_bill_scrip']} scrip owed on docking for suit and clinic work"
+                    if est["damage_bill_scrip"] > 0
+                    else ", zero suit damage owed"
+                )
+                est_word = "estimated " if est["estimate_fields"] else ""
+                says = (
+                    f"Here's the exact slate on the hull right now: {est['hardware_scrip']} scrip fixed hardware on the tally, "
+                    f"{water_clause}—{est_word}{est['gross_haul_scrip']} scrip gross. "
+                    f"Bunkering and burn fuel come out of Second Thought's boat share, so 0 scrip comes off your side. "
+                    f"Your {est['share_pct']}% share is {est_word}{est['player_share_scrip']} scrip{stipend_clause}"
+                    f"{dmg_clause}—leaving {est_word}{est['expected_net_scrip']} scrip net if the water price holds until we dock."
+                )
+            return {
+                "says": says,
+                "conveys": (
+                    f"On-hull settlement breakdown: gross {est['gross_haul_scrip']} scrip "
+                    f"({est['hardware_scrip']} fixed hardware, {est['water_tonnes']}t water est. {est['water_value_scrip']}), "
+                    f"bunkering 0, player share {est['player_share_scrip']} + stipend {est['stipend_scrip']}, "
+                    f"damage bill {est['damage_bill_scrip']}, expected net {est['expected_net_scrip']} scrip."
+                ),
+                "subject": "salvage-settlement-estimate",
+            }
 
     is_water_q = any(k in low for k in ("water price", "propellant price", "ice price", "water market", "propellant rate", "occator water"))
     is_salvage_q = asked_wreck is not None or any(
@@ -1267,7 +1443,7 @@ def validate_buy_ticket(
     wreck = _resolve_wreck(conn, wreck_query)
     player_id = str(player_row["id"])
     if wreck["id"] in completed_wreck_ids(conn, player_id):
-        raise RefusalError(f"You already salvaged {wreck['name']}.")
+        raise RefusalError(f"{wreck['name']} has already been stripped.")
     existing = conn.execute(
         "SELECT status FROM salvage_tickets WHERE player_id = ? AND wreck_id = ?",
         (player_id, wreck["id"]),
@@ -1356,7 +1532,7 @@ def validate_launch_run(
     wreck = _resolve_wreck(conn, wreck_query)
     wid = str(wreck["id"])
     if wid in completed_wreck_ids(conn, player_id):
-        raise RefusalError(f"Second Thought already stripped {wreck['name']}.")
+        raise RefusalError(f"{wreck['name']} has already been stripped.")
     ladder = _player_salvage_ladder(conn, player_id, sim_time)
     if not ladder["crew_ready"]:
         raise RefusalError(
@@ -1395,8 +1571,10 @@ def execute_launch_run(
     wreck, role, share_pct = validate_launch_run(conn, player_row, wreck_id, sim_time)
     player_id = str(player_row["id"])
     transit_h = int(wreck.get("transit_hours_one_way", 6))
+    prev_lid = _max_player_ledger_id(conn, player_id)
     advance_fn(add_duration(sim_time, minutes=transit_h * 60), reason=f"salvage_transit_out:{wreck['id']}")
     after_time = get_meta(conn, "current_time") or add_duration(sim_time, minutes=transit_h * 60)
+    step_ledger = _ledger_changes_since(conn, player_id, prev_lid)
     run_id = f"srun:{player_id}:{wreck['id']}:{after_time}"
     event_log.append(
         sim_time=after_time,
@@ -1419,6 +1597,8 @@ def execute_launch_run(
         "run": active_run_view(conn, player_id, after_time),
         "transit_hours": transit_h,
         "time": after_time,
+        "balance": account_balance(conn, player_id),
+        "ledger_changes_during_step": step_ledger,
         "arrival_note": (
             f"Second Thought matches drift beside {wreck['name']} ({wreck['vessel_type']}) after a {transit_h}-hour burn. "
             "Sanaa locks the magnetic grapple onto the spine and checks your tether. "
@@ -1458,8 +1638,10 @@ def execute_inspect_compartment(
     comp = _resolve_compartment(wreck, comp_query)
     cid = str(comp["id"])
     mins = int(comp.get("inspect_minutes", 20))
+    prev_lid = _max_player_ledger_id(conn, player_id)
     advance_fn(add_duration(sim_time, minutes=mins), reason=f"salvage_inspect:{cid}")
     after_time = get_meta(conn, "current_time") or add_duration(sim_time, minutes=mins)
+    step_ledger = _ledger_changes_since(conn, player_id, prev_lid)
 
     sk_id = str(comp.get("inspect_skill") or "hull-and-seals")
     rk = effective_skill_rank(conn, player_id, sk_id, after_time)
@@ -1502,6 +1684,8 @@ def execute_inspect_compartment(
         "minutes": mins,
         "time": after_time,
         "notes": notes,
+        "balance": account_balance(conn, player_id),
+        "ledger_changes_during_step": step_ledger,
         "run": active_run_view(conn, player_id, after_time),
     }
     if hazard_tell:
@@ -1554,17 +1738,24 @@ def execute_work_compartment(
     cid = str(comp["id"])
     act_cfg = comp["careful"] if mode_norm == "careful" else comp["greedy"]
     mins = int(act_cfg.get("minutes", 45))
+    prev_lid = _max_player_ledger_id(conn, player_id)
     advance_fn(add_duration(sim_time, minutes=mins), reason=f"salvage_work:{cid}:{mode_norm}")
     after_time = get_meta(conn, "current_time") or add_duration(sim_time, minutes=mins)
+    step_ledger = _ledger_changes_since(conn, player_id, prev_lid)
 
+    inspected = set(json.loads(run["inspected_json"] or "[]"))
+    was_inspected = cid in inspected
     warnings = dict(json.loads(run["warnings_json"] or "{}"))
     already_warned = cid in warnings
     already_damaged = bool(run["suit_damaged"])
     hazard = comp.get("hazard")
-    triggers_hazard = bool(mode_norm == "fast" and act_cfg.get("triggers_hazard") and isinstance(hazard, dict))
+    has_hazard = isinstance(hazard, dict)
+    fast_triggers = bool(mode_norm == "fast" and act_cfg.get("triggers_hazard") and has_hazard)
+    blind_careful_triggers = bool(mode_norm == "careful" and not was_inspected and has_hazard)
+    triggers_hazard = fast_triggers or blind_careful_triggers
 
-    # Fair danger: lethal ONLY if player ignored an explicit spotted hazard warning OR pushed a second hazard while already suit-damaged!
-    if triggers_hazard and bool(hazard.get("lethal_if_ignored", False)) and (already_warned or already_damaged):
+    # Fair danger: lethal ONLY if player ignored an explicit spotted hazard warning OR pushed a fast hazard while already suit-damaged!
+    if fast_triggers and bool(hazard.get("lethal_if_ignored", False)) and (already_warned or already_damaged):
         lethal_text = str(hazard.get("lethal_result") or "A catastrophic hull blowback breaches your suit.")
         event_log.append(
             sim_time=after_time,
@@ -1618,13 +1809,27 @@ def execute_work_compartment(
     damage_scrip = 0
     hazard_tell = ""
     if triggers_hazard:
-        frac = float(hazard.get("blind_loot_fraction", 0.25))
-        val_gained = int(round(int(act_cfg.get("base_value", 0)) * frac))
-        water_t = 0
-        damage_scrip = int(hazard.get("blind_damage_scrip", 90))
-        hazard_tell = str(hazard.get("tell") or "")
-        summary_text = str(hazard.get("blind_result") or act_cfg.get("summary") or "")
-        tdelta = int(hazard.get("blind_trust_delta", -10))
+        base_frac = float(hazard.get("blind_loot_fraction", 0.25))
+        if blind_careful_triggers:
+            # Going slowly without looking first still walks into an unspotted hazard:
+            # non-lethal blowback, damaged suit, lost water, and less than half the haul.
+            frac = min(0.45, max(base_frac, 0.4))
+            val_gained = int(round(int(act_cfg.get("base_value", 0)) * frac))
+            water_t = 0
+            damage_scrip = max(15, int(round(int(hazard.get("blind_damage_scrip", 90)) * 0.7)))
+            hazard_tell = str(hazard.get("tell") or "")
+            raw_res = str(hazard.get("blind_result") or act_cfg.get("summary") or "")
+            summary_text = (
+                f"Working blind without inspecting first, moving slowly did not keep you clear of an unspotted hazard: {raw_res}"
+            )
+            tdelta = int(round(int(hazard.get("blind_trust_delta", -10)) * 0.6))
+        else:
+            val_gained = int(round(int(act_cfg.get("base_value", 0)) * base_frac))
+            water_t = 0
+            damage_scrip = int(hazard.get("blind_damage_scrip", 90))
+            hazard_tell = str(hazard.get("tell") or "")
+            summary_text = str(hazard.get("blind_result") or act_cfg.get("summary") or "")
+            tdelta = int(hazard.get("blind_trust_delta", -10))
         if tdelta != 0:
             apply_capped_trust_gain(
                 conn,
@@ -1694,6 +1899,17 @@ def execute_work_compartment(
         },
     )
 
+    cur_bal = account_balance(conn, player_id)
+    tally_note = (
+        f"Added +{val_gained} scrip gross hardware"
+        + (f" and +{water_t}t water" if water_t > 0 else "")
+        + " to the ship's salvage tally (settled on return to Ceres; 0 scrip charged now)."
+        + (
+            f" Suit/clinic repair bill owed on docking: {damage_scrip} scrip (not charged yet)."
+            if damage_scrip > 0
+            else ""
+        )
+    )
     out: dict[str, Any] = {
         "compartment_id": cid,
         "compartment_name": comp["name"],
@@ -1703,6 +1919,12 @@ def execute_work_compartment(
         "water_tonnes": water_t,
         "hazard_triggered": triggers_hazard,
         "damage_bill_scrip": damage_scrip,
+        "charged_now_scrip": 0,
+        "damage_owed_on_return_scrip": damage_scrip,
+        "settlement_status": "tally_only_settled_on_return",
+        "haul_tally_note": tally_note,
+        "balance": cur_bal,
+        "ledger_changes_during_step": step_ledger,
         "summary": summary_text,
         "skill": {
             "id": sk_id,
@@ -1829,23 +2051,24 @@ def execute_return_from_wreck(
         )
 
     transit_h = int(wreck.get("transit_hours_one_way", 6))
+    prev_lid = _max_player_ledger_id(conn, player_id)
     advance_fn(add_duration(sim_time, minutes=transit_h * 60), reason=f"salvage_transit_back:{wreck['id']}")
     after_time = get_meta(conn, "current_time") or add_duration(sim_time, minutes=transit_h * 60)
+    step_ledger = _ledger_changes_since(conn, player_id, prev_lid)
 
-    wm = water_market_snapshot(conn, after_time)
-    hw_val = int(run["haul_value"])
-    water_t = int(run["water_tonnes"])
-    water_val = water_t * int(wm["propellant_price_scrip_per_t"])
-    gross_haul = hw_val + water_val
-
-    share_pct = int(run["share_pct"])
-    role = str(run["role"])
-    player_haul_share = int(round(gross_haul * (share_pct / 100.0)))
-    stipend = SPARE_HAND_STIPEND if role == "spare_hand" else 0
-    sanaa_share = max(0, gross_haul - player_haul_share)
+    est = compute_salvage_settlement(conn, run, after_time)
+    hw_val = est["hardware_scrip"]
+    water_t = est["water_tonnes"]
+    water_rate = est["water_price_scrip_per_t"]
+    gross_haul = est["gross_haul_scrip"]
+    did_work = est["did_work"]
+    share_pct = est["share_pct"]
+    player_haul_share = est["player_share_scrip"]
+    stipend = est["stipend_scrip"]
+    sanaa_share = est["sanaa_share_scrip"]
 
     # Settle haul shares via external:cargo-settlement (real market clearing, conservation preserved)
-    total_haul_pay = player_haul_share + stipend
+    total_haul_pay = est["player_haul_pay"]
     if total_haul_pay > 0:
         transfer_money(
             conn,
@@ -1903,6 +2126,29 @@ def execute_return_from_wreck(
             )
         hf = comp_finds.get(fid) or {}
         ch_def = next((x for x in (hf.get("choices") or []) if str(x.get("id")) == cid), {})
+        delayed_grant = ch_def.get("delayed_insurer_grant")
+        if payout == 0 and isinstance(delayed_grant, dict) and int(delayed_grant.get("amount_scrip") or 0) > 0:
+            delay_h = max(24, int(delayed_grant.get("delay_hours") or 72))
+            due_iso = add_duration(after_time, minutes=delay_h * 60)
+            schedule_due_event(
+                event_log,
+                due_id=f"salvage_grant:{player_id}:{wreck['id']}:{fid}:{cid}",
+                due_time=due_iso,
+                kind="salvage_post_return_grant",
+                priority=PRIORITY_OBLIGATION,
+                sim_time=after_time,
+                payload={
+                    "player_id": player_id,
+                    "wreck_id": wreck["id"],
+                    "find_id": fid,
+                    "choice_id": cid,
+                    "amount_scrip": int(delayed_grant["amount_scrip"]),
+                    "description": str(
+                        delayed_grant.get("description")
+                        or f"Independent insurer/family reimbursement ({wreck['name']})"
+                    ),
+                },
+            )
         for target_npc, tdelta in (ch_def.get("trust_deltas") or {}).items():
             td = int(tdelta)
             if td != 0:
@@ -1990,17 +2236,24 @@ def execute_return_from_wreck(
             },
         )
 
-    summary_parts = [
-        f"Second Thought docks at North Berths from {wreck['name']}.",
-        f"Gross haul: {gross_haul} scrip ({hw_val} hardware + {water_t}t water at {wm['propellant_price_scrip_per_t']} scrip/t).",
-        f"Your share ({share_pct}%{f' + {stipend} stipend' if stipend else ''}): {total_haul_pay} scrip.",
-    ]
+    if not did_work:
+        summary_parts = [
+            f"Second Thought docks at North Berths from {wreck['name']}.",
+            "No compartments were worked and nothing was hauled; no share or stipend was paid.",
+        ]
+    else:
+        summary_parts = [
+            f"Second Thought docks at North Berths from {wreck['name']}.",
+            f"Gross haul: {gross_haul} scrip ({hw_val} hardware + {water_t}t water at {water_rate} scrip/t).",
+            f"Bunkering: 0 scrip (covered by Second Thought). Your share ({share_pct}%{f' + {stipend} stipend' if stipend else ''}): {total_haul_pay} scrip.",
+        ]
     if damage_paid > 0:
         summary_parts.append(f"Suit repair & clinic patch cost {damage_paid} scrip.")
     if probate_note:
         summary_parts.append(probate_note)
     summary_text = " ".join(summary_parts)
 
+    run_status = "completed" if did_work else "returned_empty"
     event_log.append(
         sim_time=after_time,
         event_type="salvage_run_completed",
@@ -2012,7 +2265,7 @@ def execute_return_from_wreck(
             "player_id": player_id,
             "wreck_id": wreck["id"],
             "wreck_name": wreck["name"],
-            "status": "completed",
+            "status": run_status,
             "gross_haul": gross_haul,
             "player_haul_pay": total_haul_pay,
             "sanaa_share": sanaa_share,
@@ -2030,12 +2283,43 @@ def execute_return_from_wreck(
         "gross_haul_scrip": gross_haul,
         "hardware_scrip": hw_val,
         "water_tonnes": water_t,
-        "water_price_scrip_per_t": wm["propellant_price_scrip_per_t"],
+        "water_price_scrip_per_t": water_rate,
+        "bunkering_deduction_scrip": 0,
         "player_haul_pay": total_haul_pay,
         "sanaa_share": sanaa_share,
         "find_settlements": find_settlements,
         "damage_paid_scrip": damage_paid,
         "probate_note": probate_note,
         "balance": account_balance(conn, player_id),
+        "ledger_changes_during_step": step_ledger,
         "summary": summary_text,
     }
+
+
+def handle_due_event_salvage_post_return_grant(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    payload: dict[str, Any],
+    sim_time: str,
+) -> None:
+    """Process an independent delayed insurer/family settlement through the money gateway (never attached to the choice)."""
+    pid = str(payload.get("player_id") or "")
+    amt = int(payload.get("amount_scrip") or 0)
+    if not pid or amt <= 0:
+        return
+    prow = conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone()
+    if prow is None or str(prow["status"]) != "alive":
+        return
+    transfer_money(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        from_account="external:cargo-settlement",
+        to_account=pid,
+        amount=amt,
+        description=str(payload.get("description") or "Independent salvage filing reimbursement"),
+        entry_type="salvage_insurer_grant",
+        actor_id="system",
+        location_id=SALVAGE_EXCHANGE_PLACE_ID,
+    )
