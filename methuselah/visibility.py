@@ -2458,6 +2458,7 @@ def view_check(
             "ledger": "ledger",
             "knowledge": "knowledge",
             "obligations": "obligations",
+            "appointments_and_queue": "appointments and pending events",
             "rebuild_matches_live": "rebuild",
         }
         failed = [label for key, label in labels.items() if checks.get(key) is False]

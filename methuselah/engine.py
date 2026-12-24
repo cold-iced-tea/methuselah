@@ -3394,15 +3394,12 @@ class Engine:
             return view_ledger(self.conn, self._player_id(), storyteller=storyteller)
 
     def check(self, *, storyteller: bool = False) -> dict[str, Any]:
-        """Verify event hash chain, double-entry ledger, knowledge provenance, and exact rebuild equality."""
+        """Verify event hash chain, ledger, knowledge, obligations, appointments/queue, and rebuild equality."""
         with self._read_tx():
             self._ensure_loaded()
             require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
             sealed = is_save_sealed(self.conn)
-            chain_errors = self.log.verify_chain()
-            ledger_errors = verify_ledger(self.conn)
-            knowledge_errors = verify_knowledge(self.conn)
-            obligation_errors = verify_obligations(self.conn)
+            checks, all_errors = saves.run_full_integrity_checks(self.conn, self.log)
 
             # Rebuild into a fresh in-memory SQLite DB and compare every derived table row-for-row!
             live_snap = snapshot_derived_state(self.conn)
@@ -3424,17 +3421,12 @@ class Engine:
                         f"(live={len(live_rows)} rows, rebuilt={len(rebuilt_snap.get(table, []))} rows)"
                     )
 
-            all_errors = chain_errors + ledger_errors + knowledge_errors + obligation_errors + rebuild_errors
+            checks["rebuild_matches_live"] = len(rebuild_errors) == 0
+            all_errors = all_errors + rebuild_errors
             full_result = {
                 "ok": len(all_errors) == 0,
                 "event_count": self.log.last_seq(),
-                "checks": {
-                    "event_chain": len(chain_errors) == 0,
-                    "ledger": len(ledger_errors) == 0,
-                    "knowledge": len(knowledge_errors) == 0,
-                    "obligations": len(obligation_errors) == 0,
-                    "rebuild_matches_live": len(rebuild_errors) == 0,
-                },
+                "checks": checks,
                 "errors": all_errors,
             }
             return view_check(full_result, storyteller=storyteller, sealed=sealed)
