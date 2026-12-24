@@ -1056,6 +1056,59 @@ class SealedNarratorTests(unittest.TestCase):
         acts_absent = [a["id"] for a in json.loads(_cli(save_absent, "act", json_mode=True).stdout)["data"]["actions"]]
         self.assertNotIn("check-counter-slate", acts_absent)
 
+    def test_pass_through_rooms_on_longer_walk_are_not_marked_seen(self) -> None:
+        """Fault 5: Passing through a room on a longer walk does not mark its description or people seen; stopping does."""
+        save = self.scratch / "passthrough_seen.db"
+        self.assertEqual(
+            _cli(save, "new", "--sealed", "--seed", "101", "--clock", "test", "--player", "Alex").returncode,
+            0,
+        )
+        # Advance to 08:30 so Docks Concourse and Repair Yard are open and populated
+        self.assertEqual(_cli(save, "wait", "100m", "--through").returncode, 0)
+        # Stop at Wanjiru's Counter (opening scene + turn-start scene)
+        sc0 = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertFalse(sc0["place"]["description_seen"])
+        sc0_stop = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertTrue(sc0_stop["place"]["description_seen"])
+
+        # Walk through Docks Concourse straight to Repair Yard (calling scene after each move as tools/play.py does)
+        self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
+        sc_pass = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertFalse(sc_pass["place"]["description_seen"])
+        self.assertTrue(sc_pass["people"], "Expected people present in Docks Concourse at 08:35")
+        for p in sc_pass["people"]:
+            self.assertFalse(p["description_seen"])
+
+        # Immediately keep walking to Repair Yard without stopping in Docks Concourse
+        self.assertEqual(_cli(save, "move", "repair-yard").returncode, 0)
+        sc_yard1 = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertFalse(sc_yard1["place"]["description_seen"])
+        # Stop at Repair Yard (next turn calls scene there)
+        sc_yard2 = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertTrue(sc_yard2["place"]["description_seen"])
+
+        # Now walk back to Docks Concourse to actually stop: its description, exits, and people must STILL be unseen!
+        self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
+        sc_back = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertFalse(sc_back["place"]["description_seen"], "Pass-through room was wrongly marked description_seen")
+        self.assertFalse(sc_back["place"]["exits_seen"], "Pass-through room exits were wrongly marked exits_seen")
+        self.assertEqual(sc_back["already_described"]["people"], [], "Pass-through people were wrongly marked seen")
+        for p in sc_back["people"]:
+            self.assertFalse(p["description_seen"], f"Pass-through person wrongly marked seen: {p}")
+
+        # Now actually stop in Docks Concourse by talking to someone there, then walk back to Repair Yard
+        first_ref = sc_back["people"][0]["ref"]
+        self.assertEqual(_cli(save, "talk", first_ref, "--topic", "hello").returncode, 0)
+        self.assertEqual(_cli(save, "move", "repair-yard").returncode, 0)
+        sc_yard3 = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertTrue(sc_yard3["place"]["description_seen"], "Previously stopped room should remain seen")
+
+        # Return to Docks Concourse again: NOW it WAS stopped in, so it MUST be marked seen!
+        self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
+        sc_seen = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertTrue(sc_seen["place"]["description_seen"], "Room where player stopped and talked should be seen")
+        self.assertTrue(sc_seen["place"]["exits_seen"])
+
 
 if __name__ == "__main__":
     unittest.main()

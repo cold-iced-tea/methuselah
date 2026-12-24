@@ -2488,6 +2488,7 @@ def _load_scene_seen(conn: sqlite3.Connection, viewer_id: str) -> dict[str, Any]
         "people": {},
         "people_seen_as": {},
         "notices": [],
+        "pending": None,
     }
     try:
         row = conn.execute(
@@ -2501,16 +2502,107 @@ def _load_scene_seen(conn: sqlite3.Connection, viewer_id: str) -> dict[str, Any]
     try:
         loaded = json.loads(row["value"])
         if isinstance(loaded, dict):
+            pend = loaded.get("pending")
             return {
                 "places": dict(loaded.get("places") or {}),
                 "exits": dict(loaded.get("exits") or {}),
                 "people": dict(loaded.get("people") or {}),
                 "people_seen_as": dict(loaded.get("people_seen_as") or {}),
                 "notices": list(loaded.get("notices") or []),
+                "pending": dict(pend) if isinstance(pend, dict) else None,
             }
     except (ValueError, TypeError):
         pass
     return empty
+
+
+def _commit_pending_scene_seen(seen_state: dict[str, Any]) -> None:
+    pend = seen_state.get("pending")
+    if not isinstance(pend, dict):
+        seen_state["pending"] = None
+        return
+    pid = pend.get("place_id")
+    if pid:
+        if pend.get("place_hash"):
+            seen_state["places"][str(pid)] = str(pend["place_hash"])
+        if pend.get("exits_hash"):
+            seen_state["exits"][str(pid)] = str(pend["exits_hash"])
+    for pk, ph in (pend.get("people") or {}).items():
+        if pk:
+            seen_state["people"][str(pk)] = str(ph)
+    for pk, sa in (pend.get("people_seen_as") or {}).items():
+        if pk:
+            seen_state["people_seen_as"][str(pk)] = str(sa)
+    notices = set(seen_state.get("notices") or [])
+    for nid in pend.get("notices") or []:
+        if nid:
+            notices.add(str(nid))
+    seen_state["notices"] = sorted(notices)
+    seen_state["pending"] = None
+
+
+def _latest_arrival_seq(conn: sqlite3.Connection, viewer_id: str, place_id: str) -> int:
+    row = conn.execute(
+        """
+        SELECT seq FROM events
+        WHERE event_type = ? AND actor_id = ? AND location_id = ?
+        ORDER BY seq DESC LIMIT 1
+        """,
+        ("person_moved", viewer_id, place_id),
+    ).fetchone()
+    return int(row["seq"]) if row is not None else 0
+
+
+def _player_stopped_in_pending_place(
+    conn: sqlite3.Connection, viewer_id: str, pending: dict[str, Any]
+) -> bool:
+    """Return True iff the player actually stopped in `pending['place_id']` before leaving
+    (performed any non-move action or waited there), rather than passing straight through on a walk.
+    """
+    pend_place = str(pending.get("place_id") or "")
+    arrived_seq = int(pending.get("arrived_seq", 0))
+    if not pend_place:
+        return False
+    dep = conn.execute(
+        """
+        SELECT seq FROM events
+        WHERE event_type = ? AND actor_id = ? AND seq > ? AND location_id != ?
+        ORDER BY seq ASC LIMIT 1
+        """,
+        ("person_moved", viewer_id, arrived_seq, pend_place),
+    ).fetchone()
+    if dep is None:
+        return True
+    dep_seq = int(dep["seq"])
+
+    act_row = conn.execute(
+        """
+        SELECT 1 FROM events
+        WHERE seq > ? AND seq < ? AND actor_id = ?
+          AND event_type NOT IN (?, ?)
+        LIMIT 1
+        """,
+        (arrived_seq, dep_seq, viewer_id, "person_moved", "notice_observed"),
+    ).fetchone()
+    if act_row is not None:
+        return True
+
+    clk_rows = conn.execute(
+        """
+        SELECT payload_json FROM events
+        WHERE seq > ? AND seq < ? AND event_type = ?
+        """,
+        (arrived_seq, dep_seq, "clock_advanced"),
+    ).fetchall()
+    for cr in clk_rows:
+        try:
+            cp = json.loads(cr["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        reason = str(cp.get("reason") or "")
+        if not (reason.startswith("move:") or reason.startswith("walk:")):
+            return True
+    return False
 
 
 def _save_scene_seen(conn: sqlite3.Connection, viewer_id: str, state: dict[str, Any]) -> None:
@@ -2545,6 +2637,15 @@ def view_scene(
     viewer_id = str(player_row["id"])
     place_id = str(player_row["location_id"])
     seen_state = _load_scene_seen(conn, viewer_id)
+    cur_arrived_seq = _latest_arrival_seq(conn, viewer_id, place_id)
+    pend = seen_state.get("pending")
+    if isinstance(pend, dict):
+        if pend.get("place_id") == place_id and int(pend.get("arrived_seq", -1)) == cur_arrived_seq:
+            _commit_pending_scene_seen(seen_state)
+        elif _player_stopped_in_pending_place(conn, viewer_id, pend):
+            _commit_pending_scene_seen(seen_state)
+        else:
+            seen_state["pending"] = None
     seen_notices = set(seen_state["notices"])
 
     look_data, trace_fact_ids = view_look(
@@ -2555,8 +2656,6 @@ def view_scene(
     exits_hash = _scene_digest(place_obj.get("exits", []))
     place_obj["description_seen"] = seen_state["places"].get(place_id) == place_desc_hash
     place_obj["exits_seen"] = seen_state["exits"].get(place_id) == exits_hash
-    seen_state["places"][place_id] = place_desc_hash
-    seen_state["exits"][place_id] = exits_hash
     look_data["place"] = place_obj
 
     authored_sd = _authored_stage_directions_map(conn)
@@ -2570,6 +2669,8 @@ def view_scene(
         if r["opaque_ref"]
     }
     people_with_dirs: list[dict[str, Any]] = []
+    pending_people: dict[str, str] = {}
+    pending_people_seen_as: dict[str, str] = {}
     for p_entry in look_data["people"]:
         prow = present_rows.get(str(p_entry.get("id") or "")) or present_by_ref.get(str(p_entry.get("ref") or ""))
         enriched = dict(p_entry)
@@ -2587,8 +2688,8 @@ def view_scene(
         enriched["description_seen"] = bool(pkey and seen_state["people"].get(pkey) == p_desc_hash)
         enriched["activity_changed"] = bool(prev_seen_as is not None and prev_seen_as != cur_seen_as)
         if pkey:
-            seen_state["people"][pkey] = p_desc_hash
-            seen_state["people_seen_as"][pkey] = cur_seen_as
+            pending_people[pkey] = p_desc_hash
+            pending_people_seen_as[pkey] = cur_seen_as
         people_with_dirs.append(enriched)
     look_data["people"] = people_with_dirs
     jobs_data = view_jobs(conn, viewer_id, storyteller=False)
@@ -2641,6 +2742,7 @@ def view_scene(
 
     # Strip raw fact IDs from scene traces (replace with opaque note ref if present)
     safe_traces: list[dict[str, Any]] = []
+    pending_notices: list[str] = []
     for tr in look_data.get("traces", []):
         nid = str(tr.get("id") or "")
         entry: dict[str, Any] = {
@@ -2653,12 +2755,20 @@ def view_scene(
             "already_seen": bool(nid and nid in seen_notices),
         }
         if nid:
-            seen_notices.add(nid)
+            pending_notices.append(nid)
         if tr.get("fact"):
             entry["note"] = fact_note_ref(conn, str(tr["fact"]))
         safe_traces.append(entry)
 
-    seen_state["notices"] = sorted(seen_notices)
+    seen_state["pending"] = {
+        "place_id": place_id,
+        "arrived_seq": cur_arrived_seq,
+        "place_hash": place_desc_hash,
+        "exits_hash": exits_hash,
+        "people": pending_people,
+        "people_seen_as": pending_people_seen_as,
+        "notices": sorted(set(pending_notices)),
+    }
     _save_scene_seen(conn, viewer_id, seen_state)
 
     scene_payload: dict[str, Any] = {
