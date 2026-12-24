@@ -55,7 +55,10 @@ class TestSlowCampaignIntegrity(MethuselahTestCase):
                 action_count += 2
 
             # 7-8: proposed and declined action (must leave state clean)
-            dprop = self.assert_ok(self.cli(save, "pay", "tunde-bhatt", "5", "--for", f"declined-{cycle}"))
+            if cycle < 6:
+                dprop = self.assert_ok(self.cli(save, "pay", "tunde-bhatt", "5", "--for", f"declined-{cycle}"))
+            else:
+                dprop = self.assert_ok(self.cli(save, "promise", "add", "--to", "wanjiru-lindqvist", "--text", f"declined-{cycle}"))
             dpid = find_proposal_id(dprop)
             if dpid:
                 self.assert_ok(self.cli(save, "decline", dpid))
