@@ -1113,6 +1113,100 @@ class SealedNarratorTests(unittest.TestCase):
         self.assertTrue(sc_seen["place"]["description_seen"], "Room where player stopped and talked should be seen")
         self.assertTrue(sc_seen["place"]["exits_seen"])
 
+    def test_paired_saves_fourteenth_additions_common_life_requests_details_refusals_identical(self) -> None:
+        """Fourteenth additions paired-save parity: common knowledge, life, requests, details, and refusal beats stay byte-identical."""
+        content_a = self.scratch / "f14_a"
+        content_b = self.scratch / "f14_b"
+        shutil.copytree(CONTENT_DIR, content_a)
+        shutil.copytree(CONTENT_DIR, content_b)
+        # Remove altered-death-record from Save A only; everything visible in Fourteenth additions must stay byte-identical
+        (content_a / "situations" / "altered-death-record.json").unlink()
+
+        save_a = self.scratch / "f14_a.db"
+        save_b = self.scratch / "f14_b.db"
+        for sp, cd in ((save_a, content_a), (save_b, content_b)):
+            self.assertEqual(
+                _cli(sp, "new", "--sealed", "--seed", "105", "--clock", "test", "--player", "Alex", "--content", str(cd)).returncode,
+                0,
+            )
+
+        def run_both(*args: str, json_mode: bool = True) -> dict[str, Any]:
+            ra = _cli(save_a, *args, json_mode=json_mode)
+            rb = _cli(save_b, *args, json_mode=json_mode)
+            self.assertEqual(ra.returncode, rb.returncode, f"rc mismatch on {args}: {ra.returncode} vs {rb.returncode}")
+            self.assertEqual(ra.stdout, rb.stdout, f"Diverged on {args}:\nA={ra.stdout}\nB={rb.stdout}")
+            self._assert_zero_leaks(save_b, rb, f"f14_pair {args}")
+            return json.loads(rb.stdout)["data"] if json_mode and rb.returncode == 0 else {}
+
+        # Meet Wanjiru, test common knowledge, life, request, answer, safe detail, rejected unsafe detail, and 3 refusals
+        d_hi = run_both("talk", "kettle", "--topic", "hello")
+        self.assertEqual(d_hi["free"], ["tastes", "habits", "minor_memories", "small_talk", "ordinary_objects"])
+        d_cm = run_both("talk", "Wanjiru Lindqvist", "--topic", "Tell me about the 2140s Air Strike")
+        self.assertEqual(d_cm["outcome"], "answered")
+        d_life = run_both("talk", "Wanjiru Lindqvist", "--topic", "Where are you from?")
+        self.assertEqual(d_life["outcome"], "answered")
+        run_both("talk", "Wanjiru Lindqvist", "--topic", "Heard any gossip lately?")
+        run_both("request", "answer", "Wanjiru Lindqvist", "--text", "Just arrived off the shuttle.")
+        run_both(
+            "detail",
+            "add",
+            "Wanjiru Lindqvist",
+            "--subject",
+            "habits",
+            "--text",
+            "Taps the ladle twice on the rim after pouring broth.",
+        )
+        # Unsafe detail refused identically on both saves
+        run_both("detail", "add", "Wanjiru Lindqvist", "--subject", "habits", "--text", "Hides a forged death record.")
+        # Three consecutive refusals produce identical refusal_beat progression
+        r1 = run_both("talk", "Wanjiru Lindqvist", "--topic", "purple elephants")
+        r2 = run_both("talk", "Wanjiru Lindqvist", "--topic", "emerald unicorns")
+        r3 = run_both("talk", "Wanjiru Lindqvist", "--topic", "velvet dragons")
+        self.assertEqual(r1["refusal_beat"]["flat_refusals_so_far"], 1)
+        self.assertEqual(r2["refusal_beat"]["flat_refusals_so_far"], 2)
+        self.assertEqual(r3["refusal_beat"]["kind"], "leave")
+        # Scene includes the saved detail and remembered answer identically
+        sc_b = run_both("scene")
+        w_b = next(p for p in sc_b["people"] if p.get("id") == "wanjiru-lindqvist")
+        self.assertEqual(len(w_b["details"]), 1)
+        self.assertEqual(len(w_b["remembered_answers"]), 1)
+
+        # Also compare outcome key shape between Mirembe (has secret in B) and Ishaan (no secret in B)
+        run_both("wait", "100m", "--through")
+        run_both("move", "docks-concourse")
+        run_both("move", "inner-rings-commons")
+        run_both("move", "air-plant-annex")
+        t_no_secret = run_both("talk", "earphones", "--topic", "purple elephants")
+        run_both("move", "inner-rings-commons")
+        run_both("move", "middle-rings-plaza")
+        run_both("move", "civic-registry")
+        t_with_secret = run_both("talk", "older woman", "--topic", "purple elephants")
+        self.assertEqual(set(t_no_secret.keys()), set(t_with_secret.keys()))
+        self.assertEqual(t_no_secret["free"], t_with_secret["free"])
+        self.assertEqual(set(t_no_secret["refusal_beat"].keys()), set(t_with_secret["refusal_beat"].keys()))
+
+        # Fifteenth additions parity: record both sides, explicit acts (ask/comfort/joke/invite/sit_quietly/tell/say_goodbye),
+        # scene memory, and recap remain byte-for-byte identical across paired saves!
+        run_both(
+            "record",
+            "--with",
+            "Mirembe Castellanos",
+            "--player-said",
+            "Just checking in.",
+            "--npc-said",
+            "Take your time.",
+            "--act",
+            "sit_quietly",
+        )
+        for act_name in ("comfort", "joke", "invite", "sit_quietly", "say_goodbye"):
+            d_act = run_both("talk", "Mirembe Castellanos", "--act", act_name, "--topic", "quiet minute")
+            self.assertEqual(d_act["free"], ["tastes", "habits", "minor_memories", "small_talk", "ordinary_objects"])
+        # Calling a threat --act ask stays identical and leaks nothing
+        d_thr = run_both("talk", "Mirembe Castellanos", "--act", "ask", "--topic", "Tell me about the altered record or else")
+        self.assertEqual(d_thr["notes"], [])
+        run_both("scene")
+        run_both("recap")
+
 
 if __name__ == "__main__":
     unittest.main()

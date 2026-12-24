@@ -1906,6 +1906,11 @@ PLAYER_VISIBLE_EVENT_TYPES = frozenset(
         "action_executed",
         "improvised_attempt_applied",
         "person_moved",
+        "person_detail_recorded",
+        "person_request_raised",
+        "person_request_updated",
+        "player_question_answered",
+        "person_exchange_recorded",
         "campaign_unsealed",
     }
 )
@@ -2002,6 +2007,16 @@ def _project_event_for_viewer(
 
     elif etype in ("job_taken", "job_worked", "job_progress", "meal_received", "notice_observed"):
         if actor != viewer_id and payload.get("person_id") != viewer_id:
+            return None
+        safe_payload = payload
+
+    elif etype in ("person_detail_recorded", "person_request_raised", "person_request_updated", "player_question_answered"):
+        if actor != viewer_id and payload.get("person_id") not in met_ids:
+            return None
+        safe_payload = payload
+
+    elif etype == "person_exchange_recorded":
+        if actor != viewer_id and payload.get("player_id") != viewer_id:
             return None
         safe_payload = payload
 
@@ -2668,6 +2683,14 @@ def view_scene(
         for r in present_rows.values()
         if r["opaque_ref"]
     }
+    from methuselah.details_and_requests import (
+        person_details_list,
+        person_memory_for_viewer,
+        person_remembered_answers,
+        person_visible_requests,
+    )
+
+    met_ids_scene = met_person_ids(conn, viewer_id)
     people_with_dirs: list[dict[str, Any]] = []
     pending_people: dict[str, str] = {}
     pending_people_seen_as: dict[str, str] = {}
@@ -2676,6 +2699,22 @@ def view_scene(
         enriched = dict(p_entry)
         if prow is not None:
             enriched["directions"] = _directions_for_person(prow, authored_sd)
+            p_details = person_details_list(conn, str(prow["id"]))
+            if p_details:
+                enriched["details"] = [{"subject": d["subject"], "text": d["text"]} for d in p_details]
+            p_reqs = person_visible_requests(
+                conn, prow, place_id=place_id, sim_time=sim_time, include_unraised=False
+            )
+            if p_reqs:
+                enriched["requests"] = p_reqs
+            p_ans = person_remembered_answers(conn, str(prow["id"]))
+            if p_ans:
+                enriched["remembered_answers"] = [
+                    {"question": a["question"], "answer": a["answer"]} for a in p_ans
+                ]
+            p_mem = person_memory_for_viewer(conn, viewer_id, prow, met_ids_scene)
+            if p_mem is not None:
+                enriched["memory"] = p_mem
         pkey = str(enriched.get("ref") or enriched.get("id") or "")
         p_desc_hash = _scene_digest(
             {
@@ -3007,7 +3046,7 @@ def _strip_believes_false_prefix(text: str) -> str:
     return format_belief_for_player(text)
 
 
-_PLAYER_ECHO_KEYS = frozenset({"topic", "by_player", "reason"})
+_PLAYER_ECHO_KEYS = frozenset({"topic", "by_player", "reason", "answer", "player_said", "npc_said", "subject"})
 _SPOKEN_PROSE_KEYS = frozenset(
     {"says", "reaction", "statement", "belief", "reply", "text", "label", "summary", "title", "description"}
 )
@@ -3018,13 +3057,15 @@ def _is_pure_player_authored_field(parent_obj: dict[str, Any], key: str, parent_
     if key in _PLAYER_ECHO_KEYS:
         return True
     if key == "text":
-        # Transcripts (`record` / `transcript_recorded`) and improvised attempt text
+        # Transcripts (`record` / `transcript_recorded`), improvised attempt text, and per-person details
         if (
             "with" in parent_obj
             or "with_person_id" in parent_obj
             or "acts" in parent_obj
             or "step_count" in parent_obj
-            or parent_obj.get("type") == "improvised_attempt_applied"
+            or "subject" in parent_obj
+            or parent_key == "details"
+            or parent_obj.get("type") in ("improvised_attempt_applied", "person_detail_recorded")
         ):
             return True
     if key == "note" and "promise_id" in parent_obj and "status" in parent_obj:
@@ -3157,6 +3198,10 @@ def project_output_for_viewer(
                 if k == "person" and isinstance(v, dict) and v.get("name"):
                     # `talk` response: the player just met this person.
                     out[k] = v
+                    continue
+                if isinstance(v, list) and k == "kindnesses" and "introduced" in obj:
+                    # Pure player-authored payment/meal descriptions in person memory: never scan for tokens
+                    out[k] = [unprotect_player_text(item) if isinstance(item, str) else item for item in v]
                     continue
                 if isinstance(v, list) and k in ("doing", "promises", "obligations", "sentences") and "sentences" in obj:
                     # Recap lists combine engine `[[person:...]]` tokens with protected player text:

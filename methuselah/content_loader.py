@@ -77,6 +77,7 @@ def load_content_bundle(content_dir: str | Path) -> dict[str, Any]:
     skills = _load_json_dir(root / "skills")
     courses = _load_json_dir(root / "courses")
     shift_events = _load_json_dir(root / "shift_events")
+    common = _load_json_dir(root / "common")
 
     if not places:
         raise ContentValidationError(f"No place files found in {root / 'places'}")
@@ -188,6 +189,15 @@ def load_content_bundle(content_dir: str | Path) -> dict[str, Any]:
             )
         situation_ids.add(sid)
 
+    common_ids: set[str] = set()
+    for c in common:
+        cid = _check_id(c, "common")
+        if cid in common_ids:
+            raise ContentValidationError(f"Duplicate common knowledge id: {cid}")
+        if not c.get("account") or not isinstance(c.get("ask"), list) or not c["ask"]:
+            raise ContentValidationError(f"Common knowledge {cid} missing ask or account")
+        common_ids.add(cid)
+
     start_time = world_cfg.get("start_time")
     if not start_time and opening_cfg:
         start_time = opening_cfg.get("start_time") or opening_cfg.get("epoch")
@@ -224,4 +234,5 @@ def load_content_bundle(content_dir: str | Path) -> dict[str, Any]:
         "skills": skills or world_cfg.get("skills", []),
         "courses": courses or world_cfg.get("courses", []),
         "shift_events": shift_events or world_cfg.get("shift_events", []),
+        "common": common,
     }
