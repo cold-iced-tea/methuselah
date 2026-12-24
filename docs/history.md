@@ -54,6 +54,19 @@ Earth is not one country (proposed; Kash undecided). The powers share a treaty p
 - A share is a **physical thing**, an old-fashioned certificate you can hold (Kash). It can change hands, and some have been gamed or lost, but parting with one is nearly unthinkable. A family would have to have lost everything (Kash).
 - **The duty clause** (Kash: keep it disputed, and let players settle it). In 2105 every share came with a duty: one shift a month keeping the station alive. It is still law. Checked-out families pay newcomers to work it for them. An old line says whoever does the duty holds the share, and nobody has settled what that means.
 
+## A merchant republic
+
+(Kash) What's old is new again. Ceres is close to a Florence or a Venice: a merchant republic that runs on patronage, on who you know and how you climb.
+
+Proposed ways this shows in play:
+- **Houses and clients.** A serious family or a company takes you on. It vouches for you, opens a door, lends, pays a lawyer. In return you turn up, carry messages, take its side and inherit its enemies.
+- **Favors are debts between named people**, remembered and passed to heirs. They are never a score or a currency.
+- **Letters of introduction** carry the writer's name. If you disgrace yourself, it costs them.
+- **The old Venetian venture.** An investor who stays home funds a traveler with no money, and they split the profit. This is how a poor newcomer gets a first voyage.
+- **The checked-out families** match Venice's poor nobles, who kept their seats and sold their votes.
+- **The trades** license work, and the best of them get their people heard by the council.
+- There are rival houses, and a slower way up without any patron, so nobody is locked out by one bad evening.
+
 ## How the world starts
 
 (Kash) The world opens in a stable state, or nearly so. We watch what players do to it. There are no tracks to follow. If the game grows, players should be able to run for office and take over the government by means that already exist in the world.
