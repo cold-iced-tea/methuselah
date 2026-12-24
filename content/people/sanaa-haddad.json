@@ -175,23 +175,6 @@
     },
     {
       "ask": [
-        "lease",
-        "petra",
-        "charter",
-        "ravi",
-        "kestrel",
-        "prices"
-      ],
-      "says": "Winch lease at Petra's runs 480 a quarter. I'll take a crew out to restart a dead rig for 600 if somebody puts the charter in writing.",
-      "when": [
-        {
-          "type": "always"
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
         "iron lantern",
         "iron-lantern",
         "harun",

@@ -139,32 +139,6 @@
   ],
   "knows": [
     {
-      "fact": "leocadia-estate-frozen",
-      "belief": true,
-      "source": "document:civic-registry:probate-nwosu",
-      "learned_at": "2260-08-10T11:30",
-      "keep_source_private": false,
-      "willing_when": [
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "asked_about",
-              "topic": "estate"
-            },
-            {
-              "type": "asked_about",
-              "topic": "naomi"
-            },
-            {
-              "type": "asked_about",
-              "topic": "copy"
-            }
-          ]
-        }
-      ]
-    },
-    {
       "fact": "leocadia-same-legal-person",
       "belief": false,
       "source": "document:civic-registry:probate-nwosu",
@@ -186,14 +160,14 @@
         "name",
         "you"
       ],
-      "says": "Leocadia Nwosu. Eight months awake in a fresh body, forty-one years remembered. Under Ceres law that makes me a newcomer.",
+      "says": "Leocadia Nwosu. Eight months awake in a fresh body, forty-one years remembered. Used to run freight factoring before the copy—under Ceres law, a copy starts from zero.",
       "when": [
         {
           "type": "always"
         }
       ],
       "reveals": "leocadia-same-legal-person",
-      "conveys": "Leocadia Nwosu said she has been awake eight months in a fresh body with forty-one years of memories, making her a newcomer under Ceres law."
+      "conveys": "Leocadia Nwosu said she is a copy with forty-one years of memories, and under Ceres law a copy starts from zero."
     },
     {
       "ask": [
@@ -210,214 +184,6 @@
       ],
       "reveals": "leocadia-same-legal-person",
       "conveys": "Leocadia Nwosu said under Ceres law a copy starts from zero as a new legal person, and her former name still sits in probate."
-    },
-    {
-      "ask": [
-        "estate",
-        "probate",
-        "money",
-        "law",
-        "ceres",
-        "prices"
-      ],
-      "says": "Private estate figures stay between me and the Registry.",
-      "when": [
-        {
-          "type": "not",
-          "cond": {
-            "type": "any",
-            "conds": [
-              {
-                "type": "trust_at_least",
-                "person": "leocadia-nwosu",
-                "other": "$player",
-                "min": 10
-              },
-              {
-                "type": "asked_about",
-                "topic": "estate"
-              },
-              {
-                "type": "asked_about",
-                "topic": "probate"
-              },
-              {
-                "type": "person_knows",
-                "person": "$player",
-                "fact": "leocadia-estate-frozen"
-              }
-            ]
-          }
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "estate",
-        "probate",
-        "money",
-        "law",
-        "ceres",
-        "prices"
-      ],
-      "says": "Ceres gave the estate—3,800 scrip residual and the flat—to my daughter. The final release is still waiting on her signature.",
-      "when": [
-        {
-          "type": "value_compare",
-          "subject": "civic-registry",
-          "key": "meeting_held",
-          "op": "==",
-          "value": false
-        },
-        {
-          "type": "value_compare",
-          "subject": "civic-registry",
-          "key": "audit_filed",
-          "op": "==",
-          "value": false
-        },
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "leocadia-nwosu",
-              "other": "$player",
-              "min": 10
-            },
-            {
-              "type": "asked_about",
-              "topic": "estate"
-            },
-            {
-              "type": "asked_about",
-              "topic": "probate"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "leocadia-estate-frozen"
-            }
-          ]
-        }
-      ],
-      "reveals": "leocadia-estate-frozen",
-      "conveys": "Leocadia Nwosu said Ceres gave the estate (3,800 scrip residual and the flat) to her daughter, and the final release still waits on her signature."
-    },
-    {
-      "ask": [
-        "estate",
-        "probate",
-        "money",
-        "law",
-        "ceres",
-        "prices"
-      ],
-      "says": "We finally spoke face to face. It didn't undo the funeral, though it broke the silence.",
-      "when": [
-        {
-          "type": "value_compare",
-          "subject": "civic-registry",
-          "key": "meeting_held",
-          "op": "==",
-          "value": true
-        },
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "leocadia-nwosu",
-              "other": "$player",
-              "min": 10
-            },
-            {
-              "type": "asked_about",
-              "topic": "estate"
-            },
-            {
-              "type": "asked_about",
-              "topic": "probate"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "leocadia-estate-frozen"
-            }
-          ]
-        }
-      ],
-      "reveals": "leocadia-estate-frozen",
-      "conveys": "Leocadia Nwosu said she and her daughter finally spoke face to face."
-    },
-    {
-      "ask": [
-        "estate",
-        "probate",
-        "money",
-        "law",
-        "ceres",
-        "prices"
-      ],
-      "says": "The ethics review put the registry filings on hold.",
-      "when": [
-        {
-          "type": "value_compare",
-          "subject": "civic-registry",
-          "key": "audit_filed",
-          "op": "==",
-          "value": true
-        },
-        {
-          "type": "value_compare",
-          "subject": "civic-registry",
-          "key": "meeting_held",
-          "op": "==",
-          "value": false
-        },
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "leocadia-nwosu",
-              "other": "$player",
-              "min": 10
-            },
-            {
-              "type": "asked_about",
-              "topic": "estate"
-            },
-            {
-              "type": "asked_about",
-              "topic": "probate"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "leocadia-estate-frozen"
-            }
-          ]
-        }
-      ],
-      "reveals": "leocadia-estate-frozen",
-      "conveys": "Leocadia Nwosu said an ethics review put the registry filings on hold."
-    },
-    {
-      "ask": [
-        "naomi",
-        "daughter",
-        "family",
-        "photo"
-      ],
-      "says": "Naomi won't see me. I understand why the Mourners bury who we were, even while I remember braiding her hair. I'd settle for one quiet cup of tea.",
-      "when": [
-        {
-          "type": "always"
-        }
-      ],
-      "reveals": null
     },
     {
       "ask": [
@@ -440,22 +206,6 @@
         "accounting"
       ],
       "says": "I did freight factoring and books for twenty years. Nobody wants to hire a copy whose former name still sits in probate.",
-      "when": [
-        {
-          "type": "always"
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "neighbours",
-        "neighbors",
-        "sunniva",
-        "mirembe",
-        "wanjiru"
-      ],
-      "says": "Sunniva was gentle the morning I woke up. Mirembe has been polite about the calendar. Wanjiru doesn't ask twice before pouring tea.",
       "when": [
         {
           "type": "always"

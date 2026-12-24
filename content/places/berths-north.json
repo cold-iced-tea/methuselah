@@ -5,14 +5,38 @@
   "gravity_g": 0.03,
   "description": "The longer quay where scheduled carriers and working tugs tie up. Overhead gantries hum through loading windows. Departure boards show Earth, Mars, and the Belt circuit in weeks rather than hours.",
   "exits": [
-    {"to": "docks-concourse", "minutes": 6},
-    {"to": "berth-14", "minutes": 10},
-    {"to": "repair-yard", "minutes": 6},
-    {"to": "port-office", "minutes": 8}
+    {
+      "to": "docks-concourse",
+      "minutes": 6
+    },
+    {
+      "to": "berth-14",
+      "minutes": 10
+    },
+    {
+      "to": "repair-yard",
+      "minutes": 6
+    },
+    {
+      "to": "port-office",
+      "minutes": 8
+    }
   ],
   "open_hours": {
-    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    "days": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri",
+      "sat",
+      "sun"
+    ],
     "from": "00:00",
     "to": "24:00"
-  }
+  },
+  "tags": [
+    "berth",
+    "dock"
+  ]
 }

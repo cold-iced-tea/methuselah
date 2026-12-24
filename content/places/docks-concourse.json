@@ -5,20 +5,62 @@
   "gravity_g": 0.03,
   "description": "The main pressurized spine behind the Ceres berths. Mag-boot strips run down the center seam; stray packets settle slowly to the deck in the near-weightless pull. Noticeboards, berth monitors, and lift doors to the spinning rings crowd the bulkheads.",
   "exits": [
-    {"to": "wanjiru-counter", "minutes": 4},
-    {"to": "berth-14", "minutes": 6},
-    {"to": "berths-north", "minutes": 6},
-    {"to": "hiring-hall", "minutes": 4},
-    {"to": "port-office", "minutes": 5},
-    {"to": "claims-exchange", "minutes": 6},
-    {"to": "repair-yard", "minutes": 7},
-    {"to": "tram-gate-occator", "minutes": 6},
-    {"to": "old-company-decks-1", "minutes": 8},
-    {"to": "inner-rings-commons", "minutes": 14}
+    {
+      "to": "wanjiru-counter",
+      "minutes": 4
+    },
+    {
+      "to": "berth-14",
+      "minutes": 6
+    },
+    {
+      "to": "berths-north",
+      "minutes": 6
+    },
+    {
+      "to": "hiring-hall",
+      "minutes": 4
+    },
+    {
+      "to": "port-office",
+      "minutes": 5
+    },
+    {
+      "to": "claims-exchange",
+      "minutes": 6
+    },
+    {
+      "to": "repair-yard",
+      "minutes": 7
+    },
+    {
+      "to": "tram-gate-occator",
+      "minutes": 6
+    },
+    {
+      "to": "old-company-decks-1",
+      "minutes": 8
+    },
+    {
+      "to": "inner-rings-commons",
+      "minutes": 14
+    }
   ],
   "open_hours": {
-    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    "days": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri",
+      "sat",
+      "sun"
+    ],
     "from": "00:00",
     "to": "24:00"
-  }
+  },
+  "tags": [
+    "concourse",
+    "public-square"
+  ]
 }

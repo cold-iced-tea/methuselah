@@ -5,14 +5,39 @@
   "gravity_g": 0.4,
   "description": "Steady weight underfoot and tidy flats curving upward until they disappear behind greenhouse slats. Tea stalls, modest apartments, and civic doorways ring the central floor.",
   "exits": [
-    {"to": "inner-rings-commons", "minutes": 10},
-    {"to": "civic-registry", "minutes": 4},
-    {"to": "clinic-spinning-ward", "minutes": 6},
-    {"to": "outer-rings-terrace", "minutes": 12}
+    {
+      "to": "inner-rings-commons",
+      "minutes": 10
+    },
+    {
+      "to": "civic-registry",
+      "minutes": 4
+    },
+    {
+      "to": "clinic-spinning-ward",
+      "minutes": 6
+    },
+    {
+      "to": "outer-rings-terrace",
+      "minutes": 12
+    }
   ],
   "open_hours": {
-    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    "days": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri",
+      "sat",
+      "sun"
+    ],
     "from": "00:00",
     "to": "24:00"
-  }
+  },
+  "tags": [
+    "plaza",
+    "commons",
+    "public-square"
+  ]
 }

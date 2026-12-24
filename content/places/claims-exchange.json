@@ -5,13 +5,36 @@
   "gravity_g": 0.03,
   "description": "A quiet trading floor off the port office where asteroid filings, beacon rights, and escrow packets change hands. Wall charts plot orbital drift years ahead so buyers can see when a rock leaves Ceres's reach.",
   "exits": [
-    {"to": "docks-concourse", "minutes": 6},
-    {"to": "hiring-hall", "minutes": 5},
-    {"to": "port-office", "minutes": 4}
+    {
+      "to": "docks-concourse",
+      "minutes": 6
+    },
+    {
+      "to": "hiring-hall",
+      "minutes": 5
+    },
+    {
+      "to": "port-office",
+      "minutes": 4
+    }
   ],
   "open_hours": {
-    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    "days": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri",
+      "sat",
+      "sun"
+    ],
     "from": "08:00",
     "to": "18:00"
-  }
+  },
+  "tags": [
+    "exchange",
+    "claims",
+    "desk",
+    "office"
+  ]
 }

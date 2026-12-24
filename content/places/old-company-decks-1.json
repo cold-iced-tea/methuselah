@@ -5,12 +5,30 @@
   "gravity_g": 0.03,
   "description": "The ground level of Ceres's oldest residential block, still company-owned. A bot-rental kiosk shares the corridor with laundry lockers and a faded brass plaque from the 2140s Air Strike.",
   "exits": [
-    {"to": "docks-concourse", "minutes": 8},
-    {"to": "old-company-decks-3", "minutes": 6}
+    {
+      "to": "docks-concourse",
+      "minutes": 8
+    },
+    {
+      "to": "old-company-decks-3",
+      "minutes": 6
+    }
   ],
   "open_hours": {
-    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    "days": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri",
+      "sat",
+      "sun"
+    ],
     "from": "00:00",
     "to": "24:00"
-  }
+  },
+  "tags": [
+    "bunks",
+    "lodging"
+  ]
 }

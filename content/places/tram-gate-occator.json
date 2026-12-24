@@ -5,11 +5,26 @@
   "gravity_g": 0.03,
   "description": "The airlock boarding platform for surface trams running out to the ice mines and refineries at Occator. Shift boards list machine uptime and maintenance holds for crews coming back from the light.",
   "exits": [
-    {"to": "docks-concourse", "minutes": 6}
+    {
+      "to": "docks-concourse",
+      "minutes": 6
+    }
   ],
   "open_hours": {
-    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    "days": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri",
+      "sat",
+      "sun"
+    ],
     "from": "00:00",
     "to": "24:00"
-  }
+  },
+  "tags": [
+    "transit",
+    "gate"
+  ]
 }
