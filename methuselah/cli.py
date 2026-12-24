@@ -288,23 +288,27 @@ def _format_text(cmd: str, data: Any) -> str:
         pinfo = data.get("player") or {}
         lines = [
             f"{pl['name']} ({format_human_time(data['time'])}, open {pl.get('open_hours', '24h')})",
-            pl.get("description", ""),
-            f"You: {pinfo.get('name', '')} | {pinfo.get('money', 0)} scrip | Bunk nights left: {pinfo.get('bunk_nights_left', 0)}",
         ]
+        if not pl.get("description_seen") and pl.get("description"):
+            lines.append(pl["description"])
+        lines.append(
+            f"You: {pinfo.get('name', '')} | {pinfo.get('money', 0)} scrip | Bunk nights left: {pinfo.get('bunk_nights_left', 0)}"
+        )
         if data.get("people"):
             lines.append("Here:")
             for p in data["people"]:
                 obs = p.get("seen_as") or ""
-                lines.append(f"  - {p['display']} ({obs})")
+                seen_tag = " [already described]" if p.get("description_seen") else ""
+                lines.append(f"  - {p['display']} ({obs}){seen_tag}")
                 dirs = p.get("directions") or {}
-                if dirs:
+                if dirs and not p.get("description_seen"):
                     dir_bits = [f"{k.replace('_', ' ')}: {v}" for k, v in dirs.items() if v]
                     if dir_bits:
                         lines.append(f"    [{'; '.join(dir_bits)}]")
         if data.get("ships"):
             ships = ", ".join(f"{s['name']} [{s['status']}]" for s in data["ships"])
             lines.append(f"Ships: {ships}")
-        if pl.get("exits"):
+        if pl.get("exits") and not pl.get("exits_seen"):
             ex_str = ", ".join(f"{e['name']} ({e['minutes']}m, {e['open_hours']})" for e in pl["exits"])
             lines.append(f"Exits: {ex_str}")
         if data.get("notices"):

@@ -25,15 +25,16 @@ On a sealed save, every `--storyteller` flag and all-seeing view is refused with
 Run every turn in this order:
 
 1. **Read the scene.** Run `scene --json` whenever the room, clock, or situation changes. It is your single starting view and gives you everything the player can perceive or already knows:
-   - time, place description, opening hours, and exits with walking times;
-   - people present, named as this player knows them (opaque refs and descriptions until introduced, names after), their visible `seen_as` activity, and authored `directions` (`voice`, `mood`, `open_want`, `manner`, `greeting`, `refusal`);
-   - berthed ships, public notices here, open job offers, the player's own contracts, promises, notes, recent witnessed events, and available `actions`.
+   - time, place description, opening hours, and exits with walking times—plus `description_seen` and `exits_seen` booleans (and top-level `already_described`) marking what the player has already been given;
+   - people present, named as this player knows them (opaque refs and descriptions until introduced, names after), their visible `seen_as` activity, `description_seen` / `activity_changed` markers, and authored `directions` (`voice`, `mood`, `open_want`, `manner`, `greeting`, `refusal`);
+   - berthed ships, public notices here (with `already_seen`), open job offers, the player's own contracts, promises, notes, recent witnessed events, and available `actions` (only actions the player already has a reason to think of from a trace seen, fact learned, or topic raised—never from a bare greeting).
 2. **Play people from their stage directions.** Use each resident's `directions` to give them a distinct voice, posture, and ordinary visible aim. Every resident carries the exact same six direction fields whether or not they have anything private on their mind, so do not invent suspicion or read hidden motives into ordinary manners.
-3. **Narrate only what is visible.** Describe what the player sees, hears, smells, or is directly told. Use names only after the player has learned them; until then, describe people by what stands in front of them (`the woman behind the kettle`, `a young dock loader`). When places come up, give walking times and opening hours so deadlines are playable.
+3. **Narrate only what is visible—and do not repeat rooms.** Describe what the player sees, hears, smells, or is directly told. When `place.description_seen` or `place.exits_seen` is `true`, do **not** re-describe the room or re-list the exits; when a resident's `description_seen` is `true`, do **not** repeat their appearance or manner beat every turn. Focus on what changed, who arrived or shifted (`activity_changed: true`), new notices (`already_seen: false`), and what was just said. Use names only after the player has learned them; until then, describe people by what stands in front of them (`the woman behind the kettle`, `a young dock loader`). When new places come up, give walking times and opening hours so deadlines are playable.
 4. **Stop and wait.** End the message with the room still open. Do not offer a menu of numbered options unless the player explicitly asks what they can try (or runs `help` / `next`).
 5. **Propose, never decide.** Translate what the player asked into engine commands:
    - Free queries and movement: `scene`, `look`, `people`, `move`, `talk`, `status`, `recap`, `history`, `why`, `ledger`, `wait`.
-   - Plain `talk`: run `talk <person> --topic "<player's words>" --json`. The engine chooses what the resident says and records any new notes (with opaque `note-N` refs). Refusals and deflections look ordinary; play them straight without hinting that anything is being avoided.
+   - Plain `talk`: run `talk <person> --topic "<player's words>" --json`. The engine decides the `outcome` (`greeting`, `answered`, `no_answer`, `repeated`, `offer_declined`, `hostile_reaction`), returns any disclosed `topics` and `notes` (with opaque `note-N` refs), and always includes `direction` (`voice`, `mood`, `manner`, `open_want`, `rather_talk_about`, `next_step`).
+   - **You write the line when the engine gives an outcome without fixed wording:** for `no_answer`, `repeated`, or `offer_declined`, `topics` is `[]`. Write a fresh, plain, in-character line from `direction`—never copy a stock phrase word for word and never paste a job title into a template. `no_answer` has the exact same shape and wording whether the resident genuinely does not know or will not say, so play it straight without hinting at a secret. Whenever `direction.next_step` is non-null, weave that legitimate public pointer (place, desk, or role) naturally into what they say so a pressing player is never stranded.
    - Player commitments (spending money, signing, promising, taking a job, disclosing a note with `tell`, naming an heir, `act ID`, `attempt`): create the proposal, tell the player plainly what it costs in scrip, time, and risk, and wait for their answer.
    - If the player already asked for exactly this and the cost is trivial or already known to them, their message is the answer: propose and confirm in one go. Ask again only when there is a price, a long stretch of time, or a risk they have not heard. Never make them say yes twice.
    - Apply only after the player answers: `confirm ID --by-player "<exact player words>"` or `decline ID`.
@@ -154,6 +155,103 @@ Write in the register of the played turns in `docs/scene-01.md`:
 - Let physics and prices carry the setting: 0.03 g where a spoon takes three seconds to fall, noodles at 6 scrip, a bunk at 18 a night, a shift for 38 and a meal, weeks instead of hours between worlds.
 - Give the shift, the gauge, and the room physical weight before offering paperwork. Do not turn a scene into a term sheet before the player asks for the numbers.
 - Show one beat, then wait.
+
+## Writing Storyteller Lines From `talk` (Two Worked Examples)
+
+When `talk --json` returns `outcome: "no_answer"`, `"repeated"`, or `"offer_declined"`, `topics` is empty (`[]`). The engine has decided that no new fact or authored line is disclosed; **you write the dialogue** using `direction`:
+
+- **`voice` & `mood`:** set register and cadence.
+- **`manner`:** pick a small physical beat only when fresh (skip if `scene` already showed it on an earlier turn).
+- **`rather_talk_about`:** steer the resident back toward their ordinary business.
+- **`next_step`:** if present, give the player that legitimate public place/desk so pressing leads somewhere real without inventing secrets.
+
+### Worked Example 1 — `no_answer` at Civic Registry (Room Already Described)
+
+**Player:**
+> "Give me last week's public arrival log, and tell me who signed off on the berth filings."
+
+**Engine call:**
+```sh
+python3 -m methuselah --save game.db talk "Mirembe Castellanos" --topic "public arrival log for the last week" --json
+```
+
+**Engine output (abbreviated):**
+```json
+{
+  "outcome": "no_answer",
+  "topics": [],
+  "notes": [],
+  "direction": {
+    "voice": "Quiet, formal, precise with dates and signatures.",
+    "mood": "Calm and attentive.",
+    "manner": "Sets her pen parallel to the ledger margin before replying.",
+    "open_want": "Keep civic filings accurate and the registry counter unhurried.",
+    "rather_talk_about": [
+      "Keep civic filings accurate and the registry counter unhurried.",
+      "declaring an heir, wills, or death filings",
+      "local prices, fees, and rates"
+    ],
+    "next_step": {
+      "where": "Port Office",
+      "who": "port clerk or inspector",
+      "why": "Ship manifests, arrival logs, berth filings, and public safety inspections are kept on the terminals at the Port Office."
+    }
+  }
+}
+```
+`scene` also shows `place.description_seen: true`, `place.exits_seen: true`, and Mirembe's `description_seen: true`—so do **not** re-describe the bound ledgers, the 0.4 g room, her reading glasses, or the 4-minute exit to Middle Rings Plaza.
+
+**Narrator (good):**
+> Mirembe barely pauses before answering. "Wrong counter for shipping logs. Arrival lists and berth filings sit on the public terminals down at the Port Office—a port clerk can pull them for you."
+>
+> She glances back at the blank line in front of her. "If you have an heir to register, a will, or a death notice to file, I can take that here."
+
+Notice what this avoids: no `"I'm focused on death registrar here at Civic Registry"`, no repeated pen-parallel beat, no hint that she is hiding anything, and a clear legitimate next step down to the Port Office.
+
+### Worked Example 2 — Pressing a Deckhand With a New Question (`no_answer`, Not a Repeat)
+
+Earlier in the same talk at Wanjiru's Counter, the player asked Teo what held last time (`outcome: "answered"`). Now the player asks a new question.
+
+**Player:**
+> "Why did Dov leave the ship before sailing?"
+
+**Engine call:**
+```sh
+python3 -m methuselah --save game.db talk "Teo" --topic "why did Dov leave the ship before sailing" --json
+```
+
+**Engine output (abbreviated):**
+```json
+{
+  "outcome": "no_answer",
+  "topics": [],
+  "notes": [],
+  "direction": {
+    "voice": "Quiet, earnest, a little hesitant around strangers.",
+    "mood": "Careful and conscientious.",
+    "manner": "Keeps his eyes near the deck plates before looking up to answer.",
+    "open_want": "Do his deck watch properly and stay out of trouble.",
+    "rather_talk_about": [
+      "Do his deck watch properly and stay out of trouble.",
+      "station shifts and open work",
+      "local prices, fees, and rates"
+    ],
+    "next_step": {
+      "where": "Hiring Hall",
+      "who": "hiring hall broker",
+      "why": "Open berths, crew turnover, day shifts, and safety certificates are tracked on the boards at the Hiring Hall."
+    }
+  }
+}
+```
+Again, `place.description_seen` and Teo's `description_seen` are `true`, so skip re-describing the bolted counter and Teo's oil-smudged cuffs.
+
+**Narrator (good):**
+> Teo takes a quiet swallow of broth and shakes his head. "That's between him and the captain—I just work my watch. If you're trying to track who signed off or what berths are open, the broker at the Hiring Hall keeps up with crew turnover."
+>
+> He sets his spoon cleanly inside the clipped bowl and waits.
+
+Notice how this reads: fresh wording in Teo's quiet, conscientious voice; no wooden `"I told you everything I know about that already"` repeat; no invented nervous tells; and a real dockside place for the player to check next.
 
 ## Short Example Exchange
 

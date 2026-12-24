@@ -2343,6 +2343,56 @@ def _directions_for_person(
     }
 
 
+def _scene_digest(value: Any) -> str:
+    blob = json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:12]
+
+
+def _load_scene_seen(conn: sqlite3.Connection, viewer_id: str) -> dict[str, Any]:
+    empty: dict[str, Any] = {
+        "places": {},
+        "exits": {},
+        "people": {},
+        "people_seen_as": {},
+        "notices": [],
+    }
+    try:
+        row = conn.execute(
+            "SELECT value FROM runtime_meta WHERE key = ?",
+            (f"scene_seen:{viewer_id}",),
+        ).fetchone()
+    except sqlite3.Error:
+        return empty
+    if row is None:
+        return empty
+    try:
+        loaded = json.loads(row["value"])
+        if isinstance(loaded, dict):
+            return {
+                "places": dict(loaded.get("places") or {}),
+                "exits": dict(loaded.get("exits") or {}),
+                "people": dict(loaded.get("people") or {}),
+                "people_seen_as": dict(loaded.get("people_seen_as") or {}),
+                "notices": list(loaded.get("notices") or []),
+            }
+    except (ValueError, TypeError):
+        pass
+    return empty
+
+
+def _save_scene_seen(conn: sqlite3.Connection, viewer_id: str, state: dict[str, Any]) -> None:
+    try:
+        conn.execute(
+            "INSERT OR REPLACE INTO runtime_meta (key, value) VALUES (?, ?)",
+            (
+                f"scene_seen:{viewer_id}",
+                json.dumps(state, sort_keys=True, ensure_ascii=True, separators=(",", ":")),
+            ),
+        )
+    except sqlite3.Error:
+        pass
+
+
 def view_scene(
     conn: sqlite3.Connection,
     player_row: sqlite3.Row,
@@ -2356,13 +2406,26 @@ def view_scene(
     Uses only the existing player-safe viewer projections and passes once through
     `project_output_for_viewer`, never exposing storyteller-only state, raw event
     sequence numbers, hidden fact IDs, or private wants.
+    Marks which room, exit, person, and notice descriptions were already given
+    to this player so the storyteller does not repeat them each turn.
     """
     viewer_id = str(player_row["id"])
     place_id = str(player_row["location_id"])
+    seen_state = _load_scene_seen(conn, viewer_id)
+    seen_notices = set(seen_state["notices"])
 
     look_data, trace_fact_ids = view_look(
         conn, viewer_id, place_id, sim_time, game_minute, storyteller=False
     )
+    place_obj = dict(look_data["place"])
+    place_desc_hash = _scene_digest(place_obj.get("description", ""))
+    exits_hash = _scene_digest(place_obj.get("exits", []))
+    place_obj["description_seen"] = seen_state["places"].get(place_id) == place_desc_hash
+    place_obj["exits_seen"] = seen_state["exits"].get(place_id) == exits_hash
+    seen_state["places"][place_id] = place_desc_hash
+    seen_state["exits"][place_id] = exits_hash
+    look_data["place"] = place_obj
+
     authored_sd = _authored_stage_directions_map(conn)
     present_rows = {
         str(r["id"]): r
@@ -2379,6 +2442,20 @@ def view_scene(
         enriched = dict(p_entry)
         if prow is not None:
             enriched["directions"] = _directions_for_person(prow, authored_sd)
+        pkey = str(enriched.get("ref") or enriched.get("id") or "")
+        p_desc_hash = _scene_digest(
+            {
+                "description": enriched.get("description", ""),
+                "directions": enriched.get("directions", {}),
+            }
+        )
+        prev_seen_as = seen_state["people_seen_as"].get(pkey)
+        cur_seen_as = str(enriched.get("seen_as") or "")
+        enriched["description_seen"] = bool(pkey and seen_state["people"].get(pkey) == p_desc_hash)
+        enriched["activity_changed"] = bool(prev_seen_as is not None and prev_seen_as != cur_seen_as)
+        if pkey:
+            seen_state["people"][pkey] = p_desc_hash
+            seen_state["people_seen_as"][pkey] = cur_seen_as
         people_with_dirs.append(enriched)
     look_data["people"] = people_with_dirs
     jobs_data = view_jobs(conn, viewer_id, storyteller=False)
@@ -2432,17 +2509,24 @@ def view_scene(
     # Strip raw fact IDs from scene traces (replace with opaque note ref if present)
     safe_traces: list[dict[str, Any]] = []
     for tr in look_data.get("traces", []):
+        nid = str(tr.get("id") or "")
         entry: dict[str, Any] = {
-            "id": tr.get("id"),
+            "id": nid,
             "place": tr.get("place"),
             "channel": tr.get("channel"),
             "title": tr.get("title"),
             "text": tr.get("text"),
             "time": tr.get("time"),
+            "already_seen": bool(nid and nid in seen_notices),
         }
+        if nid:
+            seen_notices.add(nid)
         if tr.get("fact"):
             entry["note"] = fact_note_ref(conn, str(tr["fact"]))
         safe_traces.append(entry)
+
+    seen_state["notices"] = sorted(seen_notices)
+    _save_scene_seen(conn, viewer_id, seen_state)
 
     scene_payload: dict[str, Any] = {
         "time": sim_time,
@@ -2451,6 +2535,20 @@ def view_scene(
         "people": look_data["people"],
         "ships": look_data.get("ships", []),
         "notices": safe_traces,
+        "already_described": {
+            "place": bool(place_obj["description_seen"]),
+            "exits": bool(place_obj["exits_seen"]),
+            "people": [
+                str(p.get("id") or p.get("ref"))
+                for p in look_data["people"]
+                if p.get("description_seen")
+            ],
+            "notices": [
+                str(n.get("id"))
+                for n in safe_traces
+                if n.get("already_seen")
+            ],
+        },
         "player": {
             "id": viewer_id,
             "name": player_row["name"],

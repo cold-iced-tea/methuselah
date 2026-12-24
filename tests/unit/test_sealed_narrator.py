@@ -751,6 +751,64 @@ class SealedNarratorTests(unittest.TestCase):
         # Second unseal refuses cleanly
         self.assertEqual(_cli(save, "unseal", json_mode=True).returncode, 2)
 
+    # ---------- 5. Thirteenth Additions Part 5: Rooms Change (Already-Described Tracking) ----------
+
+    def test_scene_marks_already_described_rooms_exits_and_people(self) -> None:
+        """Thirteenth additions Part 5: scene marks descriptions already given so the storyteller does not repeat them."""
+        save = self.scratch / "scene_seen.db"
+        self.assertEqual(
+            _cli(save, "new", "--sealed", "--seed", "101", "--clock", "test", "--player", "Alex").returncode,
+            0,
+        )
+
+        # Turn 1 at Wanjiru's Counter: nothing described yet
+        sc1 = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertFalse(sc1["place"]["description_seen"])
+        self.assertFalse(sc1["place"]["exits_seen"])
+        self.assertEqual(sc1["already_described"]["place"], False)
+        self.assertEqual(sc1["already_described"]["exits"], False)
+        self.assertEqual(sc1["already_described"]["people"], [])
+        self.assertTrue(sc1["people"])
+        for p in sc1["people"]:
+            self.assertFalse(p["description_seen"])
+            self.assertFalse(p["activity_changed"])
+
+        # Turn 2 in the SAME room: room, exits, and already-seen people are marked seen!
+        sc2 = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertTrue(sc2["place"]["description_seen"])
+        self.assertTrue(sc2["place"]["exits_seen"])
+        self.assertTrue(sc2["already_described"]["place"])
+        self.assertTrue(sc2["already_described"]["exits"])
+        self.assertEqual(len(sc2["already_described"]["people"]), len(sc2["people"]))
+        for p in sc2["people"]:
+            self.assertTrue(p["description_seen"])
+
+        # Text mode omits the repeated room description and exits on subsequent calls
+        txt_repeat = _cli(save, "scene", json_mode=False).stdout
+        self.assertNotIn("A narrow noodle counter bolted", txt_repeat)
+        self.assertNotIn("Exits:", txt_repeat)
+
+        # Wait 90m -> 08:20: NEW arrivals (Ines, Teo) are NOT marked description_seen, while Wanjiru IS!
+        self.assertEqual(_cli(save, "wait", "90m", "--through").returncode, 0)
+        sc3 = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertTrue(sc3["place"]["description_seen"])
+        new_people = [p for p in sc3["people"] if not p["description_seen"]]
+        old_people = [p for p in sc3["people"] if p["description_seen"]]
+        self.assertTrue(new_people, f"Expected newly arrived crew to have description_seen=False: {sc3['people']}")
+        self.assertTrue(old_people, f"Expected Wanjiru to remain description_seen=True: {sc3['people']}")
+
+        # Move to a new room (Docks Concourse): new room is description_seen=False!
+        self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
+        sc4 = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertFalse(sc4["place"]["description_seen"])
+        self.assertFalse(sc4["place"]["exits_seen"])
+
+        # Check & rebuild still pass cleanly and preserve seen markers
+        self.assertEqual(_cli(save, "rebuild", json_mode=True).returncode, 0)
+        self.assertTrue(json.loads(_cli(save, "check", json_mode=True).stdout)["data"]["ok"])
+        sc5 = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertTrue(sc5["place"]["description_seen"])
+
 
 if __name__ == "__main__":
     unittest.main()
