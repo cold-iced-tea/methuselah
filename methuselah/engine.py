@@ -1879,9 +1879,22 @@ class Engine:
                 resp.setdefault("topics", []).insert(0, entry)
             return resp
 
-    def record(self, *, with_person: str, text: str) -> dict[str, Any]:
-        """Record a freeform transcript entry only. Never changes money, facts, or contracts."""
-        if not text.strip():
+    def record(
+        self,
+        *,
+        with_person: str,
+        text: str = "",
+        player_said: str = "",
+        npc_said: str = "",
+        act: str = "",
+        subject: str = "",
+    ) -> dict[str, Any]:
+        """Record a freeform transcript entry or both sides of a spoken exchange.
+
+        Never changes money, facts, or contracts.
+        """
+        has_exchange = bool(player_said.strip() or npc_said.strip())
+        if not has_exchange and not text.strip():
             raise RefusalError("Transcript text cannot be empty")
         with self._write_tx():
             self._ensure_loaded()
@@ -1889,8 +1902,49 @@ class Engine:
             player = self._player_row()
             npc = self._resolve_person(with_person, prefer_here=True)
             now = self._current_time()
-            validate_live_interaction(self.conn, player, npc, sim_time=now, verb="record")
             met_ids = met_person_ids(self.conn, player["id"])
+            with_label = npc["id"] if npc["id"] in met_ids else (npc["opaque_ref"] or npc["id"])
+
+            if has_exchange:
+                if npc["id"] == player["id"]:
+                    raise RefusalError("Cannot record an exchange with yourself")
+                next_ex_num = int(get_meta(self.conn, "next_exchange_num", "1") or "1")
+                ex_id = f"ex-{next_ex_num}"
+                p_clean = " ".join(player_said.strip().split())[:400]
+                n_clean = " ".join(npc_said.strip().split())[:600]
+                s_clean = " ".join(subject.strip().split())[:200]
+                self.log.append(
+                    sim_time=now,
+                    event_type="person_exchange_recorded",
+                    actor_id=player["id"],
+                    location_id=player["location_id"],
+                    visibility="public",
+                    payload={
+                        "exchange_id": ex_id,
+                        "player_id": player["id"],
+                        "person_id": str(npc["id"]),
+                        "player_said": encode_stored_detail(p_clean),
+                        "npc_said": encode_stored_detail(n_clean),
+                        "act": str(act or "").strip().lower()[:32],
+                        "subject": encode_stored_detail(s_clean) if s_clean else "",
+                        "place_id": player["location_id"],
+                    },
+                )
+                self._update_real_clock_anchor()
+                out: dict[str, Any] = {
+                    "exchange_id": ex_id,
+                    "with": with_label,
+                    "player_said": p_clean,
+                    "npc_said": n_clean,
+                    "time": now,
+                }
+                if act:
+                    out["act"] = str(act).strip().lower()
+                if s_clean:
+                    out["subject"] = s_clean
+                return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
+
+            validate_live_interaction(self.conn, player, npc, sim_time=now, verb="record")
             ev = self.log.append(
                 sim_time=now,
                 event_type="transcript_recorded",
@@ -1899,7 +1953,6 @@ class Engine:
                 visibility="public",
                 payload={"with_person_id": npc["id"], "text": text},
             )
-            with_label = npc["id"] if npc["id"] in met_ids else (npc["opaque_ref"] or npc["id"])
             return {
                 "seq": ev["seq"],
                 "with": with_label,

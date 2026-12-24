@@ -136,6 +136,27 @@ def build_recap(
             if line not in seen_change_keys:
                 seen_change_keys.add(line)
                 changes.append(line)
+        elif etype == "person_exchange_recorded":
+            who = _name_for_entity(conn, p.get("person_id"))
+            ps = protect_player_text(str(p.get("player_said") or "").strip()[:140])
+            ns = protect_player_text(str(p.get("npc_said") or "").strip()[:180])
+            if ps and ns:
+                recent_actions.append(f"With {who} ({when_short}): you said \"{ps}\"; they answered \"{ns}\"")
+            elif ns:
+                recent_actions.append(f"{who} told you ({when_short}): \"{ns}\"")
+            elif ps:
+                recent_actions.append(f"Spoke with {who} ({when_short}): \"{ps}\"")
+        elif etype == "meal_received":
+            desc = protect_player_text(str(p.get("description") or "had a meal").strip())
+            recent_actions.append(f"Meal ({when_short}): {desc}.")
+        elif etype == "person_request_updated":
+            who = _name_for_entity(conn, p.get("person_id"))
+            st_r = str(p.get("status") or "updated")
+            out_txt = str(p.get("outcome_text") or "").strip()[:140]
+            if out_txt:
+                recent_actions.append(f"Request for {who} ({st_r}, {when_short}): {out_txt}")
+            else:
+                recent_actions.append(f"Request for {who} marked {st_r} ({when_short}).")
         elif etype == "dialogue_talked":
             ev_actor = str(ev.get("actor") or "")
             topic = protect_player_text(str(p.get("topic") or "").strip())
@@ -146,9 +167,15 @@ def build_recap(
                 )
             else:
                 who = _name_for_entity(conn, p.get("person_id"))
-                recent_actions.append(
-                    f"Spoke with {who} about {topic} ({when_short})." if topic else f"Spoke with {who} ({when_short})."
-                )
+                # Skip pasting raw player line when a full two-sided exchange was already recorded for this turn
+                has_ex_row = conn.execute(
+                    "SELECT 1 FROM person_exchanges WHERE player_id = ? AND person_id = ? AND sim_time = ? LIMIT 1",
+                    (viewer_id, p.get("person_id"), ev.get("time", "")),
+                ).fetchone()
+                if has_ex_row is None:
+                    recent_actions.append(
+                        f"Spoke with {who} about {topic} ({when_short})." if topic else f"Spoke with {who} ({when_short})."
+                    )
         elif etype == "job_taken":
             jrow = conn.execute("SELECT title FROM jobs WHERE id = ?", (p.get("job_id"),)).fetchone()
             jtitle = jrow["title"] if jrow else _name_for_entity(conn, p.get("job_id"))

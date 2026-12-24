@@ -1910,6 +1910,7 @@ PLAYER_VISIBLE_EVENT_TYPES = frozenset(
         "person_request_raised",
         "person_request_updated",
         "player_question_answered",
+        "person_exchange_recorded",
         "campaign_unsealed",
     }
 )
@@ -2011,6 +2012,11 @@ def _project_event_for_viewer(
 
     elif etype in ("person_detail_recorded", "person_request_raised", "person_request_updated", "player_question_answered"):
         if actor != viewer_id and payload.get("person_id") not in met_ids:
+            return None
+        safe_payload = payload
+
+    elif etype == "person_exchange_recorded":
+        if actor != viewer_id and payload.get("player_id") != viewer_id:
             return None
         safe_payload = payload
 
@@ -2679,10 +2685,12 @@ def view_scene(
     }
     from methuselah.details_and_requests import (
         person_details_list,
+        person_memory_for_viewer,
         person_remembered_answers,
         person_visible_requests,
     )
 
+    met_ids_scene = met_person_ids(conn, viewer_id)
     people_with_dirs: list[dict[str, Any]] = []
     pending_people: dict[str, str] = {}
     pending_people_seen_as: dict[str, str] = {}
@@ -2704,6 +2712,9 @@ def view_scene(
                 enriched["remembered_answers"] = [
                     {"question": a["question"], "answer": a["answer"]} for a in p_ans
                 ]
+            p_mem = person_memory_for_viewer(conn, viewer_id, prow, met_ids_scene)
+            if p_mem is not None:
+                enriched["memory"] = p_mem
         pkey = str(enriched.get("ref") or enriched.get("id") or "")
         p_desc_hash = _scene_digest(
             {
@@ -3035,7 +3046,7 @@ def _strip_believes_false_prefix(text: str) -> str:
     return format_belief_for_player(text)
 
 
-_PLAYER_ECHO_KEYS = frozenset({"topic", "by_player", "reason", "answer"})
+_PLAYER_ECHO_KEYS = frozenset({"topic", "by_player", "reason", "answer", "player_said", "npc_said", "subject"})
 _SPOKEN_PROSE_KEYS = frozenset(
     {"says", "reaction", "statement", "belief", "reply", "text", "label", "summary", "title", "description"}
 )

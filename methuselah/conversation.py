@@ -456,16 +456,16 @@ def is_small_talk(positive_text: str, full_text: str) -> bool:
 
 
 def greeting_for_person(npc_row: sqlite3.Row, *, already_met: bool, sim_time: str) -> str:
-    """Return an in-character greeting (using v7 content `greeting` when available)."""
+    """Return an in-character greeting. A resident introduces themselves once in a lifetime."""
+    hour = parse_sim_time(sim_time).hour
+    salutation = "Morning." if hour < 12 else ("Afternoon." if hour < 18 else "Evening.")
+    if already_met:
+        return f"{salutation} Good to see you again."
     custom = str(npc_row["greeting"] or "").strip() if "greeting" in npc_row.keys() else ""
     if custom:
         return custom
-    hour = parse_sim_time(sim_time).hour
-    salutation = "Morning." if hour < 12 else ("Afternoon." if hour < 18 else "Evening.")
     first = str(npc_row["name"]).split()[0]
-    if not already_met:
-        return f"{salutation} {first}. What can I do for you?"
-    return f"{salutation} What do you need?"
+    return f"{salutation} {first}. What can I do for you?"
 
 
 def wake_reaction_for_person(npc_row: sqlite3.Row) -> str:

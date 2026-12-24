@@ -184,6 +184,14 @@ def _format_history_sentence(ev: dict[str, Any], *, viewer_id: str = "") -> str 
         who = _pretty_id(p.get("person_id"))
         subj = "You" if is_self else actor_label
         return f"{subj} answered {who}: {p.get('answer', '')}"
+    if etype == "person_exchange_recorded":
+        who = _pretty_id(p.get("person_id"))
+        ps = str(p.get("player_said") or "").strip()
+        ns = str(p.get("npc_said") or "").strip()
+        subj = "You" if is_self else actor_label
+        if ps and ns:
+            return f"{subj} spoke with {who}: \"{ps[:90]}\" -> {who}: \"{ns[:110]}\""
+        return f"{subj} exchanged words with {who}."
     if etype == "bunk_night_charged":
         left = int(p.get("nights_after", 0))
         if left == 0:
@@ -1017,7 +1025,11 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_rec = sub.add_parser("record")
     p_rec.add_argument("--with", dest="with_person", required=True)
-    p_rec.add_argument("--text", required=True)
+    p_rec.add_argument("--text", default="")
+    p_rec.add_argument("--player-said", dest="player_said", default="")
+    p_rec.add_argument("--npc-said", dest="npc_said", default="")
+    p_rec.add_argument("--act", default="")
+    p_rec.add_argument("--subject", default="")
 
     p_detail = sub.add_parser("detail")
     d_sub = p_detail.add_subparsers(dest="detail_cmd")
@@ -1218,7 +1230,14 @@ def main(argv: list[str] | None = None) -> int:
             elif cmd == "tell":
                 data = eng.propose_tell(" ".join(args.person), fact_id=args.fact, reveal_source=args.reveal_source)
             elif cmd == "record":
-                data = eng.record(with_person=args.with_person, text=args.text)
+                data = eng.record(
+                    with_person=args.with_person,
+                    text=args.text,
+                    player_said=args.player_said,
+                    npc_said=args.npc_said,
+                    act=args.act,
+                    subject=args.subject,
+                )
             elif cmd == "detail":
                 if args.detail_cmd == "add":
                     data = eng.add_person_detail(" ".join(args.person), subject=args.subject, text=args.text)

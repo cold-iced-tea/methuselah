@@ -80,6 +80,7 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("person_request_raised", _apply_person_request_raised)
     event_log.register("person_request_updated", _apply_person_request_updated)
     event_log.register("player_question_answered", _apply_player_question_answered)
+    event_log.register("person_exchange_recorded", _apply_person_exchange_recorded)
     event_log.register("person_woken", _apply_noop)
     event_log.register("improvised_attempt_applied", _apply_noop)
     event_log.register("action_executed", _apply_action_executed)
@@ -495,6 +496,36 @@ def _apply_player_question_answered(conn: sqlite3.Connection, event: dict[str, A
             p.get("request_id"),
             str(p.get("question") or ""),
             str(p["answer"]),
+            event["sim_time"],
+            int(event["seq"]),
+        ),
+    )
+
+
+def _apply_person_exchange_recorded(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    cur_num = int(get_meta(conn, "next_exchange_num", "1") or "1")
+    ex_id = str(p.get("exchange_id") or f"ex-{cur_num}")
+    if ex_id.startswith("ex-") and ex_id[3:].isdigit() and int(ex_id[3:]) >= cur_num:
+        _set_meta(conn, "next_exchange_num", str(int(ex_id[3:]) + 1))
+    else:
+        _set_meta(conn, "next_exchange_num", str(cur_num + 1))
+    player_id = str(p.get("player_id") or event.get("actor_id") or "")
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO person_exchanges (
+            id, player_id, person_id, player_said, npc_said, act, subject, place_id, sim_time, created_event_seq
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            ex_id,
+            player_id,
+            str(p["person_id"]),
+            str(p.get("player_said") or ""),
+            str(p.get("npc_said") or ""),
+            str(p.get("act") or ""),
+            str(p.get("subject") or ""),
+            str(p.get("place_id") or event.get("location_id") or ""),
             event["sim_time"],
             int(event["seq"]),
         ),

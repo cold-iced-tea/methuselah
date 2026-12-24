@@ -20,6 +20,7 @@ DERIVED_TABLES = [
     "person_details",
     "person_requests",
     "person_player_answers",
+    "person_exchanges",
     "met_people",
     "pointed_leads",
     "conversation_topics",
@@ -205,6 +206,21 @@ CREATE TABLE IF NOT EXISTS person_player_answers (
 );
 
 CREATE INDEX IF NOT EXISTS idx_person_player_answers_person ON person_player_answers(person_id);
+
+CREATE TABLE IF NOT EXISTS person_exchanges (
+    id TEXT PRIMARY KEY,
+    player_id TEXT NOT NULL,
+    person_id TEXT NOT NULL,
+    player_said TEXT NOT NULL DEFAULT '',
+    npc_said TEXT NOT NULL DEFAULT '',
+    act TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    place_id TEXT NOT NULL DEFAULT '',
+    sim_time TEXT NOT NULL,
+    created_event_seq INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_person_exchanges_pair ON person_exchanges(player_id, person_id, created_event_seq);
 
 CREATE TABLE IF NOT EXISTS met_people (
     player_id TEXT NOT NULL,
@@ -642,6 +658,7 @@ def reset_derived_tables(conn: sqlite3.Connection) -> None:
         "conversation_topics",
         "pointed_leads",
         "met_people",
+        "person_exchanges",
         "person_player_answers",
         "person_requests",
         "person_details",

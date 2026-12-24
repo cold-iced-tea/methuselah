@@ -275,3 +275,199 @@ def find_request_by_id(
 
 def encode_stored_detail(text: str) -> str:
     return protect_player_text(text)
+
+
+def person_exchanges_for_pair(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    person_id: str,
+    *,
+    limit: int = 4,
+) -> list[dict[str, Any]]:
+    """Return the last `limit` recorded exchanges (both sides) between viewer_id and person_id."""
+    rows = conn.execute(
+        """
+        SELECT id, player_said, npc_said, act, subject, place_id, sim_time
+        FROM person_exchanges
+        WHERE player_id = ? AND person_id = ?
+        ORDER BY created_event_seq DESC, id DESC
+        LIMIT ?
+        """,
+        (viewer_id, person_id, int(limit)),
+    ).fetchall()
+    out: list[dict[str, Any]] = []
+    for r in reversed(rows):
+        entry: dict[str, Any] = {
+            "time": str(r["sim_time"]),
+            "player_said": unprotect_player_text(str(r["player_said"] or "")),
+            "npc_said": unprotect_player_text(str(r["npc_said"] or "")),
+        }
+        if r["act"]:
+            entry["act"] = str(r["act"])
+        if r["subject"]:
+            entry["subject"] = unprotect_player_text(str(r["subject"]))
+        out.append(entry)
+    return out
+
+
+def person_memory_for_viewer(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    npc_row: sqlite3.Row,
+    met_ids: set[str],
+) -> dict[str, Any] | None:
+    """Build per-person relationship memory for `scene` strictly scoped to `(viewer_id, npc_id)`.
+
+    An heir starts as a stranger to people they have not interacted with, or with whatever
+    pre-existing public relationship tie they already had with that resident.
+    """
+    npc_id = str(npc_row["id"])
+    introduced = npc_id in met_ids
+    exchanges = person_exchanges_for_pair(conn, viewer_id, npc_id, limit=4)
+
+    # Prior tie (relevant when an heir takes over and already knew this resident before succession)
+    rel_row = conn.execute(
+        "SELECT kind, trust FROM relationships WHERE person_id = ? AND target_id = ?",
+        (npc_id, viewer_id),
+    ).fetchone()
+    prior_tie = (
+        str(rel_row["kind"])
+        if (rel_row is not None and rel_row["kind"] and str(rel_row["kind"]) != "acquaintance")
+        else None
+    )
+
+    if not introduced and not exchanges and not prior_tie:
+        return None
+
+    met_row = conn.execute(
+        "SELECT met_at FROM met_people WHERE player_id = ? AND person_id = ?",
+        (viewer_id, npc_id),
+    ).fetchone()
+    met_at = str(met_row["met_at"]) if met_row is not None else None
+
+    met_place_name: str | None = None
+    first_talk = conn.execute(
+        """
+        SELECT location_id FROM events
+        WHERE event_type = ? AND actor_id = ? AND payload_json LIKE ?
+        ORDER BY seq ASC LIMIT 1
+        """,
+        ("dialogue_talked", viewer_id, f'%"{npc_id}"%'),
+    ).fetchone()
+    if first_talk is not None and first_talk["location_id"]:
+        prow = conn.execute("SELECT name FROM places WHERE id = ?", (first_talk["location_id"],)).fetchone()
+        met_place_name = str(prow["name"]) if prow is not None else str(first_talk["location_id"])
+
+    last_spoke_at: str | None = exchanges[-1]["time"] if exchanges else None
+    if last_spoke_at is None:
+        last_talk = conn.execute(
+            """
+            SELECT sim_time FROM events
+            WHERE event_type = ? AND actor_id = ? AND payload_json LIKE ?
+            ORDER BY seq DESC LIMIT 1
+            """,
+            ("dialogue_talked", viewer_id, f'%"{npc_id}"%'),
+        ).fetchone()
+        if last_talk is not None:
+            last_spoke_at = str(last_talk["sim_time"])
+
+    # What this resident told viewer_id (respecting keep_source_private)
+    they_told: list[str] = []
+    for cl in conn.execute(
+        """
+        SELECT belief, keep_source_private FROM knowledge_claims
+        WHERE person_id = ? AND source_person_id = ?
+        ORDER BY source_event_seq ASC
+        """,
+        (viewer_id, npc_id),
+    ).fetchall():
+        stmt = str(cl["belief"] or "").strip()
+        if stmt and stmt not in they_told:
+            they_told.append(stmt)
+
+    # What viewer_id told this resident
+    you_told: list[str] = []
+    for ev in conn.execute(
+        """
+        SELECT payload_json FROM events
+        WHERE event_type = ? AND actor_id = ?
+        ORDER BY seq ASC
+        """,
+        ("dialogue_told", viewer_id),
+    ).fetchall():
+        try:
+            p = json.loads(ev["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        if p.get("to_person_id") == npc_id:
+            stmt = str(p.get("statement") or p.get("belief") or "").strip()
+            if stmt and stmt not in you_told:
+                you_told.append(stmt)
+
+    # Promises between viewer_id and npc_id
+    promises: list[dict[str, Any]] = []
+    for pr in conn.execute(
+        """
+        SELECT id, promiser_id, promisee_id, summary, status, due_at
+        FROM promises
+        WHERE (promiser_id = ? AND promisee_id = ?) OR (promiser_id = ? AND promisee_id = ?)
+        ORDER BY created_event_seq ASC
+        """,
+        (viewer_id, npc_id, npc_id, viewer_id),
+    ).fetchall():
+        promises.append(
+            {
+                "id": str(pr["id"]),
+                "by": "you" if pr["promiser_id"] == viewer_id else npc_id,
+                "text": unprotect_player_text(str(pr["summary"] or "")),
+                "status": str(pr["status"]),
+                "due_at": pr["due_at"],
+            }
+        )
+
+    # Kindnesses: payments/meals/gifts/completed requests between viewer_id and npc_id
+    kindnesses: list[str] = []
+    for le in conn.execute(
+        """
+        SELECT DISTINCT e.description, e.sim_time
+        FROM ledger_entries e
+        JOIN ledger_lines l1 ON l1.entry_id = e.id AND l1.account_id = ?
+        JOIN ledger_lines l2 ON l2.entry_id = e.id AND l2.account_id = ?
+        WHERE e.entry_type IN ('payment', 'gift', 'wages')
+        ORDER BY e.id DESC LIMIT 6
+        """,
+        (viewer_id, npc_id),
+    ).fetchall():
+        desc = unprotect_player_text(str(le["description"] or "").strip())
+        if desc and desc not in kindnesses:
+            kindnesses.append(desc)
+    kindnesses.reverse()
+
+    # Refused offers & refused personal requests
+    refused: list[str] = [
+        str(r["offer_key"])
+        for r in conn.execute(
+            "SELECT offer_key FROM conversation_refusals WHERE player_id = ? AND npc_id = ? ORDER BY offer_key ASC",
+            (viewer_id, npc_id),
+        ).fetchall()
+    ]
+    for rid, st in person_request_states(conn, npc_id).items():
+        if st["status"] == "refused":
+            refused.append(rid)
+
+    mem: dict[str, Any] = {
+        "introduced": introduced,
+        "met_at": met_at,
+        "met_place": met_place_name,
+        "last_spoke_at": last_spoke_at,
+        "what_they_told_you": they_told[-5:],
+        "what_you_told_them": you_told[-5:],
+        "promises": promises[-5:],
+        "kindnesses": kindnesses[-5:],
+        "refused": refused,
+        "last_exchanges": exchanges,
+    }
+    if prior_tie:
+        mem["prior_tie"] = prior_tie
+    return mem
+
