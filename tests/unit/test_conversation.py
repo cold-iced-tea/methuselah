@@ -841,7 +841,8 @@ class ConversationTests(unittest.TestCase):
         self.assertIn("1,400", json.loads(r_d5.stdout)["data"]["topics"][0]["says"])
 
         # 3. Ines: repeating "Who was the last hand?" after declining a ship berth is `repeated` (not cert pitch),
-        #    and asking "Any day work on the docks?" after declining ship berth gives no_answer + Hiring Hall.
+        #    and asking "Any day work on the docks?" after declining ship berth answers from common knowledge
+        #    about station day shifts (never re-pitching the declined ship berth!).
         self.assertEqual(self._cli(db, "move", "wanjiru-counter").returncode, 0)
         self.assertEqual(self._cli(db, "wait", "90m", "--through").returncode, 0)
         self.assertEqual(self._cli(db, "talk", "Ines Barrow", "--topic", "Who was the last hand?").returncode, 0)
@@ -850,8 +851,9 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(json.loads(r_irep.stdout)["data"]["outcome"], "repeated")
         r_iday = self._cli(db, "talk", "Ines Barrow", "--topic", "Any day work on the docks?", json_mode=True)
         d_iday = json.loads(r_iday.stdout)["data"]
-        self.assertEqual(d_iday["outcome"], "no_answer")
-        self.assertEqual(d_iday["direction"]["next_step"]["where"], "Hiring Hall")
+        self.assertEqual(d_iday["outcome"], "answered")
+        self.assertTrue(d_iday["topics"])
+        self.assertNotIn("1,400", d_iday["topics"][0]["says"])
 
     def test_tell_without_reveal_source_never_names_dov_or_teo(self) -> None:
         """Fault 1: tell with reveal_source=False relays the claim without naming Dov or Teo; reveal_source=True names them."""

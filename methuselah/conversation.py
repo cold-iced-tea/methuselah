@@ -12,6 +12,16 @@ import sqlite3
 from typing import Any
 
 from methuselah.clock import add_duration, parse_sim_time
+from methuselah.details_and_requests import (
+    SAFE_INVENTION_SUBJECTS,
+    encode_stored_detail,
+    is_request_active_now,
+    person_details_list,
+    person_life_dict,
+    person_remembered_answers,
+    person_request_states,
+    person_requests_defs,
+)
 from methuselah.events import EventLog
 from methuselah.knowledge import (
     fact_note_ref,
@@ -1849,6 +1859,513 @@ def _handle_hostile_reaction(
     }
 
 
+# ---------- Fourteenth Additions: Common Knowledge, Life, Requests, and Characterful Refusals ----------
+
+_EXPLICIT_INTRO_RE = re.compile(
+    r"\b(?:who\s+are\s+you|what(?:'s|\s+is)\s+your\s+name|introduce\s+yourself|tell\s+me\s+about\s+yourself)\b",
+    re.IGNORECASE,
+)
+
+_PROCEDURAL_FILING_QUERY_RE = re.compile(
+    r"\b(?:whoever\s+signed|berth\s+filings?|arrival\s+logs?|inspection\s+filings?|repair\s+loan|docket\s+number)\b",
+    re.IGNORECASE,
+)
+
+_REQUEST_ASK_RE = re.compile(
+    r"\b(?:favour|favor|errand|request|need\s+a\s+hand|need\s+(?:any\s+)?help|anything\s+i\s+can\s+(?:do|help)|can\s+i\s+help\s+you|anything\s+you\s+need)\b",
+    re.IGNORECASE,
+)
+
+_LIFE_FACET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    (
+        "origin",
+        re.compile(
+            r"\b(?:where\s+(?:are\s+)?you\s+from|grew\s+up|born|background|origin|childhood|parents?|family|come\s+from|raised)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "complaint",
+        re.compile(
+            r"\b(?:complain|complaint|annoy|annoying|bother|bothers|gripe|frustrat|worst\s+part|wrong\s+with|sick\s+of|tired\s+of|pet\s+peeve)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "pleasure",
+        re.compile(
+            r"\b(?:enjoy|pleasure|hobby|hobbies|free\s+time|off[\s-]shift|relax|unwind|like\s+doing|favorite|favourite|for\s+fun|spare\s+time)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "ambition",
+        re.compile(
+            r"\b(?:ambition|dream|goal|goals|someday|hope\s+to|planning\s+to|next\s+year|aspiration|what\s+do\s+you\s+want\s+for\s+yourself)\b",
+            re.IGNORECASE,
+        ),
+    ),
+    (
+        "proud_of",
+        re.compile(
+            r"\b(?:proud|proudest|best\s+thing|accomplish|achievement|brag|best\s+work)\b",
+            re.IGNORECASE,
+        ),
+    ),
+)
+
+_OPINION_GENERAL_RE = re.compile(
+    r"\b(?:who\s+do\s+you\s+(?:like|trust|avoid|dislike|work\s+with)|can'?t\s+stand|get\s+along|friends?|coworkers?|colleagues?|neighbours?|neighbors?|other\s+people|folks\s+here)\b",
+    re.IGNORECASE,
+)
+
+
+def _npc_districts(conn: sqlite3.Connection, npc_row: sqlite3.Row) -> set[str]:
+    districts: set[str] = set()
+    raw_d = str(npc_row["district"] or "").strip().lower()
+    if raw_d:
+        districts.add(raw_d)
+    for col in ("home_place_id", "job_place_id", "location_id"):
+        pid = npc_row[col]
+        if pid:
+            prow = conn.execute("SELECT district FROM places WHERE id = ?", (pid,)).fetchone()
+            if prow and prow["district"]:
+                districts.add(str(prow["district"]).strip().lower())
+    return districts
+
+
+def _pick_common_opinion(
+    conn: sqlite3.Connection,
+    npc_row: sqlite3.Row,
+    entry_id: str,
+    opinions: list[dict[str, Any]],
+) -> dict[str, Any] | None:
+    if not opinions:
+        return None
+    traits = {str(t).strip().lower() for t in json.loads(npc_row["traits_json"] or "[]")}
+    skills = {str(s).strip().lower() for s in json.loads(npc_row["skills_json"] or "[]")}
+    districts = _npc_districts(conn, npc_row)
+
+    scored: list[tuple[int, int, dict[str, Any]]] = []
+    for idx, op in enumerate(opinions):
+        if not isinstance(op, dict):
+            continue
+        score = 0
+        for sel in op.get("held_by") or []:
+            s = str(sel or "").strip().lower()
+            if ":" not in s:
+                continue
+            kind, vals_str = s.split(":", 1)
+            vals = {v.strip() for v in vals_str.split(",") if v.strip()}
+            if kind == "traits":
+                score += len(traits & vals) * 3
+            elif kind == "skills":
+                score += len(skills & vals) * 2
+            elif kind == "districts":
+                score += len(districts & vals) * 2
+        scored.append((score, idx, op))
+    if not scored:
+        return None
+    best_score = max(s for s, _, _ in scored)
+    top = [op for s, _, op in scored if s == best_score]
+    if len(top) == 1:
+        return top[0]
+    digest = hashlib.sha256(f"{npc_row['id']}:{entry_id}".encode("utf-8")).digest()
+    return top[digest[0] % len(top)]
+
+
+def _match_common_knowledge(
+    conn: sqlite3.Connection,
+    npc_row: sqlite3.Row,
+    *,
+    positive_text: str,
+    raw_topic: str,
+) -> dict[str, Any] | None:
+    """Match a question against public `common_knowledge` and colour it with this NPC's stance."""
+    if not positive_text or _PROCEDURAL_FILING_QUERY_RE.search(positive_text):
+        return None
+    rows = conn.execute(
+        "SELECT id, category, ask_json, account, opinions_json FROM common_knowledge ORDER BY id ASC"
+    ).fetchall()
+    if not rows:
+        return None
+
+    best: dict[str, Any] | None = None
+    best_rank = (0, 0, "")
+    for row in rows:
+        asks = [str(w) for w in json.loads(row["ask_json"] or "[]")]
+        matched: list[str] = []
+        best_by_stem: dict[str, int] = {}
+        for w in asks:
+            st = _trigger_match_strength(w, positive_text, raw_topic)
+            if st >= 5:
+                wl = w.strip().lower()
+                matched.append(wl)
+                wn = wl.replace("-", " ").replace("_", " ")
+                stem = wn[:-1] if (len(wn) >= 4 and wn.endswith("s") and " " not in wn) else wn
+                if st > best_by_stem.get(stem, 0):
+                    best_by_stem[stem] = st
+        if not matched:
+            continue
+        score = sum(best_by_stem.values())
+        rank = (score, len(matched), str(row["id"]))
+        if best is None or (rank[0], rank[1]) > (best_rank[0], best_rank[1]):
+            opinions = json.loads(row["opinions_json"] or "[]")
+            chosen_op = _pick_common_opinion(conn, npc_row, str(row["id"]), opinions)
+            account = str(row["account"] or "").strip()
+            op_says = str((chosen_op or {}).get("says") or "").strip()
+            combined = f"{account} {op_says}".strip() if op_says else account
+            best = {
+                "key": f"common:{row['id']}",
+                "id": str(row["id"]),
+                "category": str(row["category"]),
+                "says": combined,
+                "account": account,
+                "opinion": op_says,
+                "stance": str((chosen_op or {}).get("stance") or ""),
+                "matched_triggers": matched,
+                "reveals": None,
+                "conveys": None,
+                "kind": "common_knowledge",
+                "score": score,
+            }
+            best_rank = rank
+    return best
+
+
+def _match_person_life(
+    conn: sqlite3.Connection,
+    npc_row: sqlite3.Row,
+    *,
+    player_id: str,
+    met_ids: set[str],
+    positive_text: str,
+    raw_topic: str,
+    already_said_keys: set[str],
+) -> dict[str, Any] | None:
+    """Match a question against the resident's `life` (opinions, gossip, origin, complaints, etc.)."""
+    life = person_life_dict(npc_row)
+    if not life or not positive_text:
+        return None
+    rel_row = conn.execute(
+        "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
+        (npc_row["id"], player_id),
+    ).fetchone()
+    trust = int(rel_row["trust"]) if rel_row is not None else 0
+
+    # 1. Opinions about specific met/visible residents (or general "who do you like/dislike?")
+    opinions = [op for op in (life.get("opinions") or []) if isinstance(op, dict) and op.get("about") and op.get("says")]
+    eligible_ops = [op for op in opinions if trust >= int(op.get("trust_min", 0) or 0)]
+    if eligible_ops:
+        low = positive_text.lower()
+        for op in eligible_ops:
+            about_id = str(op["about"])
+            if about_id not in met_ids:
+                continue
+            arow = conn.execute("SELECT name FROM people WHERE id = ?", (about_id,)).fetchone()
+            if arow is None:
+                continue
+            aname = str(arow["name"] or "").strip().lower()
+            parts = [p for p in re.findall(r"[a-z]+", aname) if len(p) >= 3]
+            if any(re.search(rf"\b{re.escape(pt)}\b", low) for pt in ([aname] + parts)):
+                tkey = f"life:opinion:{about_id}"
+                return {
+                    "key": tkey,
+                    "says": f"About [[person:{about_id}]]: {str(op['says']).strip()}",
+                    "matched_triggers": [about_id],
+                    "reveals": None,
+                    "conveys": None,
+                    "kind": "life_opinion",
+                    "already_said": tkey in already_said_keys,
+                }
+        if _OPINION_GENERAL_RE.search(positive_text):
+            want_dislike = bool(re.search(r"\b(?:can'?t\s+stand|dislike|avoid|rubs\s+you\s+wrong)\b", positive_text, re.IGNORECASE))
+            dislikes_set = {str(x) for x in (life.get("dislikes") or [])}
+            likes_set = {str(x) for x in (life.get("likes") or [])}
+            ordered = sorted(
+                eligible_ops,
+                key=lambda o: (
+                    0 if (f"life:opinion:{o['about']}" in already_said_keys) else 1,
+                    1 if (str(o["about"]) in (dislikes_set if want_dislike else likes_set)) else 0,
+                    1 if str(o["about"]) in met_ids else 0,
+                ),
+                reverse=True,
+            )
+            chosen = ordered[0]
+            about_id = str(chosen["about"])
+            tkey = f"life:opinion:{about_id}"
+            return {
+                "key": tkey,
+                "says": f"About [[person:{about_id}]]: {str(chosen['says']).strip()}",
+                "matched_triggers": ["opinion"],
+                "reveals": None,
+                "conveys": None,
+                "kind": "life_opinion",
+                "already_said": tkey in already_said_keys,
+            }
+
+    # 2. Harmless gossip (trust-gated)
+    gossip_list = [g for g in (life.get("gossip") or []) if isinstance(g, dict) and g.get("says")]
+    best_g: dict[str, Any] | None = None
+    best_g_score = 0
+    for idx, g in enumerate(gossip_list):
+        if trust < int(g.get("trust_min", 0) or 0):
+            continue
+        g_asks = [str(w) for w in (g.get("ask") or [])]
+        matched_g: list[str] = []
+        g_score = 0
+        for w in g_asks:
+            st = _trigger_match_strength(w, positive_text, raw_topic)
+            if st >= 5:
+                matched_g.append(w.strip().lower())
+                g_score += st
+        if not matched_g:
+            continue
+        tkey = f"life:gossip:{idx}"
+        unrep_bonus = 20 if tkey not in already_said_keys else 0
+        if g_score + unrep_bonus > best_g_score:
+            best_g_score = g_score + unrep_bonus
+            best_g = {
+                "key": tkey,
+                "says": str(g["says"]).strip(),
+                "matched_triggers": matched_g,
+                "reveals": None,
+                "conveys": None,
+                "kind": "life_gossip",
+                "already_said": tkey in already_said_keys,
+            }
+    if best_g is not None:
+        return best_g
+
+    # 3. Personal life facets
+    for facet, pat in _LIFE_FACET_PATTERNS:
+        val = str(life.get(facet) or "").strip()
+        if val and pat.search(positive_text):
+            tkey = f"life:{facet}"
+            return {
+                "key": tkey,
+                "says": val,
+                "matched_triggers": [facet],
+                "reveals": None,
+                "conveys": None,
+                "kind": f"life_{facet}",
+                "already_said": tkey in already_said_keys,
+            }
+
+    return None
+
+
+def _match_person_request(
+    conn: sqlite3.Connection,
+    npc_row: sqlite3.Row,
+    *,
+    place_id: str,
+    sim_time: str,
+    positive_text: str,
+) -> tuple[dict[str, Any], dict[str, Any] | None] | None:
+    """Match an explicit player question about this resident's personal request(s)."""
+    defs = person_requests_defs(npc_row)
+    if not defs or not positive_text:
+        return None
+    states = person_request_states(conn, str(npc_row["id"]))
+    q_tokens = _extract_subject_tokens(positive_text)
+    explicit_help = bool(_REQUEST_ASK_RE.search(positive_text))
+
+    for rd in defs:
+        rid = str(rd["id"])
+        st = states.get(rid)
+        active = is_request_active_now(rd, place_id=place_id, sim_time=sim_time)
+        if st is None and not active:
+            continue
+        req_tokens = _extract_subject_tokens(f"{rd.get('title', '')} {rd.get('pitch', '')}")
+        overlap = q_tokens & req_tokens
+        if len(overlap) >= 2 or (explicit_help and (active or st is not None)):
+            return rd, st
+    return None
+
+
+def _pick_proactive_request(
+    conn: sqlite3.Connection,
+    npc_row: sqlite3.Row,
+    *,
+    place_id: str,
+    sim_time: str,
+) -> tuple[dict[str, Any], dict[str, Any] | None] | None:
+    """Return an active unresolved personal request this resident can raise right now."""
+    defs = person_requests_defs(npc_row)
+    if not defs:
+        return None
+    states = person_request_states(conn, str(npc_row["id"]))
+    for rd in defs:
+        rid = str(rd["id"])
+        st = states.get(rid)
+        if st is not None and st["status"] in ("done", "refused", "failed"):
+            continue
+        if is_request_active_now(rd, place_id=place_id, sim_time=sim_time):
+            return rd, st
+    return None
+
+
+def _format_request_for_talk(rd: dict[str, Any], status: str) -> dict[str, Any]:
+    cost = rd.get("cost") if isinstance(rd.get("cost"), dict) else {}
+    reward = rd.get("reward") if isinstance(rd.get("reward"), dict) else {}
+    return {
+        "id": str(rd["id"]),
+        "title": str(rd.get("title") or rd["id"]),
+        "status": status,
+        "pitch": str(rd.get("pitch") or ""),
+        "ask_player": str(rd.get("ask_player") or ""),
+        "cost": {
+            "money": int(cost.get("money", 0) or 0),
+            "minutes": int(cost.get("minutes", 0) or 0),
+        },
+        "reward": {
+            "money": int(reward.get("money", 0) or 0),
+            "trust_delta": int(reward.get("trust_delta", 0) or 0),
+        },
+    }
+
+
+def _current_conversation_refusal_count(
+    conn: sqlite3.Connection,
+    *,
+    player_id: str,
+    npc_id: str,
+    place_id: str,
+    sim_time: str,
+) -> int:
+    """Count prior flat refusals/deflections by npc_id in the current ongoing conversation."""
+    last_move = conn.execute(
+        """
+        SELECT seq FROM events
+        WHERE event_type = ? AND actor_id = ?
+        ORDER BY seq DESC LIMIT 1
+        """,
+        ("person_moved", player_id),
+    ).fetchone()
+    since_seq = int(last_move["seq"]) if last_move is not None else 0
+    now_dt = parse_sim_time(sim_time)
+    rows = conn.execute(
+        """
+        SELECT sim_time, payload_json FROM events
+        WHERE seq > ? AND event_type = ? AND actor_id = ? AND location_id = ?
+        ORDER BY seq ASC
+        """,
+        (since_seq, "dialogue_talked", player_id, place_id),
+    ).fetchall()
+    count = 0
+    for r in rows:
+        try:
+            dt = parse_sim_time(r["sim_time"])
+            if abs((now_dt - dt).total_seconds()) > 3600:
+                continue
+            p = json.loads(r["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        if p.get("person_id") == npc_id and p.get("was_refusal"):
+            count += 1
+    return count
+
+
+def _build_refusal_beat(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    npc_row: sqlite3.Row,
+    *,
+    player_id: str,
+    place_id: str,
+    sim_time: str,
+    prior_refusals: int,
+    proactive_req: tuple[dict[str, Any], dict[str, Any] | None] | None,
+    already_said_keys: set[str],
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Fourteenth additions Part 5: Refusing is an event — never >1 flat refusal in a conversation.
+
+    Derived strictly from public traits, public requests/life, and prior refusal count (never secrets).
+    Returns (refusal_beat_dict, newly_surfaced_request_dict_or_None).
+    """
+    surfaced_req: dict[str, Any] | None = None
+    traits = {str(t).strip().lower() for t in json.loads(npc_row["traits_json"] or "[]")}
+    life = person_life_dict(npc_row)
+
+    if prior_refusals == 0:
+        if traits & {"warm", "friendly", "booming", "playful", "dry", "observant"}:
+            kind = "joke"
+            cue = "Deflect with dry humor or a wry aside in voice rather than a wooden brush-off."
+        elif traits & {"broker", "lender", "fair-lender", "pragmatic", "mercantile"}:
+            kind = "price"
+            cue = "Name what their time or attention costs (a bowl, a favour, or coming back off-shift) instead of a flat 'no'."
+        elif proactive_req is not None and proactive_req[0].get("ask_player"):
+            q = str(proactive_req[0]["ask_player"]).strip()
+            kind = "counter_question"
+            cue = f"Turn the conversation around with a counter-question: {q}"
+        else:
+            kind = "manner_shift"
+            cue = "Show a clear shift in bearing (cool off, set down what they are holding, or go brisk) rather than repeating a flat refusal."
+        return {"flat_refusals_so_far": 1, "kind": kind, "cue": cue}, None
+
+    if prior_refusals == 1:
+        if proactive_req is not None:
+            rd, st = proactive_req
+            rid = str(rd["id"])
+            if st is None:
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="person_request_raised",
+                    actor_id=str(npc_row["id"]),
+                    location_id=place_id,
+                    visibility="public",
+                    payload={"request_id": rid, "person_id": str(npc_row["id"])},
+                )
+            surfaced_req = _format_request_for_talk(rd, st["status"] if st is not None else "raised")
+            return (
+                {
+                    "flat_refusals_so_far": 2,
+                    "kind": "offer_request",
+                    "request_id": rid,
+                    "cue": f"Drop the brush-off and raise their own personal request instead: {rd.get('pitch', '')}",
+                },
+                surfaced_req,
+            )
+
+        defs = person_requests_defs(npc_row)
+        answered_qs = {a["question"] for a in person_remembered_answers(conn, str(npc_row["id"]))}
+        for rd in defs:
+            q = str(rd.get("ask_player") or "").strip()
+            if q and q not in answered_qs:
+                return (
+                    {
+                        "flat_refusals_so_far": 2,
+                        "kind": "ask_player",
+                        "question": q,
+                        "cue": f"Stop declining and ask the player a direct question instead: {q}",
+                    },
+                    None,
+                )
+
+        for facet in ("complaint", "pleasure", "ambition", "origin"):
+            val = str(life.get(facet) or "").strip()
+            if val and f"life:{facet}" not in already_said_keys:
+                return (
+                    {
+                        "flat_refusals_so_far": 2,
+                        "kind": "offer_subject",
+                        "subject": facet,
+                        "cue": f"Steer firmly onto something from their own life instead: {val}",
+                    },
+                    None,
+                )
+
+    return (
+        {
+            "flat_refusals_so_far": prior_refusals + 1,
+            "kind": "leave",
+            "cue": "End the exchange cleanly — turn back to their work, step away from the counter/desk, or excuse themselves rather than repeating another refusal.",
+        },
+        None,
+    )
+
+
 # ---------- Main Conversation Entry Point ----------
 
 
@@ -1954,8 +2471,14 @@ def execute_talk(
             "id": npc["id"],
             "ref": npc["opaque_ref"],
             "name": npc["name"],
+            "already_met": bool(already_met),
             "appearance": npc["appearance"],
             "seen_as": npc_seen_as,
+            "details": person_details_list(conn, str(npc["id"])),
+            "remembered_answers": [
+                {"question": a["question"], "answer": a["answer"]}
+                for a in person_remembered_answers(conn, str(npc["id"]))
+            ],
         }
         if storyteller:
             person_info_h["activity"] = npc_act
@@ -1990,6 +2513,9 @@ def execute_talk(
             "topic": topic,
             "outcome": "hostile_reaction",
             "direction": direction_h,
+            "free": list(SAFE_INVENTION_SUBJECTS),
+            "request": None,
+            "refusal_beat": None,
             "topics": [{"says": rx["says"]}],
             "shared": [],
             "notes": [],
@@ -2114,6 +2640,20 @@ def execute_talk(
     failed_topic_facts: set[str] = set()
     passed_topic_facts: set[str] = set()
 
+    all_ship_names = [
+        str(sr["name"]).strip().lower()
+        for sr in conn.execute("SELECT name FROM ships").fetchall()
+        if sr["name"]
+    ]
+    named_ships_in_query = [
+        sn for sn in all_ship_names
+        if positive_text and re.search(rf"\b{re.escape(sn)}\b", positive_text.lower())
+    ]
+    npc_name_parts = {
+        pt for pt in re.findall(r"[a-z]+", str(npc["name"] or "").lower()) if len(pt) >= 3
+    } | {str(npc["name"] or "").lower()}
+    explicit_intro_asked = bool(_EXPLICIT_INTRO_RE.search(positive_text))
+
     for entry in raw_topics:
         when_conds = entry.get("when", [{"type": "always"}])
         when_ok = evaluate_willing_when_conditions(
@@ -2175,6 +2715,22 @@ def execute_talk(
 
         if not matched_triggers:
             continue
+
+        asks_low_set = {w.strip().lower() for w in asks}
+        if "self" in asks_low_set and already_met and not explicit_intro_asked:
+            non_identity_matches = [
+                mt for mt in matched_triggers
+                if mt not in _GENERIC_TRIGGERS and mt not in {"self", "name"} and mt not in npc_name_parts
+            ]
+            if not non_identity_matches:
+                continue
+
+        if named_ships_in_query:
+            says_low = str(entry.get("says") or "").lower()
+            mentions_asked_ship = any(sn in says_low for sn in named_ships_in_query)
+            other_named = [sn for sn in all_ship_names if sn not in named_ships_in_query and sn in says_low]
+            if not mentions_asked_ship and (other_named or "kestrel-4" in says_low):
+                continue
 
         tkey = _topic_key(entry)
         already_said = tkey in already_said_keys
@@ -2433,6 +2989,128 @@ def execute_talk(
             )
             outcome = "answered"
 
+    # 5b. Fourteenth additions lookup order when own topics did not answer:
+    #     explicit request -> common knowledge (coloured by who they are) -> resident life -> no_answer.
+    surfaced_request: dict[str, Any] | None = None
+    met_ids_now = met_person_ids(conn, player_row["id"])
+    proactive_req = _pick_proactive_request(
+        conn, npc, place_id=player_row["location_id"], sim_time=sim_time
+    )
+
+    if outcome == "no_answer" and not pure_greeting and not small_talk and not newly_refused and positive_text:
+        req_hit = _match_person_request(
+            conn, npc, place_id=player_row["location_id"], sim_time=sim_time, positive_text=positive_text
+        )
+        if req_hit is not None:
+            rd, st = req_hit
+            rid = str(rd["id"])
+            if st is not None and st["status"] in ("done", "refused", "failed"):
+                remembered_line = st.get("outcome_text") or f"We already settled that ({st['status']})."
+                selected_topics.append({"says": remembered_line, "reveals": None, "kind": "request_memory"})
+                surfaced_request = _format_request_for_talk(rd, st["status"])
+                outcome = "answered"
+            else:
+                if st is None:
+                    event_log.append(
+                        sim_time=sim_time,
+                        event_type="person_request_raised",
+                        actor_id=str(npc["id"]),
+                        location_id=player_row["location_id"],
+                        visibility="public",
+                        payload={"request_id": rid, "person_id": str(npc["id"])},
+                    )
+                pitch = str(rd.get("pitch") or "").strip()
+                ask_q = str(rd.get("ask_player") or "").strip()
+                line = f"{pitch} {ask_q}".strip() if ask_q else pitch
+                selected_topics.append({"says": line, "reveals": None, "kind": "request"})
+                surfaced_request = _format_request_for_talk(rd, st["status"] if st is not None else "raised")
+                outcome = "answered"
+
+    if outcome == "no_answer" and not pure_greeting and not small_talk and not newly_refused and positive_text:
+        cm_hit = _match_common_knowledge(conn, npc, positive_text=positive_text, raw_topic=topic)
+        if cm_hit is not None:
+            cm_key = cm_hit["key"]
+            if cm_key in already_said_keys and _is_same_subject_repeat(
+                new_subject_tokens,
+                prior_subjects_by_key.get(cm_key, []),
+                cm_hit["matched_triggers"],
+            ):
+                repeat_triggered = True
+                outcome = "repeated"
+            else:
+                selected_topics.append(cm_hit)
+                delivered_topic_keys.append(cm_key)
+                outcome = "answered"
+
+    if outcome == "no_answer" and not pure_greeting and not small_talk and not newly_refused and positive_text:
+        life_hit = _match_person_life(
+            conn,
+            npc,
+            player_id=player_row["id"],
+            met_ids=met_ids_now,
+            positive_text=positive_text,
+            raw_topic=topic,
+            already_said_keys=already_said_keys,
+        )
+        if life_hit is not None:
+            if life_hit.get("already_said") and _is_same_subject_repeat(
+                new_subject_tokens,
+                prior_subjects_by_key.get(life_hit["key"], []),
+                life_hit["matched_triggers"],
+            ):
+                repeat_triggered = True
+                outcome = "repeated"
+            else:
+                selected_topics.append(life_hit)
+                delivered_topic_keys.append(life_hit["key"])
+                outcome = "answered"
+
+    # Auto-record player's answer if this resident previously asked them a question from a raised request
+    if not pure_greeting and positive_text:
+        answered_qs = {a["question"] for a in person_remembered_answers(conn, str(npc["id"]))}
+        req_states_now = person_request_states(conn, str(npc["id"]))
+        for rd in person_requests_defs(npc):
+            rid = str(rd["id"])
+            if rid not in req_states_now:
+                continue
+            ask_q = str(rd.get("ask_player") or "").strip()
+            if not ask_q or ask_q in answered_qs:
+                continue
+            q_toks = _extract_subject_tokens(ask_q)
+            ans_lead = bool(re.match(r"^\s*(?:yes|yeah|yep|no|nope|never|once|i\s+(?:have|did|never|used|grew|came|was))\b", positive_text, re.IGNORECASE))
+            if ans_lead or (q_toks and (q_toks & new_subject_tokens)):
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="player_question_answered",
+                    actor_id=player_row["id"],
+                    location_id=player_row["location_id"],
+                    visibility="public",
+                    payload={
+                        "person_id": str(npc["id"]),
+                        "request_id": rid,
+                        "question": ask_q,
+                        "answer": encode_stored_detail(positive_text[:300]),
+                    },
+                )
+                break
+
+    # Proactively surface an active personal request on greeting or follow-up talk (without altering spoken greeting)
+    if surfaced_request is None and proactive_req is not None and outcome in ("greeting", "answered", "small_talk"):
+        rd, st = proactive_req
+        rid = str(rd["id"])
+        if st is None and (pure_greeting or already_met):
+            event_log.append(
+                sim_time=sim_time,
+                event_type="person_request_raised",
+                actor_id=str(npc["id"]),
+                location_id=player_row["location_id"],
+                visibility="public",
+                payload={"request_id": rid, "person_id": str(npc["id"])},
+            )
+            surfaced_request = _format_request_for_talk(rd, "raised")
+        elif st is not None:
+            surfaced_request = _format_request_for_talk(rd, st["status"])
+
     # 6. Record learned facts from selected topics AND relevant willing `knows` claims
     shared_full: list[dict[str, Any]] = []
     seen_facts: set[str] = set()
@@ -2631,7 +3309,48 @@ def execute_talk(
                 }
             )
 
-    # 7. Append the event-sourced `dialogue_talked` event recording delivered topics and refusals
+    # 7. Determine refusal/deflection state (Part 5) and append event-sourced `dialogue_talked`
+    if shared_full and outcome == "no_answer":
+        outcome = "answered"
+
+    _DEFLECTION_SAYS_RE = re.compile(
+        r"\b(?:docket\s+number|behind\s+the\s+counter|not\s+with\s+me|don'?t\s+know\s+(?:you|what\s+you\s+mean)|"
+        r"go\s+ask|ask\s+(?:her|him|the\s+berth)|read\s+them\s+yourself|try\s+the\s+hiring\s+hall|"
+        r"hunting\s+gossip|between\s+me\s+and)\b",
+        re.IGNORECASE,
+    )
+    answered_is_deflection = bool(
+        outcome == "answered"
+        and not shared_full
+        and not pure_greeting
+        and selected_topics
+        and any(_DEFLECTION_SAYS_RE.search(str(t.get("says") or "")) for t in selected_topics)
+    )
+    is_refusal_turn = outcome in ("no_answer", "repeated") or answered_is_deflection
+
+    refusal_beat: dict[str, Any] | None = None
+    if is_refusal_turn:
+        prior_refusals = _current_conversation_refusal_count(
+            conn,
+            player_id=player_row["id"],
+            npc_id=str(npc["id"]),
+            place_id=player_row["location_id"],
+            sim_time=sim_time,
+        )
+        refusal_beat, pivot_req = _build_refusal_beat(
+            conn,
+            event_log,
+            npc,
+            player_id=player_row["id"],
+            place_id=player_row["location_id"],
+            sim_time=sim_time,
+            prior_refusals=prior_refusals,
+            proactive_req=proactive_req,
+            already_said_keys=already_said_keys | set(delivered_topic_keys),
+        )
+        if pivot_req is not None:
+            surfaced_request = pivot_req
+
     talk_payload: dict[str, Any] = {
         "person_id": npc["id"],
         "topic": topic,
@@ -2642,6 +3361,8 @@ def execute_talk(
         talk_payload["refused_offers"] = newly_refused
     if reopened_offers:
         talk_payload["reopened_offers"] = reopened_offers
+    if is_refusal_turn:
+        talk_payload["was_refusal"] = True
 
     event_log.append(
         sim_time=sim_time,
@@ -2653,11 +3374,6 @@ def execute_talk(
     )
 
     # 8. Place context & storyteller direction (Parts 2 & 4: engine decides outcome, storyteller writes line)
-    if shared_full and outcome == "no_answer":
-        outcome = "answered"
-
-    # Only mark topic leads as pointed when the resident actually answered on-topic
-    # (never on greetings, small talk, or unanswered lucky-word probes!).
     if outcome == "answered" and positive_text:
         mark_lead_pointed(f"topic:{positive_text.lower()}")
 
@@ -2674,23 +3390,7 @@ def execute_talk(
     ).fetchall()
     npc_seen_as = effective_person_seen_as(conn, npc, sim_time)
 
-    # Provide a legitimate public next step when pressing on something real did not disclose a new fact
-    # (for `answered` without a new note, only attach `next_step` when the reply was a brush-off/deflection,
-    # never on direct factual answers about copy law, heirs, directions, or open offers).
-    _DEFLECTION_SAYS_RE = re.compile(
-        r"\b(?:docket\s+number|behind\s+the\s+counter|not\s+with\s+me|don'?t\s+know\s+(?:you|what\s+you\s+mean)|"
-        r"go\s+ask|ask\s+(?:her|him|the\s+berth)|read\s+them\s+yourself|try\s+the\s+hiring\s+hall|"
-        r"hunting\s+gossip|between\s+me\s+and)\b",
-        re.IGNORECASE,
-    )
-    answered_is_deflection = bool(
-        outcome == "answered"
-        and not shared_full
-        and not pure_greeting
-        and selected_topics
-        and any(_DEFLECTION_SAYS_RE.search(str(t.get("says") or "")) for t in selected_topics)
-    )
-    include_next_step = outcome in ("no_answer", "repeated") or answered_is_deflection
+    include_next_step = is_refusal_turn
     direction = _build_talk_direction(
         conn,
         npc,
@@ -2784,8 +3484,14 @@ def execute_talk(
         "id": npc["id"],
         "ref": npc["opaque_ref"],
         "name": npc["name"],
+        "already_met": bool(already_met),
         "appearance": npc["appearance"],
         "seen_as": npc_seen_as,
+        "details": person_details_list(conn, str(npc["id"])),
+        "remembered_answers": [
+            {"question": a["question"], "answer": a["answer"]}
+            for a in person_remembered_answers(conn, str(npc["id"]))
+        ],
     }
     if storyteller:
         person_info["activity"] = npc_act
@@ -2835,6 +3541,9 @@ def execute_talk(
         "topic": topic,
         "outcome": outcome,
         "direction": direction,
+        "free": list(SAFE_INVENTION_SUBJECTS),
+        "request": surfaced_request,
+        "refusal_beat": refusal_beat,
         "topics": topics_out,
         "shared": shared_out,
         "notes": shared_out,
