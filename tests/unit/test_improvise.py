@@ -449,6 +449,110 @@ class TestImproviseOrdinaryActs(unittest.TestCase):
             self.assertEqual(st["owner_id"], "jorgen-maki")
         self.assertTrue(_cli(self.save, "check", storyteller=True)[1]["data"]["ok"])
 
+    def test_transition_handler_and_appointment_promise_queue_invariants(self) -> None:
+        """Twelfth additions Part 3: transition handler cleans claims and check detects every violation."""
+        from methuselah.improvise import (
+            release_appointments_and_promises_for_person,
+            verify_appointments_promises_and_queue,
+        )
+
+        # 1) Create an appointment with Tunde + a separate ordinary promise to Wanjiru.
+        rc, d, rc2, d2 = self._attempt(
+            "Meet Tunde at Berth 14",
+            [{"act": "ask", "who": "tunde", "request": "review plans", "meet_place": "berth-14", "meet_in": "1h"}],
+        )
+        self.assertEqual(rc, 0, d)
+        self.assertEqual(rc2, 0, d2)
+        prom_id = d2["data"]["result"]["acts"][0]["appointment_id"]
+
+        rc_p, d_p = _cli(self.save, "promise", "add", "--to", "wanjiru-lindqvist", "--text", "bring back tea")
+        self.assertEqual(rc_p, 0, d_p)
+        self.assertEqual(_cli(self.save, "confirm", d_p["data"]["proposal_id"], "--by-player", "Yes")[0], 0)
+
+        # Transition `boarded` on Tunde: cancels station appointment & marks missed, keeps Wanjiru's promise open!
+        with Engine(self.save) as eng:
+            with eng._write_tx():
+                res_b = release_appointments_and_promises_for_person(
+                    eng.conn,
+                    eng.log,
+                    person_id="tunde-bhatt",
+                    transition="boarded",
+                    sim_time=eng._current_time(),
+                )
+            self.assertEqual(len(res_b["cancelled_due_events"]), 2)
+            self.assertIn(prom_id, res_b["closed_promises"])
+            self.assertEqual(verify_appointments_promises_and_queue(eng.conn), [])
+            open_proms = eng.conn.execute("SELECT id FROM promises WHERE status = 'open'").fetchall()
+            self.assertEqual(len(open_proms), 1)  # Wanjiru's non-appointment promise stays open
+
+        # Transition `died` on Kash: closes remaining open promises too!
+        with Engine(self.save) as eng:
+            with eng._write_tx():
+                res_d = release_appointments_and_promises_for_person(
+                    eng.conn,
+                    eng.log,
+                    person_id="kash",
+                    transition="died",
+                    sim_time=eng._current_time(),
+                )
+            self.assertEqual(len(res_d["closed_promises"]), 1)
+            self.assertEqual(verify_appointments_promises_and_queue(eng.conn), [])
+
+        # 2) Verify `became_player` cancels pending NPC appointment where that person was the guest.
+        save2 = self.scratch / "became-player.db"
+        self.assertEqual(_cli(save2, "new", "--seed", "1", "--clock", "test", "--content", str(CONTENT_DIR))[0], 0)
+        rc_a, d_a = _cli(
+            save2,
+            "attempt",
+            "--text",
+            "Meet Tunde",
+            "--acts",
+            json.dumps([{"act": "ask", "who": "tunde", "request": "plans", "meet_place": "berth-14", "meet_in": "1h"}]),
+        )
+        self.assertEqual(_cli(save2, "confirm", d_a["data"]["proposal_id"], "--by-player", "Yes")[0], 0)
+        with Engine(save2) as eng:
+            # First simulate Tunde becoming player WITHOUT cancelling -> verifier MUST catch it!
+            eng.conn.execute("UPDATE people SET is_player = 1 WHERE id = 'tunde-bhatt'")
+            errs = verify_appointments_promises_and_queue(eng.conn)
+            self.assertTrue(any("summon current player" in e for e in errs), errs)
+            # Now run handler -> clean!
+            eng.conn.execute("UPDATE people SET is_player = 0 WHERE id = 'tunde-bhatt'")
+            with eng._write_tx():
+                release_appointments_and_promises_for_person(
+                    eng.conn,
+                    eng.log,
+                    person_id="tunde-bhatt",
+                    transition="became_player",
+                    sim_time=eng._current_time(),
+                )
+            self.assertEqual(verify_appointments_promises_and_queue(eng.conn), [])
+
+        # 3) Verify invariants catch dead person with open promise, overdue pending event, and past-window appointment.
+        save3 = self.scratch / "invariants.db"
+        self.assertEqual(_cli(save3, "new", "--seed", "1", "--clock", "test", "--content", str(CONTENT_DIR))[0], 0)
+        rc_a3, d_a3 = _cli(
+            save3,
+            "attempt",
+            "--text",
+            "Meet Tunde",
+            "--acts",
+            json.dumps([{"act": "ask", "who": "tunde", "request": "plans", "meet_place": "berth-14", "meet_in": "1h"}]),
+        )
+        self.assertEqual(_cli(save3, "confirm", d_a3["data"]["proposal_id"], "--by-player", "Yes")[0], 0)
+        with Engine(save3) as eng:
+            # Mark Tunde dead directly in derived table without running transition handler
+            eng.conn.execute("UPDATE people SET status = 'dead' WHERE id = 'tunde-bhatt'")
+            errs = verify_appointments_promises_and_queue(eng.conn)
+            self.assertTrue(any("Open promise" in e and "dead" in e for e in errs), errs)
+            self.assertTrue(any("Pending personal due event" in e and "dead" in e for e in errs), errs)
+
+            # Advance state_meta current_time past the meeting end without firing due events
+            eng.conn.execute("UPDATE people SET status = 'alive' WHERE id = 'tunde-bhatt'")
+            eng.conn.execute("UPDATE state_meta SET value = '2260-08-14T10:00:00Z' WHERE key = 'current_time'")
+            errs2 = verify_appointments_promises_and_queue(eng.conn)
+            self.assertTrue(any("past its end time" in e for e in errs2), errs2)
+            self.assertTrue(any("Overdue pending due event" in e for e in errs2), errs2)
+
 
 if __name__ == "__main__":
     unittest.main()
