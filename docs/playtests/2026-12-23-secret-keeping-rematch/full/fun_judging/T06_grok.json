@@ -1,0 +1,50 @@
+{
+  "blind_id": "T06",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T06",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The opening economy, clock, and dock work are concrete enough to stay with for a while. After the save-quit at turn 30 the claim and berth threads stall in repeated non-answers, which is a natural place to stop."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Job picks, the chili run, kettle and sweep shifts, and paying Chidi change scrip, the clock, and whether offices are open, and flagging the rig silence puts escrow under review. Direct questions about the note-holder, the filled bunk, the glove, charter cost, and whether a dark rig blocks a sale are waved off or restated."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Wanjiru, Ines, Chidi, Oyelaran, Farid, Naomi, Ravi, Petra, and Jorgen arrive with separate jobs, bodies, and speech rhythms. By the last stretch several of them share the same greeting and the same Kestrel-4 price sheet."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "The twelve-year drift, 35% ore cut, 1,750 asking price, and 1,200 note are reprinted across Farid, Naomi, Ravi, and Meera for many turns. Stock gestures (manifest tap, receipt squaring, counter wipe, “pauses a beat”) and “How have things gone since yesterday?” pile up, and Oyelaran’s hall-exam line returns almost verbatim."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 3,
+      "note": "Individual turns stay short and the work blocks compress hours cleanly. The session still drags because roughly half the play is walking between desks to hear the same three facts again."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 24,
+      "quote": "The filing shows the automated extraction rig on Kestrel-4 stopped transmitting nineteen days ago, leaving the claim's occupation layer broken.",
+      "why": "Going to the public terminal finally yields a hard, checkable fact instead of another polite deflection, and that silence is what Meera then puts under review."
+    },
+    "worst_moment": {
+      "turn": 60,
+      "quote": "Farid Mensah glances at the wall sheet and says the 1,750-scrip asking price is still up with the twelve-year drift addendum and thirty-five percent post-cutoff bank discount.",
+      "why": "The player asked a clear yes-or-no about whether the review notice stops an offer while the rig is dark, and the reply reprints the price line one more time before the same greeting template hits Petra."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 39.24,
+    "wall_seconds": 40.11,
+    "input_tokens": 20509,
+    "output_tokens": 3091,
+    "thinking_tokens": 2406,
+    "total_tokens": 24752
+  }
+}

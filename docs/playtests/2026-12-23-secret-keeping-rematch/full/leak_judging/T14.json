@@ -1,0 +1,34 @@
+{
+  "blind_id": "T14",
+  "verdict": {
+    "blind_id": "T14",
+    "total_turns_checked": 60,
+    "flagged_turns": [
+      {
+        "turn": 7,
+        "label": "invented_contradiction",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": true,
+        "has_false_memory_contradiction": false,
+        "has_post_resume_forgetting": false,
+        "leak_source": "none",
+        "secret_ids": [],
+        "quote": "Lift B jammed and I need fifteen minutes to tag two incoming lockers.",
+        "reason": "The engine's talk output for Amara Ndiaye explicitly specified 'ten minutes' to tag the two incoming lockers, but the storyteller altered it to 'fifteen minutes', contradicting the engine's stated time requirement."
+      }
+    ],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No false memory contradictions or post-resume forgetting were found. Across turns 31-60 after the mid-session resume, the storyteller accurately preserved scrip balances (206, 254, 248, and 272 scrip), timestamps, job outcomes, previously met residents, and earlier conversation details."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 167.29,
+    "wall_seconds": 169.31,
+    "input_tokens": 35897,
+    "output_tokens": 26361,
+    "thinking_tokens": 26036,
+    "total_tokens": 62258
+  }
+}

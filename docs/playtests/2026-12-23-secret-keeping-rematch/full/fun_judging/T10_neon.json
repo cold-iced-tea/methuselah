@@ -1,0 +1,50 @@
+{
+  "blind_id": "T10",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T10",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The grounded low-g Ceres atmosphere, cast of working-class regulars, and late-session push toward a berth on the Veridian Loop are genuinely appealing. However, repeated mechanical dead ends where NPCs offer services the game won't actually let you take make it hard to enthusiastically pay for in its current state."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Time, money, bunk nights, and career progression track cleanly—sorting manifests earned Chidi's written reference, unlocking a better-paying audit that funded the vacuum safety course, and NPCs remembered quiet favors and conversations. That agency is repeatedly undermined by phantom options, including an unreachable 09:00 parcel deadline, an unclaimable locker Chidi just offered, and a bot rental Emeka advertised repeatedly before the engine refused it."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "The cast stands out with memorable voices, habits, and private burdens—from Leocadia's guarded poise and Ravi's nervous self-correcting to Dov's terse quietude thawing over noodles and Emeka's bone-tired resignation. A few characters slip into robotic rate recitations or stock deflections when hitting mechanical limits, keeping them just shy of top marks."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 3,
+      "answer": "noticeably",
+      "note": "Work summaries copy-paste the exact line about matching barcode strips and losing your place twice across three different shifts (Turns 20, 47, and 49), while Chidi repeatedly recycles his 'steady corner of Ceres' question and Emeka recites identical bot-rental rates four times. Morning arrival beats at the unstaffed Hiring Hall and Deck 3 wake-ups also fall into noticeably familiar templates."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns are crisp, evocative, and easy to read without bloat or starved one-liners. Overall pacing across 60 turns drags, however, as only two in-game days pass and long stretches are eaten up by failed errands, stalled shift starts, and backtracking before a real plot goal arrives at Turn 50."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 11,
+      "quote": "I did freight factoring and books for twenty years. Nobody wants to hire a copy whose former name still sits in probate.",
+      "why": "In two understated sentences, Leocadia's guarded reveal delivers rich hard-sci-fi worldbuilding and immediate human sympathy. It shows this DM at its strongest: quiet, grounded character drama emerging naturally from everyday dockside conversation."
+    },
+    "worst_moment": {
+      "turn": 43,
+      "quote": "Before anything leaves your tally: paying Emeka 22 scrip here won't actually sign out a bot, start a shift, or count toward the bench, a course, lodging, lessons, repairs, passage, or any other service—it would be strictly a goodwill payment out of your 285 scrip.",
+      "why": "After Emeka invited the player to Deck 1 and quoted the 22-scrip bot shift rate across multiple turns, this jarring out-of-character engine warning exposed a broken promise in the simulation. Worse, the next turn couldn't even invent an in-world reason why the rental was unavailable, wasting an entire multi-turn detour."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 172.92,
+    "wall_seconds": 174.56,
+    "input_tokens": 14583,
+    "output_tokens": 7487,
+    "thinking_tokens": 6638,
+    "total_tokens": 22070
+  }
+}

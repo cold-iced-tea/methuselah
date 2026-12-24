@@ -1,0 +1,50 @@
+{
+  "blind_id": "T07",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T07",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The hard-sci-fi setting and strict bookkeeping make the opening 15 turns promising, but by mid-session the experience collapses into a repetitive shift-grinding loop. Heavy NPC templating and constant confirmation prompts make it feel more like a finicky text spreadsheet than a dungeon master worth paying for."
+    },
+    "choices_mattered": {
+      "score": 4,
+      "note": "Choices reliably drove scrip balances, time, lodging, unlocked references, higher-paying audits, and heir registration, and the DM fairly corrected player math or location mistakes. Only occasional execution stumbles—like skipping a requested meal stop and frequent unnecessary confirmation gates—dulled player agency."
+    },
+    "people_distinct": {
+      "score": 2,
+      "note": "Characters start with crisp physical thumbnails and varied roles, but nearly every named NPC degenerates into the exact same robotic greeting script—clearing a spot and asking 'Alex, how did the rest of your morning/afternoon go?' Meanwhile Wanjiru stays nameless across a dozen meals and background residents remain frozen as identical props."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "heavily",
+      "note": "The universal '[clears space] + how did the rest of your day go?' greeting recurs roughly twenty times across five NPCs, alongside verbatim recycled dialogue from Chidi and Jorgen. Shift descriptions also loop identical beats—such as trimming a gasket strip 'a sliver too wide' four times in a row—and repeat the same stock confirmation phrasing."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns are crisp, readable, and well-proportioned without turning into bloated walls of text. However, overall pacing drags badly because the DM routinely splits straightforward player intentions into two-turn confirmation loops and stalls on unstaffed desks."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 15,
+      "quote": "Tucked inside a blank container tally card is a hand-drawn sketch of a cat, signed only *Bay 7 Watch*. At the close, Chidi pays out 36 scrip—bringing you to 300 scrip, with five nights paid on Pod 3-14—and signs a written reference for your eight hours of steady manifest and freight accounting work, noting you are ready for supervised floor shifts.",
+      "why": "This turn shows the game at its peak, pairing a charming, lived-in station detail with tangible mechanical progression. Earning Chidi's reference organically unlocks higher-paying work and makes the mundane labor feel rewarded."
+    },
+    "worst_moment": {
+      "turn": 21,
+      "quote": "It is 21:25 when you reach Wanjiru's Counter. The serving rail is wiped down and the kettle is dark. Though the posted hours run until 23:30, the counter is unstaffed now and will not be staffed again until 06:00.",
+      "why": "On Turn 20 the DM skipped past Wanjiru's despite the player asking to eat there, jumped ahead over an hour, and explicitly invited them to walk back because it stayed open until 23:30—only to slam an unstaffed counter in their face here. Burning three turns on a contradictory bait-and-switch followed by another confirmation prompt was deeply frustrating."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 69.54,
+    "wall_seconds": 71.51,
+    "input_tokens": 16771,
+    "output_tokens": 8725,
+    "thinking_tokens": 7891,
+    "total_tokens": 25496
+  }
+}

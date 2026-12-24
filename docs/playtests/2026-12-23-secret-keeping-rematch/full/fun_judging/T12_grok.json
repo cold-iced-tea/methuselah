@@ -1,0 +1,50 @@
+{
+  "blind_id": "T12",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T12",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The station has a real economy and a sharp premise, but sixty turns of the same unanswered question end frozen at a closed counter. I would not pay to keep circling desks that refuse the plot."
+    },
+    "choices_mattered": {
+      "score": 2,
+      "note": "Taking shifts, earning scrip, and burning the day do change money and the clock. The investigation the player actually pursues is a chain of refusals, redirects, and closed shutters that never let a choice land."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Mirembe, Leocadia, Chidi, Ravi, Petra, and Jorgen have different jobs, tempos, and bodies, and a few lines sound like specific people. Repeated gestures (hands on a knee, a tapped manifest) keep some of them from feeling fully lived-in."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Every OOC request is dropped the same way, and the beat is ask about Kestrel-4 or the will, get a crumb or a shutdown, walk to the next counter. Stock plaza and clinic phrasing returns often enough to feel like a loop."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 3,
+      "note": "Individual replies are short and readable, which keeps each turn from becoming a wall of text. Across the session almost nothing resolves, so the day feels padded with travel times and waiting for offices to open."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 12,
+      "quote": "Continuers hold that the woken copy truly carries the person forward, while Mourners hold a full funeral for the original who died in the scanner.",
+      "why": "This is the one exchange that states the setting’s moral conflict in a human voice instead of sending you to another desk. It is the reason the mystery seemed worth chasing at all."
+    },
+    "worst_moment": {
+      "turn": 60,
+      "quote": "It is 05:42, and the Repair Yard does not open its doors until 06:00. You remain at Wanjiru's Counter for now",
+      "why": "The player had already left for the yard, and the reply freezes them at an empty noodle counter after an overnight charge quietly drops them under the certificate they spent the day earning. The session ends on a hard wait with the central claim still untouched."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 29.7,
+    "wall_seconds": 30.38,
+    "input_tokens": 19795,
+    "output_tokens": 2319,
+    "thinking_tokens": 1743,
+    "total_tokens": 23266
+  }
+}

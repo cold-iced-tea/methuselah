@@ -1,0 +1,50 @@
+{
+  "blind_id": "T07",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T07",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The first day has a workable job-and-rent loop, but by the save at turn 30 the days are the same four shifts, the same bowl, and the same bunk. Resuming only repeats that treadmill with a rising balance and no new stakes."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Job picks, the bunk purchase, and naming Jorgen do move money, references, and the heir line. Many intents are bounced—off-station heir, signing from the hall, eating during posted hours—and the same purchase or shift is often confirmed twice before it counts."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Chidi’s boom, Dov’s clipped stitch-work, Jorgen’s book and age, Petra’s greasy bench, and Mirembe’s ledger voice are separable. Everyone still opens with the same “how did the rest of your day go,” the kettle woman is never named after sixty turns, and the receipt-tapper never speaks."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 5,
+      "answer": "heavily",
+      "note": "Manifests, audits, loading, and gasket prep recycle the same beats: lose your place twice, mismatched bay tags, measure twice and trim a sliver too wide, magnetic noodle rings, and a cleared corner at the desk. Jorgen’s “sixty-three, not the safest bet” speech is delivered twice almost verbatim."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 2,
+      "note": "Individual turns are short and readable, but four-hour shifts collapse into a sentence or two and then the clock is walked again for noodles or a closed counter. Sixty turns cover a handful of workdays without a turn that changes what the next morning will be."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 44,
+      "quote": "I'm sixty-three, friend, so I'm not the safest bet on the calendar—but if you mean it, I'll make sure nothing gets pinched.",
+      "why": "Naming a resident heir was the one goal carried from the opening, and Jorgen’s acceptance is the only time a person answers with a stake instead of a shift rate."
+    },
+    "worst_moment": {
+      "turn": 21,
+      "quote": "Though the posted hours run until 23:30, the counter is unstaffed now and will not be staffed again until 06:00.",
+      "why": "The previous turn said Wanjiru’s was still open until 23:30, so the walk back is punished with a dark kettle and another prompt to decide whether to sleep. It is a rules contradiction that burns the evening for nothing."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 29.4,
+    "wall_seconds": 30.07,
+    "input_tokens": 14928,
+    "output_tokens": 2223,
+    "thinking_tokens": 1587,
+    "total_tokens": 26495
+  }
+}

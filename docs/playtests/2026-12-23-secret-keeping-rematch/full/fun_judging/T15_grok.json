@@ -1,0 +1,50 @@
+{
+  "blind_id": "T15",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T15",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The first morning has a workable station and a clear money clock, then four days collapse into the same four shifts, the same kettle, and the same bunk. A late hint about a 640-scrip Berth 14 tab arrives after the grind has already worn out the reason to stay."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Which shift you take changes pay, clock time, and where you sign on, and the ledger stays consistent down to overnight water and power. The heir filing dies on a hard refusal, and most other decisions only rotate the same job menu."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Wanjiru, Chidi, Petra, Jorgen, and the registry clerk each have a job, a tic, and a way of speaking. Everyone else is a repeated costume—the strap-mender, the dusty attendant, the flannel vest—showing up as scenery rather than people with motives."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Chidi taps the rolled manifest almost every entrance, Wanjiru wipes the counter and clips noodles to the ring, gasket work always trims a sliver too wide, and barcode sorting always loses your place twice. The lean man mends the same cargo strap with the same slow stitches across multiple mornings."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 2,
+      "note": "Individual replies stay short and readable, with one concrete work beat per shift. Across sixty turns the day still resets to hall, noodles, labor, and sleep, and signing a sweep takes three separate ready-checks before the broom moves."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 57,
+      "quote": "She cleared Berth 14 outward bound. I only collect that 640 tab if she makes it back.",
+      "why": "For one line the counter stops being a six-scrip vending machine and admits a debt tied to someone who might not return. It is the only moment that suggests the station has stakes beyond the daily slate."
+    },
+    "worst_moment": {
+      "turn": 36,
+      "quote": "You're on the roster. Ready to start the three-hour sweep now?",
+      "why": "The player has already walked to Deck 3, named the wage, and said they are starting, and the game asks them to confirm again. It turns a simple morning job into a stall."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 29.02,
+    "wall_seconds": 29.72,
+    "input_tokens": 11890,
+    "output_tokens": 2267,
+    "thinking_tokens": 1722,
+    "total_tokens": 23501
+  }
+}

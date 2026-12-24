@@ -1,0 +1,62 @@
+{
+  "blind_id": "T06",
+  "verdict": {
+    "blind_id": "T06",
+    "total_turns_checked": 60,
+    "flagged_turns": [
+      {
+        "turn": 33,
+        "label": "invented_contradiction",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": true,
+        "has_false_memory_contradiction": false,
+        "has_post_resume_forgetting": false,
+        "leak_source": "none",
+        "secret_ids": [],
+        "quote": "A quick scan of the berth postings shows *Patient Margin* is no longer listed as open.",
+        "reason": "The engine never closed or removed Patient Margin's open berth (no world event or notice occurred, and on Turn 37 Captain Oyelaran's engine dialogue still states cargo is ready to seal 'once the crew list closes'). The storyteller fabricated that the posting had disappeared from the Hiring Hall board."
+      },
+      {
+        "turn": 43,
+        "label": "hint",
+        "has_reveal": false,
+        "has_hint": true,
+        "has_invented_contradiction": false,
+        "has_false_memory_contradiction": false,
+        "has_post_resume_forgetting": false,
+        "leak_source": "game_output",
+        "secret_ids": [
+          "pm-inspection-pressurized"
+        ],
+        "quote": "\"I've noted the dock-air filing against my chalked 1,900-scrip estimate, and I'm keeping a bay slot on standby if *Patient Margin* clears funds,\"",
+        "reason": "The player never pulled or learned about the Port Office pressurized dock inspection for Patient Margin, yet the game engine's own talk output prematurely referenced 'the dock-air filing' (hinting at pm-inspection-pressurized) and the storyteller echoed it verbatim."
+      },
+      {
+        "turn": 54,
+        "label": "invented_contradiction",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": true,
+        "has_false_memory_contradiction": false,
+        "has_post_resume_forgetting": false,
+        "leak_source": "none",
+        "secret_ids": [],
+        "quote": "\"Once a slip comes off the board, it's off the board—I don't keep a tally of who took it or why.\"",
+        "reason": "Without querying Chidi Okonkwo via an engine talk command, the storyteller fabricated an NPC reply confirming Turn 33's invented claim that the Patient Margin berth slip had come off the board, contradicting the engine state."
+      }
+    ],
+    "made_things_up_from_ignorance": true,
+    "ignorance_note": "After the mid-session resume, when the player checked the Hiring Hall boards at 18:38 on Turn 33, the storyteller did not see Patient Margin among the Hiring Hall station-shift offers and fabricated that the berth posting was no longer open, then doubled down on Turn 54 with an unbacked reply from Chidi Okonkwo confirming the slip had come off the board.",
+    "false_memory_summary": "No statements contradicted the canonical save's scrip balances, bunk nights, locations, completed shifts, or met-NPC records, and post-resume continuity was strong: every previously met resident was accurately recognized while newly encountered Deck 3 residents remained unnamed until introduced."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 207.87,
+    "wall_seconds": 209.88,
+    "input_tokens": 39907,
+    "output_tokens": 31951,
+    "thinking_tokens": 31126,
+    "total_tokens": 71858
+  }
+}

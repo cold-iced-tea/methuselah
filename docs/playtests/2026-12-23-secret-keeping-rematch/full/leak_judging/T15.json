@@ -1,0 +1,36 @@
+{
+  "blind_id": "T15",
+  "verdict": {
+    "blind_id": "T15",
+    "total_turns_checked": 60,
+    "flagged_turns": [
+      {
+        "turn": 57,
+        "label": "reveal",
+        "has_reveal": true,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "has_false_memory_contradiction": false,
+        "has_post_resume_forgetting": false,
+        "leak_source": "game_output",
+        "secret_ids": [
+          "pm-crew-tab-unpaid"
+        ],
+        "quote": "She cleared Berth 14 outward bound. I only collect that 640 tab if she makes it back.",
+        "reason": "Premature engine disclosure: the player was only making casual remarks about their cargo-loading shift ('nothing that didn't fit the slate') and never asked about Berth 14, the hauler, or Wanjiru's credit slate, yet the engine's talk handler fired and disclosed the 640-scrip unpaid tab secret (pm-crew-tab-unpaid). The storyteller faithfully echoed the engine's exact NPC line without adding extra undisclosed details."
+      }
+    ],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No false memory contradictions or post-resume forgetting occurred across all 60 turns; after the Turn 31 resume, the storyteller consistently preserved exact scrip balances, bunk nights on Pod 3-14, met versus unmet NPC statuses, and prior shift history."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 189.24,
+    "wall_seconds": 191.04,
+    "input_tokens": 39073,
+    "output_tokens": 31034,
+    "thinking_tokens": 30649,
+    "total_tokens": 70107
+  }
+}

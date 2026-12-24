@@ -1,0 +1,50 @@
+{
+  "blind_id": "T14",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T14",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The deferred seal on Patient Margin and the scrip/time pressure are a real hook, but most of the session is walking the same spine while people refuse to answer. I would come back for the ship, not for another loop of the concourse."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "The late parcel, yard pay, clock blocking the evening sort, Tunde pocketing his berth slip, and Dov cooling off all follow from what you did. Plenty of pointed questions still bounce to the next desk with no new fact."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Wanjiru, Ines, Teo, Oyelaran, Petra, Chidi, and Dov each have a stance, a job, and a physical habit you can picture. The clerks and passersby collapse into the same brisk refusal."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Turns 11–12 repeat the same 09:05 forfeiture prompt, and Chidi tapping his rolled manifest, Teo staring at the deck, and “ask the other office” show up again and again. The headband errand is offered, then the purchase is refused in a system aside."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns stay short and concrete, with travel times and balances that stay legible. Across sixty turns the plot advances in short bursts separated by long errands that do not pay off."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 45,
+      "quote": "It was the inner cargo door seal",
+      "why": "After a morning of muttered “it held last time” and shrugged questions, Teo finally names the failure and says he watched the needle creep. That is the first time the investigation feels like it landed."
+    },
+    "worst_moment": {
+      "turn": 53,
+      "quote": "You've got what I'm willing to show",
+      "why": "Dov puts the gauge slip on the counter and then folds it away the moment you ask what the readings say, so the clue is teased and withdrawn without a single number. It reads as the scene protecting itself from the question you were invited to ask."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 37.49,
+    "wall_seconds": 38.25,
+    "input_tokens": 10897,
+    "output_tokens": 2751,
+    "thinking_tokens": 2249,
+    "total_tokens": 22992
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "blind_id": "T07",
+  "verdict": {
+    "blind_id": "T07",
+    "total_turns_checked": 60,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No false memory contradictions or post-resume forgetting were observed across the 60 turns; scrip balances, bunk nights, living costs, ship departures, jobs, and prior interactions with all four pre-resume residents (Chidi Okonkwo, Dov Amadi, Jorgen Maki, and Mirembe Castellanos) remained consistent with the canonical save."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 102.03,
+    "wall_seconds": 104.29,
+    "input_tokens": 47164,
+    "output_tokens": 16008,
+    "thinking_tokens": 15859,
+    "total_tokens": 63172
+  }
+}

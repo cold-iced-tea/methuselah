@@ -1,0 +1,50 @@
+{
+  "blind_id": "T13",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T13",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The hard-sci-fi station economy and tight time-and-scrip progression are appealing enough that unlocking the Veridian Loop berth sparks curiosity. However, 60 turns of low-stakes shift grinding, zero-decision auto-pass exams, and robotic NPC deflections make it a hesitant buy."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Macro choices about shifts, spending, and scheduling clearly and accurately shaped your clock, scrip balance, venue hours, and certification progress. Inside individual scenes, however, work shifts and the airlock exam auto-resolved without challenge, and conversational probes routinely hit canned deflections."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Residents have solid initial sketches, clear roles, and memorable props like wool cardigans, chipped tea tins, and brass calipers. Over time, though, most speak in the same clipped, guarded cadence, cling rigidly to one prop-tic (Petra never puts down her calipers, even off-shift on Deck 3), and drop canned lore barks that ignore what you actually asked."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Exact lines and narration beats recycle verbatim—Amara repeats her courier rule word-for-word out of context in Turn 23, visor fogging recurs identically across Turns 45, 56, and 58, and two different NPCs give the exact same spice-bin deflection in Turns 35 and 37. Character tics (Petra's calipers, Chidi's manifest) and redundant 'ready to start now?' confirmation prompts also repeat throughout."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Per-turn narration is crisp, atmospheric, and refreshingly free of bloated text walls. Overall session pacing drags, however, due to redundant shift-start confirmation turns, a four-turn wild-goose chase for an unintroduced chili errand, and 60 turns of prep before the main voyage even begins."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 12,
+      "quote": "You've seen two off-shift clinic orderlies nursing 1 g stiffness over warm bowls, and someone clipped a tiny folded foil crane to the napkin rail beside an exact six-scrip payment before vanishing down the concourse.",
+      "why": "This turn showcases the storyteller at its sharpest, blending grounded hard-sci-fi atmosphere, vivid microgravity and centrifuge details, an intriguing minor mystery, and clean mechanical payoff in just a few tight sentences."
+    },
+    "worst_moment": {
+      "turn": 34,
+      "quote": "It's 18:36. If you turn in now until 07:00, you'll miss the window to pick up the crushed dock chili for Wanjiru before 19:30. Do you want to sleep through anyway, or head out first?",
+      "why": "Wanjiru never mentioned crushed dock chili or asked for an errand, so this system prompt breaks immersion by spoiling an unaccepted quest deadline out of thin air. Worse, acting on it sends the player into four frustrating turns of dead-end deflections before having to walk back to Wanjiru just to learn what the errand actually is."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 61.48,
+    "wall_seconds": 63.35,
+    "input_tokens": 13200,
+    "output_tokens": 7594,
+    "thinking_tokens": 6767,
+    "total_tokens": 20794
+  }
+}

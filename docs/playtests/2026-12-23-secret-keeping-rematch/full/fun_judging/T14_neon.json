@@ -1,0 +1,50 @@
+{
+  "blind_id": "T14",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T14",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The blue-collar Ceres setting and the Patient Margin safety mystery are genuinely intriguing, especially when clues pay off in conversation. However, broken errand logic, an impossible early deadline, and frustrating NPC stonewalling would make me hesitate to pay for it."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Time, scrip, and key story beats responded well to player actions—most notably persuading Tunde not to sign on and confronting Oyelaran and Teo with concrete evidence. That agency was undermined by rigid state-check failures, like being unable to buy Sunniva's headbands (Turn 20), having Dov pocket his gauge slip before revealing its contents (Turn 53), and getting refused a shift just listed as open (Turns 55–56)."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "NPCs have clear jobs, physical props, and distinct stakes around the Patient Margin. In dialogue, however, almost everyone shares the same clipped, dry, guarded cadence and 'not my job' deflections, and several full names suddenly appear in narration without ever being introduced."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 3,
+      "answer": "noticeably",
+      "note": "Character tics repeat almost mechanically—Chidi taps his rolled manifest in seven separate turns, Teo repeatedly stares at the deck plates, and Wanjiru keeps wiping the counter with a dry, even voice. Turns 11–12 also repeat the same system-style deadline warning nearly verbatim, and Turns 46–49 bog down in repetitive bureaucratic brush-offs."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns are crisp, atmospheric, and easy to read without walls of text. Across 60 turns, though, overall momentum drags from travel friction, dead-end errands, and shift grinding, leaving the player still short of the 280-scrip certificate and unresolved on the central plot."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 42,
+      "quote": "If she's only been checked on pressurized dock air and Oyelaran's sitting on a nineteen-hundred-scrip seal job, I'm not riding nine weeks on a paper clean. Better to stick to the concourse line and save for the proper ticket.",
+      "why": "Synthesizing clues gathered from both the Repair Yard and the Port Office directly convinces Tunde to walk away from a dangerous berth, and that decision persists later in the session. It is the strongest moment where the world feels genuinely reactive to player investigation."
+    },
+    "worst_moment": {
+      "turn": 20,
+      "quote": "Your two scrip stay on the counter—nothing is spent or settled yet. That errand is Sunniva Achebe's to square up, and she is back at the Spinning Ward Clinic, six minutes from here.",
+      "why": "Immediately after Sunniva instructs the player to buy headbands at the plaza dry-goods stall for two scrip, a brittle backend rule refuses the purchase with a nonsensical explanation. It breaks immersion outright and forces the player to abandon the errand."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 58.58,
+    "wall_seconds": 60.52,
+    "input_tokens": 12004,
+    "output_tokens": 7891,
+    "thinking_tokens": 7095,
+    "total_tokens": 19895
+  }
+}

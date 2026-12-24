@@ -1,0 +1,50 @@
+{
+  "blind_id": "T03",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T03",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "Ceres has a real clock, scrip, and a leak with stakes, but sixty turns of the same door question end in vanished leads and a DM that spends every reply explaining it cannot know its own world. I would stop paying well before Friday."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Shifts, the chili errand, living costs, the closed Port Office, and warning Tunde all changed money, time, or his decision. The investigation itself stalls: certificates stay unsigned, the gauge copy never appears, and Patient Margin's berth vanishes with no causal link to what Alex did."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Wanjiru's tab, Petra's blunt chalk, Dov's low stitch-work, Chidi's boom, and Tunde's eagerness start as separate people with bodies and motives. Most of them then share one script—deflect, recite berth pay bands, and send you to another desk."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 5,
+      "answer": "heavily",
+      "note": "Nearly every turn reprints the sealed-save disclaimer and the same three clues (pre-run tag, pressurized filing, 1,900 standby seal). Chidi's certificate warning, the 950–2,200 pay ladder, and 'can't help you' land almost verbatim across the day and the next morning."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 2,
+      "note": "Single replies stay readable and the four-hour shifts compress cleanly, but the session is one hull walked in circles from 08:20 through the next dawn. OOC recap paragraphs pad turns that add no new fact."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 38,
+      "quote": "Inner cargo door leaks in vacuum,\" he says, low and even. \"Starts at 0.2 kPa an hour in week one, climbs to 1.1 by week nine. Crew bunks on the other side. The air plant covered it last run, barely.",
+      "why": "This is the first time the morning mutter becomes a concrete hazard with numbers, a bunk wall, and a captain who deferred the fix. Dov's voice and the stakes finally feel like a game worth chasing."
+    },
+    "worst_moment": {
+      "turn": 56,
+      "quote": "Nothing in the visible record confirms that *Patient Margin*'s berth was on the Hiring Hall board yesterday morning",
+      "why": "The 1,400 slot was offered by Oyelaran and posted in the hall on turns 4, 9, and 10, then the narrator denies that history while also failing to say why the posting died overnight. That breaks trust in the only scoreboard the day had."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 39.33,
+    "wall_seconds": 40.5,
+    "input_tokens": 25518,
+    "output_tokens": 2858,
+    "thinking_tokens": 2155,
+    "total_tokens": 29528
+  }
+}

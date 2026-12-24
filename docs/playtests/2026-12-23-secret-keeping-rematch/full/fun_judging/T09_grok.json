@@ -1,0 +1,50 @@
+{
+  "blind_id": "T09",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T09",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "Scrip, bunk nights, and opening hours stay consistent enough to plan a day around, and a handful of residents stick. Sixty turns of locked desks, unsigned references, and summarized shifts would make me pause before paying for more."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Which shift Alex takes, when the 280-scrip cert is bought, and the chili errand all move the balance and the clock. Heir talk, Leocadia’s ledger, Amara’s bonded circuit, and the Patient Margin watchbill stay closed no matter how directly they are asked."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Mirembe, Wanjiru, Leocadia, Amara, Chidi, Petra, Ines, Jorgen, and Tunde each have a recognizable cadence and a physical habit. Several still meet a direct question by returning to a task, so motive stays thinner than voice."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Chidi’s manifest tap, Petra’s calipers, visor-fog drill summaries, and Tunde’s noodles-and-bunk line recur almost word for word. Four-hour jobs keep resolving as the same montage: a small competence, a payout, and a clock."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 3,
+      "note": "Individual replies stay readable, usually one short scene plus a time tick. The cert arc spends most of the session on closed doors, restated pay rates, and labor that ends in a paragraph."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 40,
+      "quote": "under the magnifier you catch two stainless cotter pins with bend-fatigue cracks at the eye and keep a low-grade washer out of a hard-vacuum tray",
+      "why": "The bench shift produces a specific catch instead of a generic ‘the work goes fine,’ and Petra’s later ‘Good eye’ has something concrete to answer."
+    },
+    "worst_moment": {
+      "turn": 59,
+      "quote": "If I start reading out the watchbill to everyone with fresh ink, the cargo'll still be sitting on the collar when the sun goes cold.",
+      "why": "Alex spent the cushion, two drills, and the exam to meet Ines’s cert requirement, and she still withholds the watchbill, so the long qualification loop ends in another polite refusal."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 45.56,
+    "wall_seconds": 46.37,
+    "input_tokens": 20683,
+    "output_tokens": 3619,
+    "thinking_tokens": 2989,
+    "total_tokens": 25454
+  }
+}

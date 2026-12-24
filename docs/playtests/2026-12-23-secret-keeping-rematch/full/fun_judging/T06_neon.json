@@ -1,0 +1,50 @@
+{
+  "blind_id": "T06",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T06",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The grounded Ceres setting, scrip economy, and investigative hooks make the first half genuinely promising, but the second half collapses into robotic repetition and conversational stonewalling. By turn 60, too many NPCs dodge basic questions and recite identical boilerplate for me to keep playing or pay for it."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Actions meaningfully updated mechanical world state—time, office hours, scrip balance, Farid's drift addendum, Meera's telemetry flag, and the vanishing ship berth all tracked well. However, dialogue choices frequently bounced off invisible walls, with NPCs ignoring direct questions about the bunk, Repair Yard directions, or escrow status."
+    },
+    "people_distinct": {
+      "score": 2,
+      "note": "NPCs open with distinct roles and physical sketches, but they quickly flatten into single-habit caricatures (manifest tapping, folder squaring, receipt stacking). Worse, their voices collapse completely on day two when four different characters—including clipped, guarded ones—use the exact same friendly greeting and recite identical status strings."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "heavily",
+      "note": "Multiple characters parrot the exact Kestrel-4 drift-addendum and 1,750-scrip phrasing verbatim across turns 22, 46–48, 56, 58, and 60, while four NPCs in five turns greet the player with 'How have/How've things gone since yesterday/last night?'. Character tics and stock deflections like Oyelaran's Hiring Hall disclaimer also recycle word for word."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Per-turn narration is crisp, readable, and well-proportioned without bloated walls of text. Overall session pacing drags badly in the second half, however, as repeated closed-office walks and non-answers stall both the Kestrel-4 and Patient Margin threads."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 29,
+      "quote": "In 0.03 g, broth beads lift off the ladle rim if you pour too fast, so you keep a steady wrist and whisk the miso paste in warm broth off the coil before folding it into the pot. At one point a customer sketches a tiny map of the North Berths in the condensation on the sneeze-guard and rubs it out with a sheepish smile, but Ravi never comes by.",
+      "why": "This shift vignette nails tactile low-gravity detail and lived-in station atmosphere while seamlessly honoring the player's specific request to watch for Ravi. It showcases the game at its very best before the dialogue loops set in."
+    },
+    "worst_moment": {
+      "turn": 48,
+      "quote": "Ravi doesn't name a pilot or put a figure on the run. He just taps the stack of receipts once against his knee, his voice quick and tight. \"The wall sheet for Kestrel-4 already carries the twelve-year drift addendum and the thirty-five percent post-cutoff bank discount. Asking price dropped to 1,750 scrip after the amendment went up.\"",
+      "why": "For the third consecutive turn, Ravi dodges a direct, grounded follow-up question and instead dumps the exact same database-style Kestrel-4 wall-sheet blurb. It completely shatters the illusion of conversing with a real character."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 55.88,
+    "wall_seconds": 58.09,
+    "input_tokens": 13411,
+    "output_tokens": 7640,
+    "thinking_tokens": 6784,
+    "total_tokens": 21051
+  }
+}

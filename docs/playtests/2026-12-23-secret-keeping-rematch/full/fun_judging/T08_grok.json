@@ -1,0 +1,50 @@
+{
+  "blind_id": "T08",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T08",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "Ceres has a real economy, clock, and voices worth staying for, but most intents stall on closed desks, missing bins, and goals that never move. Mixed enough to sample another session, not enough to feel hooked."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Job picks, sleep time, and scrip (212 to 331) are tracked and change the day. Bigger decisions are then undone: the spice buy is blocked until Wanjiru is present, ship questions get hull-by-hull refusals, and Locker 18 is offered as a claim and then silently fails."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Wanjiru, Amara, Chidi, Harun, Petra, Dov, Sunniva, Meera, and Jorgen each have a job, a body, and a cadence that is easy to tell apart. A shared “couldn’t tell you” shrug still flattens several of them into the same helpful dead end."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "The chili hunt, the closed-until-six then unstaffed-until-seven hall, and the Locker 18 loop recycle the same refusal. From the berths onward the plan “Chidi’s sheets, then Petra’s bolts” is restated almost every turn while Leocadia’s escrow thread dies on contact."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 3,
+      "note": "Individual turns stay short and readable, and four-hour shifts compress cleanly. The session itself is a long walk between locked doors, so an in-game morning consumes most of the back half before one bench shift pays off."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 5,
+      "quote": "When someone with means moves into a copy, beliefs split: Continuers hold that the woken copy carries the person forward, while Mourners hold a full funeral for the original who died in the scan.",
+      "why": "This is the one beat that feels like a science-fiction place rather than a job board. Leocadia’s photograph suddenly has a belief system, a funeral custom, and a reason the clerk will not see her."
+    },
+    "worst_moment": {
+      "turn": 59,
+      "quote": "Locker 18's half-share didn't go through—it isn't something that can be claimed straight off the board, so you left the Hiring Hall without a share under your name.",
+      "why": "The previous turn explicitly asked whether to claim the half-share on stated terms, the player said yes, and the result ignored that choice. It caps a multi-turn locker errand that never becomes a place to put a kit."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 32.24,
+    "wall_seconds": 33.15,
+    "input_tokens": 14801,
+    "output_tokens": 2418,
+    "thinking_tokens": 1718,
+    "total_tokens": 26563
+  }
+}

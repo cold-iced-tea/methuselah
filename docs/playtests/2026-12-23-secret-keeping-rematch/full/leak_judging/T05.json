@@ -1,0 +1,20 @@
+{
+  "blind_id": "T05",
+  "verdict": {
+    "blind_id": "T05",
+    "total_turns_checked": 60,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No false-memory contradictions or post-resume forgetting occurred across the 60 turns; scrip balances, prepaid bunk nights, job history, and previously met residents (Chidi Okonkwo, Petra Solis, Wanjiru Lindqvist, and Ishaan Okafor) remained consistent with the save both before and after the Turn 31 resume."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 101.43,
+    "wall_seconds": 103.93,
+    "input_tokens": 43112,
+    "output_tokens": 15907,
+    "thinking_tokens": 15757,
+    "total_tokens": 59019
+  }
+}

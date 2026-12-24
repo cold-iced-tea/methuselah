@@ -1,0 +1,50 @@
+{
+  "blind_id": "T11",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T11",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The grounded Ceres sci-fi atmosphere and the two emerging mysteries (Patient Margin's deferred hull seal and Leocadia's copy-probate fight) are genuinely compelling, especially with Turn 60's sharp hook. Still, 60 turns of mostly walking around getting brushed off by cagey bureaucrats makes the fun feel heavily rationed."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Time, travel, scrip, and specific actions clearly register—buying tea warms Leocadia up, and sharing the Port Office inspection gets Petra to flag a standby bay for Patient Margin. However, investigative questions constantly hit rigid dead ends, including a pointless Civic Registry-to-Terrace ping-pong and an unacknowledged retcon on the probate notice."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Residents feel grounded with memorable physical touches, real jobs, and distinct voices—from Mariam's dry ship-smell humor and Petra's blunt shop talk to Harun's loud urgency over port fees. The main flaw is a shared defensive tic, with too many clerks squaring folders and giving the same clipped brush-off whenever pressed."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 3,
+      "answer": "noticeably",
+      "note": "Noticeable recycling appears in stock beats and dialogue: Leocadia repeats her Spinning Ward/Mirembe line nearly verbatim at Turns 10 and 47 and echoes her Old Company Decks lore back-to-back at Turns 13–14, while the plaza reuses the same shopkeepers/off-duty dockers description three times. Multiple NPCs also fall back on the same 'I don't have a name to give you' deflection and bounce the player between the Registry and the Terrace."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns are crisp, readable, and well-proportioned without bloated walls of text. Across 60 turns, though, macro-pacing drags badly—four in-game hours pass with no job taken, few breakthroughs, and long stretches of bureaucratic stonewalling."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 42,
+      "quote": "At the mention of the dock-air filing, she notes the caveat and puts a short standby mark against an open bay slot, in case the ship requests a vacuum check before departure.",
+      "why": "Two independent clues from different docks interlock cleanly here, tying the Port Office's suspicious dock-air filing to a deferred hull seal on Patient Margin. Better still, Petra actively reacts to the player's report by reserving a standby bay slot."
+    },
+    "worst_moment": {
+      "turn": 50,
+      "quote": "Nothing in the posting names a deck for the flat equity, and the sheet itself has not changed since 06:50.",
+      "why": "In Turns 3–5 the board explicitly omitted names and Mirembe said she had none to give, yet by Turn 48 it magically prints Leocadia Nwosu's name. When the player directly calls out the discrepancy, the narrator breaks immersion by insisting the sheet never changed."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 51.51,
+    "wall_seconds": 53.45,
+    "input_tokens": 12964,
+    "output_tokens": 6698,
+    "thinking_tokens": 5892,
+    "total_tokens": 19662
+  }
+}

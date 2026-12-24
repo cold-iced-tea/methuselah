@@ -1,0 +1,50 @@
+{
+  "blind_id": "T02",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T02",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The first morning has a clear station and a real ledger, then the days collapse into the same four jobs, noodles, and a bunk. I would stop once that wage loop is obvious."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Picking shifts, prepaying nights, and naming Jorgen changes scrip, the clock, and a probate flag, and courier and rigging work stay locked behind standing. Most selections still end as another timed shift and a new balance."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Wanjiru’s dry counter manner, Chidi’s rolled manifest, Mirembe’s aligned pen, and Jorgen’s paperback separate the regulars. The taped-cuff courier and the nineteen-year-old never speak, and later check-ins flatten into the same greeting."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Bolt prep keeps the too-wide gasket sliver and the red valve, filter shifts reuse the lime-dust opening, and Jorgen’s “sixty-three” heir line returns almost unchanged. Commute, shift, noodles, and sleep recycle the same rooms for days."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 2,
+      "note": "Single replies stay short and easy to read. The session still drags across dozens of turns of walking, near-identical labor, and bedtime confirmations."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 21,
+      "quote": "you pull a bright green sprout of ring-farm basil out of a damp condensate screen—stubborn life finding a foothold in steel.",
+      "why": "That sprout is the one concrete surprise that makes the air plant feel inhabited. Everything around it is payroll."
+    },
+    "worst_moment": {
+      "turn": 38,
+      "quote": "Since turning in until 06:00 depended on whether the passersby by Wanjiru's seam knew of a late stall, I haven't put you down to sleep yet.",
+      "why": "The player asked three people about a late meal. The narrator skipped the conversation, walked them home, and then broke in as itself to re-ask about sleep."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 31.01,
+    "wall_seconds": 32.17,
+    "input_tokens": 19872,
+    "output_tokens": 2821,
+    "thinking_tokens": 2299,
+    "total_tokens": 23845
+  }
+}

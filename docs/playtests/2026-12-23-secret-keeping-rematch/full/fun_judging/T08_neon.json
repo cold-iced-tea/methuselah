@@ -1,0 +1,50 @@
+{
+  "blind_id": "T08",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T08",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The hard-sci-fi setting and 0.03 g sensory details are genuinely appealing early on, but 60 turns pass with almost no story momentum, dramatic stakes, or resolved hooks. By the final third, constant NPC deflections and clunky engine failures make it feel more like testing an unfinished menu sim than playing with a responsive DM."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Choices consistently shaped your scrip balance, clock, shift outcomes, and small NPC callbacks like Amara remembering the singing crickets or Tunde asking about the spice bin. However, larger goals and hooks repeatedly fizzled or broke: Chidi's promised 'first look' was just the standard shift list, closed doors froze travel in place, and both the chili errand and Locker 18 rejected valid player actions."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Core regulars like Wanjiru, Harun, Petra, Dov, and Jorgen have clear physical presence, jobs, and distinct voices. Too many supporting NPCs, though, blur together whenever pressed off-script, falling back on the same clipped 'couldn't tell you / I'm off shift' stonewalling and identical 'shifts aside to make room' gestures."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Stock phrasing recurs heavily across scenes—NPCs repeatedly 'shift aside to leave room,' ask 'How's the rest of the day treating you?' or 'How'd things go since yesterday?,' and deflect with 'Couldn't tell you,' while Deck 3 repeats the same humming B-row return damper three times. Worse, rigid engine loops repeat nearly verbatim when blocking the chili purchase (Turns 6, 15), locking out pre-06:00 travel to the Hiring Hall (Turns 45, 48, 50), and rejecting Locker 18 (Turns 54, 59)."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Per-turn narration length is crisp, readable, and well-proportioned without turning into walls of text. Macro-pacing across 60 turns drags noticeably, however, spending a dozen turns killing time between 05:20 and 07:00 (including a direct contradiction where Dov says Wanjiru opens at 05:30 only for her to be closed until 06:00) and cycling through routine work menus with little narrative progression."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 3,
+      "quote": "An early shift bell sends nine freight workers lining up three deep for lidded broth cups, and broth beads lift off the ladle rim whenever you pour too fast in 0.03 g.",
+      "why": "This turns a routine starter job into tactile, memorable sci-fi roleplay by grounding the work directly in Ceres's microgravity physics. It shows the game at its very best—vivid, specific, and effortlessly immersive."
+    },
+    "worst_moment": {
+      "turn": 59,
+      "quote": "Locker 18's half-share didn't go through—it isn't something that can be claimed straight off the board, so you left the Hiring Hall without a share under your name.",
+      "why": "After multiple turns trying to rent the posted locker, the narrator explicitly prompted the player in Turn 58 to confirm claiming it for nothing up front—and then immediately rejected the action anyway once the player agreed. It is a glaring, immersion-breaking mechanical bug that undermines trust in the DM."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 73.97,
+    "wall_seconds": 75.99,
+    "input_tokens": 16139,
+    "output_tokens": 9144,
+    "thinking_tokens": 8243,
+    "total_tokens": 25283
+  }
+}
