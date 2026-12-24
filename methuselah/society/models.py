@@ -1,0 +1,152 @@
+"""Compact simulation data models for the living station (stdlib only)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+
+@dataclass(slots=True)
+class Place:
+    id: str
+    name: str
+    ring: str
+    kind: str
+    open_days: int
+    open_from: int
+    open_to: int
+    rent_per_day: int  # 0 if non-residential
+
+
+@dataclass(slots=True)
+class Routine:
+    """Weekly routine with standing rules shared by residents (and future players)."""
+
+    days_mask: int  # bit 0 = mon .. bit 6 = sun
+    work_start_hour: int
+    work_end_hour: int
+    sleep_start_hour: int
+    sleep_end_hour: int
+    work_place: str | None
+    home_place: str
+    auto_buy_meal: bool = True
+    auto_seek_job: bool = True
+    auto_train: bool = True
+
+
+@dataclass(slots=True)
+class Good:
+    id: str
+    name: str
+    unit: str
+    stock: int
+    price: int
+    base_price: int
+    target_days: int
+    import_price: int  # landed cost per unit from off-station
+    made_today: int = 0
+    used_today: int = 0
+    made_per_day: int = 0
+    used_per_day: int = 0
+    shortage_days: int = 0
+    shortage_today: bool = False
+
+
+@dataclass(slots=True)
+class Employer:
+    id: str
+    name: str
+    place: str
+    kind: str  # refinery|power|vats|food|air|council|registry|yard|port|hiring|claims|clinic|housing|bots|courier|salvage|credit|shipping
+    skill_id: str
+    owner_id: str | None
+    cash: int
+    wage: int  # per shift (daily pay)
+    base_wage: int
+    target_staff: int
+    min_staff: int
+    staff: int = 0
+    status: str = "open"  # open|strained|failed
+    unfilled_days: int = 0
+    loss_days: int = 0
+    revenue_today: int = 0
+    payroll_today: int = 0
+    hours_cut: bool = False
+    includes_meal: bool = False
+    earth_owned_pct: int = 0  # share of surplus remitted off-station
+
+
+@dataclass(slots=True)
+class Ship:
+    id: str
+    name: str
+    kind: str  # scheduled|independent
+    berth: str
+    yard: str
+    route: str
+    state: str  # docked|outbound|away|inbound
+    cycle_days: int
+    voyage_days: int
+    dock_stay_days: int
+    next_depart_min: int
+    state_until_min: int
+    last_depart_min: int
+    arrive_min: int | None
+    crew_ids: list[str] = field(default_factory=list)
+    hired_hand_ids: list[str] = field(default_factory=list)
+    open_berth_pay: int = 0
+    open_berth_role: str | None = None
+    open_berth_days: int = 0
+    cargo_water: int = 0
+    voyages_done: int = 0
+
+
+@dataclass(slots=True)
+class Loan:
+    id: int
+    borrower_id: str  # person id or employer id prefixed with 'emp:'
+    borrower_is_employer: bool
+    principal: int
+    remaining: int
+    daily_payment: int
+    rate_bps_month: int  # monthly interest in basis points (e.g. 200 = 2%/mo)
+    opened_day: int
+    missed_days: int = 0
+    status: str = "active"  # active|repaid|defaulted
+
+
+@dataclass(slots=True)
+class Person:
+    id: str
+    name: str
+    age: int
+    written: bool
+    home: str
+    place: str
+    to: str | None
+    depart_min: int
+    arrive_min: int | None
+    doing: str  # work|sleep|travel|leisure|train|sick|away
+    employer: str | None
+    money: int
+    deposit: int  # savings deposited with ceres-credit (earns interest, funds real loans)
+    skills: dict[str, int]  # skill_id -> level (0..1000)
+    ties: list[list[object]]  # [[target_id, kind, trust], ...]
+    ambition: str
+    health: int  # 0..100
+    fed_today: int  # meals eaten today
+    seeking: bool
+    job_title: str | None
+    wage: int
+    routine: Routine
+    ship_id: str | None = None
+    sick_days: int = 0
+    missed_meals: int = 0
+    unemployed_days: int = 0
+    bot_payments_left: int = 0
+    owns_bot: bool = False
+    training_skill: str | None = None
+    training_days_left: int = 0
+    rent_arrears: int = 0
+    credit_score: int = 100
+    # Compact ring buffer of recent choices: [day, reason_text]
+    choices: list[list[object]] = field(default_factory=list)
