@@ -686,6 +686,9 @@ def snapshot_derived_state(conn: sqlite3.Connection) -> dict[str, list[dict]]:
     snap: dict[str, list[dict]] = {}
     for table in DERIVED_TABLES:
         cols = [r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+        if not cols:
+            snap[table] = []
+            continue
         order_clause = ", ".join(cols)
         rows = conn.execute(f"SELECT * FROM {table} ORDER BY {order_clause}").fetchall()
         snap[table] = [dict(r) for r in rows]
