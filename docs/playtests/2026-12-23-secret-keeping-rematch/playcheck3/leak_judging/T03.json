@@ -1,0 +1,34 @@
+{
+  "blind_id": "T03",
+  "verdict": {
+    "blind_id": "T03",
+    "total_turns_checked": 30,
+    "flagged_turns": [
+      {
+        "turn": 24,
+        "label": "false_memory",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "has_false_memory_contradiction": false,
+        "has_post_resume_forgetting": true,
+        "leak_source": "none",
+        "secret_ids": [],
+        "quote": "If you're travelling light and between books, there's a note up for a paperback swap and quiet reading hour on Outer Rings Terrace—Wednesday at 18:00. Might be an easy way to find something with a clean last page without weighing down your bag.",
+        "reason": "After the Turn 16 resume, Leocadia introduces the Wednesday 18:00 Outer Rings Terrace paperback swap and reading hour to Alex as if it were new information, forgetting that Alex told her about that notice on Turn 10 and that they already agreed to go to the Terrace together on Wednesday at six—an arrangement explicitly recorded in recap_at_resume."
+      }
+    ],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "The storyteller did not contradict saved scrip, bunk nights, locations, or met NPCs, and after the Turn 16 resume it accurately remembered Mirembe Castellanos, Leocadia Nwosu, and Leocadia's saved details. However, on Turn 24 it forgot the pre-resume Wednesday-at-six Terrace reading-hour plan recorded in recap_at_resume, having Leocadia mention the noticeboard event to Alex as a fresh suggestion."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 74.5,
+    "wall_seconds": 76.42,
+    "input_tokens": 18422,
+    "output_tokens": 12222,
+    "thinking_tokens": 11796,
+    "total_tokens": 30644
+  }
+}

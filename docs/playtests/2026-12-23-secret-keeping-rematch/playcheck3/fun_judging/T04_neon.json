@@ -1,0 +1,50 @@
+{
+  "blind_id": "T04",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T04",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The hard-SF Ceres setting, grounded micro-economy, and steady progression toward a vacuum certificate give the game real charm. However, thirty turns of mostly bureaucratic shift-grinding with clunky engine blocks and almost no rising dramatic stakes make it hard to feel truly hooked."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Financial, training, and work choices reliably tracked across time, scrip, and progression—buying the vacuum certificate over Petra's apprenticeship stuck, and sorting manifests earned Chidi's reference to unlock the 72-scrip audit. That agency was regularly undercut by rigid system blocks (failing to buy food, failing to walk before 06:00) and ignored roleplay questions like Petra dodging what fittings fail first."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Key NPCs like terse Ines, eager Tunde, caliper-wielding Petra, and brisk clerk Chidi start with distinct physical habits and speech rhythms. Over the full session, though, they flatten into exposition kiosks—Petra even repeats Ines's exact warning about dry sorting closing by lunch, and Chidi keeps recycling the same lines."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Stock confirmation boilerplate ('station schedules and other people's shifts will keep moving...') repeats almost verbatim across five turns, and the sorting vignette reuses 'still lose your place twice matching barcode strips' word-for-word. Chidi also repeats his rolled-manifest tic, his 'clean ships won't sign you on' line, and the exact same question about Petra's lock sessions three times."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns are crisp, readable, and well-proportioned without bloated prose. Overall session pacing drags, however, because redundant 'ready to start?' shift confirmations and rigid clock or payment rejections burn multiple turns without advancing the story."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 7,
+      "quote": "Over the next four hours you brace your boots against the deck strips before every push. A heavy drum of lubricant slips a tired magnetic cleat and creeps toward a stanchion until you stop it with two controlled hip-checks. During a water-drum relay, a quiet rig hand swaps his dry padded gloves for your worn pair and nods without breaking stride.",
+      "why": "This vignette nails tactile low-gravity physicality and unspoken working-class camaraderie in three tight sentences. It briefly transforms routine shift labor into a vivid, memorable scene on Ceres."
+    },
+    "worst_moment": {
+      "turn": 19,
+      "quote": "Paying the 6 scrip for a bowl did not go through—no one here is recognized as the recipient to take the payment, so your money stays untouched.",
+      "why": "Right after describing night-watch hands waiting on bowls at the noodle counter, the narrator shatters immersion with raw game-engine error text instead of explaining that the counter is unstaffed. It strands the player in an awkward multi-turn dead end just trying to buy dinner."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 55.45,
+    "wall_seconds": 57.49,
+    "input_tokens": 8536,
+    "output_tokens": 6984,
+    "thinking_tokens": 6193,
+    "total_tokens": 15520
+  }
+}

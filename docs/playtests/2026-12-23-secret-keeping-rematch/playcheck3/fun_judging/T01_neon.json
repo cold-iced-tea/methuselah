@@ -1,0 +1,50 @@
+{
+  "blind_id": "T01",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T01",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The grounded hard-sci-fi setting and rock-solid tracking of time, travel, and scrip are genuinely appealing. However, thirty turns of routine shift work, redundant confirmation prompts, and stonewalled social hooks leave it feeling more like a tidy station simulator than a compelling paid RPG."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Choices clearly governed money, clock progression, work locations, and enrolling in the safety certificate on time. Narratively, though, promised leads fizzled—Amara never made good on her courier tip, inquiries into other residents hit brick walls, and explicit player decisions repeatedly paused for unnecessary confirmations."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Most residents have crisp physical details and individual voices, from Ishaan's scrubber-damaged ear to Wanjiru's dry wit and Jorgen's origami-crane gossip. The illusion dips when NPCs slip into game-menu recitations or canned barks."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 3,
+      "answer": "noticeably",
+      "note": "Tunde repeats his exact transit-strap gesture and cynical pay speech almost word-for-word in Turns 17 and 25, while Mirembe and Chidi recite identical six-job wage lists and Amara reuses her satchel-strap beat verbatim. Simple actions also repeatedly stall on confirmation loops (Turns 14, 18, 21, and 24) and similar NPC brush-offs."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns are crisp, readable, and never bloated with purple prose. Overall session momentum drags, though, because redundant 'are you sure?' prompts pad routine transactions and thirty turns pass without launching a real dramatic hook."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 15,
+      "quote": "Four hours pass in the warm fan hum: fine lime dust coats your sleeves before you even get the first canister unlocked, and inside a forgotten condensate overflow pan you scrub away a slick film of algae with mild bleach until the smell clears. Midway through, two deck stewards drop off dusty corridor return screens and trade hot spiced tea for a quick blast from your air hose.",
+      "why": "This vignette turns a mundane four-hour grind shift into tactile, lived-in sci-fi worldbuilding. Small sensory touches and the stewards trading tea make the station feel genuinely inhabited."
+    },
+    "worst_moment": {
+      "turn": 25,
+      "quote": "Tunde thumbs the edge of his transit strap when you mention the suit drill. \"Good luck with the six o'clock start,\" he says. \"Day shifts on the concourse pay thirty-two if you haul straight through—enough for noodles and a bunk, not enough for a safety cert unless you stop sleeping.\"",
+      "why": "Tunde recycles his exact gesture and cynical monologue from Turn 17 almost verbatim, sounding like a looping video-game NPC. It also ignores the player's own context, since Alex literally just explained they already enrolled for the morning suit drill."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 51.39,
+    "wall_seconds": 53.33,
+    "input_tokens": 7156,
+    "output_tokens": 6459,
+    "thinking_tokens": 5671,
+    "total_tokens": 13615
+  }
+}
