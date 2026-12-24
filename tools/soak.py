@@ -737,8 +737,9 @@ def check_db_invariants(db_path: Path) -> list[Violation]:
                     )
                 )
 
-        # 11. Resident life-thread invariants (requests, drift timers, notices, remarks)
+        # 11. Resident life-thread invariants (requests, drift timers, notices, remarks, per-player scoping)
         valid_req_statuses = {"raised", "done", "refused", "failed", "closed", "drifted"}
+        valid_player_req_statuses = valid_req_statuses | {"noticed"}
         terminal_req_statuses = {"done", "refused", "failed", "closed", "drifted"}
         req_status_by_id: dict[str, str] = {}
         for pr_row in conn.execute("SELECT person_id, request_id, status FROM person_requests").fetchall():
@@ -763,6 +764,15 @@ def check_db_invariants(db_path: Path) -> list[Violation]:
                             f"person {rpid} (status={p_obj['status']}, ship_id={p_obj['ship_id']}) still has raised request {rid}",
                         )
                     )
+        for pl_row in conn.execute("SELECT player_id, person_id, request_id, status FROM player_request_log").fetchall():
+            if str(pl_row["player_id"]) not in people or str(pl_row["person_id"]) not in people:
+                violations.append(
+                    Violation("INV_PLAYER_REQUEST_UNKNOWN_ENTITY", f"player_request_log {pl_row['request_id']} unknown player/person")
+                )
+            elif str(pl_row["status"]) not in valid_player_req_statuses:
+                violations.append(
+                    Violation("INV_PLAYER_REQUEST_INVALID_STATUS", f"player_request_log {pl_row['request_id']} invalid status {pl_row['status']!r}")
+                )
         for d in pending_due:
             if d["kind"] == "thread_drift":
                 try:
@@ -783,6 +793,19 @@ def check_db_invariants(db_path: Path) -> list[Violation]:
                         Violation(
                             "INV_STALE_THREAD_DRIFT",
                             f"pending thread_drift {d['id']} targets already-{req_status_by_id[drid]} request {drid}",
+                        )
+                    )
+            elif d["kind"] == "life_thread_next":
+                try:
+                    pl = json.loads(d["payload_json"] or "{}")
+                except ValueError:
+                    pl = {}
+                dpid = str(pl.get("person_id") or "")
+                if dpid in non_living_ids:
+                    violations.append(
+                        Violation(
+                            "INV_DEAD_PENDING_LIFE_NEXT",
+                            f"non-living {dpid} still has pending life_thread_next {d['id']}",
                         )
                     )
         for pn_row in conn.execute("SELECT place_id, notice_key FROM place_notices").fetchall():
@@ -1209,20 +1232,24 @@ def _inspect_state_for_picker(db_path: Path) -> dict[str, Any]:
             conn.execute("SELECT 1 FROM ships WHERE status IN ('departed', 'in_transit', 'underway') LIMIT 1").fetchone()
             is not None
         )
-        # Unanswered life-thread questions (person_requests done/raised with ask_player not yet answered)
+        # Unanswered life-thread questions scoped strictly to THIS player (`player_request_log`)
         answered_rids = {
             str(r["request_id"])
-            for r in conn.execute("SELECT request_id FROM person_player_answers WHERE request_id IS NOT NULL").fetchall()
+            for r in conn.execute(
+                "SELECT request_id FROM person_player_answers WHERE player_id = ? AND request_id IS NOT NULL",
+                (pid,),
+            ).fetchall()
         }
         unanswered_thread_qs: list[dict[str, str]] = []
         for pr_row in conn.execute(
             """
             SELECT pr.person_id, pr.request_id, p.opaque_ref, p.requests_json
-            FROM person_requests pr
+            FROM player_request_log pr
             JOIN people p ON p.id = pr.person_id
-            WHERE pr.status IN ('raised', 'done') AND p.status = 'alive'
+            WHERE pr.player_id = ? AND pr.status IN ('raised', 'noticed', 'done') AND p.status = 'alive'
             ORDER BY pr.request_id
-            """
+            """,
+            (pid,),
         ).fetchall():
             rid = str(pr_row["request_id"])
             if rid in answered_rids:
@@ -2210,11 +2237,14 @@ _DERIVED_TABLES = (
     "traces",
     "due_events",
     "person_requests",
+    "player_request_log",
+    "generated_requests",
     "person_player_answers",
     "place_notices",
     "player_items",
     "thread_flags",
     "thread_remarks",
+    "thread_remark_seen",
 )
 
 

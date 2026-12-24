@@ -319,7 +319,7 @@
       "id": "petra-chalk-sticks",
       "thread": "second-welding-cradle",
       "step": 1,
-      "min_day": 5,
+      "min_day": 64,
       "title": "Grab dry marking chalk for the bay",
       "when_active": {
         "days": [
@@ -331,7 +331,7 @@
           "sat",
           "sun"
         ],
-        "from": "14:00",
+        "from": "07:30",
         "to": "18:00",
         "place": "repair-yard"
       },
@@ -345,21 +345,89 @@
         "money": 6,
         "trust_delta": 16
       },
-      "drift_after_days": 26,
+      "drift_after_days": 45,
       "outcomes": {
         "done": "She scratches a sharp white arc on the steel table. 'Clean line. Six scrip, straight.'",
         "refused": "She brushes dust off her apron. 'Soapstone stubs still mark steel.'",
         "failed": "She flicks the pastel stick in half. 'Kids' chalk. Melts in two seconds near a torch.'",
-        "drift": "Petra stayed a one-cradle shop for the season, turning away smaller rush welds whenever her bench filled."
+        "drift": "Emeka traded Petra a box of dry blue chalk and helped her pick a quiet bench helper from the yard queue."
       },
       "drift_effects": [
         {
           "type": "place_notice",
           "place": "repair-yard",
-          "key": "second-welding-cradle",
-          "text": "Repair Yard bay one: Single welding cradle booked solid; bay two sits stacked with unmelted scrap frames."
+          "key": "petra-spare-cradle",
+          "text": "Repair Yard bench two: Blue chalk lines fresh on the spare cradle after Emeka dropped off a supply tin."
+        },
+        {
+          "type": "set_flag",
+          "flag": "petra_thread_outcome",
+          "value": "drifted_with_emeka"
+        },
+        {
+          "type": "adjust_trust",
+          "person": "petra-solis",
+          "other": "emeka-sorensen",
+          "delta": 8,
+          "note": "Emeka brought dry layout chalk down to the yard when Petra ran out."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "petra-solis",
+          "audience": "world",
+          "topics": [
+            "chalk",
+            "apprentice",
+            "cradle",
+            "emeka",
+            "yard"
+          ],
+          "text": "Emeka brought down a fresh tin of blue layout chalk while the yard was slammed, so I went ahead and hired the quieter bench hand on my own."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "emeka-sorensen",
+          "audience": "world",
+          "topics": [
+            "petra",
+            "chalk",
+            "yard",
+            "cradle"
+          ],
+          "text": "Carried a spare tin of dry chalk down to Petra's bay last month—she had two candidates arguing over an argon gauge and hired the one who wiped his tools."
         }
-      ]
+      ],
+      "start_triggers": {
+        "min_day": 0,
+        "any": [
+          {
+            "type": "talked_times",
+            "person": "petra-solis",
+            "min": 3
+          },
+          {
+            "type": "situation_resolved",
+            "situation": "leaking-cargo-seal"
+          },
+          {
+            "type": "ship_status",
+            "ship": "patient-margin",
+            "statuses": [
+              "departed",
+              "grounded",
+              "arrived",
+              "lost"
+            ]
+          },
+          {
+            "type": "trust_any",
+            "people": [
+              "petra-solis"
+            ],
+            "min": 8
+          }
+        ]
+      }
     },
     {
       "id": "petra-soapstone-retry",

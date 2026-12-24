@@ -498,7 +498,7 @@
           "sat",
           "sun"
         ],
-        "from": "15:00",
+        "from": "07:30",
         "to": "19:30",
         "place": "wanjiru-counter"
       },
@@ -512,12 +512,12 @@
         "money": 6,
         "trust_delta": 16
       },
-      "drift_after_days": 23,
+      "drift_after_days": 42,
       "outcomes": {
         "done": "She shakes a pinch straight into the steam and nods warmly. 'Proper heat. Six scrip, and pull up a stool.'",
         "refused": "She wipes the rail calmly. 'Mild broth won't kill anybody for one evening.'",
         "failed": "She dips one finger into the sweet paprika and sighs. 'That's red dust, dear, not chili. Keep your scrip next time.'",
-        "drift": "Wanjiru ordered her own dock chili through a carrier clerk and kept her usual mild kettle rotation."
+        "drift": "Meera brought a spare tin of smoked Deck-3 chili over to Wanjiru before the evening kettle ran thin."
       },
       "fail_effects": [
         {
@@ -541,8 +541,45 @@
         {
           "type": "place_notice",
           "place": "wanjiru-counter",
-          "key": "thursday-kettle-note",
-          "text": "Chalk slip beside the kettle: Standard mild broth all week—no special Thursday chili pot."
+          "key": "wanjiru-kettle-board",
+          "text": "Counter menu slate: Smoked Deck-3 chili broth back on the tap — courtesy of Meera trading a spice tin."
+        },
+        {
+          "type": "set_flag",
+          "flag": "wanjiru_thread_outcome",
+          "value": "drifted_with_meera"
+        },
+        {
+          "type": "adjust_trust",
+          "person": "wanjiru-lindqvist",
+          "other": "meera-bhatt",
+          "delta": 8,
+          "note": "Meera rescued the evening broth kettle with her spare chili tin."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "wanjiru-lindqvist",
+          "audience": "world",
+          "topics": [
+            "chili",
+            "broth",
+            "kettle",
+            "meera",
+            "counter"
+          ],
+          "text": "Meera saved my evening broth pot while you were away—traded me a smoked chili tin off Deck 3 before the dock crews lined up."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "meera-bhatt",
+          "audience": "world",
+          "topics": [
+            "chili",
+            "wanjiru",
+            "broth",
+            "counter"
+          ],
+          "text": "Dropped my spare chili tin at Wanjiru's counter a few weeks back—she's been slipping extra dumplings into my bowl ever since."
         }
       ]
     },

@@ -453,8 +453,8 @@
           "sat",
           "sun"
         ],
-        "from": "14:15",
-        "to": "17:30",
+        "from": "07:45",
+        "to": "18:00",
         "place": "docks-concourse"
       },
       "pitch": "Left mag-strip's peeling right off the heel. Hold it pinned against the clamp ten minutes while the glue sets—I'll pass you 2 scrip and remember who didn't laugh.",
@@ -467,21 +467,75 @@
         "money": 2,
         "trust_delta": 16
       },
-      "drift_after_days": 25,
+      "drift_after_days": 36,
       "outcomes": {
         "done": "He stomps once against the spine—solid click! 'Nice. Two scrip, owe you a lift tip.'",
         "refused": "He grins awkwardly. 'Fine, I'll borrow Amara's knee instead.'",
         "failed": "He takes a step and the strip curls right back up. 'Oops—moved too quick. Keep the scrip.'",
-        "drift": "Tunde taped his peeling boot heel with cargo strip and kept pacing the concourse pallet lane alone."
+        "drift": "Amara pinned Tunde's peeling mag-boot heel under a concourse pallet wedge while they swapped shifts."
       },
       "drift_effects": [
         {
           "type": "place_notice",
           "place": "docks-concourse",
           "key": "tunde-gear-locker",
-          "text": "Concourse locker hook: Tunde's worn mag-boot strap hangs wrapped in fresh silver cargo tape."
+          "text": "Concourse locker hook: Tunde's worn mag-boot strap hangs wrapped in Amara's silver cargo tape."
+        },
+        {
+          "type": "set_flag",
+          "flag": "tunde_thread_outcome",
+          "value": "drifted_with_amara"
+        },
+        {
+          "type": "adjust_trust",
+          "person": "tunde-bhatt",
+          "other": "amara-ndiaye",
+          "delta": 8,
+          "note": "Amara helped clamp Tunde's peeling boot heel between concourse runs."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "tunde-bhatt",
+          "audience": "world",
+          "topics": [
+            "boot",
+            "strap",
+            "amara",
+            "docks",
+            "race"
+          ],
+          "text": "Amara wound up clamping my peeling boot heel with a pallet wedge while you were off the concourse—ugly seam, still clicks."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "amara-ndiaye",
+          "audience": "world",
+          "topics": [
+            "tunde",
+            "boot",
+            "clamp",
+            "docks"
+          ],
+          "text": "Had to pin Tunde's boot sole under a pallet wedge myself—kid nearly glued his lace straight to the concourse rail."
         }
-      ]
+      ],
+      "start_triggers": {
+        "min_day": 0,
+        "any": [
+          {
+            "type": "talked_times",
+            "person": "tunde-bhatt",
+            "min": 3
+          },
+          {
+            "type": "trust_any",
+            "people": [
+              "tunde-bhatt"
+            ],
+            "min": 8
+          }
+        ]
+      }
     },
     {
       "id": "tunde-curled-strip-retry",

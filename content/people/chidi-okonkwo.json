@@ -415,7 +415,7 @@
       "id": "chidi-chalk-update",
       "thread": "hiring-hall-kettle",
       "step": 1,
-      "min_day": 4,
+      "min_day": 96,
       "title": "Separate carrier slips from day shifts",
       "when_active": {
         "days": [
@@ -426,8 +426,8 @@
           "fri",
           "sat"
         ],
-        "from": "13:00",
-        "to": "17:00",
+        "from": "07:30",
+        "to": "17:30",
         "place": "hiring-hall"
       },
       "pitch": "Morning rush knocked my route tray sideways. Twenty minutes sorting carrier slips from station shifts earns 5 scrip and first look at tomorrow's clean postings.",
@@ -440,21 +440,81 @@
         "money": 5,
         "trust_delta": 14
       },
-      "drift_after_days": 26,
+      "drift_after_days": 46,
       "outcomes": {
         "done": "He taps the tidy rubber-banded stacks. 'Sharp eye. Five scrip, and stop by when you want an honest shift.'",
         "refused": "He shrugs cheerfully. 'No mark against you—still got two good elbows.'",
         "failed": "He flips the middle stack and chuckles. 'Two day shifts slid under the carrier tab. Good try, though.'",
-        "drift": "Chidi sorted his own route tray and left the Hiring Hall tea urn boiling through its chipped rubber gasket."
+        "drift": "Amara helped Chidi wipe the backlogged shift slate and set up a plain black-tea urn by the hiring door."
       },
       "drift_effects": [
         {
           "type": "place_notice",
           "place": "hiring-hall",
-          "key": "hall-kettle-urn",
-          "text": "Hiring Hall afternoon urn: Still tastes faintly of boiled steel washers through a chipped gasket."
+          "key": "chidi-tea-urn",
+          "text": "Hiring Hall side table: A dented steel tea urn steams beside the chalked shift slate—Amara hauled the water jugs for opening day."
+        },
+        {
+          "type": "set_flag",
+          "flag": "chidi_thread_outcome",
+          "value": "drifted_with_amara"
+        },
+        {
+          "type": "adjust_trust",
+          "person": "chidi-okonkwo",
+          "other": "amara-ndiaye",
+          "delta": 8,
+          "note": "Amara helped clear the shift slate and haul the first tea urn jugs."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "chidi-okonkwo",
+          "audience": "world",
+          "topics": [
+            "chalk",
+            "urn",
+            "tea",
+            "amara",
+            "hiring"
+          ],
+          "text": "Amara helped me sort the old shift slips and haul water for the new tea urn—kept the morning line from chewing through my desk."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "amara-ndiaye",
+          "audience": "world",
+          "topics": [
+            "chidi",
+            "tea",
+            "urn",
+            "hiring"
+          ],
+          "text": "Hauled two water jugs over to Chidi's hall so his new tea urn could finally run—plain black tea, hot enough to wake the night shift."
         }
-      ]
+      ],
+      "start_triggers": {
+        "min_day": 0,
+        "any": [
+          {
+            "type": "talked_times",
+            "person": "chidi-okonkwo",
+            "min": 3
+          },
+          {
+            "type": "shift_completed_any"
+          },
+          {
+            "type": "ship_arrived_any"
+          },
+          {
+            "type": "trust_any",
+            "people": [
+              "chidi-okonkwo"
+            ],
+            "min": 8
+          }
+        ]
+      }
     },
     {
       "id": "chidi-misfiled-retry",

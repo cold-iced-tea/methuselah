@@ -386,7 +386,7 @@
       "id": "ishaan-loft-echo-check",
       "thread": "dry-filter-choir",
       "step": 1,
-      "min_day": 2,
+      "min_day": 32,
       "title": "Stand in the filter loft while he tests a baffle",
       "when_active": {
         "days": [
@@ -407,12 +407,12 @@
         "money": 0,
         "trust_delta": 18
       },
-      "drift_after_days": 21,
+      "drift_after_days": 48,
       "outcomes": {
         "done": "He jots a small tick beside the north grate. 'So it bounces right down to deck 4—no wonder Adaeze's cranky. Owe you a decent tape listen.'",
         "refused": "He pushes his earphones down. 'Fair enough. I'll wedge a broom on the rail and guess.'",
         "failed": "The intake fan kicked on mid-clap and swallowed the whole reading. 'Ah, bad timing. We'll catch the lull another shift.'",
-        "drift": "Nobody timed the shaft echo for him, so the filter-loft committee shelved the choir acoustics vote for the season."
+        "drift": "Kofi stepped in to broker a stiff foam curtain over grate three after Ishaan and Adaeze argued it out before the committee."
       },
       "done_effects": [
         {
@@ -457,17 +457,67 @@
         {
           "type": "place_notice",
           "place": "air-plant-annex",
-          "key": "loft-acoustic-notice",
-          "text": "Notice pinned by the intake hatch: Filter-loft committee tabled the choir acoustic vote after nobody timed the shaft echo."
+          "key": "loft-acoustics-ruling",
+          "text": "Air-Plant Annex board: Committee-fitted foam curtain hung over grate three on Kofi's ruling—choir limited to muffled practice."
+        },
+        {
+          "type": "set_flag",
+          "flag": "loft_echo_outcome",
+          "value": "drifted_kofi_curtain"
         },
         {
           "type": "adjust_trust",
           "person": "ishaan-okafor",
           "other": "adaeze-rao",
-          "delta": -8,
-          "note": "Loft dispute stalled without a measurement."
+          "delta": -6,
+          "note": "Committee curtain ended the loft echo without a real compromise."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "ishaan-okafor",
+          "audience": "world",
+          "topics": [
+            "choir",
+            "echo",
+            "baffle",
+            "adaeze",
+            "kofi",
+            "loft"
+          ],
+          "text": "Kofi brokered a heavy foam curtain over grate three while things dragged on—Adaeze's crew got their quiet, and our Thursday choir sounds like singing into a blanket."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "kofi-venkataraman",
+          "audience": "world",
+          "topics": [
+            "choir",
+            "ishaan",
+            "adaeze",
+            "quiet",
+            "loft"
+          ],
+          "text": "Had to stamp a committee foam-curtain order between Ishaan and Adaeze—neither smiled at the ink, though at least nobody pulled a breaker."
         }
-      ]
+      ],
+      "start_triggers": {
+        "min_day": 0,
+        "any": [
+          {
+            "type": "talked_times",
+            "person": "ishaan-okafor",
+            "min": 3
+          },
+          {
+            "type": "trust_any",
+            "people": [
+              "ishaan-okafor",
+              "adaeze-rao"
+            ],
+            "min": 5
+          }
+        ]
+      }
     },
     {
       "id": "ishaan-loft-echo-retry",
@@ -579,6 +629,93 @@
           "other": "adaeze-rao",
           "delta": -12,
           "note": "Solo loft test hardened Ishaan's resentment toward the crater crew."
+        }
+      ]
+    },
+    {
+      "id": "ishaan-propose-half-baffle",
+      "thread": "dry-filter-choir",
+      "step": 3,
+      "requires_request": [
+        {
+          "id": "ishaan-loft-echo-check",
+          "status": "done",
+          "after_days": 1
+        },
+        {
+          "id": "adaeze-quiet-hours-count",
+          "status": "done",
+          "after_days": 1
+        }
+      ],
+      "blocks_request": [
+        "ishaan-carry-choir-notes",
+        "adaeze-submit-quiet-tally",
+        "adaeze-post-quiet-placard"
+      ],
+      "closes_requests": [
+        "ishaan-carry-choir-notes",
+        "adaeze-submit-quiet-tally",
+        "adaeze-post-quiet-placard"
+      ],
+      "title": "Fetch Petra's scrap wool and propose a half-baffle over grate three",
+      "when_active": {
+        "days": [
+          "wed",
+          "thu"
+        ],
+        "from": "07:00",
+        "to": "15:30",
+        "place": "air-plant-annex"
+      },
+      "pitch": "Wait—you actually counted eleven sleeping doors on Adaeze's side too? Look, neither of us gets everything, then. Grab two scrip of scrap acoustic wool from Petra's bin and we'll pitch a removable half-baffle over grate three.",
+      "ask_player": "",
+      "cost": {
+        "money": 2,
+        "minutes": 25
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 10
+      },
+      "outcomes": {
+        "done": "He checks the dense grey felt roll and gives a wry nod. 'Cuts two seconds off our echo, leaves a soft hum for her crew, and nobody locks anybody out. Come back in three days and we'll clip it above grate three.'",
+        "refused": "He scratches his neck. 'Fair enough—middle ground's always the hardest sell.'",
+        "failed": "The wool trimmings were soaked with cutting oil from the yard floor. 'Can't hang oily felt over an air intake—we'll have to grab a dry offcut.'",
+        "closed": "He shrugs mildly. 'Already went past compromise once the board picked a side.'"
+      },
+      "done_effects": [
+        {
+          "type": "grant_object",
+          "id": "petra-acoustic-wool",
+          "label": "Scrap acoustic wool roll",
+          "note": "Dense grey baffle felt trimmed from Petra's yard bin for grate three."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "adaeze-rao",
+          "other": "$player",
+          "delta": 8,
+          "note": "Appreciated a practical compromise instead of steamrolling her crew."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "ishaan-okafor",
+          "other": "adaeze-rao",
+          "delta": 12,
+          "note": "Agreed to a half-baffle compromise over grate three."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "adaeze-rao",
+          "other": "ishaan-okafor",
+          "delta": 12,
+          "note": "Agreed to a half-baffle compromise over grate three."
+        },
+        {
+          "type": "set_flag",
+          "flag": "half_baffle_agreed",
+          "value": true
         }
       ]
     },
@@ -750,94 +887,12 @@
             "rehearsal"
           ]
         }
-      ]
-    },
-    {
-      "id": "ishaan-propose-half-baffle",
-      "thread": "dry-filter-choir",
-      "step": 3,
-      "requires_request": [
-        {
-          "id": "ishaan-loft-echo-check",
-          "status": "done",
-          "after_days": 1
-        },
-        {
-          "id": "adaeze-quiet-hours-count",
-          "status": "done",
-          "after_days": 1
-        }
       ],
-      "blocks_request": [
-        "ishaan-carry-choir-notes",
-        "adaeze-submit-quiet-tally",
-        "adaeze-post-quiet-placard"
-      ],
-      "closes_requests": [
-        "ishaan-carry-choir-notes",
-        "adaeze-submit-quiet-tally",
-        "adaeze-post-quiet-placard"
-      ],
-      "title": "Fetch Petra's scrap wool and propose a half-baffle over grate three",
-      "when_active": {
-        "days": [
-          "wed",
-          "thu"
-        ],
-        "from": "07:00",
-        "to": "15:30",
-        "place": "air-plant-annex"
-      },
-      "pitch": "Wait—you actually counted eleven sleeping doors on Adaeze's side too? Look, neither of us gets everything, then. Grab two scrip of scrap acoustic wool from Petra's bin and we'll pitch a removable half-baffle over grate three.",
-      "ask_player": "",
-      "cost": {
-        "money": 2,
-        "minutes": 25
-      },
-      "reward": {
-        "money": 0,
-        "trust_delta": 10
-      },
-      "outcomes": {
-        "done": "He checks the dense grey felt roll and gives a wry nod. 'Cuts two seconds off our echo, leaves a soft hum for her crew, and nobody locks anybody out. Come back in three days and we'll clip it above grate three.'",
-        "refused": "He scratches his neck. 'Fair enough—middle ground's always the hardest sell.'",
-        "failed": "The wool trimmings were soaked with cutting oil from the yard floor. 'Can't hang oily felt over an air intake—we'll have to grab a dry offcut.'",
-        "closed": "He shrugs mildly. 'Already went past compromise once the board picked a side.'"
-      },
-      "done_effects": [
-        {
-          "type": "grant_object",
-          "id": "petra-acoustic-wool",
-          "label": "Scrap acoustic wool roll",
-          "note": "Dense grey baffle felt trimmed from Petra's yard bin for grate three."
-        },
-        {
-          "type": "adjust_trust",
-          "person": "adaeze-rao",
-          "other": "$player",
-          "delta": 8,
-          "note": "Appreciated a practical compromise instead of steamrolling her crew."
-        },
-        {
-          "type": "adjust_trust",
-          "person": "ishaan-okafor",
-          "other": "adaeze-rao",
-          "delta": 12,
-          "note": "Agreed to a half-baffle compromise over grate three."
-        },
-        {
-          "type": "adjust_trust",
-          "person": "adaeze-rao",
-          "other": "ishaan-okafor",
-          "delta": 12,
-          "note": "Agreed to a half-baffle compromise over grate three."
-        },
-        {
-          "type": "set_flag",
-          "flag": "half_baffle_agreed",
-          "value": true
-        }
-      ]
+      "next_circumstances": {
+        "done": "aftermath_choir_open",
+        "refused": "aftermath_refused_solo",
+        "failed": "aftermath_failed_patch"
+      }
     },
     {
       "id": "ishaan-hang-half-baffle",
@@ -937,7 +992,12 @@
             "annex"
           ]
         }
-      ]
+      ],
+      "next_circumstances": {
+        "done": "aftermath_shared_compromise",
+        "refused": "aftermath_refused_solo",
+        "failed": "aftermath_failed_patch"
+      }
     }
   ]
 }

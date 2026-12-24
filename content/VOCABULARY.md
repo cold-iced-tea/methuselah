@@ -598,7 +598,8 @@ Multi-step resident life threads extend `requests[]` on person JSON files
 
 - **Gating fields**:
   - `thread`: short thread slug; `step`: 1-based step index.
-  - `min_day`: earliest campaign day (`>= 0`; at most 2 root threads start on days 0–1).
+  - `min_day`: earliest campaign day (`>= 0`; at most 2 root threads start on days 0–1; 12 authored root threads spread over the first 6 months).
+  - `start_triggers`: optional `{min_day, any?: [...], all?: [...]}` allowing earlier activation based on who the player has met (`met_any`, `trust_any`) or what has happened (`situation_resolved`, `ship_status`, `ship_arrived_any`, `shift_completed_any`, `thread_flag`).
   - `trust_min`: minimum trust from the resident toward the player.
   - `requires_request`: list of `{id, status ("done"|"refused"|"failed"|"closed"|"drifted"), after_days}` (all must hold).
   - `requires_any_request`: list of `{id, status, after_days}` (at least one must hold).
