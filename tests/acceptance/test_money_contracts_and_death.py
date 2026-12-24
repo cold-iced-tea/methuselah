@@ -87,9 +87,14 @@ class TestMoneyContractsAndDeath(MethuselahTestCase):
 
         # 3) Wait 12 weeks -> ship returns, 108% repaid from cargo revenue (216 to Kash, 1,836 to Wanjiru).
         self.assert_ok(self.cli(save, "wait", "12w", "--through"))
-        b_final = extract_balances(self.assert_ledger_balanced(save, "fulfilled"))
-        self.assertEqual(b_final["kash"], 12 + 216)
-        self.assertEqual(b_final["wanjiru-lindqvist"], 1836)
+        led_final = self.assert_ledger_balanced(save, "fulfilled")
+        b_final = extract_balances(led_final)
+        kash_liv = sum(-ln["delta"] for e in led_final["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] < 0)
+        wanj_rev = sum(ln["delta"] for e in led_final["entries"] if e["type"] == "employer_revenue" for ln in e["lines"] if ln["account"] == "wanjiru-lindqvist" and ln["delta"] > 0)
+        kash_credits = [ln["delta"] for e in led_final["entries"] if e["type"] != "opening" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] > 0]
+        self.assertIn(216, kash_credits)
+        self.assertEqual(b_final["kash"], 12 + 216 - kash_liv)
+        self.assertEqual(b_final["wanjiru-lindqvist"], 1836 + wanj_rev)
         self.assertEqual(b_final["hold:margin-seal-loan"], 0)
         c_final = self.assert_ok(self.cli(save, "contract", "show", "margin-seal-loan"))["contract"]
         self.assertEqual(c_final["state"], "fulfilled")
@@ -104,10 +109,13 @@ class TestMoneyContractsAndDeath(MethuselahTestCase):
         self.assert_ok(self.cli(save, "contract", "sign", "margin-seal-loan", "--by", "oyelaran"))
         self.assert_ok(self.cli(save, "wait", "12w", "--through"))
 
-        b_final = extract_balances(self.assert_ledger_balanced(save, "lost"))
-        # No repayment when ship is lost; Kash keeps remaining 12, Wanjiru 0.
-        self.assertEqual(b_final["kash"], 12)
-        self.assertEqual(b_final["wanjiru-lindqvist"], 0)
+        led_final = self.assert_ledger_balanced(save, "lost")
+        b_final = extract_balances(led_final)
+        kash_liv = sum(-ln["delta"] for e in led_final["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] < 0)
+        wanj_rev = sum(ln["delta"] for e in led_final["entries"] if e["type"] == "employer_revenue" for ln in e["lines"] if ln["account"] == "wanjiru-lindqvist" and ln["delta"] > 0)
+        # No repayment when ship is lost; Kash keeps remaining 12 minus living costs, Wanjiru gets only counter revenue.
+        self.assertEqual(b_final["kash"], 12 - kash_liv)
+        self.assertEqual(b_final["wanjiru-lindqvist"], wanj_rev)
         self.assertEqual(b_final["hold:margin-seal-loan"], 0)
 
         c_final = self.assert_ok(self.cli(save, "contract", "show", "margin-seal-loan"))["contract"]
@@ -132,10 +140,13 @@ class TestMoneyContractsAndDeath(MethuselahTestCase):
 
         # Waiting WITH --through crosses departure; unsigned offer cancels and refunds full 1,900.
         self.assert_ok(self.cli(save, "wait", "4d", "--through"))
-        b_refund = extract_balances(self.assert_ledger_balanced(save, "refunded"))
+        led_refund = self.assert_ledger_balanced(save, "refunded")
+        b_refund = extract_balances(led_refund)
+        kash_liv = sum(-ln["delta"] for e in led_refund["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] < 0)
+        wanj_rev = sum(ln["delta"] for e in led_refund["entries"] if e["type"] == "employer_revenue" for ln in e["lines"] if ln["account"] == "wanjiru-lindqvist" and ln["delta"] > 0)
         self.assertEqual(b_refund["hold:margin-seal-loan"], 0)
-        self.assertEqual(b_refund["kash"], b0["kash"])
-        self.assertEqual(b_refund["wanjiru-lindqvist"], b0["wanjiru-lindqvist"])
+        self.assertEqual(b_refund["kash"], b0["kash"] - kash_liv)
+        self.assertEqual(b_refund["wanjiru-lindqvist"], b0["wanjiru-lindqvist"] + wanj_rev)
         self.assertEqual(b_refund["dock-fitter"], b0["dock-fitter"])
         c_after = self.assert_ok(self.cli(save, "contract", "show", "margin-seal-loan"))["contract"]
         self.assertEqual(c_after["state"], "cancelled")

@@ -54,7 +54,7 @@ class FifthAdditionsTests(unittest.TestCase):
             eng.wait("12w", through=True)
             chk = eng.check(storyteller=True)
             self.assertTrue(chk["ok"], chk["errors"])
-            self.assertLess(chk["event_count"], 600)
+            self.assertLess(chk["event_count"], 900)
 
     def test_appearance_guarded_topics_full_utterance_and_storyteller_talk(self) -> None:
         db = self.scratch / "talk.db"
@@ -166,8 +166,10 @@ class FifthAdditionsTests(unittest.TestCase):
             p = eng.propose_act("sign-loan-protect-source")
             eng.confirm(p["proposal_id"])
             eng.wait("12w", through=True)
-            # Player started with 212, lent 200, repaid 216 (+16 net -> 228), plus 1,400 berth wage = 1,628!
-            self.assertEqual(eng.brief()["public"]["player"]["money"], 1628)
+            # Player started with 212, lent 200, repaid 216 (+16 net -> 228), plus 1,400 berth wage, minus station living costs!
+            led_end = eng.ledger(storyteller=True)
+            kash_liv = sum(-ln["delta"] for e in led_end["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] < 0)
+            self.assertEqual(eng.brief()["public"]["player"]["money"], 1628 - kash_liv)
             job_row = eng.conn.execute("SELECT status FROM jobs WHERE id = 'patient-margin-general-hand'").fetchone()
             self.assertEqual(job_row["status"], "completed")
             self.assertTrue(eng.check()["ok"])

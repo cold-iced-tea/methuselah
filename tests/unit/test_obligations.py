@@ -194,8 +194,10 @@ class ObligationsAndVoyagesTests(unittest.TestCase):
             self.assertEqual(ship_mid["status"], "departed")
             eng.wait("65d", through=True)
             led = eng.ledger(storyteller=True)
-            self.assertEqual(led["balances"]["kash"], 12 + 216)
-            self.assertEqual(led["balances"]["wanjiru-lindqvist"], 1836 + 640)
+            kash_liv = sum(-ln["delta"] for e in led["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] < 0)
+            wanj_rev = sum(ln["delta"] for e in led["entries"] if e["type"] == "employer_revenue" for ln in e["lines"] if ln["account"] == "wanjiru-lindqvist" and ln["delta"] > 0)
+            self.assertEqual(led["balances"]["kash"], 12 + 216 - kash_liv)
+            self.assertEqual(led["balances"]["wanjiru-lindqvist"], 1836 + 640 + wanj_rev)
             self.assertEqual(led["balances"].get("credit:patient-margin", 0), 0)
             open_pm_debts = [d for d in led["debts"] if d["debtor_account_id"] == "patient-margin" and d["status"] == "open"]
             self.assertEqual(open_pm_debts, [])
@@ -234,12 +236,16 @@ class ObligationsAndVoyagesTests(unittest.TestCase):
             eng.wait("20d", through=True)
             self.assertEqual(eng.brief()["public"]["place"]["id"], "ship:veridian-loop")
             eng.wait("64d", through=True)
-            self.assertEqual(eng.ledger(storyteller=True)["balances"]["kash"], 212 + 1100)
+            led_v1 = eng.ledger(storyteller=True)
+            kash_liv1 = sum(-ln["delta"] for e in led_v1["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] < 0)
+            self.assertEqual(led_v1["balances"]["kash"], 212 + 1100 - kash_liv1)
             self.assertEqual(eng.job_list()["active"], [])
             # Next cycle 12d later must NOT carry Kash away again
             eng.wait("12d", through=True)
             self.assertEqual(eng.brief()["public"]["place"]["id"], "berths-north")
-            self.assertEqual(eng.ledger(storyteller=True)["balances"]["kash"], 212 + 1100)
+            led_v2 = eng.ledger(storyteller=True)
+            kash_liv2 = sum(-ln["delta"] for e in led_v2["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] < 0)
+            self.assertEqual(led_v2["balances"]["kash"], 212 + 1100 - kash_liv2)
             self.assertTrue(eng.rebuild()["ok"])
 
         with self._new_engine("carrier-loss") as eng:
@@ -268,15 +274,19 @@ class ObligationsAndVoyagesTests(unittest.TestCase):
             # Day 5 (mid-probate): 12 scrip still held in hold:estate-kash
             eng.wait("5d", through=True)
             self.assertEqual(eng.ledger(storyteller=True)["balances"]["hold:estate-kash"], 12)
-            # Day 12 (post-probate): Amara has +12
+            # Day 12 (post-probate): Amara has +12 minus resident living costs
             eng.wait("7d", through=True)
-            self.assertEqual(eng.ledger(storyteller=True)["balances"]["hold:estate-kash"], 0)
-            self.assertEqual(eng.ledger(storyteller=True)["balances"]["amara-ndiaye"], amara_start + 12)
+            led_d12 = eng.ledger(storyteller=True)
+            amara_liv1 = sum(-ln["delta"] for e in led_d12["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "amara-ndiaye" and ln["delta"] < 0)
+            self.assertEqual(led_d12["balances"]["hold:estate-kash"], 0)
+            self.assertEqual(led_d12["balances"]["amara-ndiaye"], amara_start + 12 - amara_liv1)
             # Day 70 (post-voyage return): 216 receivable routes to Amara, dead Kash stays 0
             eng.wait("60d", through=True)
-            bals = eng.ledger(storyteller=True)["balances"]
+            led_d72 = eng.ledger(storyteller=True)
+            bals = led_d72["balances"]
+            amara_liv2 = sum(-ln["delta"] for e in led_d72["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "amara-ndiaye" and ln["delta"] < 0)
             self.assertEqual(bals["kash"], 0)
-            self.assertEqual(bals["amara-ndiaye"], amara_start + 12 + 216)
+            self.assertEqual(bals["amara-ndiaye"], amara_start + 12 + 216 - amara_liv2)
             self.assertTrue(eng.rebuild()["ok"])
 
         # Unregistered heir: receivable arriving DURING the 10-day probate window goes into hold:estate-kash
@@ -301,9 +311,11 @@ class ObligationsAndVoyagesTests(unittest.TestCase):
             self.assertEqual(bals_mid["kash"], 0)
             self.assertEqual(bals_mid["hold:estate-kash"], 212 + 50)
             eng.wait("8d", through=True)
-            bals_end = eng.ledger(storyteller=True)["balances"]
+            led_end = eng.ledger(storyteller=True)
+            bals_end = led_end["balances"]
+            amara_liv3 = sum(-ln["delta"] for e in led_end["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "amara-ndiaye" and ln["delta"] < 0)
             self.assertEqual(bals_end["hold:estate-kash"], 0)
-            self.assertEqual(bals_end["amara-ndiaye"], amara_start + 212 + 50)
+            self.assertEqual(bals_end["amara-ndiaye"], amara_start + 212 + 50 - amara_liv3)
             self.assertTrue(eng.check(storyteller=True)["ok"])
 
     def test_part_g_heir_location_preserved_on_switch_and_replay(self) -> None:

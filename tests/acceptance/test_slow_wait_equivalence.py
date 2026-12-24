@@ -14,7 +14,7 @@ def _strip_log_seq(obj: Any) -> Any:
         return {
             k: _strip_log_seq(v)
             for k, v in obj.items()
-            if k not in {"seq", "event_seq", "event_count"}
+            if k not in {"seq", "event_seq", "event_count", "created_event_seq"}
         }
     if isinstance(obj, list):
         return [_strip_log_seq(item) for item in obj]

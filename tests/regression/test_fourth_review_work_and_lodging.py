@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from tests.regression.third_review import ReviewCase, credits
+from tests.regression.third_review import ReviewCase, credits, living_cost_paid
 
 
 class TestFourthReviewWorkAndLodging(ReviewCase):
@@ -84,8 +84,9 @@ class TestFourthReviewWorkAndLodging(ReviewCase):
         res = self.ok("job", "work")
         if res.get("paused"):
             self.wait(f"{res['minutes_remaining']}m")
-        self.assertEqual(self.ledger()["balances"]["kash"], 250)
-        self.assertEqual(credits(self.ledger(), "kash").count(38), 1)
+        led2 = self.ledger()
+        self.assertEqual(led2["balances"]["kash"], 250 - living_cost_paid(led2, "kash"))
+        self.assertEqual(credits(led2, "kash").count(38), 1)
         self.inspect_save()
 
     # ---------- Finding 9: Bunk payments vs ordinary transfers ----------

@@ -41,13 +41,18 @@ class TestSlowCampaignIntegrity(MethuselahTestCase):
                 self.assert_ok(self.cli(save, "people"))
             action_count += 1
 
-            # 5-6: small confirmed payment (1 scrip x 52 = 52 <= 212) -> 2 CLI actions (propose + confirm)
-            prop = self.assert_ok(self.cli(save, "pay", "wanjiru-lindqvist", "1", "--for", f"tea-cycle-{cycle}"))
-            pid = find_proposal_id(prop)
-            if pid:
-                self.assert_ok(self.cli(save, "confirm", pid, "--by-player", f"Tea {cycle}"))
+            # 5-6: small confirmed payment while cash remains (days 0..5), else check status -> 2 CLI actions
+            if cycle < 6:
+                prop = self.assert_ok(self.cli(save, "pay", "wanjiru-lindqvist", "1", "--for", f"tea-cycle-{cycle}"))
+                pid = find_proposal_id(prop)
+                if pid:
+                    self.assert_ok(self.cli(save, "confirm", pid, "--by-player", f"Tea {cycle}"))
+                    action_count += 1
                 action_count += 1
-            action_count += 1
+            else:
+                self.assert_ok(self.cli(save, "status"))
+                self.assert_ok(self.cli(save, "people"))
+                action_count += 2
 
             # 7-8: proposed and declined action (must leave state clean)
             dprop = self.assert_ok(self.cli(save, "pay", "tunde-bhatt", "5", "--for", f"declined-{cycle}"))
@@ -74,12 +79,14 @@ class TestSlowCampaignIntegrity(MethuselahTestCase):
         snap_after = self.snapshot_world(save)
         self.assertEqual(snap_before, snap_after, "State after rebuild diverged from live state after 500+ actions!")
 
-        # Verify ledger conservation and balance!
+        # Verify ledger conservation and balance (accounting for real daily living costs & employer revenue)!
         ledger = self.assert_ledger_balanced(save, "post-500")
         balances = extract_balances(ledger)
+        kash_liv = sum(-ln["delta"] for e in ledger["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] < 0)
+        wanj_rev = sum(ln["delta"] for e in ledger["entries"] if e["type"] == "employer_revenue" for ln in e["lines"] if ln["account"] == "wanjiru-lindqvist" and ln["delta"] > 0)
         self.assertEqual(sum(balances.values()), initial_sum)
-        self.assertEqual(balances["kash"], b0["kash"] - 52)
-        self.assertEqual(balances["wanjiru-lindqvist"], b0["wanjiru-lindqvist"] + 52)
+        self.assertEqual(balances["kash"], b0["kash"] - 6 - kash_liv)
+        self.assertEqual(balances["wanjiru-lindqvist"], b0["wanjiru-lindqvist"] + 6 + wanj_rev)
 
         # Verify NO person knows anything without a valid source!
         all_knowledge = snap_after["brief_storyteller"]["storyteller_only"]["all_knowledge"]

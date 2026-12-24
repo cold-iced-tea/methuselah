@@ -76,9 +76,11 @@ from methuselah.obligations import (
     cancel_offered_ship_contracts,
     check_berth_conflict,
     create_obligation,
+    extinguish_self_owed_obligations_and_debts,
     finalize_estate_if_closed,
     pay_obligation,
     resolve_receivable_destination,
+    settle_dead_credit_line,
     settle_voyage_arrival,
 )
 from methuselah.operations import RefusalError, ensure_account, transfer_money
@@ -1544,7 +1546,16 @@ def person_dies(
                 fallback_location_id=loc_id,
             )
 
-    # 9. Cascade estate finalization to any already-dead payees whose receivables just defaulted.
+    # 9. Close any dead credit line, extinguish self-owed inherited claims, and cascade estate finalization.
+    if not has_open_receivables:
+        settle_dead_credit_line(conn, event_log, sim_time=sim_time, person_id=person_id)
+    extinguish_self_owed_obligations_and_debts(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        reason="estate_inheritance_merger",
+        location_id=loc_id,
+    )
     for payee_id in sorted(affected_payees):
         if payee_id != person_id:
             finalize_estate_if_closed(conn, event_log, sim_time=sim_time, person_id=payee_id)
@@ -1698,6 +1709,14 @@ def person_goes_missing(
 
     if settle_estate:
         finalize_estate_if_closed(conn, event_log, sim_time=sim_time, person_id=person_id)
+        settle_dead_credit_line(conn, event_log, sim_time=sim_time, person_id=person_id)
+    extinguish_self_owed_obligations_and_debts(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        reason="estate_inheritance_merger",
+        location_id=loc_id,
+    )
 
     new_player_id: str | None = None
     if was_player:

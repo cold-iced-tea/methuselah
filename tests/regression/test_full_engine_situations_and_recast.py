@@ -137,21 +137,28 @@ class TestFullEngineSituationsAndRecast(RegressionTestCase):
         # Leave unsigned past the 3-day departure deadline, then across the full 64-day voyage.
         self.assertEqual(_cli(save, "wait", "4d", "--through").returncode, 0)
         bal_expired = extract_balances(_cli(save, "ledger", storyteller=True).data)
+        led_expired = _cli(save, "ledger", storyteller=True).data
+        bal_expired = extract_balances(led_expired)
+        liv_exp = sum(-ln["delta"] for e in led_expired["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] < 0)
+        rev_exp = sum(ln["delta"] for e in led_expired["entries"] if e["type"] == "employer_revenue" for ln in e["lines"] if ln["account"] == "wanjiru-lindqvist" and ln["delta"] > 0)
         self.assertEqual(bal_expired["hold:contract-patient-margin-repair-loan"], 0)
-        self.assertEqual(bal_expired["kash"], 212)
-        self.assertEqual(bal_expired["wanjiru-lindqvist"], 1700)
+        self.assertEqual(bal_expired["kash"], 212 - liv_exp)
+        self.assertEqual(bal_expired["wanjiru-lindqvist"], 1700 + rev_exp)
 
         self.assertEqual(_cli(save, "wait", "60d", "--through").returncode, 0)
 
-        bal_after = extract_balances(_cli(save, "ledger", storyteller=True).data)
+        led_after = _cli(save, "ledger", storyteller=True).data
+        bal_after = extract_balances(led_after)
+        liv_after = sum(-ln["delta"] for e in led_after["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] < 0)
+        rev_after = sum(ln["delta"] for e in led_after["entries"] if e["type"] == "employer_revenue" for ln in e["lines"] if ln["account"] == "wanjiru-lindqvist" and ln["delta"] > 0)
         self.assertEqual(
             bal_after["hold:contract-patient-margin-repair-loan"],
             0,
             f"Unsigned 1,900 repair loan remained trapped in hold after 64 days! balances={bal_after}",
         )
-        self.assertEqual(bal_after["kash"], 212)
+        self.assertEqual(bal_after["kash"], 212 - liv_after)
         # On seed 1 Patient Margin returns on day 63 and now settles Wanjiru's 640 crew tab (1700 + 640 = 2340).
-        self.assertEqual(bal_after["wanjiru-lindqvist"], 1700 + 640)
+        self.assertEqual(bal_after["wanjiru-lindqvist"], 1700 + 640 + rev_after)
 
     def test_full_10b_lost_ship_after_signing_loan_must_not_still_arrive_and_repay(self) -> None:
         """Full Finding #10 (CRITICAL): If Patient Margin is lost after signing the repair loan, it must not still arrive and repay."""
@@ -186,7 +193,10 @@ class TestFullEngineSituationsAndRecast(RegressionTestCase):
         bal_before_wait = extract_balances(_cli(save, "ledger", storyteller=True).data)
         self.assertEqual(_cli(save, "wait", "70d", "--through").returncode, 0)
 
-        bal_after_wait = extract_balances(_cli(save, "ledger", storyteller=True).data)
+        led_after_wait = _cli(save, "ledger", storyteller=True).data
+        bal_after_wait = extract_balances(led_after_wait)
+        liv_wait = sum(-ln["delta"] for e in led_after_wait["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] < 0)
+        repay_credits = [ln["delta"] for e in led_after_wait["entries"] if e["type"] != "opening" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] > 0]
         st = _cli(save, "brief", storyteller=True).data["storyteller_only"]
         ship_status = st["ships"]["patient-margin"]["status"]
         self.assertEqual(
@@ -194,10 +204,11 @@ class TestFullEngineSituationsAndRecast(RegressionTestCase):
             "lost",
             f"Lost Patient Margin resurrected and became {ship_status!r} after 70 days!",
         )
+        self.assertNotIn(216, repay_credits, f"Lost ship paid 108% loan repayment to Kash: {repay_credits}")
         self.assertEqual(
             bal_after_wait["kash"],
-            bal_before_wait["kash"],
-            f"Lost ship still paid 108% loan repayment to Kash ({bal_before_wait['kash']} -> {bal_after_wait['kash']})!",
+            bal_before_wait["kash"] - liv_wait,
+            f"Unexpected cash delta after lost ship ({bal_before_wait['kash']} -> {bal_after_wait['kash']}, living={liv_wait})!",
         )
 
     def test_full_11_tunde_joins_crew_on_signing_and_returning_crew_resume_schedule(self) -> None:

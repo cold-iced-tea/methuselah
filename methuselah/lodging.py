@@ -16,7 +16,7 @@ from methuselah.clock import DEFAULT_START_TIME, add_duration, format_sim_time, 
 from methuselah.events import EventLog
 from methuselah.knowledge import get_attribute
 from methuselah.ledger import account_balance
-from methuselah.operations import RefusalError, transfer_money
+from methuselah.operations import RefusalError, ensure_account, transfer_money
 from methuselah.refs import person_ref_token, protect_player_text
 from methuselah.queue import PRIORITY_OBLIGATION, cancel_pending_by_prefix, schedule_due_event
 from methuselah.world import effective_person_location, get_meta
@@ -27,6 +27,479 @@ _FOOD_REASON_RE = re.compile(
     r"\b(?:food|meal|soup|stew|broth|noodle|noodles|bowl|bread|coffee|tea|eat|breakfast|lunch|dinner)\b",
     re.IGNORECASE,
 )
+
+# Daily living cost parameters (Finding 8: subsistence, real meals count, safety net with way back).
+MEAL_COST = 6
+DAILY_MEALS_TARGET = 2           # 12 scrip/day rations when 0 meals eaten
+DAILY_UTILITIES_COST = 3         # water above basic ration + power/air upkeep
+RESIDENT_DAILY_RENT = 12         # daily quarters lease for residents without a nightly bunk
+DEFAULT_BUNK_RATE = 18           # nightly Deck 3 bunk pod rate
+SHELTER_AFTER_UNPAID_DAYS = 3    # lost bunk/quarters -> public shelter after 3 unpaid days
+COUNTER_TAB_BASE_CAP = 48        # 4 days of rations on counter credit
+COUNTER_TAB_TRUSTED_CAP = 60     # 5 days of rations when trusted (>= 10 trust)
+
+
+def register_lodging_handlers(event_log: EventLog) -> None:
+    """Register lodging/living-cost projectors (tracks real meals eaten for end-of-day rations)."""
+    event_log.register("meal_received", _apply_meal_received)
+
+
+def _default_living_state(bunk_place_id: str | None = None) -> dict[str, Any]:
+    return {
+        "housing": "bunk" if bunk_place_id else "quarters",
+        "unpaid_housing_days": 0,
+        "hunger": "fed",
+        "hunger_days": 0,
+        "charity_days": 0,
+        "meals_day": "",
+        "meals_today": 0,
+        "totals": {
+            "rations": 0,
+            "utilities": 0,
+            "housing": 0,
+            "counter_tab": 0,
+            "charity_days": 0,
+        },
+    }
+
+
+def get_living_state(conn: sqlite3.Connection, person_id: str) -> dict[str, Any]:
+    """Read a person's event-sourced living state from attributes with clean defaults."""
+    p_row = conn.execute("SELECT bunk_place_id FROM people WHERE id = ?", (person_id,)).fetchone()
+    bunk_place_id = p_row["bunk_place_id"] if p_row is not None else None
+    base = _default_living_state(bunk_place_id)
+    raw = get_attribute(conn, person_id, "living_state", None)
+    if isinstance(raw, dict):
+        for k in ("housing", "unpaid_housing_days", "hunger", "hunger_days", "charity_days", "meals_day", "meals_today"):
+            if k in raw:
+                base[k] = raw[k]
+        if isinstance(raw.get("totals"), dict):
+            for tk in base["totals"]:
+                if tk in raw["totals"]:
+                    base["totals"][tk] = int(raw["totals"][tk] or 0)
+    return base
+
+
+def _write_living_state_direct(conn: sqlite3.Connection, person_id: str, state: dict[str, Any], seq: int) -> None:
+    """Projector helper used by `_apply_meal_received` during both live execution and replay."""
+    conn.execute(
+        """
+        INSERT INTO attributes (subject_id, key, value_json, updated_event_seq)
+        VALUES (?, 'living_state', ?, ?)
+        ON CONFLICT(subject_id, key) DO UPDATE SET
+            value_json = excluded.value_json,
+            updated_event_seq = excluded.updated_event_seq
+        """,
+        (person_id, json.dumps(state, sort_keys=True, separators=(",", ":")), seq),
+    )
+
+
+def _apply_meal_received(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    """Count a real eaten meal toward today's rations and clear hunger (O(1), replay-safe)."""
+    pid = event.get("actor_id")
+    if not pid:
+        return
+    p_row = conn.execute("SELECT id, bunk_place_id FROM people WHERE id = ?", (pid,)).fetchone()
+    if p_row is None:
+        return
+    day = str(event["sim_time"])[:10]
+    st = get_living_state(conn, str(pid))
+    if st["meals_day"] == day:
+        st["meals_today"] = int(st["meals_today"] or 0) + 1
+    else:
+        st["meals_day"] = day
+        st["meals_today"] = 1
+    # Eating a real hot meal clears hunger immediately.
+    st["hunger"] = "fed"
+    st["hunger_days"] = 0
+    _write_living_state_direct(conn, str(pid), st, int(event["seq"]))
+
+
+def next_evening_2355(sim_time: str) -> str:
+    """Return the next 23:55:00Z strictly after sim_time."""
+    dt = parse_sim_time(sim_time)
+    cand = dt.replace(hour=23, minute=55, second=0, microsecond=0)
+    if cand <= dt:
+        cand = parse_sim_time(add_duration(format_sim_time(cand), days=1))
+    return format_sim_time(cand)
+
+
+def schedule_initial_living_costs_tick(
+    event_log: EventLog,
+    *,
+    person_id: str,
+    sim_time: str,
+    days_ahead: int = 1,
+) -> str:
+    """Schedule the next 23:55 living-costs tick for the active player on station."""
+    if days_ahead <= 1:
+        first_tick = next_evening_2355(sim_time)
+    else:
+        base = next_evening_2355(sim_time)
+        first_tick = add_duration(base, days=int(days_ahead) - 1)
+    schedule_due_event(
+        event_log,
+        sim_time=sim_time,
+        due_id=f"living:{person_id}:{first_tick}",
+        due_time=first_tick,
+        priority=PRIORITY_OBLIGATION,
+        kind="living_costs_tick",
+        payload={"person_id": person_id, "days_span": max(1, int(days_ahead))},
+    )
+    return first_tick
+
+
+def resume_daily_living_tick_if_needed(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    sim_time: str,
+) -> None:
+    """If the player's living tick was throttled to weekly while destitute, restore daily 23:55 ticks."""
+    p = conn.execute("SELECT status, is_player, ship_id FROM people WHERE id = ?", (person_id,)).fetchone()
+    if p is None or p["status"] != "alive" or not int(p["is_player"] or 0) or p["ship_id"] is not None:
+        return
+    pending = conn.execute(
+        "SELECT id, due_time, payload_json FROM due_events WHERE kind = 'living_costs_tick' AND status = 'pending' AND id LIKE ? LIMIT 1",
+        (f"living:{person_id}:%",),
+    ).fetchone()
+    if pending is None:
+        schedule_initial_living_costs_tick(event_log, person_id=person_id, sim_time=sim_time, days_ahead=1)
+        return
+    try:
+        ep = json.loads(pending["payload_json"] or "{}")
+    except (ValueError, TypeError):
+        ep = {}
+    if int(ep.get("days_span", 1) or 1) > 1:
+        cancel_pending_by_prefix(
+            conn, event_log, sim_time=sim_time, prefix=f"living:{person_id}:", reason="resumed_daily_living"
+        )
+        schedule_initial_living_costs_tick(event_log, person_id=person_id, sim_time=sim_time, days_ahead=1)
+
+
+def open_counter_tab_balance(conn: sqlite3.Connection, person_id: str, vendor_id: str = "wanjiru-lindqvist") -> int:
+    """Return unpaid counter food tab balance owed by person_id to vendor_id."""
+    row = conn.execute(
+        """
+        SELECT COALESCE(SUM(MAX(0, amount - paid_amount)), 0) AS s
+        FROM obligations
+        WHERE kind = 'counter_tab' AND payer_id = ? AND payee_id = ? AND status = 'open'
+        """,
+        (person_id, vendor_id),
+    ).fetchone()
+    return int(row["s"]) if row is not None else 0
+
+
+def living_work_multiplier(conn: sqlite3.Connection, person_id: str) -> tuple[float, str | None]:
+    """Return (work_multiplier, note) reflecting hunger's effect on shift output and skill gain."""
+    st = get_living_state(conn, person_id)
+    hunger = str(st.get("hunger") or "fed")
+    if hunger == "gaunt":
+        return 0.75, "Hunger left your hands unsteady and cut into your shift output."
+    if hunger == "hungry":
+        return 0.85, "Working on thin relief rations slowed your pace."
+    return 1.0, None
+
+
+def living_status_for_person(conn: sqlite3.Connection, person_row: sqlite3.Row) -> dict[str, Any]:
+    """Return plain living-cost, hunger, housing, and counter-tab state for status/CLI/storyteller."""
+    pid = str(person_row["id"])
+    st = get_living_state(conn, pid)
+    now = get_meta(conn, "current_time", DEFAULT_START_TIME) or DEFAULT_START_TIME
+    today = str(now)[:10]
+    meals_today = int(st["meals_today"] or 0) if st["meals_day"] == today else 0
+    bunk_place_id = person_row["bunk_place_id"]
+    bunk_rate = int(person_row["bunk_nightly_rate"] or DEFAULT_BUNK_RATE)
+    housing = str(st.get("housing") or ("bunk" if bunk_place_id else "quarters"))
+    if housing == "shelter":
+        daily_rent = 0
+    elif bunk_place_id:
+        daily_rent = 0 if int(person_row["bunk_nights_left"] or 0) > 0 else bunk_rate
+    else:
+        daily_rent = RESIDENT_DAILY_RENT
+    tab = open_counter_tab_balance(conn, pid)
+    mult, work_note = living_work_multiplier(conn, pid)
+    return {
+        "hunger": str(st.get("hunger") or "fed"),
+        "hunger_days": int(st.get("hunger_days") or 0),
+        "housing": housing,
+        "unpaid_housing_days": int(st.get("unpaid_housing_days") or 0),
+        "charity_days": int(st.get("charity_days") or 0),
+        "counter_tab": tab,
+        "meals_today": meals_today,
+        "daily_food_rate": DAILY_MEALS_TARGET * MEAL_COST,
+        "daily_utility_rate": DAILY_UTILITIES_COST,
+        "daily_rent_rate": daily_rent,
+        "work_multiplier": mult,
+        "work_note": work_note,
+        "totals": dict(st["totals"]),
+    }
+
+
+def handle_due_event_living_costs_tick(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    due_time: str,
+    player_id: str,
+    notices_out: list[dict[str, Any]],
+    days_span: int = 1,
+) -> None:
+    """Charge end-of-day station living costs in one quiet ledger line with a full safety net.
+
+    - Same rules for new arrivals and residents who become heirs.
+    - Real meals eaten today count against the daily ration charge.
+    - When money runs out: counter credit -> station relief charity -> hunger (never surprise death),
+      and lost bunk/quarters -> public shelter after 3 unpaid nights, each with a clear way back.
+    - Never appends to `notices_out` so quiet living costs never interrupt waits or decision gates.
+    """
+    person = conn.execute("SELECT * FROM people WHERE id = ?", (person_id,)).fetchone()
+    if person is None or person["status"] != "alive" or person["ship_id"] is not None:
+        return
+    if not int(person["is_player"] or 0):
+        return
+
+    today = str(due_time)[:10]
+    st = get_living_state(conn, person_id)
+    st_snapshot = json.dumps(st, sort_keys=True)
+    old_hunger = str(st["hunger"])
+    old_housing = str(st["housing"])
+    span_days = max(1, int(days_span or 1))
+    bunk_place_id = person["bunk_place_id"]
+    bunk_rate = int(person["bunk_nightly_rate"] or DEFAULT_BUNK_RATE)
+    nights_left = int(person["bunk_nights_left"] or 0)
+
+    meals_today = int(st["meals_today"] or 0) if st["meals_day"] == today else 0
+    ration_due = max(0, DAILY_MEALS_TARGET - meals_today) * MEAL_COST
+    utility_due = DAILY_UTILITIES_COST
+
+    bal = account_balance(conn, person_id)
+
+    # Determine tonight's housing due (prepaid bunk nights cover tonight; shelter costs 0).
+    reclaimed_quarters = False
+    if old_housing == "shelter":
+        cash_after_essentials = max(0, bal - ration_due - utility_due)
+        if not bunk_place_id and cash_after_essentials >= 3 * RESIDENT_DAILY_RENT:
+            housing_due = RESIDENT_DAILY_RENT
+            reclaimed_quarters = True
+        elif bunk_place_id and cash_after_essentials >= 2 * bunk_rate:
+            # Bunk keeper check: if keeper is dead, let housing office restore pod automatically.
+            keeper = conn.execute("SELECT status FROM people WHERE id = 'jorgen-maki'").fetchone()
+            if keeper is None or keeper["status"] != "alive":
+                housing_due = bunk_rate
+                reclaimed_quarters = True
+            else:
+                housing_due = 0
+        else:
+            housing_due = 0
+    elif bunk_place_id:
+        housing_due = 0 if nights_left > 0 else bunk_rate
+    else:
+        housing_due = RESIDENT_DAILY_RENT
+
+    # Pay from real cash in priority order: food -> water/power -> rent.
+    paid_rations = min(bal, ration_due)
+    bal -= paid_rations
+    paid_utilities = min(bal, utility_due)
+    bal -= paid_utilities
+    paid_housing = housing_due if (housing_due > 0 and bal >= housing_due) else 0
+    bal -= paid_housing
+
+    total_paid = paid_rations + paid_utilities + paid_housing
+    if total_paid > 0:
+        lines: list[dict[str, Any]] = [{"account_id": person_id, "delta": -total_paid}]
+        parts: list[str] = []
+        if paid_rations > 0:
+            ensure_account(
+                conn,
+                event_log,
+                sim_time=due_time,
+                account_id="civic:station-rations",
+                owner_type="civic",
+                owner_id="civic:station-rations",
+                name="Ceres Station Rations Dispenser",
+                allow_negative=False,
+            )
+            lines.append({"account_id": "civic:station-rations", "delta": paid_rations})
+            parts.append(f"rations {paid_rations}")
+        if paid_utilities > 0:
+            ensure_account(
+                conn,
+                event_log,
+                sim_time=due_time,
+                account_id="civic:station-utilities",
+                owner_type="civic",
+                owner_id="civic:station-utilities",
+                name="Ceres Station Air & Utilities Contract",
+                allow_negative=True,
+            )
+            lines.append({"account_id": "civic:station-utilities", "delta": paid_utilities})
+            parts.append(f"water/power {paid_utilities}")
+        if paid_housing > 0:
+            housing_payee = "civic:station-housing"
+            if bunk_place_id:
+                j_row = conn.execute(
+                    "SELECT id, status, is_player FROM people WHERE id = 'jorgen-maki'"
+                ).fetchone()
+                if j_row is not None and j_row["status"] == "alive" and not int(j_row["is_player"] or 0):
+                    housing_payee = "jorgen-maki"
+            if housing_payee == "civic:station-housing":
+                ensure_account(
+                    conn,
+                    event_log,
+                    sim_time=due_time,
+                    account_id="civic:station-housing",
+                    owner_type="civic",
+                    owner_id="civic:station-housing",
+                    name="Ceres Station Housing Office",
+                    allow_negative=False,
+                )
+            lines.append({"account_id": housing_payee, "delta": paid_housing})
+            parts.append(f"rent {paid_housing}")
+
+        # ONE quiet balanced double-entry ledger line per day (no daily notice spam).
+        event_log.append(
+            sim_time=due_time,
+            event_type="ledger_posted",
+            actor_id=person_id,
+            location_id=person["location_id"],
+            visibility="system",
+            payload={
+                "entry_type": "living_costs",
+                "description": f"Daily living costs ({', '.join(parts)})",
+                "lines": lines,
+            },
+        )
+        st["totals"]["rations"] = int(st["totals"]["rations"]) + paid_rations
+        st["totals"]["utilities"] = int(st["totals"]["utilities"]) + paid_utilities
+        st["totals"]["housing"] = int(st["totals"]["housing"]) + paid_housing
+
+    # Food shortfall -> counter credit at Wanjiru's -> charity relief rations -> hunger (never surprise death).
+    food_short = ration_due - paid_rations
+    tab_added = 0
+    if food_short > 0 and person_id != "wanjiru-lindqvist":
+        w_row = conn.execute(
+            "SELECT id, status FROM people WHERE id = 'wanjiru-lindqvist'"
+        ).fetchone()
+        if w_row is not None and w_row["status"] == "alive":
+            rel = conn.execute(
+                "SELECT trust FROM relationships WHERE person_id = 'wanjiru-lindqvist' AND target_id = ?",
+                (person_id,),
+            ).fetchone()
+            trust = int(rel["trust"]) if rel is not None else 0
+            cap = COUNTER_TAB_TRUSTED_CAP if trust >= 10 else COUNTER_TAB_BASE_CAP
+            cur_tab = open_counter_tab_balance(conn, person_id, "wanjiru-lindqvist")
+            if cur_tab < cap:
+                tab_added = min(food_short, cap - cur_tab)
+                from methuselah.obligations import create_obligation
+
+                next_debt = int(get_meta(conn, "next_debt_num", "1") or "1")
+                debt_id = f"debt-tab-{next_debt:06d}"
+                event_log.append(
+                    sim_time=due_time,
+                    event_type="debt_created",
+                    actor_id="system",
+                    location_id=person["location_id"],
+                    visibility="system",
+                    payload={
+                        "debt_id": debt_id,
+                        "debtor_account_id": person_id,
+                        "creditor_account_id": "wanjiru-lindqvist",
+                        "amount": tab_added,
+                        "interest_pct": 0.0,
+                        "reason": "Counter food tab",
+                        "due_at": None,
+                        "increment_counter": True,
+                    },
+                )
+                create_obligation(
+                    conn,
+                    event_log,
+                    sim_time=due_time,
+                    obligation_id=f"obl:counter_tab:{person_id}:{due_time}",
+                    kind="counter_tab",
+                    payer_id=person_id,
+                    payee_id="wanjiru-lindqvist",
+                    amount=tab_added,
+                    due_kind="manual",
+                    reason="Counter food tab",
+                    debt_id=debt_id,
+                )
+                st["totals"]["counter_tab"] = int(st["totals"]["counter_tab"]) + tab_added
+
+    unmet_food = food_short - tab_added
+    if unmet_food > 0:
+        st["charity_days"] = int(st["charity_days"] or 0) + span_days
+        st["totals"]["charity_days"] = int(st["totals"]["charity_days"]) + span_days
+        st["hunger_days"] = int(st["hunger_days"] or 0) + span_days
+        new_hunger = "gaunt" if int(st["hunger_days"]) >= 4 else "hungry"
+        st["hunger"] = new_hunger
+    else:
+        st["hunger_days"] = 0
+        st["hunger"] = "fed"
+
+    # Housing shortfall -> overdue -> lost bunk/quarters -> public shelter (with way back).
+    if housing_due > 0 and paid_housing == 0:
+        unpaid = int(st["unpaid_housing_days"] or 0) + 1
+        st["unpaid_housing_days"] = unpaid
+        if unpaid >= SHELTER_AFTER_UNPAID_DAYS:
+            st["housing"] = "shelter"
+            if bunk_place_id and not get_attribute(conn, person_id, "bunk_locked", False):
+                event_log.append(
+                    sim_time=due_time,
+                    event_type="attribute_set",
+                    actor_id="system",
+                    visibility="system",
+                    payload={"subject_id": person_id, "key": "bunk_locked", "value": True},
+                )
+        else:
+            st["housing"] = "overdue"
+            if bunk_place_id and not get_attribute(conn, person_id, "bunk_locked", False):
+                event_log.append(
+                    sim_time=due_time,
+                    event_type="attribute_set",
+                    actor_id="system",
+                    visibility="system",
+                    payload={"subject_id": person_id, "key": "bunk_locked", "value": True},
+                )
+    elif paid_housing > 0:
+        st["unpaid_housing_days"] = 0
+        st["housing"] = "bunk" if bunk_place_id else "quarters"
+        if bunk_place_id and get_attribute(conn, person_id, "bunk_locked", False):
+            event_log.append(
+                sim_time=due_time,
+                event_type="attribute_set",
+                actor_id="system",
+                visibility="system",
+                payload={"subject_id": person_id, "key": "bunk_locked", "value": False},
+            )
+
+    if json.dumps(st, sort_keys=True) != st_snapshot:
+        event_log.append(
+            sim_time=due_time,
+            event_type="attribute_set",
+            actor_id="system",
+            visibility="system",
+            payload={"subject_id": person_id, "key": "living_state", "value": st},
+        )
+    # When already at steady-state destitution (0 cash, maxed tab, gaunt, in shelter),
+    # tick weekly instead of logging 7 redundant daily no-op events; earning wages or eating
+    # immediately resumes daily ticks.
+    at_steady_floor = (
+        bal == 0
+        and unmet_food > 0
+        and tab_added == 0
+        and st["housing"] == "shelter"
+        and st["hunger"] == "gaunt"
+    )
+    schedule_initial_living_costs_tick(
+        event_log,
+        person_id=person_id,
+        sim_time=due_time,
+        days_ahead=7 if at_steady_floor else 1,
+    )
 
 
 def next_morning_0600(sim_time: str) -> str:
@@ -159,12 +632,19 @@ def on_person_boards_ship_lodging(
     ship_id: str,
     sim_time: str,
 ) -> None:
-    """Pause nightly station bunk charges while a person is underway aboard a ship."""
+    """Pause nightly station bunk and daily station living-cost charges while underway aboard a ship."""
     cancel_pending_by_prefix(
         conn,
         event_log,
         sim_time=sim_time,
         prefix=f"bunk:{person_id}:",
+        reason=f"boarded_ship:{ship_id}",
+    )
+    cancel_pending_by_prefix(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        prefix=f"living:{person_id}:",
         reason=f"boarded_ship:{ship_id}",
     )
 
@@ -176,13 +656,26 @@ def on_person_disembarks_ship_lodging(
     person_id: str,
     sim_time: str,
 ) -> None:
-    """Resume nightly station bunk charges when a living person with paid bunk nights returns from a voyage."""
+    """Resume station bunk and daily living-cost charges when a living person returns from a voyage."""
     person = conn.execute(
-        "SELECT status, bunk_place_id, bunk_nights_left FROM people WHERE id = ?",
+        "SELECT status, is_player, bunk_place_id, bunk_nights_left FROM people WHERE id = ?",
         (person_id,),
     ).fetchone()
     if person is None or person["status"] != "alive":
         return
+    if int(person["is_player"] or 0) == 1:
+        cancel_pending_by_prefix(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            prefix=f"living:{person_id}:",
+            reason="disembarked_rescheduled",
+        )
+        schedule_initial_living_costs_tick(
+            event_log,
+            person_id=person_id,
+            sim_time=sim_time,
+        )
     bunk_place_id = person["bunk_place_id"]
     nights_left = int(person["bunk_nights_left"] or 0)
     if not bunk_place_id or nights_left <= 0:
@@ -222,12 +715,19 @@ def on_person_dies_lodging(
     person_id: str,
     sim_time: str,
 ) -> None:
-    """Cancel all pending nightly bunk ticks whenever any person dies or goes missing."""
+    """Cancel all pending nightly bunk and daily living-cost ticks whenever any person dies or goes missing."""
     cancel_pending_by_prefix(
         conn,
         event_log,
         sim_time=sim_time,
         prefix=f"bunk:{person_id}:",
+        reason="person_died",
+    )
+    cancel_pending_by_prefix(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        prefix=f"living:{person_id}:",
         reason="person_died",
     )
 
@@ -239,13 +739,40 @@ def on_person_becomes_player_lodging(
     person_id: str,
     sim_time: str,
 ) -> None:
-    """Ensure a new active player's bunk schedule matches their lodging state (resident vs bunk renter)."""
+    """Ensure a new active player's bunk and daily living-cost schedules match their lodging state."""
     person = conn.execute(
         "SELECT status, ship_id, bunk_place_id, bunk_nights_left FROM people WHERE id = ?",
         (person_id,),
     ).fetchone()
     if person is None or person["status"] != "alive":
         return
+    # Cancel any stale living-cost ticks belonging to previous players before scheduling this player's tick.
+    for ev in conn.execute(
+        "SELECT id, payload_json FROM due_events WHERE kind = 'living_costs_tick' AND status = 'pending'"
+    ).fetchall():
+        try:
+            ep = json.loads(ev["payload_json"] or "{}")
+        except (ValueError, TypeError):
+            ep = {}
+        if ep.get("person_id") != person_id:
+            cancel_pending_by_prefix(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                prefix=f"living:{ep.get('person_id')}:",
+                reason="player_changed",
+            )
+    if person["ship_id"] is None:
+        has_living = conn.execute(
+            "SELECT 1 FROM due_events WHERE kind = 'living_costs_tick' AND status = 'pending' AND id LIKE ? LIMIT 1",
+            (f"living:{person_id}:%",),
+        ).fetchone()
+        if has_living is None:
+            schedule_initial_living_costs_tick(
+                event_log,
+                person_id=person_id,
+                sim_time=sim_time,
+            )
     if not person["bunk_place_id"]:
         # Established resident with own home: never carry a stale bunk_locked flag
         if get_attribute(conn, person_id, "bunk_locked", False):
@@ -311,20 +838,20 @@ def verify_lodging(conn: sqlite3.Connection) -> list[str]:
                     "with no pending bunk_night_tick"
                 )
 
-    # 3. No dead/missing person holds a pending bunk_night_tick, and no pending tick is overdue.
+    # 3. No dead/missing person holds a pending bunk_night_tick or living_costs_tick, and none is overdue.
     for ev in conn.execute(
-        "SELECT id, due_time, payload_json FROM due_events WHERE kind = 'bunk_night_tick' AND status = 'pending'"
+        "SELECT id, kind, due_time, payload_json FROM due_events WHERE kind IN ('bunk_night_tick', 'living_costs_tick') AND status = 'pending'"
     ).fetchall():
         payload = json.loads(ev["payload_json"])
         pid = payload.get("person_id")
         p_row = conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone() if pid else None
         if p_row is None or p_row["status"] != "alive":
             errors.append(
-                f"Lodging invariant: non-living person '{pid}' still has pending bunk_night_tick '{ev['id']}'"
+                f"Lodging invariant: non-living person '{pid}' still has pending {ev['kind']} '{ev['id']}'"
             )
         if ev["due_time"] < now:
             errors.append(
-                f"Lodging invariant: overdue pending bunk_night_tick '{ev['id']}' due at {ev['due_time']} (now={now})"
+                f"Lodging invariant: overdue pending {ev['kind']} '{ev['id']}' due at {ev['due_time']} (now={now})"
             )
 
     return errors
@@ -494,6 +1021,18 @@ def credit_bunk_nights(
         visibility="system",
         payload={"subject_id": person_id, "key": "bunk_locked", "value": False},
     )
+    # Restore bunk housing status cleanly if returning from overdue or public shelter.
+    st = get_living_state(conn, person_id)
+    if st["housing"] != "bunk" or int(st["unpaid_housing_days"] or 0) > 0:
+        st["housing"] = "bunk"
+        st["unpaid_housing_days"] = 0
+        event_log.append(
+            sim_time=sim_time,
+            event_type="attribute_set",
+            actor_id="system",
+            visibility="system",
+            payload={"subject_id": person_id, "key": "living_state", "value": st},
+        )
     cancel_pending_by_prefix(
         conn, event_log, sim_time=sim_time, prefix=f"bunk:{person_id}:", reason="rescheduled"
     )
@@ -502,6 +1041,9 @@ def credit_bunk_nights(
         person_id=person_id,
         nights_left=nights_after,
         sim_time=sim_time,
+    )
+    resume_daily_living_tick_if_needed(
+        conn, event_log, person_id=person_id, sim_time=sim_time
     )
     return nights_after
 
@@ -594,6 +1136,29 @@ def execute_payment(
             },
         )
         extras.append("meal recorded")
+    else:
+        # Settle any open obligations/debts owed to this recipient (such as Wanjiru's counter tab or loans)
+        # and allow employers receiving cash to pay off back wages.
+        from methuselah.obligations import reconcile_transfer_with_obligations, settle_employer_back_wages
+
+        matched = reconcile_transfer_with_obligations(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            from_account=pid,
+            to_account=to_account,
+            amount=amount,
+            ledger_event_seq=event_log.last_seq(),
+        )
+        if matched:
+            extras.append("settled open tab/obligation")
+        settle_employer_back_wages(
+            conn,
+            event_log,
+            employer_id=to_account,
+            sim_time=sim_time,
+            location_id=player_row["location_id"],
+        )
 
     extra_txt = f" — {'; '.join(extras)}" if extras else ""
     summary = f"Paid {amount} scrip to {to_display} for {protect_player_text(reason)}{extra_txt} (balance: {new_bal} scrip)."

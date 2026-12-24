@@ -33,6 +33,24 @@ def credits(ledger, recipient):
     ]
 
 
+def living_cost_paid(ledger, account):
+    """Total scrip deducted from account by engine daily living-cost postings."""
+    return sum(
+        -line["delta"]
+        for entry in ledger["entries"] if entry["type"] == "living_costs"
+        for line in entry["lines"] if line["account"] == account and line["delta"] < 0
+    )
+
+
+def employer_rev_received(ledger, account):
+    """Total operating revenue credited to employer account from named buyer/contract sources."""
+    return sum(
+        line["delta"]
+        for entry in ledger["entries"] if entry["type"] == "employer_revenue"
+        for line in entry["lines"] if line["account"] == account and line["delta"] > 0
+    )
+
+
 class ReviewCase(MethuselahTestCase):
     def start(self, *pressures, seed=1, recast=False, situation=SEAL):
         self.save = self.make_save_path()

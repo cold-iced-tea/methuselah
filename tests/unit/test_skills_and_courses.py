@@ -612,41 +612,31 @@ class TestSkillsAndCourses(unittest.TestCase):
             self.assertEqual(amara_after, amara_before)
             self.assertTrue(eng.check()["ok"])
 
-    # ---------- 1-Year Pace Simulations (separate shardable tests with real bunk, food, and fees) ----------
+    # ---------- 1-Year Pace Simulations (engine charges all living costs: food, water/power, rent) ----------
 
     @staticmethod
-    def _pay_living_expenses_weekly(
-        eng: Engine,
-        *,
-        day: int,
-        free_meals_in_week: int,
-        totals: dict[str, int],
-        force: bool = False,
-    ) -> None:
-        pid = eng._player_id()
-        st_bunk = eng.conn.execute(
-            "SELECT bunk_nights_left FROM people WHERE id = ?", (pid,)
-        ).fetchone()
-        if st_bunk is not None and int(st_bunk["bunk_nights_left"] or 0) <= 1 and account_balance(eng.conn, pid) >= 126:
-            pp = eng.propose_pay("jorgen-maki", 126, reason="weekly bunk rent", product="lodging", nights=7)
-            eng.confirm(pp["proposal_id"])
-            totals["bunk"] += 126
-        if (day > 0 and day % 7 == 6) or force:
-            days_in_slice = 7 if (day % 7 == 6) else ((day % 7) + 1)
-            food_due = max(0, days_in_slice * 12 - free_meals_in_week * 6)
-            if food_due > 0 and account_balance(eng.conn, pid) >= food_due:
-                pf = eng.propose_pay("wanjiru-lindqvist", food_due, reason="weekly counter noodle bowls")
-                eng.confirm(pf["proposal_id"])
-                totals["food"] += food_due
+    def _engine_living_breakdown(eng: Engine, pid: str) -> dict[str, int]:
+        """Read exact engine-charged living costs from ledger + living_state."""
+        from methuselah.lodging import living_status_for_person
+
+        p_row = eng.conn.execute("SELECT * FROM people WHERE id = ?", (pid,)).fetchone()
+        st = living_status_for_person(eng.conn, p_row)
+        totals = st["totals"]
+        return {
+            "rations": int(totals["rations"]),
+            "utilities": int(totals["utilities"]),
+            "housing": int(totals["housing"]),
+            "counter_tab": int(st["counter_tab"]),
+            "charity_days": int(st["charity_days"]),
+            "hunger": st["hunger"],
+            "housing_status": st["housing"],
+        }
 
     def test_one_year_pace_loader(self) -> None:
-        loader_totals = {"wages": 0, "bunk": 0, "food": 0, "fees": 0}
+        loader_totals = {"wages": 0, "fees": 0}
         with Engine(":memory:") as eng:
             eng.new_campaign(seed=101, content_dir=CONTENT_DIR, clock_mode="test")
             pid = eng._player_id()
-            with eng._write_tx():
-                eng._mark_person_met("jorgen-maki")
-                eng._mark_person_met("wanjiru-lindqvist")
             certified = False
             enrolled = False
             drills_done = 0
@@ -654,9 +644,8 @@ class TestSkillsAndCourses(unittest.TestCase):
             for day in range(360):
                 if day > 0:
                     _advance_to_next_morning(eng, 8)
-                self._pay_living_expenses_weekly(eng, day=day, free_meals_in_week=0, totals=loader_totals, force=(day == 359))
                 if day % 7 < 5:
-                    if not certified and not enrolled and account_balance(eng.conn, pid) >= 640:
+                    if not certified and not enrolled and account_balance(eng.conn, pid) >= 480:
                         _walk_to(eng, "hiring-hall")
                         ep = eng.propose_course_enroll("vacuum-safety-cert")
                         eng.confirm(ep["proposal_id"])
@@ -666,7 +655,7 @@ class TestSkillsAndCourses(unittest.TestCase):
                         _walk_to(eng, "hiring-hall")
                         eng.course_drill("vacuum-safety-cert")
                         drills_done += 1
-                    elif enrolled and not certified and drills_done == 2 and account_balance(eng.conn, pid) >= 160:
+                    elif enrolled and not certified and drills_done == 2 and account_balance(eng.conn, pid) >= 120:
                         _walk_to(eng, "hiring-hall")
                         ex = eng.course_exam("vacuum-safety-cert")
                         if "proposal_id" in ex:
@@ -696,25 +685,25 @@ class TestSkillsAndCourses(unittest.TestCase):
                             "level": effective_skill_level(eng.conn, pid, "cargo-handling", now),
                         }
                     )
+            eng.wait("16h", through=True)  # capture Day 360 23:55 living tick
+            liv = self._engine_living_breakdown(eng, pid)
             self.assertGreaterEqual(RANK_ORDER[loader_months[1]["rank"]], RANK_ORDER["competent"])
             self.assertEqual(loader_months[-1]["rank"], "expert")
             self.assertLess(loader_months[-1]["level"], 820.0)
-            self.assertEqual(loader_totals["food"], 360 * 12)
-            self.assertGreater(loader_totals["bunk"], 6000)
+            self.assertGreater(liv["rations"], 4000)
+            self.assertGreater(liv["utilities"], 1000)
+            self.assertGreater(liv["housing"], 6000)
             self.assertEqual(
-                212 + loader_totals["wages"] - loader_totals["bunk"] - loader_totals["food"] - loader_totals["fees"],
+                212 + loader_totals["wages"] - liv["rations"] - liv["utilities"] - liv["housing"] - loader_totals["fees"],
                 account_balance(eng.conn, pid),
             )
             self.assertTrue(eng.check()["ok"])
 
     def test_one_year_pace_yard_hand(self) -> None:
-        yard_totals = {"wages": 0, "bunk": 0, "food": 0, "fees": 0}
+        yard_totals = {"wages": 0, "fees": 0}
         with Engine(":memory:") as eng:
             eng.new_campaign(seed=102, content_dir=CONTENT_DIR, clock_mode="test")
             pid = eng._player_id()
-            with eng._write_tx():
-                eng._mark_person_met("jorgen-maki")
-                eng._mark_person_met("wanjiru-lindqvist")
             certified = False
             enrolled = False
             drills_done = 0
@@ -723,9 +712,8 @@ class TestSkillsAndCourses(unittest.TestCase):
             for day in range(360):
                 if day > 0:
                     _advance_to_next_morning(eng, 8)
-                self._pay_living_expenses_weekly(eng, day=day, free_meals_in_week=0, totals=yard_totals, force=(day == 359))
                 if day % 7 < 5:
-                    if not certified and not enrolled and account_balance(eng.conn, pid) >= 580:
+                    if not certified and not enrolled and account_balance(eng.conn, pid) >= 480:
                         _walk_to(eng, "hiring-hall")
                         ep = eng.propose_course_enroll("vacuum-safety-cert")
                         eng.confirm(ep["proposal_id"])
@@ -735,7 +723,7 @@ class TestSkillsAndCourses(unittest.TestCase):
                         _walk_to(eng, "hiring-hall")
                         eng.course_drill("vacuum-safety-cert")
                         drills_done += 1
-                    elif enrolled and not certified and drills_done == 2 and account_balance(eng.conn, pid) >= 160:
+                    elif enrolled and not certified and drills_done == 2 and account_balance(eng.conn, pid) >= 120:
                         _walk_to(eng, "hiring-hall")
                         ex = eng.course_exam("vacuum-safety-cert")
                         if "proposal_id" in ex:
@@ -777,20 +765,23 @@ class TestSkillsAndCourses(unittest.TestCase):
                             "level": effective_skill_level(eng.conn, pid, "hull-and-seals", now),
                         }
                     )
+            eng.wait("16h", through=True)
+            liv = self._engine_living_breakdown(eng, pid)
             self.assertGreaterEqual(RANK_ORDER[yard_months[1]["rank"]], RANK_ORDER["competent"])
             self.assertEqual(yard_months[-1]["rank"], "expert")
             self.assertGreater(yard_months[-1]["level"], 600.0)
             self.assertLess(yard_months[-1]["level"], 820.0)
-            self.assertEqual(yard_totals["food"], 360 * 12)
-            self.assertGreater(yard_totals["bunk"], 6000)
+            self.assertGreater(liv["rations"], 4000)
+            self.assertGreater(liv["utilities"], 1000)
+            self.assertGreater(liv["housing"], 6000)
             self.assertEqual(
-                212 + yard_totals["wages"] - yard_totals["bunk"] - yard_totals["food"] - yard_totals["fees"],
+                212 + yard_totals["wages"] - liv["rations"] - liv["utilities"] - liv["housing"] - yard_totals["fees"],
                 account_balance(eng.conn, pid),
             )
             self.assertTrue(eng.check()["ok"])
 
     def test_one_year_pace_monthly_trade_hopper(self) -> None:
-        hop_totals = {"wages": 0, "bunk": 0, "food": 0, "fees": 0}
+        hop_totals = {"wages": 0, "fees": 0}
         trades = [
             ("dock-loading-shift", "docks-concourse", "cargo-handling"),
             ("counter-shift", "wanjiru-counter", "galley-craft"),
@@ -802,10 +793,6 @@ class TestSkillsAndCourses(unittest.TestCase):
         with Engine(":memory:") as eng:
             eng.new_campaign(seed=103, content_dir=CONTENT_DIR, clock_mode="test")
             pid = eng._player_id()
-            with eng._write_tx():
-                eng._mark_person_met("jorgen-maki")
-                eng._mark_person_met("wanjiru-lindqvist")
-            free_meals_wk = 0
             for day in range(360):
                 if day > 0:
                     _advance_to_next_morning(eng, 9)
@@ -815,14 +802,9 @@ class TestSkillsAndCourses(unittest.TestCase):
                     _walk_to(eng, place_id)
                     w = _work_one_shift(eng, jid)
                     hop_totals["wages"] += int(w["pay"])
-                    if w.get("meal_included"):
-                        free_meals_wk += 1
-                self._pay_living_expenses_weekly(
-                    eng, day=day, free_meals_in_week=free_meals_wk, totals=hop_totals, force=(day == 359)
-                )
-                if day % 7 == 6:
-                    free_meals_wk = 0
+            eng.wait("16h", through=True)
             now = eng._current_time()
+            liv = self._engine_living_breakdown(eng, pid)
             max_rank_ord = max(
                 RANK_ORDER[effective_skill_rank(eng.conn, pid, sid, now)]
                 for _, _, sid in trades
@@ -833,12 +815,55 @@ class TestSkillsAndCourses(unittest.TestCase):
                 for _, _, sid in trades
             )
             self.assertTrue(stale_any)
-            self.assertGreater(hop_totals["bunk"], 6000)
-            self.assertGreater(hop_totals["food"], 3900)
+            self.assertGreater(liv["rations"], 3000)
+            self.assertGreater(liv["utilities"], 800)
             self.assertEqual(
-                212 + hop_totals["wages"] - hop_totals["bunk"] - hop_totals["food"] - hop_totals["fees"],
+                212 + hop_totals["wages"] - liv["rations"] - liv["utilities"] - liv["housing"] - hop_totals["fees"],
                 account_balance(eng.conn, pid),
             )
+            self.assertTrue(eng.check()["ok"])
+
+    def test_one_year_pace_do_nothing(self) -> None:
+        """Fourth table: a player who does nothing for a year hits subsistence floor without surprise death and has a way back."""
+        with Engine(":memory:") as eng:
+            eng.new_campaign(seed=104, content_dir=CONTENT_DIR, clock_mode="test")
+            pid = eng._player_id()
+            for _month in range(12):
+                eng.wait("30d", through=True)
+            p_row = eng.conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone()
+            self.assertEqual(p_row["status"], "alive")
+            self.assertEqual(account_balance(eng.conn, pid), 0)
+            liv = self._engine_living_breakdown(eng, pid)
+            self.assertEqual(liv["housing_status"], "shelter")
+            self.assertEqual(liv["hunger"], "gaunt")
+            self.assertEqual(liv["counter_tab"], 48)
+            self.assertGreater(liv["charity_days"], 300)
+            self.assertEqual(liv["rations"] + liv["utilities"] + liv["housing"], 212)
+
+            # Verify the way back: work a shift (reduced pay while gaunt), eat a hot meal, pay down tab, reclaim bunk.
+            _advance_to_next_morning(eng, 8)
+            _walk_to(eng, "docks-concourse")
+            w1 = _work_one_shift(eng, "dock-loading-shift")
+            self.assertLess(int(w1["pay"]), 32, f"Expected hunger to lower shift pay: {w1}")
+            self.assertGreaterEqual(int(w1["pay"]), 24)
+            _walk_to(eng, "wanjiru-counter")
+            eng.talk("wanjiru-lindqvist", topic="hello")
+            pm = eng.propose_pay("wanjiru-lindqvist", 6, reason="hot broth bowl")
+            eng.confirm(pm["proposal_id"])
+            self.assertEqual(self._engine_living_breakdown(eng, pid)["hunger"], "fed")
+            pt = eng.propose_pay("wanjiru-lindqvist", 10, reason="counter tab payment")
+            eng.confirm(pt["proposal_id"])
+            self.assertEqual(self._engine_living_breakdown(eng, pid)["counter_tab"], 38)
+            _advance_to_next_morning(eng, 8)
+            _walk_to(eng, "docks-concourse")
+            w2 = _work_one_shift(eng, "dock-loading-shift")
+            self.assertEqual(int(w2["pay"]), 32, "Once fed, full shift pay returns")
+            _walk_to(eng, "old-company-decks-3")
+            with eng._write_tx():
+                eng._mark_person_met("jorgen-maki")
+            pb = eng.propose_pay("jorgen-maki", 18, reason="bunk night", product="lodging", nights=1)
+            eng.confirm(pb["proposal_id"])
+            self.assertEqual(self._engine_living_breakdown(eng, pid)["housing_status"], "bunk")
             self.assertTrue(eng.check()["ok"])
 
 

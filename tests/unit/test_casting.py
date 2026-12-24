@@ -271,9 +271,12 @@ class CastingAndContractsTests(unittest.TestCase):
             self.assertEqual(account_balance(eng.conn, f"hold:{loan_id}"), 1900)
         _run_cli(db, "wait", "4d", "--through")
         with Engine(db) as eng:
+            led = eng.ledger(storyteller=True)
+            kash_liv = sum(-ln["delta"] for e in led["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] < 0)
+            wanj_rev = sum(ln["delta"] for e in led["entries"] if e["type"] == "employer_revenue" for ln in e["lines"] if ln["account"] == "wanjiru-lindqvist" and ln["delta"] > 0)
             self.assertEqual(account_balance(eng.conn, f"hold:{loan_id}"), 0)
-            self.assertEqual(account_balance(eng.conn, "kash"), 212)
-            self.assertEqual(account_balance(eng.conn, "wanjiru-lindqvist"), 1700)
+            self.assertEqual(account_balance(eng.conn, "kash"), 212 - kash_liv)
+            self.assertEqual(account_balance(eng.conn, "wanjiru-lindqvist"), 1700 + wanj_rev)
             c_row = eng.conn.execute("SELECT status FROM contracts WHERE id = ?", (loan_id,)).fetchone()
             self.assertEqual(c_row["status"], "cancelled")
 
@@ -323,8 +326,12 @@ class CastingAndContractsTests(unittest.TestCase):
         _run_cli(db2, "wait", "70d", "--through")
         with Engine(db2) as eng:
             ship_after = eng.conn.execute("SELECT status FROM ships WHERE id = 'patient-margin'").fetchone()
+            led2 = eng.ledger(storyteller=True)
+            kash_liv2 = sum(-ln["delta"] for e in led2["entries"] if e["type"] == "living_costs" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] < 0)
+            kash_creds2 = [ln["delta"] for e in led2["entries"] if e["type"] != "opening" for ln in e["lines"] if ln["account"] == "kash" and ln["delta"] > 0]
             self.assertEqual(ship_after["status"], "lost")
-            self.assertEqual(account_balance(eng.conn, "kash"), bal_before_loss)
+            self.assertNotIn(216, kash_creds2)
+            self.assertEqual(account_balance(eng.conn, "kash"), bal_before_loss - kash_liv2)
 
 
 class MeetingSchedulePlayabilityTests(unittest.TestCase):

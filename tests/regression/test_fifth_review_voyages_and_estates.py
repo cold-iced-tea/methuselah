@@ -16,6 +16,8 @@ from tests.regression.third_review import (
     TUNDE,
     WANJIRU,
     ReviewCase,
+    credits,
+    living_cost_paid,
 )
 
 CARGO = "veridian-loop-cargo-hand"
@@ -75,9 +77,14 @@ class TestFifthReviewVoyagesAndEstates(ReviewCase):
             f"Lost crew member Tunde still holds {ledger['balances'].get(TUNDE)} scrip on a dead/missing account",
         )
         self.assertEqual(
+            credits(ledger, "kash").count(120),
+            1,
+            f"Kash did not receive 120 scrip loan repayment when Tunde died on lost Patient Margin: {credits(ledger, 'kash')}",
+        )
+        self.assertEqual(
             ledger["balances"]["kash"],
-            232,
-            f"Kash lost 120 scrip loan repayment when Tunde died on lost Patient Margin (balance={ledger['balances']['kash']})",
+            232 - living_cost_paid(ledger, "kash"),
+            f"Kash balance mismatch after 120 scrip loan repayment and daily living costs (balance={ledger['balances']['kash']})",
         )
         contract = self.ok("contract", "show", "contract-0001")["contract"]
         self.assertEqual(contract["status"], "fulfilled")

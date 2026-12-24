@@ -38,9 +38,20 @@ _DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 def _advance_to_window(eng: Engine, *, weekday: str, hour: int, minute: int = 15, min_days: int = 0) -> None:
     """Advance campaign clock cleanly to the next matching (weekday, hour:minute) at least min_days ahead."""
     from methuselah.clock import weekday_and_minutes
+    from methuselah.ledger import account_balance
 
     if min_days > 0:
         eng.wait(f"{min_days}d", through=True)
+    # After multi-day idle waits, daily living costs drain starter cash; work one genuine
+    # loading shift before landing on the target window so the player has pocket change for 2-3 scrip favours.
+    pid = eng._player_id()
+    if account_balance(eng.conn, pid) < 15:
+        saved_place = eng._player_row()["location_id"]
+        _walk_to(eng, "docks-concourse")
+        prop = eng.propose_job_take("dock-loading-shift")
+        eng.confirm(prop["proposal_id"])
+        eng.job_work("dock-loading-shift")
+        _walk_to(eng, saved_place)
     target_wd = _DAYS.index(weekday)
     target_min = hour * 60 + minute
     for _ in range(10):

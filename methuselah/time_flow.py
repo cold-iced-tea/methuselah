@@ -24,8 +24,14 @@ from methuselah.clock import (
 )
 from methuselah.events import EventLog
 from methuselah.ledger import account_balance
-from methuselah.lodging import next_morning_0600, verify_lodging
-from methuselah.obligations import check_berth_conflict, create_obligation, pay_obligation
+from methuselah.lodging import living_work_multiplier, next_morning_0600, verify_lodging
+from methuselah.obligations import (
+    check_berth_conflict,
+    check_employer_solvency_for_job,
+    create_obligation,
+    pay_obligation,
+    settle_shift_wages,
+)
 from methuselah.operations import RefusalError
 from methuselah.skills import (
     check_job_proof,
@@ -209,6 +215,11 @@ def validate_job_take(
         raise RefusalError(
             f"You lack the required proof for '{job['title']}': needs {'; '.join(missing_proof)}"
         )
+    if job["job_kind"] in ("shift", "delivery"):
+        sk_id = job["skill_id"] if "skill_id" in job.keys() else None
+        est_rank = effective_skill_rank(conn, pid, str(sk_id), sim_time) if sk_id else "novice"
+        est_pay = int(round(int(job["pay"] or 0) * skill_pay_multiplier(est_rank))) if sk_id else int(job["pay"] or 0)
+        check_employer_solvency_for_job(conn, job, estimated_pay=est_pay)
     if job["job_kind"] == "shift":
         if player_row["ship_id"] is not None:
             raise RefusalError(f"Cannot take station shift '{job['title']}' while aboard ship")
@@ -685,33 +696,22 @@ def complete_shift(
     difficulty = int(job["difficulty"] or 1) if "difficulty" in job.keys() else 1
     rank_before = effective_skill_rank(conn, person_id, str(skill_id), sim_time) if skill_id else "novice"
     pay = int(round(base_pay * skill_pay_multiplier(rank_before))) if skill_id else base_pay
+    hunger_mult, _ = living_work_multiplier(conn, person_id)
+    if hunger_mult < 1.0 and pay > 0:
+        pay = max(1, int(round(pay * hunger_mult)))
     meal_included = bool(job["meal_included"])
     if pay_wages_hook is not None:
         pay_wages_hook(conn, event_log, job=job, person_id=person_id, sim_time=sim_time)
     elif pay > 0:
-        obl_id = create_obligation(
+        settle_shift_wages(
             conn,
             event_log,
+            job=job,
+            person_id=person_id,
+            pay=pay,
             sim_time=sim_time,
-            obligation_id=f"obl:shift:{job_id}:{person_id}:{sim_time}",
-            kind="shift_wage",
-            payer_id=job["employer_id"],
-            payee_id=person_id,
-            amount=pay,
-            due_kind="on_shift_complete",
-            job_id=job_id,
-            reason=f"Wages for {job['title']}",
-        )
-        pay_obligation(
-            conn,
-            event_log,
-            sim_time=sim_time,
-            obligation_id=obl_id,
-            description=f"Wages for {job['title']}",
-            entry_type="wages",
-            actor_id=job["employer_id"],
             location_id=workplace,
-            allow_default=True,
+            kind="shift_wage",
         )
 
     already_drawn_row = conn.execute(
