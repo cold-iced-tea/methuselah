@@ -2513,6 +2513,13 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
     validate_no_duplicate_spoken_lines(people, content_dir, errors, notes)
     validate_life_threads(people, places, ships, situations, facts, errors, notes)
     _validate_topic_freshness(people, ships, facts, errors, notes, extra_topics_by_person)
+    repo_root_str = str(Path(__file__).resolve().parents[1])
+    if repo_root_str not in sys.path:
+        sys.path.insert(0, repo_root_str)
+    from methuselah.navigation import validate_all_named_people_and_places
+    nav_errors, nav_notes = validate_all_named_people_and_places(content_dir)
+    errors.extend(nav_errors)
+    notes.extend(nav_notes)
     notes.extend(validate_recasts(situations, people, places, ships, facts, player_start, errors))
     notes.insert(
         0,

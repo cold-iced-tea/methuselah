@@ -999,19 +999,16 @@ def validate_and_plan_acts(
             dest = engine._resolve_place(to_q.strip())
             if dest["id"] == ctx.place_id:
                 raise RefusalError(f"You are already at {dest['name']}")
-            route = engine.conn.execute(
-                "SELECT travel_minutes FROM routes WHERE from_place_id = ? AND to_place_id = ?",
-                (ctx.place_id, dest["id"]),
-            ).fetchone()
-            if route is None:
-                raise RefusalError(
-                    f"{dest['name']} is not directly reachable from here; move via a connected exit"
-                )
-            minutes = int(route["travel_minutes"])
-            arrival_time = add_duration(ctx.sim_time, minutes=minutes)
-            open_ok, open_reason = is_place_open(dest, arrival_time)
-            if not open_ok:
-                raise RefusalError(open_reason)
+            from methuselah.navigation import find_route_plan
+            route_plan = find_route_plan(
+                engine.conn,
+                ctx.place_id,
+                str(dest["id"]),
+                at_time=ctx.sim_time,
+                check_open=True,
+            )
+            minutes = int(route_plan["total_minutes"])
+            arrival_time = str(route_plan["arrival_time"])
             ctx.total_minutes += minutes
             ctx.sim_time = arrival_time
             ctx.place_id = str(dest["id"])

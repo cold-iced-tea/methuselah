@@ -1866,20 +1866,16 @@ class Engine:
         if dest["id"] == player["location_id"]:
             raise RefusalError(f"You are already at {dest['name']}")
 
-        route = self.conn.execute(
-            "SELECT travel_minutes FROM routes WHERE from_place_id = ? AND to_place_id = ?",
-            (player["location_id"], dest["id"]),
-        ).fetchone()
-        if route is None:
-            raise RefusalError(
-                f"{dest['name']} is not directly reachable from here; move via a connected exit"
-            )
-
-        minutes = int(route["travel_minutes"])
-        arrival_time = add_duration(self._current_time(), minutes=minutes)
-        open_ok, open_reason = is_place_open(dest, arrival_time)
-        if not open_ok:
-            raise RefusalError(open_reason)
+        from methuselah.navigation import find_route_plan
+        route_plan = find_route_plan(
+            self.conn,
+            str(player["location_id"]),
+            str(dest["id"]),
+            at_time=self._current_time(),
+            check_open=True,
+        )
+        minutes = int(route_plan["total_minutes"])
+        arrival_time = str(route_plan["arrival_time"])
 
         # Continuous attendance: leaving the workplace forfeits any active station shift at departure
         # (rolled back automatically if a pending decision gate blocks the move during `_advance_to`).
@@ -1920,6 +1916,7 @@ class Engine:
                 "from_place_id": player["location_id"],
                 "to_place_id": dest["id"],
                 "minutes": minutes,
+                "route": route_plan["route_ids"],
                 "activity": "arrived",
             },
         )
@@ -1927,6 +1924,9 @@ class Engine:
             "place": dest["id"],
             "name": dest["name"],
             "minutes": minutes,
+            "hops": len(route_plan["hops"]),
+            "route": route_plan["route_names"],
+            "summary": route_plan["summary"],
             "time": self._current_time(),
             "game_minute": self._game_minute(),
         }
@@ -2132,6 +2132,14 @@ class Engine:
                 resp["departed"] = departed
             if adv.get("notices"):
                 resp["notices"] = adv["notices"]
+            if isinstance(resp.get("direction"), dict) and isinstance(resp["direction"].get("next_step"), dict):
+                from methuselah.navigation import enrich_next_step_door
+                resp["direction"]["next_step"] = enrich_next_step_door(
+                    self.conn,
+                    from_place_id=str(player["location_id"]),
+                    next_step=resp["direction"]["next_step"],
+                    at_time=after_time,
+                )
             self._update_real_clock_anchor()
             return resp
 
