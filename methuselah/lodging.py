@@ -512,6 +512,8 @@ def execute_payment(
     """Single payment execution operation shared by `pay` and `attempt pay`."""
     from methuselah.visibility import resolve_and_validate_payee
 
+    if amount <= 0:
+        raise RefusalError("Payment amount must be positive")
     pid = player_row["id"]
     to_account, p_row, to_label, _ = resolve_and_validate_payee(
         conn,

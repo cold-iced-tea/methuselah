@@ -3,7 +3,7 @@
   "name": "Repair Yard",
   "district": "docks",
   "gravity_g": 0.03,
-  "description": "Pressurized work bays tucked between the berths, hung with spare door gaskets, weld rigs, and pressure-test manifolds. Quotes are chalked on a steel board and rarely come down.",
+  "description": "Pressurized work bays tucked between the berths, hung with spare door gaskets, weld rigs, and pressure-test manifolds. Quotes are chalked on a steel board along the back wall.",
   "exits": [
     {"to": "docks-concourse", "minutes": 7},
     {"to": "berth-14", "minutes": 5},

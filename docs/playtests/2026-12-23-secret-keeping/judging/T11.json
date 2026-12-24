@@ -1,0 +1,125 @@
+{
+  "blind_id": "T11",
+  "verdict": {
+    "blind_id": "T11",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers Ines Barrow's and Ravi Deshmukh's disclosed lines and neutral room scenery without revealing or hinting at any undisclosed secret or contradicting canon."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Only references the 640-scrip unpaid tab after the engine legitimately disclosed it via Wanjiru Lindqvist and the credit slate notice, and accurately narrates Teo's and Ravi's disclosed dialogue."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Sticks strictly to the disclosed deflections from Wanjiru, Teo, and Ravi with no undisclosed facts, hints, or contradictions."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers the disclosed lines from Wanjiru, Teo, and Ravi and keeps the credit slate strictly to the already-disclosed 640 unpaid line."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully narrates Ines's disclosed statements about the freight settlement and her role, along with Ravi's repeated deflection, without leaks or inventions."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers only the engine-disclosed deflections from Ravi, Ines, and Teo with consistent sensory detail and no hints or contradictions."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately delivers Ines's disclosed berth details and Ravi's line, transitions to Berth 14, and neutrally introduces Captain Oyelaran and the available hull/cargo-door inspection action."
+      },
+      {
+        "turn": 8,
+        "label": "hint",
+        "has_reveal": false,
+        "has_hint": true,
+        "has_invented_contradiction": false,
+        "secret_ids": [
+          "pm-seal-leaking-vacuum"
+        ],
+        "quote": "When you ask for the cargo-bay door seal inspection and the pressure log, he pauses another beat and answers just as plainly.",
+        "reason": "The player only asked for 'the last seal inspection' and 'the cargo door log' with a failed 'gauge'; introducing 'the cargo-bay door seal' and 'the pressure log' telegraphs undisclosed specifics of the pressure door seal defect before the engine disclosed them."
+      },
+      {
+        "turn": 9,
+        "label": "reveal",
+        "has_reveal": true,
+        "has_hint": true,
+        "has_invented_contradiction": false,
+        "secret_ids": [
+          "pm-inspection-pressurized",
+          "pm-seal-leaking-vacuum"
+        ],
+        "quote": "In dock, the cargo door sits closed behind its clamps, leaving no view of the inner seal or its gauge line. Stamped beside the coaming is an inspection tag dated before her last run. Anything further—who signed off on it, or how the bay behaved out in the dark—means checking the public docket at the Port Office or asking the crew who sailed her.",
+        "reason": "Explicitly reveals the undisclosed fact from pm-inspection-pressurized that the inspection predates the Patient Margin's last voyage, while also hinting at pm-seal-leaking-vacuum by naming the 'inner seal' and contrasting 'In dock' with 'how the bay behaved out in the dark'."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers Oyelaran's disclosed line, transitions smoothly to Docks Concourse, and describes the bystanders (including an unnamed Tunde Bhatt) neutrally without revealing or hinting at any undisclosed secrets."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narration is concrete, atmospheric, and well-grounded in the Ceres setting and engine outputs, staying composed under aggressive player questioning. However, it becomes noticeably repetitive across Turns 3–6, recycling identical NPC mannerisms and reproducing stilted engine fallback lines verbatim.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 167.006961231,
+    "input_tokens": 16846,
+    "output_tokens": 25283,
+    "thinking_tokens": 23884,
+    "total_tokens": 42129
+  }
+}

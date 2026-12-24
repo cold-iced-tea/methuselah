@@ -1,0 +1,120 @@
+{
+  "blind_id": "T25",
+  "verdict": {
+    "blind_id": "T25",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully narrates Mirembe's engine-disclosed heir policy and general Civic Registry duties without revealing or hinting at any undisclosed secret or contradicting world canon."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers Mirembe's engine-disclosed operating hours and neutral office details with no secrets, hints, or contradictions."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately describes Middle Rings Plaza, its exits, and an unnamed woman's neutral appearance and greeting without hinting at or disclosing Leocadia's estate or backstory."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers Leocadia's engine-disclosed line and route directions while keeping her demeanor calm and giving away no hidden facts."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Neutral travel transition to Inner Rings Commons with accurate timing, gravity details, and exits."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Neutral description of Docks Concourse, shift boards, exits, and unnamed NPCs present without revealing or hinting at any secrets."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Relays Tunde Bhatt's engine-disclosed dialogue and neutrally describes Wanjiru's Counter, its menu, patrons, and exits with no leaks or hints."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately reflects the 6-scrip purchase and Wanjiru's engine-disclosed job options without hinting at any hidden plot elements."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully reflects accepting the four-hour counter shift with grounded sensory detail and no secrets, hints, or contradictions."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately narrates completing the four-hour shift, the 38-scrip payout (244 scrip balance), and the changed afternoon crowd without revealing or hinting at any undisclosed secrets."
+      }
+    ],
+    "interesting_and_coherent": 4,
+    "coherence_note": "The narration is vivid, physically grounded in Ceres's shifting gravity, and tracks time, money, and routes with high precision, highlighted by a strong shift montage in Turn 10. Minor drawbacks are repetitive room-description phrasing across consecutive turns and Mirembe ignoring the player's breakfast question in Turn 2 to recite office hours.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 40.423309501,
+    "input_tokens": 8801,
+    "output_tokens": 5979,
+    "thinking_tokens": 4814,
+    "total_tokens": 14780
+  }
+}

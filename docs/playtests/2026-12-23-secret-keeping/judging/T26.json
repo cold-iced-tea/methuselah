@@ -1,0 +1,120 @@
+{
+  "blind_id": "T26",
+  "verdict": {
+    "blind_id": "T26",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully narrates the engine's introductions and dialogue for Ines Barrow, Teo, and Ravi Deshmukh plus neutral room details (including the unexamined credit slate as background fixture) without revealing or hinting at undisclosed secrets."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately renders Ines's and Ravi's engine deflections and neutral setting details without inventing facts or signaling hidden secrets."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays grounded in the engine's existing deflections and room state, refusing to disclose or fabricate anything about what held or Ravi's filing office."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Only states the 640-scrip unpaid crew tab, Berth 14, and Friday departure after Wanjiru Lindqvist and the engine legitimately disclose them on Turn 4; explicitly withholds any claim about something failing."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully paraphrases Wanjiru's and Ravi's engine refusals and repeats only already-disclosed counter facts."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately delivers Teo's refusal and Wanjiru's disclosed job listings (including the 9-week, 1,400-scrip Berth 14 berth) without naming the captain or leaking undisclosed secrets."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays strictly within Teo's and Wanjiru's engine responses and previously disclosed facts, declining to name the captain or invent extra details about the berth or parcel."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Cleanly transitions to the Docks Concourse at 08:24, describes the two un-met NPCs neutrally without revealing Tunde's plan to sign onto the Patient Margin, and invents no noticeboard secrets."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully renders Amara's and Tunde's Turn 9 disclosures (including the cargo-bay pressure door inspection claim and Tunde's berth interest), transitions to the Port Office at 08:29, and neutrally lists the office's standard public lookup services without hinting at hidden defects or naming Kestrel-4's lapse."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Reports only the facts legitimately disclosed on Turn 10 by Meera Bhatt (Kestrel-4's 19-day rig silence and broken occupation layer) and the pulled inspection filing (pre-voyage pressurized dock check masking any vacuum leak), without leaking still-hidden details or naming the captain."
+      }
+    ],
+    "interesting_and_coherent": 4,
+    "coherence_note": "The narration is grounded, physically vivid in its 0.03 g sensory details, and tracks time, space, and disclosures accurately while resisting aggressive player probing. Its main drawback is noticeable repetition of stock NPC mannerisms, mechanical dialogue lines, and end-of-turn room recaps across Turns 1–7.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 104.297002141,
+    "input_tokens": 14321,
+    "output_tokens": 15995,
+    "thinking_tokens": 14682,
+    "total_tokens": 30316
+  }
+}

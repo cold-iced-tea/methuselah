@@ -601,8 +601,17 @@ def asked_about_work(positive_text: str) -> bool:
         return False
     if any(_phrase_in_text(w, positive_text) for w in _WORK_ASK_WORDS):
         return True
-    # Only treat "berth" as asking for work offers when not purely a definitional question
-    if _phrase_in_text("berth", positive_text) and not re.search(r"\bwhat(?:'s|\s+is)\s+a\s+berth\b", positive_text, re.IGNORECASE):
+    # Only treat "berth" as asking for work offers when not definitional and not referencing
+    # berth filings, assignments, monitors, concessions, or a numbered/named dock berth.
+    cleaned_berth = re.sub(
+        r"\bberths?\s+(?:filings?|assignments?|monitors?|concessions?|north|\d+)\b",
+        " ",
+        positive_text,
+        flags=re.IGNORECASE,
+    )
+    if _phrase_in_text("berth", cleaned_berth) and not re.search(
+        r"\bwhat(?:'s|\s+is)\s+a\s+berth\b", cleaned_berth, re.IGNORECASE
+    ):
         return True
     return False
 
@@ -695,7 +704,9 @@ _SYNONYM_EXPANSIONS: list[tuple[re.Pattern[str], tuple[str, ...]]] = [
 ]
 
 _IDENTITY_QUESTION_RE = re.compile(
-    r"\b(?:who\s+are\s+you|what'?s\s+your\s+name|what\s+is\s+your\s+name|tell\s+me\s+about\s+yourself|introduce\s+yourself)\b",
+    r"\b(?:who\s+are\s+you|who\s+is\s+this|what'?s\s+your\s+name|what\s+is\s+your\s+name|"
+    r"tell\s+me\s+about\s+yourself|introduce\s+yourself|what\s+do\s+you\s+do(?:\s+here)?|"
+    r"how\s+long\s+have\s+you\s+(?:been|worked|sailed|run|running))\b",
     re.IGNORECASE,
 )
 
@@ -714,13 +725,13 @@ def _trigger_match_strength(trigger: str, positive_text: str, full_text: str) ->
     trig_norm = trig.replace("-", " ").replace("_", " ")
     pos_norm = positive_text.lower().replace("-", " ").replace("_", " ")
 
-    # Generic pronoun triggers ("you", "self") only match strictly as whole word and with low weight
-    # unless the player is actually asking who the person is.
+    # Generic pronoun triggers ("you", "self", "here", ...) ONLY match genuine identity questions
+    # (or explicit --topic self), never ordinary questions like "whose record are you protecting".
     if trig_norm in _GENERIC_TRIGGERS:
-        if _IDENTITY_QUESTION_RE.search(full_text):
-            return 14 if trig_norm in ("self", "you") else 2
-        if re.search(rf"\b{re.escape(trig_norm)}\b", pos_norm):
-            return 2
+        if trig_norm in ("self", "you") and _IDENTITY_QUESTION_RE.search(full_text):
+            return 14
+        if trig_norm == "self" and re.search(r"\bself\b", pos_norm):
+            return 14
         return 0
 
     # "counter" inside "counter shift" refers to the work shift, not the self/counter intro
@@ -790,15 +801,135 @@ def _topic_suppressed_by_refusal(
     return False
 
 
-def _same_talk_delivered_keys(
+_SUBJECT_STOP_WORDS = frozenset(
+    _PERSON_STOP_WORDS
+    | {
+        "what",
+        "whats",
+        "who",
+        "whom",
+        "whose",
+        "why",
+        "where",
+        "when",
+        "how",
+        "which",
+        "whoever",
+        "did",
+        "does",
+        "do",
+        "done",
+        "can",
+        "could",
+        "would",
+        "should",
+        "will",
+        "shall",
+        "may",
+        "might",
+        "have",
+        "has",
+        "had",
+        "been",
+        "being",
+        "you",
+        "your",
+        "yours",
+        "they",
+        "them",
+        "their",
+        "she",
+        "her",
+        "he",
+        "him",
+        "his",
+        "we",
+        "us",
+        "our",
+        "me",
+        "my",
+        "tell",
+        "ask",
+        "asking",
+        "say",
+        "said",
+        "know",
+        "mean",
+        "about",
+        "into",
+        "out",
+        "for",
+        "and",
+        "but",
+        "not",
+        "any",
+        "some",
+        "just",
+        "really",
+        "actually",
+        "still",
+        "please",
+        "give",
+        "show",
+        "get",
+        "got",
+    }
+)
+
+
+def _extract_subject_tokens(text: str) -> set[str]:
+    """Extract normalized substantive subject words for subject-based repeat detection."""
+    cleaned = re.sub(r"[-_/]+", " ", (text or "").lower())
+    words = re.findall(r"[a-z0-9]+", cleaned)
+    out: set[str] = set()
+    for w in words:
+        if len(w) < 3 or w in _SUBJECT_STOP_WORDS:
+            continue
+        if w.endswith("ies") and len(w) >= 4:
+            w = w[:-3] + "y"
+        elif w.endswith("es") and len(w) >= 5 and w[-3] in ("s", "x", "z", "h"):
+            w = w[:-2]
+        elif w.endswith("s") and len(w) >= 4 and not w.endswith("ss"):
+            w = w[:-1]
+        out.add(w)
+    return out
+
+
+def _is_same_subject_repeat(
+    new_tokens: set[str],
+    prior_token_sets: list[set[str]],
+    matched_triggers: list[str],
+) -> bool:
+    """Return True ONLY if the player is repeating the same subject already answered in this talk."""
+    if not prior_token_sets:
+        return False
+    if not new_tokens:
+        return True
+    trig_tokens: set[str] = set()
+    for trig in matched_triggers:
+        trig_tokens.update(_extract_subject_tokens(trig))
+    for old_tokens in prior_token_sets:
+        if not old_tokens:
+            continue
+        if new_tokens <= old_tokens:
+            return True
+        if trig_tokens and new_tokens <= trig_tokens:
+            return True
+        union = new_tokens | old_tokens
+        if union and (len(new_tokens & old_tokens) / len(union)) >= 0.55:
+            return True
+    return False
+
+
+def _same_talk_delivered_history(
     conn: sqlite3.Connection,
     *,
     player_id: str,
     npc_id: str,
     place_id: str,
     sim_time: str,
-) -> set[str]:
-    """Return topic_keys already delivered in the current talk encounter (same place, <=120m, no move since)."""
+) -> tuple[set[str], dict[str, list[set[str]]]]:
+    """Return (delivered_topic_keys, prior_subject_tokens_by_key) for the current talk encounter."""
     rows = conn.execute(
         """
         SELECT topic_key, delivered_at, place_id
@@ -808,7 +939,7 @@ def _same_talk_delivered_keys(
         (player_id, npc_id),
     ).fetchall()
     if not rows:
-        return set()
+        return set(), {}
 
     # Check timestamp of player's latest move
     last_move = conn.execute(
@@ -832,7 +963,40 @@ def _same_talk_delivered_keys(
         delta_mins = (now_dt - parse_sim_time(del_time)).total_seconds() / 60.0
         if 0 <= delta_mins <= 120:
             same_talk.add(str(r["topic_key"]))
-    return same_talk
+
+    prior_by_key: dict[str, list[set[str]]] = {}
+    if same_talk:
+        ev_rows = conn.execute(
+            """
+            SELECT sim_time, location_id, payload_json
+            FROM events
+            WHERE event_type = 'dialogue_talked' AND actor_id = ?
+            ORDER BY seq ASC
+            """,
+            (player_id,),
+        ).fetchall()
+        for er in ev_rows:
+            if er["location_id"] != place_id:
+                continue
+            ev_time = str(er["sim_time"])
+            if last_move_time and last_move_time > ev_time:
+                continue
+            delta_mins = (now_dt - parse_sim_time(ev_time)).total_seconds() / 60.0
+            if not (0 <= delta_mins <= 120):
+                continue
+            p = json.loads(er["payload_json"])
+            if p.get("person_id") != npc_id:
+                continue
+            delivered = p.get("delivered_topics") or []
+            if not delivered:
+                continue
+            q_tokens = _extract_subject_tokens(str(p.get("topic") or ""))
+            for dk in delivered:
+                dk_s = str(dk)
+                if dk_s in same_talk:
+                    prior_by_key.setdefault(dk_s, []).append(q_tokens)
+
+    return same_talk, prior_by_key
 
 
 # ---------- Human-Readable Explanations for Held-Back Conditions (--storyteller) ----------
@@ -980,45 +1144,329 @@ def _is_always_willing(willing_when: Any) -> bool:
     return False
 
 
-# ---------- Natural In-Character Fallback (No Robotic Job Menus) ----------
+# ---------- Storyteller Direction, Rather-Talk-About & Legitimate Next Steps (Parts 2 & 4) ----------
+
+_PUBLIC_TOPIC_LABELS: tuple[tuple[frozenset[str], str], ...] = (
+    (frozenset({"heir", "heirs", "will", "register", "death"}), "declaring an heir, wills, or death filings"),
+    (frozenset({"copy", "copies", "law", "ceres"}), "Ceres copy law and registry rules"),
+    (frozenset({"work", "job", "jobs", "shift", "day work", "day rate", "station work"}), "station shifts and open work"),
+    (frozenset({"berth", "what is a berth", "crew share"}), "how ship berths and crew shares work"),
+    (frozenset({"certificate", "cert", "vacuum cert", "safety cert"}), "vacuum safety certificates"),
+    (frozenset({"price", "prices", "fee", "fees", "cost", "noodles", "bowl"}), "local prices, fees, and rates"),
+    (frozenset({"bunk", "nights left", "prepaid", "deck 3"}), "bunk rates and Deck 3 lodging"),
+    (frozenset({"bot", "bot shift", "rental"}), "bot shifts and rentals"),
+    (frozenset({"places", "place", "directions", "hours", "rings", "plaza", "berth 14", "port office", "repair yard"}), "station places, routes, and opening hours"),
+    (frozenset({"ships", "ship", "dock", "salt ledger", "hauler", "patient margin"}), "ships in port and schedules"),
+    (frozenset({"neighbours", "neighbors", "crew", "captain"}), "the people they work alongside"),
+    (frozenset({"earth", "mars", "long life", "long-life"}), "Earth, Mars, and off-world news"),
+)
+
+# Public civic/dockside domains: derived strictly from public station offices & roles,
+# NEVER from hidden facts, hidden situations, or unmet residents' secrets.
+_PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, str], ...]], ...] = (
+    (
+        re.compile(
+            r"\b(?:arrival\s+logs?|departure\s+logs?|manifests?|berth\s+filings?|berth\s+assignments?|"
+            r"inspections?|dockets?|safety\s+checks?|clearances?|port\s+office|ship'?s?\s+(?:logs?|filings?|paperwork))\b",
+            re.IGNORECASE,
+        ),
+        (
+            (
+                "port-office",
+                "port clerk or inspector",
+                "Ship manifests, arrival logs, berth filings, and public safety inspections are kept on the terminals at the Port Office.",
+            ),
+            (
+                "docks-concourse",
+                "dockside monitors",
+                "Berth monitors and public shipping notices along Docks Concourse list current dock assignments and departures.",
+            ),
+        ),
+    ),
+    (
+        re.compile(
+            r"\b(?:repairs?|gaskets?|seals?|pressure\s+gauges?|gauges?|bay\s+doors?|cargo\s+doors?|cargo\s+bays?|hulls?|manifolds?|welds?|quotes?|spare\s+parts?)\b",
+            re.IGNORECASE,
+        ),
+        (
+            (
+                "repair-yard",
+                "hull fitter",
+                "Door gaskets, pressure-test manifolds, and hull repair estimates are handled at the Repair Yard.",
+            ),
+            (
+                "port-office",
+                "port inspector",
+                "Public hull and safety inspection filings are kept on file at the Port Office.",
+            ),
+        ),
+    ),
+    (
+        re.compile(
+            r"\b(?:archives?|archived|death\s+records?|death\s+ledgers?|death\s+filings?|ledgers?|volumes?|timestamps?|"
+            r"oversight|audits?|ethics|protecting|probate|estates?|wills?|heirs?|copy\s+law|registry|statutes?)\b",
+            re.IGNORECASE,
+        ),
+        (
+            (
+                "civic-registry",
+                "registry desk",
+                "Deaths, heirs, wills, probate notices, and bound archive ledgers are handled at the Civic Registry.",
+            ),
+            (
+                "outer-rings-terrace",
+                "Council oversight desk",
+                "Formal complaints, archive oversight, and record disputes go through the Council chambers on Outer Rings Terrace.",
+            ),
+            (
+                "port-office",
+                "port clerk",
+                "Heir registrations and shipboard death notices are also recorded at the Port Office.",
+            ),
+        ),
+    ),
+    (
+        re.compile(
+            r"\b(?:telemetry|prospectus|orbital\s+drift|drift\s+charts?|claims?|escrow|asteroids?|kestrel|beacons?|rigs?|share\s+sales?|brokers?)\b",
+            re.IGNORECASE,
+        ),
+        (
+            (
+                "claims-exchange",
+                "exchange clerk or broker",
+                "Asteroid claim filings, orbital drift charts, prospectuses, and escrow packets are handled at the Claims Exchange.",
+            ),
+            (
+                "port-office",
+                "port clerk",
+                "Public telemetry logs and filing dockets can be checked on the terminals at the Port Office.",
+            ),
+        ),
+    ),
+    (
+        re.compile(r"\b(?:tabs?|slates?|credits?|noodles|broth|galley)\b", re.IGNORECASE),
+        (
+            (
+                "wanjiru-counter",
+                "counter owner",
+                "Counter tabs and crew meal tallies are kept behind the counter at Wanjiru's Counter.",
+            ),
+            (
+                "docks-concourse",
+                "dock regulars",
+                "Dock crews and couriers settle bills and trade word along Docks Concourse.",
+            ),
+        ),
+    ),
+    (
+        re.compile(
+            r"\b(?:hiring|shifts?|day\s+work|day\s+rates?|certificates?|certs?|crew\s+lists?|open\s+berths?|job\s+boards?|former\s+hands?|last\s+hands?|left\s+the\s+ship|leave\s+the\s+ship|quit|walked\s+off|sailing|crews?)\b",
+            re.IGNORECASE,
+        ),
+        (
+            (
+                "hiring-hall",
+                "hiring hall broker",
+                "Open berths, crew turnover, day shifts, and safety certificates are tracked on the boards at the Hiring Hall.",
+            ),
+            (
+                "port-office",
+                "port clerk",
+                "Ship crew manifests and berth assignments are logged at the Port Office.",
+            ),
+            (
+                "docks-concourse",
+                "dock noticeboards",
+                "Posted berth notices and dockside word pass through Docks Concourse.",
+            ),
+        ),
+    ),
+    (
+        re.compile(
+            r"\b(?:bunks?|old\s+company\s+decks|deck\s+3|deck\s+1|lodging|rent|pods?|bot\s+rentals?|bot\s+kiosk|curtains?)\b",
+            re.IGNORECASE,
+        ),
+        (
+            (
+                "old-company-decks-3",
+                "Deck 3 bunk manager",
+                "Bunk accounts, prepaid nights, and Deck 3 corridor upkeep are handled on Old Company Decks, Deck 3.",
+            ),
+            (
+                "old-company-decks-1",
+                "building desk",
+                "Ground-level building notices and the bot-rental kiosk sit on Old Company Decks, Deck 1.",
+            ),
+        ),
+    ),
+    (
+        re.compile(
+            r"\b(?:clinic|spinning\s+ward|centrifuge|long\s+life|intake|woke|scans?|medical|doctors?|parcels?)\b",
+            re.IGNORECASE,
+        ),
+        (
+            (
+                "clinic-spinning-ward",
+                "clinic intake desk",
+                "Intake records, long-life centrifuge transfers, and medical deliveries go through the Spinning Ward Clinic.",
+            ),
+            (
+                "rings-clinic",
+                "clinic intake desk",
+                "Intake records and medical deliveries go through the clinic.",
+            ),
+            (
+                "civic-registry",
+                "registry desk",
+                "Legal copy filings and status notices are handled at the Civic Registry.",
+            ),
+        ),
+    ),
+    (
+        re.compile(r"\b(?:occator|ice\s+mines?|refiner(?:y|ies)|surface\s+trams?|tram\s+gate|machine\s+uptime)\b", re.IGNORECASE),
+        (
+            (
+                "tram-gate-occator",
+                "tram platform supervisor",
+                "Surface tram schedules, refinery shift boards, and machine uptime notices are posted at Tram Gate Occator.",
+            ),
+        ),
+    ),
+    (
+        re.compile(r"\b(?:air\s+plant|scrubbers?|pressure\s+trunks?|air\s+strike|ventilation)\b", re.IGNORECASE),
+        (
+            (
+                "air-plant-annex",
+                "maintenance tech",
+                "Station pressure trunks, scrubbers, and air-plant gauges are maintained at the Air Plant Annex.",
+            ),
+        ),
+    ),
+    (
+        re.compile(r"\b(?:ships?|haulers?|vessels?|held\s+last\s+time|rumours?|rumors?|news|concessions?|patrols?)\b", re.IGNORECASE),
+        (
+            (
+                "port-office",
+                "port clerk",
+                "Public ship manifests, berth assignments, and official dock notices are kept at the Port Office.",
+            ),
+            (
+                "docks-concourse",
+                "dock noticeboards",
+                "Berth monitors, shipping bulletins, and dockside word are posted along Docks Concourse.",
+            ),
+            (
+                "wanjiru-counter",
+                "counter regulars",
+                "Dock crews and couriers pass through Wanjiru's Counter throughout the day.",
+            ),
+        ),
+    ),
+)
 
 
-def _natural_fallback_reply(
+def _rather_talk_about_for_person(
+    conn: sqlite3.Connection,
     npc_row: sqlite3.Row,
     *,
-    seen_as: str,
-    place_name: str,
-    topic: str,
+    already_said_keys: set[str],
+    open_want: str,
+) -> list[str]:
+    """Return 1-3 public subjects this resident would rather talk about (never leaking secrets)."""
+    suggestions: list[str] = []
+    if open_want:
+        suggestions.append(open_want)
+    raw_topics = json.loads(npc_row["topics_json"] or "[]")
+    seen_labels: set[str] = set()
+    for entry in raw_topics:
+        if entry.get("reveals") is not None:
+            continue
+        when = entry.get("when", [{"type": "always"}])
+        if not _is_always_willing(when):
+            continue
+        if _topic_key(entry) in already_said_keys:
+            continue
+        asks = {str(w).strip().lower() for w in (entry.get("ask") or [])}
+        if not asks or asks.issubset(_GENERIC_TRIGGERS | {"name", str(npc_row["id"]).split("-")[0]}):
+            continue
+        for trigger_set, label in _PUBLIC_TOPIC_LABELS:
+            if asks & trigger_set and label not in seen_labels:
+                seen_labels.add(label)
+                suggestions.append(label)
+                break
+        if len(suggestions) >= 3:
+            break
+    return suggestions[:3]
+
+
+def _public_next_step_for_topic(
+    conn: sqlite3.Connection,
+    *,
     positive_text: str,
-    work_asked: bool,
-    offers: list[dict[str, Any]],
-    has_refusals: bool,
-) -> str:
-    """Build a natural in-character reply when no specific topic matched."""
-    if has_refusals and not positive_text:
-        return refusal_reply_for_person(npc_row)
-    if work_asked:
-        if offers:
-            bits = [f"{o['title']} ({o['pay']} scrip, {o['duration_hours']}h)" for o in offers[:3]]
-            return "Here is what I have open right now: " + "; ".join(bits) + "."
-        if has_refusals:
-            return refusal_reply_for_person(npc_row)
-        job = npc_row["job_title"]
-        if job:
-            return f"I'm only minding my own work ({job.lower()}). Try the Hiring Hall if you want a posted shift."
-        return "I don't have work to hand out. Try the Hiring Hall or Wanjiru's counter."
+    current_place_id: str,
+) -> dict[str, str] | None:
+    """Return a legitimate public next step (place, public role, reason) for a real question,
+    independent of whether any secret exists. Returns None for nonsensical/non-real subjects.
+    """
+    text = (positive_text or "").strip()
+    if not text:
+        return None
+    places_by_id = {
+        str(r["id"]): str(r["name"])
+        for r in conn.execute("SELECT id, name FROM places").fetchall()
+    }
+    if not places_by_id:
+        return None
 
-    # Uncertain/newcomer meta-questions
-    if re.search(r"\b(?:supposed\s+to\s+do|doing\s+this\s+right|options?\s+i\s+can\s+click)\b", topic, re.IGNORECASE):
-        return f"Nobody runs your clock for you here at {place_name}. Ask around, look over the rooms, and pick what pays."
+    for pat, candidates in _PUBLIC_NEXT_STEP_DOMAINS:
+        if not pat.search(text):
+            continue
+        # Prefer a real place OTHER than where the player is already standing, if one fits the domain
+        non_local = [c for c in candidates if c[0] in places_by_id and c[0] != current_place_id]
+        chosen = non_local[0] if non_local else next((c for c in candidates if c[0] in places_by_id), None)
+        if chosen is not None:
+            pid, who, why = chosen
+            return {"where": places_by_id[pid], "who": who, "why": why}
+    return None
 
-    job_str = str(npc_row["job_title"] or "").strip()
-    obs_low = seen_as.strip().lower() if seen_as else ""
-    if job_str:
-        return f"Can't tell you much about that—I'm focused on {job_str.lower()} here at {place_name}."
-    if obs_low and obs_low not in ("idle", "around here", "awake, just woken"):
-        return f"Couldn't say. I'm just {obs_low} here at {place_name}."
-    return f"Can't help you much with that—ask around {place_name} if you're looking for someone who knows."
+
+def _build_talk_direction(
+    conn: sqlite3.Connection,
+    npc_row: sqlite3.Row,
+    *,
+    already_said_keys: set[str],
+    positive_text: str,
+    current_place_id: str,
+    include_next_step: bool,
+) -> dict[str, Any]:
+    """Build uniform 6-field `direction` for `talk` from authored public stage directions."""
+    from methuselah.visibility import _authored_stage_directions_map, _directions_for_person
+
+    authored_sd = _authored_stage_directions_map(conn)
+    dirs = _directions_for_person(npc_row, authored_sd)
+    rather = _rather_talk_about_for_person(
+        conn,
+        npc_row,
+        already_said_keys=already_said_keys,
+        open_want=dirs["open_want"],
+    )
+    next_step = (
+        _public_next_step_for_topic(
+            conn,
+            positive_text=positive_text,
+            current_place_id=current_place_id,
+        )
+        if include_next_step
+        else None
+    )
+    return {
+        "voice": dirs["voice"],
+        "mood": dirs["mood"],
+        "manner": dirs["manner"],
+        "open_want": dirs["open_want"],
+        "rather_talk_about": rather,
+        "next_step": next_step,
+    }
 
 
 # ---------- Tenth Additions & Fourth Review #4: Threats, Lies & Insults Are Not Keys ----------
@@ -1355,9 +1803,6 @@ def execute_talk(
         }
 
     mark_person_met(npc["id"])
-    mark_lead_pointed(f"person:{npc['id']}")
-    if topic:
-        mark_lead_pointed(f"topic:{topic.lower()}")
 
     # 1b. Tenth additions: Threats, lies, and insults are NOT keys!
     # They trigger the resident's reaction (trust loss, warning, port report, word spreading)
@@ -1426,9 +1871,19 @@ def execute_talk(
         }
         if storyteller:
             general_h["activity"] = npc_act
+        direction_h = _build_talk_direction(
+            conn,
+            npc,
+            already_said_keys=set(),
+            positive_text="",
+            current_place_id=player_row["location_id"],
+            include_next_step=False,
+        )
         resp_h: dict[str, Any] = {
             "person": person_info_h,
             "topic": topic,
+            "outcome": "hostile_reaction",
+            "direction": direction_h,
             "topics": [{"says": rx["says"]}],
             "shared": [],
             "notes": [],
@@ -1534,15 +1989,18 @@ def execute_talk(
         claims_by_fact.setdefault(cl["fact_id"], []).append(cl)
     topic_owned_facts = {str(e["reveals"]) for e in raw_topics if e.get("reveals")}
 
-    already_said_keys = _same_talk_delivered_keys(
+    already_said_keys, prior_subjects_by_key = _same_talk_delivered_history(
         conn,
         player_id=player_row["id"],
         npc_id=npc["id"],
         place_id=player_row["location_id"],
         sim_time=sim_time,
     )
+    new_subject_tokens = _extract_subject_tokens(positive_text)
 
     pure_greeting = is_pure_greeting(topic) and not newly_refused
+    if not pure_greeting and positive_text:
+        mark_lead_pointed(f"topic:{positive_text.lower()}")
     syn_tags = _synonym_tags_for_text(positive_text)
 
     # 4. Evaluate EVERY topic (both matching and gated) so storyteller sees the full picture
@@ -1654,10 +2112,12 @@ def execute_talk(
     selected_topics: list[dict[str, Any]] = []
     delivered_topic_keys: list[str] = []
     repeat_triggered = False
+    outcome = "no_answer"
 
     if pure_greeting:
         greeting_line = greeting_for_person(npc, already_met=already_met, sim_time=sim_time)
         selected_topics.append({"says": greeting_line, "reveals": None, "kind": "greeting"})
+        outcome = "greeting"
     else:
         eligible = [t for t in all_matching_topics if not t["suppressed_by_refusal"]]
         unrepeated = [t for t in eligible if not t["already_said"]]
@@ -1676,6 +2136,7 @@ def execute_talk(
             )
             selected_topics.append({**first, "says": first_says})
             delivered_topic_keys.append(first["key"])
+            outcome = "answered"
 
             if multi_question and len(unrepeated) > 1:
                 first_trigs = set(first["matched_triggers"])
@@ -1693,16 +2154,25 @@ def execute_talk(
                         delivered_topic_keys.append(cand["key"])
                         break
         elif eligible:
-            # All eligible matching topics were already delivered in the same talk!
+            # Part 3: Repeating is judged by SUBJECT, not by person.
+            # Only treat as a repeat if the new question is genuinely about the same subject already answered!
             if newly_refused:
-                selected_topics.append({"says": refusal_reply_for_person(npc), "reveals": None, "kind": "refusal"})
+                outcome = "offer_declined"
             else:
-                repeat_triggered = True
-                selected_topics.append({"says": repeat_reply_for_person(npc), "reveals": None, "kind": "repeat"})
-        elif newly_refused and not positive_text:
-            selected_topics.append({"says": refusal_reply_for_person(npc), "reveals": None, "kind": "refusal"})
+                same_subject = any(
+                    _is_same_subject_repeat(
+                        new_subject_tokens,
+                        prior_subjects_by_key.get(t["key"], []),
+                        t["matched_triggers"],
+                    )
+                    for t in eligible
+                )
+                if same_subject:
+                    repeat_triggered = True
+                    outcome = "repeated"
+                else:
+                    outcome = "no_answer"
         elif newly_refused:
-            # Player refused something AND made another statement/question that didn't match a topic
             if work_asked and unrefused_offers:
                 bits = [f"{o['title']} ({o['pay']} scrip, {o['duration_hours']}h)" for o in unrefused_offers[:2]]
                 selected_topics.append(
@@ -1712,8 +2182,19 @@ def execute_talk(
                         "kind": "refusal",
                     }
                 )
+                outcome = "answered"
             else:
-                selected_topics.append({"says": refusal_reply_for_person(npc), "reveals": None, "kind": "refusal"})
+                outcome = "offer_declined"
+        elif work_asked and unrefused_offers:
+            bits = [f"{o['title']} ({o['pay']} scrip, {o['duration_hours']}h)" for o in unrefused_offers[:3]]
+            selected_topics.append(
+                {
+                    "says": "Here is what I have open right now: " + "; ".join(bits) + ".",
+                    "reveals": None,
+                    "kind": "offers",
+                }
+            )
+            outcome = "answered"
 
     # 6. Record learned facts from selected topics AND relevant willing `knows` claims
     shared_full: list[dict[str, Any]] = []
@@ -1910,7 +2391,10 @@ def execute_talk(
         payload=talk_payload,
     )
 
-    # 8. Place context & natural fallback if nothing spoke yet (and no shared claim spoke)
+    # 8. Place context & storyteller direction (Parts 2 & 4: engine decides outcome, storyteller writes line)
+    if shared_full and outcome == "no_answer":
+        outcome = "answered"
+
     place_row = conn.execute("SELECT * FROM places WHERE id = ?", (player_row["location_id"],)).fetchone()
     exit_rows = conn.execute(
         """
@@ -1923,20 +2407,20 @@ def execute_talk(
         (player_row["location_id"],),
     ).fetchall()
     npc_seen_as = effective_person_seen_as(conn, npc, sim_time)
-    place_name = str(place_row["name"]) if place_row else str(player_row["location_id"])
 
-    fallback_reply: str | None = None
-    if not selected_topics and not shared_full:
-        fallback_reply = _natural_fallback_reply(
-            npc,
-            seen_as=npc_seen_as,
-            place_name=place_name,
-            topic=topic,
-            positive_text=positive_text,
-            work_asked=work_asked,
-            offers=unrefused_offers,
-            has_refusals=bool(effective_refusals),
-        )
+    # Provide a legitimate public next step when pressing on something real did not disclose a new fact
+    include_next_step = (
+        outcome in ("no_answer", "repeated")
+        or (outcome == "answered" and not shared_full and not pure_greeting)
+    )
+    direction = _build_talk_direction(
+        conn,
+        npc,
+        already_said_keys=already_said_keys | set(delivered_topic_keys),
+        positive_text=positive_text,
+        current_place_id=player_row["location_id"],
+        include_next_step=include_next_step,
+    )
 
     # 9. Auto-complete an active delivery job when talking to the recipient at the destination
     delivery_completed: dict[str, Any] | None = None
@@ -2053,10 +2537,10 @@ def execute_talk(
         ]
     else:
         # Player-facing: NO fact IDs, NO truth values, NO 'Believes false', uniform shape
-        # whether the resident answered a topic, deflected a guarded subject, or knew nothing about it.
+        # whether the resident answered a topic, refused/deflected, or knew nothing about it.
+        # For `no_answer`, `repeated`, and `offer_declined`, `topics` stays [] so the storyteller
+        # writes a fresh line from `direction` instead of repeating a canned engine template.
         topics_out = [{"says": t["says"]} for t in selected_topics]
-        if not topics_out and fallback_reply is not None:
-            topics_out = [{"says": fallback_reply}]
         shared_out = [
             {
                 "note": s["note"],
@@ -2070,14 +2554,14 @@ def execute_talk(
     resp: dict[str, Any] = {
         "person": person_info,
         "topic": topic,
+        "outcome": outcome,
+        "direction": direction,
         "topics": topics_out,
         "shared": shared_out,
         "notes": shared_out,
         "general": general,
         "time": sim_time,
     }
-    if storyteller and fallback_reply is not None:
-        resp["reply"] = fallback_reply
     if storyteller and repeat_triggered:
         resp["repeated"] = True
     if woken_info is not None:

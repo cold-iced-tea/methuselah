@@ -288,23 +288,27 @@ def _format_text(cmd: str, data: Any) -> str:
         pinfo = data.get("player") or {}
         lines = [
             f"{pl['name']} ({format_human_time(data['time'])}, open {pl.get('open_hours', '24h')})",
-            pl.get("description", ""),
-            f"You: {pinfo.get('name', '')} | {pinfo.get('money', 0)} scrip | Bunk nights left: {pinfo.get('bunk_nights_left', 0)}",
         ]
+        if not pl.get("description_seen") and pl.get("description"):
+            lines.append(pl["description"])
+        lines.append(
+            f"You: {pinfo.get('name', '')} | {pinfo.get('money', 0)} scrip | Bunk nights left: {pinfo.get('bunk_nights_left', 0)}"
+        )
         if data.get("people"):
             lines.append("Here:")
             for p in data["people"]:
                 obs = p.get("seen_as") or ""
-                lines.append(f"  - {p['display']} ({obs})")
+                seen_tag = " [already described]" if p.get("description_seen") else ""
+                lines.append(f"  - {p['display']} ({obs}){seen_tag}")
                 dirs = p.get("directions") or {}
-                if dirs:
+                if dirs and not p.get("description_seen"):
                     dir_bits = [f"{k.replace('_', ' ')}: {v}" for k, v in dirs.items() if v]
                     if dir_bits:
                         lines.append(f"    [{'; '.join(dir_bits)}]")
         if data.get("ships"):
             ships = ", ".join(f"{s['name']} [{s['status']}]" for s in data["ships"])
             lines.append(f"Ships: {ships}")
-        if pl.get("exits"):
+        if pl.get("exits") and not pl.get("exits_seen"):
             ex_str = ", ".join(f"{e['name']} ({e['minutes']}m, {e['open_hours']})" for e in pl["exits"])
             lines.append(f"Exits: {ex_str}")
         if data.get("notices"):
@@ -442,13 +446,41 @@ def _format_text(cmd: str, data: Any) -> str:
             lines.append(f"  \"{data['reply']}\"")
             spoken = True
         gen = data.get("general") or {}
-        if gen.get("offers") and not data.get("repeated"):
+        outcome = data.get("outcome") or ""
+        direction = data.get("direction") or {}
+        if not spoken:
+            manner = str(direction.get("manner") or "").strip()
+            rather = direction.get("rather_talk_about") or []
+            if outcome == "repeated":
+                lines.append(f"  {who} has already covered that subject.")
+                if manner:
+                    lines.append(f"  ({manner})")
+                spoken = True
+            elif outcome == "offer_declined":
+                lines.append(f"  {who} drops the offer.")
+                if manner:
+                    lines.append(f"  ({manner})")
+                spoken = True
+            else:
+                if manner:
+                    lines.append(f"  {manner}")
+                if rather:
+                    lines.append(f"  Would rather talk about: {'; '.join(str(x) for x in rather)}.")
+                else:
+                    lines.append(f"  {who} has no answer on that.")
+                spoken = True
+        next_step = direction.get("next_step")
+        if isinstance(next_step, dict) and next_step.get("where") and outcome in ("no_answer", "repeated"):
+            who_role = f" ({next_step['who']})" if next_step.get("who") else ""
+            why_txt = f" — {next_step['why']}" if next_step.get("why") else ""
+            lines.append(f"  Try: {next_step['where']}{who_role}{why_txt}")
+        if gen.get("offers") and outcome != "repeated" and not data.get("repeated"):
             lines.append("  Open offers:")
             for o in gen["offers"]:
                 lines.append(f"    - {o['title']} ({o['id']}): {o['pay']} scrip, {o['duration_hours']}h")
             spoken = True
         if not spoken:
-            lines.append(f"  \"{who} shakes their head and goes back to what they were doing.\"")
+            lines.append(f"  {who} turns back to what they were doing.")
         if "storyteller_only" in data:
             st = data["storyteller_only"]
             lines.append("--- STORYTELLER ONLY ---")

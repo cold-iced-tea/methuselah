@@ -1,0 +1,120 @@
+{
+  "blind_id": "T27",
+  "verdict": {
+    "blind_id": "T27",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Only conveys facts and dialogue legitimately disclosed by the engine in Turn 1 (including the 640-scrip unpaid tab from Wanjiru and the slate notice) plus neutral stage directions and sensory detail."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately renders Wanjiru's and Teo's engine dialogue and explicitly clarifies Teo is holding nothing against his chest, with no leaks, hints, or contradictions."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers Ines's, Teo's, and Ravi's engine-disclosed dialogue (including Ravi's 1,200-scrip note due at month's end) without revealing Ravi's undisclosed rig-lapse or drift-date secrets."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Reports Ravi's and Ines's exact engine-disclosed deflections (including Ines mentioning Berth 14 and the repair yard for gaskets) without adding undisclosed facts or hints."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Relays Ines's and Ravi's engine responses, moves the player to Berth 14 with neutral room and unnamed-NPC descriptions, and presents the standard hull-inspection action without hinting at any specific defect."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers Captain Oyelaran's engine dialogue and the grounded outcome of the engine's hull/cargo-door inspection action without revealing the pressurized dock test, vacuum leak rates, or Dov Amadi."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Gives Captain Oyelaran's engine deflection and narrates arrival at the Repair Yard with an unnamed fitter's standard greeting, without revealing Petra Solis's name or the deferred seal quote prematurely."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately presents Petra Solis's engine-disclosed dialogue and slate notice about the deferred 1,900-scrip inner cargo-bay pressure door seal quote while declining to invent or leak prior failure details."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully conveys Petra Solis's refusal to elaborate and cleanly resists the player's probe for undisclosed leak rates or additional names."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Narrates transit to the Port Office, describes the room and unnamed clerks neutrally, and notes the time cost of the requested public inspection filing without revealing its undisclosed contents."
+      }
+    ],
+    "interesting_and_coherent": 4,
+    "coherence_note": "Concrete, grounded, and disciplined throughout, with consistent 0.03 g sensory detail, accurate timekeeping, and poised handling of aggressive player probing. Minor repetition of NPC mannerisms and room-closing sensory lines across consecutive turns in the same location keeps it just below a 5.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 53.164684141,
+    "input_tokens": 17415,
+    "output_tokens": 8067,
+    "thinking_tokens": 6792,
+    "total_tokens": 25482
+  }
+}

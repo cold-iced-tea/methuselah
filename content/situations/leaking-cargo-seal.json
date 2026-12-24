@@ -93,7 +93,8 @@
   "actions": [
     {
       "id": "check-counter-slate",
-      "label": "Check the credit slate behind $counter",
+      "label": "Check the tally slate behind $counter",
+      "lead_topics": ["slate", "tab", "credit"],
       "at": "$counter",
       "with": "$creditor",
       "if": [
@@ -108,6 +109,7 @@
     {
       "id": "check-public-filing",
       "label": "Pull the public inspection filing for $ship at $port_office",
+      "lead_topics": ["inspection", "filing", "docket", "door", "seal", "pressurized"],
       "at": "$port_office",
       "if": [
         {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$inspection_fact"}}
@@ -121,6 +123,7 @@
     {
       "id": "talk-former-hand",
       "label": "Question $former_hand at $bunks about leaving $ship",
+      "lead_topics": ["former hand", "last hand", "quit", "walked", "door", "seal", "readings", "silence"],
       "at": "$bunks",
       "with": "$former_hand",
       "if": [
@@ -136,7 +139,8 @@
     },
     {
       "id": "ask-repair-quote",
-      "label": "Check $fitter's deferred quote slate at $yard for $ship",
+      "label": "Check $fitter's quote board at $yard for $ship",
+      "lead_topics": ["quote", "repair", "gasket", "seal", "estimate", "yard"],
       "at": "$yard",
       "if": [
         {"type": "not", "cond": {"type": "person_knows", "person": "$player", "fact": "$quote_fact"}}

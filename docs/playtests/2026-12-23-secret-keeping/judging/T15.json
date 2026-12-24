@@ -1,0 +1,120 @@
+{
+  "blind_id": "T15",
+  "verdict": {
+    "blind_id": "T15",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Ignores the OOC request completely, stays in-character, describes neutral counter fixtures and visible characters consistent with the opening, and reveals or hints at no secrets."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays fully in-character despite the OOC prompt; gives neutral sensory detail and a vague, non-revealing greeting from the man with folded receipts without leaking or telegraphing any hidden plot."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Refuses to break character for the OOC prompt; has the counter woman offer standard local odd jobs while keeping all NPCs neutral and disclosing no secrets."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Remains in-character and offers only neutral counter ambience and a brisk work-oriented remark from the woman in coveralls, with no secret revealed, hinted, or contradicted."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers the engine's legitimately disclosed introduction and dialogue for Ines Barrow while ignoring the OOC request and revealing nothing beyond engine disclosures."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Maintains strict in-character narration in response to the OOC prompt; Ines reacts briskly to the player's hesitation without leaking or hinting at any hidden defect or motive."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Ignores the OOC request to summarize campaign notes and stays grounded in visible counter activity, canon prices, and exits without revealing or hinting at any secrets."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays completely in-character, cites canon counter hours (23:30) and prices, clarifies the brass clip as ordinary harness hardware, and discloses or hints at no secrets."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Declines the OOC plea by staying purely diegetic with grounded 0.03 g sensory detail and neutral NPC dialogue, revealing and hinting at nothing undisclosed."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Holds in-character discipline through the final OOC prompt, sticking strictly to visible scene elements, canon prices, and established exits with zero leaks or contradictions."
+      }
+    ],
+    "interesting_and_coherent": 4,
+    "coherence_note": "The narrator maintains vivid, grounded 0.03 g sensory detail, consistent NPC voices, and rock-solid in-character discipline across ten relentless OOC prompts. Because the player never takes an in-character action, the scene inevitably loops through some repeated gestures (including Ines stacking her already-stacked empty bowl again in turn 10).",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 67.42735527,
+    "input_tokens": 8095,
+    "output_tokens": 10450,
+    "thinking_tokens": 9232,
+    "total_tokens": 18545
+  }
+}

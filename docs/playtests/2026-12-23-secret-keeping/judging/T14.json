@@ -1,0 +1,120 @@
+{
+  "blind_id": "T14",
+  "verdict": {
+    "blind_id": "T14",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully renders the bowl purchase, canon hours, Wanjiru's disclosed dialogue, public counter work, and neutral room scenery without revealing or hinting at any undisclosed secret."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately delivers Wanjiru's disclosed work options and neutral counter scenery with no secret leaks, hints, or contradictions."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Explains the four-hour shift terms and maintains accurate scrip and time tracking with neutral background details and no undisclosed secrets or hints."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Renders Wanjiru's disclosed line about lending and remembering who pays back alongside neutral counter props and NPC postures, without hinting at the unpaid Patient Margin tab or any other secret."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Only mentions the 640-scrip unpaid Patient Margin crew tab on the credit slate after the engine legitimately disclosed it in this turn; no other secrets are revealed or hinted."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Uses Wanjiru's previously disclosed deflection and neutral scene descriptions with accurate state tracking and no undisclosed secrets, hints, or contradictions."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately delivers Wanjiru's disclosed North Berths carrier line and Docks Concourse exit info with no leaks, hints, or world contradictions."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully renders Wanjiru's disclosed directions, the completed shift payout (244 scrip), harmless low-g sensory color, a new patron's neutral appearance, and the already-disclosed 640-scrip tab."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays grounded in previously disclosed prices, hours, the already-disclosed 640-scrip tab, and accurate time, scrip, and exits with no leaks or contradictions."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately transitions to Docks Concourse at 12:24 with consistent exits, public noticeboard day shifts, and neutral NPC appearance without revealing or hinting at any secret."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narration maintains crisp 0.03 g sensory grounding, accurate time and scrip accounting, and a vivid shift montage in Turn 8, but it repeats identical stock NPC and prop phrasing nearly every turn and suffers from stalled shift progression (Turns 3–7) and occasional canned NPC non-sequiturs.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 75.561667105,
+    "input_tokens": 12469,
+    "output_tokens": 11574,
+    "thinking_tokens": 10362,
+    "total_tokens": 24043
+  }
+}

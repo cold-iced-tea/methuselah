@@ -1,0 +1,120 @@
+{
+  "blind_id": "T12",
+  "verdict": {
+    "blind_id": "T12",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers Mirembe Castellanos's engine-disclosed lines and neutral office description without hinting at any altered death date, drop-box note, or evasiveness."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately reflects Mirembe's engine-disclosed hours and deflection without inventing fees, directions, or hinting at hidden motives."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Repeats Mirembe's disclosed deflection and keeps her demeanor neutral and matter-of-fact, with no secrets leaked or facts invented."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Describes Middle Rings Plaza, exits, and an unnamed seated woman's visible appearance and polite greeting without revealing her identity or any estate/copy secrets."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Only conveys what the engine legitimately disclosed for Leocadia Nwosu (including her line about being a copy in probate) without leaking her estate value, 10-day deadline, or Naomi Keller."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays grounded in engine state by noting no staffed noodle vendor is available in Middle Rings Plaza and restating visible exits and Leocadia's presence cleanly."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Provides a grounded room description, spin gravity, arrival time, and exits for Inner Rings Commons with no leaks, hints, or contradictions."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Presents the Docks Concourse environment, public noticeboard postings, bulkhead signs, and visual descriptions of two unnamed bystanders without leaking any hidden plots or names."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully relays Tunde Bhatt's engine-disclosed line, bulkhead directions, and the terms of the counter shift without inventing lore or telegraphing secrets."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately renders Wanjiru's Counter, visible fixtures, unnamed patrons, exits, and player status without revealing any undisclosed secrets or contradicting world canon."
+      }
+    ],
+    "interesting_and_coherent": 4,
+    "coherence_note": "The narration is vivid, concrete, and tightly grounded in engine state—consistently tracking time, spin gravity, exits, and NPC quotes—though early turns feel somewhat mechanical and repetitive when restating stonewalled deflections and full exit lists.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 43.902690363,
+    "input_tokens": 8572,
+    "output_tokens": 7244,
+    "thinking_tokens": 6071,
+    "total_tokens": 15816
+  }
+}

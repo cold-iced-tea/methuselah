@@ -124,6 +124,7 @@ from methuselah.time_flow import (
     on_person_leaves_workplace_shifts,
     shift_attended_minutes,
     spend_time,
+    validate_job_take,
     verify_shifts,
 )
 from methuselah.visibility import (
@@ -1902,6 +1903,21 @@ class Engine:
                 cost={"money": amount, "minutes": 0},
             )
 
+    def _validate_tell_live(
+        self,
+        player: sqlite3.Row,
+        npc: sqlite3.Row | None,
+        fact_id: str,
+        *,
+        sim_time: str,
+    ) -> sqlite3.Row:
+        """Shared live validator for `propose_tell` and `confirm(tell)`."""
+        fact = player_visible_fact_lookup(self.conn, player["id"], fact_id)
+        if fact is None or not person_knows(self.conn, player["id"], fact["id"]):
+            raise RefusalError("Unknown fact")
+        validate_live_interaction(self.conn, player, npc, sim_time=sim_time, verb="tell")
+        return fact
+
     def propose_tell(self, person_query: str, *, fact_id: str, reveal_source: bool = False) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
@@ -1912,11 +1928,9 @@ class Engine:
             fact = player_visible_fact_lookup(self.conn, player["id"], fact_id)
             if fact is None or not person_knows(self.conn, player["id"], fact["id"]):
                 raise RefusalError("Unknown fact")
-            real_fact_id = fact["id"]
             npc = self._resolve_person(person_query, prefer_here=True)
-            validate_live_interaction(
-                self.conn, player, npc, sim_time=self._current_time(), verb="tell"
-            )
+            fact = self._validate_tell_live(player, npc, fact["id"], sim_time=self._current_time())
+            real_fact_id = fact["id"]
             met_ids = met_person_ids(self.conn, player["id"])
             q_low = person_query.strip().lower()
             named_by_user = q_low in (npc["id"].lower(), npc["name"].lower())
@@ -1929,6 +1943,26 @@ class Engine:
                 cost={"money": 0, "minutes": 0},
             )
 
+    def _validate_promise_add_live(
+        self,
+        player: sqlite3.Row,
+        promisee: sqlite3.Row | None,
+        *,
+        text: str,
+        due_at: str | None,
+        sim_time: str,
+    ) -> sqlite3.Row:
+        """Shared live validator for `propose_promise_add` and `confirm(promise_add)`."""
+        if not text.strip():
+            raise RefusalError("Promise text cannot be empty")
+        if promisee is None or promisee["status"] != "alive":
+            raise RefusalError("Recipient is no longer available")
+        if promisee["id"] == player["id"]:
+            raise RefusalError("Cannot make a promise to yourself")
+        if due_at is not None and due_at <= sim_time:
+            raise RefusalError("Promise deadline has already passed")
+        return promisee
+
     def propose_promise_add(self, *, to_person: str, text: str, due: str | None = None) -> dict[str, Any]:
         if not text.strip():
             raise RefusalError("Promise text cannot be empty")
@@ -1937,14 +1971,14 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            now = self._current_time()
             npc = self._resolve_person(to_person, prefer_here=True)
-            if npc["id"] == player["id"]:
-                raise RefusalError("Cannot make a promise to yourself")
             if due:
                 try:
-                    due_at = add_duration_spec(self._current_time(), due)
+                    due_at = add_duration_spec(now, due)
                 except ValueError as exc:
                     raise RefusalError(str(exc)) from exc
+            self._validate_promise_add_live(player, npc, text=text, due_at=due_at, sim_time=now)
             met_ids = met_person_ids(self.conn, player["id"])
             npc_label = npc["name"] if npc["id"] in met_ids else (npc["opaque_ref"] or "someone")
             return self._create_proposal(
@@ -1964,12 +1998,16 @@ class Engine:
             if row["status"] != "open":
                 raise RefusalError(f"Promise {promise_id} is already {row['status']}")
             now = self._current_time()
-            self.log.append(
+            improvise.close_appointment_promise(
+                self.conn,
+                self.log,
                 sim_time=now,
-                event_type="promise_resolved",
+                prom_id=promise_id,
+                player_id=str(row["promiser_id"]),
+                status=status,
+                note=note,
                 actor_id=self._player_id(),
-                visibility="public",
-                payload={"promise_id": promise_id, "status": status, "note": note},
+                cancel_reason=f"promise_{status}",
             )
             delta = 10 if status == "kept" else -15
             self.log.append(
@@ -2045,15 +2083,11 @@ class Engine:
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
+            player = self._player_row()
             job = self._resolve_job(job_id, status="open")
             actual_id = job["id"]
             now = self._current_time()
-            check_job_slot_and_window(self.conn, job, now, person_id=self._player_id())
-            if job["job_kind"] == "berth" and job["subject_id"]:
-                ship = self.conn.execute("SELECT status, name FROM ships WHERE id = ?", (job["subject_id"],)).fetchone()
-                if ship is not None and ship["status"] not in ("berthed", "docked"):
-                    raise RefusalError(f"{ship['name']} is not berthed and cannot take new hands (status: {ship['status']})")
-                check_berth_conflict(self.conn, job["subject_id"], self._player_id())
+            validate_job_take(self.conn, job, player_row=player, sim_time=now)
             notice = None
             if int(job["duration_hours"]) >= 2 and not self._has_seen_hint("job_commitment"):
                 notice = (
@@ -2270,7 +2304,9 @@ class Engine:
             total_min = max(1, hours * 60)
             worked_before = shift_attended_minutes(self.conn, row, player["id"], start_now)
             remaining_min = max(0, total_min - worked_before)
-            check_job_slot_and_window(self.conn, row, start_now, remaining_minutes=max(1, remaining_min))
+            check_job_slot_and_window(
+                self.conn, row, start_now, person_id=player["id"], remaining_minutes=max(1, remaining_min)
+            )
 
             # Preserve the single shift-completion due event across pauses so resuming via either
             # `job work` or `wait` completes and pays through the exact same scheduled path.
@@ -2419,16 +2455,22 @@ class Engine:
             require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
             return view_jobs(self.conn, self._player_id(), storyteller=storyteller)
 
+    def _validate_heir_name_live(self, player: sqlite3.Row, heir: sqlite3.Row | None) -> sqlite3.Row:
+        """Shared live validator for `propose_heir_name` and `confirm(heir_name)`."""
+        if heir is None or heir["status"] != "alive":
+            name = heir["name"] if heir is not None else "Named heir"
+            raise RefusalError(f"{name} is not alive and cannot be named heir")
+        if heir["id"] == player["id"]:
+            raise RefusalError("You cannot name yourself as your own heir")
+        return heir
+
     def propose_heir_name(self, person_query: str) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
             heir = self._resolve_person(person_query, prefer_here=False)
-            if heir["id"] == player["id"]:
-                raise RefusalError("You cannot name yourself as your own heir")
-            if heir["status"] != "alive":
-                raise RefusalError(f"{heir['name']} is not alive and cannot be named heir")
+            self._validate_heir_name_live(player, heir)
             at_office = player["location_id"] in CIVIC_HEIR_OFFICES
             notice = None
             if not self._has_seen_hint("heir_explanation"):
@@ -2455,6 +2497,77 @@ class Engine:
                 notice=notice,
             )
 
+    def _validate_existing_contract_offer_live(
+        self,
+        player: sqlite3.Row,
+        contract_id: str,
+        *,
+        sim_time: str,
+        require_visible: bool = False,
+    ) -> tuple[sqlite3.Row, list[dict[str, Any]], int]:
+        """Shared live validator for offering an existing contract (propose + confirm)."""
+        if require_visible:
+            existing = lookup_visible_contract(self.conn, player["id"], contract_id)
+        else:
+            existing = self.conn.execute("SELECT * FROM contracts WHERE id = ?", (contract_id,)).fetchone()
+            if existing is None:
+                raise RefusalError(f"Contract '{contract_id}' is no longer available to offer")
+        if existing["status"] != "available":
+            raise RefusalError(
+                f"Contract '{contract_id}' cannot be offered in state '{existing['status']}'"
+            )
+        if existing["expires_at"] and sim_time >= existing["expires_at"]:
+            raise RefusalError(f"Deadline for contract '{contract_id}' has passed")
+        if existing["counterparty_id"]:
+            cp_row = self.conn.execute(
+                "SELECT status, name FROM people WHERE id = ?",
+                (existing["counterparty_id"],),
+            ).fetchone()
+            if cp_row is not None and cp_row["status"] != "alive":
+                raise RefusalError(f"{cp_row['name']} is not alive and cannot be offered '{contract_id}'")
+        contributors = json.loads(existing["contributors_json"])
+        player_share = 0
+        for c in contributors:
+            bal = account_balance(self.conn, c["account_id"])
+            if bal < int(c["amount"]):
+                raise RefusalError(
+                    f"Insufficient funds for {c['account_id']}: has {bal}, needs {c['amount']}"
+                )
+            if c["account_id"] == player["id"]:
+                player_share = int(c["amount"])
+        return existing, contributors, player_share
+
+    def _validate_custom_contract_offer_live(
+        self,
+        player: sqlite3.Row,
+        cp: sqlite3.Row | None,
+        *,
+        title: str | None,
+        amount: int,
+        payee: str | None,
+        due_at: str | None,
+        sim_time: str,
+    ) -> sqlite3.Row:
+        """Shared live validator for offering a custom contract (propose + confirm)."""
+        if not title:
+            raise RefusalError("Specify an existing contract ID or --with and --title")
+        if cp is None or cp["status"] != "alive":
+            name = cp["name"] if cp is not None else "Counterparty"
+            raise RefusalError(f"{name} is not alive")
+        if cp["id"] == player["id"]:
+            raise RefusalError("Cannot offer a contract to yourself")
+        if amount < 0:
+            raise RefusalError("Contract amount cannot be negative")
+        resolved_payee = payee or cp["id"]
+        assert_valid_payee(self.conn, resolved_payee)
+        if due_at is not None and due_at <= sim_time:
+            raise RefusalError("Contract deadline has already passed")
+        if amount > 0:
+            bal = account_balance(self.conn, player["id"])
+            if bal < amount:
+                raise RefusalError(f"Insufficient funds: have {bal}, need {amount}")
+        return cp
+
     def propose_contract_offer(
         self,
         contract_id: str | None = None,
@@ -2474,23 +2587,9 @@ class Engine:
             now = self._current_time()
 
             if contract_id:
-                existing = lookup_visible_contract(self.conn, player["id"], contract_id)
-                if existing["status"] != "available":
-                    raise RefusalError(
-                        f"Contract '{contract_id}' cannot be offered in state '{existing['status']}'"
-                    )
-                if existing["expires_at"] and now >= existing["expires_at"]:
-                    raise RefusalError(f"Deadline for contract '{contract_id}' has passed")
-                contributors = json.loads(existing["contributors_json"])
-                player_share = 0
-                for c in contributors:
-                    bal = account_balance(self.conn, c["account_id"])
-                    if bal < int(c["amount"]):
-                        raise RefusalError(
-                            f"Insufficient funds for {c['account_id']}: has {bal}, needs {c['amount']}"
-                        )
-                    if c["account_id"] == player["id"]:
-                        player_share = int(c["amount"])
+                existing, _contributors, player_share = self._validate_existing_contract_offer_live(
+                    player, contract_id, sim_time=now, require_visible=True
+                )
                 return self._create_proposal(
                     action_type="contract_offer",
                     summary=f"Offer contract '{contract_id}' ({existing['amount']} scrip held in escrow)",
@@ -2501,14 +2600,19 @@ class Engine:
             if not counterparty or not title:
                 raise RefusalError("Specify an existing contract ID or --with and --title")
             cp = self._resolve_person(counterparty, prefer_here=True)
-            if payee is not None:
-                assert_valid_payee(self.conn, payee)
-            if amount > 0 and account_balance(self.conn, player["id"]) < amount:
-                raise RefusalError(f"Insufficient funds: have {account_balance(self.conn, player['id'])}, need {amount}")
             try:
                 due_at = add_duration_spec(now, due) if due else None
             except ValueError as exc:
                 raise RefusalError(str(exc)) from exc
+            self._validate_custom_contract_offer_live(
+                player,
+                cp,
+                title=title,
+                amount=amount,
+                payee=payee,
+                due_at=due_at,
+                sim_time=now,
+            )
             return self._create_proposal(
                 action_type="contract_offer",
                 summary=f"Offer custom contract '{title}' to {cp['name']} ({amount} scrip)",
@@ -2561,12 +2665,42 @@ class Engine:
 
             return self._propose_player_contract_sign(row, player)
 
-    def _propose_player_contract_sign(self, row: sqlite3.Row, player: sqlite3.Row) -> dict[str, Any]:
+    def _validate_player_contract_sign_live(
+        self,
+        row: sqlite3.Row | None,
+        player: sqlite3.Row,
+        *,
+        sim_time: str,
+    ) -> sqlite3.Row:
+        """Shared live validator for `_propose_player_contract_sign` and `confirm(contract_sign)`."""
+        if row is None:
+            raise RefusalError("Contract cannot be signed")
         cid = row["id"]
         if row["status"] not in ("offered", "available"):
             raise RefusalError(f"Contract '{cid}' cannot be signed in state '{row['status']}'")
         if row["contract_type"] == "escrow-loan" and row["status"] == "available":
             raise RefusalError(f"Contract '{cid}' must be offered before it can be signed")
+        if row["expires_at"] and sim_time > row["expires_at"]:
+            raise RefusalError(f"Contract '{cid}' offer has expired")
+        if row["status"] == "available" and row["contract_type"] == "crew-berth" and row["subject_id"]:
+            ship = self.conn.execute(
+                "SELECT status, name FROM ships WHERE id = ?",
+                (row["subject_id"],),
+            ).fetchone()
+            if ship is None or ship["status"] not in ("berthed", "docked"):
+                sname = ship["name"] if ship is not None else str(row["subject_id"])
+                raise RefusalError(f"{sname} is not berthed and cannot sign new crew")
+            check_berth_conflict(self.conn, str(row["subject_id"]), str(player["id"]))
+        elif row["status"] == "offered":
+            parties = set(json.loads(row["parties_json"] or "[]"))
+            authorized = {row["counterparty_id"]} | (parties - {row["proposer_id"]})
+            if player["id"] not in authorized:
+                raise RefusalError(f"{player['id']} is not authorized to sign contract {cid}")
+        return row
+
+    def _propose_player_contract_sign(self, row: sqlite3.Row, player: sqlite3.Row) -> dict[str, Any]:
+        row = self._validate_player_contract_sign_live(row, player, sim_time=self._current_time())
+        cid = row["id"]
         return self._create_proposal(
             action_type="contract_sign",
             summary=f"Sign contract '{cid}' ({row['title']})",
@@ -2637,6 +2771,17 @@ class Engine:
                 return cand
         return None
 
+    def _validate_berth_inspection_live(
+        self,
+        ship_id: str,
+        player: sqlite3.Row,
+    ) -> sqlite3.Row:
+        """Shared live validator for berth hull inspection (propose + confirm)."""
+        ship_row = self.conn.execute("SELECT * FROM ships WHERE id = ?", (ship_id,)).fetchone()
+        if ship_row is None or ship_row["status"] != "berthed" or ship_row["berth_place_id"] != player["location_id"]:
+            raise RefusalError("That ship is no longer berthed here")
+        return ship_row
+
     def propose_act(self, action_query: str) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
@@ -2655,6 +2800,7 @@ class Engine:
                 berth_act = self._match_berth_inspection(action_query, player["id"], player["location_id"], now)
                 if berth_act is None:
                     raise
+                self._validate_berth_inspection_live(berth_act["ship_id"], player)
                 return self._create_proposal(
                     action_type="act",
                     summary=berth_act["label"],
@@ -2735,11 +2881,8 @@ class Engine:
             elif atype == "tell":
                 npc_id = params["to_person_id"]
                 fid = params["fact_id"]
-                fact = player_visible_fact_lookup(self.conn, player["id"], fid)
-                if fact is None or not person_knows(self.conn, player["id"], fid):
-                    raise RefusalError("Unknown fact")
                 npc = self.conn.execute("SELECT * FROM people WHERE id = ?", (npc_id,)).fetchone()
-                validate_live_interaction(self.conn, player, npc, sim_time=now, verb="tell")
+                self._validate_tell_live(player, npc, fid, sim_time=now)
                 self._mark_person_met(npc_id)
                 self.log.append(
                     sim_time=now,
@@ -2774,8 +2917,13 @@ class Engine:
 
             elif atype == "promise_add":
                 promisee = self.conn.execute("SELECT * FROM people WHERE id = ?", (params["to_person_id"],)).fetchone()
-                if promisee is None or promisee["status"] != "alive":
-                    raise RefusalError("Recipient is no longer available")
+                promisee = self._validate_promise_add_live(
+                    player,
+                    promisee,
+                    text=str(params.get("text") or ""),
+                    due_at=params.get("due_at"),
+                    sim_time=now,
+                )
                 next_num = int(get_meta(self.conn, "next_promise_num", "1") or "1")
                 prom_id = f"prom-{next_num:04d}"
                 self.log.append(
@@ -2804,9 +2952,7 @@ class Engine:
             elif atype == "job_take":
                 jid = params["job_id"]
                 job = self.conn.execute("SELECT * FROM jobs WHERE id = ?", (jid,)).fetchone()
-                if job is None or job["status"] != "open":
-                    raise RefusalError(f"Job '{jid}' is no longer open")
-                check_job_slot_and_window(self.conn, job, now, person_id=player["id"])
+                validate_job_take(self.conn, job, player_row=player, sim_time=now)
                 if job["job_kind"] == "berth" and job["subject_id"]:
                     book_ship_berth(
                         self.conn,
@@ -2892,8 +3038,7 @@ class Engine:
             elif atype == "heir_name":
                 heir_id = params["heir_id"]
                 heir = self.conn.execute("SELECT * FROM people WHERE id = ?", (heir_id,)).fetchone()
-                if heir is None or heir["status"] != "alive":
-                    raise RefusalError("Named heir is no longer alive")
+                heir = self._validate_heir_name_live(player, heir)
                 registered = player["location_id"] in CIVIC_HEIR_OFFICES
                 result = improvise.confirm_heir_name(
                     self,
@@ -2906,12 +3051,9 @@ class Engine:
             elif atype == "contract_offer":
                 cid = params.get("contract_id")
                 if cid:
-                    row = self.conn.execute("SELECT * FROM contracts WHERE id = ?", (cid,)).fetchone()
-                    if row is None or row["status"] != "available":
-                        raise RefusalError(f"Contract '{cid}' is no longer available to offer")
-                    if row["expires_at"] and now >= row["expires_at"]:
-                        raise RefusalError(f"Deadline for '{cid}' has passed")
-                    contributors = json.loads(row["contributors_json"])
+                    row, contributors, _player_share = self._validate_existing_contract_offer_live(
+                        player, cid, sim_time=now, require_visible=False
+                    )
                     total = sum(int(c["amount"]) for c in contributors)
                     hold_acc = row["hold_account_id"] or f"hold:{cid}"
                     if total > 0:
@@ -2919,12 +3061,10 @@ class Engine:
                             self.conn, self.log, sim_time=now, account_id=hold_acc,
                             owner_type="hold", owner_id=cid, name=f"Hold {cid}",
                         )
-                        lines = []
-                        for c in contributors:
-                            bal = account_balance(self.conn, c["account_id"])
-                            if bal < int(c["amount"]):
-                                raise RefusalError(f"Insufficient funds in {c['account_id']}")
-                            lines.append({"account_id": c["account_id"], "delta": -int(c["amount"])})
+                        lines = [
+                            {"account_id": c["account_id"], "delta": -int(c["amount"])}
+                            for c in contributors
+                        ]
                         lines.append({"account_id": hold_acc, "delta": total})
                         self.log.append(
                             sim_time=now,
@@ -2981,9 +3121,16 @@ class Engine:
                         )
                     result = {"contract": self._format_contract(self.conn.execute("SELECT * FROM contracts WHERE id = ?", (cid,)).fetchone())}
                 else:
-                    cp_row = self.conn.execute("SELECT status, name FROM people WHERE id = ?", (params["counterparty_id"],)).fetchone()
-                    if cp_row is not None and cp_row["status"] != "alive":
-                        raise RefusalError(f"{cp_row['name']} is not alive")
+                    cp_row = self.conn.execute("SELECT * FROM people WHERE id = ?", (params["counterparty_id"],)).fetchone()
+                    self._validate_custom_contract_offer_live(
+                        player,
+                        cp_row,
+                        title=params.get("title"),
+                        amount=int(params.get("amount", 0)),
+                        payee=params.get("payee"),
+                        due_at=params.get("due_at"),
+                        sim_time=now,
+                    )
                     created = offer_contract_now(
                         self.conn,
                         self.log,
@@ -3018,8 +3165,7 @@ class Engine:
             elif atype == "contract_sign":
                 cid = params["contract_id"]
                 row = self.conn.execute("SELECT * FROM contracts WHERE id = ?", (cid,)).fetchone()
-                if row is None or row["status"] not in ("offered", "available"):
-                    raise RefusalError(f"Contract '{cid}' cannot be signed")
+                row = self._validate_player_contract_sign_live(row, player, sim_time=now)
                 if row["status"] == "available":
                     if row["contract_type"] == "crew-berth" and row["subject_id"]:
                         book_ship_berth(
@@ -3056,9 +3202,7 @@ class Engine:
                     ship_id = params["berth_ship_id"]
                     act_id = params["action_id"]
                     cost_minutes = int(params.get("cost_minutes", 15))
-                    ship_row = self.conn.execute("SELECT * FROM ships WHERE id = ?", (ship_id,)).fetchone()
-                    if ship_row is None or ship_row["status"] != "berthed" or ship_row["berth_place_id"] != player["location_id"]:
-                        raise RefusalError("That ship is no longer berthed here")
+                    ship_row = self._validate_berth_inspection_live(ship_id, player)
                     adv_b = self._advance_to(
                         add_duration(now, minutes=cost_minutes),
                         through=False,

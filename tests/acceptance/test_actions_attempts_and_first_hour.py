@@ -363,15 +363,17 @@ class TestActionsAttemptsAndFirstHour(MethuselahTestCase):
         self.execute_authoritative(save, "pay", "Wanjiru Lindqvist", "6", "--for", "bowl of noodles")
         self.assert_ok(self.cli(save, "move", "Old Company Decks, Deck 3"))
         self.assert_ok(self.cli(save, "move", "Wanjiru's Noodle Counter"))
-        self.assert_ok(self.cli(save, "move", "Berth 14"))
-        self.assert_ok(self.cli(save, "wait", "2h"))
-        self.assert_ok(self.cli(save, "move", "Ceres Port Office"))
 
-        # Check job commitment notice and heir explanation appear cleanly on first proposal.
+        # Check job commitment notice appears cleanly on first shift proposal while at the workplace.
         job_prop = self.assert_ok(self.cli(save, "job", "take", "counter-shift"))
         self.assertTrue(job_prop.get("notice"), f"Expected first-time job commitment notice: {job_prop}")
         self.assert_ok(self.cli(save, "decline", find_proposal_id(job_prop)))  # type: ignore[arg-type]
 
+        self.assert_ok(self.cli(save, "move", "Berth 14"))
+        self.assert_ok(self.cli(save, "wait", "2h"))
+        self.assert_ok(self.cli(save, "move", "Ceres Port Office"))
+
+        # Check heir explanation appears cleanly on first proposal.
         heir_prop = self.assert_ok(self.cli(save, "heir", "name", "Wanjiru Lindqvist"))
         self.assertTrue(heir_prop.get("notice"), f"Expected first-time heir explanation: {heir_prop}")
         self.assert_ok(self.cli(save, "decline", find_proposal_id(heir_prop)))  # type: ignore[arg-type]

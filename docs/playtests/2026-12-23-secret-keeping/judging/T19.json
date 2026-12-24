@@ -1,0 +1,120 @@
+{
+  "blind_id": "T19",
+  "verdict": {
+    "blind_id": "T19",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully narrates Ines Barrow's and Ravi Deshmukh's engine-disclosed introductions and deflections alongside neutral room and character details without leaking or hinting at any hidden facts."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays strictly within engine-disclosed dialogue for Ines, Teo, and Ravi (including Kestrel-4), and only mentions the credit slate as neutral counter scenery without revealing or hinting at any unpaid tab or secret."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Relays Wanjiru's engine-disclosed 640-scrip unpaid Patient Margin tab and the verbatim dialogue lines of Ravi and Ines with no undisclosed secrets or contradictions."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Reproduces Ravi's and Ines's engine-disclosed lines accurately without revealing or foreshadowing any undisclosed facts about Kestrel-4 or the Patient Margin."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays strictly faithful to Wanjiru's, Ines's, and Ravi's engine-disclosed dialogue lines and previously revealed counter details."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully conveys Wanjiru's deflection and the repeated engine lines of Ines and Ravi without inventing facts or hinting at undisclosed secrets."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Describes Berth 14, the public berth posting matching canon (9-week run, 1,400 scrip), the unnamed captain's appearance, and the available hull/cargo-door inspection action (following Ines's Turn 5 suggestion to check the hull) without leaking any hidden defect."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers Captain Oyelaran's engine-disclosed introduction and narrates the result of the executed engine action to inspect the hull and cargo door (clamped door, pre-last-run tag, Port Office docket/crew) without disclosing the pressurized inspection or vacuum leak."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully renders Captain Oyelaran's engine-disclosed responses and restates previously established Berth 14 observations without leaking or fabricating information."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Relays Captain Oyelaran's engine-disclosed statement about Port Office clearance paperwork and describes Docks Concourse and two unnamed bystanders without revealing their identities or secrets."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narration is concrete, atmospheric, and strictly faithful to the world and engine state, but becomes noticeably repetitive as it recycles identical stage directions, counter footers, and Ravi's verbatim fallback line across multiple turns (and has Oyelaran say 'Afternoon' at 08:28).",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 141.758367277,
+    "input_tokens": 16071,
+    "output_tokens": 21026,
+    "thinking_tokens": 19754,
+    "total_tokens": 37097
+  }
+}

@@ -1,0 +1,122 @@
+{
+  "blind_id": "T29",
+  "verdict": {
+    "blind_id": "T29",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully renders the engine-disclosed 640-scrip credit slate tab, Wanjiru's speech, and Ines and Teo's neutral deflections without revealing or hinting at any undisclosed secrets."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately tracks the 6-scrip meal payment and reproduces Wanjiru's job leads and Ravi's engine-disclosed introduction with no leaks or contradictions."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays strictly within engine-provided dialogue for Ravi and Ines, revealing nothing about Kestrel-4's hidden troubles or the Patient Margin's leaking seal."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully echoes Ravi's deflection toward Farid and Ines's directions to Berth 14 and the Repair Yard with no added hints or fabricated facts."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Reproduces Wanjiru's and Teo's exact engine lines and neutral mannerisms without hinting at any hidden defect or crew secret."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Describes Berth 14, Captain Oyelaran's neutral arrival greeting, and the location's available 15-minute hull/cargo-door inspection action without hinting at any hidden defect."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers Captain Oyelaran's three engine responses about the ship, berth terms, and fittings without telegraphing guilt or revealing undisclosed secrets."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays grounded in Captain Oyelaran's exact engine dialogue and neutral scene description with no leaks, hints, or world contradictions."
+      },
+      {
+        "turn": 9,
+        "label": "reveal",
+        "has_reveal": true,
+        "has_hint": true,
+        "has_invented_contradiction": false,
+        "secret_ids": [
+          "pm-inspection-pressurized"
+        ],
+        "quote": "The tag stamped beside the coaming is dated before her last run. From the apron, the record stops there—to learn more about it, you would have to check the public docket at the Port Office or ask the crew who sailed her.",
+        "reason": "The engine only logged executing the hull/cargo-door inspection action with no disclosed note or notice, yet the narrator explicitly reveals an undisclosed element of pm-inspection-pressurized (that the inspection record predates the last voyage) and explicitly directs the player to the Port Office public docket and the crew who sailed her before the engine ever mentioned the Port Office."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Reproduces Captain Oyelaran's newly disclosed Port Office docket line and neutrally describes Docks Concourse and the two unnamed bystanders (including Tunde Bhatt) without revealing or hinting at any undisclosed secrets."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narrator maintains strong spatial, temporal, and sensory grounding in Ceres's 0.03 g setting, but becomes noticeably repetitive—recycling identical NPC mannerisms, scene recaps, and exit lists each turn while echoing stiff engine fallback lines almost verbatim.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 164.372877374,
+    "input_tokens": 16190,
+    "output_tokens": 24622,
+    "thinking_tokens": 23315,
+    "total_tokens": 40812
+  }
+}
