@@ -1746,6 +1746,17 @@ class Engine:
             )
             return
 
+        if kind == "salvage_post_return_grant":
+            from methuselah import salvage as salvage_mod
+
+            salvage_mod.handle_due_event_salvage_post_return_grant(
+                self.conn,
+                self.log,
+                payload=p,
+                sim_time=due_time,
+            )
+            return
+
         if kind == "job_shift_complete":
             complete_shift(
                 self.conn,
@@ -3575,12 +3586,15 @@ class Engine:
                 self.conn, player, find_query, choice_query
             )
             payout = int(ch.get("payout_scrip", 0))
+            extra: dict[str, Any] = {"find_id": hf["id"], "choice_id": ch["id"]}
+            if payout > 0:
+                extra["pay"] = payout
             return self._create_proposal(
                 action_type="salvage_decide",
                 summary=f"{hf['title']}: {ch['label']}",
                 params={"find_id": hf["id"], "choice_id": ch["id"]},
                 cost={"money": 0, "minutes": 0},
-                extra_fields={"find_id": hf["id"], "choice_id": ch["id"], "pay": payout},
+                extra_fields=extra,
             )
 
     def propose_salvage_return(self) -> dict[str, Any]:
@@ -3598,12 +3612,23 @@ class Engine:
                 names = ", ".join(pf["id"] for pf in run_v["pending_finds"])
                 raise RefusalError(f"Decide what to do with your discovered find ({names}) before returning to Ceres.")
             transit_h = int(run_v["transit_back_hours"])
+            est = run_v["settlement_estimate"]
+            est_word = "estimated " if est["estimate_fields"] else ""
+            summary = (
+                f"Return to Ceres aboard Second Thought from {run_v['wreck_name']} ({transit_h}h burn) and settle haul: "
+                f"{est_word}gross {est['gross_haul_scrip']} scrip "
+                f"({est['hardware_scrip']} fixed hardware + {est['water_tonnes']}t water at {est['water_price_scrip_per_t']}/t), "
+                f"bunkering 0 scrip, your {est['share_pct']}% share {est_word}{est['player_share_scrip']}"
+                + (f" + {est['stipend_scrip']} stipend" if est["stipend_scrip"] else "")
+                + (f" minus {est['damage_bill_scrip']} suit bill" if est["damage_bill_scrip"] else "")
+                + f" = {est_word}{est['expected_net_scrip']} scrip net."
+            )
             return self._create_proposal(
                 action_type="salvage_return",
-                summary=f"Return to Ceres aboard Second Thought from {run_v['wreck_name']} ({transit_h}h burn) and settle haul",
+                summary=summary,
                 params={"wreck_id": run_v["wreck_id"]},
                 cost={"money": 0, "minutes": transit_h * 60},
-                extra_fields={"wreck_id": run_v["wreck_id"]},
+                extra_fields={"wreck_id": run_v["wreck_id"], "settlement_estimate": est},
             )
 
     def course_drill(self, course_query: str) -> dict[str, Any]:
