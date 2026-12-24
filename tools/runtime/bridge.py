@@ -45,6 +45,11 @@ ALLOWED_SUBCOMMANDS: frozenset[str] = frozenset({
     "why",
     "ledger",
     "what",
+    "commitments",
+    "course",
+    "skills",
+    "masters",
+    "apprentice",
 })
 
 FORBIDDEN_TOKENS: frozenset[str] = frozenset({
@@ -193,6 +198,26 @@ class EngineBridge:
         if rc != 0 or not out.get("ok"):
             raise RuntimeError(f"recap failed on {self.save_path}: rc={rc} out={out}")
         return out["data"]
+
+    def check_commitments_for_action(
+        self,
+        *,
+        for_move: str | None = None,
+        for_wait: str | None = None,
+    ) -> list[dict[str, Any]]:
+        """Query read-only engine `commitments` for any active commitment put at risk by a move or wait."""
+        argv = ["commitments"]
+        if for_move:
+            argv.extend(["--for-move", for_move])
+        elif for_wait:
+            argv.extend(["--for-wait", for_wait])
+        else:
+            return []
+        rc, out = self._exec_raw(argv)
+        if rc != 0 or not out.get("ok") or not isinstance(out.get("data"), dict):
+            return []
+        raw = out["data"].get("at_risk")
+        return list(raw) if isinstance(raw, list) else []
 
     def check_integrity(self) -> dict[str, Any]:
         rc, out = self._exec_raw(["check"])

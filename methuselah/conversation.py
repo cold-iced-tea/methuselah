@@ -4130,6 +4130,49 @@ def execute_talk(
         resp["woken"] = woken_info
     if delivery_completed is not None:
         resp["delivery_completed"] = delivery_completed
+
+    # Surface active paused/in-progress shift terms when talking at the workplace (especially to the boss)
+    active_shift_row = conn.execute(
+        """
+        SELECT * FROM jobs
+        WHERE status = 'active' AND job_kind = 'shift' AND holder_id = ? AND location_id = ?
+        ORDER BY created_event_seq ASC LIMIT 1
+        """,
+        (str(player_row["id"]), str(player_row["location_id"])),
+    ).fetchone()
+    if active_shift_row is not None:
+        from methuselah.clock import format_human_time
+        from methuselah.time_flow import _fmt_minutes_human, shift_early_leave_terms
+
+        sh_terms = shift_early_leave_terms(conn, active_shift_row, str(player_row["id"]), sim_time)
+        if sh_terms["remaining_minutes"] > 0:
+            rem_txt = _fmt_minutes_human(sh_terms["remaining_minutes"])
+            if sh_terms["partial_pay_allowed"] and sh_terms["partial_pay_if_leave_now"] > 0:
+                leave_txt = (
+                    f"leaving now pays {sh_terms['partial_pay_if_leave_now']} scrip for "
+                    f"{sh_terms['completed_hours']}h worked instead of {sh_terms['full_pay']} scrip"
+                )
+            elif sh_terms["partial_pay_allowed"]:
+                leave_txt = f"leaving before a full hour pays 0 scrip instead of {sh_terms['full_pay']} scrip"
+            else:
+                meal_txt = " and the hot meal" if sh_terms["includes_meal"] else ""
+                leave_txt = f"leaving now forfeits all {sh_terms['full_pay']} scrip{meal_txt} (no partial pay)"
+            resp["active_shift"] = {
+                "job_id": sh_terms["job_id"],
+                "title": sh_terms["title"],
+                "employer_is_speaker": str(npc["id"]) == sh_terms["employer_id"],
+                "minutes_worked": sh_terms["worked_minutes"],
+                "minutes_remaining": sh_terms["remaining_minutes"],
+                "ends_at": sh_terms["ends_at"],
+                "full_pay": sh_terms["full_pay"],
+                "partial_pay_allowed": sh_terms["partial_pay_allowed"],
+                "partial_pay_if_leave_now": sh_terms["partial_pay_if_leave_now"],
+                "includes_meal": sh_terms["includes_meal"],
+                "reminder": (
+                    f"{sh_terms['title']} is still in progress with {rem_txt} remaining "
+                    f"(ends at {format_human_time(sh_terms['ends_at'])}); {leave_txt}."
+                ),
+            }
     if storyteller:
         rel_row = conn.execute(
             "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",

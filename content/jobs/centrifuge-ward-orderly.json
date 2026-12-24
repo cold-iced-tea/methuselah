@@ -16,5 +16,6 @@
   "requires": {
     "certificate": "medical-fitness-stamp"
   },
-  "notes": "Assisting patients and logging 1 g drum sessions at the Spinning Ward Clinic. Requires a valid Medical Fitness Stamp. Four hours while open, 64 scrip."
+  "notes": "Assisting patients and logging 1 g drum sessions at the Spinning Ward Clinic. Requires a valid Medical Fitness Stamp. Four hours while open, 64 scrip.",
+  "partial_pay": true
 }

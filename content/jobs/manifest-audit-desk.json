@@ -15,9 +15,17 @@
   "difficulty": 2,
   "requires": {
     "or_proof": [
-      {"skill": {"id": "manifest-and-ledger", "min_rank": "competent"}},
-      {"reference_from": "chidi-okonkwo"}
+      {
+        "skill": {
+          "id": "manifest-and-ledger",
+          "min_rank": "competent"
+        }
+      },
+      {
+        "reference_from": "chidi-okonkwo"
+      }
     ]
   },
-  "notes": "Auditing disputed carrier weight tallies and tariff slips at the hiring hall. Requires competent manifest accounting or Chidi Okonkwo's reference. Four hours while open (06:00-20:00), 72 scrip."
+  "notes": "Auditing disputed carrier weight tallies and tariff slips at the hiring hall. Requires competent manifest accounting or Chidi Okonkwo's reference. Four hours while open (06:00-20:00), 72 scrip.",
+  "partial_pay": true
 }

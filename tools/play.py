@@ -930,11 +930,11 @@ Rules:
 2. When ready to answer the player, set `"commands": []` and put your in-character reply in `"narration"`. Never leave both `"commands"` empty and `"narration"` null/empty.
 3. Allowed command arrays (omit `python3 -m methuselah --save ... --json`):
    - `["talk", "<ref-or-name>", "--act", "<act>", "--topic", "<subject-in-plain-words>"]` — use whenever the player speaks to, sits with, comforts, jokes with, invites, tells, or says goodbye to someone here. ALWAYS pass `--act` from: `ask`, `tell`, `offer`, `comfort`, `joke`, `threaten`, `insult`, `invite`, `say_goodbye`, `sit_quietly`. Passing `--act` stops kind questions from being misread as threats; `--act tell` directly shares any matching facts the player already knows; `--act invite` evaluates an invitation directly without any "press the ask" prompt.
-   - `["move", "<place-id-or-name>"]` — walk to a connected open exit when the player moves there.
+   - `["move", "<place-id-or-name>"]` — walk to a connected open exit when the player moves there. If the runner previously warned that leaving ends or misses an active commitment and the player now explicitly chooses to go anyway, append `"--agree", "<exact agreeing words from LATEST_PLAYER_LINE>"`.
    - `["look"]` or `["look", "<target>"]` — inspect the room or something here.
    - `["people"]` or `["people", "--all"]` — check who is here or who the player has met.
-   - `["status"]`, `["ledger"]`, `["recap"]`, `["history"]`, `["history", "--about", "<term>"]`, `["history", "--search", "<term>"]`, `["why", "<note-ref>"]` — look up money, obligations, past events, or how the player learned a note. Use `history` and `why` whenever the player asks about anything older than `<RECENT_EXCHANGES>`.
-   - `["wait", "<duration>"]` — e.g. `["wait", "30m"]`; for waits of 1 hour or longer, append `"--agree", "<exact words from LATEST_PLAYER_LINE>"`.
+   - `["status"]`, `["ledger"]`, `["recap"]`, `["history"]`, `["history", "--about", "<term>"]`, `["history", "--search", "<term>"]`, `["why", "<note-ref>"]`, `["commitments"]` — look up money, obligations, active commitments, past events, or how the player learned a note. Use `history` and `why` whenever the player asks about anything older than `<RECENT_EXCHANGES>`.
+   - `["wait", "<duration>"]` — e.g. `["wait", "30m"]`; for waits of 1 hour or longer (or when proceeding past a previously warned commitment), append `"--agree", "<exact words from LATEST_PLAYER_LINE>"`.
    - `["pay", "<person>", "<amount>", "--for", "<reason>"]` (optional `"--nights"`, `"<N>"` for bunk nights).
    - `["job", "list"]`, `["job", "take", "<job-id>"]`, `["job", "work", "--agree", "<exact words>"]`, `["job", "quit", "--agree", "<exact words>"]`.
    - `["contract", "show"]`, `["contract", "offer", "<id>"]`, `["contract", "sign", "<id>"]`, `["contract", "cancel", "<id>", "--agree", "<exact words>"]`.
@@ -970,6 +970,7 @@ Rules:
    - If the player has already been shown a shift's hours and pay (or a proposal's terms) in the opening or any earlier narration, and now clearly agrees to take and start it (e.g., "I'll take the four hours here", "Put me on it now"), propose, confirm, AND run `["job", "work"]` in the same turn (across follow-up command rounds) so the player never has to accept the same shift twice or three times. Pause before `job work` only if the player asked to hold off / asked when they can start, if a resident here just asked the player a fresh question, or if the hours/pay were not shown yet.
    - When `talk` returns `refusal_beat`, follow its `kind` (`joke`, `price`, `counter_question`, `manner_shift`, `offer_request`, `ask_player`, `offer_subject`, `leave`): never give more than one flat refusal from the same person in a conversation.
    - When `talk` returns a `request` (with `pitch` and `ask_player`), let the resident raise it naturally in voice; when `people[*].details` or `remembered_answers` appear in `<SCENE>`, keep them true.
+   - **Protect active commitments (shifts, deliveries, drill days, apprenticeships, life-thread steps, booked passages):** Read `scene.active_jobs`, `scene.active_commitments`, and `talk.active_shift`. If a shift is paused with time remaining and the player speaks as though it is finished or talks about leaving, have the person in charge (if present) or the narrator tell them plainly ONCE how much time is left and what leaving costs (from the job's own data). Never let a `move` or `wait` silently end or miss an active shift, delivery deadline, course drill/exam day, daily apprenticeship session, life-thread step in progress, or departing ship passage; when the runner pauses a command to warn once, deliver the warning naturally in-world and wait. If the player then chooses to go through with it anyway, carry it out and narrate the real result (including any partial hourly pay and the boss's reaction from `move.shift_left_early`).
    - When pausing to ask about an unshown or changed commitment, state exact scrip prices, durations, deadlines, and clock-advance warnings clearly in natural prose.
    - Never act or speak for the player. Never use canned template lines.
 """
@@ -1051,6 +1052,23 @@ def build_play_prompt(
                 "NEVER hide a refusal behind repeating a confirmation question:\n"
                 + "\n".join(f"- {r}" for r in engine_refusals)
                 + "\n</ENGINE_REFUSAL>"
+            )
+        active_shift_reminders = [
+            str((cr.get("output") or {}).get("data", {}).get("active_shift", {}).get("reminder") or "")
+            for cr in command_results
+            if cr.get("command") and cr["command"][0] == "talk"
+            and (cr.get("output") or {}).get("ok")
+            and isinstance((cr.get("output") or {}).get("data"), dict)
+            and isinstance((cr.get("output") or {}).get("data", {}).get("active_shift"), dict)
+        ]
+        active_shift_reminders = [r for r in active_shift_reminders if r]
+        if active_shift_reminders:
+            parts.append(
+                "<ACTIVE_SHIFT_REMINDER>\n"
+                + "\n".join(f"- {r}" for r in active_shift_reminders)
+                + "\nIf the player spoke as though the shift were over or about leaving now, have the person in charge (if present) "
+                "or narrator remind them plainly ONCE of what is left and what leaving costs.\n"
+                "</ACTIVE_SHIFT_REMINDER>"
             )
 
     if confirm_guidance and not must_narrate:
@@ -1139,6 +1157,7 @@ class TranscriptStore:
         opening_text: str | None = None
         proposals: dict[str, dict[str, Any]] = {}
         known_terms: dict[str, dict[str, Any]] = {}
+        warned_commitments: set[str] = set()
         current_session_turns: list[dict[str, Any]] = []
         shown_narrations: list[str] = []
         last_event_ts: dt.datetime | None = None
@@ -1158,6 +1177,7 @@ class TranscriptStore:
                 current_session_turns = []
                 shown_narrations = [str(opening_text)] if opening_text else []
                 known_terms = dict(entry.get("known_terms") or {})
+                warned_commitments = set()
                 ended_last_session = False
             elif kind == "session_end":
                 current_session_turns = []
@@ -1176,6 +1196,8 @@ class TranscriptStore:
                 for k, v in (entry.get("known_terms_added") or {}).items():
                     if isinstance(v, dict):
                         known_terms[str(k)] = v
+                if "warned_commitments" in entry and isinstance(entry.get("warned_commitments"), list):
+                    warned_commitments = {str(x) for x in entry["warned_commitments"] if str(x)}
                 if entry.get("ok") and entry.get("narration"):
                     narr_str = str(entry.get("narration") or "")
                     shown_narrations.append(narr_str)
@@ -1209,6 +1231,7 @@ class TranscriptStore:
             "shown_narrations": shown_narrations,
             "proposals": proposals,
             "known_terms": known_terms,
+            "warned_commitments": sorted(warned_commitments),
             "resuming": resuming,
             "had_entries": len(entries) > 0,
         }
@@ -1308,6 +1331,7 @@ class PlaySession:
         self.shown_narrations: list[str] = []
         self.proposals: dict[str, dict[str, Any]] = {}
         self.known_terms: dict[str, dict[str, Any]] = {}
+        self.warned_commitments: set[str] = set()
         self.needs_recap_on_next_turn: bool = False
         self._initial_session_turns: int = 0
 
@@ -1493,6 +1517,7 @@ class PlaySession:
         self.proposals = {}
         initial_scene = self.bridge.get_scene()
         self.known_terms = self._seed_opening_known_terms(initial_scene)
+        self.warned_commitments = set()
         self.needs_recap_on_next_turn = False
         self._initial_session_turns = 0
 
@@ -1532,6 +1557,7 @@ class PlaySession:
         self.shown_narrations = list(state.get("shown_narrations") or [])
         self.proposals = dict(state["proposals"])
         self.known_terms = dict(state.get("known_terms") or {})
+        self.warned_commitments = set(state.get("warned_commitments") or [])
         self.needs_recap_on_next_turn = bool(state["resuming"])
         self._initial_session_turns = len(self.recent_exchanges)
 
@@ -1713,6 +1739,111 @@ class PlaySession:
                 }
         return None
 
+    def _check_commitments_gate(
+        self,
+        cleaned: list[str],
+        *,
+        player_line: str,
+        agree_quote: str | None,
+        warned_this_turn: set[str],
+    ) -> tuple[bool, str, list[str], bool]:
+        """Guard `move`, `wait`, and `advance` against silently ending/missing active commitments.
+
+        Returns (allowed, block_reason, cleared_warning_keys, verified_by_model).
+        First attempt warns ONCE using exact engine commitment data; a later attempt on a
+        subsequent turn requires a verbatim `--agree` quote verified by the isolated consent model.
+        """
+        if not cleaned:
+            return True, "ok", [], False
+        sub = cleaned[0]
+        at_risk: list[dict[str, Any]] = []
+        if sub == "move" and len(cleaned) >= 2:
+            dest_q = " ".join(tok for tok in cleaned[1:] if not tok.startswith("-"))
+            if dest_q:
+                at_risk = self.bridge.check_commitments_for_action(for_move=dest_q)
+        elif sub in ("wait", "advance") and len(cleaned) >= 2:
+            dur_q = " ".join(tok for tok in cleaned[1:] if not tok.startswith("-"))
+            if dur_q:
+                at_risk = self.bridge.check_commitments_for_action(for_wait=dur_q)
+        else:
+            return True, "ok", [], False
+
+        if not at_risk:
+            return True, "ok", [], False
+
+        unwarned = [
+            r
+            for r in at_risk
+            if str(r.get("key") or "") not in self.warned_commitments
+            or str(r.get("key") or "") in warned_this_turn
+        ]
+        all_warnings = [str(r.get("warning") or "") for r in at_risk if r.get("warning")]
+        warning_blob = " ".join(all_warnings)
+
+        if unwarned:
+            for r in unwarned:
+                k = str(r.get("key") or "")
+                if k:
+                    self.warned_commitments.add(k)
+                    warned_this_turn.add(k)
+            boss_here = any(bool(r.get("boss_present")) for r in unwarned)
+            speaker_hint = (
+                "Have the person in charge (who is here) tell the player plainly ONCE"
+                if boss_here
+                else "Tell the player plainly ONCE"
+            )
+            return (
+                False,
+                f"Paused before `{' '.join(cleaned)}` because an active commitment would be lost or missed: "
+                f"{warning_blob} {speaker_hint} what is left and what going through with this costs, "
+                "then wait for their choice. If they still choose to go ahead next turn, pass "
+                '--agree "<exact agreeing words from their line>".',
+                [],
+                False,
+            )
+
+        # Already warned on an earlier turn: require verbatim --agree quote + isolated consent verifier
+        line = (player_line or "").strip()
+        if not quote_in_player_line(agree_quote, line):
+            return (
+                False,
+                f"Blocked `{' '.join(cleaned)}`: this ends/misses a previously warned commitment "
+                f"({warning_blob}) and needs `--agree \"<exact agreeing words>\"` from the player's latest line.",
+                [],
+                False,
+            )
+
+        desc = {
+            "action": sub,
+            "summary": f"Proceed with `{' '.join(cleaned)}` despite active commitment risk: {warning_blob}",
+            "cost": {"money": 0, "minutes": 0},
+            "notice": warning_blob,
+            "irreversible": True,
+        }
+        verdict, reason = verify_consent_with_model(
+            desc,
+            line,
+            agree_quote=agree_quote,
+            verifier_fn=self.verifier_fn,
+        )
+        if verdict == "yes":
+            keys = [str(r.get("key") or "") for r in at_risk if r.get("key")]
+            return True, "ok", keys, True
+        if verdict == "unclear":
+            return (
+                False,
+                f"Blocked `{' '.join(cleaned)}` — agreement is unclear ({reason}). "
+                "Ask the player once, stating plainly what is unclear.",
+                [],
+                True,
+            )
+        return (
+            False,
+            f"Blocked `{' '.join(cleaned)}`: player did not choose to forfeit/miss the active commitment ({reason}).",
+            [],
+            True,
+        )
+
     def _execute_guarded_command(
         self,
         raw_argv: list[str],
@@ -1720,8 +1851,9 @@ class PlaySession:
         player_line: str,
         scene_json: dict[str, Any],
         created_this_turn: set[str],
+        warned_this_turn: set[str],
     ) -> tuple[dict[str, Any], dict[str, Any] | None]:
-        """Strip --agree, validate, enforce structured consent gates, rewrite --by-player, and execute."""
+        """Strip --agree, validate, enforce commitment & consent gates, rewrite --by-player, and execute."""
         stripped_argv, agree_quote = extract_agree_quote(raw_argv)
         try:
             cleaned = self.bridge.validate_narrator_command(stripped_argv)
@@ -1734,23 +1866,41 @@ class PlaySession:
                 "output": {"ok": False, "reason": str(exc)},
             }, None
 
-        # 1. Direct non-proposal command guards (long waits, job work/quit, contract cancel)
-        ok_direct, direct_reason = check_direct_command_allowed(
+        # 0. Active-commitment warn-once guard before move / wait / advance
+        ok_comm, comm_reason, cleared_comm_keys, comm_verified = self._check_commitments_gate(
             cleaned,
-            player_line,
+            player_line=player_line,
             agree_quote=agree_quote,
-            scene_json=scene_json,
-            verifier_fn=self.verifier_fn,
+            warned_this_turn=warned_this_turn,
         )
-        if not ok_direct:
+        if not ok_comm:
             return {
                 "command": cleaned,
                 "rejected": True,
                 "blocked_by_runner": True,
                 "rc": 2,
                 "duration_seconds": 0.0,
-                "output": {"ok": False, "reason": direct_reason},
+                "output": {"ok": False, "reason": comm_reason},
             }, None
+
+        # 1. Direct non-proposal command guards (long waits, job work/quit, contract cancel)
+        if not comm_verified:
+            ok_direct, direct_reason = check_direct_command_allowed(
+                cleaned,
+                player_line,
+                agree_quote=agree_quote,
+                scene_json=scene_json,
+                verifier_fn=self.verifier_fn,
+            )
+            if not ok_direct:
+                return {
+                    "command": cleaned,
+                    "rejected": True,
+                    "blocked_by_runner": True,
+                    "rc": 2,
+                    "duration_seconds": 0.0,
+                    "output": {"ok": False, "reason": direct_reason},
+                }, None
 
         # 2. Confirm / Decline handling: enforce structured approval & overwrite --by-player with real player_line
         replaced_by_player = False
@@ -1795,6 +1945,9 @@ class PlaySession:
             cleaned, replaced_by_player = rewrite_by_player(cleaned, player_line)
 
         res = self.bridge.run_narrator_command(cleaned)
+        if not res.get("rejected") and (res.get("output") or {}).get("ok") and cleared_comm_keys:
+            for k in cleared_comm_keys:
+                self.warned_commitments.discard(k)
         if replaced_by_player:
             res["replaced_model_by_player"] = True
         if cleaned[0] in ("confirm", "decline"):
@@ -1825,6 +1978,8 @@ class PlaySession:
         command_results: list[dict[str, Any]] = []
         proposals_created_this_turn: dict[str, dict[str, Any]] = {}
         created_ids_this_turn: set[str] = set()
+        warned_before_turn = set(self.warned_commitments)
+        warned_this_turn: set[str] = set()
 
         snapshot_path = _snapshot_path_for(self.save_path)
         snapshot_taken = False
@@ -2056,6 +2211,7 @@ class PlaySession:
                             player_line=clean_line,
                             scene_json=scene_json,
                             created_this_turn=created_ids_this_turn,
+                            warned_this_turn=warned_this_turn,
                         )
                         engine_seconds += float(res.get("duration_seconds") or 0.0)
                         command_results.append(res)
@@ -2189,6 +2345,7 @@ class PlaySession:
                     save_restored = bool(chk.get("ok"))
                 for pid in created_ids_this_turn:
                     self.proposals.pop(pid, None)
+                self.warned_commitments = set(warned_before_turn)
 
                 total_s = time.monotonic() - t_turn_start
                 startup_s = max(0.0, model_wall_seconds - model_reported_seconds)
@@ -2310,6 +2467,7 @@ class PlaySession:
                 "commands_run": command_results,
                 "proposals_created": proposals_created_this_turn,
                 "known_terms_added": known_terms_added,
+                "warned_commitments": sorted(self.warned_commitments),
                 "storyteller_inputs": logged_inputs,
                 "timing": timing,
                 "tokens": tokens,

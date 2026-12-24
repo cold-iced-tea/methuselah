@@ -485,7 +485,14 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
         return "\n".join(lines)
 
     if cmd == "move":
-        return f"Walked to {data['name']} ({data['minutes']}m). Time is now {format_human_time(data['time'])}."
+        base = f"Walked to {data['name']} ({data['minutes']}m). Time is now {format_human_time(data['time'])}."
+        left = data.get("shift_left_early") or []
+        if left:
+            notes = [str(item.get("employer_reaction") or "").strip() for item in left if isinstance(item, dict)]
+            notes = [n for n in notes if n]
+            if notes:
+                return base + "\n" + "\n".join(notes)
+        return base
 
     if cmd in ("wait", "advance"):
         if "events_processed" in data:
@@ -1154,6 +1161,10 @@ def _build_parser() -> argparse.ArgumentParser:
     p_move = sub.add_parser("move")
     p_move.add_argument("place", nargs="+")
 
+    p_comm = sub.add_parser("commitments")
+    p_comm.add_argument("--for-move", dest="for_move", default=None)
+    p_comm.add_argument("--for-wait", dest="for_wait", default=None)
+
     for wname in ("wait", "advance"):
         p_w = sub.add_parser(wname)
         p_w.add_argument("duration", nargs="+")
@@ -1399,6 +1410,8 @@ def main(argv: list[str] | None = None) -> int:
                 data = eng.people(show_all=args.all, storyteller=storyteller)
             elif cmd == "move":
                 data = eng.move(" ".join(args.place))
+            elif cmd == "commitments":
+                data = eng.commitments(for_move=args.for_move, for_wait=args.for_wait)
             elif cmd in ("wait", "advance"):
                 dur_str = " ".join(args.duration) if isinstance(args.duration, list) else str(args.duration)
                 data = eng.wait(dur_str, through=args.through)

@@ -1865,6 +1865,18 @@ def view_jobs(
         }
         if int(r["minutes_worked"] or 0) > 0:
             item["minutes_worked"] = int(r["minutes_worked"])
+        if r["job_kind"] == "shift" and "partial_pay" in r.keys():
+            item["partial_pay_allowed"] = bool(r["partial_pay"])
+        if r["status"] == "active" and r["job_kind"] == "shift" and r["holder_id"] and now:
+            from methuselah.time_flow import shift_early_leave_terms
+
+            terms = shift_early_leave_terms(conn, r, str(r["holder_id"]), now)
+            item["minutes_worked"] = terms["worked_minutes"]
+            item["minutes_remaining"] = terms["remaining_minutes"]
+            item["ends_at"] = terms["ends_at"]
+            item["partial_pay_allowed"] = terms["partial_pay_allowed"]
+            item["partial_pay_if_leave_now"] = terms["partial_pay_if_leave_now"]
+            item["paused"] = terms["paused"]
         if int(r["meal_included"] or 0):
             item["includes_meal"] = True
         if r["slot"]:
@@ -2881,6 +2893,11 @@ def view_scene(
         "notes": notes,
         "pending_proposals": pending_proposals,
     }
+    from methuselah.time_flow import active_commitments_summary
+
+    act_commitments = active_commitments_summary(conn, viewer_id, sim_time)
+    if act_commitments:
+        scene_payload["active_commitments"] = act_commitments
     if look_data.get("crowd"):
         scene_payload["crowd"] = look_data["crowd"]
     if "known_places" in look_data:

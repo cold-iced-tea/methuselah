@@ -145,8 +145,10 @@ from methuselah.lodging import (
 from methuselah import courses as courses_mod
 from methuselah import skills as skills_mod
 from methuselah.time_flow import (
+    active_commitments_summary,
     check_job_slot_and_window,
     clear_contract_decision_stops,
+    commitments_at_risk,
     complete_shift,
     ensure_shift_completion_scheduled,
     forfeit_unattended_shifts,
@@ -1116,6 +1118,7 @@ class Engine:
                         "job_kind": j.get("job_kind", "shift"),
                         "repeatable": bool(j.get("repeatable", False)),
                         "includes_meal": bool(j["includes_meal"]) if "includes_meal" in j else ("meal" in str(j.get("notes", "")).lower()),
+                        "partial_pay": bool(j.get("partial_pay", False)),
                         "slot": j.get("slot"),
                         "max_per_day": int(j.get("max_per_day", 1) or 1),
                         "open_hours_required": bool(j["open_hours_required"]) if "open_hours_required" in j else (j.get("job_kind", "shift") == "shift"),
@@ -1876,14 +1879,17 @@ class Engine:
         if not open_ok:
             raise RefusalError(open_reason)
 
-        # Continuous attendance: leaving the workplace forfeits any active station shift at departure
-        # (rolled back automatically if a pending decision gate blocks the move during `_advance_to`).
+        # Continuous attendance: leaving the workplace ends any active station shift at departure
+        # (paying partial hourly wages where the job allows it and recording the boss's reaction;
+        # rolled back automatically if a pending decision gate blocks the move during `_advance_to`).
+        left_shift_details: list[dict[str, Any]] = []
         person_leaves_workplace(
             self.conn,
             self.log,
             person_id=player["id"],
             new_place_id=dest["id"],
             sim_time=self._current_time(),
+            details_out=left_shift_details,
         )
 
         # Advance clock through travel time via the unified spend_time path (never bypasses pending decisions)
@@ -1925,6 +1931,10 @@ class Engine:
             "time": self._current_time(),
             "game_minute": self._game_minute(),
         }
+        if left_shift_details:
+            out_move["shift_left_early"] = project_output_for_viewer(
+                self.conn, player["id"], left_shift_details, storyteller=False
+            )
         friend_visit = maybe_friend_comes_to_find_player(
             self.conn,
             self.log,
@@ -1947,6 +1957,62 @@ class Engine:
             out = self._execute_move_in_tx(destination_query, reason_prefix="move")
             self._update_real_clock_anchor()
             return out
+
+    def commitments(
+        self,
+        *,
+        for_move: str | None = None,
+        for_wait: str | None = None,
+    ) -> dict[str, Any]:
+        """Read-only player-safe inspection of active commitments and any put at risk by a move or wait."""
+        self._sync_real_clock_for_read()
+        with self._read_tx():
+            self._ensure_loaded()
+            player = self._player_row()
+            pid = str(player["id"])
+            now = self._current_time()
+            active = active_commitments_summary(self.conn, pid, now)
+            at_risk: list[dict[str, Any]] = []
+            if for_move:
+                try:
+                    dest = self._resolve_place(for_move)
+                except RefusalError:
+                    dest = None
+                if dest is not None and dest["id"] != player["location_id"]:
+                    route = self.conn.execute(
+                        "SELECT travel_minutes FROM routes WHERE from_place_id = ? AND to_place_id = ?",
+                        (player["location_id"], dest["id"]),
+                    ).fetchone()
+                    if route is not None:
+                        arr_time = add_duration(now, minutes=int(route["travel_minutes"]))
+                        at_risk = commitments_at_risk(
+                            self.conn,
+                            pid,
+                            sim_time=now,
+                            action_kind="move",
+                            target_place_id=str(dest["id"]),
+                            target_time=arr_time,
+                        )
+            elif for_wait:
+                try:
+                    secs = parse_duration_seconds(for_wait, now_iso=now)
+                except ValueError:
+                    secs = 0
+                if secs > 0:
+                    target_time = add_duration(now, seconds=secs)
+                    at_risk = commitments_at_risk(
+                        self.conn,
+                        pid,
+                        sim_time=now,
+                        action_kind="wait",
+                        target_time=target_time,
+                    )
+            out = {
+                "time": now,
+                "active": active,
+                "at_risk": at_risk,
+            }
+            return project_output_for_viewer(self.conn, pid, out, storyteller=False)
 
     def wait(self, duration_spec: str, *, through: bool = False) -> dict[str, Any]:
         with self._write_tx():

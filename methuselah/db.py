@@ -503,6 +503,7 @@ CREATE TABLE IF NOT EXISTS jobs (
     job_kind TEXT NOT NULL DEFAULT 'shift',
     repeatable INTEGER NOT NULL DEFAULT 0,
     meal_included INTEGER NOT NULL DEFAULT 0,
+    partial_pay INTEGER NOT NULL DEFAULT 0,
     slot TEXT,
     max_per_day INTEGER NOT NULL DEFAULT 1,
     completed_today_count INTEGER NOT NULL DEFAULT 0,
@@ -744,6 +745,9 @@ def _ensure_column_migrations(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE people ADD COLUMN life_json TEXT NOT NULL DEFAULT '{}'")
     if "requests_json" not in cols:
         conn.execute("ALTER TABLE people ADD COLUMN requests_json TEXT NOT NULL DEFAULT '[]'")
+    job_cols = {r["name"] for r in conn.execute("PRAGMA table_info(jobs)").fetchall()}
+    if "partial_pay" not in job_cols:
+        conn.execute("ALTER TABLE jobs ADD COLUMN partial_pay INTEGER NOT NULL DEFAULT 0")
 
 
 def init_schema(conn: sqlite3.Connection) -> None:
