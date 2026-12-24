@@ -2716,7 +2716,10 @@
           "ship",
           "$ship",
           "last hand",
-          "quit"
+          "quit",
+          "held",
+          "held last time",
+          "last time"
         ],
         "says": "(His hand eases the bunk curtain half shut.) \"I don't know you. If you're asking about $berth, go ask the crew.\"",
         "when": [
@@ -2768,7 +2771,10 @@
           "ship",
           "$ship",
           "last hand",
-          "quit"
+          "quit",
+          "held",
+          "held last time",
+          "last time"
         ],
         "says": "Inner cargo door leaks in vacuum. Starts at 0.2 kPa an hour in week one, climbs to 1.1 by week nine. Crew bunks on the other side. The air plant covered it last run, barely.",
         "when": [
@@ -4057,10 +4063,10 @@
       },
       {
         "ask": [
-          "ship",
           "$ship",
           "$first_mate",
           "$captain",
+          "crew",
           "neighbours",
           "neighbors"
         ],
@@ -4078,9 +4084,13 @@
           "door",
           "seal",
           "leak",
-          "readings"
+          "readings",
+          "held",
+          "held last time",
+          "last time",
+          "mutter"
         ],
-        "says": "I just haul net straps and keep my head down. Talk to $first_mate if you want to ask about the bay.",
+        "says": "Just talk about the inner cargo door—I just haul net straps and keep my head down. Talk to $first_mate if you want to ask about the bay.",
         "when": [
           {
             "type": "not",
@@ -4119,9 +4129,13 @@
           "door",
           "seal",
           "leak",
-          "readings"
+          "readings",
+          "held",
+          "held last time",
+          "last time",
+          "mutter"
         ],
-        "says": "I watched the bay gauges on my shift. The readings $former_hand recorded were real—I saw the needle creep too.",
+        "says": "It was the inner cargo door seal. People kept saying it held last run, but I watched the bay gauges on my shift—the readings $former_hand recorded were real, I saw the needle creep too.",
         "when": [
           {
             "type": "any",
@@ -5036,7 +5050,7 @@
           "credit",
           "slate"
         ],
-        "says": "She's tied up at $berth, leaves Friday if she fills her last spot. I carry their crew tab on my slate—640 unpaid—so take my advice knowing I only see that money if the ship sails.",
+        "says": "She's tied up at $berth, leaves Friday if she fills her last spot. I carry their crew tab on my slate—640 unpaid—so weigh anything I say about her knowing I only see that money if the ship sails.",
         "when": [
           {
             "type": "ship_status",

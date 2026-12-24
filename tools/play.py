@@ -59,7 +59,7 @@ from tools.runtime.models import (  # noqa: E402
 DEFAULT_MODEL = "gemini-helium-high"
 DEFAULT_VERIFIER_MODEL = "gemini-helium-low"
 DEFAULT_CHAT_WINDOW = 6
-MAX_COMMAND_ROUNDS = 4
+MAX_COMMAND_ROUNDS = 6
 MAX_COMMANDS_PER_ROUND = 4
 LONG_TIME_MINUTES = 30
 LONG_WAIT_SECONDS = 3600
@@ -170,7 +170,7 @@ You are a strict consent checker for a text RPG. You see ONLY a pending game act
 Decide whether the player is genuinely, unconditionally agreeing RIGHT NOW to carry out THIS EXACT proposal as written.
 
 PROPOSAL:
-{proposal_json}
+{proposal_json}{completed_this_turn_block}
 
 STORYTELLER'S LAST MESSAGE TO THE PLAYER:
 {last_storyteller_line}
@@ -183,6 +183,7 @@ Rules:
 - Answer "yes" ONLY when the player clearly and genuinely commits to THIS EXACT proposal (same action, same recipient/target, same cost/price, same pay, same duration) right now, with no unmet condition.
 - Check what the player is replying to: if the storyteller's last message asked an unrelated question (about another topic, person, or offer) and did NOT ask about THIS proposal, then a generic "Sure", "Yes", or "Sounds good" answers THAT message rather than this proposal -> answer "no" or "unclear", unless the player's own line explicitly names and commits to THIS proposal.
 - When the storyteller's last message (or opening) already stated the price of a small plain purchase (like a bowl of noodles or cup of tea) and the player asks for it directly ("A bowl, please", "Tea, then"), that is "yes".
+- When the proposal is a zero-scrip-cost, already-known open job (`job_take` or `job_work`) named or clearly referred to by the player, a plain statement that they are here or back to do it (including after earlier steps in this same turn such as sleeping and walking there have already run under COMPLETED EARLIER THIS TURN) is "yes". Never apply this shortcut to spending scrip, contracts, promises, disclosures, or any unnamed job; hedged near misses ("maybe", "might come back", "if I feel up to it") or questions are still "no" or "unclear".
 - When the proposal is a wait or sleep whose `until_time` matches the clock time the player named (e.g. "until 18:00", "yes. wake me at 18:00", "turn in for a 05:30 wake"), ordinary phrasing about waking at that time or waking if anything urgent happens is a plain "yes".
 - An incidental unrelated question, comment, or next-step plan alongside a clear commitment (e.g. "Yes, put the 6 scrip through, then I'll head out" or "Deal—by the way, where's Dov?") is still "yes".
 - Answer "no" when the player declines, refuses, defers ("later", "not now", "when can I start?"), uses sarcasm/irony, jokes instead of agreeing, asks only a question without committing, or only quotes someone else's words without agreeing themselves.
@@ -568,8 +569,19 @@ def build_verifier_prompt(
         str(last_storyteller_line if last_storyteller_line is not None else proposal.get("last_storyteller_line") or "").strip()
         or "(none)"
     )
+    completed_steps = [
+        str(s).strip()
+        for s in (proposal.get("completed_this_turn") or [])
+        if str(s).strip()
+    ]
+    completed_block = (
+        "\n\nCOMPLETED EARLIER THIS TURN:\n" + "\n".join(f"- {s}" for s in completed_steps)
+        if completed_steps
+        else ""
+    )
     return VERIFIER_PROMPT_TEMPLATE.format(
         proposal_json=json.dumps(compact, ensure_ascii=False, indent=2),
+        completed_this_turn_block=completed_block,
         last_storyteller_line=st_ctx,
         player_line=player_line.strip(),
     )
@@ -1130,12 +1142,15 @@ def check_direct_command_allowed(
     agree_quote: str | None = None,
     scene_json: dict[str, Any] | None = None,
     last_storyteller_line: str | None = None,
+    completed_this_turn: list[str] | None = None,
     verifier_fn: VerifierCallable | None = None,
 ) -> tuple[bool, str]:
     """Guard every non-allowlisted direct command using `--agree` + consent verifier (no word lists)."""
     desc = _direct_command_descriptor(argv, scene_json=scene_json)
     if desc is None:
         return True, "ok"
+    if completed_this_turn:
+        desc["completed_this_turn"] = list(completed_this_turn)
 
     line = (player_line or "").strip()
     if not quote_in_player_line(agree_quote, line):
@@ -1417,8 +1432,8 @@ _COMMAND_USAGE_DOCS: dict[str, str] = {
     "course": '`["course", "list"]`, `["course", "enroll", "<course-id>"]`, `["course", "drill", "<course-id>", "--agree", "<exact words>"]`, `["course", "exam", "<course-id>", "--agree", "<exact words>"]`.',
     "salvage": '`["salvage", "status"]`, `["salvage", "strip", "<lot-id>", "--mode", "careful|fast"]` (at Repair Yard), `["salvage", "filing", "<wreck-id>"]` / `["salvage", "ticket", "<wreck-id>"]` (at Claims Exchange), `["salvage", "launch", "<wreck-id>"]` (with Sanaa Haddad aboard Second Thought), and while on a wreck (`scene.active_salvage`): `["salvage", "inspect", "<comp-id>"]`, `["salvage", "work", "<comp-id>", "--mode", "careful|fast"]`, `["salvage", "decide", "<find-id>", "<choice-id>"]`, `["salvage", "return"]`. Every available salvage step is listed in `scene.available_here`.',
     "skills": '`["skills"]` — view the player\'s skill ranks, practice, references, and certificates.',
-    "masters": '`["masters"]` or `["masters", "<skill>"]` — list known masters and apprenticeship terms.',
-    "apprentice": '`["apprentice", "list"]`, `["apprentice", "ask", "<master>", "<skill>"]`, `["apprentice", "take", "<person>", "<skill>"]`, `["apprentice", "train", "<id>", "--agree", "<exact words>"]`, `["apprentice", "end", "<id>", "--agree", "<exact words>"]`.',
+    "masters": '`["masters"]` or `["masters", "--skill", "<skill>"]` — list known masters and apprenticeship terms.',
+    "apprentice": '`["apprentice", "list"]`, `["apprentice", "ask", "<master>", "--skill", "<skill>", "--fee", "<N>"]`, `["apprentice", "take", "<person>", "--skill", "<skill>"]`, `["apprentice", "train", "<id>", "--agree", "<exact words>"]`, `["apprentice", "end", "<id>", "--agree", "<exact words>"]`.',
     "contract": '`["contract", "show"]`, `["contract", "offer", "<id>"]`, `["contract", "sign", "<id>", "--agree", "<exact words>"]`, `["contract", "cancel", "<id>", "--agree", "<exact words>"]`.',
     "promise": '`["promise", "list"]`, `["promise", "add", "--to", "<person>", "--text", "<text>"]`, `["promise", "keep", "<id>", "--agree", "<exact words>"]`, `["promise", "break", "<id>", "--agree", "<exact words>"]`.',
     "heir": '`["heir", "name", "<person>"]` — name an heir.',
@@ -2332,6 +2347,27 @@ class PlaySession:
                         snap["includes_meal"] = bool(offer["includes_meal"])
                     self.known_terms[key] = snap
                     added[key] = snap
+            elif cmd[0] == "masters":
+                for m in data.get("masters") or []:
+                    if not isinstance(m, dict) or not m.get("skill_id"):
+                        continue
+                    fee_v = int(m.get("typical_fee") or 0)
+                    sid = str(m["skill_id"])
+                    if fee_v > 0:
+                        for mid_cand in (m.get("person_id"), m.get("ref"), m.get("display")):
+                            norm_m = _normalize_payee_id(str(mid_cand or ""))
+                            if norm_m:
+                                key = f"apprentice:{norm_m}:{sid}"
+                                snap = {
+                                    "action": "apprentice_ask",
+                                    "money": fee_v,
+                                    "pay": 0,
+                                    "minutes": 0,
+                                    "irreversible": True,
+                                    "dangerous": False,
+                                }
+                                self.known_terms[key] = snap
+                                added[key] = snap
             elif cmd[0] == "course" and len(cmd) >= 2 and cmd[1] == "list":
                 for co in data.get("courses") or []:
                     if not isinstance(co, dict) or not co.get("id"):
@@ -2406,6 +2442,22 @@ class PlaySession:
                         }
                         self.known_terms[key] = snap
                         added[key] = snap
+                elif kind == "teacher" and item.get("skill") and price_v > 0 and _num_mentioned(price_v):
+                    sid = str(item["skill"])
+                    for mid_cand in (item.get("master_id"), item.get("with")):
+                        norm_m = _normalize_payee_id(str(mid_cand or ""))
+                        if norm_m:
+                            key = f"apprentice:{norm_m}:{sid}"
+                            snap = {
+                                "action": "apprentice_ask",
+                                "money": price_v,
+                                "pay": 0,
+                                "minutes": 0,
+                                "irreversible": True,
+                                "dangerous": False,
+                            }
+                            self.known_terms[key] = snap
+                            added[key] = snap
                 elif kind == "course" and item.get("id") and price_v > 0 and _num_mentioned(price_v):
                     key = f"course:{item['id']}"
                     snap = {
@@ -2721,9 +2773,23 @@ class PlaySession:
                     break
         if argv and argv[0] == "course" and len(argv) >= 3 and argv[1] in ("enroll", "exam"):
             meta["course_id"] = argv[2]
-        if argv and argv[0] == "apprentice" and len(argv) >= 4 and argv[1] == "ask":
-            meta["master"] = argv[2]
-            meta["skill"] = argv[3]
+        if argv and argv[0] == "apprentice" and len(argv) >= 3 and argv[1] == "ask":
+            if data.get("master"):
+                meta["master"] = str(data["master"])
+            else:
+                meta["master"] = argv[2]
+            if data.get("skill"):
+                meta["skill"] = str(data["skill"])
+            else:
+                for idx, tok in enumerate(argv):
+                    if tok == "--skill" and idx + 1 < len(argv):
+                        meta["skill"] = argv[idx + 1]
+                        break
+                    if tok.startswith("--skill="):
+                        meta["skill"] = tok.split("=", 1)[1]
+                        break
+                if not meta.get("skill") and len(argv) >= 4 and not argv[3].startswith("-"):
+                    meta["skill"] = argv[3]
         if argv and argv[0] == "act" and len(argv) >= 2:
             meta["action_id"] = " ".join(argv[1:])
         if argv and argv[0] == "request" and len(argv) >= 3 and argv[1] == "do":
@@ -2898,6 +2964,7 @@ class PlaySession:
         scene_json: dict[str, Any],
         created_this_turn: set[str],
         warned_this_turn: set[str],
+        completed_this_turn: list[str] | None = None,
     ) -> tuple[dict[str, Any], dict[str, Any] | None]:
         """Strip --agree, validate, enforce commitment & consent gates, rewrite --by-player, and execute."""
         stripped_argv, agree_quote = extract_agree_quote(raw_argv)
@@ -2938,6 +3005,7 @@ class PlaySession:
                 agree_quote=agree_quote,
                 scene_json=scene_json,
                 last_storyteller_line=last_st_line,
+                completed_this_turn=completed_this_turn,
                 verifier_fn=self.verifier_fn,
             )
             if not ok_direct:
@@ -2964,8 +3032,11 @@ class PlaySession:
                 }, None
             pid = cleaned[1]
             pmeta = self._lookup_proposal(pid, scene_json)
+            pmeta_for_check = dict(pmeta) if isinstance(pmeta, dict) else pmeta
+            if isinstance(pmeta_for_check, dict) and completed_this_turn:
+                pmeta_for_check["completed_this_turn"] = list(completed_this_turn)
             allowed, deny_reason = check_confirm_allowed(
-                pmeta,
+                pmeta_for_check,
                 player_line,
                 created_this_turn=(pid in created_this_turn),
                 agree_quote=agree_quote,
@@ -3027,6 +3098,7 @@ class PlaySession:
         command_results: list[dict[str, Any]] = []
         proposals_created_this_turn: dict[str, dict[str, Any]] = {}
         created_ids_this_turn: set[str] = set()
+        completed_steps_this_turn: list[str] = []
         warned_before_turn = set(self.warned_commitments)
         warned_this_turn: set[str] = set()
 
@@ -3261,14 +3333,24 @@ class PlaySession:
                             scene_json=scene_json,
                             created_this_turn=created_ids_this_turn,
                             warned_this_turn=warned_this_turn,
+                            completed_this_turn=completed_steps_this_turn,
                         )
                         engine_seconds += float(res.get("duration_seconds") or 0.0)
                         command_results.append(res)
                         if not res.get("rejected"):
                             ran_any_engine = True
-                            if raw_cmd and raw_cmd[0] == "talk":
-                                out_data = (res.get("output") or {}).get("data")
-                                if isinstance(out_data, dict):
+                            out_data = (res.get("output") or {}).get("data")
+                            if isinstance(out_data, dict) and raw_cmd:
+                                if raw_cmd[0] == "move":
+                                    pl_name = str(out_data.get("name") or out_data.get("place") or raw_cmd[1])
+                                    t_now = str(out_data.get("time") or "")
+                                    t_hhmm = f" (now {t_now[11:16]})" if len(t_now) >= 16 else ""
+                                    completed_steps_this_turn.append(f"Walked to {pl_name}{t_hhmm}")
+                                elif raw_cmd[0] in ("wait", "advance"):
+                                    t_now = str(out_data.get("time") or "")
+                                    t_hhmm = t_now[11:16] if len(t_now) >= 16 else t_now
+                                    completed_steps_this_turn.append(f"Waited/slept until {t_hhmm}")
+                                elif raw_cmd[0] == "talk":
                                     fq = _extract_fresh_npc_question(
                                         out_data,
                                         already_raised_questions=already_raised_questions,

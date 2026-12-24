@@ -2175,6 +2175,16 @@ class Engine:
             if not res.get("stopped_for_decision"):
                 player_now = self._player_row()
                 if player_now["status"] == "alive" and player_now["ship_id"] is None:
+                    learned_moment = skills_mod.maybe_ambient_learned_moment(
+                        self.conn,
+                        self.log,
+                        player_id=player_now["id"],
+                        place_id=player_now["location_id"],
+                        sim_time=self._current_time(),
+                        waited_seconds=seconds,
+                    )
+                    if learned_moment is not None:
+                        res.setdefault("notices", []).append(learned_moment)
                     friend_visit = maybe_friend_comes_to_find_player(
                         self.conn,
                         self.log,
@@ -2192,6 +2202,47 @@ class Engine:
                             "place": friend_visit["place"],
                             "note": note_txt,
                         }
+            # Summarize any daily living costs quietly charged during this wait (without interrupting waits).
+            pid_now = self._player_id()
+            lc_rows = self.conn.execute(
+                """
+                SELECT sim_time, payload_json FROM events
+                WHERE seq > ? AND event_type = 'ledger_posted' AND actor_id = ?
+                ORDER BY seq ASC
+                """,
+                (before_seq, pid_now),
+            ).fetchall()
+            lc_items: list[dict[str, Any]] = []
+            lc_total = 0
+            for lr in lc_rows:
+                try:
+                    lp = json.loads(lr["payload_json"])
+                except (ValueError, TypeError):
+                    continue
+                if lp.get("entry_type") != "living_costs":
+                    continue
+                amt = 0
+                for ln in lp.get("lines") or []:
+                    if str(ln.get("account_id") or "") == pid_now and int(ln.get("delta") or 0) < 0:
+                        amt += -int(ln["delta"])
+                if amt > 0:
+                    lc_total += amt
+                    lc_items.append({
+                        "time": str(lr["sim_time"]),
+                        "amount": amt,
+                        "description": str(lp.get("description") or f"Daily living costs ({amt} scrip)"),
+                    })
+            if lc_items:
+                res["living_costs_taken"] = lc_items
+                if len(lc_items) == 1:
+                    desc = lc_items[0]["description"]
+                    amt = lc_items[0]["amount"]
+                    meal_note = "; meals covered rations" if "rations" not in desc.lower() else ""
+                    res["living_costs_summary"] = f"Overnight living costs: {amt} scrip ({desc}{meal_note})."
+                else:
+                    res["living_costs_summary"] = (
+                        f"Daily living costs over {len(lc_items)} days: {lc_total} scrip total."
+                    )
             if res.get("events_processed", 0) > 0:
                 changes = world_changes_since(self.conn, self._player_id(), start_ts, since_seq=before_seq)
                 if changes:
@@ -2668,7 +2719,7 @@ class Engine:
                             break
                     raise RefusalError(
                         f"Do not use plain pay for training with {target_label}; "
-                        f"use: apprentice ask {target_label} {chosen_sk} --fee {amount}."
+                        f"use: apprentice ask {target_label} --skill {chosen_sk} --fee {amount}."
                     )
                 raise RefusalError(
                     f"{target_label} does not sell lessons or shop talk through plain payment; "
@@ -3808,7 +3859,7 @@ class Engine:
         master_query: str,
         skill_id: str,
         *,
-        fee: int = 0,
+        fee: int | None = None,
     ) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
@@ -3824,7 +3875,7 @@ class Engine:
                 master_row=master,
                 apprentice_row=player,
                 skill_id=skill_id,
-                fee=int(fee),
+                fee=int(fee) if fee is not None else None,
                 sim_time=now,
                 player_is_master=False,
             )
@@ -3839,7 +3890,7 @@ class Engine:
                 )
             fee_txt = f" for {actual_fee} scrip" if actual_fee > 0 else f" ({decision['reason_kind']})"
             summary = f"Start {skill_id} apprenticeship under {person_ref_token(master['id'])}{fee_txt}"
-            return self._create_proposal(
+            prop = self._create_proposal(
                 action_type="apprentice_ask",
                 summary=summary,
                 params={
@@ -3849,6 +3900,10 @@ class Engine:
                 },
                 cost={"money": actual_fee, "minutes": 0},
             )
+            prop["master"] = str(master["id"])
+            prop["skill"] = str(skill_id)
+            prop["fee"] = actual_fee
+            return prop
 
     def propose_apprentice_take(
         self,

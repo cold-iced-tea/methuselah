@@ -519,6 +519,8 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
         else:
             hdr = f"Time advanced from {format_human_time(data['from_time'])} to {format_human_time(data['time'])}."
         lines = [hdr]
+        if data.get("living_costs_summary"):
+            lines.append(str(data["living_costs_summary"]))
         seen_n: set[str] = set()
         for n in data.get("notices") or []:
             txt = f"Noticed ({format_human_time(n['time'])}): {n['text']}"
@@ -1360,7 +1362,7 @@ def _build_parser() -> argparse.ArgumentParser:
     ap_ask = ap_sub.add_parser("ask")
     ap_ask.add_argument("person", nargs="+")
     ap_ask.add_argument("--skill", required=True)
-    ap_ask.add_argument("--fee", type=int, default=0)
+    ap_ask.add_argument("--fee", type=int, default=None)
     ap_take = ap_sub.add_parser("take")
     ap_take.add_argument("person", nargs="+")
     ap_take.add_argument("--skill", required=True)

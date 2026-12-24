@@ -1,0 +1,32 @@
+{
+  "id": "ring-bonded-dispatch",
+  "title": "Bonded inter-ring courier circuit",
+  "employer_id": "amara-ndiaye",
+  "location_id": "docks-concourse",
+  "pay": 58,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "bonded-dispatch",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": false,
+  "skill_id": "courier-craft",
+  "difficulty": 2,
+  "requires": {
+    "or_proof": [
+      {
+        "skill": {
+          "id": "courier-craft",
+          "min_rank": "competent"
+        }
+      },
+      {
+        "reference_from": "amara-ndiaye",
+        "skill_id": "courier-craft"
+      }
+    ]
+  },
+  "notes": "Signed chain-of-custody packet runs between the Docks Concourse, Port Office, and Ring desks for Amara Ndiaye. Requires competent courier craft or Amara Ndiaye's written reference. Four hours, 58 scrip.",
+  "partial_pay": true
+}

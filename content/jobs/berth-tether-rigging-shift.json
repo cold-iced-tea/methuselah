@@ -1,0 +1,34 @@
+{
+  "id": "berth-tether-rigging-shift",
+  "title": "Pressurised-collar cargo tether and harness rigging",
+  "employer_id": "ibrahim-soro",
+  "location_id": "berths-north",
+  "pay": 72,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "tether-rigging",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": false,
+  "skill_id": "zero-g-rigging",
+  "difficulty": 2,
+  "requires": {
+    "or_proof": [
+      {
+        "skill": {
+          "id": "zero-g-rigging",
+          "min_rank": "competent"
+        }
+      },
+      {
+        "reference_from": "ibrahim-soro"
+      },
+      {
+        "reference_from": "harun-taleb"
+      }
+    ]
+  },
+  "notes": "Pressurised-dock cargo net rigging, load-line balancing, and berth collar tether checks at North Berths (no free-flying tug piloting; no Port Piloting Ticket required). Requires competent zero-g rigging or a written reference from Ibrahim Soro or Harun Taleb. Four hours, 72 scrip.",
+  "partial_pay": true
+}

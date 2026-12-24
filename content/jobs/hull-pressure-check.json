@@ -27,6 +27,6 @@
       }
     ]
   },
-  "notes": "Live vacuum-chamber pressure-hold and flange diagnostics on cargo doors at the repair yard. Requires a Vacuum Safety Certificate plus competent hull fitting or Petra Solis's reference. Four hours, 92 scrip.",
+  "notes": "Vacuum-exposed live chamber pressure-hold and flange diagnostics on cargo doors at the repair yard. Requires BOTH a valid Vacuum Safety Certificate AND either competent hull fitting or Petra Solis's written reference. Four hours, 92 scrip.",
   "partial_pay": false
 }

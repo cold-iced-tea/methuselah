@@ -2951,6 +2951,13 @@ def _build_available_here(
         items.append(entry)
 
     # 2. Teachers & active apprenticeships with masters currently present here
+    from methuselah.skills import (
+        APPRENTICE_REFERENCE_HOURS,
+        APPRENTICE_SESSION_HOURS,
+        next_rank_progress,
+        teacher_bench_hours,
+    )
+
     skill_cat = skill_catalog(conn)
     active_appr_keys: set[tuple[str, str]] = set()
     for arow in conn.execute(
@@ -2962,7 +2969,24 @@ def _build_available_here(
         active_appr_keys.add((mid, sid))
         if mid not in present_rows:
             continue
+        m_row = present_rows[mid]
+        _, m_act = effective_person_location(conn, m_row, sim_time)
+        if "sleeping" in str(m_act or "").lower():
+            continue
+        wp_id, wp_name, bench_hours = teacher_bench_hours(conn, m_row)
+        # Lessons run at the trade's workplace, never in a bunk aisle or off-shift room.
+        if wp_id and place_id != wp_id:
+            continue
         sname = str((skill_cat.get(sid) or {}).get("name") or sid)
+        sessions_done = int(arow["sessions_done"] or 0)
+        hours_done = sessions_done * APPRENTICE_SESSION_HOURS
+        hours_owed = max(0, APPRENTICE_REFERENCE_HOURS - hours_done)
+        prog = next_rank_progress(conn, viewer_id, sid, sim_time, master_id=mid)
+        note_parts = [f"{sessions_done} sessions done ({hours_done}h), {hours_owed}h owed toward reference"]
+        if prog.get("next_rank"):
+            note_parts.append(f"standing: {prog['current_rank']} -> {prog['next_rank']}")
+        if bench_hours:
+            note_parts.append(f"bench hours: {bench_hours}")
         items.append(
             {
                 "kind": "teacher",
@@ -2972,7 +2996,9 @@ def _build_available_here(
                 "skill": sid,
                 "price_scrip": 0,
                 "duration": "3h",
-                "note": f"{int(arow['sessions_done'] or 0)} sessions completed",
+                "workplace": wp_name,
+                "bench_hours": bench_hours or None,
+                "note": "; ".join(note_parts),
                 "command": ["apprentice", "train", str(arow["id"])],
             }
         )
@@ -3009,16 +3035,25 @@ def _build_available_here(
             if not is_met and not has_public_rep:
                 continue
             fee = int(sdef.get("apprentice_fee", 240))
+            wp_id, wp_name, bench_hours = teacher_bench_hours(conn, present_rows[mid])
+            note_bits = ["fee waived with strong trust or debt"]
+            if wp_name and bench_hours:
+                note_bits.append(f"lessons at {wp_name} ({bench_hours})")
+            elif wp_name:
+                note_bits.append(f"lessons at {wp_name}")
             items.append(
                 {
                     "kind": "teacher",
                     "name": f"Apprenticeship in {sdef.get('name', sid)}",
                     "with": person_ref_token(mid),
+                    "master_id": mid if is_met else None,
                     "skill": sid,
                     "price_scrip": fee,
                     "duration": "3h sessions",
-                    "note": "fee waived with strong trust or debt",
-                    "command": ["apprentice", "ask", _cmd_person(mid), sid],
+                    "workplace": wp_name,
+                    "bench_hours": bench_hours or None,
+                    "note": "; ".join(note_bits),
+                    "command": ["apprentice", "ask", _cmd_person(mid), "--skill", sid, "--fee", str(fee)],
                 }
             )
 
@@ -3327,7 +3362,7 @@ def view_scene(
                 enriched["remembered_answers"] = [
                     {"question": a["question"], "answer": a["answer"]} for a in p_ans
                 ]
-            p_mem = person_memory_for_viewer(conn, viewer_id, prow, met_ids_scene)
+            p_mem = person_memory_for_viewer(conn, viewer_id, prow, met_ids_scene, sim_time=sim_time)
             from methuselah.recap import extract_agreed_talk_plans
             p_plans = extract_agreed_talk_plans(conn, viewer_id, person_id=str(prow["id"]))
             if p_mem is not None:

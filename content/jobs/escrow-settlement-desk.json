@@ -1,0 +1,34 @@
+{
+  "id": "escrow-settlement-desk",
+  "title": "Claims Exchange escrow reconciliation shift",
+  "employer_id": "farid-mensah",
+  "location_id": "claims-exchange",
+  "pay": 76,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "escrow-desk",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": true,
+  "skill_id": "brokerage-and-escrow",
+  "difficulty": 2,
+  "requires": {
+    "or_proof": [
+      {
+        "skill": {
+          "id": "brokerage-and-escrow",
+          "min_rank": "competent"
+        }
+      },
+      {
+        "reference_from": "farid-mensah"
+      },
+      {
+        "reference_from": "chidi-okonkwo"
+      }
+    ]
+  },
+  "notes": "Reconciling freight escrow tallies, lien releases, and claim settlement sheets at the Claims Exchange. Requires competent brokerage & escrow standing or a written reference from Farid Mensah or Chidi Okonkwo. Four hours while open (08:00-18:00), 76 scrip.",
+  "partial_pay": true
+}

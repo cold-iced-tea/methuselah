@@ -3701,9 +3701,36 @@ def execute_talk(
     if not pure_greeting and not small_talk and not newly_refused and positive_text:
         only_generic_self = bool(selected_topics) and all(
             str(t.get("key") or "").startswith("topic:")
-            and any(w in (t.get("matched_triggers") or []) for w in ("self", "work", "salvage", "second thought", "broker"))
+            and any(w in (t.get("matched_triggers") or []) for w in ("self", "work", "salvage", "second thought", "broker", "places", "yard", "repair yard"))
             for t in selected_topics
         )
+        if outcome == "no_answer" or only_generic_self:
+            from methuselah.skills import apprenticeship_talk_context
+
+            appr_hit = apprenticeship_talk_context(
+                conn,
+                npc,
+                player_row,
+                positive_text,
+                sim_time,
+            )
+            if appr_hit is not None:
+                akey = f"apprentice:{appr_hit['subject']}"
+                if outcome != "no_answer":
+                    selected_topics = []
+                    delivered_topic_keys = []
+                if akey not in delivered_topic_keys:
+                    selected_topics.append({
+                        "key": akey,
+                        "kind": "apprenticeship",
+                        "says": appr_hit["says"],
+                        "conveys": appr_hit["conveys"],
+                        "matched_triggers": [appr_hit["subject"]],
+                        "score": 12,
+                    })
+                    delivered_topic_keys.append(akey)
+                    outcome = "answered"
+
         if outcome == "no_answer" or only_generic_self:
             from methuselah.salvage import salvage_talk_context
 

@@ -1,0 +1,32 @@
+{
+  "id": "airlock-suit-bench-check",
+  "title": "Pressurised suit-collar and valve bench check",
+  "employer_id": "petra-solis",
+  "location_id": "repair-yard",
+  "pay": 64,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "suit-bench",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": true,
+  "skill_id": "vacuum-operations",
+  "difficulty": 2,
+  "requires": {
+    "or_proof": [
+      {
+        "skill": {
+          "id": "vacuum-operations",
+          "min_rank": "competent"
+        }
+      },
+      {
+        "reference_from": "petra-solis",
+        "skill_id": "vacuum-operations"
+      }
+    ]
+  },
+  "notes": "Pressurised-side bench checks of suit neck rings, glove cuffs, and lock bleed valves inside the Repair Yard (no vacuum exposure, no Vacuum Safety Certificate required). Requires competent vacuum operations or Petra Solis's written reference. Four hours while open (06:00-22:00), 64 scrip.",
+  "partial_pay": true
+}

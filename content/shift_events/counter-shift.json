@@ -1,73 +1,369 @@
 {
   "id": "counter-shift",
-  "job_ids": ["counter-shift"],
+  "job_ids": [
+    "counter-shift",
+    "counter-stock-and-prep"
+  ],
   "skill_id": "galley-craft",
   "events": [
-    {"id": "cs-01", "kind": "rush", "text": "Six off-shift rail handlers pile onto the stools at once, all ordering ginger broth and extra chili oil before the north lift doors close.", "skilled_notice": "You pre-warm six bowls on the steam rail so every pour lands hot together."},
-    {"id": "cs-02", "kind": "equipment", "text": "The pressurized tea kettle's whistle valve sticks halfway open, filling the bay with cardamom steam until you tap the collar free with a wooden spoon.", "skilled_notice": "You spot salt crust building on the valve seat and wipe it clear so it won't stick again."},
-    {"id": "cs-03", "kind": "craft", "text": "A fresh brick of vat-grown algae flour arrives packed tighter than usual; it takes patient whisking in 0.03 g to keep dry puffs from drifting across the lamps."},
-    {"id": "cs-04", "kind": "people", "text": "An elderly ring-farm courier pays in worn brass-rimmed scrip chits and lingers over bitter green tea, trading weather notes about Occator's dust shutters."},
-    {"id": "cs-05", "kind": "oddity", "text": "A stray droplet of sesame oil escapes a ladle and hangs at eye level like a tiny amber marble until a customer snaps it out of the air with a chopstick tip."},
-    {"id": "cs-06", "kind": "equipment", "text": "The magnetic bowl strip under seat four loses hold; you wedge a thin rubber shim behind the plate so bowls stop drifting when sleeves brush past."},
-    {"id": "cs-07", "kind": "rush", "time_of_day": ["morning", "night"], "text": "Two tram crews coming off night maintenance flood the counter for thick mushroom noodles, leaving the soup pot down to the bottom rivet."},
-    {"id": "cs-08", "kind": "craft", "text": "You roast crushed coriander and dried garlic in the hooded pan until the whole concourse corner smells like real Earth spice instead of recycled air.", "skilled_notice": "You pull the pan ten seconds early so the residual heat finishes the toast without scorching."},
-    {"id": "cs-09", "kind": "people", "text": "A nervous first-time belt hand drops their spoon twice in slow motion, blushing redder each time while the older loaders pretend not to watch."},
-    {"id": "cs-10", "kind": "hazard", "text": "A hairline crack appears along the hot-water feed coupler; you shut the bypass tap before a scalding bead can spray across the prep board.", "skilled_notice": "You wrap fresh tape on the threads and flag the coupler for a full replacement tonight."},
-    {"id": "cs-11", "kind": "craft", "text": "Oyster mushrooms from the Inner Rings vat come in plump and pale; slicing them paper-thin lets one basket stretch through twelve extra bowls."},
-    {"id": "cs-12", "kind": "people", "text": "Two dock inspectors argue quietly over berth priority while splitting a double order of fried dough strips and arguing about who paid yesterday."},
-    {"id": "cs-13", "kind": "equipment", "text": "The grease trap beneath the hood chimes full mid-shift; swapping the sealed canister cleanly keeps oil mist from fogging the counter glass."},
-    {"id": "cs-14", "kind": "rush", "text": "A shift bell rings early on the freight spine and nine workers line up three deep for grab-and-go lidded broth cups."},
-    {"id": "cs-15", "kind": "oddity", "text": "Someone leaves a tiny folded foil crane clipped to the napkin rail beside an exact six-scrip payment and vanishes down the concourse."},
-    {"id": "cs-16", "kind": "craft", "time_of_day": ["morning"], "text": "You test the morning brine by smell and catch a heavy mineral tang from the station water line, cutting it with extra charred onion and black pepper.", "skilled_notice": "Regulars remark the broth tastes brighter than usual despite the flat water cycle."},
-    {"id": "cs-17", "kind": "people", "text": "A pair of clinic orderlies up from the Rings ask for three extra-hot tea flasks to carry back before the spinning ward shift changes."},
-    {"id": "cs-18", "kind": "equipment", "text": "The receipt stylus runs dry halfway through a busy tab; you switch cleanly to grease-pencil marks on the laminate strip without losing a single bowl."},
-    {"id": "cs-19", "kind": "hazard", "text": "A stack of damp bowls locks together from suction; coaxing them apart over the warm rail avoids cracking the ceramic lip."},
-    {"id": "cs-20", "kind": "people", "text": "An off-duty bot mechanic sits at the end stool sketching gear teeth on a napkin while nursing a second mug of spiced black tea."},
-    {"id": "cs-21", "kind": "craft", "time_of_day": ["afternoon"], "text": "You simmer leftover mushroom stems with kelp strips into a dark glaze that rescues a thin afternoon batch of noodle stock."},
-    {"id": "cs-22", "kind": "rush", "text": "A carrier supply barge unloads nearby and hungry tug hands fill every stool for forty straight minutes of ladle-and-lid work."},
-    {"id": "cs-23", "kind": "equipment", "text": "One of the induction coils flickers under the small sauce pan; moving the stock over to the center ring keeps the simmer steady until reset."},
-    {"id": "cs-24", "kind": "people", "text": "A young courier trades gossip about a delayed tram at Occator for a heel of warm flatbread and a cup of broth dregs."},
-    {"id": "cs-25", "kind": "oddity", "text": "A crate of real Earth dried ginger root—scarce enough to lock under the counter—arrives for tasting, filling the alcove with sharp lemony heat."},
-    {"id": "cs-26", "kind": "craft", "text": "You fold a fresh batch of noodle dough under the press roller, dialing the thickness down a notch so it cooks in ninety seconds flat.", "skilled_notice": "Shorter boil time keeps the broth clear instead of clouding with starch."},
-    {"id": "cs-27", "kind": "people", "text": "Two tired air-plant sweepers sit shoulder to shoulder, too worn out to talk until the first hot spoonful brings their voices back."},
-    {"id": "cs-28", "kind": "equipment", "text": "The wash-bay rinse nozzle sprays sideways from scale buildup; a quick pin-poke restores a tight jet and saves ten liters of greywater."},
-    {"id": "cs-29", "kind": "hazard", "text": "A swinging tool belt clips the spice rack; you catch the chili jar mid-float before it can shatter against the steel foot-rail."},
-    {"id": "cs-30", "kind": "people", "text": "Near shift end, a quiet regular thanks you for remembering no scallions and slides two extra copper-edge scrip pieces across the rail as a tip."},
-    {"id": "cs-31", "kind": "craft", "text": "You crack whole star anise in a cloth towel with a pot bottom so tiny hulls never drift loose into the concourse air."},
-    {"id": "cs-32", "kind": "equipment", "text": "The spring catch on the chopstick dispenser jams crooked; easing the guide pin back in stops wooden pairs from shooting sideways."},
-    {"id": "cs-33", "kind": "people", "text": "A tug hand with grease up to his elbows asks for a double broth in a spill-proof squeeze mug so he can drink on the apron walk."},
-    {"id": "cs-34", "kind": "hazard", "text": "Steam vents hot when someone cracks the lid latch before the pressure bead drops; you thumb the bleed valve down smoothly before anyone scalds a wrist."},
-    {"id": "cs-35", "kind": "rush", "text": "A ring-lift delay releases twelve commuters together, filling every stool and keeping both ladles moving in tight alternating arcs."},
-    {"id": "cs-36", "kind": "oddity", "text": "A trader from Vesta asks whether Ceres really serves fermented chickpea paste on noodles, tries one spoonful, and immediately orders a second bowl."},
-    {"id": "cs-37", "kind": "craft", "text": "Slicing pickled radish paper-thin on the braced mandoline stretches a single jar through thirty bowls with bright crunch on every rim."},
-    {"id": "cs-38", "kind": "equipment", "text": "The brass drain screen in the wash sink rattles loose; snapping a fresh silicone ring around its lip seals it tight."},
-    {"id": "cs-39", "kind": "people", "text": "Two tired freight clerks split one double bowl of chili noodles and argue amiably over whose handwriting ruined yesterday's berth sheet."},
-    {"id": "cs-40", "kind": "craft", "text": "You toast black sesame seeds under a fine mesh lid until they pop softly like rain on a cargo bulkhead.", "skilled_notice": "Pulling them off the coil at the first nutty scent keeps every seed sweet instead of bitter."},
-    {"id": "cs-41", "kind": "hazard", "text": "A chilled water jug beads heavy condensation that pools near the induction dial; wiping the lip dry keeps the relay from tripping."},
-    {"id": "cs-42", "kind": "rush", "text": "A dock repair crew knocks off early with empty stomachs and clears out the entire tray of steamed algae-flour buns in twelve minutes."},
-    {"id": "cs-43", "kind": "oddity", "text": "A customer pays with an old Mars-minted token by mistake, laughs, and swaps it for proper Ceres scrip after letting you weigh the heavier coin."},
-    {"id": "cs-44", "kind": "equipment", "text": "One overhead rail lamp hums a flat B-note until you twist the retaining bezel a quarter-turn snug."},
-    {"id": "cs-45", "kind": "people", "text": "A quiet welder sits at the far stool eating slowly with left-handed chopsticks, bandaged knuckles resting clear of the hot rim."},
-    {"id": "cs-46", "kind": "craft", "text": "Skimming foam off a fresh pot of kelp-and-mushroom broth with a curved mesh spoon leaves the stock clear as amber glass."},
-    {"id": "cs-47", "kind": "people", "text": "A pair of Ring-farm techs stop in carrying a basket of fresh green chives still smelling of damp compost and trade a bunch for two hot teas."},
-    {"id": "cs-48", "kind": "hazard", "text": "A ceramic mug chips against the bolted counter lip; you sweep every glazed splinter onto damp paper so nobody catches a sliver in their sleeve."},
-    {"id": "cs-49", "kind": "equipment", "text": "The magnetic lid rack tilts under a stacked tray; re-tightening the underside wingnut brings the whole rail dead level."},
-    {"id": "cs-50", "kind": "rush", "text": "Three couriers arrive panting off the spin lift and gulp down lidded cups of spiced ginger tea while checking their delivery timestamps."},
-    {"id": "cs-51", "kind": "craft", "text": "You whisk miso paste in warm broth off the coil before folding it into the kettle so the savory aroma stays bright instead of boiled flat."},
-    {"id": "cs-52", "kind": "oddity", "text": "A visiting surveyor insists on timing how long a stray noodle strand takes to drift from her spoon to the deck plate—three full seconds on the mark."},
-    {"id": "cs-53", "kind": "people", "text": "An apprentice bot fitter asks how you keep broth from climbing the bowl rim when passing it down the rail; showing the slow wrist tilt earns a grin."},
-    {"id": "cs-54", "kind": "equipment", "text": "The wall spice-mill handle slips on its square shaft; wedging a strip of foil tape around the peg gets fresh black pepper grinding again."},
-    {"id": "cs-55", "kind": "craft", "text": "You layer crisp fried shallots under the bowl lid right before handoff so steam never turns them soggy on the walk back to the bays."},
-    {"id": "cs-56", "kind": "hazard", "text": "A loose boot-strip bolt catches a customer's heel at the counter step; flagging it with yellow tape and tightening the head prevents a spill."},
-    {"id": "cs-57", "kind": "rush", "text": "A carrier supply briefing lets out nearby, packing the rail shoulder-to-shoulder for twenty minutes of rapid-fire tea and noodle pours."},
-    {"id": "cs-58", "kind": "people", "text": "A weathered purser compliments the ginger heat and asks if the counter ever sells dry spice packets for long hauls."},
-    {"id": "cs-59", "kind": "craft", "text": "Steeping bitter green tea two degrees cooler than black tea keeps the pot clean and grassy instead of harsh on the tongue.", "skilled_notice": "You judge kettle temperature by the quiet simmer sound without checking the dial."},
-    {"id": "cs-60", "kind": "equipment", "text": "The towel warmer door latch sticks warm; a quick swipe of dry cloth along the silicone seal frees it without a tug."},
-    {"id": "cs-61", "kind": "oddity", "text": "Someone sketches a tiny map of the North Berths on the condensation along the sneeze-guard and rubs it out with a sheepish smile."},
-    {"id": "cs-62", "kind": "people", "text": "Two off-shift clinic orderlies talk softly over warm broth bowls, rubbing the 1 g stiffness out of their calves."},
-    {"id": "cs-63", "kind": "craft", "text": "Rolling leftover dough trimmings into thick hand-torn ribbons gives the last half-hour crowd a hearty, chewy special with zero flour wasted."},
-    {"id": "cs-64", "kind": "hazard", "text": "A pressurized vinegar squeeze-bottle burps when opened too quick; cracking the cap away from the prep board keeps the mist off the clean bowls."},
-    {"id": "cs-65", "kind": "equipment", "text": "You descale the tea-spout strainer under hot water until every pinhole sprays a clean, straight stream into the mug."},
-    {"id": "cs-66", "kind": "people", "text": "As you wipe the bolted rail down bright, a dock regular taps the counter twice in quiet thanks before heading back to the freight spine."}
+    {
+      "id": "cs-01",
+      "kind": "rush",
+      "text": "Six off-shift rail handlers pile onto the stools at once, all ordering ginger broth and extra chili oil before the north lift doors close.",
+      "skilled_notice": "You pre-warm six bowls on the steam rail so every pour lands hot together."
+    },
+    {
+      "id": "cs-02",
+      "kind": "equipment",
+      "text": "The pressurized tea kettle's whistle valve sticks halfway open, filling the bay with cardamom steam until you tap the collar free with a wooden spoon.",
+      "skilled_notice": "You spot salt crust building on the valve seat and wipe it clear so it won't stick again."
+    },
+    {
+      "id": "cs-03",
+      "kind": "craft",
+      "text": "A fresh brick of vat-grown algae flour arrives packed tighter than usual; it takes patient whisking in 0.03 g to keep dry puffs from drifting across the lamps."
+    },
+    {
+      "id": "cs-04",
+      "kind": "people",
+      "text": "An elderly ring-farm courier pays in worn brass-rimmed scrip chits and lingers over bitter green tea, trading weather notes about Occator's dust shutters."
+    },
+    {
+      "id": "cs-05",
+      "kind": "oddity",
+      "text": "A stray droplet of sesame oil escapes a ladle and hangs at eye level like a tiny amber marble until a customer snaps it out of the air with a chopstick tip."
+    },
+    {
+      "id": "cs-06",
+      "kind": "equipment",
+      "text": "The magnetic bowl strip under seat four loses hold; you wedge a thin rubber shim behind the plate so bowls stop drifting when sleeves brush past."
+    },
+    {
+      "id": "cs-07",
+      "kind": "rush",
+      "time_of_day": [
+        "morning",
+        "night"
+      ],
+      "text": "Two tram crews coming off night maintenance flood the counter for thick mushroom noodles, leaving the soup pot down to the bottom rivet."
+    },
+    {
+      "id": "cs-08",
+      "kind": "craft",
+      "text": "You roast crushed coriander and dried garlic in the hooded pan until the whole concourse corner smells like real Earth spice instead of recycled air.",
+      "skilled_notice": "You pull the pan ten seconds early so the residual heat finishes the toast without scorching."
+    },
+    {
+      "id": "cs-09",
+      "kind": "people",
+      "text": "A nervous first-time belt hand drops their spoon twice in slow motion, blushing redder each time while the older loaders pretend not to watch."
+    },
+    {
+      "id": "cs-10",
+      "kind": "hazard",
+      "text": "A hairline crack appears along the hot-water feed coupler; you shut the bypass tap before a scalding bead can spray across the prep board.",
+      "skilled_notice": "You wrap fresh tape on the threads and flag the coupler for a full replacement tonight."
+    },
+    {
+      "id": "cs-11",
+      "kind": "craft",
+      "text": "Oyster mushrooms from the Inner Rings vat come in plump and pale; slicing them paper-thin lets one basket stretch through twelve extra bowls."
+    },
+    {
+      "id": "cs-12",
+      "kind": "people",
+      "text": "Two dock inspectors argue quietly over berth priority while splitting a double order of fried dough strips and arguing about who paid yesterday."
+    },
+    {
+      "id": "cs-13",
+      "kind": "equipment",
+      "text": "The grease trap beneath the hood chimes full mid-shift; swapping the sealed canister cleanly keeps oil mist from fogging the counter glass."
+    },
+    {
+      "id": "cs-14",
+      "kind": "rush",
+      "text": "A shift bell rings early on the freight spine and nine workers line up three deep for grab-and-go lidded broth cups."
+    },
+    {
+      "id": "cs-15",
+      "kind": "oddity",
+      "text": "Someone leaves a tiny folded foil crane clipped to the napkin rail beside an exact six-scrip payment and vanishes down the concourse."
+    },
+    {
+      "id": "cs-16",
+      "kind": "craft",
+      "time_of_day": [
+        "morning"
+      ],
+      "text": "You test the morning brine by smell and catch a heavy mineral tang from the station water line, cutting it with extra charred onion and black pepper.",
+      "skilled_notice": "Regulars remark the broth tastes brighter than usual despite the flat water cycle."
+    },
+    {
+      "id": "cs-17",
+      "kind": "people",
+      "text": "A pair of clinic orderlies up from the Rings ask for three extra-hot tea flasks to carry back before the spinning ward shift changes."
+    },
+    {
+      "id": "cs-18",
+      "kind": "equipment",
+      "text": "The receipt stylus runs dry halfway through a busy tab; you switch cleanly to grease-pencil marks on the laminate strip without losing a single bowl."
+    },
+    {
+      "id": "cs-19",
+      "kind": "hazard",
+      "text": "A stack of damp bowls locks together from suction; coaxing them apart over the warm rail avoids cracking the ceramic lip."
+    },
+    {
+      "id": "cs-20",
+      "kind": "people",
+      "text": "An off-duty bot mechanic sits at the end stool sketching gear teeth on a napkin while nursing a second mug of spiced black tea."
+    },
+    {
+      "id": "cs-21",
+      "kind": "craft",
+      "time_of_day": [
+        "afternoon"
+      ],
+      "text": "You simmer leftover mushroom stems with kelp strips into a dark glaze that rescues a thin afternoon batch of noodle stock."
+    },
+    {
+      "id": "cs-22",
+      "kind": "rush",
+      "text": "A carrier supply barge unloads nearby and hungry tug hands fill every stool for forty straight minutes of ladle-and-lid work."
+    },
+    {
+      "id": "cs-23",
+      "kind": "equipment",
+      "text": "One of the induction coils flickers under the small sauce pan; moving the stock over to the center ring keeps the simmer steady until reset."
+    },
+    {
+      "id": "cs-24",
+      "kind": "people",
+      "text": "A young courier trades gossip about a delayed tram at Occator for a heel of warm flatbread and a cup of broth dregs."
+    },
+    {
+      "id": "cs-25",
+      "kind": "oddity",
+      "text": "A crate of real Earth dried ginger root—scarce enough to lock under the counter—arrives for tasting, filling the alcove with sharp lemony heat."
+    },
+    {
+      "id": "cs-26",
+      "kind": "craft",
+      "text": "You fold a fresh batch of noodle dough under the press roller, dialing the thickness down a notch so it cooks in ninety seconds flat.",
+      "skilled_notice": "Shorter boil time keeps the broth clear instead of clouding with starch."
+    },
+    {
+      "id": "cs-27",
+      "kind": "people",
+      "text": "Two tired air-plant sweepers sit shoulder to shoulder, too worn out to talk until the first hot spoonful brings their voices back."
+    },
+    {
+      "id": "cs-28",
+      "kind": "equipment",
+      "text": "The wash-bay rinse nozzle sprays sideways from scale buildup; a quick pin-poke restores a tight jet and saves ten liters of greywater."
+    },
+    {
+      "id": "cs-29",
+      "kind": "hazard",
+      "text": "A swinging tool belt clips the spice rack; you catch the chili jar mid-float before it can shatter against the steel foot-rail."
+    },
+    {
+      "id": "cs-30",
+      "kind": "people",
+      "text": "Near shift end, a quiet regular thanks you for remembering no scallions and slides two extra copper-edge scrip pieces across the rail as a tip."
+    },
+    {
+      "id": "cs-31",
+      "kind": "craft",
+      "text": "You crack whole star anise in a cloth towel with a pot bottom so tiny hulls never drift loose into the concourse air."
+    },
+    {
+      "id": "cs-32",
+      "kind": "equipment",
+      "text": "The spring catch on the chopstick dispenser jams crooked; easing the guide pin back in stops wooden pairs from shooting sideways."
+    },
+    {
+      "id": "cs-33",
+      "kind": "people",
+      "text": "A tug hand with grease up to his elbows asks for a double broth in a spill-proof squeeze mug so he can drink on the apron walk."
+    },
+    {
+      "id": "cs-34",
+      "kind": "hazard",
+      "text": "Steam vents hot when someone cracks the lid latch before the pressure bead drops; you thumb the bleed valve down smoothly before anyone scalds a wrist."
+    },
+    {
+      "id": "cs-35",
+      "kind": "rush",
+      "text": "A ring-lift delay releases twelve commuters together, filling every stool and keeping both ladles moving in tight alternating arcs."
+    },
+    {
+      "id": "cs-36",
+      "kind": "oddity",
+      "text": "A trader from Vesta asks whether Ceres really serves fermented chickpea paste on noodles, tries one spoonful, and immediately orders a second bowl."
+    },
+    {
+      "id": "cs-37",
+      "kind": "craft",
+      "text": "Slicing pickled radish paper-thin on the braced mandoline stretches a single jar through thirty bowls with bright crunch on every rim."
+    },
+    {
+      "id": "cs-38",
+      "kind": "equipment",
+      "text": "The brass drain screen in the wash sink rattles loose; snapping a fresh silicone ring around its lip seals it tight."
+    },
+    {
+      "id": "cs-39",
+      "kind": "people",
+      "text": "Two tired freight clerks split one double bowl of chili noodles and argue amiably over whose handwriting ruined yesterday's berth sheet."
+    },
+    {
+      "id": "cs-40",
+      "kind": "craft",
+      "text": "You toast black sesame seeds under a fine mesh lid until they pop softly like rain on a cargo bulkhead.",
+      "skilled_notice": "Pulling them off the coil at the first nutty scent keeps every seed sweet instead of bitter."
+    },
+    {
+      "id": "cs-41",
+      "kind": "hazard",
+      "text": "A chilled water jug beads heavy condensation that pools near the induction dial; wiping the lip dry keeps the relay from tripping."
+    },
+    {
+      "id": "cs-42",
+      "kind": "rush",
+      "text": "A dock repair crew knocks off early with empty stomachs and clears out the entire tray of steamed algae-flour buns in twelve minutes."
+    },
+    {
+      "id": "cs-43",
+      "kind": "oddity",
+      "text": "A customer pays with an old Mars-minted token by mistake, laughs, and swaps it for proper Ceres scrip after letting you weigh the heavier coin."
+    },
+    {
+      "id": "cs-44",
+      "kind": "equipment",
+      "text": "One overhead rail lamp hums a flat B-note until you twist the retaining bezel a quarter-turn snug."
+    },
+    {
+      "id": "cs-45",
+      "kind": "people",
+      "text": "A quiet welder sits at the far stool eating slowly with left-handed chopsticks, bandaged knuckles resting clear of the hot rim."
+    },
+    {
+      "id": "cs-46",
+      "kind": "craft",
+      "text": "Skimming foam off a fresh pot of kelp-and-mushroom broth with a curved mesh spoon leaves the stock clear as amber glass."
+    },
+    {
+      "id": "cs-47",
+      "kind": "people",
+      "text": "A pair of Ring-farm techs stop in carrying a basket of fresh green chives still smelling of damp compost and trade a bunch for two hot teas."
+    },
+    {
+      "id": "cs-48",
+      "kind": "hazard",
+      "text": "A ceramic mug chips against the bolted counter lip; you sweep every glazed splinter onto damp paper so nobody catches a sliver in their sleeve."
+    },
+    {
+      "id": "cs-49",
+      "kind": "equipment",
+      "text": "The magnetic lid rack tilts under a stacked tray; re-tightening the underside wingnut brings the whole rail dead level."
+    },
+    {
+      "id": "cs-50",
+      "kind": "rush",
+      "text": "Three couriers arrive panting off the spin lift and gulp down lidded cups of spiced ginger tea while checking their delivery timestamps."
+    },
+    {
+      "id": "cs-51",
+      "kind": "craft",
+      "text": "You whisk miso paste in warm broth off the coil before folding it into the kettle so the savory aroma stays bright instead of boiled flat."
+    },
+    {
+      "id": "cs-52",
+      "kind": "oddity",
+      "text": "A visiting surveyor insists on timing how long a stray noodle strand takes to drift from her spoon to the deck plate—three full seconds on the mark."
+    },
+    {
+      "id": "cs-53",
+      "kind": "people",
+      "text": "An apprentice bot fitter asks how you keep broth from climbing the bowl rim when passing it down the rail; showing the slow wrist tilt earns a grin."
+    },
+    {
+      "id": "cs-54",
+      "kind": "equipment",
+      "text": "The wall spice-mill handle slips on its square shaft; wedging a strip of foil tape around the peg gets fresh black pepper grinding again."
+    },
+    {
+      "id": "cs-55",
+      "kind": "craft",
+      "text": "You layer crisp fried shallots under the bowl lid right before handoff so steam never turns them soggy on the walk back to the bays."
+    },
+    {
+      "id": "cs-56",
+      "kind": "hazard",
+      "text": "A loose boot-strip bolt catches a customer's heel at the counter step; flagging it with yellow tape and tightening the head prevents a spill."
+    },
+    {
+      "id": "cs-57",
+      "kind": "rush",
+      "text": "A carrier supply briefing lets out nearby, packing the rail shoulder-to-shoulder for twenty minutes of rapid-fire tea and noodle pours."
+    },
+    {
+      "id": "cs-58",
+      "kind": "people",
+      "text": "A weathered purser compliments the ginger heat and asks if the counter ever sells dry spice packets for long hauls."
+    },
+    {
+      "id": "cs-59",
+      "kind": "craft",
+      "text": "Steeping bitter green tea two degrees cooler than black tea keeps the pot clean and grassy instead of harsh on the tongue.",
+      "skilled_notice": "You judge kettle temperature by the quiet simmer sound without checking the dial."
+    },
+    {
+      "id": "cs-60",
+      "kind": "equipment",
+      "text": "The towel warmer door latch sticks warm; a quick swipe of dry cloth along the silicone seal frees it without a tug."
+    },
+    {
+      "id": "cs-61",
+      "kind": "oddity",
+      "text": "Someone sketches a tiny map of the North Berths on the condensation along the sneeze-guard and rubs it out with a sheepish smile."
+    },
+    {
+      "id": "cs-62",
+      "kind": "people",
+      "text": "Two off-shift clinic orderlies talk softly over warm broth bowls, rubbing the 1 g stiffness out of their calves."
+    },
+    {
+      "id": "cs-63",
+      "kind": "craft",
+      "text": "Rolling leftover dough trimmings into thick hand-torn ribbons gives the last half-hour crowd a hearty, chewy special with zero flour wasted."
+    },
+    {
+      "id": "cs-64",
+      "kind": "hazard",
+      "text": "A pressurized vinegar squeeze-bottle burps when opened too quick; cracking the cap away from the prep board keeps the mist off the clean bowls."
+    },
+    {
+      "id": "cs-65",
+      "kind": "equipment",
+      "text": "You descale the tea-spout strainer under hot water until every pinhole sprays a clean, straight stream into the mug."
+    },
+    {
+      "id": "cs-66",
+      "kind": "people",
+      "text": "As you wipe the bolted rail down bright, a dock regular taps the counter twice in quiet thanks before heading back to the freight spine."
+    },
+    {
+      "id": "cs-learned-red-thread",
+      "kind": "people",
+      "requires_learned": {
+        "person_id": "wanjiru-lindqvist",
+        "topic_key": "life:complaint",
+        "detail_keywords": ["red thread", "tea towel", "oily"]
+      },
+      "text": "A loader coming off the grease bays reaches straight for Wanjiru's clean tea towel with oil-black knuckles; remembering her rule, you tap the hook beside it—the rag stitched with red thread—and he grins sheepishly and swaps cloths before Wanjiru even turns from the kettle.",
+      "skilled_notice": "Wanjiru catches the quiet gesture from behind the steam and gives a dry, appreciative nod."
+    }
   ]
 }

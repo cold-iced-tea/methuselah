@@ -1,0 +1,32 @@
+{
+  "id": "counter-stock-and-prep",
+  "title": "Galley stock reduction and prep lead shift",
+  "employer_id": "wanjiru-lindqvist",
+  "location_id": "wanjiru-counter",
+  "pay": 56,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "prep-lead",
+  "max_per_day": 1,
+  "includes_meal": true,
+  "open_hours_required": true,
+  "skill_id": "galley-craft",
+  "difficulty": 2,
+  "requires": {
+    "or_proof": [
+      {
+        "skill": {
+          "id": "galley-craft",
+          "min_rank": "competent"
+        }
+      },
+      {
+        "reference_from": "wanjiru-lindqvist",
+        "skill_id": "galley-craft"
+      }
+    ]
+  },
+  "notes": "Running broth reductions, spice blending, and high-rush kettle pacing alongside Wanjiru. Requires competent galley craft or Wanjiru Lindqvist's written reference. Four hours while open (05:30-23:30), 56 scrip plus a hot meal.",
+  "partial_pay": true
+}
