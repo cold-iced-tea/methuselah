@@ -25,7 +25,7 @@ from methuselah.clock import (
 from methuselah.events import EventLog
 from methuselah.ledger import account_balance
 from methuselah.lodging import next_morning_0600, verify_lodging
-from methuselah.obligations import create_obligation, pay_obligation
+from methuselah.obligations import check_berth_conflict, create_obligation, pay_obligation
 from methuselah.operations import RefusalError
 from methuselah.queue import (
     PRIORITY_OBLIGATION,
@@ -164,6 +164,62 @@ def check_job_slot_and_window(
             ok, reason = check_place_open_for_span(place_row, sim_time, span)
             if not ok:
                 raise RefusalError(reason)
+
+
+def validate_job_take(
+    conn: sqlite3.Connection,
+    job: sqlite3.Row | None,
+    *,
+    player_row: sqlite3.Row,
+    sim_time: str,
+) -> None:
+    """Single shared precondition validator for both `propose_job_take` and `confirm(job_take)`."""
+    if player_row["status"] != "alive":
+        raise RefusalError("Cannot take jobs while deceased")
+    if job is None or job["status"] != "open":
+        jid = job["id"] if job is not None else "unknown"
+        raise RefusalError(f"Job '{jid}' is no longer open")
+    pid = str(player_row["id"])
+    check_job_slot_and_window(conn, job, sim_time, person_id=pid)
+    if job["job_kind"] == "shift":
+        if player_row["ship_id"] is not None:
+            raise RefusalError(f"Cannot take station shift '{job['title']}' while aboard ship")
+        if player_row["location_id"] != job["location_id"]:
+            place_row = conn.execute(
+                "SELECT name FROM places WHERE id = ?",
+                (job["location_id"],),
+            ).fetchone()
+            place_label = (
+                f"{place_row['name']} ({job['location_id']})"
+                if place_row is not None
+                else str(job["location_id"])
+            )
+            raise RefusalError(f"You must be at {place_label} to take '{job['title']}'")
+        existing_shift = conn.execute(
+            """
+            SELECT id, title FROM jobs
+            WHERE status = 'active' AND job_kind = 'shift' AND holder_id = ?
+            ORDER BY created_event_seq ASC LIMIT 1
+            """,
+            (pid,),
+        ).fetchone()
+        if existing_shift is not None:
+            raise RefusalError(
+                f"You already have an active shift ('{existing_shift['title']}'); "
+                f"finish or quit it before taking another"
+            )
+    if job["job_kind"] == "berth" and job["subject_id"]:
+        ship = conn.execute(
+            "SELECT status, name FROM ships WHERE id = ?",
+            (job["subject_id"],),
+        ).fetchone()
+        if ship is None or ship["status"] not in ("berthed", "docked"):
+            sname = ship["name"] if ship is not None else str(job["subject_id"])
+            sstatus = ship["status"] if ship is not None else "unknown"
+            raise RefusalError(
+                f"{sname} is not berthed and cannot take new hands (status: {sstatus})"
+            )
+        check_berth_conflict(conn, str(job["subject_id"]), pid)
 
 
 def clear_contract_decision_stops(
@@ -329,6 +385,7 @@ def verify_shifts(conn: sqlite3.Connection) -> list[str]:
     """Check living-world shift and job invariants (Twelfth additions part 3)."""
     errors: list[str] = []
     now = get_meta(conn, "current_time", DEFAULT_START_TIME) or DEFAULT_START_TIME
+    active_shifts_by_holder: dict[str, list[str]] = {}
 
     for j in conn.execute("SELECT * FROM jobs ORDER BY id ASC").fetchall():
         jid = j["id"]
@@ -362,6 +419,7 @@ def verify_shifts(conn: sqlite3.Connection) -> list[str]:
                 )
                 continue
             if j["job_kind"] == "shift":
+                active_shifts_by_holder.setdefault(str(holder_id), []).append(str(jid))
                 if holder_id == emp_id:
                     errors.append(
                         f"Shift invariant: active shift '{jid}' has worker equal to employer '{holder_id}'"
@@ -383,6 +441,12 @@ def verify_shifts(conn: sqlite3.Connection) -> list[str]:
                     errors.append(
                         f"Shift invariant: active shift '{jid}' held by '{holder_id}' has no pending job_shift_complete timer"
                     )
+
+    for hid, jids in sorted(active_shifts_by_holder.items()):
+        if len(jids) > 1:
+            errors.append(
+                f"Shift invariant: worker '{hid}' holds simultaneous active shifts {jids}"
+            )
 
     for ev in conn.execute(
         "SELECT id, due_time, payload_json FROM due_events WHERE kind = 'job_shift_complete' AND status = 'pending'"
@@ -413,6 +477,50 @@ def verify_work_and_lodging(conn: sqlite3.Connection) -> list[str]:
     return verify_shifts(conn) + verify_lodging(conn)
 
 
+def _close_unfinishable_shift(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    job: sqlite3.Row,
+    person_id: str,
+    sim_time: str,
+    reason: str,
+    note: str,
+) -> None:
+    """Close an active shift that can no longer complete so it never strands without a timer."""
+    jid = str(job["id"])
+    cancel_pending_by_prefix(
+        conn, event_log, sim_time=sim_time, prefix=f"job:{jid}:shift:", reason=reason
+    )
+    next_status = "open" if int(job["repeatable"] or 0) else "abandoned"
+    if job["due_at"] and sim_time > job["due_at"]:
+        next_status = "expired"
+    emp_row = conn.execute("SELECT status FROM people WHERE id = ?", (job["employer_id"],)).fetchone()
+    if emp_row is not None and emp_row["status"] != "alive":
+        next_status = "closed"
+    event_log.append(
+        sim_time=sim_time,
+        event_type="job_ended",
+        actor_id=person_id,
+        location_id=job["location_id"],
+        visibility="public",
+        payload={
+            "job_id": jid,
+            "status": next_status,
+            "reason": reason,
+            "outcome_note": note,
+        },
+    )
+    event_log.append(
+        sim_time=sim_time,
+        event_type="person_job_changed",
+        actor_id=person_id,
+        location_id=job["location_id"],
+        visibility="public",
+        payload={"person_id": person_id, "title": None, "place_id": None, "pay": 0},
+    )
+
+
 def complete_shift(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -425,27 +533,70 @@ def complete_shift(
 ) -> dict[str, Any] | None:
     """Single shift-completion hook: enforces attendance/liveness/slots and pays via obligations.py.
 
-    Returns completion metadata dict on success, or None if attendance/life/slot checks fail.
+    Returns completion metadata dict on success, or None if attendance/life/slot checks fail
+    (closing any unfinishable active shift cleanly so no shift strands without a completion timer).
     """
     job = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
     holder = conn.execute("SELECT * FROM people WHERE id = ?", (person_id,)).fetchone()
-    if (
-        job is None
-        or holder is None
-        or job["status"] != "active"
-        or job["holder_id"] != person_id
-        or holder["status"] != "alive"
-        or holder["ship_id"] is not None
-    ):
+    if job is None or job["status"] != "active" or job["holder_id"] != person_id:
+        return None
+    if holder is None or holder["status"] != "alive":
+        _close_unfinishable_shift(
+            conn,
+            event_log,
+            job=job,
+            person_id=person_id,
+            sim_time=sim_time,
+            reason="worker_unavailable",
+            note=f"Shift closed at {format_human_time(sim_time)} because worker is unavailable.",
+        )
+        return None
+    if holder["ship_id"] is not None:
+        _close_unfinishable_shift(
+            conn,
+            event_log,
+            job=job,
+            person_id=person_id,
+            sim_time=sim_time,
+            reason="boarded_ship",
+            note=f"Shift forfeited at {format_human_time(sim_time)} because worker boarded ship.",
+        )
         return None
     if job["employer_id"] == person_id:
+        _close_unfinishable_shift(
+            conn,
+            event_log,
+            job=job,
+            person_id=person_id,
+            sim_time=sim_time,
+            reason="self_employed",
+            note=f"Shift closed at {format_human_time(sim_time)} (self-employment disallowed).",
+        )
         return None
     emp_row = conn.execute("SELECT status FROM people WHERE id = ?", (job["employer_id"],)).fetchone()
     if emp_row is not None and emp_row["status"] != "alive":
+        _close_unfinishable_shift(
+            conn,
+            event_log,
+            job=job,
+            person_id=person_id,
+            sim_time=sim_time,
+            reason="employer_unavailable",
+            note=f"Shift closed at {format_human_time(sim_time)} because employer is unavailable.",
+        )
         return None
     workplace = str(job["location_id"])
     cur_loc, _ = effective_person_location(conn, holder, sim_time)
     if cur_loc != workplace:
+        _close_unfinishable_shift(
+            conn,
+            event_log,
+            job=job,
+            person_id=person_id,
+            sim_time=sim_time,
+            reason="left_workplace",
+            note=f"Worker not at workplace at {format_human_time(sim_time)}; shift forfeited.",
+        )
         return None
 
     # Verify continuous attendance since the shift began (never left the workplace during the shift).
@@ -471,6 +622,15 @@ def complete_shift(
         (since_seq, person_id, workplace),
     ).fetchone()
     if left_row is not None:
+        _close_unfinishable_shift(
+            conn,
+            event_log,
+            job=job,
+            person_id=person_id,
+            sim_time=sim_time,
+            reason="left_workplace",
+            note=f"Left workplace during shift before {format_human_time(sim_time)}; shift forfeited.",
+        )
         return None
 
     today = sim_time[:10]
@@ -481,6 +641,15 @@ def complete_shift(
         else 0
     )
     if done_today >= max_day:
+        _close_unfinishable_shift(
+            conn,
+            event_log,
+            job=job,
+            person_id=person_id,
+            sim_time=sim_time,
+            reason="daily_limit_reached",
+            note=f"Daily shift limit already reached by {format_human_time(sim_time)}.",
+        )
         return None
 
     pay = int(job["pay"])
@@ -595,6 +764,9 @@ def handle_due_event_job_expire(
     if job is None or job["status"] not in ("open", "active"):
         return
     prev_holder = job["holder_id"]
+    cancel_pending_by_prefix(
+        conn, event_log, sim_time=due_time, prefix=f"job:{job_id}:shift:", reason="deadline_passed"
+    )
     event_log.append(
         sim_time=due_time,
         event_type="job_ended",
@@ -738,8 +910,10 @@ def spend_time(
     stop_reason: str | None = None
     notices: list[dict[str, Any]] = []
 
+    effective_target = target_time
+
     while True:
-        nxt = next_due_event(conn, up_to_time=target_time)
+        nxt = next_due_event(conn, up_to_time=effective_target)
         if nxt is None:
             break
         if nxt["needs_player_decision"] and not through:
@@ -759,21 +933,26 @@ def spend_time(
         process_due_event(nxt, notices)
         processed += 1
         if not through and stop_on_notices and len(notices) > before_notices:
-            stopped_for_notice = True
-            stop_reason = notices[-1]["text"]
-            cur_now = get_meta(conn, "current_time", DEFAULT_START_TIME) or DEFAULT_START_TIME
-            if nxt["due_time"] > cur_now:
-                event_log.append(
-                    sim_time=nxt["due_time"],
-                    event_type="time_advanced",
-                    actor_id="system",
-                    visibility="system",
-                    payload={"from_time": cur_now, "to_time": nxt["due_time"], "reason": "notice_pause"},
-                )
-            break
+            if not stopped_for_notice:
+                stopped_for_notice = True
+                stop_reason = notices[-1]["text"]
+            # Tighten target to this exact timestamp so any remaining non-decision events
+            # ALSO due at the exact same instant (e.g., appointment end, bunk tick, expiry)
+            # are drained before pausing, preventing stale same-timestamp pending events.
+            if nxt["due_time"] < effective_target:
+                effective_target = nxt["due_time"]
 
     cur_now = get_meta(conn, "current_time", DEFAULT_START_TIME) or DEFAULT_START_TIME
-    if not stopped_for_decision and not stopped_for_notice and target_time > cur_now:
+    if stopped_for_notice and not stopped_for_decision and effective_target > cur_now:
+        event_log.append(
+            sim_time=effective_target,
+            event_type="time_advanced",
+            actor_id="system",
+            visibility="system",
+            payload={"from_time": cur_now, "to_time": effective_target, "reason": "notice_pause"},
+        )
+        cur_now = effective_target
+    elif not stopped_for_decision and not stopped_for_notice and target_time > cur_now:
         event_log.append(
             sim_time=target_time,
             event_type="time_advanced",

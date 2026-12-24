@@ -32,7 +32,7 @@ from methuselah.ledger import account_balance
 from methuselah.lodging import execute_payment, resolve_lodging_purchase
 from methuselah.operations import RefusalError, grant_claim, transfer_money
 from methuselah.transitions import person_dies
-from methuselah.queue import PRIORITY_SCHEDULE, cancel_due_event, schedule_due_event
+from methuselah.queue import PRIORITY_SCHEDULE, cancel_due_event, cancel_pending_by_prefix, schedule_due_event
 from methuselah.situations import evaluate_all_situations_resolutions
 from methuselah.visibility import (
     latest_belief_for_relay,
@@ -2012,23 +2012,72 @@ def confirm_attempt(
     return res
 
 
-def _close_appointment_promise(
+def close_appointment_promise(
     conn: sqlite3.Connection,
     event_log: EventLog,
     *,
     sim_time: str,
     prom_id: str,
-    player_id: str,
+    player_id: str | None = None,
     status: str,
     note: str = "",
+    actor_id: str = "system",
+    cancel_reason: str | None = None,
     meta_updates: dict[str, Any] | None = None,
 ) -> bool:
-    """Close an open appointment promise and sync its `appointment:<id>` attribute."""
+    """Close a promise and release any attached appointment timers, overrides, and metadata.
+
+    Single unified closure handler called by manual `promise keep`/`promise break`,
+    `fire_appointment_visit`, and `release_appointments_and_promises_for_person`.
+    """
     changed = False
     if not prom_id:
         return False
-    existing_meta = get_attribute(conn, player_id, f"appointment:{prom_id}", None)
-    if isinstance(existing_meta, dict):
+
+    # 1. Always cancel any pending appointment start/end due events for this promise.
+    cancelled_ids = cancel_pending_by_prefix(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        prefix=f"appt:{prom_id}:",
+        reason=cancel_reason or f"appointment_{status}",
+    )
+    if cancelled_ids:
+        changed = True
+
+    # 2. Locate and update any `appointment:<prom_id>` attribute, releasing any active guest override.
+    attr_subject = player_id
+    existing_meta = get_attribute(conn, attr_subject, f"appointment:{prom_id}", None) if attr_subject else None
+    if not isinstance(existing_meta, dict):
+        attr_row = conn.execute(
+            "SELECT subject_id, value_json FROM attributes WHERE key = ? LIMIT 1",
+            (f"appointment:{prom_id}",),
+        ).fetchone()
+        if attr_row is not None:
+            attr_subject = str(attr_row["subject_id"])
+            try:
+                existing_meta = json.loads(attr_row["value_json"])
+            except (ValueError, TypeError):
+                existing_meta = None
+
+    if isinstance(existing_meta, dict) and attr_subject:
+        guest_id = str(existing_meta.get("with_person_id") or "")
+        until = str(existing_meta.get("until") or "")
+        place_id = str(existing_meta.get("place_id") or "")
+        if guest_id and until:
+            guest_row = conn.execute(
+                "SELECT status, override_until FROM people WHERE id = ?",
+                (guest_id,),
+            ).fetchone()
+            if guest_row is not None and guest_row["status"] == "alive" and guest_row["override_until"] == until:
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="person_override_cleared",
+                    actor_id=guest_id,
+                    location_id=place_id,
+                    visibility="system",
+                    payload={"person_id": guest_id},
+                )
         meta = dict(existing_meta)
         meta["status"] = status
         if note:
@@ -2040,20 +2089,25 @@ def _close_appointment_promise(
             event_type="attribute_set",
             actor_id="system",
             visibility="system",
-            payload={"subject_id": player_id, "key": f"appointment:{prom_id}", "value": meta},
+            payload={"subject_id": attr_subject, "key": f"appointment:{prom_id}", "value": meta},
         )
         changed = True
+
+    # 3. Resolve the promise row itself if still open.
     prom_row = conn.execute("SELECT status FROM promises WHERE id = ?", (prom_id,)).fetchone()
     if prom_row is not None and prom_row["status"] == "open":
         event_log.append(
             sim_time=sim_time,
             event_type="promise_resolved",
-            actor_id="system",
+            actor_id=actor_id,
             visibility="public",
             payload={"promise_id": prom_id, "status": status, "note": note},
         )
         changed = True
     return changed
+
+
+_close_appointment_promise = close_appointment_promise
 
 
 def release_appointments_and_promises_for_person(
@@ -2273,32 +2327,26 @@ def fire_appointment_visit(
     }
 
     if missed_reason is not None:
-        # Cancel the paired end-of-window event so no dangling due event remains on the queue.
+        # Close appointment promise & cancel paired end-of-window event through the shared handler.
         if prom_id:
-            cancel_due_event(
-                event_log,
-                sim_time=sim_time,
-                due_id=f"appt:{prom_id}:end",
-                reason=f"appointment_{cancel_status}",
-            )
-            meta["status"] = cancel_status
-            meta["reason"] = missed_reason
-            event_log.append(
-                sim_time=sim_time,
-                event_type="attribute_set",
-                actor_id="system",
-                visibility="system",
-                payload={"subject_id": player_id, "key": f"appointment:{prom_id}", "value": meta},
-            )
-            prom_row = conn.execute("SELECT status FROM promises WHERE id = ?", (prom_id,)).fetchone()
-            if prom_row is not None and prom_row["status"] == "open":
+            if not isinstance(existing_meta, dict):
                 event_log.append(
                     sim_time=sim_time,
-                    event_type="promise_resolved",
+                    event_type="attribute_set",
                     actor_id="system",
-                    visibility="public",
-                    payload={"promise_id": prom_id, "status": cancel_status, "note": missed_reason},
+                    visibility="system",
+                    payload={"subject_id": player_id, "key": f"appointment:{prom_id}", "value": meta},
                 )
+            close_appointment_promise(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                prom_id=prom_id,
+                player_id=player_id,
+                status=cancel_status,
+                note=missed_reason,
+                cancel_reason=f"appointment_{cancel_status}",
+            )
         if inviter is not None and inviter["status"] == "alive":
             event_log.append(
                 sim_time=sim_time,
