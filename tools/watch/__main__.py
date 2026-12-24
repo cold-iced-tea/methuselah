@@ -1,67 +1,55 @@
-"""CLI entry point: python3 -m tools.watch [--seed N] [--residents N] [--speed ...] [--fake]."""
+"""CLI entry point: python3 -m tools.watch [--seed N] [--residents N] [--fake] [--json] [command ...]."""
 
 from __future__ import annotations
 
 import argparse
-import signal
 import sys
 from typing import Sequence
 
-from tools.watch.server import DEFAULT_START, create_server, parse_speed
+from tools.watch.fishbowl import DEFAULT_START, Fishbowl
+from tools.watch.loader import load_station_class
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="python3 -m tools.watch",
-        description="Serve a quiet local live view of Ceres for Methuselah.",
+        description="Plain-text fishbowl for inspecting Ceres's living station simulation.",
     )
     parser.add_argument("--seed", type=int, default=1, help="Simulation seed (default: 1)")
     parser.add_argument("--residents", type=int, default=500, help="Number of residents (default: 500)")
-    parser.add_argument(
-        "--speed",
-        default="hour",
-        help="Initial speed: pause, realtime, hour, day, or sim-minutes per second (default: hour)",
-    )
     parser.add_argument("--fake", action="store_true", help="Force the stand-in station instead of methuselah.society")
-    parser.add_argument("--port", type=int, default=0, help="TCP port on 127.0.0.1 (default: 0 for auto)")
+    parser.add_argument("--json", action="store_true", help="Emit JSON output for scripts/agents")
     parser.add_argument("--start", default=DEFAULT_START, help=f"ISO start time (default: {DEFAULT_START})")
+    parser.add_argument("command", nargs=argparse.REMAINDER, help="Optional single command to run and exit")
     return parser
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    station_cls, source = load_station_class(force_fake=args.fake)
+    station = station_cls.new(seed=args.seed, residents=args.residents, start=args.start)
+    bowl = Fishbowl(station, source=source)
+
+    cmd = list(args.command)
+    if cmd and cmd[0] == "--":
+        cmd = cmd[1:]
+    if cmd:
+        rc, output = bowl.execute(cmd, as_json=args.json)
+        if output:
+            stream = sys.stderr if (rc != 0 and not args.json) else sys.stdout
+            print(output, file=stream)
+        return rc
+
+    if args.json:
+        parser.error("--json requires a command")
+
     try:
-        speed = parse_speed(args.speed)
-    except ValueError as exc:
-        parser.error(str(exc))
-
-    server, controller = create_server(
-        seed=args.seed,
-        residents=args.residents,
-        speed=speed,
-        force_fake=args.fake,
-        port=args.port,
-        start=args.start,
-    )
-    host, port = server.server_address[:2]
-    url = f"http://{host}:{port}/"
-    print(f"Ceres watch ({controller.source}, seed={args.seed}, residents={args.residents}): {url}", flush=True)
-
-    controller.start_clock()
-
-    def _shutdown(_signum: int, _frame: object) -> None:
-        raise KeyboardInterrupt
-
-    signal.signal(signal.SIGTERM, _shutdown)
-    try:
-        server.serve_forever(poll_interval=0.25)
-    except KeyboardInterrupt:
-        pass
-    finally:
-        controller.stop_clock()
-        server.server_close()
-    return 0
+        return bowl.repl()
+    except (KeyboardInterrupt, EOFError):
+        print()
+        return 0
 
 
 if __name__ == "__main__":

@@ -1,1 +1,1 @@
-"""Live local view of Ceres for Methuselah's living station simulation."""
+"""Plain-text terminal fishbowl for inspecting Ceres's living station simulation."""
