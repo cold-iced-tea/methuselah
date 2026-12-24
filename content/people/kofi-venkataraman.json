@@ -358,39 +358,5 @@
       }
     ]
   },
-  "requests": [
-    {
-      "id": "kofi-petition-stack",
-      "title": "Check public complaint envelopes for typos",
-      "when_active": {
-        "days": [
-          "mon",
-          "tue",
-          "wed",
-          "thu",
-          "fri",
-          "sat",
-          "sun"
-        ],
-        "from": "08:00",
-        "to": "13:00",
-        "place": "outer-rings-terrace"
-      },
-      "pitch": "My clerk is out with an ear cold and I have a stack of ordinary public paving petitions waiting. Spend twenty minutes sorting them by deck number and I'll pay 26 scrip.",
-      "ask_player": "If you ran this station for one day, what's the first plain thing you'd fix?",
-      "cost": {
-        "money": 0,
-        "minutes": 20
-      },
-      "reward": {
-        "money": 26,
-        "trust_delta": 10
-      },
-      "outcomes": {
-        "done": "He taps the tidy deck-ordered stack once. 'Clean civic work. Twenty-six scrip, well earned.'",
-        "refused": "He sets the folder back calmly. 'Of course. Civic errands aren't for everyone.'",
-        "failed": "He raises one eyebrow at a mixed bundle. 'Deck 3 ended up under Outer Rings. Charming thought, wrong drawer.'"
-      }
-    }
-  ]
+  "requests": []
 }

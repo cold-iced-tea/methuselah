@@ -383,39 +383,5 @@
       }
     ]
   },
-  "requests": [
-    {
-      "id": "meera-date-stamp-ink",
-      "title": "Fetch a fresh blue stamp ink pad",
-      "when_active": {
-        "days": [
-          "mon",
-          "tue",
-          "wed",
-          "thu",
-          "fri",
-          "sat",
-          "sun"
-        ],
-        "from": "07:20",
-        "to": "16:30",
-        "place": "port-office"
-      },
-      "pitch": "My desk pad went dry halfway through the Tuesday stack. Grab a fresh blue ink refill from the concourse counter and I'll give you 16 scrip—keeps Tomas from borrowing mine.",
-      "ask_player": "You plan on staying careful up here, or chasing fast money?",
-      "cost": {
-        "money": 3,
-        "minutes": 20
-      },
-      "reward": {
-        "money": 16,
-        "trust_delta": 12
-      },
-      "outcomes": {
-        "done": "She presses one crisp stamp on scrap paper and smiles. 'Dark, clean, even. Sixteen scrip.'",
-        "refused": "She adjusts her glasses. 'No bother at all. I'll send a runner after lunch.'",
-        "failed": "She holds up the red pad dryly. 'Red is for holds and fines, dear—I'm trying to stamp normal freight.'"
-      }
-    }
-  ]
+  "requests": []
 }

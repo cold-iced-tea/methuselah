@@ -375,39 +375,5 @@
       }
     ]
   },
-  "requests": [
-    {
-      "id": "teo-hot-sauce",
-      "title": "Fetch a tiny bottle of dock chili oil",
-      "when_active": {
-        "days": [
-          "mon",
-          "tue",
-          "wed",
-          "thu",
-          "fri",
-          "sat",
-          "sun"
-        ],
-        "from": "09:20",
-        "to": "17:30",
-        "place": "berth-14"
-      },
-      "pitch": "My ration sauce leaked inside my kit bag and I can't face another plain starch pack. Grab a tiny bottle of Wanjiru's chili oil and I'll give you 12 scrip.",
-      "ask_player": "Was it hard walking onto Ceres the first time with nobody waiting at the lift?",
-      "cost": {
-        "money": 3,
-        "minutes": 15
-      },
-      "reward": {
-        "money": 12,
-        "trust_delta": 15
-      },
-      "outcomes": {
-        "done": "He tucks the tiny jar inside his cuff with a relieved grin. 'Saved my whole week. Twelve scrip.'",
-        "refused": "He nods quickly. 'Okay, yeah—fair enough. I'll sneak down after shift.'",
-        "failed": "He sniffs the mild soy packet. 'Not even warm! Thanks for checking, though.'"
-      }
-    }
-  ]
+  "requests": []
 }

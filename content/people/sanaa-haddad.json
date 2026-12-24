@@ -297,6 +297,22 @@
         }
       ],
       "reveals": null
+    },
+    {
+      "ask": [
+        "certificate",
+        "cert",
+        "vacuum cert",
+        "require",
+        "exam"
+      ],
+      "says": "No—Second Thought doesn't require a Vacuum Safety Certificate for our open rigger berth (600 scrip, three weeks). For exact exam hours and fees, walk over to Chidi at the Hiring Hall (06:00-20:00).",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ],
   "greeting": "Morning. Watch your shins on the winch line and say what you came for.",
@@ -390,39 +406,5 @@
       }
     ]
   },
-  "requests": [
-    {
-      "id": "sanaa-grease-tube",
-      "title": "Bring a tube of heavy winch grease",
-      "when_active": {
-        "days": [
-          "mon",
-          "tue",
-          "wed",
-          "thu",
-          "fri",
-          "sat",
-          "sun"
-        ],
-        "from": "13:10",
-        "to": "15:00",
-        "place": "repair-yard"
-      },
-      "pitch": "Winch collar's whining like a hungry cat. Run to the far locker shelf for a fresh tube of graphite grease and I'll pay you 18 scrip.",
-      "ask_player": "You prefer towing trouble out of the dark, or keeping your boots flat on Ceres?",
-      "cost": {
-        "money": 3,
-        "minutes": 15
-      },
-      "reward": {
-        "money": 18,
-        "trust_delta": 12
-      },
-      "outcomes": {
-        "done": "She squeezes a dab onto the drum gear and grins. 'Quiet already. Eighteen scrip, clean.'",
-        "refused": "She wipes her palm on her thigh. 'Alright, I'll borrow a dab from Petra.'",
-        "failed": "She sniffs the light sewing oil. 'Too thin—flings right off in spin. Keep it.'"
-      }
-    }
-  ]
+  "requests": []
 }

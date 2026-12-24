@@ -329,39 +329,5 @@
       }
     ]
   },
-  "requests": [
-    {
-      "id": "ravi-receipt-binder",
-      "title": "Grab a cheap elastic receipt band",
-      "when_active": {
-        "days": [
-          "mon",
-          "tue",
-          "wed",
-          "thu",
-          "fri",
-          "sat",
-          "sun"
-        ],
-        "from": "09:30",
-        "to": "15:00",
-        "place": "claims-exchange"
-      },
-      "pitch": "If I drop this stack of folded receipts one more time I'm going to scream into the lift shaft. Bring me a thick elastic clip or band from the concourse stall for 10 scrip?",
-      "ask_player": "Ever bet everything you had on one thing and wait to see if it sticks?",
-      "cost": {
-        "money": 1,
-        "minutes": 15
-      },
-      "reward": {
-        "money": 10,
-        "trust_delta": 15
-      },
-      "outcomes": {
-        "done": "He wraps the entire stack tight and exhales hard. 'Oh, thank god. Here's ten—worth fifty to my nerves.'",
-        "refused": "He juggles the papers weakly. 'Yeah, sure, fine. I'll just use both pockets.'",
-        "failed": "He stares at the snapped hair tie. 'Too tight—Wait, no, snapped already. Thanks anyway.'"
-      }
-    }
-  ]
+  "requests": []
 }

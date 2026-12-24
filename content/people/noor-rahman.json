@@ -414,39 +414,5 @@
       }
     ]
   },
-  "requests": [
-    {
-      "id": "noor-scrap-tags",
-      "title": "Pick up blank cargo tags from the concourse",
-      "when_active": {
-        "days": [
-          "mon",
-          "tue",
-          "wed",
-          "thu",
-          "fri",
-          "sat",
-          "sun"
-        ],
-        "from": "06:45",
-        "to": "12:30",
-        "place": "berths-north"
-      },
-      "pitch": "Used my last blank tag sketching a harbour crane and now I'm short for afternoon loading. Bring a small pack from the hall desk for 12 scrip?",
-      "ask_player": "You ever seen real clouds, or just pictures on a wall screen?",
-      "cost": {
-        "money": 2,
-        "minutes": 15
-      },
-      "reward": {
-        "money": 12,
-        "trust_delta": 15
-      },
-      "outcomes": {
-        "done": "He grins wide, stuffing half in his pocket. 'Lifesaver—here's twelve before Mariam catches me.'",
-        "refused": "He rubs the back of his neck. 'Okay, fair. I'll flip over the used ones.'",
-        "failed": "He stares at the pre-stamped green slips. 'Uh—those already have weights on them. Thanks anyway.'"
-      }
-    }
-  ]
+  "requests": []
 }

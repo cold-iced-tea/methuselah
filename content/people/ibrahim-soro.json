@@ -438,39 +438,5 @@
       }
     ]
   },
-  "requests": [
-    {
-      "id": "ibrahim-strap-check",
-      "title": "Double-check cargo net knots on his bay",
-      "when_active": {
-        "days": [
-          "mon",
-          "tue",
-          "wed",
-          "thu",
-          "fri",
-          "sat",
-          "sun"
-        ],
-        "from": "07:00",
-        "to": "14:00",
-        "place": "berths-north"
-      },
-      "pitch": "New nets came back from dry-dock stiff as wire. Lend twenty minutes walking the tension hooks with me and I'll hand you 22 scrip.",
-      "ask_player": "What do you trust more—a clean contract, or the hands tying the rope?",
-      "cost": {
-        "money": 0,
-        "minutes": 20
-      },
-      "reward": {
-        "money": 22,
-        "trust_delta": 12
-      },
-      "outcomes": {
-        "done": "He tugs hook five with satisfaction. 'Solid knot. Come back anytime you've got steady boots.'",
-        "refused": "He nods calmly. 'Fair answer. Better not rush knots you don't want to tie.'",
-        "failed": "He reties the aft strap without fuss. 'Half-hitch slipped loose—glad we caught it in dock.'"
-      }
-    }
-  ]
+  "requests": []
 }

@@ -276,11 +276,28 @@
         }
       ],
       "reveals": null
+    },
+    {
+      "ask": [
+        "bookkeeping",
+        "second steep",
+        "stall"
+      ],
+      "says": "One of the plaza tea stalls finally let me balance last month's sugar ledger for free ginger refills. Small start, feels like breathing again.",
+      "when": [
+        {
+          "type": "trust_at_least",
+          "person": "leocadia-nwosu",
+          "other": "$player",
+          "min": 15
+        }
+      ],
+      "reveals": null
     }
   ],
   "greeting": "Good morning. You look new off the lift—may I help you find something?",
   "refusal_reply": "I understand completely. Please don't feel pressed on my account.",
-  "repeat_reply": "I already gave you what I know on that. It's a habit from keeping books—I don't pad a blank column.",
+  "repeat_reply": "Nothing new has turned up since I answered that a minute ago.",
   "wake_reply": "She wakes gently, fingers brushing automatically inside her coat sleeve where she keeps her photograph. 'Oh—sorry, I didn't hear the door. What's happened?'",
   "stage_directions": {
     "voice": "Clear, polite, deliberate with legal and ledger terms.",
@@ -371,7 +388,7 @@
   "requests": [
     {
       "id": "leocadia-ginger-tea",
-      "title": "Bring a cup of hot ginger tea to the bench",
+      "title": "Bring a hot cup of ginger tea to the bench",
       "when_active": {
         "days": [
           "mon",
@@ -382,24 +399,24 @@
           "sat",
           "sun"
         ],
-        "from": "08:30",
-        "to": "11:00",
+        "from": "13:30",
+        "to": "17:00",
         "place": "middle-rings-plaza"
       },
-      "pitch": "My knee still stiffens on cool mornings and I don't want to lose the sunny spot on this bench. Fetch me a hot cup of ginger tea from the stall and I'll give you 12 scrip—and good company.",
-      "ask_player": "If you woke up tomorrow with all your memories and none of your things, what's the first place you'd go?",
+      "pitch": "Knee's stiff today and I don't want to lose the warm spot under the strip lamp. Two scrip at the stall gets ginger tea; I'll give you 3 back and save you the corner seat.",
+      "ask_player": "",
       "cost": {
         "money": 2,
         "minutes": 15
       },
       "reward": {
-        "money": 12,
-        "trust_delta": 15
+        "money": 3,
+        "trust_delta": 20
       },
       "outcomes": {
-        "done": "She cups the warm tin between both palms and smiles softly. 'Real ginger. Bless you—here's twelve.'",
-        "refused": "She folds her hands neatly. 'Oh, please don't trouble yourself. I can stretch my legs later.'",
-        "failed": "She sips politely and hides a wince. 'Oh—lukewarm mint. Thank you for trying anyway.'"
+        "done": "She cups the warm tin between both palms and smiles softly. 'Real ginger. Thank you—stay a minute if you like.'",
+        "refused": "She folds her hands neatly. 'Don't trouble yourself. I can stretch later.'",
+        "failed": "She sips politely and hides a wince. 'Lukewarm mint. Kind of you anyway.'"
       }
     }
   ]

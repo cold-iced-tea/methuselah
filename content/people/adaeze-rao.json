@@ -280,6 +280,24 @@
         }
       ],
       "reveals": null
+    },
+    {
+      "ask": [
+        "quiet hours",
+        "choir",
+        "loft",
+        "baffle"
+      ],
+      "says": "Eleven doors share that air trunk, so I'm pushing the committee for strict quiet hours from noon to eight. Tell Ishaan if he wants singing, he can hang wool baffles first.",
+      "when": [
+        {
+          "type": "trust_at_least",
+          "person": "adaeze-rao",
+          "other": "$player",
+          "min": 15
+        }
+      ],
+      "reveals": null
     }
   ],
   "greeting": "Morning. Keep your badge clear of the intake line and say what you need.",
@@ -374,36 +392,31 @@
   },
   "requests": [
     {
-      "id": "adaeze-spare-glove-liners",
-      "title": "Pick up dry thermal glove liners",
+      "id": "adaeze-quiet-hours-count",
+      "title": "Count sleeping doors along the loft corridor",
       "when_active": {
         "days": [
-          "mon",
-          "tue",
           "wed",
-          "thu",
-          "fri",
-          "sat",
-          "sun"
+          "thu"
         ],
         "from": "07:00",
         "to": "16:00",
         "place": "tram-gate-occator"
       },
-      "pitch": "My shift supply crate came up short three pairs of dry glove liners. If you're passing the concourse lockers, grab me a spare pack and I'll cover 28 scrip plus the walk.",
-      "ask_player": "You like cold work, or are you strictly a warm-room kind of hand?",
+      "pitch": "My crater crew sleeps afternoons, and the filter-loft singing carries right through thin walls. Passing the annex hallway? Count how many night-shift tags hang outside the doors—no knocking.",
+      "ask_player": "",
       "cost": {
-        "money": 10,
-        "minutes": 30
+        "money": 0,
+        "minutes": 20
       },
       "reward": {
-        "money": 28,
-        "trust_delta": 12
+        "money": 0,
+        "trust_delta": 18
       },
       "outcomes": {
-        "done": "She checks the cuff seams with one thumb and passes 28 scrip cleanly. 'Dry fingers make clean shifts. Thanks.'",
-        "refused": "She nods once, already turning back toward the tram board. 'Fair enough. Somebody off the night car will run it.'",
-        "failed": "She holds up the thin cotton pair and sighs. 'Those are dock-sorting liners—they'll freeze stiff on the first rail. Keep them.'"
+        "done": "She nods tightly and logs the count on her clipboard. 'Eleven doors. That settles the argument with the loft committee. Much obliged.'",
+        "refused": "She shrugs once. 'Fine. My night lead can tally them coming off the morning car.'",
+        "failed": "Half the tags had already been flipped for shift change. 'Too late to prove much today—thanks for looking anyway.'"
       }
     }
   ]

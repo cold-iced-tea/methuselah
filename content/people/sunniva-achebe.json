@@ -238,6 +238,22 @@
         }
       ],
       "reveals": null
+    },
+    {
+      "ask": [
+        "medical stamp",
+        "fitness stamp",
+        "medical cert",
+        "medical exam",
+        "orderly"
+      ],
+      "says": "Medical Fitness Stamp runs right here at the clinic (24h): 45 scrip (20 retake), thirty-minute check of balance, bone density, and lungs—no drills, valid one year. Unlocks centrifuge-ward orderly shifts at 64 scrip per four hours.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
     }
   ],
   "greeting": "Good morning. Sign in at the desk if it's medical, otherwise speak softly.",
@@ -334,35 +350,33 @@
   "requests": [
     {
       "id": "sunniva-soft-hairbands",
-      "title": "Pick up clean cotton desk headbands",
+      "title": "Pick up cotton headbands for the ward tray",
       "when_active": {
         "days": [
           "mon",
           "tue",
           "wed",
           "thu",
-          "fri",
-          "sat",
-          "sun"
+          "fri"
         ],
-        "from": "06:50",
-        "to": "15:00",
+        "from": "09:00",
+        "to": "14:00",
         "place": "clinic-spinning-ward"
       },
-      "pitch": "Our ward locker ran out of clean elastic bands and hair drifts everywhere in low-g checks. If you pass the plaza stall, grab a pack for 14 scrip?",
-      "ask_player": "What do you think—is it scarier losing your time, or losing the people who remember it?",
+      "pitch": "Ward locker ran dry of soft cotton bands and hair floats everywhere in low-g checks. If you pass the plaza stall, grab a cheap pack—2 scrip there, 4 back here.",
+      "ask_player": "",
       "cost": {
         "money": 2,
         "minutes": 20
       },
       "reward": {
-        "money": 14,
-        "trust_delta": 15
+        "money": 4,
+        "trust_delta": 18
       },
       "outcomes": {
-        "done": "She smiles brightly and slips one onto her wrist. 'Saves every nurse on the ward. Fourteen scrip.'",
+        "done": "She smiles brightly and slips one onto her wrist. 'Saves every nurse on shift. Four scrip.'",
         "refused": "She waves gently. 'Not a worry—spare gauze works in a pinch.'",
-        "failed": "She tests the tight rubber band cautiously. 'Ouch—pulls hair right out. Thanks for looking anyway.'"
+        "failed": "She tests the tight rubber band cautiously. 'Ouch—pulls hair right out. Thanks anyway.'"
       }
     }
   ]

@@ -300,39 +300,5 @@
       }
     ]
   },
-  "requests": [
-    {
-      "id": "farid-chart-delivery",
-      "title": "Check an orbital chart print at the exchange",
-      "when_active": {
-        "days": [
-          "mon",
-          "tue",
-          "wed",
-          "thu",
-          "fri",
-          "sat",
-          "sun"
-        ],
-        "from": "08:15",
-        "to": "17:15",
-        "place": "claims-exchange"
-      },
-      "pitch": "My wall chart print came smudged on the third column. Spare fifteen minutes double-checking six lines against the public rack and I'll pay 22 scrip—precision beats coffee.",
-      "ask_player": "Do you prefer things that are cheap today, or worth something ten years out?",
-      "cost": {
-        "money": 0,
-        "minutes": 15
-      },
-      "reward": {
-        "money": 22,
-        "trust_delta": 10
-      },
-      "outcomes": {
-        "done": "He adjusts his collar and slides 22 scrip across cleanly. 'Not a single digit transposed. Impressive.'",
-        "refused": "He nods politely. 'Quite alright. I'll adjust it myself between clients.'",
-        "failed": "He circles a flipped decimal softly. 'Close, though close costs money in this hall.'"
-      }
-    }
-  ]
+  "requests": []
 }
