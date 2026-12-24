@@ -1,0 +1,50 @@
+{
+  "blind_id": "T05",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T05",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "Scrip, clock, and the heir filing make Ceres feel like a place with rules, and Wanjiru's reply is a real hook. Thirty turns of hiring-board shifts still play like a commute, so another evening depends on whether people start pulling harder than the wage menu."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Which shift you take changes pay, hours, meals, and where the day ends, and naming Chidi versus Wanjiru produces two different legal outcomes. A lot of the 'choice' is restating a posted wage and then walking to a second desk because the hall will not roster the job."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Mirembe's quiet ledger habits, Chidi's warm broker patter, and Wanjiru's dry counter manners read as three different people with motives. The air-plant tech, weld lead, and flannel-vest sleeper stay physical sketches who mostly hand over pay."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 3,
+      "answer": "noticeably",
+      "note": "The same day-shift price list is read out across several hall visits, and each job is a four-hour montage of two competence beats plus a cash count. Pen-to-the-margin, 'how've things gone,' and the haven't-eaten-since-noodles beat recur as stock phrasing."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns stay readable, with concrete gravity and work details instead of walls of text. Across the session the day still advances as walk, confirm shift, work summary, walk, so the heir scene arrives late inside a slow labor loop."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 25,
+      "quote": "That's a sober thing to put on a stranger's counter. I'll keep it fair—settle your debts first, hand the rest over clean—though I'd rather keep serving you noodles.",
+      "why": "The heir goal from the opening finally lands, and Wanjiru's note is specific, slightly wary, and warm. It is the first time a relationship changes the player's legal situation instead of another scrip tally."
+    },
+    "worst_moment": {
+      "turn": 11,
+      "quote": "The linen and corridor sweep can't be signed on from the Hiring Hall—you have to check in on Old Company Decks, deck 3, to take it.",
+      "why": "The player already chose the shift and asked where to check in, and the reply is a procedural bounce that burns a turn. The same sign-on-somewhere-else stall returns for the air plant and the loading dock."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 31.75,
+    "wall_seconds": 33.3,
+    "input_tokens": 15339,
+    "output_tokens": 1992,
+    "thinking_tokens": 1354,
+    "total_tokens": 18483
+  }
+}

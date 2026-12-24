@@ -1,0 +1,50 @@
+{
+  "blind_id": "T01",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T01",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "Scrip, clocks, and low-g chores give the station a real ledger, but thirty turns of desks, walks, and brush-offs never become a situation I am eager to return to. I would try another evening only if the next session stopped being a job board."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Picking the air-plant shift, hauling, and paying 280 scrip actually moves the balance and the clock. The locker favor, the owed courier tip, the rush to catch Chidi, and most bunk questions are acknowledged and then nullified."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Mirembe, Ishaan, Petra, and Jorgen each have a prop and a cadence, so they are not pure clones. Motives stay thin, and several residents answer with the same I-don't-track-that deflection."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 3,
+      "answer": "noticeably",
+      "note": "The same six shift rates are recited at the registry and again at the hall, and Tunde's noodles-and-a-bunk lecture returns almost verbatim after the meal. Concourse walks keep reusing mag-boot strips and four-minute hops."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 3,
+      "note": "Individual replies stay short and readable, which keeps any single turn from becoming a wall. The arc itself is padded: register, get redirected, stand still for fifteen minutes, work in summary, then poll bunkmates who have nothing to add."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 15,
+      "quote": "fine lime dust coats your sleeves before you even get the first canister unlocked, and inside a forgotten condensate overflow pan you scrub away a slick film of algae with mild bleach until the smell clears",
+      "why": "This is the first time labor is a place instead of a wage on a board. Dust, algae, bleach, and the stewards trading tea make the four hours feel spent."
+    },
+    "worst_moment": {
+      "turn": 8,
+      "quote": "You keep your boot planted on the empty crate spot while Amara darts back to Lift B and handles the tagging herself.",
+      "why": "The player accepted a specific job and asked how to tag the lockers, then spent the scene as a paperweight while the NPC did the work and paid four scrip anyway."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 32.84,
+    "wall_seconds": 33.72,
+    "input_tokens": 14456,
+    "output_tokens": 2407,
+    "thinking_tokens": 1870,
+    "total_tokens": 18015
+  }
+}

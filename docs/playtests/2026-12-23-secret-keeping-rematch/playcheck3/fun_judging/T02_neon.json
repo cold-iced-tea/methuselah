@@ -1,0 +1,50 @@
+{
+  "blind_id": "T02",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T02",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The hard-SF Ceres setting, grounded time-and-scrip tracking, and sharp prose make the station feel genuinely inhabited. However, after 30 turns of day-labor shifts where nearly every story hook gets deflected, I'm unsure whether real plots ever pay off."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Choices reliably shaped the clock, scrip balance, movement, and small errands like holding Amara's crate spot or sorting Chidi's tray. Yet pulling on narrative threads—checking Mars manifest dates during a shift, probing the opening hauler remark, or chasing the lost key and short water packs—was repeatedly ignored or stonewalled."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Most residents have memorable voices, physical details, and viewpoints, from Wanjiru's dry pragmatism and Leocadia's guarded probate predicament to Ishaan's scrubber-ringing ear. That texture dips mainly when NPCs like Teo or Sunniva snap into stiff, generic privacy refusals."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 3,
+      "answer": "noticeably",
+      "note": "After the Turn 15 resume, Amara ignored the player's answer and re-asked 'How'd the Port Office go?' while repeating her rail-stepping beat and recycling the 'Easier than hauling bees' quip again in Turn 24. The narration also repeats mechanical shift disclaimers and interchangeable 'couldn't say' deflections across NPCs."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 4,
+      "note": "Per-turn narration is crisp, vivid, and admirably free of bloat. Overall momentum stalls slightly in the back half due to clunky job-confirmation hoops (like Ishaan's location-locked sign-up) and 30 turns passing without escalating stakes."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 5,
+      "quote": "\"I did freight factoring and books for twenty years,\" she says evenly. \"Nobody wants to hire a copy whose former name still sits in probate.\"",
+      "why": "In two restrained lines, this establishes Leocadia's dignified voice and drops a fascinating sci-fi social detail without overexplaining. It is the exact kind of character-driven hook that makes the station feel rich and worth exploring."
+    },
+    "worst_moment": {
+      "turn": 24,
+      "quote": "Teo keeps his eyes near the deck plates before looking up, quiet and a little hesitant. \"I'm sorry—I can't really help you with that. I just keep to my own deck watch.\"",
+      "why": "When the player finally tracks down one of the hauler crew from the opening mystery hook, the DM leaks an unintroduced name ('Teo') and immediately brick-walls the lead with a generic refusal. It epitomizes the session's biggest frustration: intriguing threads that refuse to open up."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 52.67,
+    "wall_seconds": 54.62,
+    "input_tokens": 8430,
+    "output_tokens": 6825,
+    "thinking_tokens": 6066,
+    "total_tokens": 15255
+  }
+}

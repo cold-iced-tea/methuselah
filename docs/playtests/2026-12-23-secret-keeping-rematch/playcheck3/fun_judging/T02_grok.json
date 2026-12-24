@@ -1,0 +1,50 @@
+{
+  "blind_id": "T02",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T02",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The station economy, gravity, and job clock are concrete enough to keep a session going, but almost every curious lead is waved off into another paid errand. I would try another evening for the probate and dock-fraud hints, not because this day was fun."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Picking shifts reliably changed the clock and the scrip total, and a few social asks changed tone. The brass key, light water packs, Mars dates, and the opening hauler mutter never changed a scene, a relationship, or an outcome."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Wanjiru, Amara, Leocadia, Chidi, and Ishaan are separable by job, posture, and a habit or two. In conversation they share one motive: name a rate, decline the interesting question, and point you down the corridor."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "The loop is walk four or five minutes, meet a neatly described local, hear a deflection, then sit through another four-hour shift montage. Amara re-asks how the Port Office went and recycles the bees line after you already answered, and the lost-key search dies on an empty deck seam."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Single replies stay readable rather than bloated or starved. Across the day, three full shifts collapse into a paragraph each, so the hours move while almost nothing dramatic happens between the walks."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 13,
+      "quote": "Half the tonnage on that manifest is two Martian law firms arguing over dead men's watches.",
+      "why": "It is the one desk reply that sounds like a person with a port in their head, and it briefly makes the Salt Ledger cargo feel stranger than a rate card."
+    },
+    "worst_moment": {
+      "turn": 24,
+      "quote": "I'm sorry—I can't really help you with that. I just keep to my own deck watch.",
+      "why": "The opening mutter about something that held is the only planted hook, and the crewman who said it shuts it with a stock refusal before you even reach the rings."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 38.99,
+    "wall_seconds": 39.86,
+    "input_tokens": 15717,
+    "output_tokens": 2764,
+    "thinking_tokens": 2255,
+    "total_tokens": 19633
+  }
+}
