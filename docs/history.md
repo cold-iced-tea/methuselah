@@ -18,8 +18,9 @@ The game's present is about **2180** (Kash).
 | 2090s-2110s | African states keep the ports and railways China can no longer staff or enforce, then redraw colonial borders, some by agreement and one through a terrible war. Several bargain together over the young workers old countries need: our people, for shares (proposed trigger; Kash wants redrawn borders, a huge role and a strong diaspora). |
 | c. 2105 | **Ceres changes hands.** Workers take the station with almost no fight, against about six Chinese security officers (Kash; date proposed). The last straw was a charge for air (proposed, moved from the old Air Strike). China still claims Ceres, as it does Taiwan (Kash). |
 | 2110s-2140s | America wins the race by lasting longer, and is overextended too (Kash). Its companies and contractors arrive on Ceres. |
-| c. 2150 | **The Quiet Week.** Payments, ship insurance and AI services stop until Ceres gives in to an American demand (proposed). |
-| 2180 | You arrive. |
+| 2151 | **The Quiet Week.** Payments, ship insurance and AI services stop until Ceres signs the **water agreement**: America gets first call on Ceres water at a fixed price for 30 years (Kash agreed; exact dates proposed). |
+| 14 August 2180 | You arrive (day proposed). |
+| 14 August 2181 | The water agreement ends, one real year after the game opens. Nothing about what follows is decided (date proposed). |
 
 ## The powers
 
@@ -80,6 +81,5 @@ Proposed ways this shows in play:
 
 ## Open
 
-- What did America demand in the Quiet Week?
 - What became of China's other stations?
 - Which African states lead, and which war is remembered?
