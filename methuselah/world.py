@@ -76,6 +76,11 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("transcript_recorded", _apply_noop)
     event_log.register("dialogue_talked", _apply_dialogue_talked)
     event_log.register("dialogue_told", _apply_noop)
+    event_log.register("person_detail_recorded", _apply_person_detail_recorded)
+    event_log.register("person_request_raised", _apply_person_request_raised)
+    event_log.register("person_request_updated", _apply_person_request_updated)
+    event_log.register("player_question_answered", _apply_player_question_answered)
+    event_log.register("person_exchange_recorded", _apply_person_exchange_recorded)
     event_log.register("person_woken", _apply_noop)
     event_log.register("improvised_attempt_applied", _apply_noop)
     event_log.register("action_executed", _apply_action_executed)
@@ -196,6 +201,20 @@ def _apply_campaign_created(conn: sqlite3.Connection, event: dict[str, Any]) -> 
     _set_meta(conn, "currency", str(p.get("currency", "scrip")))
     _set_meta(conn, "sealed", "1" if p.get("sealed") else "0")
     _set_meta(conn, "content_bundle_json", canonical_json(p["content_bundle"]))
+    for cm in (p["content_bundle"].get("common") or []):
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO common_knowledge (id, category, ask_json, account, opinions_json)
+            VALUES (?, ?, ?, ?, ?)
+            """,
+            (
+                str(cm["id"]),
+                str(cm.get("category") or ""),
+                canonical_json(cm.get("ask") or []),
+                str(cm.get("account") or ""),
+                canonical_json(cm.get("opinions") or []),
+            ),
+        )
     _set_meta(conn, "seen_hints_json", "[]")
     _set_meta(conn, "pointed_leads_json", "[]")
     _set_meta(conn, "next_proposal_num", "1")
@@ -285,8 +304,9 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
             district, home_place_id, location_id, activity, status, died_at, ship_id,
             is_player, bunk_place_id, bunk_paid_until, bunk_nights_left, bunk_nightly_rate, bunk_overdue_nights, heir_id,
             public_bio, appearance, greeting, refusal_reply, repeat_reply, wake_reply,
-            private_notes, traits_json, wants_json, skills_json, tags_json, topics_json
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            private_notes, traits_json, wants_json, skills_json, tags_json, topics_json,
+            life_json, requests_json
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             p["id"],
@@ -323,6 +343,8 @@ def _apply_person_added(conn: sqlite3.Connection, event: dict[str, Any]) -> None
             canonical_json(p.get("skills", [])),
             canonical_json(p.get("tags", [])),
             canonical_json(p.get("topics", [])),
+            canonical_json(p.get("life", {})),
+            canonical_json(p.get("requests", [])),
         ),
     )
     for slot in p.get("schedules", []):
@@ -380,6 +402,133 @@ def _apply_person_met(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     conn.execute(
         "INSERT OR IGNORE INTO met_people (player_id, person_id, met_at) VALUES (?, ?, ?)",
         (p["player_id"], p["person_id"], event["sim_time"]),
+    )
+
+
+def _apply_person_detail_recorded(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    cur_num = int(get_meta(conn, "next_detail_num", "1") or "1")
+    did = str(p.get("detail_id") or f"det-{cur_num}")
+    if did.startswith("det-") and did[4:].isdigit() and int(did[4:]) >= cur_num:
+        _set_meta(conn, "next_detail_num", str(int(did[4:]) + 1))
+    else:
+        _set_meta(conn, "next_detail_num", str(cur_num + 1))
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO person_details (id, person_id, subject, text, created_at, created_event_seq)
+        VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            did,
+            str(p["person_id"]),
+            str(p["subject"]),
+            str(p["text"]),
+            event["sim_time"],
+            int(event["seq"]),
+        ),
+    )
+
+
+def _apply_person_request_raised(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    rid = str(p["request_id"])
+    existing = conn.execute(
+        "SELECT status FROM person_requests WHERE request_id = ?",
+        (rid,),
+    ).fetchone()
+    if existing is not None and existing["status"] in ("done", "refused", "failed", "accepted"):
+        return
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO person_requests (
+            request_id, person_id, status, raised_at, resolved_at, outcome_text, updated_event_seq
+        ) VALUES (?, ?, 'raised', ?, NULL, '', ?)
+        """,
+        (rid, str(p["person_id"]), event["sim_time"], int(event["seq"])),
+    )
+
+
+def _apply_person_request_updated(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    rid = str(p["request_id"])
+    status = str(p["status"])
+    existing = conn.execute(
+        "SELECT raised_at FROM person_requests WHERE request_id = ?",
+        (rid,),
+    ).fetchone()
+    raised_at = existing["raised_at"] if existing is not None else event["sim_time"]
+    resolved_at = event["sim_time"] if status in ("done", "refused", "failed") else None
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO person_requests (
+            request_id, person_id, status, raised_at, resolved_at, outcome_text, updated_event_seq
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            rid,
+            str(p["person_id"]),
+            status,
+            raised_at,
+            resolved_at,
+            str(p.get("outcome_text") or ""),
+            int(event["seq"]),
+        ),
+    )
+
+
+def _apply_player_question_answered(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    cur_num = int(get_meta(conn, "next_answer_num", "1") or "1")
+    aid = str(p.get("answer_id") or f"ans-{cur_num}")
+    if aid.startswith("ans-") and aid[4:].isdigit() and int(aid[4:]) >= cur_num:
+        _set_meta(conn, "next_answer_num", str(int(aid[4:]) + 1))
+    else:
+        _set_meta(conn, "next_answer_num", str(cur_num + 1))
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO person_player_answers (
+            id, person_id, request_id, question, answer, created_at, created_event_seq
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            aid,
+            str(p["person_id"]),
+            p.get("request_id"),
+            str(p.get("question") or ""),
+            str(p["answer"]),
+            event["sim_time"],
+            int(event["seq"]),
+        ),
+    )
+
+
+def _apply_person_exchange_recorded(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    cur_num = int(get_meta(conn, "next_exchange_num", "1") or "1")
+    ex_id = str(p.get("exchange_id") or f"ex-{cur_num}")
+    if ex_id.startswith("ex-") and ex_id[3:].isdigit() and int(ex_id[3:]) >= cur_num:
+        _set_meta(conn, "next_exchange_num", str(int(ex_id[3:]) + 1))
+    else:
+        _set_meta(conn, "next_exchange_num", str(cur_num + 1))
+    player_id = str(p.get("player_id") or event.get("actor_id") or "")
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO person_exchanges (
+            id, player_id, person_id, player_said, npc_said, act, subject, place_id, sim_time, created_event_seq
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            ex_id,
+            player_id,
+            str(p["person_id"]),
+            str(p.get("player_said") or ""),
+            str(p.get("npc_said") or ""),
+            str(p.get("act") or ""),
+            str(p.get("subject") or ""),
+            str(p.get("place_id") or event.get("location_id") or ""),
+            event["sim_time"],
+            int(event["seq"]),
+        ),
     )
 
 

@@ -171,6 +171,27 @@ def _format_history_sentence(ev: dict[str, Any], *, viewer_id: str = "") -> str 
         return f"Meal: {p.get('description') or 'You had a hot meal.'}"
     if etype == "notice_observed":
         return f"You noticed: {p.get('text', '')}"
+    if etype == "person_detail_recorded":
+        who = _pretty_id(p.get("person_id"))
+        return f"Noted about {who} ({p.get('subject', '')}): {p.get('text', '')}"
+    if etype == "person_request_raised":
+        who = _pretty_id(p.get("person_id"))
+        return f"{who} raised a personal request ({_pretty_id(p.get('request_id'))})."
+    if etype == "person_request_updated":
+        who = _pretty_id(p.get("person_id"))
+        return f"Request for {who} ({_pretty_id(p.get('request_id'))}) was marked {p.get('status', '')}."
+    if etype == "player_question_answered":
+        who = _pretty_id(p.get("person_id"))
+        subj = "You" if is_self else actor_label
+        return f"{subj} answered {who}: {p.get('answer', '')}"
+    if etype == "person_exchange_recorded":
+        who = _pretty_id(p.get("person_id"))
+        ps = str(p.get("player_said") or "").strip()
+        ns = str(p.get("npc_said") or "").strip()
+        subj = "You" if is_self else actor_label
+        if ps and ns:
+            return f"{subj} spoke with {who}: \"{ps[:90]}\" -> {who}: \"{ns[:110]}\""
+        return f"{subj} exchanged words with {who}."
     if etype == "bunk_night_charged":
         left = int(p.get("nights_after", 0))
         if left == 0:
@@ -684,6 +705,45 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
             return "\n".join(lines)
         return f"Promise {data.get('promise_id', '')} marked {data.get('status', '')} at {format_human_time(data.get('time', ''))}."
 
+    if cmd == "detail":
+        if "detail" in data:
+            d = data["detail"]
+            pinfo = data.get("person") or {}
+            who = pinfo.get("name") or pinfo.get("id") or "resident"
+            return f"Saved detail for {who} ({d.get('subject', '')}): {d.get('text', '')}"
+        if "details" in data:
+            pinfo = data.get("person") or {}
+            who = pinfo.get("name") or pinfo.get("id") or "resident"
+            dets = data.get("details") or []
+            if not dets:
+                return f"No saved details for {who}."
+            return f"Details for {who}:\n" + "\n".join(f"  - [{d['subject']}] {d['text']}" for d in dets)
+        ppl = data.get("people") or []
+        if not ppl:
+            return "No saved per-person details."
+        lines = ["Saved details:"]
+        for item in ppl:
+            lines.append(f"  {item.get('name') or item.get('person')}:")
+            for d in item.get("details") or []:
+                lines.append(f"    - [{d['subject']}] {d['text']}")
+        return "\n".join(lines)
+
+    if cmd == "request":
+        if "requests" in data:
+            reqs = data.get("requests") or []
+            if not reqs:
+                return "No personal requests remembered yet."
+            lines = ["Personal requests:"]
+            for r in reqs:
+                lines.append(f"  - {r['id']} [{r['status']}] ({r.get('person_name', r.get('person', ''))}): {r['title']}")
+            return "\n".join(lines)
+        if "answer" in data:
+            pinfo = data.get("person") or {}
+            who = pinfo.get("name") or pinfo.get("id") or "resident"
+            return f"Recorded your answer to {who}: {data['answer']}"
+        if "outcome" in data:
+            return f"Request {data.get('request_id', '')} [{data.get('status', '')}]: {data['outcome']}"
+
     if cmd == "brief":
         pub = data["public"]
         lines = [
@@ -957,6 +1017,8 @@ def _build_parser() -> argparse.ArgumentParser:
     p_talk = sub.add_parser("talk")
     p_talk.add_argument("person", nargs="+")
     p_talk.add_argument("--topic", default="")
+    p_talk.add_argument("--act", default=None)
+    p_talk.add_argument("--subject", default="")
 
     p_tell = sub.add_parser("tell")
     p_tell.add_argument("person", nargs="+")
@@ -965,7 +1027,34 @@ def _build_parser() -> argparse.ArgumentParser:
 
     p_rec = sub.add_parser("record")
     p_rec.add_argument("--with", dest="with_person", required=True)
-    p_rec.add_argument("--text", required=True)
+    p_rec.add_argument("--text", default="")
+    p_rec.add_argument("--player-said", dest="player_said", default="")
+    p_rec.add_argument("--npc-said", dest="npc_said", default="")
+    p_rec.add_argument("--act", default="")
+    p_rec.add_argument("--subject", default="")
+
+    p_detail = sub.add_parser("detail")
+    d_sub = p_detail.add_subparsers(dest="detail_cmd")
+    d_add = d_sub.add_parser("add")
+    d_add.add_argument("person", nargs="+")
+    d_add.add_argument("--subject", required=True)
+    d_add.add_argument("--text", required=True)
+    d_list = d_sub.add_parser("list")
+    d_list.add_argument("person", nargs="*")
+
+    p_req = sub.add_parser("request")
+    rq_sub = p_req.add_subparsers(dest="request_cmd")
+    rq_sub.add_parser("list")
+    rq_do = rq_sub.add_parser("do")
+    rq_do.add_argument("request_id")
+    rq_ref = rq_sub.add_parser("refuse")
+    rq_ref.add_argument("request_id")
+    rq_fail = rq_sub.add_parser("fail")
+    rq_fail.add_argument("request_id")
+    rq_ans = rq_sub.add_parser("answer")
+    rq_ans.add_argument("person", nargs="+")
+    rq_ans.add_argument("--text", required=True)
+    rq_ans.add_argument("--request", dest="request_id", default=None)
 
     p_pay = sub.add_parser("pay")
     p_pay.add_argument("person")
@@ -1139,11 +1228,48 @@ def main(argv: list[str] | None = None) -> int:
                 dur_str = " ".join(args.duration) if isinstance(args.duration, list) else str(args.duration)
                 data = eng.wait(dur_str, through=args.through)
             elif cmd == "talk":
-                data = eng.talk(" ".join(args.person), topic=args.topic, storyteller=storyteller)
+                effective_topic = args.topic or args.subject
+                data = eng.talk(
+                    " ".join(args.person),
+                    topic=effective_topic,
+                    act=args.act,
+                    subject=args.subject,
+                    storyteller=storyteller,
+                )
             elif cmd == "tell":
                 data = eng.propose_tell(" ".join(args.person), fact_id=args.fact, reveal_source=args.reveal_source)
             elif cmd == "record":
-                data = eng.record(with_person=args.with_person, text=args.text)
+                data = eng.record(
+                    with_person=args.with_person,
+                    text=args.text,
+                    player_said=args.player_said,
+                    npc_said=args.npc_said,
+                    act=args.act,
+                    subject=args.subject,
+                )
+            elif cmd == "detail":
+                if args.detail_cmd == "add":
+                    data = eng.add_person_detail(" ".join(args.person), subject=args.subject, text=args.text)
+                elif args.detail_cmd == "list":
+                    pq = " ".join(args.person).strip() or None
+                    data = eng.list_person_details(pq)
+                else:
+                    return _emit(False, "Usage: detail add PERSON --subject SUBJECT --text TEXT | detail list [PERSON]", json_mode=json_mode, exit_code=1)
+            elif cmd == "request":
+                if args.request_cmd == "list":
+                    data = eng.list_requests()
+                elif args.request_cmd == "do":
+                    data = eng.propose_request_do(args.request_id)
+                elif args.request_cmd == "refuse":
+                    data = eng.resolve_request_direct(args.request_id, status="refused")
+                elif args.request_cmd == "fail":
+                    data = eng.resolve_request_direct(args.request_id, status="failed")
+                elif args.request_cmd == "answer":
+                    data = eng.answer_person_question(
+                        " ".join(args.person), text=args.text, request_id=args.request_id
+                    )
+                else:
+                    return _emit(False, "Usage: request list|do|refuse|fail|answer ...", json_mode=json_mode, exit_code=1)
             elif cmd == "pay":
                 data = eng.propose_pay(
                     args.person,

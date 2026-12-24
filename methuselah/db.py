@@ -16,6 +16,11 @@ DERIVED_TABLES = [
     "ledger_entries",
     "ledger_lines",
     "people",
+    "common_knowledge",
+    "person_details",
+    "person_requests",
+    "person_player_answers",
+    "person_exchanges",
     "met_people",
     "pointed_leads",
     "conversation_topics",
@@ -152,10 +157,70 @@ CREATE TABLE IF NOT EXISTS people (
     skills_json TEXT NOT NULL DEFAULT '[]',
     tags_json TEXT NOT NULL DEFAULT '[]',
     topics_json TEXT NOT NULL DEFAULT '[]',
+    life_json TEXT NOT NULL DEFAULT '{}',
+    requests_json TEXT NOT NULL DEFAULT '[]',
     override_location_id TEXT,
     override_activity TEXT,
     override_until TEXT
 );
+
+CREATE TABLE IF NOT EXISTS common_knowledge (
+    id TEXT PRIMARY KEY,
+    category TEXT NOT NULL,
+    ask_json TEXT NOT NULL DEFAULT '[]',
+    account TEXT NOT NULL,
+    opinions_json TEXT NOT NULL DEFAULT '[]'
+);
+
+CREATE TABLE IF NOT EXISTS person_details (
+    id TEXT PRIMARY KEY,
+    person_id TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    created_event_seq INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_person_details_person ON person_details(person_id);
+
+CREATE TABLE IF NOT EXISTS person_requests (
+    request_id TEXT PRIMARY KEY,
+    person_id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    raised_at TEXT,
+    resolved_at TEXT,
+    outcome_text TEXT NOT NULL DEFAULT '',
+    updated_event_seq INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_person_requests_person ON person_requests(person_id);
+
+CREATE TABLE IF NOT EXISTS person_player_answers (
+    id TEXT PRIMARY KEY,
+    person_id TEXT NOT NULL,
+    request_id TEXT,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    created_event_seq INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_person_player_answers_person ON person_player_answers(person_id);
+
+CREATE TABLE IF NOT EXISTS person_exchanges (
+    id TEXT PRIMARY KEY,
+    player_id TEXT NOT NULL,
+    person_id TEXT NOT NULL,
+    player_said TEXT NOT NULL DEFAULT '',
+    npc_said TEXT NOT NULL DEFAULT '',
+    act TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    place_id TEXT NOT NULL DEFAULT '',
+    sim_time TEXT NOT NULL,
+    created_event_seq INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_person_exchanges_pair ON person_exchanges(player_id, person_id, created_event_seq);
 
 CREATE TABLE IF NOT EXISTS met_people (
     player_id TEXT NOT NULL,
@@ -534,17 +599,27 @@ def _ddl_statements(sql_script: str) -> list[str]:
     return stmts
 
 
+def _ensure_column_migrations(conn: sqlite3.Connection) -> None:
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(people)").fetchall()}
+    if "life_json" not in cols:
+        conn.execute("ALTER TABLE people ADD COLUMN life_json TEXT NOT NULL DEFAULT '{}'")
+    if "requests_json" not in cols:
+        conn.execute("ALTER TABLE people ADD COLUMN requests_json TEXT NOT NULL DEFAULT '[]'")
+
+
 def init_schema(conn: sqlite3.Connection) -> None:
     """Create both event log tables and derived state tables inside a single transaction (1 disk sync)."""
     all_stmts = _ddl_statements(EVENT_LOG_SCHEMA) + _ddl_statements(DERIVED_SCHEMA)
     if conn.in_transaction:
         for stmt in all_stmts:
             conn.execute(stmt)
+        _ensure_column_migrations(conn)
         return
     conn.execute("BEGIN IMMEDIATE")
     try:
         for stmt in all_stmts:
             conn.execute(stmt)
+        _ensure_column_migrations(conn)
         conn.execute("COMMIT")
     except BaseException:
         if conn.in_transaction:
@@ -583,6 +658,11 @@ def reset_derived_tables(conn: sqlite3.Connection) -> None:
         "conversation_topics",
         "pointed_leads",
         "met_people",
+        "person_exchanges",
+        "person_player_answers",
+        "person_requests",
+        "person_details",
+        "common_knowledge",
         "people",
         "ledger_lines",
         "ledger_entries",
@@ -606,6 +686,9 @@ def snapshot_derived_state(conn: sqlite3.Connection) -> dict[str, list[dict]]:
     snap: dict[str, list[dict]] = {}
     for table in DERIVED_TABLES:
         cols = [r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()]
+        if not cols:
+            snap[table] = []
+            continue
         order_clause = ", ".join(cols)
         rows = conn.execute(f"SELECT * FROM {table} ORDER BY {order_clause}").fetchall()
         snap[table] = [dict(r) for r in rows]
