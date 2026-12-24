@@ -1,0 +1,311 @@
+# Ceres Economy Design (2180, Stock-Flow Consistent Core)
+
+Phase 1 design document for rebuilding the money, banking, pricing, firm, and trade core of `methuselah/society/`. Nothing in code is changed yet. All numbers below are verified in whole scrip (shown in millions, **M**, for readability; the engine stores exact integers).
+
+---
+
+## 1. Why the Previous Core (`1140349`) Broke
+
+Every failure seen in the 10-year runs traces to a specific structural flaw in `engine.py`, not tuning:
+
+| Symptom in `1140349` | Root cause in code |
+|---|---|
+| **>1M defaults in 2 years, then zero lending forever + 7.9B idle at `ceres-credit`** | Deposits (`c.deposit`, `p.deposit`) were a side counter, not a bank liability matched against loans and equity. `_run_monthly_credit_cohorts` blindly pushed 45% of `lendable` to *all* cohorts with no underwriting (DSTI/credit check). Write-offs deleted `cohort_loan_balance` without reducing bank equity, while `reserve_floor = 0.25 * total_dep` kept growing as deposit interest accrued until lending stopped permanently. |
+| **Caretaker paid 1,521/day at Old Company Decks** | `_run_monthly_cohort_life` raised wages whenever `runway = cash / payroll > 34`, even at **full staff**. Because `deck-housing` collected rent from ~660,000 people with only 27 staff, its wage compounded +3.5%/month indefinitely (`44 * 1.035^120 ≈ 2,700`). |
+| **Small firms open for years with 0 staff** | `_run_labor_market` set `est = max(1, staff * wage)`. At `staff == 0`, payroll was 1 scrip/day, so an empty firm with 2 scrip never hit insolvency and stayed `"open"` forever. |
+| **Dock hand with 324,000 saved** | Uncapped wage compounding plus founding-share water royalties/dividends leaking onto ordinary workers without balanced import drains (no Earth long-life drugs/doses, no chips/robots/metals). |
+| **Prices returning to base** | `_update_prices` adjusted `g.price` purely by `stock / (used_per_day * target_days)` using fixed fractions of `g.base_price`, ignoring wages, input costs, energy, and depreciation. |
+| **Shareholders at 6M each** | `occator-refinery` ran a one-way water-export faucet with `50–75%` of *raw cash excess* dumped into 60,000 shares every month instead of paying a bounded share of **net accounting profit** after depreciation, inputs, taxes, and debt service—and there were no Earth long-life clinic stays or maintenance doses absorbing family wealth. |
+| **Oversized starter firms** | Starting employer cash was blindly multiplied by `scale = 3000`, giving `wanjiru-counter` (19 staff) 42M scrip and `deck-housing` (27 staff) 78M scrip. |
+
+---
+
+## 2. Design Sources: What We Borrowed and What We Adapted
+
+Per `docs/economy.md` (Kash, 2026-12-24), we borrow the **design**, not code, from two benchmark papers:
+
+### From Caiani, Godin, Caverzasi, Gallegati, Kinsella & Stiglitz (2016)
+*“Agent based-stock flow consistent macroeconomics: Towards a benchmark model,” JEDC 69, 375–408 (the JMAB benchmark).*
+- **Double-entry SFC matrices:** Separate **Balance Sheet**, **Transaction Flow Matrix (TFM)** with firm current vs. capital accounts, and a **Revaluation / Write-off** step for loan defaults.
+- **Endogenous money:** Loans *create* bank deposits (`+Loan` asset, `+Deposit` liability); principal repayments *destroy* them; defaults write down loans against **bank equity**, not a phantom cash pile.
+- **Bank capital adequacy & credit rationing:** Lending is constrained by **Capital Adequacy Ratio (`CAR = Equity / Risk-Weighted Loans`)** and liquidity reserves, not a naive `cash - 0.25 * deposits` floor. A bank that takes losses tightens spreads and slows new lending—it **can lose money and still lend**.
+- **Markup pricing & adaptive expectations:** Firms price at `unit_cost * (1 + markup)`, where `markup` moves with inventory coverage and demand pressure rather than snapping back to a hardcoded base price.
+- **Wage rigidity / vacancy response:** Wages respond to *actual unfilled vacancies*, labor tightness, and local cost of living—never to idle cash ratio alone.
+
+### From Poledna, Miess, Hommes & Rabitsch (2023)
+*“Economic forecasting with an agent-based model,” European Economic Review 151, 104306.*
+- **Small open economy closure:** Explicit Rest-of-World trade accounts linking exports, imports, net factor income, and domestic bank deposits/external reserves (here split into Earth, Mars, and Metal Belt).
+- **Dual insolvency rule:** A firm enters bankruptcy when **both** illiquid (`cash < 0` or unable to meet payroll/debt/fixed overhead) **and** balance-sheet insolvent (`equity < 0`)—or carries zero staff and cannot cover fixed overhead past a grace period. Failed firms write off debt against bank equity and exit or are auctioned.
+- **Scale via calibrated sector accounts + heterogeneous agents:** Initial stocks and flows match consistent sector-account ratios (ESA-style calibration), with firms/banks/government/households sharing unified accounting identities.
+- **What we deliberately leave out:** No central bank policy-rate Taylor rule (Ceres is an independent Belt port with no sovereign central bank; USNA clearing dominates external settlement), no full firm-by-firm input-output matrix (we use a compact 9-good input recipe table), and no population simulation inside Earth/Mars/Belt (partners are totals, per spec).
+
+### From `docs/economy.md` & `docs/history.md`
+- **Triangular Solar System trade:** Earth (long-life clinics/doses, chips, robots, credit, insurance), Mars (food, plastics, bulk manufactures ↔ propellant, repairs), Metal Belt (metals, structural parts ↔ water, food, crews).
+- **Real transit & stale prices:** Cargo shipments sit in a **Goods-in-Transit (GIT)** ledger with real voyage times; partner price beliefs are delayed by light-time/ship-time.
+- **2180 ownership:** Start `2180-08-14`, ~1.5M people, 60,000 numbered founding shares, **USNA holds ~30% of Ceres's finance**, **2151–2181 Water Agreement** (`100M t/yr` first call at `18 scrip/t` expiring `2181-08-14`).
+
+---
+
+## 3. Sectors & Starting Balance Sheet (`t = 0`, `2180-08-14`)
+
+### The 9 Sectors
+| Symbol | Sector | Description |
+|---|---|---|
+| `H_ns` | Non-shareholder households | **1,440,000** residents (96%), carried as whole-number cohorts + promoted individuals. |
+| `H_sh` | Founding-shareholder households | **60,000** certificate holders (4%, 1 share each): ~38% serious stewards, ~62% checked-out. |
+| `F` | Ceres non-financial firms | Refineries, power, vats, housing, port, docks, yard, clinics, shops, shipping, salvage, ventures. |
+| `B_c` | Ceres Credit Union | Domestic cooperative clearing bank (**70.0%** of deposits & loans), locally owned by `H_sh`. |
+| `B_u` | USNA Finance Branch | American bank branch (**30.0%** of deposits & loans), 100% owned by Earth/USNA (`E`). |
+| `G` | Ceres Council | Civic offices, registry, public air plant, taxes, public infrastructure. |
+| `E` | Earth (total) | USNA shipping/finance/chips, Europe long-life clinics & doses, Japan robots, insurance. |
+| `M` | Mars (total) | Bulk food, plastics, manufactures; buys propellant, water, repairs. |
+| `Mb` | Metal Belt (total) | Unnamed mining world selling metals & structural parts; buys water, food, crews. |
+
+### Elimination of the Fake Cash/Deposit Split
+In the rebuilt core, **every domestic scrip deposit is a liability of either `B_c` or `B_u`**. Households, firms, and the Council do *not* hold an unbacked parallel "cash" pool alongside bank deposits. (At the `api.py` boundary, `person.money` and `employer.cash` report the agent's total spendable deposit balance `D_c + D_u`, so `api.py` is unchanged.)
+
+### Balance Sheet Matrix (`M` scrip; `+` Asset, `-` Liability / Equity)
+
+Real assets (non-financial) have no counterparty liability. **Every financial row sums to exactly 0.** For partners (`E`, `M`, `Mb`), domestic real capital outside Ceres is omitted, so their `NW` row is their *Net Financial Position vs. Ceres*.
+
+| Line item | `H_ns` | `H_sh` | `F` | `B_c` | `B_u` | `G` | `E` | `M` | `Mb` | Row Σ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Fixed capital & homes (`K`) | 1,440 | 1,800 | 15,200 | 100 | 50 | 5,000 | 0 | 0 | 0 | *23,590* |
+| Local inventories (`INV`) | 0 | 0 | 1,150 | 0 | 0 | 0 | 0 | 0 | 0 | *1,150* |
+| Goods in transit (`GIT`) | 0 | 0 | 650 | 0 | 0 | 0 | 0 | 0 | 0 | *650* |
+| Deposits @ Credit (`D_c`) | 1,400 | 700 | 2,800 | -5,250 | 0 | 350 | 0 | 0 | 0 | **0** |
+| Deposits @ USNA (`D_u`) | 600 | 300 | 1,200 | 0 | -2,250 | 150 | 0 | 0 | 0 | **0** |
+| Loans from Credit (`L_c`) | -630 | -210 | -3,360 | 4,620 | 0 | -420 | 0 | 0 | 0 | **0** |
+| Loans from USNA (`L_u`) | -270 | -90 | -1,440 | 0 | 1,980 | -180 | 0 | 0 | 0 | **0** |
+| External clearing reserves (`R_ext`) | 0 | 0 | 0 | 1,155 | 535 | 0 | -990 | -400 | -300 | **0** |
+| Trade credit net (`TC`) | 0 | 0 | -320 | 0 | 0 | 0 | 160 | 90 | 70 | **0** |
+| Firm equity — local (`Eq_f`) | 0 | 9,300 | -11,800 | 0 | 0 | 2,500 | 0 | 0 | 0 | **0** |
+| Firm equity — Earth (`Eq_e`) | 0 | 0 | -4,080 | 0 | 0 | 0 | 4,080 | 0 | 0 | **0** |
+| Bank equity — Credit (`Eq_c`) | 0 | 625 | 0 | -625 | 0 | 0 | 0 | 0 | 0 | **0** |
+| Bank equity — USNA (`Eq_u`) | 0 | 0 | 0 | 0 | -315 | 0 | 315 | 0 | 0 | **0** |
+| **Net worth (`NW`)** | **2,540** | **12,425** | **0** | **0** | **0** | **7,400** | **3,565** | **-310** | **-230** | **25,390** |
+
+**Key balance-sheet ratios at `t = 0`:**
+- **Ceres Credit Union (`B_c`):** Deposits `5,250M`, Loans `4,620M` (`LDR = 88.0%`), Equity `625M` (`CAR = 13.5%`, floor `8.0%`), External Reserves `1,155M` (`LCR = 22.0%`).
+- **USNA Finance (`B_u`):** Deposits `2,250M`, Loans `1,980M` (`LDR = 88.0%`), Equity `315M` (`CAR = 15.9%`, floor `8.0%`), External Reserves `535M` (`LCR = 23.8%`).
+- **USNA share of Ceres finance:** Deposits **`30.0%`**, Loans **`30.0%`**, Clearing reserves **`31.7%`**, Bank equity **`33.5%`**. Non-financial firm equity owned by Earth/USNA: `4,080 / 15,880 = 25.7%` (concentrated in refinery, power, port, shipping, housing, claims).
+- **Domestic money supply:** `D_c + D_u = 7,500M` (`5,000 scrip/person`, equal to ~3.4 months of GDP—normal M2/GDP ~0.29 for a high-velocity port hub).
+- **Ceres Net International Investment Position:** `-(3,565 - 310 - 230) = -3,025M` (net debtor to Earth/USNA equity, net creditor in trade clearing with Mars & Belt).
+
+---
+
+## 4. Annual Transaction Flow Matrix (Year 1: `2180-08-14` to `2181-08-14`, Water Agreement ON)
+
+Units: `M scrip/year`. Sign convention: **`+` source of funds (inflow / liability up / asset down)**, **`-` use of funds (outflow / asset up / liability down)**. Firms split into **Current (`F_cur`)** and **Capital (`F_cap`)** accounts per Caiani et al. (2016). **Every row and all 10 columns sum to exactly 0.**
+
+### Current & Capital Flows
+| Flow | `H_ns` | `H_sh` | `F_cur` | `F_cap` | `B_c` | `B_u` | `G` | `E` | `M` | `Mb` | Σ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Local consumption (food, rent, pwr, wtr, svc) | -17,500 | -1,200 | 18,700 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | **0** |
+| Long-life drugs & clinics (Earth/Europe) | -700 | -1,170 | 0 | 0 | 0 | 0 | 0 | 1,870 | 0 | 0 | **0** |
+| Capital goods / investment (local) | 0 | 0 | 1,200 | -1,200 | 0 | 0 | 0 | 0 | 0 | 0 | **0** |
+| Council public spending (air, civic, maint.) | 0 | 0 | 1,650 | 0 | 0 | 0 | -1,650 | 0 | 0 | 0 | **0** |
+| Export: Water Agreement (USNA/Earth @ 18/t) | 0 | 0 | 1,800 | 0 | 0 | 0 | 0 | -1,800 | 0 | 0 | **0** |
+| Export: Earth spot, salvage & berth fees | 0 | 0 | 600 | 0 | 0 | 0 | 0 | -600 | 0 | 0 | **0** |
+| Export: Mars (propellant, water, repairs) | 0 | 0 | 3,450 | 0 | 0 | 0 | 0 | 0 | -3,450 | 0 | **0** |
+| Export: Metal Belt (water, food, crews) | 0 | 0 | 2,700 | 0 | 0 | 0 | 0 | 0 | 0 | -2,700 | **0** |
+| Import: Earth (chips, robots, insurance) | 0 | 0 | -2,050 | 0 | 0 | 0 | 0 | 2,050 | 0 | 0 | **0** |
+| Import: Mars (food, plastics, bulk mfg.) | 0 | 0 | -2,400 | 0 | 0 | 0 | 0 | 0 | 2,400 | 0 | **0** |
+| Import: Metal Belt (metals, structural parts) | 0 | 0 | -1,350 | 0 | 0 | 0 | 0 | 0 | 0 | 1,350 | **0** |
+| Wages & salaries | 20,300 | 960 | -19,420 | 0 | -160 | -80 | -1,600 | 0 | 0 | 0 | **0** |
+| Share duty shifts (hired out) | 220 | -220 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | **0** |
+| Taxes & levies (income, sales, berth) | -1,900 | -260 | -900 | 0 | -35 | -15 | 3,110 | 0 | 0 | 0 | **0** |
+| Clearing & banking fees (0.4% flow) | -40 | -10 | -140 | 0 | 133 | 57 | 0 | 0 | 0 | 0 | **0** |
+| Loan interest (8.5% APR avg.) | -76 | -26 | -408 | 0 | 393 | 168 | -51 | 0 | 0 | 0 | **0** |
+| Deposit interest (2.0% APR avg.) | 40 | 20 | 80 | 0 | -105 | -45 | 10 | 0 | 0 | 0 | **0** |
+| Water royalties (60k shares, ~7% water X) | 0 | 600 | -600 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | **0** |
+| Firm dividends (from 2,912M net profit) | 0 | 1,245 | -2,120 | 0 | 0 | 0 | 270 | 605 | 0 | 0 | **0** |
+| Bank dividends (50% post-loss profit) | 0 | 70 | 0 | 0 | -70 | -30 | 0 | 30 | 0 | 0 | **0** |
+| Retained earnings (`F_cur → F_cap`) | 0 | 0 | -792 | 792 | 0 | 0 | 0 | 0 | 0 | 0 | **0** |
+| **Net Lending (`NL`, before financial closure)** | **+344** | **+9** | **0** | **-408** | **+156** | **+55** | **+89** | **+2,155** | **-1,050** | **-1,350** | **0** |
+
+### Financial Flow Closure (Below the Line)
+| Stock change | `H_ns` | `H_sh` | `F_cur` | `F_cap` | `B_c` | `B_u` | `G` | `E` | `M` | `Mb` | Σ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Δ Deposits @ Credit (`D_c`) | -241 | -7 | 0 | 0 | 311 | 0 | -63 | 0 | 0 | 0 | **0** |
+| Δ Deposits @ USNA (`D_u`) | -103 | -2 | 0 | 0 | 0 | 131 | -26 | 0 | 0 | 0 | **0** |
+| Δ Loans from Credit (`L_c`) | 0 | 0 | 0 | 286 | -286 | 0 | 0 | 0 | 0 | 0 | **0** |
+| Δ Loans from USNA (`L_u`) | 0 | 0 | 0 | 122 | 0 | -122 | 0 | 0 | 0 | 0 | **0** |
+| Δ Clearing reserves (`R_ext`) | 0 | 0 | 0 | 0 | -181 | -64 | 0 | -2,155 | 1,050 | 1,350 | **0** |
+| **Full Column Sum (`NL + Fin`)** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** | **0** |
+
+### Separate Revaluation / Write-Off Matrix (Non-Cash)
+Loan defaults and equipment depreciation never leak cash. They update balance-sheet stocks symmetrically:
+- **Loan default of `B`:** Borrower loan `L` decreases `B` (borrower `NW` `+B`, credit score cut, collateral seized where applicable); Bank loan asset `L` decreases `B` (**bank `NW`/`Eq` `-B`**). Deposit stock `D` is untouched. In steady state at ~1.5%/yr defaults: `B_c` absorbs `~69M` (out of `156M` pre-loss profit, leaving `+87M` net equity growth); `B_u` absorbs `~30M` (out of `55M` pre-loss profit, leaving `+25M` net equity growth).
+- **Proxy advances:** Pure financial claim swap (`+Deposit` to shareholder, `-Deposit` from company, `+Advance receivable` on company, repaid out of next year's water royalty). They never appear as free income.
+- **Physical depreciation:** `K` falls by `~7.9%/yr` (`~1,200M/yr` on `15,200M` firm capital), matching baseline CapEx so capital stays steady until firms expand or defer upkeep.
+
+---
+
+## 5. Per-Capita, Per-Share & Macro Plausibility
+
+- **Ceres GDP (Year 1):** `C + I + G + X - M_inputs = 18,700 + 1,870 + 1,200 + 1,650 + 8,550 - 5,800 =` **`26,170 M scrip/yr`** = **`17,447 scrip/person/yr`**.
+- **Trade openness:** Exports **`32.7%`** of GDP (`8,550 M`); Imports **`29.3%`** of GDP (`7,670 M`, of which `1,870 M` is Earth long-life drugs/clinics). Realistic for a specialized Belt port/water hub (comparable to small open trade hubs).
+- **Current account (Year 1):** **`+245 M/yr` (`+0.94%` of GDP)** — triangular trade balances nearly flat at opening:
+  - Mars deficit vs Ceres: `-1,050 M/yr`
+  - Metal Belt deficit vs Ceres: `-1,350 M/yr`
+  - Earth surplus vs Ceres: `+2,155 M/yr` (Ceres turns Mars/Belt water money into Earth years, chips, robots, and USNA dividends).
+- **Ordinary resident (`H_ns`, 1,440,000):**
+  - Gross income: `14,097` wages + `153` hired duty shifts = **`14,250 scrip/yr`** (`~39/day`; employed workers earn `38–58/day` ≈ `1,140–1,740/mo`).
+  - Living cost: `12,153/yr` (`~33.3/day`: food `12`, rent `14–29` Decks/Inner/Middle, utilities/services `~7–8`).
+  - Earth maintenance doses/clinic (mostly comfortable/middle/outer): `486/yr` avg.
+  - Taxes/fees/net interest: `1,372/yr`.
+  - Net saving: **`+239 scrip/person/yr`**. Opening balance sheet: `1,389` deposit, `625` debt (`764` net cash).
+- **Founding shareholder (`H_sh`, 60,000):**
+  - Gross income: `16,000` wage + `10,000` water royalty + `21,917` firm/bank dividends = **`47,917 scrip/share/yr`**.
+  - Hired duty shift: `-3,667/yr` (for checked-out families).
+  - Local spending: `20,000/yr`.
+  - **Earth long-life doses & clinic visits:** **`19,500 scrip/share/yr`** (older/wealthier families save up for periodic European clinic stays and pay steady monthly doses between treatments).
+  - Taxes/fees/net interest: `4,600/yr`.
+  - Net saving: **`+150 scrip/share/yr`**. Opening equity: `165,417 scrip/share` (`~3.4x` annual income).
+- **Water Agreement expiry (`2181-08-14`):**
+  - First call is `100M t/yr` at `18 scrip/t` = `1,800 M/yr` (market baseline `25 scrip/t` = `2,500 M/yr`).
+  - The treaty discount costs Ceres **`~700 M/yr`** (`2.7%` of GDP, `~11,667 scrip/share/yr` gross before costs/taxes).
+  - On expiry, USNA buys at market alongside Mars & Belt (and can refuse if Ceres's price exceeds its ceiling). Higher realized water revenue feeds through Occator's net profit, water royalties, council tax receipts, wages (only if labor is tight!), and Earth long-life spending—with no scripted outcome.
+
+---
+
+## 6. Goods, Recipes, Physical Transit & Stale Prices
+
+### The 9 Goods
+| Good | Unit | Made by | Primary source | Base price | Transit time | Notes |
+|---|---|---|---|---:|---|---|
+| `water` | t | `occator-refinery` | Ceres | 25 | local | Exported to Belt, Earth/USNA, Mars (`18` treaty price until day 365). |
+| `propellant` | t | `occator-refinery` | Ceres | 34 | local | Refined from `water + power`; primary Mars export. |
+| `power` | unit | `ceres-power` | Ceres | 10 | local | Non-storable past small battery buffer; drives refinery, vats, air, homes. |
+| `food` | meal | `ceres-vats` + Mars | Ceres / Mars | 6 | 75–105d (Mars) | ~70% local vats (water+power+plastics), ~30% Mars bulk imports. |
+| `plastics` | unit | Mars | Mars | 22 | 75–105d | Vat linings, seals, packaging, housing upkeep. |
+| `metals` | unit | Metal Belt | Metal Belt | 32 | 35–65d | Structural metal for hull, docks, rigs, air plant, repairs. |
+| `parts` | unit | `repair-yard` + Belt | Ceres / Belt | 40 | 35–65d | Fabricated from `metals + power` + direct Belt imports. |
+| `chips_robots` | unit | Earth (USNA/Japan) | Earth | 120 | 120–160d | Capital goods, automation, scrubbers, clinic electronics; **no local substitute**. |
+| `drugs` | dose | Earth (Europe/USNA) | Earth | 85 | 110–150d | Long-life maintenance doses + clinic vouchers; **no local substitute**. |
+
+*(Breathable **air** remains free to residents per founding right, maintained by `ishaan-air-plant` consuming `power + parts + labor` funded by Council `G`.)*
+
+### Goods-in-Transit (`GIT`) & Lagged Price Beliefs
+- Every cross-station order spawns a **`CargoInTransit`** record: `{id, origin, dest, good, qty, unit_price, value, depart_day, arrive_day, payer, payee, settled_amount}`.
+- **Exact mass balance invariant:** For every good `g`, `stock(t) + Σ GIT_in(g) == stock(0) + produced_total(g) + imports_ordered(g) - consumed_total(g) - exports_shipped(g)`.
+- **Trade credit timing:** Buyer pays 30% on dispatch, 70% on arrival (recorded in `TC`, cleared against `R_ext` on arrival).
+- **Light-time / ship-time price lag:** Earth/Mars/Belt price changes enter Ceres's **perceived partner prices** only after a lag (`Earth`: ~1 day news for clearing quotes, full `120–160d` for physical landed cost; `Mars`: 1 day news, `75–105d` cargo; `Belt`: 1 day news, `35–65d` cargo). When a partner is **cut off**, shipments already in transit still arrive (or are frozen at the port if embargoed by toggle), and no new orders clear.
+
+---
+
+## 7. How Each Sector Decides
+
+### 7.1 Households (Cohorts & Individuals use identical rules)
+- **Disposable income:** `Y_d = wages + hired_duty + water_royalty + dividends + deposit_interest - taxes - loan_interest - banking_fees - duty_hired_out`.
+- **Essentials first:** Food (2 meals/day), rent, power, water ration. If `D < essentials`, draw down savings, then request a consumption loan (subject to underwriting), else miss meals / accumulate rent arrears / downgrade ring.
+- **Consumption & long-life demand (buffer-stock rule, Caiani 2016):**
+  - Target liquid buffer `D*` = `2–3 months` of living cost (`H_ns`) or `4–6 months` (`H_sh`).
+  - Surplus income & wealth above `D*` flows into:
+    - Local services, housing upgrades, bots, businesses (`H_ns`, `H_sh`).
+    - **Long-life doses (`drugs`) & Earth clinic stays:** Households with wealth above threshold purchase steady maintenance doses (`drugs`, ~`12–24 doses/yr` per patient) and wealthier/older shareholders save for full European clinic visits (`~18,000–45,000 scrip` lump sum every few years). *This naturally turns water wealth into years without any artificial cap.*
+- **Labor, demographics & mobility:** Same monthly cohort + daily individual rules for births, aging, deaths, immigration (when Ceres real wage > Belt baseline and unemployment < 12%), emigration (when real wage drops or unemployment spikes), trade switching (only if offered wage exceeds current wage by ≥12% and target firm has open seats), housing ring moves, and rare new ventures.
+- **Founding shares:** Whole inheritance to one heir; seriousness drifts across generations (`serious → checked-out` or vice versa based on age, civic stress, family history). Proxies follow debt distress, distance (remote heirs), and boredom; duty shifts are worked by serious holders or hired out by checked-out ones. Share sale happens only from **insolvency/ruin** (negative net liquid assets after defaulting).
+
+### 7.2 Firms (`F`)
+- **Starting working capital:** Sized strictly to `35–45 days` of *that firm's own* operating cost (payroll + intermediate inputs + fixed overhead), **never** scaled blindly across tiny shops (e.g., `wanjiru-counter` starts near `~40k scrip`, not `42M`).
+- **Expected sales & production planning (Poledna 2023):**
+  - `expected_sales = 0.7 * prev_expected_sales + 0.3 * actual_sales`.
+  - `desired_output = expected_sales + (target_inv - actual_inv) / inv_adjust_days`.
+  - Output is constrained by **min(labor capacity, equipment health × capital, available intermediate inputs)**.
+- **Cost-plus pricing with adaptive markup (Caiani 2016):**
+  - `unit_cost = (payroll + inputs_used + energy_used + depreciation + fixed_overhead + interest_share) / max(1, output)`.
+  - `target_markup` starts at `12–22%` by sector and adjusts slowly each week with inventory ratio: if `inv_days < 0.85 * target`, `markup += 0.008`; if `inv_days > 1.25 * target`, `markup -= 0.006` (bounded `[0.03, 0.65]` only to keep markups sensible; **prices themselves have NO cap and NO snap-back to `base_price`!**).
+  - Price adjusts gradually toward `unit_cost * (1 + target_markup)` (`20%` step per review). Rising wages or imported Earth chip costs **permanently pass through to prices**.
+- **Wage setting (fixes caretaker 1,521/day bug):**
+  - Firms adjust wages **only from labor-market signals**:
+    - If `openings > 0` for ≥14 days **and** `operating_margin > 0`: raise wage by `1–3%` (capped per step, competing against sector avg + local CPI).
+    - If `cash < 15 days` of expenses **or** `operating_margin < 0` for ≥2 months: freeze hiring, trim excess `target_staff`, cut wage slowly (`-1%` to `-2%`, down to minimum subsistence).
+    - **A fully staffed firm (`openings == 0`) does NOT raise wages just because it holds cash.**
+- **Profit distribution & CapEx:**
+  - Every month compute real **accounting net profit** = `revenue - payroll - inputs - depreciation - fixed_overhead - interest - tax`.
+  - Retain `40–50%` (more when leverage is high or equipment health < 85%) for replacement/expansion CapEx (`chips_robots`, `metals`, local construction).
+  - Distribute `50–60%` of **positive net profit** to owners (`H_sh`, `G`, `E`/USNA, named individuals). Water royalty is `15%` of Occator's **net water-export margin** (never gross revenue when losing money).
+- **Dual insolvency & exit (fixes eternal 0-staff firms, Poledna 2023):**
+  - Every firm pays fixed overhead (berth/deck lease + upkeep) every day **even with 0 staff**.
+  - A firm enters bankruptcy if **(a)** `deposits < 0` (overdraft exhausted) AND `equity < 0`, **OR (b)** `staff == 0` and `loss_days >= 45` (unable to hire or cover overhead).
+  - On failure: remaining inventory/capital is auctioned at discount (`50–70%`) to surviving firms or closed; unpaid loans are written off against lender equity (`B_c`/`B_u`); workers become unemployed and enter job search.
+
+### 7.3 Banks (`B_c` Ceres Credit Union & `B_u` USNA Finance)
+- **True endogenous money:** Issuing a loan of `L` credits borrower deposit `+L` and records bank asset `Loans +L`. Principal repayments debit `-P` and reduce `Loans -P`. Interest transfers from borrower deposit to bank income (boosting bank equity). Defaults write down `Loans -B` and **bank equity `-B`**.
+- **Underwriting (fixes 1M phantom defaults):**
+  - Households qualify only if **projected `DSTI <= 28%`**, `credit_score >= 55`, and borrower is not already in active arrears-default cooldown.
+  - Firms qualify if **projected `debt / equity <= 2.5`** and **interest coverage >= 1.2** (or emergency Council bridge during air crisis).
+- **Lending constraint = `CAR` + Liquidity, NOT idle cash:**
+  - Target `CAR >= 8%` (healthy `>= 12%`).
+  - Between `8%` and `12%`: bank **still lends**, but widens risk spread (`+150–400 bps`) and trims loan-size ratio (`0.5–0.8x`) to rebuild equity from net interest margin!
+  - Below `8%`: suspend dividends, lend only to roll over viable working capital / Council emergencies, and seek equity recapitalization (from local `H_sh` or Earth/USNA—creating organic pressure where American finance can grow when local banks stumble!).
+- **Deposit & loan rates:**
+  - Base loan APR ~`8.5%` (shifts with bank `CAR` and default rate `±3%`).
+  - Deposit APR ~`2.0%` (capped below loan APR minus `4%` net interest margin so banks stay viable).
+  - Clearing/banking fee `0.4%` on cross-station settlements & trade finance.
+
+### 7.4 Ceres Council (`G`)
+- Collects income tax (~`9%` wages), corporate profit tax (~`12%` net profit), modest sales/berth fees (`~2%` exports/local services), and receives dividends from its equity stakes (`2,500M` in refinery, power, vats, port, clinic).
+- Pays `ceres-council`, `civic-registry`, and `ishaan-air-plant` (wages + `parts` + `power`).
+- If `air_health < 88%`: raises emergency **Air Right levy** (`+1–3%` temporary tax) and/or borrows from `B_c`/`B_u` to fund air plant parts and competitive scrubber wages. Can still run deficits and hit borrowing limits if tax base collapses.
+
+### 7.5 Trading Partners (`E`, `M`, `Mb` — Totals Only)
+Each partner stores:
+- `clearing_balance` (counterparty to Ceres `R_ext`), `trade_credit_net`, `status` (`open` | `cut_off`).
+- `goods_price[g]` (adjusts slowly to Ceres export volume vs partner base demand + stochastic drift), `demand_elasticity[g]`, `max_price_ceiling[g]` (buyers refuse if Ceres exceeds ceiling!).
+- `export_capacity[g]` (maximum supply per day to Ceres; drops if partner hit by shock).
+- `perceived_ceres_price[g]` (lagged by light-time/ship-time).
+- **`cut_off(partner)`:** Stops new export orders, new import orders, and (for Earth) halts new USNA equity/bank-recap inflows and rolls trade settlements into frozen claims; cargoes already in transit complete or wait at customs.
+
+---
+
+## 8. Where Each Starting Number Comes From
+
+| Parameter | Value | Source |
+|---|---|---|
+| Start date | `2180-08-14` | `docs/history.md` |
+| Population | `1,500,000` (60k at 2105 + 75 yr @ ~4%/yr) | `docs/history.md` |
+| Founding shares | `60,000` numbered certificates (4% of pop) | `docs/history.md` |
+| USNA share of finance | `30.0%` deposits & loans (`B_u`) | `docs/history.md` |
+| Water Agreement | `100M t/yr` @ `18 scrip/t`, ends `2181-08-14` | `docs/history.md` + owner handoff |
+| Rings, rents, wages, 29 written residents, 6 ships | Decks 14–18, Middle 29, Outer 80; wages 36–60; food 6; water 25; power 10; parts 40 | `docs/world-bible.md` + `content/` |
+| Long-life drug/clinic drain & 3 partners | Earth/Mars/Belt trade matrix; `1,870M/yr` drugs/clinics | `docs/economy.md` |
+| New good prices (`propellant`, `plastics`, `metals`, `chips_robots`, `drugs`) | `34, 22, 32, 120, 85` scrip | Derived relative to `water=25`, `parts=40`, and shareholder annual income `~48k` |
+| Banking ratios (`CAR 13.5–15.9%`, `LDR 88%`, `LCR 22–24%`, `APR 8.5%/2.0%`) | Calibrated for ~1.5%/yr baseline defaults + positive NIM | Caiani et al. (2016) / standard banking calibration |
+| Small open trade openness (`32.7%` X/GDP, `29.3%` M/GDP) | Balanced current account (`+0.9%` GDP) at opening | Poledna et al. (2023) small-open-economy style |
+| Fixed capital `K = 23,590M`, depreciation `~7.9%/yr`, `CapEx = 1,200M/yr` | Matches ~`0.9×` annual GDP capital intensity (Belt hub) | Derived for station-wide steady state |
+
+---
+
+## 9. Phase 2 Replacement Plan (Behind Unchanged `api.py`)
+
+Inside `methuselah/society/` only (do **not** touch campaign engine, `content/`, `tools/watch/`, or `api.py` signature/schema):
+
+1. **New module `methuselah/society/economy.py`:**
+   - `BankState` (`B_c`, `B_u`): exact deposits, loans, equity, external clearing reserves, `CAR`, spreads, underwriting, write-offs.
+   - `PartnerState` (`earth`, `mars`, `belt`): totals, prices, lagged beliefs, supply capacity, demand ceilings, `cut_off` flag.
+   - `CargoInTransit`: exact physical + financial transit manifests.
+   - `SFCBalanceChecker`: verifies at every step that:
+     - `sum(all deposits) == sum(all bank deposit liabilities)` (exact whole scrip)
+     - `sum(all loans) == sum(bank loan assets)` (exact whole scrip)
+     - `Assets - Liabilities - Equity == 0` for every sector (exact whole scrip)
+     - `stock(g) + GIT(g)` conserves mass for every good `g` (exact integer)
+2. **Replace (do NOT stack alongside old rules) in `engine.py`:**
+   - Remove the old unbacked `c.deposit`/`p.deposit` split, old `_run_monthly_credit_cohorts` push-lending, old runway-only wage compounding, old `base_price` deadband pricer, old free-money `WATER_BUYERS` export tap, and old `scale * 3000` tiny-firm cash seeding.
+   - Keep `ShareRegistry`, `WaterContract`, cohorts + lazy individual promotion, 29 written residents, 6 ships, step invariance, deterministic RNG, save/load JSON, and `Station` facade intact.
+3. **Add `partner_cutoff` control** (e.g., `sim.cut_off_partner("earth" | "mars" | "belt")`) for the acceptance test comparing trade vs. partner cut off.
+4. **Update `tests/unit/test_society.py` & benchmark script** to prove:
+   - Exact zero-error SFC money & goods-in-transit balance across 10 years × 3 seeds (trade ON and partner cut off).
+   - Step invariance & save/load round-trip.
+   - `5,000` individuals + cohorts × 30 days within `3×` of `2.945s` (`< 8.8s`).
+
+---
+
+## Open Questions for Coordinator Before Phase 2
+
+1. **USNA stake split:** Cleanest model gives `B_u` **30.0%** of deposits/loans (`B_c` 100% local, `B_u` 100% USNA) plus **25.7%** Earth equity in non-financial firms. Confirm this matches your reading of *"Americans hold about 30 percent of its finance"*?
+2. **Partner cutoff acceptance run:** Which partner should we cut off in the 10-year comparison run (Earth, Mars, or Metal Belt—or all three briefly)? Default proposal: **Mars** (hits both food imports and propellant exports cleanly without instantly freezing USNA clearing) — happy to run Earth too if you prefer.
+3. **Water Agreement quota:** Confirm `100M t/yr` at `18 scrip/t` (`~1.8B/yr`, `~700M/yr` discount vs market `25/t`) ending `2181-08-14`.
+4. **Bankruptcy on `occator-refinery` / `ceres-power` / `ceres-credit`:** Confirm that if a critical monopoly hits insolvency, it enters restructuring/recapitalization (ownership dilutes to creditors/USNA/Council) rather than deleting Ceres's only power plant or bank.
