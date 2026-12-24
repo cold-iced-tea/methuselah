@@ -990,20 +990,31 @@ def salvage_talk_context(
         }
 
     if npc_id == SALVAGE_CAPTAIN_ID:
+        done_wids = completed_wreck_ids(conn, player_id)
+        open_wrecks = [w for wid, w in sorted(wrecks.items()) if wid not in done_wids]
+        open_names = ", ".join(str(w["name"]) for w in open_wrecks)
         if not ladder["crew_ready"]:
             says = (
                 "I run short salvage burns on the Second Thought—six to ten hours out, back in a couple of days, no Vacuum Safety Cert required "
                 "for a spare hand. Before you step on my tether, strip at least one salvage lot at Petra's Repair Yard so I know you don't cross-thread a bleed valve."
             )
+        elif not open_wrecks:
+            says = "We've stripped every active wreck on the board right now. Check the Claims Exchange or the three-week rigger charter if you want another run."
         elif not ladder["named_share_ready"]:
-            says = (
-                "Petra says your hands are steady enough. I've got a ticket on The Glass Kettle—an abandoned ice-tender six hours out. "
-                f"Come out as spare hand ({SPARE_HAND_SHARE_PCT}% net share plus {SPARE_HAND_STIPEND} scrip stipend), or buy your own wreck ticket at Claims Exchange."
-            )
+            if "glass-kettle" not in done_wids:
+                says = (
+                    "Petra says your hands are steady enough. I've got a ticket on The Glass Kettle—an abandoned ice-tender six hours out. "
+                    f"Come out as spare hand ({SPARE_HAND_SHARE_PCT}% net share plus {SPARE_HAND_STIPEND} scrip stipend), or buy your own wreck ticket at Claims Exchange."
+                )
+            else:
+                says = (
+                    f"Bring your own wreck ticket from Claims Exchange ({open_names}) and we can talk terms on a {TICKET_HOLDER_SHARE_PCT}% ticket-holder share. "
+                    "I don't hold the boat on promises."
+                )
         else:
             says = (
                 f"You've earned a named share ({NAMED_SHARE_PCT}% net) aboard Second Thought—or {TICKET_HOLDER_SHARE_PCT}% if you bring your own filing from Farid at Claims Exchange. "
-                "Three wrecks are on the board: The Glass Kettle, The Quiet Meridian, and The Marigold Seven. Say which one and we burn."
+                f"Open wrecks on the board: {open_names}. Say which one and we burn."
             )
         return {
             "says": says,
