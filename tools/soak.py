@@ -1631,6 +1631,322 @@ def _pick_story_step(
         conn.close()
 
 
+# ---------- Independent Derived-Table Snapshot & Rebuild-Continue Verification (Feature 3) ----------
+
+_DERIVED_TABLES = (
+    "state_meta",
+    "places",
+    "routes",
+    "accounts",
+    "ledger_entries",
+    "ledger_lines",
+    "people",
+    "met_people",
+    "pointed_leads",
+    "conversation_topics",
+    "conversation_refusals",
+    "schedules",
+    "relationships",
+    "ships",
+    "ship_timetable",
+    "facts",
+    "knowledge_claims",
+    "attributes",
+    "obligations",
+    "debts",
+    "contracts",
+    "hold_deposits",
+    "jobs",
+    "promises",
+    "proposals",
+    "situations",
+    "traces",
+    "due_events",
+)
+
+
+def _snapshot_tables_direct(db_path: Path) -> dict[str, list[tuple[Any, ...]]]:
+    """Read every derived table directly from SQLite (sorted) without engine helpers."""
+    conn = sqlite3.connect(str(db_path))
+    try:
+        snap: dict[str, list[tuple[Any, ...]]] = {}
+        for tbl in _DERIVED_TABLES:
+            cols = [r[1] for r in conn.execute(f"PRAGMA table_info({tbl})").fetchall()]
+            if not cols:
+                snap[tbl] = []
+                continue
+            order_by = ", ".join(cols)
+            snap[tbl] = [tuple(r) for r in conn.execute(f"SELECT {order_by} FROM {tbl} ORDER BY {order_by}").fetchall()]
+        return snap
+    finally:
+        conn.close()
+
+
+def _compare_live_vs_rebuilt(live_db: Path, rebuilt_db: Path, *, sealed: bool) -> str | None:
+    """Return a concise diff description if live_db and rebuilt_db diverged, else None."""
+    s_live = _snapshot_tables_direct(live_db)
+    s_reb = _snapshot_tables_direct(rebuilt_db)
+    for tbl in _DERIVED_TABLES:
+        if s_live.get(tbl) != s_reb.get(tbl):
+            return f"derived table '{tbl}' diverged (live={len(s_live.get(tbl, []))} rows, rebuilt={len(s_reb.get(tbl, []))} rows)"
+    # Also compare user-facing views (brief, ledger, recap)
+    for view_cmd in (["brief"], ["ledger"], ["recap"]):
+        rc1, out1 = run_cli_inproc(live_db, view_cmd)
+        rc2, out2 = run_cli_inproc(rebuilt_db, view_cmd)
+        if rc1 != rc2 or out1 != out2:
+            return f"view `{view_cmd[0]}` diverged after backup+rebuild+continue (rc {rc1} vs {rc2})"
+    return None
+
+
+def _db_total_bytes(db_path: Path) -> int:
+    total = 0
+    for suf in ("", "-wal", "-shm"):
+        p = Path(f"{db_path}{suf}")
+        if p.exists():
+            try:
+                total += p.stat().st_size
+            except OSError:
+                pass
+    return total
+
+
+def _measure_growth_point(db_path: Path, *, sealed: bool) -> dict[str, Any]:
+    """Measure current game days, event count, save size (bytes), and command latency (ms)."""
+    conn = sqlite3.connect(str(db_path))
+    conn.row_factory = sqlite3.Row
+    try:
+        meta = {str(r["key"]): str(r["value"]) for r in conn.execute("SELECT key, value FROM state_meta").fetchall()}
+        start_t = meta.get("start_time", "2260-08-14T06:50:00Z")
+        cur_t = meta.get("current_time", start_t)
+        game_days = round(_minutes_between(start_t, cur_t) / 1440.0, 2)
+        event_count = int(conn.execute("SELECT COUNT(*) FROM events").fetchone()[0])
+        deaths = int(conn.execute("SELECT COUNT(*) FROM events WHERE event_type = 'person_died'").fetchone()[0])
+        switches = int(conn.execute("SELECT COUNT(*) FROM events WHERE event_type = 'player_switched'").fetchone()[0])
+    finally:
+        conn.close()
+
+    probe_cmds = [["look"], ["status"], ["recap"], ["ledger"], ["scene"], ["history", "--limit", "50"]]
+    t0 = time.perf_counter()
+    for pc in probe_cmds:
+        run_cli_inproc(db_path, pc)
+    probe_ms = round(((time.perf_counter() - t0) * 1000.0) / len(probe_cmds), 2)
+
+    chk_cmd = ["check"] if sealed else ["check", "--storyteller"]
+    t_chk = time.perf_counter()
+    run_cli_inproc(db_path, chk_cmd)
+    check_ms = round((time.perf_counter() - t_chk) * 1000.0, 2)
+
+    return {
+        "game_days": game_days,
+        "events": event_count,
+        "db_bytes": _db_total_bytes(db_path),
+        "probe_cmd_ms": probe_ms,
+        "check_ms": check_ms,
+        "deaths": deaths,
+        "heir_switches": switches,
+    }
+
+
+def run_long_campaign(
+    seed: int,
+    *,
+    target_days: int = 375,
+    min_deaths: int = 3,
+    recast: bool = False,
+    sealed: bool = False,
+    rebuild_checks: int = 2,
+    ignore_codes: set[str] | None = None,
+) -> dict[str, Any]:
+    """Play a 1-year+ campaign with multiple deaths/heirs, growth sampling, and backup+rebuild+continue checks."""
+    rng = random.Random(seed * 2000003 + (19 if recast else 0) + (37 if sealed else 0))
+    scratch = get_soak_scratch(f"long{seed}")
+    save = scratch / "game.db"
+    ignored = set(ignore_codes or set())
+
+    new_cmd = ["new", "--force", "--seed", str(seed), "--player", "Kash", "--clock", "test", "--content", str(CONTENT_DIR)]
+    if recast:
+        new_cmd.append("--recast")
+    if sealed:
+        new_cmd.append("--sealed")
+
+    faults_by_bucket: dict[str, FaultRecord] = {}
+    recorded_steps: list[Step] = []
+    growth_points: list[dict[str, Any]] = []
+    next_sample_day = 60.0
+    deaths_triggered = 0
+    rebuild_checks_done = 0
+    rebuild_clone: Path | None = None
+    rebuild_mirror_left = 0
+    story_ctx: dict[str, Any] = {"let_default": False, "default_wait_after": 5}
+
+    try:
+        rc0, out0 = run_cli_inproc(save, new_cmd)
+        if rc0 != 0:
+            return {"seed": seed, "error": f"new failed: {out0}", "growth": [], "faults": [], "endings": []}
+
+        growth_points.append(_measure_growth_point(save, sealed=sealed))
+
+        for step_idx in range(1, 260):
+            state = _inspect_state_for_picker(save)
+            conn = sqlite3.connect(str(save))
+            try:
+                st_t = conn.execute("SELECT value FROM state_meta WHERE key='start_time'").fetchone()[0]
+                cur_t = conn.execute("SELECT value FROM state_meta WHERE key='current_time'").fetchone()[0]
+                cur_days = _minutes_between(str(st_t), str(cur_t)) / 1440.0
+            finally:
+                conn.close()
+
+            if cur_days >= target_days and deaths_triggered >= min_deaths and rebuild_mirror_left == 0:
+                break
+
+            # Periodically sample command latency & save size growth
+            if cur_days >= next_sample_day and rebuild_mirror_left == 0:
+                growth_points.append(_measure_growth_point(save, sealed=sealed))
+                next_sample_day += 60.0
+
+            # Trigger mid-run backup + rebuild + continue check at random points (when live check is clean)
+            if (
+                rebuild_clone is None
+                and rebuild_checks_done < rebuild_checks
+                and step_idx in (25, 85, 145)
+                and not _check_all(save, sealed=sealed)
+            ):
+                cand_clone = scratch / f"reb-{rebuild_checks_done}.db"
+                rc_b, out_b = run_cli_inproc(save, ["backup", str(cand_clone)])
+                rc_r, out_r = run_cli_inproc(cand_clone, ["rebuild"]) if rc_b == 0 else (1, out_b)
+                if rc_b == 0 and rc_r == 0:
+                    rebuild_clone = cand_clone
+                    rebuild_mirror_left = 5
+                    rebuild_checks_done += 1
+                else:
+                    bk = "INV_BACKUP_OR_REBUILD_FAILED"
+                    if bk not in faults_by_bucket:
+                        faults_by_bucket[bk] = FaultRecord(
+                            code=bk,
+                            bucket=bk,
+                            detail=f"backup rc={rc_b} rebuild rc={rc_r}: {out_r.get('reason')}",
+                            seed=seed,
+                            recast=recast,
+                            sealed=sealed,
+                            step_index=step_idx,
+                            new_cmd=list(new_cmd),
+                            steps=list(recorded_steps),
+                        )
+
+            # Choose step: mix story-following early, multiple deaths/heirs across the year, and long voyage/time waits!
+            step: Step | None = None
+            aboard = state["player"]["ship_id"] is not None
+            # Schedule deaths spaced across the year (with an heir named beforehand on at least 2 of them)
+            death_milestones = [45.0, 150.0, 260.0]
+            want_death_now = (
+                not aboard
+                and deaths_triggered < min_deaths
+                and deaths_triggered < len(death_milestones)
+                and cur_days >= death_milestones[deaths_triggered]
+            )
+            if want_death_now:
+                if not state["player"].get("heir_id") and deaths_triggered < 2 and (state["met"] or _people_here_via_cli(save)):
+                    here_p = _people_here_via_cli(save)
+                    pool = [str(p.get("id") or p.get("ref")) for p in here_p if p.get("id") != state["pid"]] + state["met"]
+                    if pool:
+                        step = Step(["heir", "name", rng.choice(pool)], followup="confirm")
+                if step is None:
+                    step = Step(["attempt", "--text", "year hazard", "--acts", json.dumps([{"act": "die", "hazard": "vacuum"}])], followup="confirm")
+                    deaths_triggered += 1
+            elif step_idx <= 35 and rng.random() < 0.7:
+                step = _pick_story_step(save, rng, state, step_idx, story_ctx)
+            elif not aboard and rng.random() < 0.38:
+                # Advance meaningful campaign time (including 10-day probate & 30d-65d stretches)
+                step = Step(["wait", rng.choice(["5d", "14d", "30d", "45d"]), "--through"])
+
+            if step is None:
+                step = choose_random_step(save, rng, state, step_idx)
+
+            exec_cmds, results = execute_step(save, step)
+            recorded_steps.append(step)
+
+            # Mirror exact same commands on rebuilt clone if active!
+            if rebuild_clone is not None:
+                for mcmd in exec_cmds:
+                    run_cli_inproc(rebuild_clone, mcmd)
+                rebuild_mirror_left -= 1
+                if rebuild_mirror_left <= 0:
+                    diff_msg = _compare_live_vs_rebuilt(save, rebuild_clone, sealed=sealed)
+                    if diff_msg is not None:
+                        bk = "INV_REBUILD_DIVERGENCE"
+                        if bk not in faults_by_bucket:
+                            faults_by_bucket[bk] = FaultRecord(
+                                code=bk,
+                                bucket=bk,
+                                detail=diff_msg,
+                                seed=seed,
+                                recast=recast,
+                                sealed=sealed,
+                                step_index=step_idx,
+                                new_cmd=list(new_cmd),
+                                steps=list(recorded_steps),
+                            )
+                    rebuild_clone = None
+
+            # Check invariants & crashes
+            vs = list(check_db_invariants(save))
+            for r_rc, r_out in results:
+                if r_rc == 1:
+                    verb = step.cmd[0] if step.cmd else "?"
+                    r_msg = str(r_out.get("reason") or "")[:60]
+                    vs.append(
+                        Violation("CRASH_EXIT_1", f"cmd={step.cmd} rc=1 reason={r_out.get('reason')}", bucket=f"CRASH_EXIT_1:{verb}:{r_msg}")
+                    )
+            if step_idx % 5 == 0:
+                vs.extend(_check_all(save, sealed=sealed))
+
+            for v in vs:
+                bk = v.bucket_key()
+                if v.code in ignored or bk in faults_by_bucket:
+                    continue
+                faults_by_bucket[bk] = FaultRecord(
+                    code=v.code,
+                    bucket=bk,
+                    detail=v.detail,
+                    seed=seed,
+                    recast=recast,
+                    sealed=sealed,
+                    step_index=step_idx,
+                    new_cmd=list(new_cmd),
+                    steps=list(recorded_steps),
+                )
+
+        # Final growth sample & full check
+        growth_points.append(_measure_growth_point(save, sealed=sealed))
+        for v in _check_all(save, sealed=sealed):
+            bk = v.bucket_key()
+            if v.code not in ignored and bk not in faults_by_bucket:
+                faults_by_bucket[bk] = FaultRecord(
+                    code=v.code,
+                    bucket=bk,
+                    detail=v.detail,
+                    seed=seed,
+                    recast=recast,
+                    sealed=sealed,
+                    step_index=len(recorded_steps),
+                    new_cmd=list(new_cmd),
+                    steps=list(recorded_steps),
+                )
+
+        return {
+            "seed": seed,
+            "recast": recast,
+            "sealed": sealed,
+            "steps": len(recorded_steps),
+            "rebuild_checks_done": rebuild_checks_done,
+            "growth": growth_points,
+            "endings": read_resolved_endings(save),
+            "faults": list(faults_by_bucket.values()),
+        }
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
 # ---------- Single-Seed Runner & Engine Check ----------
 
 
@@ -1686,11 +2002,12 @@ def run_single_seed(
     recast: bool = False,
     sealed: bool = False,
     story_mode: bool = False,
+    rebuild_checks: int = 1,
     keep_going: bool = True,
     ignore_codes: set[str] | None = None,
     do_shrink: bool = True,
 ) -> dict[str, Any]:
-    """Play one deterministic random seed, checking invariants after EVERY step."""
+    """Play one deterministic random seed, checking invariants after EVERY step + mid-run backup/rebuild/continue."""
     rng = random.Random(seed * 1000003 + (17 if recast else 0) + (31 if sealed else 0) + (47 if story_mode else 0))
     scratch = get_soak_scratch(f"s{seed}")
     save = scratch / "game.db"
@@ -1709,6 +2026,10 @@ def run_single_seed(
         "let_default": story_mode and (rng.random() < 0.25),
         "default_wait_after": rng.randint(2, 6),
     }
+    split_step = rng.randint(max(5, steps // 4), max(8, (steps * 2) // 3)) if rebuild_checks > 0 and steps >= 12 else -1
+    rebuild_clone: Path | None = None
+    rebuild_mirror_left = 0
+    rebuild_checks_done = 0
 
     try:
         rc0, out0 = run_cli_inproc(save, new_cmd)
@@ -1750,12 +2071,42 @@ def run_single_seed(
         for i in range(1, steps + 1):
             steps_run = i
             state = _inspect_state_for_picker(save)
+
+            # Feature (3): Mid-run backup, rebuild, and parallel continuation against uninterrupted run!
+            if (
+                rebuild_clone is None
+                and rebuild_checks_done < rebuild_checks
+                and i == split_step
+                and not _check_all(save, sealed=sealed)
+            ):
+                cand_clone = scratch / f"reb-{rebuild_checks_done}.db"
+                rc_b, out_b = run_cli_inproc(save, ["backup", str(cand_clone)])
+                rc_r, out_r = run_cli_inproc(cand_clone, ["rebuild"]) if rc_b == 0 else (1, out_b)
+                if rc_b == 0 and rc_r == 0:
+                    rebuild_clone = cand_clone
+                    rebuild_mirror_left = min(4, max(2, steps - i))
+                    rebuild_checks_done += 1
+                else:
+                    bk = "INV_BACKUP_OR_REBUILD_FAILED"
+                    if bk not in faults_by_bucket:
+                        faults_by_bucket[bk] = FaultRecord(
+                            code=bk,
+                            bucket=bk,
+                            detail=f"backup rc={rc_b} rebuild rc={rc_r}: {out_r.get('reason')}",
+                            seed=seed,
+                            recast=recast,
+                            sealed=sealed,
+                            step_index=i,
+                            new_cmd=list(new_cmd),
+                            steps=list(recorded_steps),
+                        )
+
             step: Step | None = None
             if story_mode and rng.random() < 0.94:
                 step = _pick_story_step(save, rng, state, i, story_ctx)
             if step is None:
                 step = choose_random_step(save, rng, state, i)
-            _cmds, results = execute_step(save, step)
+            exec_cmds, results = execute_step(save, step)
             recorded_steps.append(step)
 
             # Check for crash (exit 1) on ANY command
@@ -1771,6 +2122,17 @@ def run_single_seed(
                             bucket=f"CRASH_EXIT_1:{verb}:{r_msg}",
                         )
                     )
+
+            # Mirror exact same commands on rebuilt clone and compare derived tables + views!
+            if rebuild_clone is not None:
+                for mcmd in exec_cmds:
+                    run_cli_inproc(rebuild_clone, mcmd)
+                rebuild_mirror_left -= 1
+                if rebuild_mirror_left <= 0:
+                    diff_msg = _compare_live_vs_rebuilt(save, rebuild_clone, sealed=sealed)
+                    if diff_msg is not None:
+                        step_violations.append(Violation("INV_REBUILD_DIVERGENCE", diff_msg))
+                    rebuild_clone = None
 
             # Check engine `check` + independent DB invariants after EVERY step!
             step_violations.extend(_check_all(save, sealed=sealed))
@@ -1946,14 +2308,15 @@ def format_cli_repro(cmds: list[list[str]]) -> str:
 # ---------- Parallel Runner & CLI ----------
 
 
-def _worker_run(args_tuple: tuple[int, int, bool, bool, bool, bool, list[str], bool]) -> dict[str, Any]:
-    seed, steps, recast, sealed, story_mode, keep_going, ignore_list, do_shrink = args_tuple
+def _worker_run(args_tuple: tuple[int, int, bool, bool, bool, int, bool, list[str], bool]) -> dict[str, Any]:
+    seed, steps, recast, sealed, story_mode, rebuild_checks, keep_going, ignore_list, do_shrink = args_tuple
     return run_single_seed(
         seed,
         steps=steps,
         recast=recast,
         sealed=sealed,
         story_mode=story_mode,
+        rebuild_checks=rebuild_checks,
         keep_going=keep_going,
         ignore_codes=set(ignore_list),
         do_shrink=do_shrink,
@@ -1980,6 +2343,7 @@ def run_soak_suite(
     recast_rate: float = 0.25,
     sealed_rate: float = 0.0,
     story_rate: float = 0.45,
+    rebuild_checks: int = 1,
     keep_going: bool = True,
     ignore_codes: set[str] | None = None,
     do_shrink: bool = True,
@@ -1987,14 +2351,14 @@ def run_soak_suite(
     """Run multiple seeds in parallel, deduplicate by fault bucket, track ending coverage, and shrink once per bucket."""
     t0 = time.monotonic()
     ignore_list = sorted(ignore_codes or set())
-    jobs: list[tuple[int, int, bool, bool, bool, bool, list[str], bool]] = []
+    jobs: list[tuple[int, int, bool, bool, bool, int, bool, list[str], bool]] = []
     for s in seeds:
         r = random.Random(s * 7919 + 13)
         recast = r.random() < recast_rate
         sealed = r.random() < sealed_rate
         story_mode = r.random() < story_rate
         # Always skip per-seed shrink here; we shrink only the shortest candidate per bucket below!
-        jobs.append((s, steps, recast, sealed, story_mode, keep_going, ignore_list, False))
+        jobs.append((s, steps, recast, sealed, story_mode, rebuild_checks, keep_going, ignore_list, False))
 
     results: list[dict[str, Any]] = []
     if workers <= 1 or len(jobs) <= 1:
@@ -2096,6 +2460,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--recast-rate", type=float, default=0.25, help="Fraction of seeds using --recast.")
     parser.add_argument("--sealed-rate", type=float, default=0.05, help="Fraction of seeds using --sealed.")
     parser.add_argument("--story-rate", type=float, default=0.45, help="Fraction of seeds following situations to endings.")
+    parser.add_argument("--rebuild-checks", type=int, default=1, help="Mid-run backup+rebuild+continue comparisons per seed.")
+    parser.add_argument("--long-seeds", type=str, default=None, help="Comma-separated seeds for 1-year+ growth campaigns.")
+    parser.add_argument("--long-days", type=int, default=375, help="Target game days for --long-seeds campaigns.")
     parser.add_argument("--stop-on-first", action="store_true", help="Stop each seed at its first violation.")
     parser.add_argument("--ignore", type=str, default="", help="Comma-separated violation codes to ignore.")
     parser.add_argument("--no-shrink", action="store_true", help="Disable delta-debugging shrinking.")
@@ -2112,6 +2479,48 @@ def main(argv: list[str] | None = None) -> int:
             print(f"FAIL [{v.code}] {v.detail}")
         return 1
 
+    if args.long_seeds:
+        lseeds = [int(x.strip()) for x in args.long_seeds.split(",") if x.strip()]
+        ignore_codes = {x.strip() for x in args.ignore.split(",") if x.strip()}
+        long_results = []
+        for idx, ls in enumerate(lseeds):
+            long_results.append(
+                run_long_campaign(
+                    ls,
+                    target_days=args.long_days,
+                    recast=(idx % 2 == 1),
+                    sealed=False,
+                    rebuild_checks=max(1, args.rebuild_checks),
+                    ignore_codes=ignore_codes,
+                )
+            )
+        any_faults = False
+        for lr in long_results:
+            pts = lr.get("growth") or []
+            print(
+                f"\nLong campaign seed={lr['seed']} recast={lr['recast']} steps={lr['steps']} "
+                f"rebuild_checks={lr['rebuild_checks_done']} faults={len(lr['faults'])}"
+            )
+            print("  Day     Events   DB_KB   Cmd_ms  Check_ms  Deaths  Switches")
+            for pt in pts:
+                print(
+                    f"  {pt['game_days']:6.1f}  {pt['events']:6d}  {pt['db_bytes']/1024:6.1f}  "
+                    f"{pt['probe_cmd_ms']:6.2f}  {pt['check_ms']:8.2f}  {pt['deaths']:6d}  {pt['heir_switches']:8d}"
+                )
+            for f in lr["faults"]:
+                any_faults = True
+                print(f"  FAULT [{f.bucket}] step={f.step_index}: {f.detail}")
+        if args.json_out:
+            out_p = Path(args.json_out)
+            out_p.parent.mkdir(parents=True, exist_ok=True)
+            serial = []
+            for lr in long_results:
+                d = dict(lr)
+                d["faults"] = [{"code": f.code, "bucket": f.bucket, "detail": f.detail, "step": f.step_index} for f in lr["faults"]]
+                serial.append(d)
+            out_p.write_text(json.dumps(serial, indent=2), encoding="utf-8")
+        return 1 if any_faults else 0
+
     if args.seed_list:
         seeds = [int(x.strip()) for x in args.seed_list.split(",") if x.strip()]
     else:
@@ -2125,6 +2534,7 @@ def main(argv: list[str] | None = None) -> int:
         recast_rate=args.recast_rate,
         sealed_rate=args.sealed_rate,
         story_rate=args.story_rate,
+        rebuild_checks=args.rebuild_checks,
         keep_going=not args.stop_on_first,
         ignore_codes=ignore_codes,
         do_shrink=not args.no_shrink,
