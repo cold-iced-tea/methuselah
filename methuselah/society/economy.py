@@ -1,17 +1,22 @@
-"""Stock-Flow Consistent (SFC) banking, trade-partner, and goods-in-transit core.
+"""Stock-Flow Consistent (SFC) banking, 5-partner trade, and goods-in-transit core.
 
-Design sources (see docs/economy.md and docs/economy-design.md):
+Design sources (see docs/economy.md, docs/history.md, docs/economy-design.md):
 - Caiani et al. (2016), JEDC 69: endogenous bank money (loans create deposits,
   repayments destroy them, defaults write down bank equity), capital-adequacy
   (CAR) credit rationing so banks can lose money and still lend, adaptive
-  cost-plus markup pricing (no artificial markup cap).
+  cost-plus markup pricing (no artificial 65% markup cap).
 - Poledna et al. (2023), EER 151: small-open-economy closure, dual insolvency
   (illiquid + negative equity), stock-flow calibrated sector accounts.
-- docs/economy.md & docs/history.md: 2180 Ceres, 30% USNA finance share,
-  closed multilateral triangle (Earth/Mars/Metal Belt), unnamed bulk tanker
-  fleet, real light-time step size vs voyage-time cargo lag, inelastic
-  essential long-life drugs with separate maker (earth-clinics) and
-  shipper/financier (usna-shipping) accounts.
+- 2180 partner split (owner decision, 2026-12-24):
+  * America (`america`): makes & sells long-life drugs (crazy prices!), chips,
+    and ships; buys Ceres water (including 2151-2181 Water Agreement).
+  * Europe (`europe`): the solar system's bank — credit, clearing, insurance;
+    makes nothing. Funds part of `usna-finance`'s 30% Ceres branch via an
+    interbank credit line, and lends directly to founding-shareholder families
+    against physical founding share certificates as collateral.
+  * Rest of Earth (`earth_rest`): Japan robots, China heavy goods; buys metals.
+  * Mars (`mars`): food, plastics, bulk manufactures; buys propellant.
+  * Metal Belt (`belt`): metals, structural parts; buys water, food, crews.
 
 Every quantity and scrip amount is an exact Python integer.
 """
@@ -21,33 +26,31 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-# Good specifications: (id, name, unit, base_price, target_days, partner, voy_lo, voy_hi, import_price)
+# 11 Goods: (id, name, unit, base_price, target_days, partner, voy_lo, voy_hi, import_price)
 GOOD_SPECS: tuple[tuple[str, str, str, int, int, str | None, int, int, int], ...] = (
-    ("water",        "Water",               "t",    25,  10, None,    0,   0,  38),
-    ("propellant",   "Propellant",          "t",    34,  10, None,    0,   0,  52),
-    ("power",        "Power",               "unit", 10,   4, None,    0,   0,  28),
-    ("food",         "Food",                "meal",  6,  14, "mars", 75, 105,   6),
-    ("plastics",     "Plastics & Bulk",     "unit", 22,  25, "mars", 75, 105,  22),
-    ("metals",       "Structural Metals",   "unit", 32,  25, "belt", 35,  65,  32),
-    ("parts",        "Parts",               "unit", 40,  16, "belt", 35,  65,  40),
-    ("chips_robots", "Chips & Robots",      "unit", 120, 45, "earth",120, 160, 120),
-    ("drugs",        "Long-Life Drugs",     "dose",  85, 45, "earth",110, 150,  85),
+    ("water",      "Water",             "t",     25,  14, None,          0,   0,  38),
+    ("propellant", "Propellant",        "t",     34,  14, None,          0,   0,  52),
+    ("power",      "Power",             "unit",  10,   4, None,          0,   0,  28),
+    ("food",       "Food",              "meal",   6,  16, "mars",       75, 105,   6),
+    ("plastics",   "Plastics & Bulk",   "unit",  22,  25, "mars",       75, 105,  22),
+    ("metals",     "Structural Metals", "unit",  32,  25, "belt",       35,  65,  32),
+    ("parts",      "Parts",             "unit",  40,  18, "belt",       35,  65,  40),
+    ("chips",      "American Chips",    "unit", 110,  45, "america",   120, 160, 110),
+    ("robots",     "Robots & Heavy",    "unit", 130,  45, "earth_rest",120, 160, 130),
+    ("drugs",      "Long-Life Drugs",   "dose", 140,  45, "america",   110, 150, 140),
+    ("medicine",   "Basic Medicine",    "dose",  10,  35, "europe",    110, 145,  10),
 )
 
 GOOD_SPEC_MAP = {row[0]: row for row in GOOD_SPECS}
-
-# Separate maker vs shipper/financier shares for Earth long-life drugs (owner still deciding lore split)
-DRUG_MAKER_PCT = 72     # earth-clinics (European/Earth clinics & dose makers)
-DRUG_SHIPPER_PCT = 28   # usna-shipping (American shipping, insurance & financing)
 
 # Vital monopolies that restructure (ownership dilutes) instead of disappearing
 VITAL_FIRMS = frozenset({"occator-refinery", "ceres-power", "ishaan-air-plant", "ceres-credit"})
 
 # Unnamed bulk tanker fleets carrying ~319M t/yr of Ceres water/propellant exports (separate from the 6 named ships)
 BULK_FLEET_INIT: dict[str, dict[str, int]] = {
-    "earth": {"hulls": 806, "hull_capacity_t": 100_000, "round_trip_days": 294},
-    "mars":  {"hulls": 738, "hull_capacity_t":  80_000, "round_trip_days": 194},
-    "belt":  {"hulls": 563, "hull_capacity_t":  60_000, "round_trip_days": 114},
+    "america": {"hulls": 806, "hull_capacity_t": 100_000, "round_trip_days": 294},
+    "mars":    {"hulls": 738, "hull_capacity_t":  80_000, "round_trip_days": 194},
+    "belt":    {"hulls": 563, "hull_capacity_t":  60_000, "round_trip_days": 114},
 }
 
 
@@ -58,10 +61,11 @@ class BankState:
     id: str                      # "ceres-credit" or "usna-finance"
     name: str
     deposits: int                # liability: sum of all checking + savings held here
-    loans: int                   # asset: sum of all loans owed to this bank
+    loans: int                   # asset: sum of all domestic loans owed to this bank
     ext_reserves: int            # asset: external clearing reserves / nostro claims
     fixed_capital: int           # asset: vaults, terminals, buildings
-    equity: int                  # capital: fixed_capital + loans + ext_reserves - deposits
+    europe_credit_line: int      # liability: funding borrowed from European banks (primarily usna-finance!)
+    equity: int                  # capital: fixed_capital + loans + ext_reserves - deposits - europe_credit_line
     apr_loan_bps: int = 850      # 8.50% base loan APR
     apr_deposit_bps: int = 200   # 2.00% base deposit APR
     fee_bps: int = 40            # 0.40% clearing/banking fee
@@ -76,11 +80,10 @@ class BankState:
     defaults_count: int = 0
     recaps_total: int = 0
     failures_total: int = 0
-    owners: dict[str, int] = field(default_factory=dict)  # e.g. {"families": 100} or {"earth": 100}
+    owners: dict[str, int] = field(default_factory=dict)
     in_receivership_days: int = 0
 
     def car(self) -> float:
-        """Capital adequacy ratio (equity / risk-weighted loans)."""
         if self.loans <= 0:
             return 1.0 if self.equity >= 0 else 0.0
         return self.equity / self.loans
@@ -96,34 +99,29 @@ class BankState:
         return self.ext_reserves / self.deposits
 
     def check_balance(self) -> None:
-        expected_eq = self.fixed_capital + self.loans + self.ext_reserves - self.deposits
+        expected_eq = self.fixed_capital + self.loans + self.ext_reserves - self.deposits - self.europe_credit_line
         if expected_eq != self.equity:
             raise AssertionError(
                 f"Bank {self.id} BS broken: K({self.fixed_capital})+L({self.loans})+R({self.ext_reserves})"
-                f"-D({self.deposits})={expected_eq} != equity({self.equity})"
+                f"-D({self.deposits})-EU({self.europe_credit_line})={expected_eq} != equity({self.equity})"
             )
 
     def credit_multiplier(self) -> float:
-        """Smooth CAR-based lending throttle (Caiani 2016): losing money slows lending, does not freeze it."""
         if self.status == "receivership":
             return 0.0
         c = self.car()
         if c >= 0.12:
             return 1.0
         if c >= 0.08:
-            # 0.45..1.0 across 8%..12% CAR
             return 0.45 + 0.55 * ((c - 0.08) / 0.04)
         if c >= 0.02:
-            # 0.10..0.45 across 2%..8% CAR (still lends viable working capital!)
             return 0.10 + 0.35 * ((c - 0.02) / 0.06)
         return 0.0
 
     def update_rates_and_status(self, default_rate_annual: float) -> bool:
-        """Adjust APR spreads and bank status from CAR & losses. Returns True if newly entered receivership."""
         entered_rec = False
         c = self.car()
         risk_spread = int(min(450, max(0, default_rate_annual * 3000)))
-        car_spread = 0
         if c < 0.02:
             if self.status != "receivership":
                 entered_rec = True
@@ -140,7 +138,6 @@ class BankState:
             car_spread = 0
             self.in_receivership_days = 0
         self.apr_loan_bps = max(550, min(1800, 850 + risk_spread + car_spread))
-        # Preserve healthy ~4.5% minimum net interest margin when solvent
         self.apr_deposit_bps = max(50, min(400, min(200, self.apr_loan_bps - 500)))
         return entered_rec
 
@@ -149,6 +146,7 @@ class BankState:
             "id": self.id, "name": self.name,
             "deposits": self.deposits, "loans": self.loans,
             "ext_reserves": self.ext_reserves, "fixed_capital": self.fixed_capital,
+            "europe_credit_line": self.europe_credit_line,
             "equity": self.equity, "apr_loan_bps": self.apr_loan_bps,
             "apr_deposit_bps": self.apr_deposit_bps, "fee_bps": self.fee_bps,
             "status": self.status, "writeoffs_total": self.writeoffs_total,
@@ -174,20 +172,20 @@ class BankState:
 class PartnerState:
     """Aggregate off-station trading partner (totals only, never populations)."""
 
-    id: str                           # "earth", "mars", "belt"
+    id: str                           # "america", "europe", "earth_rest", "mars", "belt"
     name: str
-    clearing_balance: int             # net clearing position vs Ceres (+ partner owes Ceres? Wait: we keep Ceres bank R_ext = -sum(clearing_balance))
-    trade_credit_net: int             # unpaid cargo invoices owed by partner to Ceres (+ means partner owes Ceres)
-    credit_limit: int                 # max negative clearing balance before credit tightening / default
-    light_minutes: int                # one-way light-time for public price quotes (step size is 1 day)
+    clearing_balance: int             # sum(all partners' clearing_balance) == -sum(banks.ext_reserves)
+    trade_credit_net: int             # unpaid cargo invoices
+    credit_limit: int                 # negative limit before credit tightening / default
+    light_minutes: int                # one-way light-time for public quotes (step size is 1 day)
     cut_off: bool = False
     cut_off_day: int | None = None
-    export_prices: dict[str, int] = field(default_factory=dict)   # price partner charges Ceres
-    import_ceilings: dict[str, int] = field(default_factory=dict) # max price partner pays Ceres
-    demand_daily: dict[str, int] = field(default_factory=dict)    # base Ceres export qty/day bought
-    supply_cap_daily: dict[str, int] = field(default_factory=dict)# max import qty/day partner sells
-    # Partner-to-partner multilateral clearing (daily base flow with Earth, closing the Solar System triangle!)
-    earth_trade_daily: int = 0        # + means Earth pays this partner (Mars/Belt) per day via clearing
+    export_prices: dict[str, int] = field(default_factory=dict)
+    import_ceilings: dict[str, int] = field(default_factory=dict)
+    demand_daily: dict[str, int] = field(default_factory=dict)
+    supply_cap_daily: dict[str, int] = field(default_factory=dict)
+    # Partner-to-partner multilateral clearing (daily base flow with America/Rest-of-Earth via Europe)
+    earth_trade_daily: int = 0
     # Unnamed bulk tanker fleet metrics
     bulk_hulls: int = 0
     bulk_capacity_t: int = 0
@@ -199,15 +197,10 @@ class PartnerState:
     refusals_total: int = 0
     defaults_total: int = 0
     defaulted_scrip_total: int = 0
-    # Separate maker vs shipper/financier revenue for Earth drugs
-    drug_maker_rev_total: int = 0     # earth-clinics (72%)
-    drug_shipper_rev_total: int = 0   # usna-shipping (28%)
 
     def credit_tightness(self) -> float:
-        """0.3..1.0 multiplier on partner buying when its clearing position turns heavily negative."""
         if self.cut_off:
             return 0.0
-        # clearing_balance is negative on partner when Ceres holds positive R_ext claim on partner
         if self.clearing_balance >= -self.credit_limit // 2:
             return 1.0
         if self.clearing_balance >= -self.credit_limit:
@@ -238,8 +231,6 @@ class PartnerState:
             "refusals_total": self.refusals_total,
             "defaults_total": self.defaults_total,
             "defaulted_scrip_total": self.defaulted_scrip_total,
-            "drug_maker_rev_total": self.drug_maker_rev_total,
-            "drug_shipper_rev_total": self.drug_shipper_rev_total,
         }
 
     @classmethod
@@ -252,19 +243,17 @@ class CargoInTransit:
     """Physical cargo manifest with exact value, voyage time, and partial settlement."""
 
     id: int
-    partner: str          # "earth" | "mars" | "belt"
+    partner: str          # "america" | "earth_rest" | "mars" | "belt"
     direction: str        # "import" | "export"
     good: str
     qty: int
-    unit_price: int       # quoted price at dispatch
+    unit_price: int
     contract_value: int
-    paid_on_dispatch: int # 30% upfront; 70% settled on arrival (unless defaulted/refused)
+    paid_on_dispatch: int
     depart_day: int
     arrive_day: int
-    firm_id: str          # Ceres firm buying (import) or selling (export)
+    firm_id: str
     is_treaty: bool = False
-    maker_share: int = 0  # earth-clinics portion (for drugs)
-    shipper_share: int = 0 # usna-shipping portion (for drugs)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -273,7 +262,6 @@ class CargoInTransit:
             "contract_value": self.contract_value, "paid_on_dispatch": self.paid_on_dispatch,
             "depart_day": self.depart_day, "arrive_day": self.arrive_day,
             "firm_id": self.firm_id, "is_treaty": self.is_treaty,
-            "maker_share": self.maker_share, "shipper_share": self.shipper_share,
         }
 
     @classmethod
@@ -281,78 +269,100 @@ class CargoInTransit:
         return cls(**data)
 
 
-def init_banks(total_deposits_init: int, total_loans_init: int) -> dict[str, BankState]:
-    """Initialize Ceres Credit Union (70%) and USNA Finance (30%) with exact SFC balance sheets.
+def init_banks(
+    dep_by_bank: dict[str, int],
+    loan_by_bank: dict[str, int],
+) -> dict[str, BankState]:
+    """Initialize Ceres Credit Union (70%) and USNA Finance (30%, partly funded by Europe).
 
-    At 1.5M baseline (M scrip):
-      B_c: D=5,250M, L=4,620M (LDR 88%), R_ext=1,155M (LCR 22%), K=100M, Eq=625M (CAR 13.5%)
-      B_u: D=2,250M, L=1,980M (LDR 88%), R_ext=535M  (LCR 23.8%), K=50M, Eq=315M (CAR 15.9%)
+    Exact identity per bank:
+        equity == fixed_capital + loans + ext_reserves - deposits - europe_credit_line
     """
-    dep_u = (total_deposits_init * 30) // 100
-    dep_c = total_deposits_init - dep_u
-    loan_u = (total_loans_init * 30) // 100
-    loan_c = total_loans_init - loan_u
-    # External reserves sized to ~22% (Credit) and ~23.8% (USNA) of opening deposits
+    dep_c = dep_by_bank["ceres-credit"]
+    dep_u = dep_by_bank["usna-finance"]
+    loan_c = loan_by_bank["ceres-credit"]
+    loan_u = loan_by_bank["usna-finance"]
+
+    # USNA Finance funds ~22% of its lending via a European interbank credit line!
+    eu_line_u = (loan_u * 220) // 1000
     rext_c = (dep_c * 220) // 1000
-    rext_u = (dep_u * 238) // 1000
-    k_c = max(1_000, (dep_c * 19) // 1000)   # ~100M at 5,250M
-    k_u = max(500, (dep_u * 22) // 1000)     # ~50M at 2,250M
+    rext_u = (dep_u * 238) // 1000 + eu_line_u
+    k_c = max(5_000, (dep_c * 19) // 1000)
+    k_u = max(2_500, (dep_u * 22) // 1000)
     eq_c = k_c + loan_c + rext_c - dep_c
-    eq_u = k_u + loan_u + rext_u - dep_u
+    eq_u = k_u + loan_u + rext_u - dep_u - eu_line_u
 
     bc = BankState(
         id="ceres-credit", name="Ceres Credit Union",
         deposits=dep_c, loans=loan_c, ext_reserves=rext_c,
-        fixed_capital=k_c, equity=eq_c,
+        fixed_capital=k_c, europe_credit_line=0, equity=eq_c,
         owners={"families": 100},
     )
     bu = BankState(
         id="usna-finance", name="USNA Finance Branch",
         deposits=dep_u, loans=loan_u, ext_reserves=rext_u,
-        fixed_capital=k_u, equity=eq_u,
-        owners={"earth": 100},
+        fixed_capital=k_u, europe_credit_line=eu_line_u, equity=eq_u,
+        owners={"america": 100},
     )
     bc.check_balance()
     bu.check_balance()
     return {"ceres-credit": bc, "usna-finance": bu}
 
 
-def init_partners(rext_total: int) -> dict[str, PartnerState]:
-    """Initialize Earth, Mars, and Metal Belt as closed-triangle partner totals.
+def init_partners(rext_total: int, eu_credit_line_total: int) -> dict[str, PartnerState]:
+    """Initialize all 5 partners as a closed multilateral clearing system.
 
     Exact clearing invariant at t=0:
         sum(p.clearing_balance) == -rext_total
-    Baseline shares of clearing balance match docs/economy-design.md:
-        Earth: -990/1690 (~58.6%), Mars: -400/1690 (~23.7%), Belt: -300/1690 (~17.7%).
+    Note: Europe holds `eu_credit_line_total` as an asset against USNA Finance,
+    offset inside Europe's net clearing position.
     """
-    m_bal = -(rext_total * 400) // 1690
-    b_bal = -(rext_total * 300) // 1690
-    e_bal = -rext_total - m_bal - b_bal
+    scale = max(0.0003, rext_total / 2_125_000_000.0) if rext_total > 0 else 1.0
+    m_bal = -(rext_total * 200) // 1000
+    b_bal = -(rext_total * 160) // 1000
+    er_bal = -(rext_total * 120) // 1000
+    am_bal = -(rext_total * 260) // 1000
+    eu_bal = -rext_total - m_bal - b_bal - er_bal - am_bal
 
-    # Daily partner demand/supply at 1.5M Ceres baseline (exact match to annual TFM):
-    #   Earth: spot water ~66k t/d (~600M/yr @ 25), chips/robots ~46.8k/d (~2,050M/yr @ 120),
-    #          drugs ~60.3k doses/d (~1,870M/yr @ 85). Water Agreement adds 274k t/d @ 18.
-    #   Mars:  propellant ~278k t/d (~3,450M/yr @ 34), food ~600k meals/d (~1,314M/yr @ 6),
-    #          plastics ~135k/d (~1,086M/yr @ 22).
-    #   Belt:  water ~296k t/d (~2,700M/yr @ 25), metals ~72k/d (~841M/yr @ 32),
-    #          parts ~35k/d (~511M/yr @ 40).
-    # Closed multilateral triangle (partner-to-partner flows with Earth):
-    #   Earth buys 1,050M/yr Mars bulk mfg (~2.877M/d) and 1,350M/yr Belt ore (~3.699M/d).
-    scale = rext_total / 1_690_000_000 if rext_total > 0 else 1.0
-    earth = PartnerState(
-        id="earth", name="Earth (USNA / Europe / Japan)",
-        clearing_balance=e_bal,
+    america = PartnerState(
+        id="america", name="United States of North America",
+        clearing_balance=am_bal,
         trade_credit_net=0,
-        credit_limit=max(10_000_000, int(12_000_000_000 * scale)),
+        credit_limit=max(10_000_000, int(10_000_000_000 * scale)),
         light_minutes=23,
-        export_prices={"chips_robots": 120, "drugs": 85},
-        import_ceilings={"water": 38, "propellant": 48},
-        demand_daily={"water": int(66_000 * scale)},
-        supply_cap_daily={"chips_robots": int(75_000 * scale), "drugs": int(95_000 * scale)},
+        export_prices={"chips": 110, "drugs": 140},
+        import_ceilings={"water": 40, "propellant": 50},
+        demand_daily={"water": max(1, int(66_000 * scale))},
+        supply_cap_daily={"chips": max(1, int(55_000 * scale)), "drugs": max(1, int(80_000 * scale))},
         earth_trade_daily=0,
-        bulk_hulls=BULK_FLEET_INIT["earth"]["hulls"],
-        bulk_capacity_t=BULK_FLEET_INIT["earth"]["hull_capacity_t"],
-        bulk_round_trip_days=BULK_FLEET_INIT["earth"]["round_trip_days"],
+        bulk_hulls=BULK_FLEET_INIT["america"]["hulls"],
+        bulk_capacity_t=BULK_FLEET_INIT["america"]["hull_capacity_t"],
+        bulk_round_trip_days=BULK_FLEET_INIT["america"]["round_trip_days"],
+    )
+    europe = PartnerState(
+        id="europe", name="European Banking Clearinghouse",
+        clearing_balance=eu_bal,
+        trade_credit_net=eu_credit_line_total,  # USNA Finance credit line asset held by Europe
+        credit_limit=max(10_000_000, int(18_000_000_000 * scale)),
+        light_minutes=23,
+        # Europe: credit, clearing, insurance + basic medicine & cheap long-proven parts (little labor, high margin)
+        export_prices={"medicine": 10, "parts": 34},
+        import_ceilings={},
+        demand_daily={},
+        supply_cap_daily={"medicine": max(1, int(90_000 * scale)), "parts": max(1, int(35_000 * scale))},
+        earth_trade_daily=0,
+    )
+    earth_rest = PartnerState(
+        id="earth_rest", name="Rest of Earth (Japan / China)",
+        clearing_balance=er_bal,
+        trade_credit_net=0,
+        credit_limit=max(10_000_000, int(10_000_000_000 * scale)),
+        light_minutes=23,
+        export_prices={"robots": 130},
+        import_ceilings={"metals": 50},
+        demand_daily={"metals": max(1, int(25_000 * scale))},
+        supply_cap_daily={"robots": max(1, int(45_000 * scale))},
+        earth_trade_daily=0,
     )
     mars = PartnerState(
         id="mars", name="Mars Settlements & Depots",
@@ -362,9 +372,9 @@ def init_partners(rext_total: int) -> dict[str, PartnerState]:
         light_minutes=13,
         export_prices={"food": 6, "plastics": 22},
         import_ceilings={"propellant": 54, "water": 36},
-        demand_daily={"propellant": int(278_000 * scale)},
-        supply_cap_daily={"food": int(1_100_000 * scale), "plastics": int(210_000 * scale)},
-        earth_trade_daily=int(2_876_712 * scale),  # 1,050M/yr settled via multilateral clearing
+        demand_daily={"propellant": max(1, int(278_000 * scale))},
+        supply_cap_daily={"food": max(1, int(1_100_000 * scale)), "plastics": max(1, int(210_000 * scale))},
+        earth_trade_daily=max(1, int(2_876_712 * scale)),  # 1,050M/yr settled via Europe
         bulk_hulls=BULK_FLEET_INIT["mars"]["hulls"],
         bulk_capacity_t=BULK_FLEET_INIT["mars"]["hull_capacity_t"],
         bulk_round_trip_days=BULK_FLEET_INIT["mars"]["round_trip_days"],
@@ -376,12 +386,12 @@ def init_partners(rext_total: int) -> dict[str, PartnerState]:
         credit_limit=max(5_000_000, int(3_500_000_000 * scale)),
         light_minutes=16,
         export_prices={"metals": 32, "parts": 40},
-        import_ceilings={"water": 39, "food": 11},
-        demand_daily={"water": int(296_000 * scale)},
-        supply_cap_daily={"metals": int(125_000 * scale), "parts": int(60_000 * scale)},
-        earth_trade_daily=int(3_698_630 * scale),  # 1,350M/yr settled via multilateral clearing
+        import_ceilings={"water": 40, "food": 11},
+        demand_daily={"water": max(1, int(296_000 * scale))},
+        supply_cap_daily={"metals": max(1, int(125_000 * scale)), "parts": max(1, int(65_000 * scale))},
+        earth_trade_daily=max(1, int(3_698_630 * scale)),  # 1,350M/yr settled via Europe
         bulk_hulls=BULK_FLEET_INIT["belt"]["hulls"],
         bulk_capacity_t=BULK_FLEET_INIT["belt"]["hull_capacity_t"],
         bulk_round_trip_days=BULK_FLEET_INIT["belt"]["round_trip_days"],
     )
-    return {"earth": earth, "mars": mars, "belt": belt}
+    return {"america": america, "europe": europe, "earth_rest": earth_rest, "mars": mars, "belt": belt}

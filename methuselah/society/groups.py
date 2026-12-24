@@ -126,6 +126,9 @@ class Cohort:
     credit_score: int = 90         # 10..100 underwriting quality
     missed_debt_months: int = 0
     default_cooldown_months: int = 0
+    europe_debt: int = 0           # direct loan from European banks against founding share collateral
+    collateral_shares: int = 0     # shares pledged to Europe
+    europe_missed_months: int = 0
 
     @property
     def account_id(self) -> str:
