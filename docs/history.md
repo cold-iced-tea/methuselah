@@ -99,6 +99,19 @@ Proposed:
 - The first step off is orbit or the Moon, days away. Ceres is months away in real time, so a first voyage has to be worth playing.
 - Build this last. Start with one region of Earth, done well.
 
+### Why the young leave, and how a character begins
+
+(Kash)
+- The reason to leave Earth is boredom under the rule of the old. Older people keep voting to enrich themselves at the expense of the young. Life extension locks this in, because it extends the lives of the ruling class. America today may only be in a phase of this; Earth as a whole in 2180 is probably stuck in the spiral. Almost anyone young wants out at once.
+- The game opens with an extended introduction on Earth that gets the player off it, not a year of real time. The model is the Ostranauts character creator: choose careers and spend years of life before play begins, gaining skills, belongings, money, debts and personal contacts, up to a reasonable limit.
+- The player is dealt three lives and picks one. A crew share is one good way out. A character might arrive owing 60,000.
+- Staying on Earth is allowed, and there is great money and power there. It means being treated badly for a long time, and it takes a smart and cunning player to beat the people in charge. Space is the open field where people make it themselves.
+- Important characters should be smart. Presidents, board members and others with real power could run on a model at scheduled thinking times and react to the world as it is.
+
+Proposed:
+- Every year spent before play costs something: age, a debt, or a tie. The people met in those years are real and can turn up again.
+- Powerful characters use the same actions and rules as a player's own AI, and know only the news that has reached them. They think on a schedule, and sooner when something large happens. Everyone else runs on rules.
+
 ## Staying and leaving
 
 (Kash) Not every player starts on Ceres, and every place has its own situation. Ceres alone should hold years of play for someone drawn to it. Someone who thinks its family politics are rotten should be able to get a ship, leave, and find or build something better. Opportunity should feel boundless within a place and across places, and leaving is never the losing choice.
