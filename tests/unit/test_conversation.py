@@ -908,6 +908,43 @@ class ConversationTests(unittest.TestCase):
         self.assertNotIn("teo", sum_t.lower(), f"tell (reveal_source=False) leaked Teo's name: {sum_t}")
         self.assertNotIn("dov", sum_t.lower(), f"tell (reveal_source=False) leaked Dov's name via Teo's note: {sum_t}")
 
+    def test_open_action_participating_npc_can_talk_about_it_once_open(self) -> None:
+        """Fault 2: Wanjiru has nothing to leak before offer-repair-loan is open, and talks about it once open."""
+        db = self.scratch / "open-action-talk.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        # Before learning leak + quote, asking Wanjiru about the repair loan must NOT leak anything
+        r_before = self._cli(db, "talk", "Wanjiru", "--topic", "Tell me about the repair loan", json_mode=True)
+        self.assertEqual(r_before.returncode, 0, r_before.stdout)
+        self.assertEqual(json.loads(r_before.stdout)["data"]["outcome"], "no_answer")
+
+        # Learn leak from Dov and quote from Petra so offer-repair-loan opens at Wanjiru's Counter
+        self.assertEqual(self._cli(db, "move", "old-company-decks-3").returncode, 0)
+        self.assertEqual(self._cli(db, "talk", "lean", "--topic", "Wanjiru sent me about the door").returncode, 0)
+        self.assertEqual(self._cli(db, "talk", "Dov Amadi", "--topic", "What did Petra quote for a new seal?").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "wanjiru-counter").returncode, 0)
+
+        acts_open = [a["id"] for a in json.loads(self._cli(db, "act", json_mode=True).stdout)["data"]["actions"]]
+        self.assertIn("offer-repair-loan", acts_open)
+
+        r_after = self._cli(db, "talk", "Wanjiru", "--topic", "Tell me about the repair loan", json_mode=True)
+        self.assertEqual(r_after.returncode, 0, r_after.stdout)
+        d_after = json.loads(r_after.stdout)["data"]
+        self.assertEqual(d_after["outcome"], "answered")
+        self.assertIn("1,700", d_after["topics"][0]["says"])
+        self.assertIn("200", d_after["topics"][0]["says"])
+
+        # Confirm offer-repair-loan -> cancel-repair-loan opens -> Wanjiru can talk about cancelling it too
+        p_loan = json.loads(self._cli(db, "act", "offer-repair-loan", json_mode=True).stdout)["data"]["proposal_id"]
+        self.assertEqual(self._cli(db, "confirm", p_loan, "--by-player", "Yes").returncode, 0)
+        r_cancel = self._cli(db, "talk", "Wanjiru", "--topic", "Can we cancel and withdraw the repair loan?", json_mode=True)
+        self.assertEqual(r_cancel.returncode, 0, r_cancel.stdout)
+        d_cancel = json.loads(r_cancel.stdout)["data"]
+        self.assertEqual(d_cancel["outcome"], "answered")
+        self.assertIn("withdraw", d_cancel["topics"][0]["says"].lower())
+
 
 if __name__ == "__main__":
     unittest.main()

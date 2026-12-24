@@ -1907,6 +1907,23 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
                 errors.append(f"situation '{sid}'.action[{aid}]: invalid chance")
             if not isinstance(act.get("refusal"), str) or not act["refusal"].strip():
                 errors.append(f"situation '{sid}'.action[{aid}]: missing refusal")
+            if w is not None and "npc" not in act:
+                t_ask = act.get("talk_ask")
+                t_says = act.get("talk_says")
+                if not isinstance(t_ask, list) or not t_ask or not all(isinstance(x, str) and x.strip() for x in t_ask):
+                    errors.append(
+                        f"situation '{sid}'.action[{aid}]: player action with '{w}' must declare non-empty talk_ask list"
+                    )
+                if not isinstance(t_says, str) or not t_says.strip():
+                    errors.append(
+                        f"situation '{sid}'.action[{aid}]: player action with '{w}' must declare non-empty talk_says string"
+                    )
+                else:
+                    for vname in VAR_RE.findall(t_says):
+                        if vname not in role_map:
+                            errors.append(
+                                f"situation '{sid}'.action[{aid}].talk_says: unknown role variable '${vname}'"
+                            )
             if "npc" in act:
                 npc = act["npc"]
                 who = npc.get("who", "")

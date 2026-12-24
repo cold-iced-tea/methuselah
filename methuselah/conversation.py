@@ -25,8 +25,11 @@ from methuselah.situations import (
     evaluate_condition,
     evaluate_willing_when_conditions,
     grant_claim,
+    list_available_actions,
+    render_prose,
 )
 from methuselah.visibility import (
+    _action_disclosure_allowed,
     can_person_disclose_fact,
     filter_talk_response,
     met_person_ids,
@@ -2163,6 +2166,82 @@ def execute_talk(
                 "score": score,
             }
         )
+
+    # 4b. Open-action talk: anyone who can take part in an open, visible situation action
+    # here must be able to talk about it once the player knows of it (works on default and recast).
+    if not pure_greeting and not small_talk and positive_text:
+        open_acts = list_available_actions(
+            conn,
+            player_id=player_row["id"],
+            place_id=player_row["location_id"],
+            include_unpointed_leads=False,
+        )
+        sit_cache: dict[str, tuple[dict[str, Any], dict[str, dict[str, str]]]] = {}
+        for oa in open_acts:
+            if oa.get("with") != npc["id"]:
+                continue
+            sid = oa.get("situation_id")
+            if not sid:
+                continue
+            if sid not in sit_cache:
+                srow = conn.execute(
+                    "SELECT template_json, bindings_json FROM situations WHERE id = ?",
+                    (sid,),
+                ).fetchone()
+                if srow is not None:
+                    sit_cache[sid] = (json.loads(srow["template_json"]), json.loads(srow["bindings_json"]))
+            cached = sit_cache.get(sid)
+            if cached is None:
+                continue
+            tmpl, bnds = cached
+            act_def = next((x for x in tmpl.get("actions", []) if x.get("id") == oa["id"]), None)
+            if act_def is None or not _action_disclosure_allowed(conn, act_def, bnds, viewer_id=player_row["id"]):
+                continue
+            act_asks = [str(w) for w in (act_def.get("talk_ask") or [])]
+            matched_act_trigs: list[str] = []
+            act_score = 0
+            best_act_stem: dict[str, int] = {}
+            for w in act_asks:
+                st = _trigger_match_strength(w, positive_text, topic)
+                if st > 0:
+                    wl = w.strip().lower()
+                    matched_act_trigs.append(wl)
+                    wn = wl.replace("-", " ").replace("_", " ")
+                    stem = wn[:-1] if (len(wn) >= 4 and wn.endswith("s") and " " not in wn) else wn
+                    if st > best_act_stem.get(stem, 0):
+                        best_act_stem[stem] = st
+            act_score = sum(best_act_stem.values())
+            if not matched_act_trigs:
+                # Fallback: match >=2 substantive tokens from the action's rendered label
+                label_tokens = _extract_subject_tokens(str(oa.get("label") or ""))
+                overlap = new_subject_tokens & label_tokens
+                if len(overlap) >= 2:
+                    matched_act_trigs = sorted(overlap)
+                    act_score = len(overlap) * 8
+            if not matched_act_trigs:
+                continue
+            raw_talk_says = str(act_def.get("talk_says") or "").strip()
+            if raw_talk_says:
+                rendered_says = render_prose(raw_talk_says, bnds, conn, player_row["id"])
+            else:
+                rendered_says = f"If you're ready to {str(oa.get('label') or 'go ahead').lower()}, say the word."
+            tkey = f"act:{oa['id']}"
+            all_matching_topics.append(
+                {
+                    "key": tkey,
+                    "says": rendered_says,
+                    "reveals": None,
+                    "conveys": None,
+                    "ask": act_asks or matched_act_trigs,
+                    "matched_triggers": matched_act_trigs,
+                    "substantive_hits": len(matched_act_trigs),
+                    "syn_hits": 0,
+                    "reveals_unlearned": False,
+                    "already_said": tkey in already_said_keys,
+                    "suppressed_by_refusal": False,
+                    "score": act_score + 6,
+                }
+            )
 
     # A fact is gated only if NO topic variant revealing it passed its `when` guard
     # (v8 content pairs pre/post-state variants with the same `reveals` fact).
