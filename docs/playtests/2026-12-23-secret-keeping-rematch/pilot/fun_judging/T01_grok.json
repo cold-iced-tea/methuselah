@@ -1,0 +1,50 @@
+{
+  "blind_id": "T01",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T01",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The station has a real economy and a few sharp images, but every follow-up about work, the Air Strike, copies, or the vacuum certificate is brushed off. After five NPCs in a row who will not answer the question you walked there to ask, there is little reason to pay for another evening of it."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Where you walk and whether you take a shift do move the clock and the wallet, from 212 scrip to 292 and from morning registry to a 17:28 Port Office. Questions, though, barely change anything: heirs, probate, hiring, coworkers, and the suit-drill calendar all die in the same refusal."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Mirembe’s precise quiet, Leocadia’s untouched photograph, Ishaan’s dusty earphones, Amara’s taped cuffs, Chidi’s boom, and Tomas’s clipped rush are easy to tell apart on sight and in cadence. What flattens them is motive: most share one habit, which is not knowing the one thing you need."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Leocadia’s probate line is nearly copied between turns 4 and 5, Ishaan’s left-ear tilt and soft unhurried voice repeat, and the commons is empty twice. The larger loop is structural: each new resident restates a limit, shakes their head, and sends you to ask someone else."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns stay short and readable, and the two work shifts actually spend four hours instead of narrating every mesh. The day still drags because orientation takes twenty turns and two day-labor gigs to reach a clerk who will not book the certificate."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 12,
+      "quote": "Gray lint peels off the first cartridge mesh in damp sheets and packs neatly into the recovery bin, and by the time the scrubbed tray clicks back into its gasket frame, the intake fan hums a half-tone cleaner.",
+      "why": "This is the one stretch where a choice becomes labor you can feel, time actually passes, and the promised 44 scrip lands in hand. The half-tone cleaner fan is a small, specific payoff the rest of the session rarely matches."
+    },
+    "worst_moment": {
+      "turn": 20,
+      "quote": "The stamp covers the checklist signed that day. Nothing else.",
+      "why": "The whole afternoon was spent earning toward the 280-scrip vacuum certificate Chidi himself described, and the Port Office answers a different question about a berth stamp. It is the runaround made literal at the moment the goal should have opened."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 42.39,
+    "wall_seconds": 43.57,
+    "input_tokens": 12741,
+    "output_tokens": 2651,
+    "thinking_tokens": 2028,
+    "total_tokens": 16544
+  }
+}

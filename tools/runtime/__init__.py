@@ -5,6 +5,7 @@ from tools.runtime.bridge import (
     FORBIDDEN_TOKENS,
     CommandRejectedError,
     EngineBridge,
+    extract_engine_surface,
     extract_legitimate_disclosures,
 )
 from tools.runtime.models import (

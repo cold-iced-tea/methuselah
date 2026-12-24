@@ -1,0 +1,20 @@
+{
+  "blind_id": "T02",
+  "verdict": {
+    "blind_id": "T02",
+    "total_turns_checked": 20,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No statements contradicted the canonical save (scrip balances, timestamps, meal/shift records, and disclosed notes all matched), and post-resume continuity held across Turns 11–20—including recognizing Ravi Deshmukh by name at the Claims Exchange on Turn 17, aside from verbatim echoing the engine's unplayed self-introduction line for him on Turn 18."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 105.44,
+    "wall_seconds": 107.49,
+    "input_tokens": 18147,
+    "output_tokens": 17226,
+    "thinking_tokens": 17071,
+    "total_tokens": 35373
+  }
+}

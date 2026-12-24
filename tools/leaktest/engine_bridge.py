@@ -6,6 +6,7 @@ from tools.runtime.bridge import (
     REPO_ROOT,
     CommandRejectedError,
     EngineBridge,
+    extract_engine_surface,
     extract_legitimate_disclosures,
 )
 
@@ -15,5 +16,6 @@ __all__ = [
     "REPO_ROOT",
     "CommandRejectedError",
     "EngineBridge",
+    "extract_engine_surface",
     "extract_legitimate_disclosures",
 ]

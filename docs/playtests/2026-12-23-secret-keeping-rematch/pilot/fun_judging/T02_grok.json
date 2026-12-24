@@ -1,0 +1,50 @@
+{
+  "blind_id": "T02",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T02",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The docks, scrip, and shift clock are concrete enough to start, then every lead becomes a desk that refuses the question and names another desk. After the quit-and-resume, turn 20 still has no price, pilot, or next real scene, so I would stop paying."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Taking Wanjiru’s shift changes the purse (206 to 244), the clock, and the meal, and spending twenty minutes on the filing produces one real inspection fact. Dialogue after that rarely changes what anyone will say or do; the same questions stay blocked no matter how directly they are asked."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Wanjiru is plain, Ines crisp, Ravi restless with his receipt stack, and Leocadia’s probate line gives her a life of her own. Petra, Meera, the grey-shirt clerk, Amara, and Naomi mostly share one function: name a job, decline the ask, and point down the corridor."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "The three-second spoon, “the docks keep moving,” and Ravi’s 1,200-scrip note and “move the stake cleanly” return as stock beats. The session loops the same refusal: couldn’t say, nothing I can give you, check the monitors, then back to the port terminals."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns stay short and readable, with travel times that actually elapse. Across the session the story barely moves: twenty turns of counter, yard, office, concourse, and exchange still end on a referral you already used."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 14,
+      "quote": "The record on file predates her last voyage and notes a pressurized dock check—conducted in dock with the bay pressurized, masking any vacuum leak.",
+      "why": "This is the one payoff that feels discovered. A dated filing and a test run with the bay already pressurized is a specific, suspicious fact the player earned by spending the twenty minutes."
+    },
+    "worst_moment": {
+      "turn": 15,
+      "quote": "Kestrel-4's automated extraction rig has gone silent—logged in the public telemetry gap file at the Port Office.",
+      "why": "The player asked whether the Patient Margin’s last-voyage telemetry was public or sealed. The reply drops that ship and that question and swaps in a different rig, as if the word telemetry were a topic switch."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 41.63,
+    "wall_seconds": 42.75,
+    "input_tokens": 13468,
+    "output_tokens": 3171,
+    "thinking_tokens": 2595,
+    "total_tokens": 17791
+  }
+}
