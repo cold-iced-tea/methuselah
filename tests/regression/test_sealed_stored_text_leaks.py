@@ -101,8 +101,10 @@ class TestSealedStoredTextLeaks(ReviewCase):
         assert conf_data is not None
         self.assertEqual(conf_data["result"]["told"], "person-13")
         self.assertNotIn("believes false", conf_raw.lower())
-        # Thirteenth additions: a note carries what Ines said, never her private belief.
-        self.assertIn("Ines Barrow said", conf_data["result"]["summary"])
+        # Thirteenth additions + tell source privacy: without reveal_source, relayed text states what was conveyed
+        # without naming the source (Ines Barrow) or leaking her private disbelief.
+        self.assertIn("inspected", conf_data["result"]["summary"].lower())
+        self.assertNotIn("ines", conf_data["result"]["summary"].lower())
         self.assertNotIn("does not think", conf_raw.lower())
         self.assertIn("person-13", conf_data["result"]["summary"])
 

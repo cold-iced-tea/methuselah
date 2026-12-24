@@ -71,6 +71,8 @@
     {
       "id": "talk-petitioner-bench",
       "label": "Talk with $petitioner at $plaza about the probate file",
+      "talk_ask": ["probate", "estate", "file", "daughter", "heir"],
+      "talk_says": "The probate file is still open at $registry—I can tell you what's left of it if you have a minute.",
       "lead_topics": ["estate", "probate", "settlement", "deadline"],
       "at": "$plaza",
       "with": "$petitioner",
@@ -86,6 +88,8 @@
     {
       "id": "inspect-registry-note",
       "label": "Ask $registrar at $registry about an entry in the $ledger",
+      "talk_ask": ["entry", "note", "drop-box", "timestamp", "ledger", "archive"],
+      "talk_says": "If you're asking about that unsigned drop-box note on $ledger, say so plainly here at the window.",
       "lead_topics": ["drop-box", "timestamp", "unsigned", "altered", "discrepancy", "inquiry"],
       "at": "$registry",
       "with": "$registrar",
@@ -102,6 +106,8 @@
     {
       "id": "ask-intake-witness",
       "label": "Ask $witness at $clinic about $petitioner's intake",
+      "talk_ask": ["intake", "woke", "morning", "clinic", "witness"],
+      "talk_says": "I was on the desk the morning $petitioner woke up. Ask me if you want to hear what she said.",
       "lead_topics": ["intake", "woke", "copy", "scan", "clinic"],
       "at": "$clinic",
       "with": "$witness",
@@ -117,6 +123,8 @@
     {
       "id": "talk-heir-mail",
       "label": "Ask $heir at $heir_desk about letters from $petitioner",
+      "talk_ask": ["letter", "letters", "mail", "redirect", "mother"],
+      "talk_says": "Yes, I've been sending the letters back unread. If you're here to ask why, ask straight.",
       "lead_topics": ["mail", "letter", "letters", "redirected", "estranged"],
       "at": "$heir_desk",
       "with": "$heir",
@@ -132,6 +140,8 @@
     {
       "id": "counsel-voluntary-correction",
       "label": "Help $registrar file a formal correction to $ledger with $oversight",
+      "talk_ask": ["correction", "correct", "voluntary", "fix", "oversight", "amend"],
+      "talk_says": "If I file a formal correction to $ledger with $oversight myself, it goes on the record cleanly without freezing the probate queue.",
       "at": "$registry",
       "with": "$registrar",
       "if": [
@@ -148,6 +158,8 @@
     {
       "id": "mediate-heir-meeting",
       "label": "Arrange a quiet meeting between $heir and $petitioner before closing",
+      "talk_ask": ["meeting", "meet", "mediate", "sit down", "face to face", "quiet meeting"],
+      "talk_says": "If you think sitting down quietly with $petitioner before the file closes is worth doing, tell me and we can arrange a short meeting.",
       "at": "$heir_desk",
       "with": "$heir",
       "if": [

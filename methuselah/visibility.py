@@ -34,6 +34,7 @@ from methuselah.refs import (
     load_people_projection_cache,
     resolve_person_tokens,
     resolve_person_tokens_in_text,
+    unprotect_player_text,
 )
 from methuselah.situations import (
     _extract_unlearned_target_facts,
@@ -424,18 +425,105 @@ def can_person_disclose_fact(
     return True, ""
 
 
+def _strip_source_from_relay_text(
+    conn: sqlite3.Connection,
+    fact_id: str,
+    text: str,
+    source_person_ids: set[str],
+) -> str:
+    """Remove source speaker names from relayed claim text when the player tells a fact with reveal_source=False."""
+    out = str(text or "").strip()
+    if not out or not source_person_ids:
+        return out
+
+    # Collect full names and distinct first names for all source speakers (plus private-source holders of this fact)
+    names_to_strip: list[str] = []
+    for spid in sorted(source_person_ids):
+        row = conn.execute("SELECT name FROM people WHERE id = ?", (spid,)).fetchone()
+        if row is None or not row["name"]:
+            continue
+        full = str(row["name"]).strip()
+        if full:
+            names_to_strip.append(full)
+            parts = full.split()
+            if len(parts) > 1 and len(parts[0]) >= 3 and parts[0].lower() not in ("captain", "doctor"):
+                names_to_strip.append(parts[0])
+    # Longest names first so "Dov Amadi" matches before "Dov"
+    names_to_strip = sorted(set(names_to_strip), key=len, reverse=True)
+    if not names_to_strip:
+        return out
+
+    # 1. Strip leading attribution "<Name> said/heard/confirmed/reported/told ... [that]"
+    for nm in names_to_strip:
+        m = re.match(
+            rf"^(?i:{re.escape(nm)})\s+(?:said|heard|confirmed|reported|mentioned|claimed|claims|told\s+\w+)\s+(?:that\s+)?(.+)$",
+            out,
+        )
+        if m:
+            rest = m.group(1).strip()
+            if rest:
+                out = rest[0].upper() + rest[1:]
+                break
+
+    # 2. Replace any remaining possessive or bare occurrences of source names (e.g. "Teo watched...", "Dov's recorded readings")
+    for nm in names_to_strip:
+        out = re.sub(rf"(?i)\b{re.escape(nm)}'s\s+recorded\b", "the recorded", out)
+        out = re.sub(rf"(?i)\b{re.escape(nm)}'s\b", "a source's", out)
+        def _repl_bare(match: re.Match[str]) -> str:
+            prefix = match.string[: match.start()].rstrip()
+            return "A source" if (not prefix or prefix[-1] in '.!?"\'\n') else "a source"
+        out = re.sub(rf"(?i)\b{re.escape(nm)}\b", _repl_bare, out)
+
+    return out
+
+
 def latest_belief_for_relay(
     conn: sqlite3.Connection,
     teller_id: str,
     fact_id: str,
+    *,
+    reveal_source: bool = False,
 ) -> tuple[Any, str] | None:
-    """Return (belief_arg_for_grant_claim, belief_text) from teller's latest claim on fact_id."""
+    """Return (belief_arg_for_grant_claim, belief_text) from teller's latest claim on fact_id.
+
+    When `reveal_source` is False, strips any source speaker name from the relayed text so
+    `tell` never exposes Dov, Teo, or another informant unless the player chose to reveal them.
+    """
     claims = person_claims(conn, teller_id, fact_id)
     if not claims:
         return None
     latest = claims[-1]
+    raw_text = str(latest["belief"])
+    if reveal_source:
+        belief_arg = latest["belief_bool"] if latest["belief_bool"] is not None else latest["belief"]
+        return belief_arg, raw_text
+
+    source_ids: set[str] = set()
+    for cl in claims:
+        if cl.get("source_person_id"):
+            source_ids.add(str(cl["source_person_id"]))
+        st = str(cl.get("source_type") or "")
+        if st.startswith("conversation:"):
+            source_ids.add(st.split(":", 1)[1].strip())
+    # Also strip any resident who holds a confidential (keep_source_private) claim on this fact
+    # (for instance Teo's note referring to Dov's confidential readings).
+    for priv_row in conn.execute(
+        """
+        SELECT DISTINCT person_id, source_person_id FROM knowledge_claims
+        WHERE fact_id = ? AND keep_source_private = 1
+        """,
+        (fact_id,),
+    ).fetchall():
+        if priv_row["person_id"] and priv_row["person_id"] != teller_id:
+            source_ids.add(str(priv_row["person_id"]))
+        if priv_row["source_person_id"] and priv_row["source_person_id"] != teller_id:
+            source_ids.add(str(priv_row["source_person_id"]))
+
+    cleaned = _strip_source_from_relay_text(conn, fact_id, raw_text, source_ids)
+    if cleaned != raw_text:
+        return cleaned, cleaned
     belief_arg = latest["belief_bool"] if latest["belief_bool"] is not None else latest["belief"]
-    return belief_arg, str(latest["belief"])
+    return belief_arg, raw_text
 
 
 def known_facts_for_viewer(conn: sqlite3.Connection, viewer_id: str) -> list[dict[str, Any]]:
@@ -559,10 +647,12 @@ def person_ref_for_viewer(
     *,
     storyteller: bool = False,
 ) -> str:
-    """Return person_id if met (or storyteller), else their stable opaque ref."""
+    """Return person_id if met, deceased/missing, or storyteller; else their stable opaque ref."""
     if storyteller or person_id in met_ids:
         return person_id
-    row = conn.execute("SELECT opaque_ref FROM people WHERE id = ?", (person_id,)).fetchone()
+    row = conn.execute("SELECT opaque_ref, status FROM people WHERE id = ?", (person_id,)).fetchone()
+    if row is not None and row["status"] != "alive":
+        return person_id
     if row is not None and row["opaque_ref"]:
         return str(row["opaque_ref"])
     return person_id
@@ -1831,8 +1921,7 @@ def _project_event_for_viewer(
     vis_accounts: set[str],
     vis_contracts: set[str],
     vis_promise_ids: set[str],
-    visited_places: set[str] | None = None,
-    claimed_facts: set[str] | None = None,
+    visited_windows: list[tuple[int, int, str]] | None = None,
 ) -> dict[str, Any] | None:
     """Filter one event row and strip private/storyteller fields BEFORE search or about matching."""
     etype = row["event_type"]
@@ -1939,7 +2028,11 @@ def _project_event_for_viewer(
         safe_payload = {k: v for k, v in payload.items() if k != "situation_id"}
 
     elif etype == "heir_named":
-        if payload.get("person_id") != viewer_id and payload.get("heir_id") != viewer_id:
+        if (
+            payload.get("person_id") != viewer_id
+            and payload.get("heir_id") != viewer_id
+            and payload.get("named_person_id") != viewer_id
+        ):
             return None
         safe_payload = payload
 
@@ -2003,14 +2096,16 @@ def _project_event_for_viewer(
         rfid = payload.get("reveals_fact_id")
         if rfid and rfid not in vis_facts:
             return None
-        # Only show traces the viewer actually saw (at a place they visited), personally learned,
-        # or public death notices.
+        # Only show traces the viewer was actually in the room to witness (or public death notices).
         trace_place = payload.get("place_id") or row["location_id"]
+        trace_seq = int(row["seq"])
         is_death_notice = payload.get("channel") == "death_notice"
-        if visited_places is not None and not is_death_notice:
-            saw_place = trace_place in visited_places
-            learned_fact = bool(rfid and claimed_facts is not None and rfid in claimed_facts)
-            if not saw_place and not learned_fact:
+        if visited_windows is not None and not is_death_notice:
+            was_in_room = any(
+                pl == trace_place and w_start <= trace_seq <= w_end
+                for w_start, w_end, pl in visited_windows
+            )
+            if not was_in_room:
                 return None
         safe_payload = {
             k: payload[k]
@@ -2105,28 +2200,39 @@ def view_history(
                 (viewer_id, viewer_id),
             ).fetchall()
         }
-        visited_places: set[str] = set()
+        switch_row = conn.execute(
+            """
+            SELECT MAX(seq) AS s FROM events
+            WHERE event_type = ?
+              AND json_extract(payload_json, '$.new_player_id') = ?
+            """,
+            ("player_switched", viewer_id),
+        ).fetchone()
+        active_from_seq = int(switch_row["s"]) if (switch_row and switch_row["s"] is not None) else 0
         viewer_row = conn.execute("SELECT location_id FROM people WHERE id = ?", (viewer_id,)).fetchone()
-        if viewer_row and viewer_row["location_id"]:
-            visited_places.add(viewer_row["location_id"])
-        for mr in conn.execute(
-            "SELECT location_id, payload_json FROM events WHERE event_type = 'person_moved' AND actor_id = ?",
-            (viewer_id,),
-        ).fetchall():
-            if mr["location_id"]:
-                visited_places.add(mr["location_id"])
-            mp = json.loads(mr["payload_json"])
-            if mp.get("from_place_id"):
-                visited_places.add(mp["from_place_id"])
-            if mp.get("to_place_id"):
-                visited_places.add(mp["to_place_id"])
-        claimed_facts = {
-            r["fact_id"]
-            for r in conn.execute(
-                "SELECT fact_id FROM knowledge_claims WHERE person_id = ?",
-                (viewer_id,),
-            ).fetchall()
-        }
+        move_rows = conn.execute(
+            """
+            SELECT seq, payload_json FROM events
+            WHERE event_type = 'person_moved' AND actor_id = ? AND seq >= ?
+            ORDER BY seq ASC
+            """,
+            (viewer_id, active_from_seq),
+        ).fetchall()
+        visited_windows: list[tuple[int, int, str]] = []
+        inf_seq = 10**12
+        if move_rows:
+            first_from = json.loads(move_rows[0]["payload_json"]).get("from_place_id")
+            if first_from:
+                visited_windows.append((active_from_seq, int(move_rows[0]["seq"]), str(first_from)))
+            for idx, mr in enumerate(move_rows):
+                mp = json.loads(mr["payload_json"])
+                to_pid = mp.get("to_place_id")
+                w_start = int(mr["seq"])
+                w_end = int(move_rows[idx + 1]["seq"]) if idx + 1 < len(move_rows) else inf_seq
+                if to_pid:
+                    visited_windows.append((w_start, w_end, str(to_pid)))
+        elif viewer_row and viewer_row["location_id"]:
+            visited_windows.append((active_from_seq, inf_seq, str(viewer_row["location_id"])))
 
         for r in rows:
             entry = _project_event_for_viewer(
@@ -2138,15 +2244,13 @@ def view_history(
                 vis_accounts=vis_accounts,
                 vis_contracts=vis_contracts,
                 vis_promise_ids=vis_promise_ids,
-                visited_places=visited_places,
-                claimed_facts=claimed_facts,
+                visited_windows=visited_windows,
             )
             if entry is None:
                 continue
             # Fourth review Finding 11: finalize viewer projection BEFORE matching --about / --search
             # so hidden unmet IDs/names never match and displayed opaque refs DO match.
             entry = project_output_for_viewer(conn, viewer_id, entry, storyteller=False)
-            entry = resolve_person_tokens(conn, viewer_id, entry, storyteller=True)
             blob = json.dumps(entry).lower()
             if about and about.lower() not in blob:
                 continue
@@ -2384,6 +2488,7 @@ def _load_scene_seen(conn: sqlite3.Connection, viewer_id: str) -> dict[str, Any]
         "people": {},
         "people_seen_as": {},
         "notices": [],
+        "pending": None,
     }
     try:
         row = conn.execute(
@@ -2397,16 +2502,107 @@ def _load_scene_seen(conn: sqlite3.Connection, viewer_id: str) -> dict[str, Any]
     try:
         loaded = json.loads(row["value"])
         if isinstance(loaded, dict):
+            pend = loaded.get("pending")
             return {
                 "places": dict(loaded.get("places") or {}),
                 "exits": dict(loaded.get("exits") or {}),
                 "people": dict(loaded.get("people") or {}),
                 "people_seen_as": dict(loaded.get("people_seen_as") or {}),
                 "notices": list(loaded.get("notices") or []),
+                "pending": dict(pend) if isinstance(pend, dict) else None,
             }
     except (ValueError, TypeError):
         pass
     return empty
+
+
+def _commit_pending_scene_seen(seen_state: dict[str, Any]) -> None:
+    pend = seen_state.get("pending")
+    if not isinstance(pend, dict):
+        seen_state["pending"] = None
+        return
+    pid = pend.get("place_id")
+    if pid:
+        if pend.get("place_hash"):
+            seen_state["places"][str(pid)] = str(pend["place_hash"])
+        if pend.get("exits_hash"):
+            seen_state["exits"][str(pid)] = str(pend["exits_hash"])
+    for pk, ph in (pend.get("people") or {}).items():
+        if pk:
+            seen_state["people"][str(pk)] = str(ph)
+    for pk, sa in (pend.get("people_seen_as") or {}).items():
+        if pk:
+            seen_state["people_seen_as"][str(pk)] = str(sa)
+    notices = set(seen_state.get("notices") or [])
+    for nid in pend.get("notices") or []:
+        if nid:
+            notices.add(str(nid))
+    seen_state["notices"] = sorted(notices)
+    seen_state["pending"] = None
+
+
+def _latest_arrival_seq(conn: sqlite3.Connection, viewer_id: str, place_id: str) -> int:
+    row = conn.execute(
+        """
+        SELECT seq FROM events
+        WHERE event_type = ? AND actor_id = ? AND location_id = ?
+        ORDER BY seq DESC LIMIT 1
+        """,
+        ("person_moved", viewer_id, place_id),
+    ).fetchone()
+    return int(row["seq"]) if row is not None else 0
+
+
+def _player_stopped_in_pending_place(
+    conn: sqlite3.Connection, viewer_id: str, pending: dict[str, Any]
+) -> bool:
+    """Return True iff the player actually stopped in `pending['place_id']` before leaving
+    (performed any non-move action or waited there), rather than passing straight through on a walk.
+    """
+    pend_place = str(pending.get("place_id") or "")
+    arrived_seq = int(pending.get("arrived_seq", 0))
+    if not pend_place:
+        return False
+    dep = conn.execute(
+        """
+        SELECT seq FROM events
+        WHERE event_type = ? AND actor_id = ? AND seq > ? AND location_id != ?
+        ORDER BY seq ASC LIMIT 1
+        """,
+        ("person_moved", viewer_id, arrived_seq, pend_place),
+    ).fetchone()
+    if dep is None:
+        return True
+    dep_seq = int(dep["seq"])
+
+    act_row = conn.execute(
+        """
+        SELECT 1 FROM events
+        WHERE seq > ? AND seq < ? AND actor_id = ?
+          AND event_type NOT IN (?, ?)
+        LIMIT 1
+        """,
+        (arrived_seq, dep_seq, viewer_id, "person_moved", "notice_observed"),
+    ).fetchone()
+    if act_row is not None:
+        return True
+
+    clk_rows = conn.execute(
+        """
+        SELECT payload_json FROM events
+        WHERE seq > ? AND seq < ? AND event_type = ?
+        """,
+        (arrived_seq, dep_seq, "clock_advanced"),
+    ).fetchall()
+    for cr in clk_rows:
+        try:
+            cp = json.loads(cr["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        reason = str(cp.get("reason") or "")
+        if not (reason.startswith("move:") or reason.startswith("walk:")):
+            return True
+    return False
 
 
 def _save_scene_seen(conn: sqlite3.Connection, viewer_id: str, state: dict[str, Any]) -> None:
@@ -2441,6 +2637,15 @@ def view_scene(
     viewer_id = str(player_row["id"])
     place_id = str(player_row["location_id"])
     seen_state = _load_scene_seen(conn, viewer_id)
+    cur_arrived_seq = _latest_arrival_seq(conn, viewer_id, place_id)
+    pend = seen_state.get("pending")
+    if isinstance(pend, dict):
+        if pend.get("place_id") == place_id and int(pend.get("arrived_seq", -1)) == cur_arrived_seq:
+            _commit_pending_scene_seen(seen_state)
+        elif _player_stopped_in_pending_place(conn, viewer_id, pend):
+            _commit_pending_scene_seen(seen_state)
+        else:
+            seen_state["pending"] = None
     seen_notices = set(seen_state["notices"])
 
     look_data, trace_fact_ids = view_look(
@@ -2451,8 +2656,6 @@ def view_scene(
     exits_hash = _scene_digest(place_obj.get("exits", []))
     place_obj["description_seen"] = seen_state["places"].get(place_id) == place_desc_hash
     place_obj["exits_seen"] = seen_state["exits"].get(place_id) == exits_hash
-    seen_state["places"][place_id] = place_desc_hash
-    seen_state["exits"][place_id] = exits_hash
     look_data["place"] = place_obj
 
     authored_sd = _authored_stage_directions_map(conn)
@@ -2466,6 +2669,8 @@ def view_scene(
         if r["opaque_ref"]
     }
     people_with_dirs: list[dict[str, Any]] = []
+    pending_people: dict[str, str] = {}
+    pending_people_seen_as: dict[str, str] = {}
     for p_entry in look_data["people"]:
         prow = present_rows.get(str(p_entry.get("id") or "")) or present_by_ref.get(str(p_entry.get("ref") or ""))
         enriched = dict(p_entry)
@@ -2483,8 +2688,8 @@ def view_scene(
         enriched["description_seen"] = bool(pkey and seen_state["people"].get(pkey) == p_desc_hash)
         enriched["activity_changed"] = bool(prev_seen_as is not None and prev_seen_as != cur_seen_as)
         if pkey:
-            seen_state["people"][pkey] = p_desc_hash
-            seen_state["people_seen_as"][pkey] = cur_seen_as
+            pending_people[pkey] = p_desc_hash
+            pending_people_seen_as[pkey] = cur_seen_as
         people_with_dirs.append(enriched)
     look_data["people"] = people_with_dirs
     jobs_data = view_jobs(conn, viewer_id, storyteller=False)
@@ -2537,6 +2742,7 @@ def view_scene(
 
     # Strip raw fact IDs from scene traces (replace with opaque note ref if present)
     safe_traces: list[dict[str, Any]] = []
+    pending_notices: list[str] = []
     for tr in look_data.get("traces", []):
         nid = str(tr.get("id") or "")
         entry: dict[str, Any] = {
@@ -2549,12 +2755,20 @@ def view_scene(
             "already_seen": bool(nid and nid in seen_notices),
         }
         if nid:
-            seen_notices.add(nid)
+            pending_notices.append(nid)
         if tr.get("fact"):
             entry["note"] = fact_note_ref(conn, str(tr["fact"]))
         safe_traces.append(entry)
 
-    seen_state["notices"] = sorted(seen_notices)
+    seen_state["pending"] = {
+        "place_id": place_id,
+        "arrived_seq": cur_arrived_seq,
+        "place_hash": place_desc_hash,
+        "exits_hash": exits_hash,
+        "people": pending_people,
+        "people_seen_as": pending_people_seen_as,
+        "notices": sorted(set(pending_notices)),
+    }
     _save_scene_seen(conn, viewer_id, seen_state)
 
     scene_payload: dict[str, Any] = {
@@ -2799,34 +3013,79 @@ _SPOKEN_PROSE_KEYS = frozenset(
 )
 
 
-def _is_player_authored_field(parent_obj: dict[str, Any], key: str, parent_key: str) -> bool:
-    """Return True when (parent_obj, key) holds player-authored text that must never be mapped to opaque refs."""
+def _is_pure_player_authored_field(parent_obj: dict[str, Any], key: str, parent_key: str) -> bool:
+    """Return True when (parent_obj, key) holds purely player-written text that must NEVER be scanned for refs."""
     if key in _PLAYER_ECHO_KEYS:
         return True
     if key == "text":
-        # Transcripts (`record` / `transcript_recorded`), player promises, and improvised attempt text
+        # Transcripts (`record` / `transcript_recorded`) and improvised attempt text
         if (
             "with" in parent_obj
             or "with_person_id" in parent_obj
-            or "promise_id" in parent_obj
-            or ("by" in parent_obj and "to" in parent_obj and "status" in parent_obj)
-            or parent_key == "promises"
             or "acts" in parent_obj
             or "step_count" in parent_obj
+            or parent_obj.get("type") == "improvised_attempt_applied"
         ):
             return True
+    if key == "note" and "promise_id" in parent_obj and "status" in parent_obj:
+        return True
     if key == "description":
-        # Player payment memos in ledger/history
-        if parent_obj.get("type") == "payment" or parent_obj.get("entry_type") == "payment":
-            return True
-    if key == "summary":
-        # Proposals and pay/promise confirmations whose entity labels were already safely formatted by the engine
+        # Player payment memos and custom-contract hold/refund memos in ledger/history/meal_received
         if (
-            "proposal_id" in parent_obj
-            and parent_obj.get("action") in ("pay", "promise_add", "attempt")
-        ) or ("paid" in parent_obj and "reason" in parent_obj) or ("promise_id" in parent_obj and "text" in parent_obj):
+            parent_obj.get("type") == "payment"
+            or parent_obj.get("entry_type") == "payment"
+            or ("vendor_id" in parent_obj and "paid" in parent_obj)
+            or (
+                (
+                    parent_obj.get("type") in ("contract_hold", "contract_refund")
+                    or parent_obj.get("entry_type") in ("contract_hold", "contract_refund")
+                )
+                and bool(re.search(r"\bcontract-\d+\b", str(parent_obj.get("description") or "")))
+            )
+        ):
+            return True
+    if key in ("title", "terms", "terms_text"):
+        # Player-authored custom contract titles and terms (id like contract-0001)
+        cid = str(parent_obj.get("id") or parent_obj.get("contract_id") or "")
+        if re.match(r"^contract-\d+$", cid):
             return True
     return False
+
+
+def _is_mixed_engine_and_player_field(parent_obj: dict[str, Any], key: str, parent_key: str) -> bool:
+    """Return True when a field mixes engine-authored `[[person:...]]` tokens with protected player text."""
+    if key == "text":
+        if (
+            "promise_id" in parent_obj
+            or ("by" in parent_obj and "to" in parent_obj and "status" in parent_obj)
+            or parent_key == "promises"
+        ):
+            return True
+    if key == "summary":
+        if (
+            ("proposal_id" in parent_obj and parent_obj.get("action") in ("pay", "promise_add", "attempt", "contract_offer"))
+            or ("paid" in parent_obj and "reason" in parent_obj)
+            or ("promise_id" in parent_obj and "text" in parent_obj)
+            or ("promiser_id" in parent_obj and "promisee_id" in parent_obj)
+            or ("action" in parent_obj and parent_obj.get("action") in ("pay", "promise_add", "attempt", "contract_offer"))
+        ):
+            return True
+    return False
+
+
+class _ProjectedDict(dict):
+    """Dict subclass marking an output structure already projected for `(viewer_id, storyteller)`.
+
+    Behaves identically to `dict` for JSON serialization, equality, and indexing, while making
+    `project_output_for_viewer` strictly idempotent so already-projected player text is never
+    re-scanned on a second exit pass.
+    """
+
+    __slots__ = ("_projected_for",)
+
+    def __init__(self, data: dict[str, Any], projected_for: tuple[str, bool]) -> None:
+        super().__init__(data)
+        self._projected_for = projected_for
 
 
 def project_output_for_viewer(
@@ -2841,8 +3100,12 @@ def project_output_for_viewer(
     estate/cause fields from death results, and on sealed saves also removes raw event counts,
     sequence numbers, and internal fact IDs so paired saves remain indistinguishable.
     """
+    proj_key = (str(viewer_id or ""), bool(storyteller))
+    if isinstance(data, _ProjectedDict) and getattr(data, "_projected_for", None) == proj_key:
+        return data
     if storyteller:
-        return resolve_person_tokens(conn, viewer_id, data, storyteller=True)
+        res_st = resolve_person_tokens(conn, viewer_id, data, storyteller=True)
+        return _ProjectedDict(res_st, proj_key) if isinstance(res_st, dict) else res_st
     if not viewer_id:
         return data
     sealed = is_save_sealed(conn)
@@ -2865,6 +3128,8 @@ def project_output_for_viewer(
             return s
 
     def _walk(obj: Any, *, key_name: str = "") -> Any:
+        if isinstance(obj, _ProjectedDict) and getattr(obj, "_projected_for", None) == proj_key:
+            return obj
         if isinstance(obj, dict):
             # Preserve public death notices while stripping private estate/unofficial cause fields.
             if (
@@ -2893,8 +3158,30 @@ def project_output_for_viewer(
                     # `talk` response: the player just met this person.
                     out[k] = v
                     continue
-                if isinstance(v, str) and _is_player_authored_field(obj, str(k), key_name):
-                    # Keep player-authored text verbatim while still expanding engine `[[person:...]]` refs!
+                if isinstance(v, list) and k in ("doing", "promises", "obligations", "sentences") and "sentences" in obj:
+                    # Recap lists combine engine `[[person:...]]` tokens with protected player text:
+                    # expand only engine tokens without rewriting player-typed IDs/names into opaque refs.
+                    out[k] = [
+                        resolve_person_tokens_in_text(
+                            conn,
+                            viewer_id,
+                            item,
+                            storyteller=False,
+                            met_ids=met_ids,
+                            people_map=people_map,
+                        )
+                        if isinstance(item, str)
+                        else _walk(item, key_name=str(k))
+                        for item in v
+                    ]
+                    continue
+                if isinstance(v, str) and _is_pure_player_authored_field(obj, str(k), key_name):
+                    # Pure player-written text: NEVER scan for person tokens or unmet names!
+                    out[k] = unprotect_player_text(v)
+                    continue
+                if isinstance(v, str) and _is_mixed_engine_and_player_field(obj, str(k), key_name):
+                    # Mixed engine+player text: expand ONLY unescaped engine `[[person:...]]` tokens,
+                    # leaving protected player text verbatim without rewriting unmet names.
                     out[k] = resolve_person_tokens_in_text(
                         conn,
                         viewer_id,
@@ -2934,9 +3221,9 @@ def project_output_for_viewer(
                         }
                         if not sealed:
                             obs_entry["fact"] = obs_fid
-                        out["facts_learned"] = [obs_entry]
+                        out["facts_learned"] = [_ProjectedDict(obs_entry, proj_key)]
                         break
-            return out
+            return _ProjectedDict(out, proj_key)
         if isinstance(obj, list):
             return [_walk(item, key_name=key_name) for item in obj]
         if isinstance(obj, str):
@@ -2948,7 +3235,7 @@ def project_output_for_viewer(
                 met_ids=met_ids,
                 people_map=people_map,
             )
-            val = _strip_believes_false_prefix(val) if sealed else val
+            val = _strip_believes_false_prefix(val)
             if key_name in _SPOKEN_PROSE_KEYS:
                 return _replace_unmet_with_natural(val, id_to_desc, name_to_desc)
             return _replace_unmet_in_text(val, id_to_ref, name_to_ref)

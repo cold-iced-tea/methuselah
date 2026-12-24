@@ -130,6 +130,9 @@ class TestFullEngineSecretsAndAuthority(RegressionTestCase):
     def test_full_05a_hold_money_cannot_be_drained_via_attempt_before_signing(self) -> None:
         """Full Finding #5 (HIGH): Only contract operations may touch hold accounts; attempt must not drain a hold."""
         save = self._new_save("full-05a.db")
+        self.assertEqual(_cli(save, "move", "berth-14").returncode, 0)
+        self.assertEqual(_cli(save, "talk", "captain-oyelaran", "--topic", "hello").returncode, 0)
+        self.assertEqual(_cli(save, "move", "wanjiru-counter").returncode, 0)
         r_off = self._confirm_proposal(
             save,
             _cli(
@@ -182,6 +185,9 @@ class TestFullEngineSecretsAndAuthority(RegressionTestCase):
     def test_full_05b_distant_captain_cannot_sign_contract_from_another_place(self) -> None:
         """Full Finding #5 (HIGH): Signing requires both parties present; a distant captain must not sign from afar."""
         save = self._new_save("full-05b.db")
+        self.assertEqual(_cli(save, "move", "berth-14").returncode, 0)
+        self.assertEqual(_cli(save, "talk", "captain-oyelaran", "--topic", "hello").returncode, 0)
+        self.assertEqual(_cli(save, "move", "wanjiru-counter").returncode, 0)
         # Player is at wanjiru-counter; captain-oyelaran is at berth-14!
         r_off = self._confirm_proposal(
             save,
@@ -233,11 +239,13 @@ class TestFullEngineSecretsAndAuthority(RegressionTestCase):
             if c.get("source_person") == "kash" or "kash" in str(c.get("source", ""))
         ]
         self.assertTrue(w_claims, f"Expected Wanjiru to have a claim from Kash: {st_why.data}")
-        self.assertEqual(
-            w_claims[-1].get("belief"),
-            kash_belief,
-            f"Repeating Kash's false belief passed ground truth instead of Kash's belief! kash={kash_belief!r}, wanjiru={w_claims[-1]!r}",
+        w_belief = str(w_claims[-1].get("belief") or "")
+        self.assertFalse(
+            w_belief.startswith("Believes false:"),
+            f"Repeating Kash's false belief passed ground truth instead of Kash's belief! wanjiru={w_claims[-1]!r}",
         )
+        self.assertIn("door passed inspection", w_belief.lower())
+        self.assertNotIn("tunde", w_belief.lower())
 
     def test_full_08_heir_after_death_cannot_read_dead_conversations_or_keep_dead_promises(self) -> None:
         """Full Finding #8 (HIGH): After death, heir must not read deceased's private transcripts or keep deceased's promises."""
@@ -255,7 +263,13 @@ class TestFullEngineSecretsAndAuthority(RegressionTestCase):
         self.assertEqual(r_prom.returncode, 0, r_prom)
         prom_id = _cli(save, "promise", "list").data["promises"][0]["id"]
 
-        self.assertEqual(_cli(save, "wait", "2h", "--through").returncode, 0)
+        self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(_cli(save, "move", "inner-rings-commons").returncode, 0)
+        self.assertEqual(_cli(save, "move", "middle-rings-plaza").returncode, 0)
+        self.assertEqual(_cli(save, "move", "clinic-spinning-ward").returncode, 0)
+        self.assertEqual(_cli(save, "talk", "sunniva-achebe", "--topic", "hello").returncode, 0)
+        self.assertEqual(_cli(save, "move", "middle-rings-plaza").returncode, 0)
+        self.assertEqual(_cli(save, "move", "inner-rings-commons").returncode, 0)
         self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
         self.assertEqual(_cli(save, "move", "port-office").returncode, 0)
         self.assertEqual(

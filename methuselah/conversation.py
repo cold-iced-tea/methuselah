@@ -25,8 +25,11 @@ from methuselah.situations import (
     evaluate_condition,
     evaluate_willing_when_conditions,
     grant_claim,
+    list_available_actions,
+    render_prose,
 )
 from methuselah.visibility import (
+    _action_disclosure_allowed,
     can_person_disclose_fact,
     filter_talk_response,
     met_person_ids,
@@ -230,8 +233,18 @@ def resolve_person_query(
         raise RefusalError("Unknown person")
     q_low = q.lower()
     here = player_row["location_id"]
-    rows = conn.execute("SELECT * FROM people ORDER BY id ASC").fetchall()
+    all_people = conn.execute("SELECT * FROM people ORDER BY id ASC").fetchall()
     met_ids = met_person_ids(conn, player_row["id"])
+    # Single lookup boundary: knows ONLY people the player has met, living people currently
+    # visible in the same room, and self. Any absent unmet stranger yields the exact same
+    # `RefusalError("Unknown person")` as a name that does not exist.
+    rows = [
+        r
+        for r in all_people
+        if r["id"] == player_row["id"]
+        or r["id"] in met_ids
+        or (r["status"] == "alive" and effective_person_location(conn, r, sim_time)[0] == here)
+    ]
     opening_descs = _opening_descriptions_map(conn)
 
     place_row = conn.execute("SELECT id, name FROM places WHERE id = ?", (here,)).fetchone()
@@ -242,20 +255,12 @@ def resolve_person_query(
             return f"{r['name']} ({r['appearance']})" if r["appearance"] else r["name"]
         return r["appearance"] or f"a resident in their {(int(r['age']) // 10) * 10}s"
 
-    # 1. Exact ID or save-stable opaque ref (e.g. 'person-3').
-    # Finding 12: An opaque ref only resolves if the person is met or currently present here,
-    # so guessing an unseen ref like 'person-10' never identifies an absent stranger.
+    # 1. Exact ID or save-stable opaque ref (e.g. 'person-3') among known/visible people only.
     for r in rows:
         if r["id"] == q or r["id"].lower() == q_low:
             return r
         if r["opaque_ref"] and r["opaque_ref"].lower() == q_low:
-            is_present = (
-                r["status"] == "alive"
-                and effective_person_location(conn, r, sim_time)[0] == here
-            )
-            if r["id"] in met_ids or is_present:
-                return r
-            raise RefusalError("Unknown person")
+            return r
 
     # 2. Exact name
     for r in rows:
@@ -1219,13 +1224,40 @@ _PUBLIC_TOPIC_LABELS: tuple[tuple[frozenset[str], str], ...] = (
     (frozenset({"earth", "mars", "long life", "long-life"}), "Earth, Mars, and off-world news"),
 )
 
+# Queries asking specifically for an individual's personal readings, recordings, notes, or private clauses
+# have no public office that holds them (unless the player also explicitly asks about a public office/filing).
+_PERSONAL_EVIDENCE_RE = re.compile(
+    r"\b(?:pressure\s+readings?|gauge\s+readings?|"
+    r"(?:your|his|her|their|own|personal|private|kept)\s+(?:readings?|gauges?|recordings?|notes?|proof|measurements?|records?|logs?)|"
+    r"silence\s+clauses?|non[\s-]disclosure|nda)\b",
+    re.IGNORECASE,
+)
+_EXPLICIT_PUBLIC_OFFICE_RE = re.compile(
+    r"\b(?:port\s+office|civic\s+registry|repair\s+yard|hiring\s+hall|claims\s+exchange|"
+    r"council|outer\s+rings\s+terrace|inspection\s+filings?|public\s+filings?|death\s+records?|manifests?|dockets?)\b",
+    re.IGNORECASE,
+)
+
 # Public civic/dockside domains: derived strictly from public station offices & roles,
 # NEVER from hidden facts, hidden situations, or unmet residents' secrets.
 _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, str], ...]], ...] = (
     (
         re.compile(
+            r"\b(?:inspections?|safety\s+checks?|clearances?)\b",
+            re.IGNORECASE,
+        ),
+        (
+            (
+                "port-office",
+                "port clerk or inspector",
+                "Public hull and safety inspection filings are kept on the terminals at the Port Office.",
+            ),
+        ),
+    ),
+    (
+        re.compile(
             r"\b(?:arrival\s+logs?|departure\s+logs?|manifests?|berth\s+filings?|berth\s+assignments?|"
-            r"inspections?|dockets?|safety\s+checks?|clearances?|port\s+office|ship'?s?\s+(?:logs?|filings?|paperwork))\b",
+            r"dockets?|port\s+office|ship'?s?\s+(?:logs?|filings?|paperwork))\b",
             re.IGNORECASE,
         ),
         (
@@ -1243,7 +1275,20 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
     ),
     (
         re.compile(
-            r"\b(?:repairs?|gaskets?|seals?|pressure\s+gauges?|gauges?|bay\s+doors?|cargo\s+doors?|cargo\s+bays?|hulls?|manifolds?|welds?|quotes?|spare\s+parts?)\b",
+            r"\b(?:quotes?|spare\s+parts?|welds?|manifolds?|repair\s+yard)\b",
+            re.IGNORECASE,
+        ),
+        (
+            (
+                "repair-yard",
+                "hull fitter",
+                "Door gaskets, pressure-test manifolds, and hull repair estimates are handled at the Repair Yard.",
+            ),
+        ),
+    ),
+    (
+        re.compile(
+            r"\b(?:repairs?|gaskets?|seals?|bay\s+doors?|cargo\s+doors?|cargo\s+bays?|hulls?)\b",
             re.IGNORECASE,
         ),
         (
@@ -1261,8 +1306,8 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
     ),
     (
         re.compile(
-            r"\b(?:archives?|archived|death\s+records?|death\s+ledgers?|death\s+filings?|ledgers?|volumes?|timestamps?|"
-            r"drop[\s-]box|unsigned\s+notes?|oversight|audits?|ethics|protecting|probate|estates?|wills?|heirs?|copy\s+law|registry|statutes?)\b",
+            r"\b(?:archives?|archived|death\s+records?|death\s+ledgers?|death\s+filings?|ledgers?|volumes?|"
+            r"drop[\s-]box|unsigned\s+notes?|oversight|ethics|probate|estates?|wills?|heirs?|copy\s+law|registry|statutes?)\b",
             re.IGNORECASE,
         ),
         (
@@ -1309,11 +1354,6 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
                 "counter owner",
                 "Counter tabs and crew meal tallies are kept behind the counter at Wanjiru's Counter.",
             ),
-            (
-                "docks-concourse",
-                "dock regulars",
-                "Dock crews and couriers settle bills and trade word along Docks Concourse.",
-            ),
         ),
     ),
     (
@@ -1341,7 +1381,7 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
     ),
     (
         re.compile(
-            r"\b(?:bunks?|old\s+company\s+decks|deck\s+3|deck\s+1|lodging|rent|pods?|bot\s+rentals?|bot\s+kiosk|curtains?)\b",
+            r"\b(?:bunks?|lodging|rent|prepaid\s+nights?)\b",
             re.IGNORECASE,
         ),
         (
@@ -1350,6 +1390,14 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
                 "Deck 3 bunk manager",
                 "Bunk accounts, prepaid nights, and Deck 3 corridor upkeep are handled on Old Company Decks, Deck 3.",
             ),
+        ),
+    ),
+    (
+        re.compile(
+            r"\b(?:bot\s+rentals?|bot\s+kiosk|bot\s+shifts?|battery\s+packs?)\b",
+            re.IGNORECASE,
+        ),
+        (
             (
                 "old-company-decks-1",
                 "building desk",
@@ -1359,7 +1407,7 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
     ),
     (
         re.compile(
-            r"\b(?:clinic|spinning\s+ward|centrifuge|long\s+life|intake|woke|scans?|medical|doctors?|parcels?)\b",
+            r"\b(?:clinic|spinning\s+ward|centrifuge|long[\s-]life|intake|woke|scans?|medical|doctors?|parcels?)\b",
             re.IGNORECASE,
         ),
         (
@@ -1372,11 +1420,6 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
                 "rings-clinic",
                 "clinic intake desk",
                 "Intake records and medical deliveries go through the clinic.",
-            ),
-            (
-                "civic-registry",
-                "registry desk",
-                "Legal copy filings and status notices are handled at the Civic Registry.",
             ),
         ),
     ),
@@ -1412,11 +1455,6 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
                 "docks-concourse",
                 "dock noticeboards",
                 "Berth monitors, shipping bulletins, and dockside word are posted along Docks Concourse.",
-            ),
-            (
-                "wanjiru-counter",
-                "counter regulars",
-                "Dock crews and couriers pass through Wanjiru's Counter throughout the day.",
             ),
         ),
     ),
@@ -1464,10 +1502,14 @@ def _public_next_step_for_topic(
     current_place_id: str,
 ) -> dict[str, str] | None:
     """Return a legitimate public next step (place, public role, reason) for a real question,
-    independent of whether any secret exists. Returns None for nonsensical/non-real subjects.
+    independent of whether any secret exists. Returns None when no other public office fits
+    the subject (e.g. personal readings/recordings, nonsensical subjects, or already at the
+    only matching place).
     """
     text = (positive_text or "").strip()
     if not text:
+        return None
+    if _PERSONAL_EVIDENCE_RE.search(text) and not _EXPLICIT_PUBLIC_OFFICE_RE.search(text):
         return None
     places_by_id = {
         str(r["id"]): str(r["name"])
@@ -1479,12 +1521,13 @@ def _public_next_step_for_topic(
     for pat, candidates in _PUBLIC_NEXT_STEP_DOMAINS:
         if not pat.search(text):
             continue
-        # Prefer a real place OTHER than where the player is already standing, if one fits the domain
+        # Only point to a different place that genuinely fits the domain; never redirect
+        # to the same room the player is standing in or to an unrelated fallback.
         non_local = [c for c in candidates if c[0] in places_by_id and c[0] != current_place_id]
-        chosen = non_local[0] if non_local else next((c for c in candidates if c[0] in places_by_id), None)
-        if chosen is not None:
-            pid, who, why = chosen
+        if non_local:
+            pid, who, why = non_local[0]
             return {"where": places_by_id[pid], "who": who, "why": why}
+        return None
     return None
 
 
@@ -2161,6 +2204,82 @@ def execute_talk(
                 "score": score,
             }
         )
+
+    # 4b. Open-action talk: anyone who can take part in an open, visible situation action
+    # here must be able to talk about it once the player knows of it (works on default and recast).
+    if not pure_greeting and not small_talk and positive_text:
+        open_acts = list_available_actions(
+            conn,
+            player_id=player_row["id"],
+            place_id=player_row["location_id"],
+            include_unpointed_leads=False,
+        )
+        sit_cache: dict[str, tuple[dict[str, Any], dict[str, dict[str, str]]]] = {}
+        for oa in open_acts:
+            if oa.get("with") != npc["id"]:
+                continue
+            sid = oa.get("situation_id")
+            if not sid:
+                continue
+            if sid not in sit_cache:
+                srow = conn.execute(
+                    "SELECT template_json, bindings_json FROM situations WHERE id = ?",
+                    (sid,),
+                ).fetchone()
+                if srow is not None:
+                    sit_cache[sid] = (json.loads(srow["template_json"]), json.loads(srow["bindings_json"]))
+            cached = sit_cache.get(sid)
+            if cached is None:
+                continue
+            tmpl, bnds = cached
+            act_def = next((x for x in tmpl.get("actions", []) if x.get("id") == oa["id"]), None)
+            if act_def is None or not _action_disclosure_allowed(conn, act_def, bnds, viewer_id=player_row["id"]):
+                continue
+            act_asks = [str(w) for w in (act_def.get("talk_ask") or [])]
+            matched_act_trigs: list[str] = []
+            act_score = 0
+            best_act_stem: dict[str, int] = {}
+            for w in act_asks:
+                st = _trigger_match_strength(w, positive_text, topic)
+                if st > 0:
+                    wl = w.strip().lower()
+                    matched_act_trigs.append(wl)
+                    wn = wl.replace("-", " ").replace("_", " ")
+                    stem = wn[:-1] if (len(wn) >= 4 and wn.endswith("s") and " " not in wn) else wn
+                    if st > best_act_stem.get(stem, 0):
+                        best_act_stem[stem] = st
+            act_score = sum(best_act_stem.values())
+            if not matched_act_trigs:
+                # Fallback: match >=2 substantive tokens from the action's rendered label
+                label_tokens = _extract_subject_tokens(str(oa.get("label") or ""))
+                overlap = new_subject_tokens & label_tokens
+                if len(overlap) >= 2:
+                    matched_act_trigs = sorted(overlap)
+                    act_score = len(overlap) * 8
+            if not matched_act_trigs:
+                continue
+            raw_talk_says = str(act_def.get("talk_says") or "").strip()
+            if raw_talk_says:
+                rendered_says = render_prose(raw_talk_says, bnds, conn, player_row["id"])
+            else:
+                rendered_says = f"If you're ready to {str(oa.get('label') or 'go ahead').lower()}, say the word."
+            tkey = f"act:{oa['id']}"
+            all_matching_topics.append(
+                {
+                    "key": tkey,
+                    "says": rendered_says,
+                    "reveals": None,
+                    "conveys": None,
+                    "ask": act_asks or matched_act_trigs,
+                    "matched_triggers": matched_act_trigs,
+                    "substantive_hits": len(matched_act_trigs),
+                    "syn_hits": 0,
+                    "reveals_unlearned": False,
+                    "already_said": tkey in already_said_keys,
+                    "suppressed_by_refusal": False,
+                    "score": act_score + 6,
+                }
+            )
 
     # A fact is gated only if NO topic variant revealing it passed its `when` guard
     # (v8 content pairs pre/post-state variants with the same `reveals` fact).

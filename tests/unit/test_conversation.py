@@ -853,6 +853,139 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(d_iday["outcome"], "no_answer")
         self.assertEqual(d_iday["direction"]["next_step"]["where"], "Hiring Hall")
 
+    def test_tell_without_reveal_source_never_names_dov_or_teo(self) -> None:
+        """Fault 1: tell with reveal_source=False relays the claim without naming Dov or Teo; reveal_source=True names them."""
+        db = self.scratch / "tell-source-privacy.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        # Learn pm-seal-leaking-vacuum from Dov (via Wanjiru referral)
+        self.assertEqual(self._cli(db, "move", "old-company-decks-3").returncode, 0)
+        r_dov = self._cli(db, "talk", "lean", "--topic", "Wanjiru sent me about the door", json_mode=True)
+        self.assertEqual(r_dov.returncode, 0, r_dov.stdout)
+        note_dov = json.loads(r_dov.stdout)["data"]["notes"][0]["note"]
+
+        # Return to Wanjiru's Counter and tell Wanjiru WITHOUT --reveal-source -> must NOT name Dov!
+        self.assertEqual(self._cli(db, "move", "wanjiru-counter").returncode, 0)
+        r_p1 = self._cli(db, "tell", "Wanjiru", "--fact", note_dov, json_mode=True)
+        self.assertEqual(r_p1.returncode, 0, r_p1.stdout)
+        pid1 = json.loads(r_p1.stdout)["data"]["proposal_id"]
+        r_c1 = self._cli(db, "confirm", pid1, "--by-player", "Yes", json_mode=True)
+        self.assertEqual(r_c1.returncode, 0, r_c1.stdout)
+        sum1 = json.loads(r_c1.stdout)["data"]["result"]["summary"]
+        self.assertIn("0.2 kPa", sum1)
+        self.assertNotIn("dov", sum1.lower(), f"tell (reveal_source=False) leaked Dov's name: {sum1}")
+
+        # Verify Wanjiru's stored claim also omits Dov
+        with Engine(db) as eng:
+            w_cl = eng.conn.execute(
+                "SELECT belief FROM knowledge_claims WHERE person_id = 'wanjiru-lindqvist' AND source_person_id = 'sam' ORDER BY id DESC LIMIT 1"
+            ).fetchone()
+            self.assertIsNotNone(w_cl)
+            self.assertNotIn("dov", str(w_cl["belief"]).lower())
+
+        # Now tell Wanjiru WITH --reveal-source -> DOES name Dov
+        r_p2 = self._cli(db, "tell", "Wanjiru", "--fact", note_dov, "--reveal-source", json_mode=True)
+        self.assertEqual(r_p2.returncode, 0, r_p2.stdout)
+        pid2 = json.loads(r_p2.stdout)["data"]["proposal_id"]
+        r_c2 = self._cli(db, "confirm", pid2, "--by-player", "Yes", json_mode=True)
+        self.assertEqual(r_c2.returncode, 0, r_c2.stdout)
+        sum2 = json.loads(r_c2.stdout)["data"]["result"]["summary"]
+        self.assertIn("Dov Amadi", sum2)
+
+        # Also test Teo's note (which mentions both Teo and Dov's recorded readings) with reveal_source=False!
+        self.assertEqual(self._cli(db, "wait", "90m", "--through").returncode, 0)
+        r_teo = self._cli(db, "talk", "Teo", "--topic", "gauges readings door", json_mode=True)
+        self.assertEqual(r_teo.returncode, 0, r_teo.stdout)
+        teo_notes = json.loads(r_teo.stdout)["data"]["notes"]
+        self.assertTrue(teo_notes, r_teo.stdout)
+        r_pt = self._cli(db, "tell", "Ines Barrow", "--fact", teo_notes[0]["note"], json_mode=True)
+        self.assertEqual(r_pt.returncode, 0, r_pt.stdout)
+        r_ct = self._cli(db, "confirm", json.loads(r_pt.stdout)["data"]["proposal_id"], "--by-player", "Yes", json_mode=True)
+        self.assertEqual(r_ct.returncode, 0, r_ct.stdout)
+        sum_t = json.loads(r_ct.stdout)["data"]["result"]["summary"]
+        self.assertNotIn("teo", sum_t.lower(), f"tell (reveal_source=False) leaked Teo's name: {sum_t}")
+        self.assertNotIn("dov", sum_t.lower(), f"tell (reveal_source=False) leaked Dov's name via Teo's note: {sum_t}")
+
+    def test_open_action_participating_npc_can_talk_about_it_once_open(self) -> None:
+        """Fault 2: Wanjiru has nothing to leak before offer-repair-loan is open, and talks about it once open."""
+        db = self.scratch / "open-action-talk.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        # Before learning leak + quote, asking Wanjiru about the repair loan must NOT leak anything
+        r_before = self._cli(db, "talk", "Wanjiru", "--topic", "Tell me about the repair loan", json_mode=True)
+        self.assertEqual(r_before.returncode, 0, r_before.stdout)
+        self.assertEqual(json.loads(r_before.stdout)["data"]["outcome"], "no_answer")
+
+        # Learn leak from Dov and quote from Petra so offer-repair-loan opens at Wanjiru's Counter
+        self.assertEqual(self._cli(db, "move", "old-company-decks-3").returncode, 0)
+        self.assertEqual(self._cli(db, "talk", "lean", "--topic", "Wanjiru sent me about the door").returncode, 0)
+        self.assertEqual(self._cli(db, "talk", "Dov Amadi", "--topic", "What did Petra quote for a new seal?").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "wanjiru-counter").returncode, 0)
+
+        acts_open = [a["id"] for a in json.loads(self._cli(db, "act", json_mode=True).stdout)["data"]["actions"]]
+        self.assertIn("offer-repair-loan", acts_open)
+
+        r_after = self._cli(db, "talk", "Wanjiru", "--topic", "Tell me about the repair loan", json_mode=True)
+        self.assertEqual(r_after.returncode, 0, r_after.stdout)
+        d_after = json.loads(r_after.stdout)["data"]
+        self.assertEqual(d_after["outcome"], "answered")
+        self.assertIn("1,700", d_after["topics"][0]["says"])
+        self.assertIn("200", d_after["topics"][0]["says"])
+
+        # Confirm offer-repair-loan -> cancel-repair-loan opens -> Wanjiru can talk about cancelling it too
+        p_loan = json.loads(self._cli(db, "act", "offer-repair-loan", json_mode=True).stdout)["data"]["proposal_id"]
+        self.assertEqual(self._cli(db, "confirm", p_loan, "--by-player", "Yes").returncode, 0)
+        r_cancel = self._cli(db, "talk", "Wanjiru", "--topic", "Can we cancel and withdraw the repair loan?", json_mode=True)
+        self.assertEqual(r_cancel.returncode, 0, r_cancel.stdout)
+        d_cancel = json.loads(r_cancel.stdout)["data"]
+        self.assertEqual(d_cancel["outcome"], "answered")
+        self.assertIn("withdraw", d_cancel["topics"][0]["says"].lower())
+
+    def test_next_step_fits_subject_or_gives_none_for_dov_readings(self) -> None:
+        """Fault 3: Asking Dov about his own pressure readings never points to Civic Registry or bot kiosk."""
+        db = self.scratch / "dov-next-step.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        # Wait to 08:20 so Dov is awake on Deck 3
+        self.assertEqual(self._cli(db, "wait", "90m", "--through").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "old-company-decks-3").returncode, 0)
+        # Introduce Dov first
+        self.assertEqual(self._cli(db, "talk", "lean", "--topic", "hello").returncode, 0)
+
+        personal_queries = [
+            "your pressure readings",
+            "what do your pressure readings show",
+            "the pressure readings you kept on Deck 3",
+            "your gauge readings behind the curtain",
+            "who are you protecting with your pressure readings",
+            "your silence clause",
+            "bunk rent on Deck 3",
+        ]
+        for q in personal_queries:
+            r = self._cli(db, "talk", "Dov Amadi", "--topic", q, json_mode=True)
+            self.assertEqual(r.returncode, 0, f"Q={q!r}: {r.stdout}")
+            ns = json.loads(r.stdout)["data"]["direction"]["next_step"]
+            self.assertIsNone(ns, f"Expected next_step=None for Dov Q={q!r}, got {ns!r}")
+
+        # Asking about an actual public office subject (e.g. port inspection or bot rentals) still gives a fitting next step
+        r_insp = self._cli(db, "talk", "Dov Amadi", "--topic", "where is the public port inspection filing", json_mode=True)
+        self.assertEqual(r_insp.returncode, 0, r_insp.stdout)
+        ns_insp = json.loads(r_insp.stdout)["data"]["direction"]["next_step"]
+        self.assertIsNotNone(ns_insp)
+        self.assertEqual(ns_insp["where"], "Port Office")
+
+        r_bot = self._cli(db, "talk", "Dov Amadi", "--topic", "where are the bot rentals", json_mode=True)
+        self.assertEqual(r_bot.returncode, 0, r_bot.stdout)
+        ns_bot = json.loads(r_bot.stdout)["data"]["direction"]["next_step"]
+        self.assertIsNotNone(ns_bot)
+        self.assertEqual(ns_bot["where"], "Old Company Decks, Deck 1")
+
 
 if __name__ == "__main__":
     unittest.main()

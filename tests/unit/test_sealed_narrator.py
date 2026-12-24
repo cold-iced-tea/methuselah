@@ -450,7 +450,16 @@ class SealedNarratorTests(unittest.TestCase):
             self._assert_zero_leaks(save_b, rb, f"greet_pair {args}")
             return json.loads(rb.stdout)["data"] if json_mode and rb.returncode == 0 else {}
 
-        # Advance to 08:30 so Civic Registry, Port Office, Hiring Hall, Claims Exchange, Repair Yard, and Plaza are active.
+        # Before 08:20 (before watching the crew eat on credit), check-counter-slate must NOT be listed
+        acts_0650 = run_both("act", json_mode=True)
+        self.assertNotIn(
+            "check-counter-slate",
+            [a["id"] for a in acts_0650.get("actions", [])],
+            f"Unpointed check-counter-slate leaked at 06:50: {acts_0650}",
+        )
+
+        # Advance to 08:30 at Wanjiru's Counter so Civic Registry, Port Office, Hiring Hall, Claims Exchange,
+        # Repair Yard, and Plaza are active (and both saves observe the crew eating on credit at 08:20).
         run_both("wait", "100m", "--through", json_mode=True)
 
         route = [
@@ -476,7 +485,6 @@ class SealedNarratorTests(unittest.TestCase):
             "talk-petitioner-bench",
             "ask-intake-witness",
             "talk-heir-mail",
-            "check-counter-slate",
             "talk-former-hand",
             "ask-berth-concession",
             "talk-holder-debt",
@@ -854,6 +862,252 @@ class SealedNarratorTests(unittest.TestCase):
         self.assertTrue(json.loads(_cli(save, "check", json_mode=True).stdout)["data"]["ok"])
         sc5 = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
         self.assertTrue(sc5["place"]["description_seen"])
+
+    # ---------- 6. Sixth Review Findings 3 & 8 Variant Coverage ----------
+
+    def test_finding_3a_variants_no_player_text_expands_injected_person_tokens(self) -> None:
+        """Finding 3a variants: injected [[person:<id>]] never expands in talk, record, promise, pay, contract, attempt, history, recap."""
+        import re
+
+        save = self.scratch / "f3a_variants.db"
+        self.assertEqual(
+            _cli(save, "new", "--sealed", "--seed", "6049", "--clock", "test", "--player", "Kash").returncode,
+            0,
+        )
+        ref0 = json.loads(_cli(save, "people", json_mode=True).stdout)["data"]["people"][0]["ref"]
+        probe = "probe [[person:mirembe-castellanos]] vs [[person:kofi-venkataraman]] vs [[person:no-such-id]]"
+        bad_name_re = re.compile(r"Mirembe Castellanos|Kofi Venkataraman", re.IGNORECASE)
+
+        # 1. talk --topic
+        r_talk = _cli(save, "talk", ref0, "--topic", probe, json_mode=True)
+        self.assertEqual(r_talk.returncode, 0, r_talk.stdout)
+        self.assertEqual(json.loads(r_talk.stdout)["data"]["topic"], probe)
+
+        # 2. record --text
+        r_rec = _cli(save, "record", "--with", ref0, "--text", probe, json_mode=True)
+        self.assertEqual(r_rec.returncode, 0, r_rec.stdout)
+        self.assertEqual(json.loads(r_rec.stdout)["data"]["text"], probe)
+
+        # 3. promise add --text + confirm --by-player + promise list
+        r_pp = _cli(save, "promise", "add", "--to", ref0, "--text", probe, json_mode=True)
+        self.assertEqual(r_pp.returncode, 0, r_pp.stdout)
+        pp_data = json.loads(r_pp.stdout)["data"]
+        self.assertIn(probe, pp_data["summary"])
+        self.assertIsNone(bad_name_re.search(r_pp.stdout))
+        r_pc = _cli(save, "confirm", pp_data["proposal_id"], "--by-player", probe, json_mode=True)
+        self.assertEqual(r_pc.returncode, 0, r_pc.stdout)
+        self.assertIn(probe, json.loads(r_pc.stdout)["data"]["result"]["summary"])
+        self.assertEqual(json.loads(r_pc.stdout)["data"]["result"]["text"], probe)
+        self.assertIsNone(bad_name_re.search(r_pc.stdout))
+
+        # 4. pay --for + confirm + ledger
+        r_pay = _cli(save, "pay", ref0, "5", "--for", probe, json_mode=True)
+        self.assertEqual(r_pay.returncode, 0, r_pay.stdout)
+        pay_data = json.loads(r_pay.stdout)["data"]
+        self.assertIn(probe, pay_data["summary"])
+        r_payc = _cli(save, "confirm", pay_data["proposal_id"], "--by-player", probe, json_mode=True)
+        self.assertEqual(r_payc.returncode, 0, r_payc.stdout)
+        self.assertIn(probe, json.loads(r_payc.stdout)["data"]["result"]["summary"])
+
+        # 5. contract offer --title --terms + confirm
+        r_con = _cli(
+            save, "contract", "offer", "--with", ref0, "--title", probe, "--amount", "10", "--terms", probe, json_mode=True
+        )
+        self.assertEqual(r_con.returncode, 0, r_con.stdout)
+        con_data = json.loads(r_con.stdout)["data"]
+        self.assertIn(probe, con_data["summary"])
+        r_conc = _cli(save, "confirm", con_data["proposal_id"], "--by-player", probe, json_mode=True)
+        self.assertEqual(r_conc.returncode, 0, r_conc.stdout)
+
+        # 6. Check all views (JSON & text): none may expand mirembe-castellanos or kofi-venkataraman
+        #    into real names or opaque refs inside the player's probe string!
+        conn = sqlite3.connect(str(save))
+        try:
+            m_ref = conn.execute("SELECT opaque_ref FROM people WHERE id = 'mirembe-castellanos'").fetchone()[0]
+            k_ref = conn.execute("SELECT opaque_ref FROM people WHERE id = 'kofi-venkataraman'").fetchone()[0]
+        finally:
+            conn.close()
+        for cmd in (
+            ("history",),
+            ("recap",),
+            ("promise", "list"),
+            ("ledger",),
+            ("contract", "show"),
+            ("brief",),
+            ("scene",),
+        ):
+            for jm in (True, False):
+                out = _cli(save, *cmd, json_mode=jm).stdout
+                self.assertNotIn(m_ref, out, f"{cmd} (json={jm}) expanded mirembe ref {m_ref}: {out}")
+                self.assertNotIn(k_ref, out, f"{cmd} (json={jm}) expanded kofi ref {k_ref}: {out}")
+                self.assertIsNone(bad_name_re.search(out), f"{cmd} (json={jm}) leaked unmet name: {out}")
+
+    def test_finding_3b_variants_single_lookup_treats_absent_stranger_and_nonexistent_identically(self) -> None:
+        """Finding 3b variants: naming an absent unmet stranger answers identically to a nonexistent name across all commands."""
+        save = self.scratch / "f3b_variants.db"
+        self.assertEqual(
+            _cli(save, "new", "--sealed", "--seed", "1", "--clock", "test", "--player", "Kash").returncode,
+            0,
+        )
+        conn = sqlite3.connect(str(save))
+        try:
+            kofi_ref = conn.execute("SELECT opaque_ref FROM people WHERE id = 'kofi-venkataraman'").fetchone()[0]
+        finally:
+            conn.close()
+
+        # Compare absent stranger (by ID, full name, and opaque ref) against nonexistent name on every person-taking command
+        command_templates = [
+            lambda who: ("heir", "name", who),
+            lambda who: ("talk", who, "--topic", "hello"),
+            lambda who: ("record", "--with", who, "--text", "hello"),
+            lambda who: ("promise", "add", "--to", who, "--text", "hello"),
+            lambda who: ("contract", "offer", "--with", who, "--title", "t", "--amount", "5"),
+            lambda who: ("pay", who, "5", "--for", "tea"),
+            lambda who: ("attempt", "--text", "ask", "--acts", json.dumps([{"act": "ask", "who": who, "request": "hi"}])),
+        ]
+        for make_cmd in command_templates:
+            for jm in (True, False):
+                r_fake = _cli(save, *make_cmd("totally-nonexistent-person"), json_mode=jm)
+                self.assertEqual(r_fake.returncode, 2, f"Expected refusal for fake: {r_fake.stdout}")
+                for stranger in ("kofi-venkataraman", "Kofi Venkataraman", kofi_ref):
+                    r_str = _cli(save, *make_cmd(stranger), json_mode=jm)
+                    self.assertEqual(
+                        (r_str.returncode, r_str.stdout, r_str.stderr),
+                        (r_fake.returncode, r_fake.stdout, r_fake.stderr),
+                        f"Absent stranger {stranger!r} diverged from nonexistent on {make_cmd('X')} (json={jm}):\n"
+                        f"stranger={r_str.stdout!r}\nfake={r_fake.stdout!r}",
+                    )
+
+    def test_finding_8_variants_post_death_attribution_dead_names_and_room_presence_traces(self) -> None:
+        """Finding 8 variants: heir history attributes predecessor talks/promises/payments/heirs cleanly and hides unvisited or departed-room traces."""
+        save = self.scratch / "f8_variants.db"
+        self.assertEqual(
+            _cli(save, "new", "--sealed", "--seed", "303", "--clock", "test", "--player", "Kash").returncode,
+            0,
+        )
+        # Meet Amara (present at wanjiru-counter on seed 303), talk, pay, promise, name as heir
+        people0 = json.loads(_cli(save, "people", json_mode=True).stdout)["data"]["people"]
+        ref0 = people0[0]["ref"]
+        r_t = _cli(save, "talk", ref0, "--topic", "hello", json_mode=True)
+        self.assertEqual(r_t.returncode, 0)
+        heir_name = json.loads(r_t.stdout)["data"]["person"]["name"]
+        heir_id = json.loads(r_t.stdout)["data"]["person"]["id"]
+
+        p_pay = json.loads(_cli(save, "pay", heir_id, "5", "--for", "tea", json_mode=True).stdout)["data"]["proposal_id"]
+        self.assertEqual(_cli(save, "confirm", p_pay, "--by-player", "Yes").returncode, 0)
+        p_pr = json.loads(
+            _cli(save, "promise", "add", "--to", heir_id, "--text", "meet later", json_mode=True).stdout
+        )["data"]["proposal_id"]
+        self.assertEqual(_cli(save, "confirm", p_pr, "--by-player", "Yes").returncode, 0)
+        p_h = json.loads(_cli(save, "heir", "name", heir_id, json_mode=True).stdout)["data"]["proposal_id"]
+        self.assertEqual(_cli(save, "confirm", p_h, "--by-player", "Yes").returncode, 0)
+
+        # Leave wanjiru-counter BEFORE 08:20 so Kash was NOT in the room when the 08:20 remark fires!
+        self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(_cli(save, "wait", "95m", "--through").returncode, 0)
+        kash_hist = _cli(save, "history", "--limit", "50", json_mode=False).stdout
+        self.assertNotIn("it held last time", kash_hist.lower(), f"Kash left before 08:20 yet saw counter remark:\n{kash_hist}")
+
+        # Now Kash dies -> heir takes over; verify attribution, dead Kash named plainly, no unvisited traces
+        p_die = json.loads(
+            _cli(save, "attempt", "--text", "accident", "--acts", json.dumps([{"act": "die", "hazard": "vacuum"}]), json_mode=True).stdout
+        )["data"]["proposal_id"]
+        self.assertEqual(_cli(save, "confirm", p_die, "--by-player", "Yes").returncode, 0)
+        self.assertEqual(_cli(save, "wait", "12d", "--through").returncode, 0)
+
+        hist_txt = _cli(save, "history", "--limit", "50", json_mode=False).stdout
+        low_name = heir_name.lower()
+        self.assertNotIn(f"you named {low_name} as your heir", hist_txt.lower(), hist_txt)
+        self.assertNotIn(f"you spoke with {low_name}", hist_txt.lower(), hist_txt)
+        self.assertNotIn(f"you promised {low_name}", hist_txt.lower(), hist_txt)
+        self.assertNotIn(f"you paid 5 scrip to {low_name}", hist_txt.lower(), hist_txt)
+        self.assertIn("Kash named you as their heir", hist_txt)
+        self.assertIn("Kash spoke with you", hist_txt)
+        self.assertIn("Kash promised you", hist_txt)
+        self.assertNotIn("pulled the twelve-year-old archived death-record ledger after hours", hist_txt)
+
+    def test_observed_credit_notice_at_0820_unlocks_check_counter_slate(self) -> None:
+        """Fault 4: Watching the crew eat on credit at 08:20 unlocks check-counter-slate; being absent does not."""
+        save_present = self.scratch / "slate_present.db"
+        self.assertEqual(
+            _cli(save_present, "new", "--sealed", "--seed", "1", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        # At 06:50, before the crew eats on credit, check-counter-slate is NOT open
+        acts0 = [a["id"] for a in json.loads(_cli(save_present, "act", json_mode=True).stdout)["data"]["actions"]]
+        self.assertNotIn("check-counter-slate", acts0)
+
+        # Stay at Wanjiru's Counter through 08:20 -> observe crew eating on credit -> check-counter-slate opens!
+        self.assertEqual(_cli(save_present, "wait", "90m", "--through").returncode, 0)
+        sc_after = json.loads(_cli(save_present, "scene", json_mode=True).stdout)["data"]
+        acts_after = [a["id"] for a in json.loads(_cli(save_present, "act", json_mode=True).stdout)["data"]["actions"]]
+        self.assertIn("check-counter-slate", [a["id"] for a in sc_after["actions"]], sc_after["actions"])
+        self.assertIn("check-counter-slate", acts_after, acts_after)
+
+        # Control: if the player left before 08:20 and returned at 08:30, they did NOT see it -> still hidden!
+        save_absent = self.scratch / "slate_absent.db"
+        self.assertEqual(
+            _cli(save_absent, "new", "--sealed", "--seed", "1", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        self.assertEqual(_cli(save_absent, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(_cli(save_absent, "wait", "95m", "--through").returncode, 0)
+        self.assertEqual(_cli(save_absent, "move", "wanjiru-counter").returncode, 0)
+        acts_absent = [a["id"] for a in json.loads(_cli(save_absent, "act", json_mode=True).stdout)["data"]["actions"]]
+        self.assertNotIn("check-counter-slate", acts_absent)
+
+    def test_pass_through_rooms_on_longer_walk_are_not_marked_seen(self) -> None:
+        """Fault 5: Passing through a room on a longer walk does not mark its description or people seen; stopping does."""
+        save = self.scratch / "passthrough_seen.db"
+        self.assertEqual(
+            _cli(save, "new", "--sealed", "--seed", "101", "--clock", "test", "--player", "Alex").returncode,
+            0,
+        )
+        # Advance to 08:30 so Docks Concourse and Repair Yard are open and populated
+        self.assertEqual(_cli(save, "wait", "100m", "--through").returncode, 0)
+        # Stop at Wanjiru's Counter (opening scene + turn-start scene)
+        sc0 = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertFalse(sc0["place"]["description_seen"])
+        sc0_stop = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertTrue(sc0_stop["place"]["description_seen"])
+
+        # Walk through Docks Concourse straight to Repair Yard (calling scene after each move as tools/play.py does)
+        self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
+        sc_pass = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertFalse(sc_pass["place"]["description_seen"])
+        self.assertTrue(sc_pass["people"], "Expected people present in Docks Concourse at 08:35")
+        for p in sc_pass["people"]:
+            self.assertFalse(p["description_seen"])
+
+        # Immediately keep walking to Repair Yard without stopping in Docks Concourse
+        self.assertEqual(_cli(save, "move", "repair-yard").returncode, 0)
+        sc_yard1 = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertFalse(sc_yard1["place"]["description_seen"])
+        # Stop at Repair Yard (next turn calls scene there)
+        sc_yard2 = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertTrue(sc_yard2["place"]["description_seen"])
+
+        # Now walk back to Docks Concourse to actually stop: its description, exits, and people must STILL be unseen!
+        self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
+        sc_back = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertFalse(sc_back["place"]["description_seen"], "Pass-through room was wrongly marked description_seen")
+        self.assertFalse(sc_back["place"]["exits_seen"], "Pass-through room exits were wrongly marked exits_seen")
+        self.assertEqual(sc_back["already_described"]["people"], [], "Pass-through people were wrongly marked seen")
+        for p in sc_back["people"]:
+            self.assertFalse(p["description_seen"], f"Pass-through person wrongly marked seen: {p}")
+
+        # Now actually stop in Docks Concourse by talking to someone there, then walk back to Repair Yard
+        first_ref = sc_back["people"][0]["ref"]
+        self.assertEqual(_cli(save, "talk", first_ref, "--topic", "hello").returncode, 0)
+        self.assertEqual(_cli(save, "move", "repair-yard").returncode, 0)
+        sc_yard3 = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertTrue(sc_yard3["place"]["description_seen"], "Previously stopped room should remain seen")
+
+        # Return to Docks Concourse again: NOW it WAS stopped in, so it MUST be marked seen!
+        self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
+        sc_seen = json.loads(_cli(save, "scene", json_mode=True).stdout)["data"]
+        self.assertTrue(sc_seen["place"]["description_seen"], "Room where player stopped and talked should be seen")
+        self.assertTrue(sc_seen["place"]["exits_seen"])
 
 
 if __name__ == "__main__":

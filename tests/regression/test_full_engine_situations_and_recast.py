@@ -88,7 +88,8 @@ class TestFullEngineSituationsAndRecast(RegressionTestCase):
     def test_full_09b_player_controlled_tunde_must_not_auto_sign_berth(self) -> None:
         """Full Finding #9 (HIGH): When the player controls Tunde (as heir), NPC autopilot must not sign the berth for him."""
         save = self._new_save("full-09b.db")
-        # Wait until port-office opens (08:00), register Tunde as heir, then kill Kash so player controls Tunde.
+        # Meet Tunde at wanjiru-counter first, then wait until port-office opens (08:00), register Tunde as heir, and kill Kash.
+        self.assertEqual(_cli(save, "talk", "tunde-bhatt", "--topic", "hello").returncode, 0)
         self.assertEqual(_cli(save, "wait", "80m", "--through").returncode, 0)
         self.assertEqual(_cli(save, "move", "docks-concourse").returncode, 0)
         self.assertEqual(_cli(save, "move", "port-office").returncode, 0)

@@ -360,8 +360,9 @@ class TestImproviseOrdinaryActs(unittest.TestCase):
         self.assertTrue(_cli(self.save, "check", storyteller=True)[1]["data"]["ok"])
 
     def test_heirs_react_accept_or_decline_change_trust_and_unaccepted_estate_auctions(self) -> None:
-        # 1) Register Wanjiru (named_heir.accepts == True, trust_delta == +15) at Port Office:
+        # 1) Meet Wanjiru at counter first, then register Wanjiru (named_heir.accepts == True, trust_delta == +15) at Port Office:
         #    accurate office notice, Wanjiru reacts in her own voice, trust increases, and she reacts in `talk`!
+        self.assertEqual(_cli(self.save, "talk", "Wanjiru Lindqvist", "--topic", "hello")[0], 0)
         self.assertEqual(_cli(self.save, "wait", "15m", "--through")[0], 0)
         self.assertEqual(_cli(self.save, "move", "Docks Concourse")[0], 0)
         self.assertEqual(_cli(self.save, "move", "Port Office")[0], 0)
@@ -395,8 +396,11 @@ class TestImproviseOrdinaryActs(unittest.TestCase):
         self.assertEqual(rc_t, 0, d_t)
         self.assertTrue(any("sober thing" in t["says"].lower() for t in d_t["data"]["topics"]), d_t)
 
-        # 2) Naming Dov Amadi (named_heir.accepts == False) -> Dov declines!
+        # 2) Meet Dov Amadi on Deck 3 first, then name Dov Amadi (named_heir.accepts == False) -> Dov declines!
         #    Kash now has NO accepted heir, so on death Kash's estate goes to public auction!
+        self.assertEqual(_cli(self.save, "move", "old-company-decks-3")[0], 0)
+        self.assertEqual(_cli(self.save, "talk", "Dov Amadi", "--topic", "hello")[0], 0)
+        self.assertEqual(_cli(self.save, "move", "wanjiru-counter")[0], 0)
         self.assertEqual(_cli(self.save, "move", "Docks Concourse")[0], 0)
         self.assertEqual(_cli(self.save, "move", "Port Office")[0], 0)
         rc_p2, d_p2 = _cli(self.save, "heir", "name", "Dov Amadi")

@@ -1805,7 +1805,8 @@ def confirm_attempt(
                     "reveal_source": bool(item.get("reveal_source")),
                 },
             )
-            relayed = latest_belief_for_relay(engine.conn, cur_player["id"], fid)
+            reveal_src = bool(item.get("reveal_source"))
+            relayed = latest_belief_for_relay(engine.conn, cur_player["id"], fid, reveal_source=reveal_src)
             if relayed is None:
                 raise RefusalError("Unknown fact")
             grant_claim(

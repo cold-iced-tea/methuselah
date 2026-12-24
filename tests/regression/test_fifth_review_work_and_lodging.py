@@ -122,6 +122,7 @@ class TestFifthReviewWorkAndLodging(ReviewCase):
     def test_10_employer_who_inherits_player_control_must_not_take_and_jam_own_shift(self) -> None:
         """Finding 10 (MEDIUM): Wanjiru inheriting control must not take counter-shift only to fail with self-transfer."""
         self.start(seed=1)
+        self.ok("talk", WANJIRU, "--topic", "hello")
         self.wait("10m")
         self.ok("move", "docks-concourse")
         self.ok("move", "port-office")

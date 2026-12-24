@@ -88,7 +88,7 @@ from methuselah.queue import (
 )
 from methuselah import improvise, saves
 from methuselah.recap import build_recap
-from methuselah.refs import format_belief_for_player, person_ref_token, resolve_person_tokens
+from methuselah.refs import format_belief_for_player, person_ref_token, protect_player_text, resolve_person_tokens
 from methuselah.situations import (
     _normalize_action_tokens,
     _required_facts_for_action,
@@ -1942,7 +1942,7 @@ class Engine:
             target_ref = person_ref_token(_person["id"]) if _person is not None else target_label
             return self._create_proposal(
                 action_type="pay",
-                summary=f"Pay {amount} scrip to {target_ref} for: {reason}",
+                summary=f"Pay {amount} scrip to {target_ref} for: {protect_player_text(reason)}",
                 params=pay_params,
                 cost={"money": amount, "minutes": 0},
             )
@@ -2021,7 +2021,7 @@ class Engine:
             self._validate_promise_add_live(player, npc, text=text, due_at=due_at, sim_time=now)
             return self._create_proposal(
                 action_type="promise_add",
-                summary=f"Promise {person_ref_token(npc['id'])}: {text}",
+                summary=f"Promise {person_ref_token(npc['id'])}: {protect_player_text(text)}",
                 params={"to_person_id": npc["id"], "text": text, "due_at": due_at},
                 cost={"money": 0, "minutes": 0},
             )
@@ -2509,7 +2509,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
-            heir = self._resolve_person(person_query, prefer_here=False)
+            heir = self._resolve_person(person_query, prefer_here=True)
             self._validate_heir_name_live(player, heir)
             at_office = player["location_id"] in CIVIC_HEIR_OFFICES
             notice = None
@@ -2665,7 +2665,7 @@ class Engine:
             )
             return self._create_proposal(
                 action_type="contract_offer",
-                summary=f"Offer custom contract '{title}' to {person_ref_token(cp['id'])} ({amount} scrip)",
+                summary=f"Offer custom contract '{protect_player_text(title)}' to {person_ref_token(cp['id'])} ({amount} scrip)",
                 params={
                     "contract_id": None,
                     "counterparty_id": cp["id"],
@@ -2955,7 +2955,8 @@ class Engine:
                     payload={"to_person_id": npc_id, "fact_id": fid, "reveal_source": bool(params.get("reveal_source"))},
                 )
                 # Claim transferred to recipient cites the player and relays the player's own belief
-                relayed = latest_belief_for_relay(self.conn, player["id"], fid)
+                reveal_src = bool(params.get("reveal_source"))
+                relayed = latest_belief_for_relay(self.conn, player["id"], fid, reveal_source=reveal_src)
                 if relayed is None:
                     raise RefusalError("Unknown fact")
                 grant_claim(
@@ -2988,6 +2989,7 @@ class Engine:
                 )
                 next_num = int(get_meta(self.conn, "next_promise_num", "1") or "1")
                 prom_id = f"prom-{next_num:04d}"
+                safe_prom_text = protect_player_text(str(params["text"]))
                 self.log.append(
                     sim_time=now,
                     event_type="promise_created",
@@ -2998,15 +3000,15 @@ class Engine:
                         "promise_id": prom_id,
                         "promiser_id": player["id"],
                         "promisee_id": params["to_person_id"],
-                        "summary": params["text"],
+                        "summary": safe_prom_text,
                         "due_at": params.get("due_at"),
                     },
                 )
                 result = {
                     "promise_id": prom_id,
                     "to": params["to_person_id"],
-                    "text": params["text"],
-                    "summary": f"Recorded promise ({prom_id}) to {person_ref_token(promisee['id'])}: {params['text']}",
+                    "text": safe_prom_text,
+                    "summary": f"Recorded promise ({prom_id}) to {person_ref_token(promisee['id'])}: {safe_prom_text}",
                 }
 
             elif atype == "job_take":

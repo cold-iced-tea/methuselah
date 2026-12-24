@@ -8,7 +8,7 @@ from typing import Any
 from methuselah.clock import DEFAULT_START_TIME, format_human_time
 from methuselah.knowledge import get_attribute
 from methuselah.ledger import account_balance
-from methuselah.refs import person_ref_token
+from methuselah.refs import person_ref_token, protect_player_text
 from methuselah.time_flow import shift_attended_minutes
 from methuselah.visibility import (
     met_person_ids,
@@ -137,11 +137,18 @@ def build_recap(
                 seen_change_keys.add(line)
                 changes.append(line)
         elif etype == "dialogue_talked":
-            who = _name_for_entity(conn, p.get("person_id"))
-            topic = str(p.get("topic") or "").strip()
-            recent_actions.append(
-                f"Spoke with {who} about {topic} ({when_short})." if topic else f"Spoke with {who} ({when_short})."
-            )
+            ev_actor = str(ev.get("actor") or "")
+            topic = protect_player_text(str(p.get("topic") or "").strip())
+            if ev_actor and ev_actor != viewer_id:
+                who_actor = _name_for_entity(conn, ev_actor)
+                recent_actions.append(
+                    f"{who_actor} spoke with you about {topic} ({when_short})." if topic else f"{who_actor} spoke with you ({when_short})."
+                )
+            else:
+                who = _name_for_entity(conn, p.get("person_id"))
+                recent_actions.append(
+                    f"Spoke with {who} about {topic} ({when_short})." if topic else f"Spoke with {who} ({when_short})."
+                )
         elif etype == "job_taken":
             jrow = conn.execute("SELECT title FROM jobs WHERE id = ?", (p.get("job_id"),)).fetchone()
             jtitle = jrow["title"] if jrow else _name_for_entity(conn, p.get("job_id"))
@@ -185,14 +192,19 @@ def build_recap(
         appt = get_attribute(conn, viewer_id, f"appointment:{pr['id']}", None)
         if isinstance(appt, dict):
             place_label = appt.get("place_name") or _name_for_entity(conn, appt.get("place_id"))
-            req_label = appt.get("request") or pr["text"]
+            req_label = protect_player_text(str(appt.get("request") or pr["text"] or ""))
             st_label = appt.get("status") or "scheduled"
             when_bit = f" at {format_human_time(pr['due_at'])}" if pr.get("due_at") else ""
             promise_lines.append(
                 f"Appointment with {to_name} at {place_label}{when_bit}: {req_label} ({st_label})."
             )
         else:
-            promise_lines.append(f"You promised {to_name}: {pr['text']}{due_bit}.")
+            pr_text = str(pr.get("text") or "")
+            if pr.get("by") and pr["by"] != viewer_id:
+                by_name = _name_for_entity(conn, pr["by"])
+                promise_lines.append(f"{by_name} promised you: {pr_text}{due_bit}.")
+            else:
+                promise_lines.append(f"You promised {to_name}: {pr_text}{due_bit}.")
 
     # Open debts and visible active/offered contracts
     ledger_view = view_ledger(conn, viewer_id, storyteller=False)
@@ -213,7 +225,7 @@ def build_recap(
             share = c.get("your_share")
             share_bit = f" (your share: {share} scrip)" if share else ""
             obligation_lines.append(
-                f"Contract '{c['title']}' is {c['status']} for {int(c['amount'])} scrip{share_bit}."
+                f"Contract '{protect_player_text(str(c['title']))}' is {c['status']} for {int(c['amount'])} scrip{share_bit}."
             )
 
     # People met

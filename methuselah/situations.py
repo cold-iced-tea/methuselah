@@ -3224,6 +3224,24 @@ def is_lead_pointed(
             if raised and _lead_topic_matches_action(raised, action, bindings, conn, player_id):
                 return True
 
+    # Check if any notice the player physically observed at this place points to this lead
+    # (e.g. watching the crew eat on credit at Wanjiru's Counter at 08:20 points to check-counter-slate).
+    obs_rows = conn.execute(
+        """
+        SELECT payload_json FROM events
+        WHERE event_type = ? AND actor_id = ? AND location_id = ?
+        """,
+        ("notice_observed", player_id, place_id),
+    ).fetchall()
+    for obs in obs_rows:
+        try:
+            op = json.loads(obs["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        obs_text = f"{op.get('title') or ''} {op.get('text') or ''}".strip()
+        if obs_text and _lead_topic_matches_action(obs_text, action, bindings, conn, player_id):
+            return True
+
     # Check if any public trace seen at this place points to one of the target facts
     for fid in target_facts:
         row = conn.execute(

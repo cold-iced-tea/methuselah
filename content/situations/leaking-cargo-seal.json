@@ -94,6 +94,8 @@
     {
       "id": "check-counter-slate",
       "label": "Check the tally slate behind $counter",
+      "talk_ask": ["slate", "tab", "credit", "crew tab", "unpaid"],
+      "talk_says": "The crew slate's hanging right behind the kettle if you want to read the tally yourself.",
       "lead_topics": ["slate", "tab", "credit"],
       "at": "$counter",
       "with": "$creditor",
@@ -123,6 +125,8 @@
     {
       "id": "talk-former-hand",
       "label": "Question $former_hand at $bunks about leaving $ship",
+      "talk_ask": ["last hand", "leaving", "quit", "walked off", "readings", "door"],
+      "talk_says": "Ask me straight about the $seal on $ship if you want the whole story—just keep my name off the paperwork.",
       "lead_topics": ["former hand", "last hand", "quit", "walked", "door", "seal", "readings", "silence"],
       "at": "$bunks",
       "with": "$former_hand",
@@ -154,6 +158,8 @@
     {
       "id": "warn-applicant",
       "label": "Warn $applicant about the failing $seal on $ship",
+      "talk_ask": ["warn", "berth", "signing", "seal", "door", "leak"],
+      "talk_says": "Wait—are you telling me the $seal on $ship isn't sound? Give me the facts straight before I put my name on that sheet.",
       "at": "$berth",
       "with": "$applicant",
       "if": [
@@ -172,6 +178,8 @@
     {
       "id": "offer-repair-loan",
       "label": "Join $creditor in holding 1,900 scrip for the $seal repair loan (your share: 200)",
+      "talk_ask": ["repair loan", "loan", "1900", "1,900", "200", "split", "co-lend", "seal repair", "fund", "escrow", "hold"],
+      "talk_says": "I can put 1,700 scrip into the hold if you put up 200—that covers $fitter's 1,900 for the $seal on $ship. If $captain signs, the yard gets paid and we both come back ahead on return; if it falls through, the hold refunds both shares.",
       "at": "$counter",
       "with": "$creditor",
       "if": [
@@ -193,6 +201,8 @@
     {
       "id": "cancel-repair-loan",
       "label": "Withdraw the held repair loan offer for $ship and refund both shares",
+      "talk_ask": ["cancel", "withdraw", "refund", "repair loan", "loan", "pull back"],
+      "talk_says": "While the repair loan for $ship is still unsigned, we can withdraw the offer and pull both shares back out of the hold.",
       "at": "$counter",
       "with": "$creditor",
       "if": [
@@ -209,6 +219,8 @@
     {
       "id": "sign-loan-protect-source",
       "label": "Ask $captain to sign the repair loan without naming who supplied $readings",
+      "talk_ask": ["repair loan", "loan", "sign", "protect", "source", "without naming", "1900", "1,900"],
+      "talk_says": "If you and $creditor have 1,900 held for $fitter's bay time, I'll look at the repair loan—even without a name attached to $readings.",
       "at": "$berth",
       "with": "$captain",
       "if": [
@@ -225,6 +237,8 @@
     {
       "id": "sign-loan-name-source",
       "label": "Give $captain the source of $readings to close the repair loan quickly",
+      "talk_ask": ["name source", "who gave", "tell you who", "source of readings", "close quickly"],
+      "talk_says": "Give me the name behind $readings and we can sign that repair loan on the spot and get $ship into the yard.",
       "at": "$berth",
       "with": "$captain",
       "if": [
@@ -241,6 +255,8 @@
     {
       "id": "report-pressurized-inspection",
       "label": "Report the pressurized filing and leaking $seal to $inspector at $port_office",
+      "talk_ask": ["report", "pressurized", "hold", "ground", "vacuum", "filing", "seal"],
+      "talk_says": "If you're ready to file a formal report on the pressurized check and the $seal on $ship, put it across the desk and I'll place a port hold until it passes in vacuum.",
       "at": "$port_office",
       "with": "$inspector",
       "if": [
