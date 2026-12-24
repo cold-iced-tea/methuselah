@@ -1248,6 +1248,7 @@ class TestPlaySession(unittest.TestCase):
     def test_prompt_budgets_nine_month_save_never_cuts_scene_agreements_or_player_line(self) -> None:
         """On a 9-month-old save running recap, people --all, history, and 3 moves, budgets trim old results first and never cut scene, open agreements, or latest player line."""
         from methuselah.engine import Engine
+        from methuselah.operations import ensure_account, transfer_money
         from tools.play import (
             PROMPT_SECTION_BUDGETS,
             PlaySession,
@@ -1286,6 +1287,18 @@ class TestPlaySession(unittest.TestCase):
             eng.move("docks-concourse")
             eng.move("wanjiru-counter")
             sc_now = eng.scene()
+            # Nine idle months of living costs leave the player broke; a bowl needs money.
+            with eng._write_tx():
+                ensure_account(
+                    eng.conn, eng.log, sim_time=eng._current_time(),
+                    account_id="civic:grant", owner_type="civic", owner_id="civic:grant", name="Test Grant",
+                )
+                transfer_money(
+                    eng.conn, eng.log, sim_time=eng._current_time(),
+                    from_account="civic:grant", to_account=eng._player_id(), amount=50,
+                    description="test grant", entry_type="stipend", actor_id="system", location_id="wanjiru-counter",
+                    allow_default=True,
+                )
             p_noodles = eng.propose_pay("kettle", 6, reason="hot bowl of noodles")
 
         cmd_results = [
