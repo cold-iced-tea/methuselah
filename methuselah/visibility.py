@@ -11,6 +11,8 @@ Every player-facing read, lookup, projection, and refusal passes through this mo
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+from functools import lru_cache
 import hashlib
 import json
 import re
@@ -1040,9 +1042,9 @@ def view_look(
         }
 
     if game_minute <= 60:
-        bundle = json.loads(get_meta(conn, "content_bundle_json", "{}") or "{}")
-        opening = bundle.get("opening") or {}
-        known_place_ids = opening.get("known_places") or []
+        _, _, known_place_ids = _parse_bundle_people_meta(
+            get_meta(conn, "content_bundle_json", "{}") or "{}"
+        )
         if known_place_ids:
             known_places = []
             for kpid in known_place_ids:
@@ -1960,6 +1962,8 @@ def _project_event_for_viewer(
     vis_contracts: set[str],
     vis_promise_ids: set[str],
     visited_windows: list[tuple[int, int, str]] | None = None,
+    all_person_ids: set[str] | None = None,
+    people_map: dict[str, tuple[str, str, str]] | None = None,
 ) -> dict[str, Any] | None:
     """Filter one event row and strip private/storyteller fields BEFORE search or about matching."""
     etype = row["event_type"]
@@ -2013,14 +2017,20 @@ def _project_event_for_viewer(
         if projected is None:
             return None
         proj_lines, _, proj_desc = projected
-        person_ids = {str(r["id"]) for r in conn.execute("SELECT id FROM people").fetchall()}
+        person_ids = (
+            all_person_ids
+            if all_person_ids is not None
+            else {str(r["id"]) for r in conn.execute("SELECT id FROM people").fetchall()}
+        )
         safe_lines_list = []
         for acc, d in proj_lines:
-            safe_acc = (
-                acc
-                if (acc == viewer_id or acc not in person_ids)
-                else person_ref_for_viewer(conn, acc, met_ids, storyteller=False)
-            )
+            if acc == viewer_id or acc not in person_ids:
+                safe_acc = acc
+            elif people_map is not None and acc in people_map:
+                pname, pref, pstatus = people_map[acc]
+                safe_acc = acc if (acc in met_ids or pstatus != "alive") else (pref or acc)
+            else:
+                safe_acc = person_ref_for_viewer(conn, acc, met_ids, storyteller=False)
             safe_lines_list.append({"account_id": safe_acc, "delta": d})
         safe_payload = {
             "entry_type": payload.get("entry_type"),
@@ -2093,8 +2103,11 @@ def _project_event_for_viewer(
         pid = payload.get("person_id")
         name = payload.get("name")
         if not name and pid:
-            p_row = conn.execute("SELECT name FROM people WHERE id = ?", (pid,)).fetchone()
-            name = p_row["name"] if p_row else pid
+            if people_map is not None and str(pid) in people_map and people_map[str(pid)][0]:
+                name = people_map[str(pid)][0]
+            else:
+                p_row = conn.execute("SELECT name FROM people WHERE id = ?", (pid,)).fetchone()
+                name = p_row["name"] if p_row else pid
         safe_payload = {
             "person_id": pid,
             "name": name,
@@ -2198,6 +2211,11 @@ def _project_event_for_viewer(
     }
 
 
+_PLAYER_VISIBLE_EVENT_TYPES_SQL = ",".join(
+    f"'{et}'" for et in sorted(PLAYER_VISIBLE_EVENT_TYPES)
+)
+
+
 def view_history(
     conn: sqlite3.Connection,
     viewer_id: str,
@@ -2206,83 +2224,122 @@ def view_history(
     search: str | None = None,
     storyteller: bool = False,
     limit: int = 200,
+    _ctx: _ViewerProjectionContext | None = None,
 ) -> dict[str, Any]:
-    """Return viewer-filtered event history (or complete storyteller history)."""
-    rows = conn.execute("SELECT * FROM events ORDER BY seq ASC").fetchall()
+    """Return viewer-filtered event history (or complete storyteller history).
+
+    Loads projection state once per call and slices to `limit` before projecting
+    unfiltered history so latency stays flat even on multi-year saves.
+    """
     matched: list[dict[str, Any]] = []
+    about_low = about.lower() if about else None
+    search_low = search.lower() if search else None
 
     if storyteller:
-        for r in rows:
-            entry = {
-                "seq": int(r["seq"]),
-                "time": r["sim_time"],
-                "type": r["event_type"],
-                "actor": r["actor_id"],
-                "place": r["location_id"],
-                "payload": json.loads(r["payload_json"]),
-            }
-            entry = resolve_person_tokens(conn, viewer_id, entry, storyteller=True)
-            blob = json.dumps(entry).lower()
-            if about and about.lower() not in blob:
-                continue
-            if search and search.lower() not in blob:
-                continue
-            matched.append(entry)
-    else:
-        vis_facts = player_visible_fact_ids(conn, viewer_id)
-        if about:
-            hidden_check = conn.execute(
-                "SELECT id FROM facts WHERE id = ? AND visibility = 'hidden'",
-                (about,),
-            ).fetchone()
-            if hidden_check is not None and about not in vis_facts:
-                return {"events": [], "total": 0}
-
-        vis_accounts = visible_account_ids_for_viewer(conn, viewer_id)
-        vis_contracts = visible_contract_ids_for_viewer(conn, viewer_id)
-        met_ids = met_person_ids(conn, viewer_id)
-        vis_promise_ids = {
-            r["id"]
-            for r in conn.execute(
-                "SELECT id FROM promises WHERE promiser_id = ? OR promisee_id = ?",
-                (viewer_id, viewer_id),
+        if not about_low and not search_low and limit:
+            rows = conn.execute(
+                "SELECT * FROM events ORDER BY seq DESC LIMIT ?",
+                (int(limit),),
             ).fetchall()
-        }
-        switch_row = conn.execute(
-            """
-            SELECT MAX(seq) AS s FROM events
-            WHERE event_type = ?
-              AND json_extract(payload_json, '$.new_player_id') = ?
-            """,
-            ("player_switched", viewer_id),
-        ).fetchone()
-        active_from_seq = int(switch_row["s"]) if (switch_row and switch_row["s"] is not None) else 0
-        viewer_row = conn.execute("SELECT location_id FROM people WHERE id = ?", (viewer_id,)).fetchone()
-        move_rows = conn.execute(
-            """
-            SELECT seq, payload_json FROM events
-            WHERE event_type = 'person_moved' AND actor_id = ? AND seq >= ?
-            ORDER BY seq ASC
-            """,
-            (viewer_id, active_from_seq),
-        ).fetchall()
-        visited_windows: list[tuple[int, int, str]] = []
-        inf_seq = 10**12
-        if move_rows:
-            first_from = json.loads(move_rows[0]["payload_json"]).get("from_place_id")
-            if first_from:
-                visited_windows.append((active_from_seq, int(move_rows[0]["seq"]), str(first_from)))
-            for idx, mr in enumerate(move_rows):
-                mp = json.loads(mr["payload_json"])
-                to_pid = mp.get("to_place_id")
-                w_start = int(mr["seq"])
-                w_end = int(move_rows[idx + 1]["seq"]) if idx + 1 < len(move_rows) else inf_seq
-                if to_pid:
-                    visited_windows.append((w_start, w_end, str(to_pid)))
-        elif viewer_row and viewer_row["location_id"]:
-            visited_windows.append((active_from_seq, inf_seq, str(viewer_row["location_id"])))
+            rows = list(reversed(rows))
+            for r in rows:
+                entry = {
+                    "seq": int(r["seq"]),
+                    "time": r["sim_time"],
+                    "type": r["event_type"],
+                    "actor": r["actor_id"],
+                    "place": r["location_id"],
+                    "payload": json.loads(r["payload_json"]),
+                }
+                matched.append(resolve_person_tokens(conn, viewer_id, entry, storyteller=True))
+        else:
+            cur = conn.execute("SELECT * FROM events ORDER BY seq DESC")
+            for r in cur:
+                entry = {
+                    "seq": int(r["seq"]),
+                    "time": r["sim_time"],
+                    "type": r["event_type"],
+                    "actor": r["actor_id"],
+                    "place": r["location_id"],
+                    "payload": json.loads(r["payload_json"]),
+                }
+                entry = resolve_person_tokens(conn, viewer_id, entry, storyteller=True)
+                blob = json.dumps(entry).lower()
+                if about_low and about_low not in blob:
+                    continue
+                if search_low and search_low not in blob:
+                    continue
+                matched.append(entry)
+                if limit and len(matched) >= limit:
+                    break
+            matched.reverse()
+        return {"events": matched, "total": len(matched)}
 
-        for r in rows:
+    vis_facts = player_visible_fact_ids(conn, viewer_id)
+    if about:
+        hidden_check = conn.execute(
+            "SELECT id FROM facts WHERE id = ? AND visibility = 'hidden'",
+            (about,),
+        ).fetchone()
+        if hidden_check is not None and about not in vis_facts:
+            return {"events": [], "total": 0}
+
+    ctx = _ctx if _ctx is not None else _build_viewer_projection_context(conn, viewer_id)
+    vis_accounts = visible_account_ids_for_viewer(conn, viewer_id)
+    vis_contracts = visible_contract_ids_for_viewer(conn, viewer_id)
+    met_ids = ctx.met_ids
+    vis_promise_ids = {
+        r["id"]
+        for r in conn.execute(
+            "SELECT id FROM promises WHERE promiser_id = ? OR promisee_id = ?",
+            (viewer_id, viewer_id),
+        ).fetchall()
+    }
+    switch_row = conn.execute(
+        """
+        SELECT MAX(seq) AS s FROM events
+        WHERE event_type = ?
+          AND json_extract(payload_json, '$.new_player_id') = ?
+        """,
+        ("player_switched", viewer_id),
+    ).fetchone()
+    active_from_seq = int(switch_row["s"]) if (switch_row and switch_row["s"] is not None) else 0
+    viewer_row = conn.execute("SELECT location_id FROM people WHERE id = ?", (viewer_id,)).fetchone()
+    move_rows = conn.execute(
+        """
+        SELECT seq, payload_json FROM events
+        WHERE event_type = 'person_moved' AND actor_id = ? AND seq >= ?
+        ORDER BY seq ASC
+        """,
+        (viewer_id, active_from_seq),
+    ).fetchall()
+    visited_windows: list[tuple[int, int, str]] = []
+    inf_seq = 10**12
+    if move_rows:
+        first_from = json.loads(move_rows[0]["payload_json"]).get("from_place_id")
+        if first_from:
+            visited_windows.append((active_from_seq, int(move_rows[0]["seq"]), str(first_from)))
+        for idx, mr in enumerate(move_rows):
+            mp = json.loads(mr["payload_json"])
+            to_pid = mp.get("to_place_id")
+            w_start = int(mr["seq"])
+            w_end = int(move_rows[idx + 1]["seq"]) if idx + 1 < len(move_rows) else inf_seq
+            if to_pid:
+                visited_windows.append((w_start, w_end, str(to_pid)))
+    elif viewer_row and viewer_row["location_id"]:
+        visited_windows.append((active_from_seq, inf_seq, str(viewer_row["location_id"])))
+
+    cur = conn.execute(
+        f"""
+        SELECT * FROM events
+        WHERE visibility = 'public' AND event_type IN ({_PLAYER_VISIBLE_EVENT_TYPES_SQL})
+        ORDER BY seq DESC
+        """
+    )
+    if not about_low and not search_low:
+        # Slice to `limit` BEFORE calling project_output_for_viewer.
+        raw_slice: list[dict[str, Any]] = []
+        for r in cur:
             entry = _project_event_for_viewer(
                 conn,
                 r,
@@ -2293,21 +2350,50 @@ def view_history(
                 vis_contracts=vis_contracts,
                 vis_promise_ids=vis_promise_ids,
                 visited_windows=visited_windows,
+                all_person_ids=ctx.all_person_ids,
+                people_map=ctx.people_map,
             )
             if entry is None:
                 continue
-            # Fourth review Finding 11: finalize viewer projection BEFORE matching --about / --search
-            # so hidden unmet IDs/names never match and displayed opaque refs DO match.
-            entry = project_output_for_viewer(conn, viewer_id, entry, storyteller=False)
-            blob = json.dumps(entry).lower()
-            if about and about.lower() not in blob:
+            raw_slice.append(entry)
+            if limit and len(raw_slice) >= limit:
+                break
+        raw_slice.reverse()
+        matched = [
+            project_output_for_viewer(conn, viewer_id, entry, storyteller=False, _ctx=ctx)
+            for entry in raw_slice
+        ]
+    else:
+        # Fourth review Finding 11: finalize viewer projection BEFORE matching --about / --search
+        # so hidden unmet IDs/names never match and displayed opaque refs DO match.
+        # Reuse `ctx` so metadata is loaded once per call, and stop as soon as `limit` match.
+        for r in cur:
+            entry = _project_event_for_viewer(
+                conn,
+                r,
+                viewer_id=viewer_id,
+                met_ids=met_ids,
+                vis_facts=vis_facts,
+                vis_accounts=vis_accounts,
+                vis_contracts=vis_contracts,
+                vis_promise_ids=vis_promise_ids,
+                visited_windows=visited_windows,
+                all_person_ids=ctx.all_person_ids,
+                people_map=ctx.people_map,
+            )
+            if entry is None:
                 continue
-            if search and search.lower() not in blob:
+            entry = project_output_for_viewer(conn, viewer_id, entry, storyteller=False, _ctx=ctx)
+            blob = json.dumps(entry).lower()
+            if about_low and about_low not in blob:
+                continue
+            if search_low and search_low not in blob:
                 continue
             matched.append(entry)
+            if limit and len(matched) >= limit:
+                break
+        matched.reverse()
 
-    if limit and len(matched) > limit:
-        matched = matched[-limit:]
     return {"events": matched, "total": len(matched)}
 
 
@@ -2479,26 +2565,43 @@ def filter_talk_response(resp: dict[str, Any], *, storyteller: bool = False) -> 
     return out
 
 
-def _authored_stage_directions_map(conn: sqlite3.Connection) -> dict[str, dict[str, str]]:
-    """Read authored visible `stage_directions` from the save's frozen content bundle."""
-    raw = get_meta(conn, "content_bundle_json", "{}") or "{}"
+@lru_cache(maxsize=8)
+def _parse_bundle_people_meta(
+    raw: str,
+) -> tuple[dict[str, str], dict[str, dict[str, str]], tuple[str, ...]]:
+    """Parse frozen `content_bundle_json` once per unique raw bundle string."""
+    if not raw or raw == "{}":
+        return {}, {}, ()
     try:
         bundle = json.loads(raw)
     except (ValueError, TypeError):
-        return {}
-    out: dict[str, dict[str, str]] = {}
+        return {}, {}, ()
+    referred_as: dict[str, str] = {}
+    stage_dirs: dict[str, dict[str, str]] = {}
     for p in bundle.get("people") or []:
         if not isinstance(p, dict) or not p.get("id"):
             continue
+        pid = str(p["id"])
+        ref_as = str(p.get("referred_as") or "").strip()
+        if ref_as:
+            referred_as[pid] = ref_as
         sd = p.get("stage_directions")
         if isinstance(sd, dict):
-            out[str(p["id"])] = {
+            stage_dirs[pid] = {
                 "voice": str(sd.get("voice") or "").strip(),
                 "mood": str(sd.get("mood") or "").strip(),
                 "open_want": str(sd.get("open_want") or "").strip(),
                 "manner": str(sd.get("manner") or "").strip(),
             }
-    return out
+    opening = bundle.get("opening") or {}
+    known_places = tuple(str(x) for x in (opening.get("known_places") or []) if x)
+    return referred_as, stage_dirs, known_places
+
+
+def _authored_stage_directions_map(conn: sqlite3.Connection) -> dict[str, dict[str, str]]:
+    """Read authored visible `stage_directions` from the save's frozen content bundle."""
+    raw = get_meta(conn, "content_bundle_json", "{}") or "{}"
+    return _parse_bundle_people_meta(raw)[1]
 
 
 def _directions_for_person(
@@ -2684,6 +2787,7 @@ def view_scene(
     """
     viewer_id = str(player_row["id"])
     place_id = str(player_row["location_id"])
+    scene_ctx = _build_viewer_projection_context(conn, viewer_id)
     seen_state = _load_scene_seen(conn, viewer_id)
     cur_arrived_seq = _latest_arrival_seq(conn, viewer_id, place_id)
     pend = seen_state.get("pending")
@@ -2725,7 +2829,7 @@ def view_scene(
     )
     from methuselah.friendship import relationship_profile
 
-    met_ids_scene = met_person_ids(conn, viewer_id)
+    met_ids_scene = scene_ctx.met_ids
     people_with_dirs: list[dict[str, Any]] = []
     pending_people: dict[str, str] = {}
     pending_people_seen_as: dict[str, str] = {}
@@ -2778,7 +2882,7 @@ def view_scene(
     promises_data = view_promises(conn, viewer_id, open_only=False, storyteller=False)
     contracts_data = view_contracts(conn, viewer_id, contract_id=None, storyteller=False)
     act_data = view_act_list(conn, viewer_id, place_id, sim_time, storyteller=False)
-    hist_data = view_history(conn, viewer_id, storyteller=False, limit=recent_limit)
+    hist_data = view_history(conn, viewer_id, storyteller=False, limit=recent_limit, _ctx=scene_ctx)
 
     recent_events: list[dict[str, Any]] = []
     for ev in hist_data.get("events", []):
@@ -2912,7 +3016,9 @@ def view_scene(
     if p_items:
         scene_payload["player"]["items"] = p_items
 
-    projected = project_output_for_viewer(conn, viewer_id, scene_payload, storyteller=False)
+    projected = project_output_for_viewer(
+        conn, viewer_id, scene_payload, storyteller=False, _ctx=scene_ctx
+    )
     return projected, trace_fact_ids
 
 
@@ -2953,18 +3059,60 @@ def view_check(
 def _authored_referred_as_map(conn: sqlite3.Connection) -> dict[str, str]:
     """Read authored natural `referred_as` descriptions from the save's frozen content bundle."""
     raw = get_meta(conn, "content_bundle_json", "{}") or "{}"
-    try:
-        bundle = json.loads(raw)
-    except (ValueError, TypeError):
-        return {}
-    out: dict[str, str] = {}
-    for p in bundle.get("people") or []:
-        if not isinstance(p, dict) or not p.get("id"):
+    return _parse_bundle_people_meta(raw)[0]
+
+
+@dataclass(slots=True)
+class _ViewerProjectionContext:
+    """Per-call projection snapshot loaded once for `view_history`, `view_scene`, `build_recap`, etc."""
+
+    viewer_id: str
+    sealed: bool
+    met_ids: set[str]
+    people_map: dict[str, tuple[str, str, str]]
+    all_person_ids: set[str]
+    id_to_ref: dict[str, str]
+    name_to_ref: dict[str, str]
+    id_to_desc: dict[str, str]
+    name_to_desc: dict[str, str]
+    note_ref_cache: dict[str, str]
+
+
+def _build_viewer_projection_context(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+) -> _ViewerProjectionContext:
+    """Load viewer projection tables and authored `referred_as` once per view call."""
+    sealed = is_save_sealed(conn)
+    met_ids, people_map = load_people_projection_cache(conn, viewer_id)
+    authored = _authored_referred_as_map(conn)
+    id_to_ref: dict[str, str] = {}
+    name_to_ref: dict[str, str] = {}
+    id_to_desc: dict[str, str] = {}
+    name_to_desc: dict[str, str] = {}
+    for pid, (pname, pref, pstatus) in people_map.items():
+        if pid == viewer_id or pid in met_ids or pstatus != "alive":
             continue
-        ref_as = str(p.get("referred_as") or "").strip()
-        if ref_as:
-            out[str(p["id"])] = ref_as
-    return out
+        if pref:
+            id_to_ref[pid] = pref
+            if pname:
+                name_to_ref[pname] = pref
+        desc = authored.get(pid) or "another resident"
+        id_to_desc[pid] = desc
+        if pname:
+            name_to_desc[pname] = desc
+    return _ViewerProjectionContext(
+        viewer_id=str(viewer_id),
+        sealed=sealed,
+        met_ids=met_ids,
+        people_map=people_map,
+        all_person_ids=set(people_map.keys()),
+        id_to_ref=id_to_ref,
+        name_to_ref=name_to_ref,
+        id_to_desc=id_to_desc,
+        name_to_desc=name_to_desc,
+        note_ref_cache={},
+    )
 
 
 def _unmet_living_person_maps(
@@ -3192,6 +3340,7 @@ def project_output_for_viewer(
     data: Any,
     *,
     storyteller: bool = False,
+    _ctx: _ViewerProjectionContext | None = None,
 ) -> Any:
     """Single exit gate for all player-facing output: turns unmet resident IDs/names into opaque refs,
     keeps player-authored echoed text separate from engine entity fields (Finding 11), strips private
@@ -3206,13 +3355,18 @@ def project_output_for_viewer(
         return _ProjectedDict(res_st, proj_key) if isinstance(res_st, dict) else res_st
     if not viewer_id:
         return data
-    sealed = is_save_sealed(conn)
     try:
-        id_to_ref, name_to_ref = _unmet_living_person_maps(conn, viewer_id)
-        id_to_desc, name_to_desc = _unmet_living_referred_maps(conn, viewer_id)
-        met_ids, people_map = load_people_projection_cache(conn, viewer_id)
+        ctx = _ctx if _ctx is not None else _build_viewer_projection_context(conn, viewer_id)
     except sqlite3.Error:
         return data
+    sealed = ctx.sealed
+    id_to_ref = ctx.id_to_ref
+    name_to_ref = ctx.name_to_ref
+    id_to_desc = ctx.id_to_desc
+    name_to_desc = ctx.name_to_desc
+    met_ids = ctx.met_ids
+    people_map = ctx.people_map
+    note_ref_cache = ctx.note_ref_cache
 
     def _note_for_fid(raw_fid: Any) -> str:
         s = str(raw_fid or "").strip()
@@ -3220,10 +3374,15 @@ def project_output_for_viewer(
             return s
         if s.startswith("note-") and s.split("-", 1)[1].isdigit():
             return s
+        cached = note_ref_cache.get(s)
+        if cached is not None:
+            return cached
         try:
-            return fact_note_ref(conn, s)
+            ref = fact_note_ref(conn, s)
         except sqlite3.Error:
             return s
+        note_ref_cache[s] = ref
+        return ref
 
     def _walk(obj: Any, *, key_name: str = "") -> Any:
         if isinstance(obj, _ProjectedDict) and getattr(obj, "_projected_for", None) == proj_key:

@@ -13,6 +13,7 @@ from methuselah.ledger import account_balance
 from methuselah.refs import person_ref_token, protect_player_text
 from methuselah.time_flow import shift_attended_minutes
 from methuselah.visibility import (
+    _build_viewer_projection_context,
     met_person_ids,
     project_output_for_viewer,
     view_contracts,
@@ -201,12 +202,42 @@ def build_recap(
     if player is None:
         return {"time": now, "sentences": ["No active character found."]}
 
+    recap_ctx = _build_viewer_projection_context(conn, viewer_id)
+    entity_name_cache: dict[str, str] = {}
+    job_title_cache: dict[str, str] = {}
+
+    def _cached_entity_name(eid: str | None) -> str:
+        if not eid:
+            return "someone"
+        key = str(eid).strip()
+        cached = entity_name_cache.get(key)
+        if cached is not None:
+            return cached
+        if key in recap_ctx.all_person_ids:
+            val = person_ref_token(key)
+        else:
+            val = _name_for_entity(conn, key)
+        entity_name_cache[key] = val
+        return val
+
+    def _cached_job_title(jid: str | None) -> str:
+        if not jid:
+            return "job"
+        key = str(jid)
+        cached = job_title_cache.get(key)
+        if cached is not None:
+            return cached
+        jrow = conn.execute("SELECT title FROM jobs WHERE id = ?", (key,)).fetchone()
+        val = str(jrow["title"]) if jrow else _cached_entity_name(key)
+        job_title_cache[key] = val
+        return val
+
     place_id = player["location_id"]
-    place_name = _name_for_entity(conn, place_id)
+    place_name = _cached_entity_name(place_id)
     money = account_balance(conn, viewer_id)
     nights_left = int(player["bunk_nights_left"] or 0)
     bunk_place = player["bunk_place_id"]
-    bunk_name = _name_for_entity(conn, bunk_place) if bunk_place else None
+    bunk_name = _cached_entity_name(bunk_place) if bunk_place else None
     bunk_locked = bool(get_attribute(conn, viewer_id, "bunk_locked", False)) or nights_left <= 0
 
     sentences: list[str] = [
@@ -222,10 +253,18 @@ def build_recap(
         else:
             sentences.append(f"You have {nights_left} paid nights left on your bunk at {bunk_name}.")
 
-    # Player-safe history only (strictly routed through visibility.py)
-    hist = view_history(conn, viewer_id, storyteller=False, limit=400)["events"]
+    # Player-safe history only (strictly routed through visibility.py, reusing per-call context)
+    hist = view_history(conn, viewer_id, storyteller=False, limit=400, _ctx=recap_ctx)["events"]
     if since_time:
         hist = [ev for ev in hist if ev.get("time", "") >= since_time]
+
+    exchange_keys: set[tuple[str, str]] = {
+        (str(r["person_id"]), str(r["sim_time"]))
+        for r in conn.execute(
+            "SELECT person_id, sim_time FROM person_exchanges WHERE player_id = ?",
+            (viewer_id,),
+        ).fetchall()
+    }
 
     changes: list[str] = []
     seen_change_keys: set[str] = set()
@@ -236,25 +275,25 @@ def build_recap(
         p = ev.get("payload") or {}
         when_short = format_human_time(ev.get("time", now))
         if etype == "ship_departed":
-            sname = _name_for_entity(conn, p.get("ship_id"))
+            sname = _cached_entity_name(p.get("ship_id"))
             line = f"{sname} departed on {when_short}."
             if line not in seen_change_keys:
                 seen_change_keys.add(line)
                 changes.append(line)
         elif etype == "ship_arrived":
-            sname = _name_for_entity(conn, p.get("ship_id"))
+            sname = _cached_entity_name(p.get("ship_id"))
             line = f"{sname} arrived on {when_short}."
             if line not in seen_change_keys:
                 seen_change_keys.add(line)
                 changes.append(line)
         elif etype == "ship_lost":
-            sname = _name_for_entity(conn, p.get("ship_id"))
+            sname = _cached_entity_name(p.get("ship_id"))
             line = f"{sname} was posted overdue and presumed lost ({when_short})."
             if line not in seen_change_keys:
                 seen_change_keys.add(line)
                 changes.append(line)
         elif etype == "ship_status_changed":
-            sname = _name_for_entity(conn, p.get("ship_id"))
+            sname = _cached_entity_name(p.get("ship_id"))
             st = str(p.get("status") or "")
             if st in ("grounded", "lost", "departed", "arrived"):
                 line = f"{sname} status changed to {st} ({when_short})."
@@ -262,7 +301,7 @@ def build_recap(
                     seen_change_keys.add(line)
                     changes.append(line)
         elif etype == "person_died":
-            dname = p.get("name") or _name_for_entity(conn, p.get("person_id"))
+            dname = p.get("name") or _cached_entity_name(p.get("person_id"))
             cause = p.get("cause")
             line = f"{dname} died ({cause}) on {p.get('date') or when_short}." if cause else f"{dname} died on {p.get('date') or when_short}."
             if line not in seen_change_keys:
@@ -283,13 +322,13 @@ def build_recap(
                     seen_change_keys.add(line)
                     changes.append(line)
         elif etype == "job_ended" and p.get("status") == "expired":
-            jname = _name_for_entity(conn, p.get("job_id"))
+            jname = _cached_entity_name(p.get("job_id"))
             line = f"Job offer expired ({when_short}): {jname}."
             if line not in seen_change_keys:
                 seen_change_keys.add(line)
                 changes.append(line)
         elif etype == "person_exchange_recorded":
-            who = _name_for_entity(conn, p.get("person_id"))
+            who = _cached_entity_name(p.get("person_id"))
             ps = protect_player_text(str(p.get("player_said") or "").strip()[:140])
             ns = protect_player_text(str(p.get("npc_said") or "").strip()[:180])
             if ps and ns:
@@ -302,7 +341,7 @@ def build_recap(
             desc = protect_player_text(str(p.get("description") or "had a meal").strip())
             recent_actions.append(f"Meal ({when_short}): {desc}.")
         elif etype == "person_request_updated":
-            who = _name_for_entity(conn, p.get("person_id"))
+            who = _cached_entity_name(p.get("person_id"))
             st_r = str(p.get("status") or "updated")
             out_txt = str(p.get("outcome_text") or "").strip()[:140]
             if out_txt:
@@ -313,32 +352,26 @@ def build_recap(
             ev_actor = str(ev.get("actor") or "")
             raw_topic = str(p.get("topic") or "").strip()
             if ev_actor and ev_actor != viewer_id:
-                who_actor = _name_for_entity(conn, ev_actor)
+                who_actor = _cached_entity_name(ev_actor)
                 recent_actions.append(
                     format_talk_summary_sentence(
                         who_actor, raw_topic, when_short=when_short, npc_initiated=True
                     )
                 )
             else:
-                who = _name_for_entity(conn, p.get("person_id"))
+                who = _cached_entity_name(p.get("person_id"))
                 # Skip pasting raw player line when a full two-sided exchange was already recorded for this turn
-                has_ex_row = conn.execute(
-                    "SELECT 1 FROM person_exchanges WHERE player_id = ? AND person_id = ? AND sim_time = ? LIMIT 1",
-                    (viewer_id, p.get("person_id"), ev.get("time", "")),
-                ).fetchone()
-                if has_ex_row is None:
+                if (str(p.get("person_id") or ""), str(ev.get("time") or "")) not in exchange_keys:
                     recent_actions.append(
                         format_talk_summary_sentence(
                             who, raw_topic, when_short=when_short, npc_initiated=False
                         )
                     )
         elif etype == "job_taken":
-            jrow = conn.execute("SELECT title FROM jobs WHERE id = ?", (p.get("job_id"),)).fetchone()
-            jtitle = jrow["title"] if jrow else _name_for_entity(conn, p.get("job_id"))
+            jtitle = _cached_job_title(p.get("job_id"))
             recent_actions.append(f"Took job {jtitle} ({when_short}).")
         elif etype == "job_worked":
-            jrow = conn.execute("SELECT title FROM jobs WHERE id = ?", (p.get("job_id"),)).fetchone()
-            jtitle = jrow["title"] if jrow else _name_for_entity(conn, p.get("job_id"))
+            jtitle = _cached_job_title(p.get("job_id"))
             recent_actions.append(f"Finished {jtitle} for {int(p.get('pay', 0))} scrip ({when_short}).")
 
     # Active jobs
@@ -352,14 +385,14 @@ def build_recap(
             total_m = int(j["duration_hours"]) * 60
             worked_m = shift_attended_minutes(conn, j, viewer_id, now)
             doing.append(
-                f"Active shift: {j['title']} at {_name_for_entity(conn, j['location_id'])} "
+                f"Active shift: {j['title']} at {_cached_entity_name(j['location_id'])} "
                 f"({worked_m}m worked, {max(0, total_m - worked_m)}m left)."
             )
         elif j["job_kind"] == "delivery":
             due_bit = f" by {format_human_time(j['due_at'])}" if j["due_at"] else ""
             doing.append(
-                f"Active delivery: {j['title']} to {_name_for_entity(conn, j['recipient_id'])} "
-                f"at {_name_for_entity(conn, j['destination_place_id'])}{due_bit}."
+                f"Active delivery: {j['title']} to {_cached_entity_name(j['recipient_id'])} "
+                f"at {_cached_entity_name(j['destination_place_id'])}{due_bit}."
             )
         else:
             doing.append(f"Active job: {j['title']} ({int(j['pay'])} scrip).")
@@ -370,11 +403,11 @@ def build_recap(
     open_promises = view_promises(conn, viewer_id, open_only=True, storyteller=False)["promises"]
     promise_lines: list[str] = []
     for pr in open_promises:
-        to_name = _name_for_entity(conn, pr["to"])
+        to_name = _cached_entity_name(pr["to"])
         due_bit = f" (due {format_human_time(pr['due_at'])})" if pr.get("due_at") else ""
         appt = get_attribute(conn, viewer_id, f"appointment:{pr['id']}", None)
         if isinstance(appt, dict):
-            place_label = appt.get("place_name") or _name_for_entity(conn, appt.get("place_id"))
+            place_label = appt.get("place_name") or _cached_entity_name(appt.get("place_id"))
             req_label = protect_player_text(str(appt.get("request") or pr["text"] or ""))
             st_label = appt.get("status") or "scheduled"
             when_bit = f" at {format_human_time(pr['due_at'])}" if pr.get("due_at") else ""
@@ -384,7 +417,7 @@ def build_recap(
         else:
             pr_text = str(pr.get("text") or "")
             if pr.get("by") and pr["by"] != viewer_id:
-                by_name = _name_for_entity(conn, pr["by"])
+                by_name = _cached_entity_name(pr["by"])
                 promise_lines.append(f"{by_name} promised you: {pr_text}{due_bit}.")
             else:
                 promise_lines.append(f"You promised {to_name}: {pr_text}{due_bit}.")
@@ -396,10 +429,10 @@ def build_recap(
         if d.get("status") != "open":
             continue
         if d["debtor_account_id"] == viewer_id:
-            cred = _name_for_entity(conn, d["creditor_account_id"])
+            cred = _cached_entity_name(d["creditor_account_id"])
             obligation_lines.append(f"You owe {cred} {int(d['remaining'])} scrip ({d['reason']}).")
         elif d["creditor_account_id"] == viewer_id:
-            debtor = _name_for_entity(conn, d["debtor_account_id"])
+            debtor = _cached_entity_name(d["debtor_account_id"])
             obligation_lines.append(f"{debtor} owes you {int(d['remaining'])} scrip ({d['reason']}).")
 
     contracts_view = view_contracts(conn, viewer_id, storyteller=False)["contracts"]
@@ -412,8 +445,8 @@ def build_recap(
             )
 
     # People met
-    met_ids = sorted(met_person_ids(conn, viewer_id))
-    people_met = [_name_for_entity(conn, mid) for mid in met_ids]
+    met_ids = sorted(recap_ctx.met_ids)
+    people_met = [_cached_entity_name(mid) for mid in met_ids]
 
     if changes:
         sentences.append("What changed: " + " ".join(changes[-6:]))
@@ -438,4 +471,4 @@ def build_recap(
         "people_met": people_met,
         "sentences": sentences,
     }
-    return project_output_for_viewer(conn, viewer_id, result, storyteller=False)
+    return project_output_for_viewer(conn, viewer_id, result, storyteller=False, _ctx=recap_ctx)

@@ -973,6 +973,56 @@ class VisibilityTests(unittest.TestCase):
         self.assertEqual(_cli(save, "talk", "dov-amadi", "--topic", "Wanjiru door").returncode, 0)
         self.assertEqual(_cli(save, "why", "pm-seal-leaking-vacuum").returncode, 0)
 
+    def test_seventh_review_finding_05_views_load_once_and_slice_before_projecting(self) -> None:
+        """Finding 5: view_history, view_scene, and build_recap load projection metadata once per call and slice before projecting."""
+        from unittest import mock
+        import methuselah.recap as recap_mod
+        import methuselah.visibility as vis_mod
+
+        save = self._new_save("finding-05-speed.db", seed=1)
+        with Engine(save) as eng:
+            for _ in range(15):
+                eng.move("docks-concourse")
+                eng.move("wanjiru-counter")
+
+            # 1) view_history(limit=5) slices BEFORE projecting and parses bundle at most once
+            orig_ref_map = vis_mod._authored_referred_as_map
+            orig_proj = vis_mod.project_output_for_viewer
+            ref_calls = 0
+            proj_calls = 0
+
+            def count_ref(c):
+                nonlocal ref_calls
+                ref_calls += 1
+                return orig_ref_map(c)
+
+            def count_proj(*args, **kwargs):
+                nonlocal proj_calls
+                proj_calls += 1
+                return orig_proj(*args, **kwargs)
+
+            with (
+                mock.patch.object(vis_mod, "_authored_referred_as_map", side_effect=count_ref),
+                mock.patch.object(vis_mod, "project_output_for_viewer", side_effect=count_proj),
+            ):
+                hist = vis_mod.view_history(eng.conn, "kash", limit=5)
+            self.assertEqual(len(hist["events"]), 5)
+            self.assertEqual(ref_calls, 1)
+            self.assertEqual(proj_calls, 5)
+
+            # 2) view_scene parses referred_as at most once per call
+            ref_calls = 0
+            prow = eng.conn.execute("SELECT * FROM people WHERE id = 'kash'").fetchone()
+            with mock.patch.object(vis_mod, "_authored_referred_as_map", side_effect=count_ref):
+                vis_mod.view_scene(eng.conn, prow, eng._current_time(), eng._game_minute())
+            self.assertLessEqual(ref_calls, 1)
+
+            # 3) build_recap parses referred_as at most once per call
+            ref_calls = 0
+            with mock.patch.object(vis_mod, "_authored_referred_as_map", side_effect=count_ref):
+                recap_mod.build_recap(eng.conn, "kash")
+            self.assertLessEqual(ref_calls, 1)
+
 
 if __name__ == "__main__":
     unittest.main()
