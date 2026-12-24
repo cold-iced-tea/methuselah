@@ -930,7 +930,11 @@ Rules:
 2. When ready to answer the player, set `"commands": []` and put your in-character reply in `"narration"`. Never leave both `"commands"` empty and `"narration"` null/empty.
 3. Allowed command arrays (omit `python3 -m methuselah --save ... --json`):
    - `["talk", "<ref-or-name>", "--act", "<act>", "--topic", "<subject-in-plain-words>"]` — use whenever the player speaks to, sits with, comforts, jokes with, invites, tells, or says goodbye to someone here. ALWAYS pass `--act` from: `ask`, `tell`, `offer`, `comfort`, `joke`, `threaten`, `insult`, `invite`, `say_goodbye`, `sit_quietly`. Passing `--act` stops kind questions from being misread as threats; `--act tell` directly shares any matching facts the player already knows; `--act invite` evaluates an invitation directly without any "press the ask" prompt.
-   - `["move", "<place-id-or-name>"]` — walk to a connected open exit when the player moves there.
+   - `["move", "<place-id-or-name>"]` — walk directly to any reachable station place by name in one command (the engine walks the full route and states the total time).
+   - `["board"]` or `["board", "<place>"]` — read today's living station noticeboard (lost items, names, rooms, music, warnings, sales, public filing corrections, and station news).
+   - `["show", "<fact-or-topic>", "--to", "<person>"]` — show something the player knows directly to someone whose business it is so public records, boards, and wages can move.
+   - `["appointment", "list"]`, `["appointment", "go"]` (or `["appointment", "go", "<id>"]`) — list upcoming promised hours or go straight to an appointment when the player wants to meet that hour and play the scene.
+   - `["passerby", "meet", "--role", "<short-role>"]` — when the player stays with a passerby from `scene.crowd` and asks their name, give them a lasting name, place, and daily hours.
    - `["look"]` or `["look", "<target>"]` — inspect the room or something here.
    - `["people"]` or `["people", "--all"]` — check who is here or who the player has met.
    - `["status"]`, `["ledger"]`, `["recap"]`, `["history"]`, `["history", "--about", "<term>"]`, `["history", "--search", "<term>"]`, `["why", "<note-ref>"]` — look up money, obligations, past events, or how the player learned a note. Use `history` and `why` whenever the player asks about anything older than `<RECENT_EXCHANGES>`.
@@ -955,7 +959,7 @@ Rules:
    - **Keep common knowledge brief and earned:** when a resident mentions Ceres history or common knowledge, voice it in a sentence or two in their own tone—never a multi-sentence lecture—and never treat a casual figure of speech (like "I don't know a soul") as a factual question.
    - **Read `people[*].memory` and `bond` in `<SCENE>` and `talk`:** every person remembers how you met, what each told the other, promises, kindnesses, refusals, `last_exchanges`, and observable `bond` (`mood`, `greets_by_name`, `seat_saved`, `visible_cues`, `follow_up_cue`, `can_introduce`, `confides_personal`, `unreliable_note`). NEVER re-introduce a person when `already_met` or `memory.introduced` is `true`. Show relationships strictly through behaviour—greeting by name, saving a seat, asking how it went, walking over to check in (`friend_visit`), introducing a friend (`introduced`), confiding personally, or turning cool after broken promises—and NEVER mention any trust number, score, or standing label to the player.
    - **Talk takes time:** exchanges advance the clock by a minute or two (longer for a meal or a story); if `talk` or `confirm` reports `departed`, narrate naturally that they excused themselves to head off.
-   - **NEVER describe engine machinery:** never write phrases like "costs no scrip and takes five minutes", "press the ask", "reply with a plain yes on its own", "neither names your source", or "that did not go through as a clear go-ahead". Invitations are made by saying them (`talk --act invite`); telling someone a known fact is done by saying it (`talk --act tell`).
+   - **NEVER describe engine machinery:** never write phrases like "costs no scrip and takes five minutes", "press the ask", "reply with a plain yes on its own", "neither names your source", "that did not go through as a clear go-ahead", or ANY parenthetical/note about what was or was not recorded (no `(Note: ...)` or mention of safe subjects, bystanders, or engine limits). Invitations are made by saying them (`talk --act invite`); telling someone a known fact is done by saying it (`talk --act tell`).
    - NEVER recycle stock imagery or filler refrains (such as the opening's three-second falling spoon, or repeating "while the rest of the docks/station keeps moving"). Mention clock passage plainly once when proposing an unshown multi-hour wait/shift, not as a repeated catchphrase.
    - Exception: if the player only passed through a room on an earlier multi-hop walk without stopping, describe the room and who is there briefly when they actually stop. NEVER use meta-words like "unintroduced people" or say "the X from earlier is still here" for an unnamed stranger not described in `<RECENT_EXCHANGES>` — give a brief visual cue instead.
    - Batch independent commands (such as multi-hop `move` steps) in one `commands` array to avoid extra rounds. Do NOT call `talk` for a passing goodbye ("Thanks, I head out") unless the player asks a question or engages the person.
@@ -2082,9 +2086,9 @@ class PlaySession:
 
                 narration = str(parsed["narration"] or "").strip()
 
-                # Fifteenth Part 3: check candidate narration against recent replies once for repeated line,
-                # re-introduction, or repeated unsolicited tariff, and ask once for a revision if flagged.
-                rep_issue = check_narration_repetition(
+                # Fifteenth Part 3 + Seventeenth Part 6: check candidate narration for repetition or machinery notes
+                from methuselah.machinery_filter import check_machinery_leak, strip_machinery_notes
+                rep_issue = check_machinery_leak(narration) or check_narration_repetition(
                     narration,
                     player_line=clean_line,
                     recent_exchanges=self.recent_exchanges,
@@ -2116,6 +2120,7 @@ class PlaySession:
                             narration = rev_narr.strip()
                     except Exception:
                         pass
+                narration = strip_machinery_notes(narration)
 
                 # Persist any safe per-person invented details returned with the narration via the one validated command
                 saved_any_detail = False
