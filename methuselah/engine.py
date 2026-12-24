@@ -2412,7 +2412,10 @@ class Engine:
                     resp["topics"] = [react_entry]
                 resp["outcome"] = "answered"
             contra = contradiction_talk_context(
-                self.conn, npc_id=str(npc["id"]), topic=topic or subject
+                self.conn,
+                npc_id=str(npc["id"]),
+                topic=topic or subject,
+                player_id=str(player["id"]),
             )
             if not rec_reacts and contra is not None and contra.get("suppress_stale_cards"):
                 resp["contradiction_update"] = contra
@@ -2422,12 +2425,28 @@ class Engine:
                         t for t in (resp.get("topics") or [])
                         if not any(
                             phrase in str(t.get("says") or "").lower()
-                            for phrase in ("honest ship", "tight margins", "inspected clean")
+                            for phrase in ("honest ship", "tight margins", "inspected clean", "prospectus", "addendum for", "drift")
                         )
                     ]
+                    if not resp["topics"] and resp.get("outcome") == "answered":
+                        resp["outcome"] = "repeated"
                 elif resp.get("outcome") in ("answered", "repeated", "no_answer", "told"):
                     resp["topics"] = [{"says": contra["says"], "reveals": None}]
                     resp["outcome"] = "answered"
+                    ckey = str(contra.get("contra_key") or "").strip()
+                    if ckey:
+                        self.log.append(
+                            sim_time=start_time,
+                            event_type="dialogue_talked",
+                            actor_id=str(player["id"]),
+                            location_id=str(player["location_id"]),
+                            visibility="system",
+                            payload={
+                                "person_id": str(npc["id"]),
+                                "topic": "",
+                                "delivered_topics": [ckey],
+                            },
+                        )
             heir_reply = improvise.heir_talk_reaction(
                 self, player_id=player["id"], npc_id=npc["id"], topic=topic, now=start_time
             )

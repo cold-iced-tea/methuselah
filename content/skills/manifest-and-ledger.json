@@ -36,10 +36,14 @@
   ],
   "noticed_cues": {
     "novice": [
-      "You match barcode strips line by line and still lose your place twice."
+      "You match barcode strips line by line and still lose your place twice.",
+      "You re-add the column of crate weights twice before stamping the slip.",
+      "A smeared bay code forces you to walk back to the rack to confirm the bin."
     ],
     "hand": [
-      "You spot mismatched bay tags before the crate even leaves the sorting rack."
+      "You spot mismatched bay tags before the crate even leaves the sorting rack.",
+      "Your pen ticks through freight tallies in steady rhythm without losing the row.",
+      "You catch a transposed berth number on the manifest before it hits the out-tray."
     ],
     "competent": [
       "You cross-check gross mass against unit counts in your head as you stamp."

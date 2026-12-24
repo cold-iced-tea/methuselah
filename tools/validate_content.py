@@ -2662,7 +2662,7 @@ def validate_common_knowledge(
                     errors.append(f"common '{cid}': opinions[{oidx}].held_by must be non-empty list")
                 else:
                     for sel in hb:
-                        if not isinstance(sel, str) or ":" not in sel or sel.split(":", 1)[0] not in {"traits", "skills", "districts"}:
+                        if not isinstance(sel, str) or ":" not in sel or sel.split(":", 1)[0] not in {"traits", "skills", "districts", "people"}:
                             errors.append(f"common '{cid}': opinions[{oidx}].held_by invalid selector '{sel}'")
                 osays = o.get("says")
                 if not isinstance(osays, str) or not osays.strip():

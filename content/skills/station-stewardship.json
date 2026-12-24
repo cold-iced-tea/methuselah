@@ -23,10 +23,14 @@
   ],
   "noticed_cues": {
     "novice": [
-      "You spend half your corridor run figuring out which breaker feeds which pod strip."
+      "You spend half your corridor run figuring out which breaker feeds which pod strip.",
+      "A stubborn curtain clip snaps free and drifts toward the ceiling grill before you catch it.",
+      "You check the mop bucket latch twice so greywater doesn't bead into the corridor."
     ],
     "hand": [
-      "You clear clogged greywater traps and sticky pod curtains cleanly on the first pass."
+      "You clear clogged greywater traps and sticky pod curtains cleanly on the first pass.",
+      "You swap out a humming corridor strip light in two minutes without waking the night shift.",
+      "You spot a weeping pipe union behind the washroom panel before a puddle even forms."
     ],
     "competent": [
       "You spot wet condensation behind deck panels before mold or rust takes hold."

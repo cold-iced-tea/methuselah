@@ -2241,6 +2241,36 @@
             "type": "ship_status",
             "ship": "$ship",
             "status": "berthed"
+          },
+          {
+            "type": "not",
+            "cond": {
+              "type": "contract_status",
+              "contract": "$applicant_berth",
+              "status": "active"
+            }
+          }
+        ],
+        "reveals": null
+      },
+      {
+        "ask": [
+          "ship",
+          "$ship",
+          "cargo",
+          "$berth"
+        ],
+        "says": "She's an honest ship. Tight margins, same as every independent along this arm — the crew list is closed now, and we're sealing cargo ahead of undocking.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "berthed"
+          },
+          {
+            "type": "contract_status",
+            "contract": "$applicant_berth",
+            "status": "active"
           }
         ],
         "reveals": null
@@ -4412,10 +4442,41 @@
             "type": "fact_visible",
             "fact": "$leak_fact",
             "hidden": true
+          },
+          {
+            "type": "not",
+            "cond": {
+              "type": "contract_status",
+              "contract": "$applicant_berth",
+              "status": "active"
+            }
           }
         ],
         "reveals": "$clean_inspection_fact",
         "conveys": "$applicant said the $port_office file shows the ship inspected clean and that he is thinking of signing onto the berth."
+      },
+      {
+        "ask": [
+          "$ship",
+          "berth",
+          "ship",
+          "hauler",
+          "leave"
+        ],
+        "says": "My name's already down on $ship's sheet — nine weeks out, $ship.berth_pay on return. Just stowing my kit before departure.",
+        "when": [
+          {
+            "type": "ship_status",
+            "ship": "$ship",
+            "status": "berthed"
+          },
+          {
+            "type": "contract_status",
+            "contract": "$applicant_berth",
+            "status": "active"
+          }
+        ],
+        "reveals": null
       },
       {
         "ask": [

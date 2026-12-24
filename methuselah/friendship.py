@@ -625,14 +625,24 @@ def relationship_profile(
     greets_by_name = standing in ("familiar", "friend", "confidant")
     seat_saved = standing in ("familiar", "friend", "confidant")
 
+    gap_seconds = 0.0
+    crossed_day = False
+    if stats.get("last_talk_time") and sim_time:
+        try:
+            gap_seconds = (parse_sim_time(sim_time) - parse_sim_time(str(stats["last_talk_time"]))).total_seconds()
+        except (ValueError, TypeError):
+            gap_seconds = 0.0
+        crossed_day = str(sim_time)[:10] > str(stats["last_talk_time"])[:10]
+    meaningful_gap = (not stats.get("last_talk_time")) or (gap_seconds >= 7200) or (crossed_day and gap_seconds >= 1800)
+
     follow_up_cue: str | None = None
-    if standing in ("familiar", "friend", "confidant"):
+    if standing in ("familiar", "friend", "confidant") and meaningful_gap:
         if stats["last_kept_text"]:
-            follow_up_cue = f"Warmly note that they kept their word ({stats['last_kept_text'][:80]}) and ask how things have been going."
+            follow_up_cue = f"Warmly note that they kept their word ({stats['last_kept_text'][:80]})."
         elif answers:
-            follow_up_cue = f"Remember what they told you earlier ('{answers[-1]['answer'][:70]}') and ask how things went."
+            follow_up_cue = f"Remember what they told you earlier ('{answers[-1]['answer'][:70]}') if it fits naturally."
         elif stats["last_subject"]:
-            follow_up_cue = f"Ask naturally how things went since you last spoke."
+            follow_up_cue = "Pick up easily where you left off without starting over like strangers."
 
     # Friend introduction/vouch cue from public life.likes (never leaks unmet full names!)
     can_introduce: dict[str, Any] | None = None
@@ -685,22 +695,48 @@ def relationship_profile(
 
     visible_cues: list[str] = []
     if standing == "strained":
-        visible_cues.append("stays cool and brief; does not save you a seat or warm up easily")
+        visible_cues.append("stays cool and brief; keeps distance")
     else:
+        import hashlib as _hashlib
+
+        cue_seed = int(_hashlib.sha256(npc_id.encode("utf-8")).hexdigest()[:8], 16)
         if greets_by_name:
-            visible_cues.append("greets you by name")
+            greet_pool = (
+                "uses your name easily",
+                "gives you an easy nod by name",
+                "drops the formal tone and uses your name",
+            )
+            visible_cues.append(greet_pool[cue_seed % len(greet_pool)])
         if seat_saved:
-            visible_cues.append("saves you a seat or makes room beside them")
+            job_place = str(npc_row["job_place_id"] or "")
+            if job_place in ("wanjiru-counter", "hiring-hall", "port-office", "claims-exchange", "civic-registry"):
+                warm_pool = (
+                    "pauses their desk work and leans in to listen",
+                    "waves you up to the rail ahead of the line",
+                    "clears a corner of the counter for you",
+                )
+            elif job_place in ("repair-yard", "air-plant-annex", "docks-concourse", "berth-14", "berths-north"):
+                warm_pool = (
+                    "sets their work aside a moment when you walk up",
+                    "steps out of the traffic lane to talk properly",
+                    "gives you an unhurried nod like a fellow dock hand",
+                )
+            else:
+                warm_pool = (
+                    "makes room beside them without fuss",
+                    "lowers their voice into easy neighbourly talk",
+                    "shifts aside to give you a spot to lean",
+                )
+            visible_cues.append(warm_pool[(cue_seed // 3) % len(warm_pool)])
         if follow_up_cue:
-            visible_cues.append("asks how things went since you last spoke")
-        elif introduced and stats.get("last_talk_time") and sim_time:
-            try:
-                gap_s = (parse_sim_time(sim_time) - parse_sim_time(str(stats["last_talk_time"]))).total_seconds()
-            except (ValueError, TypeError):
-                gap_s = 0.0
-            crossed_d = str(sim_time)[:10] > str(stats["last_talk_time"])[:10]
-            if gap_s >= 7200 or (crossed_d and gap_s >= 1800):
-                visible_cues.append("acknowledges your recent talk when crossing paths again")
+            if stats["last_kept_text"]:
+                visible_cues.append("clearly remembers you kept your word")
+            elif answers:
+                visible_cues.append("remembers what you told them earlier")
+            elif crossed_day:
+                visible_cues.append("picks up easily from your earlier talk")
+        elif introduced and meaningful_gap:
+            visible_cues.append("acknowledges your recent talk when crossing paths again")
         if can_introduce and not can_introduce.get("already_vouched"):
             visible_cues.append(f"happy to introduce you to {can_introduce['who']}")
         if confides_personal:
@@ -1014,11 +1050,31 @@ def maybe_friend_comes_to_find_player(
         if get_attribute(conn, player_id, f"friend_visit:{nid}:{day_str}", False):
             continue
         prof = relationship_profile(conn, player_id, npc, sim_time)
-        if prof["standing"] not in ("friend", "confidant"):
-            continue
         stats = _interaction_stats(conn, player_id, nid)
         last_t = stats.get("last_talk_time")
         if not last_t:
+            continue
+        eligible_familiar = (
+            prof["standing"] == "familiar"
+            and stats["promises_kept"] >= 1
+            and _current_trust(conn, nid, player_id) >= 12
+            and sim_time[:10] > str(last_t)[:10]
+        )
+        if prof["standing"] not in ("friend", "confidant") and not eligible_familiar:
+            continue
+        has_pending_remark = (
+            conn.execute(
+                """
+                SELECT 1 FROM thread_remarks
+                WHERE person_id = ? AND spoken_at IS NULL
+                  AND (target_player_id IS NULL OR target_player_id = ?)
+                LIMIT 1
+                """,
+                (nid, player_id),
+            ).fetchone()
+            is not None
+        )
+        if has_pending_remark:
             continue
         gap_hours = (now_dt - parse_sim_time(last_t)).total_seconds() / 3600.0
         if gap_hours < 14.0:

@@ -24,6 +24,7 @@ from methuselah.refs import person_ref_token
 from methuselah.world import effective_person_location, get_meta
 
 PRIORITY_LIFE_TICK = 69
+FIRST_LIFE_TICK_DAYS = 2
 LIFE_TICK_INTERVAL_DAYS = 21
 MAX_LIFE_TICKS = 160
 
@@ -323,7 +324,7 @@ def initialize_resident_lives(
             event_log,
             sim_time=start_time,
             due_id="life_tick:1",
-            due_time=add_duration(start_time, hours=LIFE_TICK_INTERVAL_DAYS * 24),
+            due_time=add_duration(start_time, hours=FIRST_LIFE_TICK_DAYS * 24),
             priority=PRIORITY_LIFE_TICK,
             kind="life_tick",
             payload={"tick_index": 1},

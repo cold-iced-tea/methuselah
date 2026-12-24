@@ -36,10 +36,14 @@
   ],
   "noticed_cues": {
     "novice": [
-      "You brace your boots hard against the deck strips before every push."
+      "You brace your boots hard against the deck strips before every push.",
+      "A drifting crate corner bumps your forearm before you snag the guide rail.",
+      "You double-check the ratchet buckle twice to make sure the web strap won't slip."
     ],
     "hand": [
-      "You spot a loose strap buckle by sound before the pallet starts to yaw."
+      "You spot a loose strap buckle by sound before the pallet starts to yaw.",
+      "You guide the heavy ice drum onto the chalk mark with one light tap of your heel.",
+      "Your tie-downs cinch tight on the first pull without chewing the crate lip."
     ],
     "competent": [
       "You read a pallet's center of mass from its frost line and brake it cleanly with half the effort."

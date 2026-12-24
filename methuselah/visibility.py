@@ -528,8 +528,30 @@ def latest_belief_for_relay(
     return belief_arg, raw_text
 
 
+def _dedup_viewer_claims_preserve_sources(eff_claims: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep every distinct source (with its earliest/latest timestamp) in chronological order.
+
+    Private sources stay masked via `safe_source_label` ('private source') and are NEVER
+    erased just because a later public source also confirmed the same note.
+    """
+    kept: list[dict[str, Any]] = []
+    seen_pairs: set[tuple[str, str]] = set()
+    for c in eff_claims:
+        src_lbl = safe_source_label(c)
+        # Group repeated identical claims from the same speaker/source while keeping distinct sources
+        dedup_key = (
+            src_lbl,
+            str(c.get("source_person_id") or "") if not c.get("keep_source_private") else "__private__",
+        )
+        if dedup_key in seen_pairs:
+            continue
+        seen_pairs.add(dedup_key)
+        kept.append(c)
+    return kept
+
+
 def known_facts_for_viewer(conn: sqlite3.Connection, viewer_id: str) -> list[dict[str, Any]]:
-    """Build player-safe known_facts list for `brief`, respecting per-source privacy changes."""
+    """Build player-safe known_facts list for `brief`, preserving every distinct source safely."""
     all_raw = person_claims(conn, viewer_id)
     raw_by_fact: dict[str, list[dict[str, Any]]] = {}
     for cl in all_raw:
@@ -545,15 +567,19 @@ def known_facts_for_viewer(conn: sqlite3.Connection, viewer_id: str) -> list[dic
         non_priv = [c for c in eff_list if not c["keep_source_private"]]
         chosen_src = non_priv[-1] if non_priv else eff_list[-1]
         latest_belief = raw_by_fact[fid][-1]["belief"]
-        known_facts.append(
-            {
-                "fact": fid,
-                "note": fact_note_ref(conn, fid),
-                "belief": latest_belief,
-                "source": safe_source_label(chosen_src),
-                "time": chosen_src["learned_at"],
-            }
-        )
+        distinct = _dedup_viewer_claims_preserve_sources(eff_list)
+        entry: dict[str, Any] = {
+            "fact": fid,
+            "note": fact_note_ref(conn, fid),
+            "belief": latest_belief,
+            "source": safe_source_label(chosen_src),
+            "time": chosen_src["learned_at"],
+            "sources": [
+                {"source": safe_source_label(c), "time": c["learned_at"]}
+                for c in distinct
+            ],
+        }
+        known_facts.append(entry)
     return known_facts
 
 
@@ -572,11 +598,7 @@ def view_why(
         real_fact_id = fact["id"]
         raw_claims = person_claims(conn, viewer_id, real_fact_id)
         eff_claims = effective_claims_for_viewer(conn, viewer_id, real_fact_id)
-        non_priv = [c for c in eff_claims if not c["keep_source_private"]]
-        if non_priv:
-            visible_claims = non_priv
-        else:
-            visible_claims = eff_claims
+        visible_claims = _dedup_viewer_claims_preserve_sources(eff_claims)
         chain = [
             {
                 "belief": c["belief"],
@@ -737,6 +759,150 @@ def validate_live_interaction(
     return npc_loc, npc_act
 
 
+def berth_ship_link_for_viewer(
+    conn: sqlite3.Connection,
+    ship_id: str | None,
+    met_ids: set[str],
+    *,
+    storyteller: bool = False,
+) -> dict[str, Any] | None:
+    """Return public ship/departure/met-contact linkage for a ship or berth job (zero unmet name leaks)."""
+    if not ship_id:
+        return None
+    srow = conn.execute("SELECT * FROM ships WHERE id = ?", (ship_id,)).fetchone()
+    if srow is None:
+        return None
+
+    departs_at: str | None = None
+    due_row = conn.execute(
+        """
+        SELECT due_time FROM due_events
+        WHERE status = 'pending' AND kind = 'ship_departure'
+          AND json_extract(payload_json, '$.ship_id') = ?
+        ORDER BY due_time ASC LIMIT 1
+        """,
+        (ship_id,),
+    ).fetchone()
+    if due_row is not None and due_row["due_time"]:
+        departs_at = str(due_row["due_time"])
+    else:
+        tt_row = conn.execute(
+            "SELECT first_departure_at FROM ship_timetable WHERE ship_id = ? ORDER BY id ASC LIMIT 1",
+            (ship_id,),
+        ).fetchone()
+        if tt_row is not None and tt_row["first_departure_at"]:
+            departs_at = str(tt_row["first_departure_at"])
+
+    member_ids: list[str] = []
+    if srow["captain_id"]:
+        member_ids.append(str(srow["captain_id"]))
+    try:
+        for cid in json.loads(srow["crew_ids_json"] or "[]"):
+            if isinstance(cid, dict):
+                pid = str(cid.get("person") or cid.get("id") or "")
+            else:
+                pid = str(cid or "")
+            if pid and pid not in member_ids:
+                member_ids.append(pid)
+    except (ValueError, TypeError):
+        pass
+
+    contacts: list[dict[str, str]] = []
+    for pid in member_ids:
+        if not storyteller and pid not in met_ids:
+            continue
+        prow = conn.execute("SELECT id, name, job_title, role FROM people WHERE id = ?", (pid,)).fetchone()
+        if prow is None:
+            continue
+        contacts.append(
+            {
+                "id": str(prow["id"]),
+                "name": str(prow["name"]),
+                "role": str(prow["job_title"] or prow["role"] or ("Captain" if pid == srow["captain_id"] else "Crew")),
+            }
+        )
+
+    out: dict[str, Any] = {
+        "ship_id": str(srow["id"]),
+        "ship_name": str(srow["name"]),
+        "berth": srow["berth_place_id"],
+        "status": str(srow["status"]),
+    }
+    if departs_at:
+        out["departs_at"] = departs_at
+    if contacts:
+        out["contacts"] = contacts
+    return out
+
+
+def _ship_id_for_berth_job(conn: sqlite3.Connection, job_row: sqlite3.Row) -> str | None:
+    if job_row["job_kind"] != "berth":
+        return None
+    if "subject_id" in job_row.keys() and job_row["subject_id"]:
+        sid = str(job_row["subject_id"])
+        if conn.execute("SELECT 1 FROM ships WHERE id = ?", (sid,)).fetchone():
+            return sid
+    jid = str(job_row["id"] or "")
+    for srow in conn.execute("SELECT id FROM ships ORDER BY length(id) DESC").fetchall():
+        sid = str(srow["id"])
+        if jid == sid or jid.startswith(f"{sid}-"):
+            return sid
+    return None
+
+
+def _ship_links_by_person_id(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+    """Map crew/captain person_id -> {ship_id, ship_name, departs_at, open_berths}."""
+    links: dict[str, dict[str, Any]] = {}
+    open_berths_by_ship: dict[str, list[str]] = {}
+    for jrow in conn.execute("SELECT id, subject_id, job_kind FROM jobs WHERE status = 'open' AND job_kind = 'berth' ORDER BY id ASC").fetchall():
+        sid = _ship_id_for_berth_job(conn, jrow)
+        if sid:
+            open_berths_by_ship.setdefault(sid, []).append(str(jrow["id"]))
+
+    for srow in conn.execute("SELECT * FROM ships ORDER BY id ASC").fetchall():
+        sid = str(srow["id"])
+        departs_at: str | None = None
+        due_row = conn.execute(
+            """
+            SELECT due_time FROM due_events
+            WHERE status = 'pending' AND kind = 'ship_departure'
+              AND json_extract(payload_json, '$.ship_id') = ?
+            ORDER BY due_time ASC LIMIT 1
+            """,
+            (sid,),
+        ).fetchone()
+        if due_row is not None and due_row["due_time"]:
+            departs_at = str(due_row["due_time"])
+        else:
+            tt_row = conn.execute(
+                "SELECT first_departure_at FROM ship_timetable WHERE ship_id = ? ORDER BY id ASC LIMIT 1",
+                (sid,),
+            ).fetchone()
+            if tt_row is not None and tt_row["first_departure_at"]:
+                departs_at = str(tt_row["first_departure_at"])
+        member_ids: list[str] = []
+        if srow["captain_id"]:
+            member_ids.append(str(srow["captain_id"]))
+        try:
+            for cid in json.loads(srow["crew_ids_json"] or "[]"):
+                pid = str(cid.get("person") or cid.get("id") or "") if isinstance(cid, dict) else str(cid or "")
+                if pid and pid not in member_ids:
+                    member_ids.append(pid)
+        except (ValueError, TypeError):
+            pass
+        info: dict[str, Any] = {
+            "ship_id": sid,
+            "ship_name": str(srow["name"]),
+        }
+        if departs_at:
+            info["departs_at"] = departs_at
+        if open_berths_by_ship.get(sid):
+            info["open_berths"] = list(open_berths_by_ship[sid])
+        for pid in member_ids:
+            links[pid] = dict(info)
+    return links
+
+
 def view_people(
     conn: sqlite3.Connection,
     viewer_id: str,
@@ -748,6 +914,7 @@ def view_people(
 ) -> dict[str, Any]:
     """Return people visible to viewer_id (present only, or present + met with --all)."""
     met_ids = met_person_ids(conn, viewer_id)
+    ship_links = _ship_links_by_person_id(conn) if show_all else {}
     people_list: list[dict[str, Any]] = []
     if show_all:
         rows = conn.execute(
@@ -759,18 +926,19 @@ def view_people(
             here = r["status"] == "alive" and loc == place_id
             if not storyteller and not here and r["id"] not in met_ids:
                 continue
-            people_list.append(
-                format_person_for_viewer(
-                    r,
-                    met_ids,
-                    seen_as=effective_person_seen_as(conn, r, sim_time) if (here or storyteller) else None,
-                    activity=act,
-                    include_live_activity=here or storyteller,
-                    show_status=True,
-                    is_here=here,
-                    storyteller=storyteller,
-                )
+            entry = format_person_for_viewer(
+                r,
+                met_ids,
+                seen_as=effective_person_seen_as(conn, r, sim_time) if (here or storyteller) else None,
+                activity=act,
+                include_live_activity=here or storyteller,
+                show_status=True,
+                is_here=here,
+                storyteller=storyteller,
             )
+            if (storyteller or r["id"] in met_ids) and r["id"] in ship_links:
+                entry.update(ship_links[str(r["id"])])
+            people_list.append(entry)
     else:
         for r, _, act in people_at_place(conn, place_id, sim_time, exclude_id=viewer_id):
             people_list.append(
@@ -1984,6 +2152,16 @@ def view_jobs(
             item["due_at"] = r["due_at"]
         if r["notes"]:
             item["notes"] = r["notes"]
+        if r["job_kind"] == "berth":
+            sid = _ship_id_for_berth_job(conn, r)
+            slink = berth_ship_link_for_viewer(conn, sid, met_ids, storyteller=storyteller)
+            if slink is not None:
+                item["ship_id"] = slink["ship_id"]
+                item["ship_name"] = slink["ship_name"]
+                if slink.get("departs_at"):
+                    item["departs_at"] = slink["departs_at"]
+                if slink.get("contacts"):
+                    item["contacts"] = slink["contacts"]
         if storyteller and r["holder_id"]:
             item["holder"] = r["holder_id"]
         return item
@@ -2318,6 +2496,32 @@ _PLAYER_VISIBLE_EVENT_TYPES_SQL = ",".join(
 )
 
 
+def _extract_searchable_values(obj: Any, *, met_names: dict[str, str] | None = None) -> str:
+    """Collect searchable leaf values from an event dict, NEVER matching JSON key names like 'lines'."""
+    parts: list[str] = []
+
+    def _walk(val: Any) -> None:
+        if val is None or isinstance(val, bool):
+            return
+        if isinstance(val, str):
+            parts.append(val)
+            if "-" in val or "_" in val:
+                parts.append(val.replace("-", " ").replace("_", " "))
+            if met_names and val in met_names:
+                parts.append(met_names[val])
+        elif isinstance(val, (int, float)):
+            parts.append(str(val))
+        elif isinstance(val, list):
+            for item in val:
+                _walk(item)
+        elif isinstance(val, dict):
+            for v in val.values():
+                _walk(v)
+
+    _walk(obj)
+    return " ".join(parts).lower()
+
+
 def view_history(
     conn: sqlite3.Connection,
     viewer_id: str,
@@ -2366,7 +2570,12 @@ def view_history(
                     "payload": json.loads(r["payload_json"]),
                 }
                 entry = resolve_person_tokens(conn, viewer_id, entry, storyteller=True)
-                blob = json.dumps(entry).lower()
+                all_names = {
+                    str(pr["id"]): str(pr["name"])
+                    for pr in conn.execute("SELECT id, name FROM people").fetchall()
+                    if pr["name"]
+                }
+                blob = _extract_searchable_values(entry, met_names=all_names)
                 if about_low and about_low not in blob:
                     continue
                 if search_low and search_low not in blob:
@@ -2469,6 +2678,11 @@ def view_history(
         # Fourth review Finding 11: finalize viewer projection BEFORE matching --about / --search
         # so hidden unmet IDs/names never match and displayed opaque refs DO match.
         # Reuse `ctx` so metadata is loaded once per call, and stop as soon as `limit` match.
+        met_names_map = {
+            pid: pname
+            for pid, (pname, _pref, pstatus) in ctx.people_map.items()
+            if pname and (pid in met_ids or pstatus != "alive")
+        }
         for r in cur:
             entry = _project_event_for_viewer(
                 conn,
@@ -2486,7 +2700,7 @@ def view_history(
             if entry is None:
                 continue
             entry = project_output_for_viewer(conn, viewer_id, entry, storyteller=False, _ctx=ctx)
-            blob = json.dumps(entry).lower()
+            blob = _extract_searchable_values(entry, met_names=met_names_map)
             if about_low and about_low not in blob:
                 continue
             if search_low and search_low not in blob:

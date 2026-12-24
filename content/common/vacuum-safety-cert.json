@@ -13,14 +13,22 @@
     {
       "stance": "worth-every-credit",
       "held_by": [
-        "traits:careful,protective,practical,methodical"
+        "traits:careful,protective,practical,methodical,dry-humored",
+        "skills:vacuum-operations,hull-and-seals,manifest-and-ledger"
       ],
       "says": "Best 280 you'll ever spend. Panic inside a leaking glove kills faster than bad pay."
     },
     {
+      "stance": "costly-barrier",
+      "held_by": [
+        "traits:eager,ambitious,indebted"
+      ],
+      "says": "Two days off paid shifts plus 280 up front — hard to swing when you're living week to week on concourse pay."
+    },
+    {
       "stance": "gatekeeping-fee",
       "held_by": [
-        "traits:eager,ambitious,indebted,dry-humored"
+        "people:tunde-bhatt"
       ],
       "says": "Two days of checking seals I already check on the concourse, priced so broke nineteen-year-olds stay broke."
     }
