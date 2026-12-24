@@ -72,6 +72,22 @@ Proposed ways this shows in play:
 
 (Kash) The world opens in a stable state, or nearly so. We watch what players do to it. There are no tracks to follow. If the game grows, players should be able to run for office and take over the government by means that already exist in the world.
 
+## Where people live in 2180 (all proposed)
+
+Roughly 12 million people live off Earth.
+
+| Place | People | Who | How someone with nothing gets ahead |
+|---|---|---|---|
+| Earth orbit and the Moon | 3 million | America and China, side by side | Know a company or a ministry |
+| Mars | 5 million | American charter towns and orphaned Chinese settlements that had to merge | Claim land, keep it alive ten years, own it |
+| Ceres | 1.5 million | Descendants of Indian and African workers | Who vouches for you |
+| Vesta | 1 million | The African bloc. Settlers owned shares from the first day | Join a crew and earn a share |
+| Psyche | 50,000 | An American metal company, mostly robots | What you produce |
+| China's unstaffed stations | A few thousand each, or nobody | Whoever stayed | Whatever you can get running |
+| Callisto and beyond | A few thousand | Science, exiles, big bets | Survive |
+
+Ceres and Vesta drift between close neighbors and opposite sides of the Sun about every 17 years, Ceres and Mars about every 3.
+
 ## Staying and leaving
 
 (Kash) Not every player starts on Ceres, and every place has its own situation. Ceres alone should hold years of play for someone drawn to it. Someone who thinks its family politics are rotten should be able to get a ship, leave, and find or build something better. Opportunity should feel boundless within a place and across places, and leaving is never the losing choice.

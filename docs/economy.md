@@ -27,6 +27,7 @@ Goods, money, people and news travel by ship or by light and take real time. Pri
 
 - (Kash) **America makes the great long-life drug, and it costs crazy money.** Regular doses for life are the proposal.
 - (Kash) **Europe is the solar system's bank**, moving money conservatively for everyone. It also makes basic medicines and other long-proven goods, almost without labor, so they are cheap to buy and still very profitable. Anything new is American.
-- (proposed) Protection on a new American drug ends in time. Then Europe makes it for pennies, so America must keep something newer ahead of it.
+- (Kash) **American protection runs out, but nothing happens at once.** Europe is molasses slow and very, very stable. It may take ten, twenty or thirty years to make something once it can. America breaks things, gets rich and moves on.
+- (Kash) In time an extra 20 years is as simple as going to a pharmacy. The treatments worth 100, 200 or 300 years stay American, and America has to keep reaching for the next one.
 - (proposed) Together they close a loop. Ceres families earn water money, spend it on American doses, and when it runs short, borrow from European banks against the one thing they own, their founding share. That is how the unthinkable happens and a share is lost.
 - (proposed) American companies on Ceres run partly on European money. Their 30 percent of Ceres's finance is American in name and partly European underneath.
