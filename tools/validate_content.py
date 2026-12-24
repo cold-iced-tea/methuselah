@@ -1580,6 +1580,8 @@ def validate_jobs(
             errors.append(f"job '{jid}': includes_meal must be bool")
         if "open_hours_required" in job and not isinstance(job["open_hours_required"], bool):
             errors.append(f"job '{jid}': open_hours_required must be bool")
+        if "partial_pay" in job and not isinstance(job["partial_pay"], bool):
+            errors.append(f"job '{jid}': partial_pay must be bool")
         if "expires_at" in job and job["expires_at"] is not None:
             if not isinstance(job["expires_at"], str) or not ISO_RE.match(job["expires_at"]):
                 errors.append(f"job '{jid}': invalid expires_at '{job.get('expires_at')}'")
@@ -2512,6 +2514,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
     validate_usable_skills_courses_and_jobs(content_dir, places, people, errors, notes)
     validate_no_duplicate_spoken_lines(people, content_dir, errors, notes)
     validate_life_threads(people, places, ships, situations, facts, errors, notes)
+    validate_life_parts(content_dir, people, places, situations, facts, errors, notes)
     _validate_topic_freshness(people, ships, facts, errors, notes, extra_topics_by_person)
     repo_root_str = str(Path(__file__).resolve().parents[1])
     if repo_root_str not in sys.path:
@@ -3244,7 +3247,7 @@ def validate_life_threads(
                 elif et == "bystander_remark":
                     bp = eff.get("person")
                     bt = eff.get("text")
-                    if bp not in people or bp == pid:
+                    if bp not in people or (bp == pid and ekey != "drift_effects"):
                         errors.append(f"{ectx}: bystander_remark invalid person '{bp}'")
                     if not isinstance(bt, str) or not bt.strip():
                         errors.append(f"{ectx}: bystander_remark.text required")
@@ -3258,14 +3261,46 @@ def validate_life_threads(
 
     # 2. Spread-starts check: at most 2 root Step-1 threads in the first two days (min_day < 2)
     early_roots: list[str] = []
+    root_days: list[float] = []
     for rid, (pid, rd) in sorted(all_reqs.items()):
         if not rd.get("requires_request") and not rd.get("requires_any_request"):
-            if float(rd.get("min_day", 0) or 0) < 2.0:
+            md = float(rd.get("min_day", 0) or 0)
+            root_days.append(md)
+            if md < 2.0:
                 early_roots.append(rid)
+            st_cfg = rd.get("start_triggers")
+            if st_cfg is not None:
+                if not isinstance(st_cfg, dict):
+                    errors.append(f"request '{rid}'.start_triggers must be an object")
+                else:
+                    for tlist_k in ("any", "all"):
+                        for trig in st_cfg.get(tlist_k) or []:
+                            if not isinstance(trig, dict):
+                                errors.append(f"request '{rid}'.start_triggers.{tlist_k} entries must be objects")
+                                continue
+                            ttype = trig.get("type")
+                            if ttype not in ("met_any", "trust_any", "talked_times", "situation_resolved", "ship_status", "ship_arrived_any", "shift_completed_any", "thread_flag"):
+                                errors.append(f"request '{rid}'.start_triggers unknown type '{ttype}'")
+                            if trig.get("person") and trig["person"] not in people:
+                                errors.append(f"request '{rid}'.start_triggers references unknown person '{trig['person']}'")
+                            for pp in trig.get("people") or []:
+                                if pp not in people:
+                                    errors.append(f"request '{rid}'.start_triggers references unknown person '{pp}'")
+                            if trig.get("ship") and trig["ship"] not in ships:
+                                errors.append(f"request '{rid}'.start_triggers references unknown ship '{trig['ship']}'")
+                            if trig.get("situation") and trig["situation"] not in situations:
+                                errors.append(f"request '{rid}'.start_triggers references unknown situation '{trig['situation']}'")
     if len(early_roots) > 2:
         errors.append(
             f"life threads: {len(early_roots)} root threads start in the first two days ({', '.join(early_roots)}); max 2 allowed"
         )
+    if len(root_days) >= 10:
+        beyond_m1 = sum(1 for d in root_days if d >= 30.0)
+        beyond_m4 = sum(1 for d in root_days if d >= 120.0)
+        if beyond_m1 < 4 or beyond_m4 < 2:
+            errors.append(
+                f"life threads: root threads must spread across the first 6 months (found {beyond_m1} >= day 30, {beyond_m4} >= day 120)"
+            )
 
     # 3. Forward reachability check — refuse ANY step that can never be reached!
     reachable: set[str] = set()
@@ -3371,6 +3406,108 @@ def validate_life_threads(
         f"PASS life threads: {len(all_reqs)} request step(s) validated across "
         f"{len({pid for pid, _ in all_reqs.values()})} residents "
         f"({len(early_roots)} starting in first 2 days, 100% reachable)."
+    )
+
+
+def validate_life_parts(
+    content_dir: Path,
+    people: dict[str, dict[str, Any]],
+    places: dict[str, dict[str, Any]],
+    situations: dict[str, dict[str, Any]],
+    facts: dict[str, dict[str, Any]],
+    errors: list[str],
+    notes: list[str],
+) -> None:
+    """Validate reusable generative life-thread parts under content/life_parts/."""
+    parts_dir = content_dir / "life_parts"
+    if not parts_dir.is_dir():
+        return
+    circ_doc: dict[str, Any] = {}
+    needs_doc: dict[str, Any] = {}
+    details_doc: dict[str, Any] = {}
+    for p in sorted(parts_dir.glob("*.json")):
+        try:
+            obj = json.loads(p.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            errors.append(f"life_parts/{p.name}: invalid JSON ({exc})")
+            continue
+        iid = obj.get("id")
+        if iid == "life-parts-circumstances":
+            circ_doc = obj
+        elif iid == "life-parts-needs":
+            needs_doc = obj
+        elif iid == "life-parts-details":
+            details_doc = obj
+
+    circs = circ_doc.get("circumstances") if isinstance(circ_doc.get("circumstances"), dict) else {}
+    templates = needs_doc.get("templates") if isinstance(needs_doc.get("templates"), list) else []
+    residents = details_doc.get("residents") if isinstance(details_doc.get("residents"), dict) else {}
+
+    if not circs or not templates or not residents:
+        errors.append("life_parts: must provide circumstances, needs templates, and resident details")
+        return
+
+    full_resident_names = [
+        str(p.get("name", "")).strip()
+        for p in people.values()
+        if isinstance(p.get("name"), str) and " " in p["name"].strip()
+    ]
+
+    tpl_ids: set[str] = set()
+    for t in templates:
+        if not isinstance(t, dict) or not t.get("id"):
+            errors.append("life_parts/needs: template missing id")
+            continue
+        tid = str(t["id"])
+        if tid in tpl_ids:
+            errors.append(f"life_parts/needs: duplicate template id '{tid}'")
+        tpl_ids.add(tid)
+        cm = int(t.get("cost_money", 0) or 0)
+        rm = int(t.get("reward_money", 0) or 0)
+        if rm > 12 or (rm - cm) > 8:
+            errors.append(f"life_parts/needs '{tid}': reward exceeds fair-favour cap (reward={rm}, cost={cm})")
+        for nk, nv in (t.get("next_circumstances") or {}).items():
+            if nv not in circs:
+                errors.append(f"life_parts/needs '{tid}'.next_circumstances.{nk}: unknown circumstance '{nv}'")
+        for tk, tv in t.items():
+            if tk.endswith("_tpl") and isinstance(tv, str):
+                _check_no_situation_or_secret_hints(tv, f"life_parts/needs.{tid}.{tk}", situations, facts, errors)
+                for fn in full_resident_names:
+                    if re.search(rf"\b{re.escape(fn)}\b", tv, re.IGNORECASE):
+                        errors.append(f"life_parts/needs.{tid}.{tk}: names full resident '{fn}'")
+
+    for cid, ccfg in circs.items():
+        if not isinstance(ccfg, dict):
+            errors.append(f"life_parts/circumstances '{cid}': must be object")
+            continue
+        hooks = ccfg.get("hooks") or []
+        if len(hooks) < 2:
+            errors.append(f"life_parts/circumstances '{cid}': needs at least 2 distinct hooks")
+        for h in hooks:
+            if isinstance(h, str):
+                _check_no_situation_or_secret_hints(h, f"life_parts/circumstances.{cid}", situations, facts, errors)
+        for pt in ccfg.get("preferred_templates") or []:
+            if pt not in tpl_ids:
+                errors.append(f"life_parts/circumstances '{cid}': unknown preferred template '{pt}'")
+
+    for rpid, rcfg in residents.items():
+        if rpid not in people:
+            errors.append(f"life_parts/details: unknown resident '{rpid}'")
+            continue
+        for partner_id in rcfg.get("partners") or []:
+            if partner_id not in people or partner_id == rpid:
+                errors.append(f"life_parts/details '{rpid}': invalid partner '{partner_id}'")
+        for slot_k, min_n in (("fixtures", 4), ("tools", 3), ("supplies", 3), ("records", 3)):
+            vals = rcfg.get(slot_k) or []
+            if len(vals) < min_n:
+                errors.append(f"life_parts/details '{rpid}'.{slot_k}: needs at least {min_n} items (found {len(vals)})")
+            for sv in vals:
+                if isinstance(sv, str):
+                    _check_no_situation_or_secret_hints(sv, f"life_parts/details.{rpid}.{slot_k}", situations, facts, errors)
+
+    notes.append(
+        f"PASS life_parts: {len(circs)} circumstances, {len(templates)} reusable need templates, "
+        f"{len(residents)} resident detail kits validated."
     )
 
 

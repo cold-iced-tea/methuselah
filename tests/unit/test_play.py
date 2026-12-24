@@ -136,18 +136,32 @@ class TestPlayHelpers(unittest.TestCase):
         self.assertFalse(quote_in_player_line(None, "Yes"))
 
     def test_stakes_classification_uses_only_proposal_data_never_words(self) -> None:
-        # Read-only act with scary English words in its ID/summary is STILL safe when irreversible=False!
+        # Read-only act with scary English words in its ID/summary is safe ONLY when engine sets free_short_undoable=True!
         safe_read = {
             "action": "act",
             "action_id": "inspect-report-audit-ethics-loan",
             "summary": "Read public ethics report and audit loan filing",
             "cost": {"money": 0, "minutes": 15},
             "irreversible": False,
+            "free_short_undoable": True,
         }
         s_safe = classify_proposal_stakes(safe_read)
         self.assertFalse(s_safe["irreversible"])
         self.assertFalse(s_safe["needs_agreement"])
         self.assertFalse(s_safe["always_wait_turn"])
+
+        # Without engine-set free_short_undoable=True, an act defaults to guarded & irreversible (inverted rule)!
+        unmarked_act = {
+            "action": "act",
+            "action_id": "file-ethics-audit",
+            "summary": "Submit the altered entry",
+            "cost": {"money": 0, "minutes": 15},
+        }
+        s_unmarked = classify_proposal_stakes(unmarked_act)
+        self.assertTrue(s_unmarked["irreversible"])
+        self.assertTrue(s_unmarked["needs_agreement"])
+        self.assertTrue(s_unmarked["needs_verifier"])
+        self.assertTrue(s_unmarked["always_wait_turn"])
 
         # Benign-worded act with irreversible=True IS flagged risky and always_wait_turn!
         mutating_act = {
@@ -972,6 +986,264 @@ class TestPlaySession(unittest.TestCase):
         self.assertTrue(r_ref.ok)
         self.assertIn("<ENGINE_REFUSAL>", ref_model.prompts[1])
         self.assertIn("Insufficient funds", ref_model.prompts[1])
+
+    def test_seventh_review_finding_02_inverted_consent_and_two_gaps(self) -> None:
+        """Finding 2: default-guarded consent, Gap 1 (verifier sees last storyteller line), Gap 2 (per-payee pay keys)."""
+        from tools.play import proposal_key
+
+        # Gap 1: build_verifier_prompt includes storyteller's last message
+        pay_dov = {
+            "action": "pay",
+            "to": "Dov Amadi",
+            "summary": "Pay 6 scrip to Dov Amadi for: tool deposit",
+            "cost": {"money": 6, "minutes": 0},
+        }
+        pay_wanjiru = {
+            "action": "pay",
+            "to": "Wanjiru Lindqvist",
+            "summary": "Pay 6 scrip to Wanjiru Lindqvist for: bowl of noodles",
+            "cost": {"money": 6, "minutes": 0},
+        }
+        vp = build_verifier_prompt(
+            pay_dov,
+            "Sure, sounds good!",
+            last_storyteller_line="Wanjiru asks whether you want extra chili oil on your noodles.",
+        )
+        self.assertIn("STORYTELLER'S LAST MESSAGE TO THE PLAYER:", vp)
+        self.assertIn("extra chili oil", vp)
+
+        # Gap 2: Two payments of the same size to different people have DIFFERENT proposal_key and diff cleanly!
+        self.assertNotEqual(proposal_key(pay_wanjiru), proposal_key(pay_dov))
+        self.assertEqual(proposal_key(pay_wanjiru), "pay:wanjiru-lindqvist:6")
+        self.assertEqual(proposal_key(pay_dov), "pay:dov-amadi:6")
+        diffs = diff_proposal_terms(proposal_terms_snapshot(pay_wanjiru), proposal_terms_snapshot(pay_dov))
+        self.assertTrue(any("recipient changed" in d for d in diffs), diffs)
+
+        # Opening 6-scrip Wanjiru terms MUST NOT unlock an unshown 6-scrip payment to Tunde in PlaySession!
+        v_rec = ScriptedVerifier(default="yes")
+        save2 = self.scratch / "finding-02-gaps.db"
+        m2 = ScriptedModel([
+            {"commands": [], "narration": "Tunde asks if you like the morning broth here."},
+            {
+                "commands": [
+                    ["pay", "tunde-bhatt", "6", "--for", "mystery fee"],
+                    ["confirm", "prop-0001", "--agree", "Sure, sounds good"],
+                ],
+                "narration": None,
+            },
+            {"commands": [], "narration": "That would cost six scrip to Tunde—want to pay him?"},
+        ])
+        sess2 = PlaySession(save2, model_fn=m2, verifier_fn=v_rec)
+        sess2.start_new(seed=1, player_name="Alex", clock_mode="test")
+        sess2.bridge.run_narrator_command(["talk", "loader", "--act", "ask", "--topic", "hello"])
+        r1 = sess2.run_turn("I nod at Tunde.")
+        self.assertTrue(r1.ok)
+        r2 = sess2.run_turn("Sure, sounds good.")
+        self.assertTrue(r2.ok)
+        # Confirm was blocked because Tunde's 6-scrip price was NEVER shown (Wanjiru's 6-scrip bowl doesn't match Tunde!)
+        self.assertTrue(
+            any(cr.get("blocked_by_runner") and cr.get("command", [""])[0] == "confirm" for cr in r2.commands_run),
+            r2.commands_run,
+        )
+
+        # When verifying a real pending proposal on Turn 3, verifier receives `last_storyteller_line` from Turn 2!
+        m3 = ScriptedModel([
+            {"commands": [["confirm", "prop-0001", "--agree", "Yes, pay Tunde"]], "narration": None},
+            {"commands": [], "narration": "Paid Tunde six scrip."},
+        ])
+        sess2.model_fn = m3
+        r3 = sess2.run_turn("Yes, pay Tunde.")
+        self.assertTrue(r3.ok)
+        self.assertEqual(len(v_rec.calls), 1)
+        self.assertIn("six scrip to Tunde", v_rec.calls[0]["proposal"].get("last_storyteller_line", ""))
+
+        # Direct commands: newly guarded commands + unknown commands fail closed; read-only commands pass
+        for cmd in (
+            ["promise", "break", "prom-0001"],
+            ["promise", "keep", "prom-0001"],
+            ["request", "fail", "req-1"],
+            ["request", "refuse", "req-1"],
+            ["apprentice", "end", "appr-1"],
+            ["apprentice", "train", "appr-1"],
+            ["course", "drill", "vacuum-safety-cert"],
+            ["course", "exam", "vacuum-safety-cert"],
+            ["future_mutating_cmd", "do_thing"],
+        ):
+            ok_d, _ = check_direct_command_allowed(cmd, "No, wait.", agree_quote=None, verifier_fn=v_rec)
+            self.assertFalse(ok_d, f"Expected direct command {cmd} to fail closed")
+        for safe_cmd in (["look"], ["people"], ["job", "list"], ["course", "list"], ["request", "list"], ["wait", "15m"]):
+            ok_s, _ = check_direct_command_allowed(safe_cmd, "Just checking.", agree_quote=None, verifier_fn=None)
+            self.assertTrue(ok_s, f"Expected safe command {safe_cmd} allowed without verifier")
+
+    def test_cli_subcommands_partitioned_between_allowed_and_blocked(self) -> None:
+        """Every CLI subcommand must be in ALLOWED_SUBCOMMANDS or STORYTELLER_BLOCKED_SUBCOMMANDS (with a reason), and every allowed one in COMMAND_PROTOCOL."""
+        from methuselah.cli import all_cli_subcommands
+        from tools.play import COMMAND_PROTOCOL
+        from tools.runtime.bridge import ALLOWED_SUBCOMMANDS, STORYTELLER_BLOCKED_SUBCOMMANDS
+
+        cli_cmds = set(all_cli_subcommands().keys())
+        blocked_cmds = set(STORYTELLER_BLOCKED_SUBCOMMANDS.keys())
+        self.assertEqual(ALLOWED_SUBCOMMANDS & blocked_cmds, set(), "Overlap between allowed and blocked commands")
+        self.assertEqual(
+            ALLOWED_SUBCOMMANDS | blocked_cmds,
+            cli_cmds,
+            f"Drift between CLI parser and bridge command partition: missing={cli_cmds - (ALLOWED_SUBCOMMANDS | blocked_cmds)}, extra={(ALLOWED_SUBCOMMANDS | blocked_cmds) - cli_cmds}",
+        )
+        for cmd, reason in STORYTELLER_BLOCKED_SUBCOMMANDS.items():
+            self.assertTrue(str(reason).strip(), f"Blocked command {cmd!r} lacks a reason")
+        for req_cmd in ("course", "skills", "masters", "apprentice", "commitments"):
+            self.assertIn(req_cmd, ALLOWED_SUBCOMMANDS)
+        for cmd in ALLOWED_SUBCOMMANDS:
+            self.assertIn(f'["{cmd}"', COMMAND_PROTOCOL, f"Allowed command {cmd!r} missing from COMMAND_PROTOCOL")
+
+    def test_complete_engine_terms_passed_to_verifier_never_zero(self) -> None:
+        """Every guarded direct command passes complete real engine terms (pay, times, fees) to the consent verifier, never 0."""
+        from methuselah.clock import parse_duration_seconds
+        from tools.play import _direct_command_descriptor
+
+        # `until 18:00` duration parser & wait descriptor from 13:53 -> 247m until 18:00
+        self.assertEqual(parse_duration_seconds("until 18:00", now_iso="2260-08-14T13:53:00Z"), 247 * 60)
+        scene_sample: dict[str, Any] = {
+            "time": "2260-08-14T13:53:00Z",
+            "active_jobs": [
+                {
+                    "id": "dock-loading-shift",
+                    "title": "Concourse cargo loading shift",
+                    "pay": 32,
+                    "duration_hours": 4,
+                    "hours_remaining": 4,
+                    "minutes_worked": 60,
+                    "minutes_remaining": 180,
+                    "includes_meal": False,
+                    "partial_pay": True,
+                    "employer": "Amara Ndiaye",
+                }
+            ],
+            "contracts": [{"id": "c-1", "title": "Repair Loan", "amount": 200, "status": "offered"}],
+            "promises": [{"id": "prom-0001", "to": "Wanjiru Lindqvist", "text": "Return before noon", "due_at": "2260-08-15T12:00:00Z"}],
+            "people": [
+                {
+                    "id": "petra-solis",
+                    "name": "Petra Solis",
+                    "requests": [
+                        {
+                            "id": "petra-chalk-sticks",
+                            "title": "Pick up chalk sticks",
+                            "cost": {"money": 3, "minutes": 20},
+                            "reward": {"money": 20},
+                        }
+                    ],
+                }
+            ],
+            "available_here": [
+                {
+                    "kind": "course",
+                    "id": "vacuum-safety-cert",
+                    "name": "Ceres Vacuum Safety Certificate",
+                    "drill_hours": 4,
+                    "drills_done": 1,
+                    "drills_required": 2,
+                    "exam_minutes": 120,
+                    "retake_fee": 60,
+                    "command": ["course", "drill", "vacuum-safety-cert"],
+                },
+                {
+                    "kind": "teacher",
+                    "name": "Train Hull Repair with Petra Solis",
+                    "with": "Petra Solis",
+                    "skill": "hull-repair",
+                    "command": ["apprentice", "train", "appr-1"],
+                },
+            ],
+        }
+
+        # 1. `job work` MUST carry real pay (32), never 0!
+        d_work = _direct_command_descriptor(["job", "work"], scene_json=scene_sample)
+        self.assertIsNotNone(d_work)
+        self.assertEqual(classify_proposal_stakes(d_work)["pay_scrip"], 32)
+        p_work = build_verifier_prompt(d_work, "Start the four hours for 32 scrip.")
+        self.assertIn('"pay_or_reward_scrip": 32', p_work)
+
+        # 2. `wait 247m` and `wait --until 18:00` MUST carry from_time & until_time (13:53 -> 18:00)!
+        for w_argv in (["wait", "247m"], ["wait", "--until", "18:00"]):
+            d_w = _direct_command_descriptor(w_argv, scene_json=scene_sample)
+            self.assertIsNotNone(d_w)
+            self.assertEqual(d_w["from_time"], "13:53")
+            self.assertEqual(d_w["until_time"], "18:00")
+            p_w = build_verifier_prompt(d_w, "yes. wake me at 18:00")
+            self.assertIn('"until_time": "18:00"', p_w)
+
+        # 3. `job quit`, `course drill`, `course exam`, `apprentice train`, `promise break`, `request refuse`, `contract cancel`
+        d_quit = _direct_command_descriptor(["job", "quit"], scene_json=scene_sample)
+        self.assertEqual(d_quit["pay"], 32)
+        self.assertEqual(d_quit["worked_minutes"], 60)
+
+        d_drill = _direct_command_descriptor(["course", "drill", "vacuum-safety-cert"], scene_json=scene_sample)
+        self.assertEqual(d_drill["cost"]["minutes"], 240)
+        self.assertEqual(d_drill["drills_done"], 1)
+
+        d_exam = _direct_command_descriptor(["course", "exam", "vacuum-safety-cert"], scene_json=scene_sample)
+        self.assertEqual(d_exam["cost"]["money"], 60)
+        self.assertEqual(d_exam["cost"]["minutes"], 120)
+
+        d_appr = _direct_command_descriptor(["apprentice", "train", "appr-1"], scene_json=scene_sample)
+        self.assertEqual(d_appr["cost"]["minutes"], 180)
+        self.assertEqual(d_appr["master"], "Petra Solis")
+
+        d_prom = _direct_command_descriptor(["promise", "break", "prom-0001"], scene_json=scene_sample)
+        self.assertEqual(d_prom["to"], "Wanjiru Lindqvist")
+
+        d_req = _direct_command_descriptor(["request", "refuse", "petra-chalk-sticks"], scene_json=scene_sample)
+        self.assertEqual(classify_proposal_stakes(d_req)["pay_scrip"], 20)
+
+        d_con = _direct_command_descriptor(["contract", "cancel", "c-1"], scene_json=scene_sample)
+        self.assertEqual(classify_proposal_stakes(d_con)["pay_scrip"], 200)
+
+    def test_no_recording_meta_notes_reach_player(self) -> None:
+        """Internal detail/record failures never inject <ENGINE_REFUSAL>, and bracketed recording notes are caught."""
+        from tools.play import build_play_prompt, check_narration_repetition
+
+        prompt = build_play_prompt(
+            trimmed_guide="Guide",
+            scene_json={"time": "2260-08-14T08:00:00Z", "place": {"id": "docks-concourse"}},
+            recent_exchanges=[],
+            player_line="Nice to meet you, Toma.",
+            command_results=[
+                {
+                    "command": ["detail", "add", "bystander", "--subject", "name", "--text", "Toma"],
+                    "rc": 2,
+                    "output": {"ok": False, "reason": "Subject 'name' is not allowed"},
+                }
+            ],
+        )
+        self.assertNotIn("<ENGINE_REFUSAL>", prompt)
+
+        # Bracketed and prose recording-state leaks must be flagged
+        for bad in (
+            "He nods and moves on. [Note: the passer-by's name was not recorded.]",
+            "She waves from the doorway (detail was not saved).",
+            "The passer-by's name was not recorded in the save.",
+        ):
+            issue = check_narration_repetition(
+                bad,
+                player_line="See you around.",
+                recent_exchanges=[],
+                command_results=[],
+                scene_json={"time": "2260-08-14T08:05:00Z", "people": []},
+            )
+            self.assertIsNotNone(issue, f"Expected recording leak to be caught: {bad!r}")
+
+        # Normal in-world mention of records/clerks must pass
+        good = "The harbour clerk recorded the crate count on her slate and waved you past."
+        self.assertIsNone(
+            check_narration_repetition(
+                good,
+                player_line="I hand over the slip.",
+                recent_exchanges=[],
+                command_results=[],
+                scene_json={"time": "2260-08-14T08:05:00Z", "people": []},
+            )
+        )
 
 
 if __name__ == "__main__":

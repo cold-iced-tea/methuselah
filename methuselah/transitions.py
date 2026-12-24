@@ -730,6 +730,7 @@ def person_leaves_workplace(
     new_place_id: str,
     sim_time: str,
     reason: str = "left_workplace",
+    details_out: list[dict[str, Any]] | None = None,
 ) -> list[str]:
     """Unified transition when a person walks out of a workplace (or leaves for another place).
 
@@ -746,6 +747,7 @@ def person_leaves_workplace(
         person_id=person_id,
         new_place_id=new_place_id,
         sim_time=sim_time,
+        details_out=details_out,
     )
     on_person_leaves_workplace_appointments_and_promises(
         conn,
@@ -894,6 +896,17 @@ def person_disembarks_ship(
         person_id=person_id,
         sim_time=sim_time,
     )
+    if person["status"] == "alive" and int(person["is_player"] or 0) == 0:
+        from methuselah.details_and_requests import schedule_life_thread_next
+
+        schedule_life_thread_next(
+            conn,
+            event_log,
+            person_id=person_id,
+            sim_time=sim_time,
+            circumstance="aftermath_returned_voyage",
+            delay_days=14,
+        )
     return True
 
 
@@ -974,6 +987,16 @@ def person_becomes_player(
                 deceased_id=previous_player_id,
                 heir_id=actual_id,
                 sim_time=sim_time,
+            )
+            from methuselah.details_and_requests import on_heir_takeover
+
+            on_heir_takeover(
+                conn,
+                event_log,
+                deceased_id=previous_player_id,
+                heir_id=actual_id,
+                sim_time=sim_time,
+                location_id=heir_loc,
             )
         return actual_id
 

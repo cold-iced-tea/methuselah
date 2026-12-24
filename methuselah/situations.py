@@ -2467,16 +2467,20 @@ def execute_effect(
         return
 
     if etype == "adjust_trust":
+        from methuselah.friendship import apply_capped_trust_gain
+
         person = resolve_ref(effect["person"], bindings, player_id)
         other = resolve_ref(effect["other"], bindings, player_id)
         delta = int(effect["delta"])
         note = render_prose(effect.get("note", ""), bindings, conn, player_id)
-        event_log.append(
+        apply_capped_trust_gain(
+            conn,
+            event_log,
             sim_time=sim_time,
-            event_type="relationship_updated",
-            actor_id=person,
-            visibility="private",
-            payload={"person_id": person, "target_id": other, "trust_delta": delta, "note": note},
+            npc_id=str(person),
+            target_id=str(other),
+            delta=delta,
+            note=note,
         )
         return
 

@@ -1,0 +1,134 @@
+{
+  "id": "life-parts-details",
+  "version": 1,
+  "residents": {
+    "ishaan-okafor": {
+      "domain": "air_plant",
+      "partners": ["adaeze-rao", "emeka-sorensen", "kofi-venkataraman"],
+      "fixtures": ["north scrubber louver", "condensate baffle rail", "dry-filter pressure dial", "choir-loft folding grate"],
+      "tools": ["brass manometer", "felt-tip torque key", "duct-seam feeler gauge", "acoustic tuning fork"],
+      "supplies": ["cut acoustic felt", "charcoal filter cartridges", "spare tape reels", "condensate wipe rags"],
+      "records": ["scrubber flow ledger", "choir rehearsal roster", "duct humidity log", "filter-swap tally"]
+    },
+    "adaeze-rao": {
+      "domain": "tram",
+      "partners": ["kofi-venkataraman", "meera-bhatt", "ishaan-okafor"],
+      "fixtures": ["occator platform gate", "tram brake shoe rack", "night-shift dispatch board", "airlock pressure bell"],
+      "tools": ["tram-rail caliper", "insulated torque bar", "stopwatch lanyard", "platform chalk rule"],
+      "supplies": ["cold-grease tins", "shift ear-plug packs", "reflective vest clips", "platform hand-warmers"],
+      "records": ["occator shift dispatch sheet", "corridor sleep-hour count", "tram brake uptime log", "airlock cycle tally"]
+    },
+    "wanjiru-lindqvist": {
+      "domain": "galley",
+      "partners": ["meera-bhatt", "amara-ndiaye", "leocadia-nwosu"],
+      "fixtures": ["copper broth spigot", "counter steam hood", "spice-jar carousel", "noodle-bench latch"],
+      "tools": ["skimming ladle", "brass spice scoop", "kettle temp probe", "lid-seam pry"],
+      "supplies": ["smoked chili tins", "dried kelp noodles", "pickled ginger jars", "barley tea packets"],
+      "records": ["counter broth tally", "spice restock sheet", "kettle-hour guest slip", "galley supplier book"]
+    },
+    "emeka-sorensen": {
+      "domain": "bunks",
+      "partners": ["petra-solis", "jorgen-maki", "amara-ndiaye"],
+      "fixtures": ["bay-four relay rack", "deck-one vent shutter", "corridor breaker panel", "bunk-pod latch rail"],
+      "tools": ["insulated hex driver", "brass relay pliers", "continuity buzzer", "feeler shim roll"],
+      "supplies": ["dry contact cloths", "brass jumper clips", "silicone door strips", "spare indicator bulbs"],
+      "records": ["bay-four fault log", "deck-one night check sheet", "relay swap card", "corridor lamp tally"]
+    },
+    "jorgen-maki": {
+      "domain": "bunks",
+      "partners": ["dov-amadi", "meera-bhatt", "emeka-sorensen"],
+      "fixtures": ["deck-three book box", "bunk-corridor reading lamp", "handrail parcel clip", "hallway coat rail"],
+      "tools": ["bone folding knife", "linen book needle", "pocket magnifier", "waxed cord spool"],
+      "supplies": ["cloth spine tape", "recycled page slips", "pressed herbal tea", "spare reading bulbs"],
+      "records": ["corridor loan notebook", "missing-chapter index", "deck-three swap list", "night-quiet reading log"]
+    },
+    "petra-solis": {
+      "domain": "yard",
+      "partners": ["emeka-sorensen", "chidi-okonkwo", "tunde-bhatt"],
+      "fixtures": ["spare welding cradle", "argon manifold valve", "yard crane trolley", "bench-two vise rail"],
+      "tools": ["argon pressure gauge", "soapstone chalk holder", "bevel-edge square", "brass slag hammer"],
+      "supplies": ["blue layout chalk", "tungsten welding rods", "heavy leather cuff wraps", "spare hose ferrules"],
+      "records": ["yard bay job board", "argon cylinder ledger", "cradle sign-out sheet", "apprentice bench checklist"]
+    },
+    "leocadia-nwosu": {
+      "domain": "plaza",
+      "partners": ["sunniva-achebe", "wanjiru-lindqvist", "chidi-okonkwo"],
+      "fixtures": ["plaza bench kiosk", "corner bookkeeping table", "notice-board glass frame", "folding tea tray"],
+      "tools": ["brass ruler", "twin-nib ink pen", "pocket abacus slate", "binder eyelet punch"],
+      "supplies": ["steeped ginger packets", "ruled manifest pads", "stamped receipt cards", "archival cotton twine"],
+      "records": ["independent manifest ledger", "tuesday client appointment book", "corridor fee comparison", "kiosk card log"]
+    },
+    "sunniva-achebe": {
+      "domain": "clinic",
+      "partners": ["leocadia-nwosu", "meera-bhatt", "kofi-venkataraman"],
+      "fixtures": ["bone-scan calibration bench", "spinning-ward chair rail", "clinic linen cabinet", "intake triage board"],
+      "tools": ["density calibration wand", "soft tape measure", "sterile clip forceps", "ward timer chime"],
+      "supplies": ["soft cloth headbands", "electrolyte sachets", "clean gauze rolls", "warm compress pads"],
+      "records": ["sunday bone-scan roster", "inner-deck calcium tally", "ward chair inventory", "clinic supply checklist"]
+    },
+    "mariam-abebe": {
+      "domain": "berths",
+      "partners": ["harun-taleb", "amara-ndiaye", "chidi-okonkwo"],
+      "fixtures": ["north-berth gantry scale", "carrier courier locker", "hull-side manifest clip", "galley kettle bracket"],
+      "tools": ["spring parcel balance", "wax-free pouch seal", "gantry vernier clip", "berth-line marlinspike"],
+      "supplies": ["green cardamom pods", "padded courier pouches", "salt-ledger ink pads", "spare locker seals"],
+      "records": ["north-berth pouch log", "mars tuition receipt file", "carrier weight sheet", "deck-crew tea tally"]
+    },
+    "amara-ndiaye": {
+      "domain": "docks",
+      "partners": ["tunde-bhatt", "chidi-okonkwo", "wanjiru-lindqvist"],
+      "fixtures": ["lift-b parcel chute", "concourse locker rail", "south-shaft acoustic vent", "pallet-jack charging bay"],
+      "tools": ["ratchet strap wrench", "reed-tuning file", "chute-roller grease gun", "cargo-tag clipper"],
+      "supplies": ["woven cargo straps", "mouth-organ reed strips", "chalked shortcut maps", "padded lift gloves"],
+      "records": ["lift-b parcel manifest", "concourse shortcut index", "saturday recital slate", "locker turnover sheet"]
+    },
+    "tunde-bhatt": {
+      "domain": "docks",
+      "partners": ["amara-ndiaye", "meera-bhatt", "chidi-okonkwo"],
+      "fixtures": ["concourse pallet lane", "mag-boot clamp rail", "south-ramp notice rail", "dock locker bench"],
+      "tools": ["rail-edge boot clamp", "mechanical lap stopwatch", "valve-grip practice wheel", "tape-cutter knife"],
+      "supplies": ["mag-strip adhesive tubes", "silver cargo tape", "padded drill gloves", "shift envelope bundles"],
+      "records": ["pallet-lane timing sheet", "concourse shift tally", "cert-savings notebook", "ramp berth handbills"]
+    },
+    "chidi-okonkwo": {
+      "domain": "hiring",
+      "partners": ["amara-ndiaye", "petra-solis", "leocadia-nwosu"],
+      "fixtures": ["hiring-hall shift slate", "steel tea urn tap", "cert-drill hatch frame", "intake counter drawer"],
+      "tools": ["chalk-line snap reel", "brass urn spanner", "cert-stamp press", "slip-sorting tray"],
+      "supplies": ["ginger-spiced tea tins", "bulk black tea bricks", "dustless slate chalk", "heavy gasket rings"],
+      "records": ["hiring-hall shift board", "gasket price comparison", "safety-cert drill roster", "tea-urn coin jar sheet"]
+    },
+    "kofi-venkataraman": {
+      "domain": "civic",
+      "partners": ["adaeze-rao", "ishaan-okafor", "sunniva-achebe"],
+      "fixtures": ["civic-board posting case", "public-docket stamp press", "annex complaint slot", "registry bench rail"],
+      "tools": ["brass date stamp", "file-binding awl", "wax-free seal crimper", "docket rule"],
+      "supplies": ["clean notice cardstock", "archival ink ribbons", "brass corner pins", "corridor bulletin clips"],
+      "records": ["corridor ordinance docket", "public-notice index", "quiet-hours compliance log", "committee seating sheet"]
+    },
+    "meera-bhatt": {
+      "domain": "bunks",
+      "partners": ["wanjiru-lindqvist", "adaeze-rao", "tunde-bhatt"],
+      "fixtures": ["deck-three laundry rack", "corridor spice shelf", "bunk-aisle shoe rail", "water-heater tap"],
+      "tools": ["seam-ripper awl", "tin-lid opener", "valve-packing wrench", "measuring scoop"],
+      "supplies": ["smoked deck chili", "mending thread bobbins", "scrubbing soap bars", "clean dish towels"],
+      "records": ["deck-three chore wheel", "shared spice tally", "laundry-slot sign-up", "corridor supply note"]
+    },
+    "dov-amadi": {
+      "domain": "bunks",
+      "partners": ["jorgen-maki", "emeka-sorensen", "meera-bhatt"],
+      "fixtures": ["deck-three strap bench", "bunk-curtain rod", "corridor tool locker", "mending rail lamp"],
+      "tools": ["curved canvas needle", "leather-punch pliers", "brass buckle gauge", "waxed linen awl"],
+      "supplies": ["heavy canvas webbing", "spare brass buckles", "beeswax thread blocks", "patched kit straps"],
+      "records": ["strap-repair tally", "deck-three bench loan list", "kit-mending notebook", "curtain-ring count"]
+    },
+    "harun-taleb": {
+      "domain": "berths",
+      "partners": ["mariam-abebe", "chidi-okonkwo", "petra-solis"],
+      "fixtures": ["north-berth mooring board", "cargo-pallet balance", "berth-office kettle rack", "gangway check lamp"],
+      "tools": ["tension-line meter", "brass dividers", "cargo-seal pliers", "gangway lantern"],
+      "supplies": ["braided deck twine", "waterproof chalk markers", "spiced dock coffee", "spare seal tags"],
+      "records": ["north-berth mooring log", "cargo-trim worksheet", "gantry-lamp check sheet", "dock-pass stub book"]
+    }
+  }
+}

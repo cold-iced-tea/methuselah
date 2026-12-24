@@ -390,7 +390,7 @@
       "id": "leocadia-ginger-tea",
       "thread": "second-steep",
       "step": 1,
-      "min_day": 2,
+      "min_day": 72,
       "title": "Bring a hot cup of ginger tea to the bench",
       "when_active": {
         "days": [
@@ -402,8 +402,8 @@
           "sat",
           "sun"
         ],
-        "from": "13:30",
-        "to": "17:00",
+        "from": "08:30",
+        "to": "19:00",
         "place": "middle-rings-plaza"
       },
       "pitch": "Knee's stiff today and I don't want to lose the warm spot under the strip lamp. Two scrip at the stall gets ginger tea; I'll give you 3 back and save you the corner seat.",
@@ -416,12 +416,12 @@
         "money": 3,
         "trust_delta": 20
       },
-      "drift_after_days": 20,
+      "drift_after_days": 45,
       "outcomes": {
         "done": "She cups the warm tin between both palms and smiles softly. 'Real ginger. Thank you—stay a minute if you like.'",
         "refused": "She folds her hands neatly. 'Don't trouble yourself. I can stretch later.'",
         "failed": "She sips politely and hides a wince. 'Lukewarm mint. Kind of you anyway.'",
-        "drift": "Leocadia kept to her corner bench alone, ruling practice columns in silence while her tea cooled."
+        "drift": "Sunniva brought Leocadia a thermos of steeped ginger and helped her pin an evening bookkeeping card at the plaza bench."
       },
       "done_effects": [
         {
@@ -455,10 +455,77 @@
         {
           "type": "place_notice",
           "place": "middle-rings-plaza",
-          "key": "plaza-tea-corner",
-          "text": "Middle Rings Plaza bench: A neatly ruled stack of practice balance sheets sits beside a cold tin cup under the strip lamp."
+          "key": "leocadia-bookkeeping-card",
+          "text": "Plaza kiosk board: Small neat card pinned by Sunniva offering Leocadia's independent manifest checks on Wednesdays."
+        },
+        {
+          "type": "set_flag",
+          "flag": "leocadia_settled",
+          "value": true
+        },
+        {
+          "type": "set_flag",
+          "flag": "leocadia_thread_outcome",
+          "value": "drifted_with_sunniva"
+        },
+        {
+          "type": "adjust_trust",
+          "person": "leocadia-nwosu",
+          "other": "sunniva-achebe",
+          "delta": 8,
+          "note": "Sunniva checked on Leocadia with ginger tea and helped post her bookkeeping card."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "leocadia-nwosu",
+          "audience": "world",
+          "topics": [
+            "tea",
+            "ledger",
+            "sunniva",
+            "plaza",
+            "bookkeeping"
+          ],
+          "text": "Sunniva sat with me over ginger tea while you were busy and talked me into pinning a Wednesday bookkeeping card on the plaza board."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "sunniva-achebe",
+          "audience": "world",
+          "topics": [
+            "leocadia",
+            "tea",
+            "ledger",
+            "card"
+          ],
+          "text": "Walked Leocadia over to the plaza kiosk last week so she could pin her own ledger-check card—she looked ten years lighter afterward."
         }
-      ]
+      ],
+      "start_triggers": {
+        "min_day": 0,
+        "any": [
+          {
+            "type": "talked_times",
+            "person": "leocadia-nwosu",
+            "min": 3
+          },
+          {
+            "type": "trust_any",
+            "people": [
+              "wanjiru-lindqvist",
+              "sunniva-achebe"
+            ],
+            "min": 10
+          },
+          {
+            "type": "trust_any",
+            "people": [
+              "leocadia-nwosu"
+            ],
+            "min": 8
+          }
+        ]
+      }
     },
     {
       "id": "leocadia-bench-retry",

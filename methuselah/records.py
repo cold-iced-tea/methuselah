@@ -353,17 +353,26 @@ def on_talk_about_known_facts(
     topic: str,
     sim_time: str,
     place_id: str,
+    known_before: set[str] | None = None,
 ) -> list[dict[str, Any]]:
-    """Trigger `on_fact_shown` when the player directly raises a fact they ALREADY know to someone whose business it is.
+    """Trigger `on_fact_shown` when the player directly raises a fact they ALREADY knew before speaking.
 
     Covers natural conversation (`talk --act ask` as well as `--act tell` and `show`), e.g. demanding
     that the Port Office inspector flag a pressurized dock-air inspection the player already pulled,
     or putting the dock-air filing / deferred quote directly to the berth applicant or captain.
-    Strictly checks `person_knows(conn, player_id, fid)` so zero unlearned secrets can ever trigger.
+    Strictly checks `known_before` (or `person_knows`) so neither unlearned secrets nor facts
+    the NPC literally just handed over in this same turn can trigger prematurely.
     """
     tl = (topic or "").lower()
     if not tl.strip():
         return []
+
+    def _already_knew(fid: str) -> bool:
+        if not fid:
+            return False
+        if known_before is not None:
+            return fid in known_before
+        return person_knows(conn, player_id, fid)
 
     matched_fids: list[str] = []
     for sit in _situation_contexts(conn):
@@ -380,15 +389,15 @@ def on_talk_about_known_facts(
             insp_fid = _role_id(b, "inspection_fact")
             quote_fid = _role_id(b, "quote_fact")
             leak_fid = _role_id(b, "leak_fact")
-            if insp_fid and person_knows(conn, player_id, insp_fid) and any(
+            if insp_fid and _already_knew(insp_fid) and any(
                 w in tl for w in ("flag", "caveat", "dock air", "dock-air", "pressurized", "clean", "vacuum", "filing", "stamp", "verb")
             ):
                 matched_fids.append(insp_fid)
-            if quote_fid and person_knows(conn, player_id, quote_fid) and any(
+            if quote_fid and _already_knew(quote_fid) and any(
                 w in tl for w in ("1900", "1,900", "nineteen hundred", "deferred", "chalk", "quote", "gasket", "seal")
             ):
                 matched_fids.append(quote_fid)
-            if leak_fid and person_knows(conn, player_id, leak_fid) and any(
+            if leak_fid and _already_knew(leak_fid) and any(
                 w in tl for w in ("leak", "vacuum", "door seal", "failing seal")
             ):
                 matched_fids.append(leak_fid)
@@ -397,11 +406,11 @@ def on_talk_about_known_facts(
                 continue
             drift_fid = _role_id(b, "drift_fact")
             lapse_fid = _role_id(b, "lapse_fact")
-            if drift_fid and person_knows(conn, player_id, drift_fid) and any(
+            if drift_fid and _already_knew(drift_fid) and any(
                 w in tl for w in ("drift", "twelve", "12", "prospectus", "defence", "defense", "cutoff", "discount")
             ):
                 matched_fids.append(drift_fid)
-            if lapse_fid and person_knows(conn, player_id, lapse_fid) and any(
+            if lapse_fid and _already_knew(lapse_fid) and any(
                 w in tl for w in ("rig", "silent", "telemetry", "nineteen", "19", "occupation", "escrow")
             ):
                 matched_fids.append(lapse_fid)
@@ -414,7 +423,7 @@ def on_talk_about_known_facts(
                 ("witness_fact", ("intake", "scan", "clinic", "witness", "sunniva")),
             ):
                 fid = _role_id(b, role_key)
-                if fid and person_knows(conn, player_id, fid) and any(w in tl for w in kws):
+                if fid and _already_knew(fid) and any(w in tl for w in kws):
                     matched_fids.append(fid)
 
     if not matched_fids:

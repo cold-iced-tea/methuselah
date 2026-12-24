@@ -16,9 +16,17 @@
   "requires": {
     "certificate": "vacuum-safety-cert",
     "or_proof": [
-      {"skill": {"id": "life-support", "min_rank": "competent"}},
-      {"reference_from": "ishaan-okafor"}
+      {
+        "skill": {
+          "id": "life-support",
+          "min_rank": "competent"
+        }
+      },
+      {
+        "reference_from": "ishaan-okafor"
+      }
     ]
   },
-  "notes": "Overhauling bypass trunk valves and condenser baffles in the air-plant annex. Requires a Vacuum Safety Certificate plus competent life-support standing or Ishaan Okafor's reference. Four hours, 88 scrip."
+  "notes": "Overhauling bypass trunk valves and condenser baffles in the air-plant annex. Requires a Vacuum Safety Certificate plus competent life-support standing or Ishaan Okafor's reference. Four hours, 88 scrip.",
+  "partial_pay": false
 }

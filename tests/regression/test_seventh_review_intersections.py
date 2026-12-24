@@ -115,6 +115,8 @@ class TestSeventhReviewIntersections(ReviewCase):
         """Finding 7b (MEDIUM): A brand-new arrival who never met Wanjiru must not see dead Kash's completed request in `request list`."""
         self.start_sealed(seed=1)
         self.wait("500m")
+        # Finding 7a: she must raise it first, so the dead player really did know of it.
+        self.ok("talk", "wanjiru-lindqvist", "--act", "ask", "--topic", "need any help?")
         self.do("request", "do", "wanjiru-dried-chili")
         self.do("attempt", "--text", "accident", "--acts", json.dumps([{"act": "die", "hazard": "vacuum"}]))
 

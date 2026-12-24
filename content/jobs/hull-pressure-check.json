@@ -16,9 +16,17 @@
   "requires": {
     "certificate": "vacuum-safety-cert",
     "or_proof": [
-      {"skill": {"id": "hull-and-seals", "min_rank": "competent"}},
-      {"reference_from": "petra-solis"}
+      {
+        "skill": {
+          "id": "hull-and-seals",
+          "min_rank": "competent"
+        }
+      },
+      {
+        "reference_from": "petra-solis"
+      }
     ]
   },
-  "notes": "Live vacuum-chamber pressure-hold and flange diagnostics on cargo doors at the repair yard. Requires a Vacuum Safety Certificate plus competent hull fitting or Petra Solis's reference. Four hours, 92 scrip."
+  "notes": "Live vacuum-chamber pressure-hold and flange diagnostics on cargo doors at the repair yard. Requires a Vacuum Safety Certificate plus competent hull fitting or Petra Solis's reference. Four hours, 92 scrip.",
+  "partial_pay": false
 }

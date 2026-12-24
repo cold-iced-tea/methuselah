@@ -209,6 +209,88 @@ class TestCrowdsAndPart3(unittest.TestCase):
             self.assertEqual(eng_a.look(), eng_b.look())
             self.assertEqual(eng_a.scene(), eng_b.scene())
 
+    def test_bystander_exchanges_remembered_and_common_knowledge_not_repeated_or_overtaken(self) -> None:
+        """s305 T18/T28 bystander memory + Marcus/Dee non-repeating/overtaken common knowledge & price speech."""
+        save = self.scratch / "bystander-and-ck.db"
+        with Engine(str(save)) as eng:
+            eng.new_campaign(seed=1, player_name="Dee", clock_mode="test", sealed=True)
+
+            # 1. Bystander exchanges are persisted via `record --with bystander` and surfaced in `scene.crowd.bystander_exchanges` & `recap`
+            eng.wait("75m", through=True)
+            eng.move("docks-concourse")
+            eng.move("hiring-hall")
+            eng.add_person_detail(
+                "bystander",
+                subject="habits",
+                text="A spacer in a scuffed grey flight vest chewing a stylus cap beside the boards.",
+            )
+            rec = eng.record(
+                with_person="bystander",
+                player_said="Where do you draw a spare tether for Chidi's vacuum course?",
+                npc_said="You'll have to get the answer out of whoever's running the course.",
+                act="ask",
+                subject="vacuum course tether",
+            )
+            self.assertTrue(rec.get("exchange_id"), rec)
+            sc = eng.scene()
+            bex = (sc.get("crowd") or {}).get("bystander_exchanges") or []
+            self.assertEqual(len(bex), 1, sc.get("crowd"))
+            self.assertIn("spare tether", bex[0]["player_said"])
+            self.assertIn("whoever's running the course", bex[0]["npc_said"])
+            rcp = eng.recap()
+            self.assertTrue(
+                any("bystander at Hiring Hall" in s for s in rcp.get("sentences", [])),
+                rcp.get("sentences"),
+            )
+
+            # 2. Common knowledge (`vacuum-safety-cert`) told by Chidi is NOT repeated by Meera or after enrollment!
+            chidi_ref = next(p["ref"] for p in sc["people"] if p.get("ref"))
+            t1 = eng.talk(chidi_ref, topic="how does the vacuum safety certificate work?", act="ask")
+            self.assertTrue(any("280" in str(tp.get("says") or "") for tp in t1.get("topics") or []), t1)
+
+            # Enroll in vacuum-safety-cert so it is overtaken by events
+            with eng._write_tx():
+                from methuselah.operations import transfer_money
+                transfer_money(
+                    eng.conn, eng.log, sim_time=eng._current_time(),
+                    from_account="wanjiru-lindqvist", to_account="dee", amount=100, description="stipend"
+                )
+            p_enr = eng.propose_course_enroll("vacuum-safety-cert")
+            eng.confirm(p_enr["proposal_id"], by_player="Yes")
+
+            # Now move to Port Office and ask Meera about filing for the vacuum safety certificate -> NO repeated 280 pitch!
+            eng.move("docks-concourse")
+            eng.move("port-office")
+            sc_po = eng.scene()
+            meera_ref = next(p["ref"] for p in sc_po["people"] if p.get("ref"))
+            t_meera = eng.talk(
+                meera_ref,
+                topic="I enrolled in the vacuum safety certificate, is there a filing under Dee?",
+                act="ask",
+            )
+            self.assertFalse(
+                any("broke nineteen-year-olds" in str(tp.get("says") or "").lower() for tp in t_meera.get("topics") or []),
+                f"Stale vacuum-safety-cert pitch repeated by Meera: {t_meera}",
+            )
+
+            # 3. Dee visits Deck 3 and returns to Wanjiru's Counter mentioning her bunk -> NO 1,400 price speech!
+            eng.move("docks-concourse")
+            eng.move("wanjiru-counter")
+            eng.move("old-company-decks-3")
+            eng.move("wanjiru-counter")
+            eng.talk("kettle", topic="hello", act="ask")
+            t_bunk = eng.talk("Wanjiru Lindqvist", topic="I found my bunk pod on Deck 3 and I am back now.", act="tell")
+            self.assertFalse(
+                any("1,400" in str(tp.get("says") or "") for tp in t_bunk.get("topics") or []),
+                f"Wanjiru pasted 1,400 price speech over unrelated bunk update: {t_bunk}",
+            )
+            # Explicit price question STILL gets answered!
+            t_price = eng.talk("Wanjiru Lindqvist", topic="How much do noodles and a bunk cost?", act="ask")
+            self.assertTrue(
+                any("18" in str(tp.get("says") or "") or "6" in str(tp.get("says") or "") for tp in t_price.get("topics") or []),
+                t_price,
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

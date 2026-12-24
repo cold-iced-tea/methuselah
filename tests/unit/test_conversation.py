@@ -1578,6 +1578,94 @@ class ConversationTests(unittest.TestCase):
         )["data"]
         self.assertFalse(r_inv["invite_result"]["accepted"])
 
+    def test_seventh_review_finding_03_unified_daily_cap_diminishing_and_costly_promises(self) -> None:
+        """Finding 3: single daily trust cap across all sources, diminishing repeats, substantive promise weight, and anti-farm checks."""
+        from methuselah.friendship import DAILY_TRUST_GAIN_CAP
+
+        db = self.scratch / "finding-03-trust.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=1, player_name="Kash", clock_mode="test", sealed=False)
+
+            def _trust(npc_id: str) -> int:
+                row = eng.conn.execute(
+                    "SELECT trust FROM relationships WHERE person_id = ? AND target_id = 'kash'",
+                    (npc_id,),
+                ).fetchone()
+                return int(row["trust"]) if row else 0
+
+            # 1) Cycling all talk social acts on Wanjiru yields at most +1 social rapport (plus +3 visit_rapport = 4)
+            eng.talk("Wanjiru Lindqvist", topic="hello", act="ask")
+            for act_kind in ("comfort", "joke", "offer", "sit_quietly", "say_goodbye"):
+                eng.talk("Wanjiru Lindqvist", topic="nice morning", act=act_kind)
+            self.assertEqual(_trust("wanjiru-lindqvist"), 4)
+
+            # 2) Stacked manual zero-cost `promise keep` in 0 minutes: first gives +3, next 4 give +0
+            for i in range(5):
+                p = eng.propose_promise_add(to_person="Wanjiru Lindqvist", text=f"Quick check-in #{i}")
+                res = eng.confirm(p["proposal_id"], by_player="Yes")
+                eng.resolve_promise(res["result"]["promise_id"], status="kept", note="done")
+            self.assertEqual(_trust("wanjiru-lindqvist"), 7)
+
+            # 3) Substantive promise (backed by paying scrip to Wanjiru) carries real weight (+10),
+            #    while total Day 1 gain across ALL sources (visit + social + quick + substantive + meal + attempt + heir)
+            #    stays strictly capped at DAILY_TRUST_GAIN_CAP (18).
+            p_sub = eng.propose_promise_add(to_person="Wanjiru Lindqvist", text="Pay for a hot bowl of noodles")
+            sub_pid = eng.confirm(p_sub["proposal_id"], by_player="Yes")["result"]["promise_id"]
+            p_pay = eng.propose_pay("Wanjiru Lindqvist", 6, reason="hot bowl of noodles")
+            eng.confirm(p_pay["proposal_id"], by_player="Yes")
+            # Paid 6 scrip -> shared_meal (+3) -> trust = 10; now keeping substantive promise gives min(+10, cap_remaining=8) = +8 -> 18
+            eng.resolve_promise(sub_pid, status="kept", note="paid for noodles")
+            self.assertEqual(_trust("wanjiru-lindqvist"), DAILY_TRUST_GAIN_CAP)
+
+            # Further same-day attempt change_trust is refused because daily cap is already reached
+            with self.assertRaises(Exception):
+                eng.propose_attempt(
+                    text="Praise Wanjiru's broth",
+                    acts=[{"act": "change_trust", "who": "Wanjiru Lindqvist", "delta": 5, "reason": "praised broth"}],
+                )
+
+            # 4) Broken-promise cooldown blocks visit_rapport, shared_meal, and social acts on Tunde (Day 1 morning)
+            eng.talk("loader", topic="morning", act="ask")
+            t0 = _trust("tunde-bhatt")
+            p_br = eng.propose_promise_add(to_person="Tunde Bhatt", text="Meet before shift")
+            br_pid = eng.confirm(p_br["proposal_id"], by_player="Yes")["result"]["promise_id"]
+            eng.resolve_promise(br_pid, status="broken", note="skipped")
+            t_broken = _trust("tunde-bhatt")
+            self.assertLess(t_broken, t0)
+            # Even paying for tea mentioning Tunde or chatting/comforting him must NOT raise trust while cooldown active
+            p_tea = eng.propose_pay("Wanjiru Lindqvist", 2, reason="tea for Tunde")
+            eng.confirm(p_tea["proposal_id"], by_player="Yes")
+            eng.talk("Tunde Bhatt", topic="sorry", act="comfort")
+            self.assertEqual(_trust("tunde-bhatt"), t_broken)
+
+            # 5) Diminishing returns on repeated daily meals with Wanjiru across days (Day 1 was +3 -> Day 2 +2 -> Day 3 +1)
+            eng.wait("24h", through=True)
+            t_w_d2 = _trust("wanjiru-lindqvist")
+            p_m2 = eng.propose_pay("Wanjiru Lindqvist", 6, reason="hot bowl of noodles")
+            eng.confirm(p_m2["proposal_id"], by_player="Yes")
+            self.assertEqual(_trust("wanjiru-lindqvist") - t_w_d2, 2)
+
+            eng.wait("24h", through=True)
+            t_w_d3 = _trust("wanjiru-lindqvist")
+            p_m3 = eng.propose_pay("Wanjiru Lindqvist", 6, reason="hot bowl of noodles")
+            eng.confirm(p_m3["proposal_id"], by_player="Yes")
+            self.assertEqual(_trust("wanjiru-lindqvist") - t_w_d3, 1)
+
+            # 6) Re-naming the same heir repeatedly must NOT farm positive trust across days
+            eng.wait("24h", through=True)
+            eng.move("docks-concourse")
+            eng.move("port-office")
+            t_before_heir = _trust("wanjiru-lindqvist")
+            p_h1 = eng.propose_heir_name("Wanjiru Lindqvist")
+            eng.confirm(p_h1["proposal_id"], by_player="Yes")
+            t_after_heir1 = _trust("wanjiru-lindqvist")
+            self.assertEqual(t_after_heir1 - t_before_heir, 15)
+            # Wait another day and re-name Wanjiru again -> +0 trust!
+            eng.wait("24h", through=True)
+            p_h2 = eng.propose_heir_name("Wanjiru Lindqvist")
+            eng.confirm(p_h2["proposal_id"], by_player="Yes")
+            self.assertEqual(_trust("wanjiru-lindqvist"), t_after_heir1)
+
 
 if __name__ == "__main__":
     unittest.main()

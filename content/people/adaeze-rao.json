@@ -395,7 +395,7 @@
       "id": "adaeze-quiet-hours-count",
       "thread": "crater-quiet-hours",
       "step": 1,
-      "min_day": 2,
+      "min_day": 32,
       "title": "Count sleeping doors along the loft corridor",
       "when_active": {
         "days": [
@@ -416,12 +416,12 @@
         "money": 0,
         "trust_delta": 18
       },
-      "drift_after_days": 22,
+      "drift_after_days": 48,
       "outcomes": {
         "done": "She nods tightly and logs the count on her clipboard. 'Eleven doors. That settles the argument with the loft committee. Much obliged.'",
         "refused": "She shrugs once. 'Fine. My night lead can tally them coming off the morning car.'",
         "failed": "Half the tags had already been flipped for shift change. 'Too late to prove much today—thanks for looking anyway.'",
-        "drift": "Without an outside tally, Adaeze's night-shift lead filed an unverified noise gripe on the tram board."
+        "drift": "Adaeze walked her own corridor count to Kofi's desk and got a provisional foam curtain hung over the annex grates."
       },
       "done_effects": [
         {
@@ -467,16 +467,64 @@
           "type": "place_notice",
           "place": "tram-gate-occator",
           "key": "quiet-hours-notice",
-          "text": "Crew board slip: Night-shift lead posted an unverified noise complaint against the Air Plant Annex loft."
+          "text": "Tram platform board: Provisional annex curtain hung by Kofi's committee—partial afternoon quiet for crater shifts."
+        },
+        {
+          "type": "set_flag",
+          "flag": "adaeze_quiet_outcome",
+          "value": "drifted_kofi_curtain"
         },
         {
           "type": "adjust_trust",
           "person": "adaeze-rao",
-          "other": "ishaan-okafor",
-          "delta": -8,
-          "note": "Unresolved noise gripe soured annex-tram relations."
+          "other": "kofi-venkataraman",
+          "delta": 6,
+          "note": "Kofi processed Adaeze's corridor complaint quickly."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "adaeze-rao",
+          "audience": "world",
+          "topics": [
+            "quiet",
+            "choir",
+            "ishaan",
+            "kofi",
+            "tram"
+          ],
+          "text": "Ended up logging all eleven doors myself and walking the sheet to Kofi—got a provisional curtain up, though Ishaan barely nods when we cross paths."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "meera-bhatt",
+          "audience": "world",
+          "topics": [
+            "quiet",
+            "adaeze",
+            "ishaan",
+            "curtain"
+          ],
+          "text": "Adaeze pushed a heavy curtain order through the committee on her own—our corridor finally settled down, even if the annex folks grumble."
         }
-      ]
+      ],
+      "start_triggers": {
+        "min_day": 0,
+        "any": [
+          {
+            "type": "talked_times",
+            "person": "adaeze-rao",
+            "min": 3
+          },
+          {
+            "type": "trust_any",
+            "people": [
+              "adaeze-rao",
+              "ishaan-okafor"
+            ],
+            "min": 5
+          }
+        ]
+      }
     },
     {
       "id": "adaeze-quiet-hours-retry",
@@ -759,7 +807,12 @@
             "annex"
           ]
         }
-      ]
+      ],
+      "next_circumstances": {
+        "done": "aftermath_quiet_enforced",
+        "refused": "aftermath_refused_solo",
+        "failed": "aftermath_failed_patch"
+      }
     }
   ]
 }

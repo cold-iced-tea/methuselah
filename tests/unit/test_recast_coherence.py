@@ -102,7 +102,7 @@ class RecastCoherenceTests(unittest.TestCase):
         with Engine(db11) as eng:
             res11 = eng.new_campaign(seed=11, content_dir=REAL_CONTENT, clock_mode="test", recast=True)
             opening11 = res11["opening"]
-            self.assertIn("nine weeks for 950 on return", opening11)
+            self.assertIn("six weeks for 950 on return", opening11)
             self.assertNotIn("1,400", opening11)
             self.assertNotIn("loader goes still", opening11)
 
@@ -111,7 +111,7 @@ class RecastCoherenceTests(unittest.TestCase):
         with Engine(db33) as eng:
             res33 = eng.new_campaign(seed=33, content_dir=REAL_CONTENT, clock_mode="test", recast=True)
             opening33 = res33["opening"]
-            self.assertIn("nine weeks for 950 on return", opening33)
+            self.assertIn("six weeks for 950 on return", opening33)
             self.assertIn("At the last one, the loader goes still.", opening33)
 
     def test_recast_dialogue_and_claims_follow_cast_and_survive_rebuild(self) -> None:
