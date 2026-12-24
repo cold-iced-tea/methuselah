@@ -1,0 +1,50 @@
+{
+  "blind_id": "T06",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T06",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The Ceres economy and the deferred-seal mystery are compelling enough to stay curious, but thirty turns of being redirected between counter, hall, office, berth, and yard wear the hook thin. I would continue only if the next scene let a direct question change something."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Where you walk, what you spend, and which lead you chase do move the clock, the scrip, and which document you see. The questions that should decide the berth—clearance, which gasket, whether the share is safe—are mostly brushed aside or left hanging when the captain is simply gone."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Wanjiru, Ines, Teo, Chidi, Meera, Oyelaran, and Petra each have a job, a body, and a speech rhythm you can tell apart. They share one habit, though: answer sideways and send you to the next desk, which flattens motive."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 3,
+      "answer": "noticeably",
+      "note": "Clock stamps, walk-minute formulas, and scrip tallies recur as a tic, and nearly every local expert deflects the same safety question. The glove warning and the later torch warning are the same green-hand beat in a new room."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns stay short and concrete, which keeps the prose from bloating. The investigation itself crawls: one useful fact, then another corridor, so the session feels longer than the story it contains."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 30,
+      "quote": "The readings the lean deckhand recorded were real—I saw the needle creep too.",
+      "why": "After a morning of institutional brush-offs, Teo finally says something only he would know, and the leak stops being paperwork. It is the first moment the quiet crewmate becomes a person with a stake."
+    },
+    "worst_moment": {
+      "turn": 25,
+      "quote": "Teo keeps his head down and learns fast,\" Ines says, crisp and flat. \"The captain's been hauling this arm longer than half the dock has been alive. We run tight and we come home.",
+      "why": "The player put the bad inspection and the deferred 1,900 seal in one plain question, and Ines answers with loyalty copy that ignores both facts. The scene stalls on purpose instead of turning."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 32.87,
+    "wall_seconds": 33.82,
+    "input_tokens": 6920,
+    "output_tokens": 2712,
+    "thinking_tokens": 2126,
+    "total_tokens": 18976
+  }
+}

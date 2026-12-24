@@ -1,0 +1,50 @@
+{
+  "blind_id": "T06",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T06",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The hard-sci-fi Ceres setting, strict scrip/time tracking, and the unfolding Patient Margin safety cover-up are genuinely intriguing. However, frequent NPC deflections, canned non-answers, and awkward lore misfires make it feel more like poking a stiff dialogue tree than playing with a responsive DM."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Choosing where to investigate, declining the sorting shift, and tracking time and scrip all carried forward cleanly—even Captain Oyelaran leaving Berth 14 by 10:26 reflected a moving clock. Still, sharp follow-up questions routinely hit invisible walls, such as paying two scrip to buy Ines's break only to get brushed off with a generic tip about gloves."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "NPCs have distinct roles and physical markers—Wanjiru's chalk slate, Chidi's warmer patter, Petra's calipers, and Teo's nervousness—but most collapse into the same clipped, guarded cadence. The narration even recycles near-identical descriptors ('crisp and even', 'dry and even', 'crisp and flat', 'clipped and even') as characters deflect questions in the same tone."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 3,
+      "answer": "noticeably",
+      "note": "Exact beats and phrasing recur—Chidi's 'voice warm and carrying' (Turns 13, 15), Teo's 'eyes drop to the deck plates' (Turns 10, 30), and an almost word-for-word identical Port Office checklist from Wanjiru (Turn 6) and Chidi (Turn 15). Structurally, NPCs repeatedly dodge specific questions and tack on unrelated canned barks (Turns 9, 20, 25, 28)."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Per-turn narration is a standout strength—crisp, readable, and free of bloated AI walls of text. Macro-pacing drags, though: 30 turns cover only two in-game hours of walking and questioning (including an unnecessary confirmation turn just to pour tea) without a single decisive confrontation or completed job."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 19,
+      "quote": "The latest safety inspection on record predates the ship's last voyage, and it was carried out in dock with the bay pressurized—a check that would mask any vacuum leak.",
+      "why": "This is a sharp, grounded hard-sci-fi clue that directly rewards the player's caution in checking the Port Office before signing on. It immediately raises the stakes of the Patient Margin contract without over-explaining."
+    },
+    "worst_moment": {
+      "turn": 30,
+      "quote": "\"I watched the bay gauges on my shift,\" he says. \"The readings the lean deckhand recorded were real—I saw the needle creep too.\"",
+      "why": "Ending the session on a sudden reference to 'the lean deckhand'—a figure never named or introduced in 30 turns—exposes the AI leaking unestablished lore notes out of context. Worse, the player had not even asked Teo about gauges or another deckhand, making the confession feel robotic rather than earned."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 62.59,
+    "wall_seconds": 64.88,
+    "input_tokens": 7862,
+    "output_tokens": 7900,
+    "thinking_tokens": 7060,
+    "total_tokens": 15762
+  }
+}
