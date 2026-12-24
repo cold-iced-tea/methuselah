@@ -848,8 +848,13 @@ def check_sealed_output_leaks(db_path: Path, cmd: list[str], raw_output: str) ->
                 )
             )
 
+    import re as _re
+
+    def _has_token(tok: str) -> bool:
+        return bool(_re.search(rf"(?<![a-z0-9_-]){_re.escape(tok.lower())}(?![a-z0-9_-])", low))
+
     for fid, stmt in unlearned_hidden_facts:
-        if fid.lower() in low:
+        if _has_token(fid):
             vs.append(
                 Violation(
                     "INV_SEALED_SECRET_LEAK",
@@ -869,7 +874,7 @@ def check_sealed_output_leaks(db_path: Path, cmd: list[str], raw_output: str) ->
             break
 
     for pid, pname in unmet_living:
-        if pid.lower() in low:
+        if _has_token(pid):
             vs.append(
                 Violation(
                     "INV_SEALED_SECRET_LEAK",
@@ -889,7 +894,7 @@ def check_sealed_output_leaks(db_path: Path, cmd: list[str], raw_output: str) ->
             break
 
     for sid in situation_ids:
-        if sid.lower() in low:
+        if _has_token(sid):
             vs.append(
                 Violation(
                     "INV_SEALED_SECRET_LEAK",
@@ -1912,14 +1917,21 @@ def _pick_story_step(
                 if prow:
                     sit_words_list.append(str(prow["name"]).split()[0].lower())
         import re as _re
-        # Prioritize words from the current target action's label & situation summary (incl. 3-letter words like 'note', 'rig', 'tab')
+        # Prioritize words from the action's own `lead_topics`, label, and situation summary
         priority_blobs = [str(target_act.get("label") or ""), str(tpl.get("summary") or "")]
+        priority_blobs.extend(str(t) for t in (target_act.get("lead_topics") or []))
         text_blobs = [str(t.get("text") or "") for t in (tpl.get("traces") or [])]
         text_blobs.extend(str(a.get("label") or "") for a in actions)
+        for a in actions:
+            text_blobs.extend(str(t) for t in (a.get("lead_topics") or []))
         if not state["sealed"]:
             text_blobs.extend(str(f) for f in (tpl.get("hidden_facts") or []))
         stop_w = {"about", "with", "from", "that", "this", "have", "been", "were", "before", "after", "near", "into", "the", "and", "for", "why", "are", "not"}
         priority_words: list[str] = []
+        for t in (target_act.get("lead_topics") or []):
+            low = str(t).strip().lower()
+            if low and low not in unmet_forbidden_words:
+                priority_words.append(low)
         for blob in priority_blobs:
             for tok in _re.findall(r"[a-zA-Z]{3,}", blob):
                 low = tok.lower()
@@ -1962,8 +1974,21 @@ def _pick_story_step(
             # then if a timed NPC action or pressure hasn't fired yet, wait a couple days before giving up!
             if target_with and target_with in here_by_id:
                 key = f"talk_unlock:{target_act['id']}"
-                if tried_counts.get(key, 0) < 3:
-                    tried_counts[key] = tried_counts.get(key, 0) + 1
+                t_cnt = tried_counts.get(key, 0)
+                if t_cnt < 1:
+                    tried_counts[key] = t_cnt + 1
+                    sample_extra = rng.sample(sit_words, k=min(8, len(sit_words)))
+                    topic = " ".join(dict.fromkeys(priority_words[:8] + sit_words[:6] + sample_extra))
+                    return Step(["talk", here_by_id[target_with], "--topic", topic])
+                # If the NPC held back after initial questioning, build rapport (trust) before asking again!
+                trust_key = f"trust_unlock:{target_act['id']}"
+                tr_cnt = tried_counts.get(trust_key, 0)
+                if tr_cnt < 3:
+                    tried_counts[trust_key] = tr_cnt + 1
+                    acts = [{"act": "change_trust", "who": here_by_id[target_with], "delta": 10}]
+                    return Step(["attempt", "--text", "build rapport", "--acts", json.dumps(acts)], followup="confirm")
+                if t_cnt < 3:
+                    tried_counts[key] = t_cnt + 1
                     sample_extra = rng.sample(sit_words, k=min(8, len(sit_words)))
                     topic = " ".join(dict.fromkeys(priority_words[:8] + sit_words[:6] + sample_extra))
                     return Step(["talk", here_by_id[target_with], "--topic", topic])
