@@ -18,6 +18,7 @@ def register_knowledge_handlers(event_log: EventLog) -> None:
     """Register event projectors for world facts, tracked attributes, and immutable per-person claims."""
     event_log.register("fact_recorded", _apply_fact_recorded)
     event_log.register("fact_updated", _apply_fact_updated)
+    event_log.register("facts_retired", _apply_facts_retired)
     event_log.register("physical_value_changed", _apply_physical_value_changed)
     event_log.register("attribute_set", _apply_attribute_set)
     event_log.register("knowledge_claimed", _apply_knowledge_claimed)
@@ -110,6 +111,15 @@ def _apply_fact_updated(conn: sqlite3.Connection, event: dict[str, Any]) -> None
             fact_id,
         ),
     )
+
+
+def _apply_facts_retired(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    """Remove obsolete default-cast facts and claims replaced during `--recast` setup."""
+    for fid in event["payload"].get("fact_ids", []):
+        if not fid:
+            continue
+        conn.execute("DELETE FROM knowledge_claims WHERE fact_id = ?", (fid,))
+        conn.execute("DELETE FROM facts WHERE id = ?", (fid,))
 
 
 def _apply_physical_value_changed(conn: sqlite3.Connection, event: dict[str, Any]) -> None:

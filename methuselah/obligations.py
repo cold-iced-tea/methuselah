@@ -25,6 +25,7 @@ from methuselah.events import EventLog, canonical_json
 from methuselah.ledger import account_balance
 from methuselah.lodging import default_opening_lodging, schedule_initial_bunk_tick
 from methuselah.operations import RefusalError, ensure_account, transfer_money
+from methuselah.refs import person_ref_token
 from methuselah.queue import (
     PRIORITY_CONTRACT,
     PRIORITY_PRESSURE,
@@ -257,7 +258,7 @@ def resolve_receivable_destination(
             account_id=estate_hold,
             owner_type="hold",
             owner_id=original_payee_id,
-            name=f"Delayed estate hold for {p_row['name']}",
+            name=f"Delayed estate hold for {person_ref_token(original_payee_id)}",
         )
         # Ensure release event exists if death happened with 0 immediate cash
         existing_ev = conn.execute(
@@ -279,7 +280,7 @@ def resolve_receivable_destination(
                     "deceased_name": p_row["name"],
                 },
             )
-        return estate_hold, f"Estate receivable for {p_row['name']} (held pending probate)"
+        return estate_hold, f"Estate receivable for {person_ref_token(original_payee_id)} (held pending probate)"
 
     dest = resolve_living_heir(conn, original_payee_id)
     if dest == "public-auction":
@@ -292,9 +293,9 @@ def resolve_receivable_destination(
             name="Ceres Public Estate Auction",
             allow_negative=False,
         )
-        return dest, f"Estate receivable for {p_row['name']} (unclaimed, sent to public auction)"
+        return dest, f"Estate receivable for {person_ref_token(original_payee_id)} (unclaimed, sent to public auction)"
 
-    return dest, f"Estate receivable from {p_row['name']}"
+    return dest, f"Estate receivable from {person_ref_token(original_payee_id)}"
 
 
 def settle_estate_receivable(
@@ -361,7 +362,7 @@ def settle_estate_receivable(
             from_account=from_account,
             to_account=cred_dest,
             amount=pay_part,
-            description=f"Estate settlement from {p_row['name']} receivable: {eo['reason']}",
+            description=f"Estate settlement from {person_ref_token(original_payee_id)} receivable: {eo['reason']}",
             entry_type="estate_settlement",
             actor_id=actor_id or "system",
             location_id=location_id,
@@ -408,7 +409,7 @@ def settle_estate_receivable(
             from_account=from_account,
             to_account=cred_dest,
             amount=pay_part,
-            description=f"Estate debt settlement from {p_row['name']} receivable: {ed['reason']}",
+            description=f"Estate debt settlement from {person_ref_token(original_payee_id)} receivable: {ed['reason']}",
             entry_type="estate_settlement",
             actor_id=actor_id or "system",
             location_id=location_id,
@@ -535,7 +536,7 @@ def finalize_estate_if_closed(
                 sim_time=sim_time,
                 obligation_id=o["id"],
                 amount=min(bal, remaining),
-                description=f"Final estate settlement for {person['name']}: {o['reason']}",
+                description=f"Final estate settlement for {person_ref_token(person_id)}: {o['reason']}",
                 entry_type="estate_settlement",
                 actor_id="system",
                 allow_default=False,
@@ -584,7 +585,7 @@ def finalize_estate_if_closed(
                 from_account=person_id,
                 to_account=cred_dest,
                 amount=pay_amt,
-                description=f"Final estate debt settlement for {person['name']}: {d['reason']}",
+                description=f"Final estate debt settlement for {person_ref_token(person_id)}: {d['reason']}",
                 entry_type="estate_settlement",
                 actor_id="system",
                 debt_id=d["id"],
@@ -634,7 +635,7 @@ def finalize_estate_if_closed(
                 from_account=person_id,
                 to_account=dest,
                 amount=leftover,
-                description=note or f"Final estate distribution for {person['name']}",
+                description=note or f"Final estate distribution for {person_ref_token(person_id)}",
                 entry_type="estate_settlement",
                 actor_id="system",
             )
@@ -685,7 +686,7 @@ def handle_estate_release(
         from_account=hold_acc,
         to_account=dest,
         amount=bal,
-        description=f"Delayed 10-day probate estate release from {deceased_name}",
+        description=f"Delayed 10-day probate estate release from {person_ref_token(deceased_id)}",
         entry_type="inheritance" if dest != "public-auction" else "estate_auction",
         actor_id="system",
     )
@@ -1878,6 +1879,8 @@ def sign_contract_now(
             dest_payee, _ = resolve_receivable_destination(
                 conn, event_log, sim_time=sim_time, original_payee_id=payee_account_id
             )
+            dest_is_person = conn.execute("SELECT 1 FROM people WHERE id = ?", (dest_payee,)).fetchone() is not None
+            dest_label = person_ref_token(dest_payee) if dest_is_person else dest_payee
             event_log.append(
                 sim_time=sim_time,
                 event_type="ledger_posted",
@@ -1886,7 +1889,7 @@ def sign_contract_now(
                 visibility="public",
                 payload={
                     "entry_type": "contract_release",
-                    "description": f"Release held funds for {contract_id} to {dest_payee}",
+                    "description": f"Release held funds for {contract_id} to {dest_label}",
                     "lines": [
                         {"account_id": hold_account_id, "delta": -held},
                         {"account_id": dest_payee, "delta": held},

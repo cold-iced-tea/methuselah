@@ -29,6 +29,12 @@ from methuselah.knowledge import (
 )
 from methuselah.ledger import account_balance, verify_ledger
 from methuselah.operations import RefusalError
+from methuselah.refs import (
+    format_belief_for_player,
+    load_people_projection_cache,
+    resolve_person_tokens,
+    resolve_person_tokens_in_text,
+)
 from methuselah.situations import (
     _required_facts_for_action,
     evaluate_action_conditions,
@@ -2051,6 +2057,7 @@ def view_history(
                 "place": r["location_id"],
                 "payload": json.loads(r["payload_json"]),
             }
+            entry = resolve_person_tokens(conn, viewer_id, entry, storyteller=True)
             blob = json.dumps(entry).lower()
             if about and about.lower() not in blob:
                 continue
@@ -2118,6 +2125,7 @@ def view_history(
             # Fourth review Finding 11: finalize viewer projection BEFORE matching --about / --search
             # so hidden unmet IDs/names never match and displayed opaque refs DO match.
             entry = project_output_for_viewer(conn, viewer_id, entry, storyteller=False)
+            entry = resolve_person_tokens(conn, viewer_id, entry, storyteller=True)
             blob = json.dumps(entry).lower()
             if about and about.lower() not in blob:
                 continue
@@ -2691,12 +2699,7 @@ _SEALED_STRIP_KEYS = frozenset(
 
 
 def _strip_believes_false_prefix(text: str) -> str:
-    if text.lower().startswith("believes false:"):
-        inner = text[len("believes false:") :].strip()
-        if inner:
-            lowered = inner[0].lower() + inner[1:] if len(inner) > 1 and not inner[:2].isupper() else inner
-            return f"Does not think {lowered}"
-    return text
+    return format_belief_for_player(text)
 
 
 _PLAYER_ECHO_KEYS = frozenset({"topic", "by_player", "reason"})
@@ -2744,11 +2747,14 @@ def project_output_for_viewer(
     estate/cause fields from death results, and on sealed saves also removes raw event counts,
     sequence numbers, and internal fact IDs so paired saves remain indistinguishable.
     """
-    if storyteller or not viewer_id:
+    if storyteller:
+        return resolve_person_tokens(conn, viewer_id, data, storyteller=True)
+    if not viewer_id:
         return data
     sealed = is_save_sealed(conn)
     try:
         id_to_ref, name_to_ref = _unmet_living_person_maps(conn, viewer_id)
+        met_ids, people_map = load_people_projection_cache(conn, viewer_id)
     except sqlite3.Error:
         return data
 
@@ -2792,13 +2798,16 @@ def project_output_for_viewer(
                     # `talk` response: the player just met this person.
                     out[k] = v
                     continue
-                if k == "heir" and key_name == "player" and isinstance(v, str):
-                    # Player's own explicitly confirmed heir declaration stays visible to them.
-                    out[k] = v
-                    continue
                 if isinstance(v, str) and _is_player_authored_field(obj, str(k), key_name):
-                    # Keep player-authored text verbatim (never rewrite user input into person-N refs!)
-                    out[k] = v
+                    # Keep player-authored text verbatim while still expanding engine `[[person:...]]` refs!
+                    out[k] = resolve_person_tokens_in_text(
+                        conn,
+                        viewer_id,
+                        v,
+                        storyteller=False,
+                        met_ids=met_ids,
+                        people_map=people_map,
+                    )
                     continue
                 if sealed and k == "entries" and isinstance(v, list) and "balances" in obj:
                     # Re-index visible ledger entries sequentially so hidden NPC transfers never shift entry IDs.
@@ -2836,7 +2845,15 @@ def project_output_for_viewer(
         if isinstance(obj, list):
             return [_walk(item, key_name=key_name) for item in obj]
         if isinstance(obj, str):
-            val = _strip_believes_false_prefix(obj) if sealed else obj
+            val = resolve_person_tokens_in_text(
+                conn,
+                viewer_id,
+                obj,
+                storyteller=False,
+                met_ids=met_ids,
+                people_map=people_map,
+            )
+            val = _strip_believes_false_prefix(val) if sealed else val
             return _replace_unmet_in_text(val, id_to_ref, name_to_ref)
         return obj
 
@@ -2863,6 +2880,13 @@ def sanitize_error_for_viewer(
         return out
     try:
         id_to_ref, name_to_ref = _unmet_living_person_maps(conn, viewer_id)
+        out = resolve_person_tokens_in_text(
+            conn,
+            viewer_id,
+            out,
+            storyteller=False,
+            mask_ref_override="that person",
+        )
     except sqlite3.Error:
         return out
     return _replace_unmet_in_text(out, id_to_ref, name_to_ref, mask_ref_override="that person")

@@ -84,6 +84,7 @@ from methuselah.queue import (
 )
 from methuselah import improvise, saves
 from methuselah.recap import build_recap
+from methuselah.refs import format_belief_for_player, person_ref_token, resolve_person_tokens
 from methuselah.situations import (
     _normalize_action_tokens,
     _required_facts_for_action,
@@ -1153,6 +1154,40 @@ class Engine:
                     recast=recast,
                 )
 
+            # On --recast, retire obsolete default-cast situation facts (and their stale default-cast
+            # claims) that were replaced by newly rendered recast facts, so uncast residents do not
+            # carry phantom knowledge from the default cast.
+            if recast:
+                bound_fact_ids: set[str] = set()
+                replaced_defaults: set[str] = set()
+                for sit_tpl in bundle["situations"]:
+                    s_row = self.conn.execute(
+                        "SELECT bindings_json FROM situations WHERE id = ?",
+                        (sit_tpl["id"],),
+                    ).fetchone()
+                    if s_row is None:
+                        continue
+                    s_bindings = json.loads(s_row["bindings_json"] or "{}")
+                    for spec in sit_tpl.get("roles", []):
+                        if spec.get("type") != "fact":
+                            continue
+                        rname = spec.get("role")
+                        bound_fid = str((s_bindings.get(rname) or {}).get("id") or "")
+                        if bound_fid:
+                            bound_fact_ids.add(bound_fid)
+                        def_fid = str(spec.get("cast") or spec.get("preferred") or "")
+                        if def_fid and bound_fid and def_fid != bound_fid:
+                            replaced_defaults.add(def_fid)
+                retired = sorted(replaced_defaults - bound_fact_ids)
+                if retired:
+                    self.log.append(
+                        sim_time=start_time,
+                        event_type="facts_retired",
+                        actor_id="system",
+                        visibility="system",
+                        payload={"fact_ids": retired},
+                    )
+
             self._update_real_clock_anchor()
 
         out_new: dict[str, Any] = {
@@ -1848,7 +1883,7 @@ class Engine:
             out["improvised"] = True
         if notice:
             out["notice"] = notice
-        return out
+        return project_output_for_viewer(self.conn, player_id, out, storyteller=False)
 
     def propose_pay(
         self,
@@ -1896,9 +1931,10 @@ class Engine:
                 pay_params["product"] = "lodging"
             if nights is not None:
                 pay_params["nights"] = nights
+            target_ref = person_ref_token(_person["id"]) if _person is not None else target_label
             return self._create_proposal(
                 action_type="pay",
-                summary=f"Pay {amount} scrip to {target_label} for: {reason}",
+                summary=f"Pay {amount} scrip to {target_ref} for: {reason}",
                 params=pay_params,
                 cost={"money": amount, "minutes": 0},
             )
@@ -1931,14 +1967,10 @@ class Engine:
             npc = self._resolve_person(person_query, prefer_here=True)
             fact = self._validate_tell_live(player, npc, fact["id"], sim_time=self._current_time())
             real_fact_id = fact["id"]
-            met_ids = met_person_ids(self.conn, player["id"])
-            q_low = person_query.strip().lower()
-            named_by_user = q_low in (npc["id"].lower(), npc["name"].lower())
-            npc_label = npc["name"] if (npc["id"] in met_ids or named_by_user) else (npc["opaque_ref"] or "person")
             display_fact = fact["note"] if fact_id.strip().lower() == fact["note"].lower() else fact_id
             return self._create_proposal(
                 action_type="tell",
-                summary=f"Disclose {display_fact} to {npc_label}",
+                summary=f"Disclose {display_fact} to {person_ref_token(npc['id'])}",
                 params={"to_person_id": npc["id"], "fact_id": real_fact_id, "reveal_source": reveal_source},
                 cost={"money": 0, "minutes": 0},
             )
@@ -1979,11 +2011,9 @@ class Engine:
                 except ValueError as exc:
                     raise RefusalError(str(exc)) from exc
             self._validate_promise_add_live(player, npc, text=text, due_at=due_at, sim_time=now)
-            met_ids = met_person_ids(self.conn, player["id"])
-            npc_label = npc["name"] if npc["id"] in met_ids else (npc["opaque_ref"] or "someone")
             return self._create_proposal(
                 action_type="promise_add",
-                summary=f"Promise {npc_label}: {text}",
+                summary=f"Promise {person_ref_token(npc['id'])}: {text}",
                 params={"to_person_id": npc["id"], "text": text, "due_at": due_at},
                 cost={"money": 0, "minutes": 0},
             )
@@ -2029,12 +2059,14 @@ class Engine:
         with self._read_tx():
             self._ensure_loaded()
             require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
-            return view_promises(
+            vid = self._player_id()
+            out = view_promises(
                 self.conn,
-                self._player_id(),
+                vid,
                 open_only=open_only,
                 storyteller=storyteller,
             )
+            return project_output_for_viewer(self.conn, vid, out, storyteller=storyteller)
 
     def _resolve_job(
         self,
@@ -2491,7 +2523,7 @@ class Engine:
                 self._mark_hint_shown("heir_explanation")
             return self._create_proposal(
                 action_type="heir_name",
-                summary=f"Name {heir['name']} as heir ({'registered' if at_office else 'declared intent'})",
+                summary=f"Name {person_ref_token(heir['id'])} as heir ({'registered' if at_office else 'declared intent'})",
                 params={"heir_id": heir["id"], "registered": at_office},
                 cost={"money": 0, "minutes": 0},
                 notice=notice,
@@ -2615,7 +2647,7 @@ class Engine:
             )
             return self._create_proposal(
                 action_type="contract_offer",
-                summary=f"Offer custom contract '{title}' to {cp['name']} ({amount} scrip)",
+                summary=f"Offer custom contract '{title}' to {person_ref_token(cp['id'])} ({amount} scrip)",
                 params={
                     "contract_id": None,
                     "counterparty_id": cp["id"],
@@ -2737,12 +2769,14 @@ class Engine:
         with self._read_tx():
             self._ensure_loaded()
             require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
-            return view_contracts(
+            vid = self._player_id()
+            out = view_contracts(
                 self.conn,
-                self._player_id(),
+                vid,
                 contract_id,
                 storyteller=storyteller,
             )
+            return project_output_for_viewer(self.conn, vid, out, storyteller=storyteller)
 
     # ---------- Situation Actions (`act`) and Improvised Attempts (`attempt`) ----------
 
@@ -2883,7 +2917,6 @@ class Engine:
                 fid = params["fact_id"]
                 npc = self.conn.execute("SELECT * FROM people WHERE id = ?", (npc_id,)).fetchone()
                 self._validate_tell_live(player, npc, fid, sim_time=now)
-                self._mark_person_met(npc_id)
                 self.log.append(
                     sim_time=now,
                     event_type="dialogue_told",
@@ -2912,7 +2945,7 @@ class Engine:
                 result = {
                     "told": npc_id,
                     "fact": fid,
-                    "summary": f"You told {npc['name']}: {relayed[1]}",
+                    "summary": f"You told {person_ref_token(npc_id)}: {format_belief_for_player(relayed[1])}",
                 }
 
             elif atype == "promise_add":
@@ -2940,13 +2973,11 @@ class Engine:
                         "due_at": params.get("due_at"),
                     },
                 )
-                met_ids_p = met_person_ids(self.conn, player["id"])
-                promisee_label = promisee["name"] if promisee["id"] in met_ids_p else (promisee["opaque_ref"] or "someone")
                 result = {
                     "promise_id": prom_id,
                     "to": params["to_person_id"],
                     "text": params["text"],
-                    "summary": f"Recorded promise ({prom_id}) to {promisee_label}: {params['text']}",
+                    "summary": f"Recorded promise ({prom_id}) to {person_ref_token(promisee['id'])}: {params['text']}",
                 }
 
             elif atype == "job_take":
@@ -3005,11 +3036,7 @@ class Engine:
                     dest_id = job["destination_place_id"] or job["location_id"]
                     dest_row = self.conn.execute("SELECT name FROM places WHERE id = ?", (dest_id,)).fetchone()
                     dest_name = dest_row["name"] if dest_row else dest_id
-                    rec_name = "the recipient"
-                    if job["recipient_id"]:
-                        rec_row = self.conn.execute("SELECT name FROM people WHERE id = ?", (job["recipient_id"],)).fetchone()
-                        if rec_row:
-                            rec_name = rec_row["name"]
+                    rec_name = person_ref_token(job["recipient_id"]) if job["recipient_id"] else "the recipient"
                     due_note = f" before {format_human_time(job['due_at'])}" if job["due_at"] else ""
                     next_step = (
                         f"Walk to {dest_name} and talk to {rec_name} about the parcel (or run `job work {jid}`)"
@@ -3577,7 +3604,7 @@ class Engine:
                     if len(deduped) == 3:
                         break
                 out["suggestions"] = deduped
-            return out
+            return project_output_for_viewer(self.conn, pid, out, storyteller=False)
 
     def brief(self, *, storyteller: bool = False) -> dict[str, Any]:
         with self._write_tx():
@@ -3585,13 +3612,14 @@ class Engine:
             require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
             self._sync_real_clock_if_needed()
             player = self._player_row()
-            return view_brief(
+            out = view_brief(
                 self.conn,
                 player,
                 self._current_time(),
                 self._game_minute(),
                 storyteller=storyteller,
             )
+            return project_output_for_viewer(self.conn, player["id"], out, storyteller=storyteller)
 
     def why(self, fact_id: str, *, storyteller: bool = False) -> dict[str, Any]:
         self._sync_real_clock_for_read()
@@ -3626,7 +3654,9 @@ class Engine:
         with self._read_tx():
             self._ensure_loaded()
             require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
-            return view_ledger(self.conn, self._player_id(), storyteller=storyteller)
+            vid = self._player_id()
+            out = view_ledger(self.conn, vid, storyteller=storyteller)
+            return project_output_for_viewer(self.conn, vid, out, storyteller=storyteller)
 
     def check(self, *, storyteller: bool = False) -> dict[str, Any]:
         """Verify event hash chain, ledger, knowledge, obligations, work/lodging, appointments/queue, and rebuild equality."""

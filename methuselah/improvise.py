@@ -31,6 +31,7 @@ from methuselah.knowledge import get_attribute, person_knows
 from methuselah.ledger import account_balance
 from methuselah.lodging import execute_payment, resolve_lodging_purchase
 from methuselah.operations import RefusalError, grant_claim, transfer_money
+from methuselah.refs import person_ref_token
 from methuselah.transitions import person_dies
 from methuselah.queue import PRIORITY_SCHEDULE, cancel_due_event, cancel_pending_by_prefix, schedule_due_event
 from methuselah.situations import evaluate_all_situations_resolutions
@@ -742,7 +743,7 @@ def validate_and_plan_acts(
                 raise RefusalError("reveal_source must be a boolean")
             # Pre-lookup visibility filter: hidden unlearned fact produces exact same refusal as unknown!
             fact = player_visible_fact_lookup(engine.conn, ctx.player_id, fact_id.strip())
-            if fact is None or not person_knows(engine.conn, ctx.player_id, fact_id.strip()):
+            if fact is None or not person_knows(engine.conn, ctx.player_id, fact["id"]):
                 raise RefusalError("Unknown fact")
             recipient = _resolve_person_at(
                 engine,
@@ -758,7 +759,7 @@ def validate_and_plan_acts(
                 {
                     "act": "tell",
                     "to_person_id": str(recipient["id"]),
-                    "fact_id": fact_id.strip(),
+                    "fact_id": str(fact["id"]),
                     "reveal_source": reveal_source,
                 }
             )
@@ -1380,8 +1381,6 @@ def confirm_attempt(
             if fact is None or not person_knows(engine.conn, cur_player["id"], fid):
                 raise RefusalError("Unknown fact")
             validate_live_interaction(engine.conn, cur_player, npc, sim_time=cur_time, verb="tell")
-            engine._mark_person_met(npc["id"])
-            met_ids.add(npc["id"])
             engine.log.append(
                 sim_time=cur_time,
                 event_type="dialogue_told",
@@ -1505,7 +1504,8 @@ def confirm_attempt(
                 if trust >= 0 and can_reserve and m_place is not None:
                     next_num = int(get_meta(engine.conn, "next_promise_num", "1") or "1")
                     prom_id = f"prom-{next_num:04d}"
-                    summary = f"Appointment with {npc['name']} at {m_place['name']}: {item['request']}"
+                    npc_tok = person_ref_token(npc["id"])
+                    summary = f"Appointment with {npc_tok} at {m_place['name']}: {item['request']}"
                     engine.log.append(
                         sim_time=cur_time,
                         event_type="promise_created",
@@ -1531,7 +1531,7 @@ def confirm_attempt(
                             "value": {
                                 "appointment_id": prom_id,
                                 "with_person_id": npc["id"],
-                                "with_name": npc["name"],
+                                "with_name": npc_tok,
                                 "place_id": m_place["id"],
                                 "place_name": m_place["name"],
                                 "meet_at": meet_at,
@@ -1544,9 +1544,9 @@ def confirm_attempt(
                     visit_payload = {
                         "appointment_id": prom_id,
                         "person_id": npc["id"],
-                        "person_name": npc["name"],
+                        "person_name": npc_tok,
                         "player_id": cur_player["id"],
-                        "player_name": cur_player["name"],
+                        "player_name": person_ref_token(cur_player["id"]),
                         "place_id": m_place["id"],
                         "place_name": m_place["name"],
                         "until": meet_end,
@@ -1693,7 +1693,7 @@ def confirm_attempt(
                         "person_id": owner_id,
                         "target_id": cur_player["id"],
                         "trust_delta": -15,
-                        "note": f"Caught {cur_player['name']} trying to steal {item['object_label']}",
+                        "note": f"Caught {person_ref_token(cur_player['id'])} trying to steal {item['object_label']}",
                     },
                 )
                 for bystander in awake_present:
@@ -1709,7 +1709,7 @@ def confirm_attempt(
                             "person_id": bystander["id"],
                             "target_id": cur_player["id"],
                             "trust_delta": -5,
-                            "note": f"Saw {cur_player['name']} try to steal {item['object_label']}",
+                            "note": f"Saw {person_ref_token(cur_player['id'])} try to steal {item['object_label']}",
                         },
                     )
                 next_tr = int(get_meta(engine.conn, "next_trace_num", "1") or "1")
@@ -1725,7 +1725,7 @@ def confirm_attempt(
                         "channel": "witness",
                         "visibility": "public",
                         "title": "Caught reaching for someone's property",
-                        "summary": f"{cur_player['name']} was caught reaching for {item['object_label']} here.",
+                        "summary": f"{person_ref_token(cur_player['id'])} was caught reaching for {item['object_label']} here.",
                         "increment_counter": True,
                     },
                 )
@@ -1768,7 +1768,7 @@ def confirm_attempt(
                                 "person_id": witness["id"],
                                 "target_id": cur_player["id"],
                                 "trust_delta": -5,
-                                "note": f"Witnessed {cur_player['name']} taking {item['object_label']}",
+                                "note": f"Witnessed {person_ref_token(cur_player['id'])} taking {item['object_label']}",
                             },
                         )
                     engine.log.append(
@@ -1781,7 +1781,7 @@ def confirm_attempt(
                             "person_id": owner_id,
                             "target_id": cur_player["id"],
                             "trust_delta": -10,
-                            "note": f"Word got back that {cur_player['name']} took {item['object_label']}",
+                            "note": f"Word got back that {person_ref_token(cur_player['id'])} took {item['object_label']}",
                         },
                     )
                     next_tr = int(get_meta(engine.conn, "next_trace_num", "1") or "1")
@@ -1797,7 +1797,7 @@ def confirm_attempt(
                             "channel": "witness",
                             "visibility": "public",
                             "title": "Witnessed theft",
-                            "summary": f"Witnesses saw {cur_player['name']} walk off with {item['object_label']}.",
+                            "summary": f"Witnesses saw {person_ref_token(cur_player['id'])} walk off with {item['object_label']}.",
                             "increment_counter": True,
                         },
                     )
@@ -2131,15 +2131,14 @@ def release_appointments_and_promises_for_person(
         resident so the newly player-controlled character is never moved behind the player's back.
     """
     t_norm = transition.strip().lower()
-    person = conn.execute("SELECT id, name FROM people WHERE id = ?", (person_id,)).fetchone()
-    person_name = str(person["name"]) if person is not None else person_id
+    person_tok = person_ref_token(person_id)
     default_notes = {
-        "died": f"{person_name} died.",
-        "missing": f"{person_name} went missing.",
-        "boarded": f"{person_name} departed aboard ship.",
-        "became_player": f"{person_name} is now player-controlled.",
+        "died": f"{person_tok} died.",
+        "missing": f"{person_tok} went missing.",
+        "boarded": f"{person_tok} departed aboard ship.",
+        "became_player": f"{person_tok} is now player-controlled.",
     }
-    note = (reason or "").strip() or default_notes.get(t_norm, f"{person_name} is no longer available.")
+    note = (reason or "").strip() or default_notes.get(t_norm, f"{person_tok} is no longer available.")
 
     cancelled_due_ids: list[str] = []
     closed_promises: list[str] = []
@@ -2288,37 +2287,38 @@ def fire_appointment_visit(
             )
         return cleared
 
-    person_name = str(person["name"]) if person is not None else str(payload.get("person_name") or pid)
+    person_tok = person_ref_token(pid)
+    player_tok = person_ref_token(player_id)
     inviter = conn.execute("SELECT * FROM people WHERE id = ?", (player_id,)).fetchone()
 
     missed_reason: str | None = None
     cancel_status = "missed"
     if inviter is None or inviter["status"] != "alive":
-        missed_reason = f"{player_name} died before the scheduled meeting at {place_name}."
+        missed_reason = f"{player_tok} died before the scheduled meeting at {place_name}."
         cancel_status = "cancelled"
     elif inviter["ship_id"] is not None:
-        missed_reason = f"{player_name} is underway aboard ship and missed the meeting at {place_name}."
+        missed_reason = f"{player_tok} is underway aboard ship and missed the meeting at {place_name}."
     elif person is None or person["status"] != "alive":
-        missed_reason = f"{person_name} died before the scheduled meeting at {place_name}."
+        missed_reason = f"{person_tok} died before the scheduled meeting at {place_name}."
     elif person["is_player"]:
-        missed_reason = f"{person_name} is no longer available as a guest for the scheduled meeting."
+        missed_reason = f"{person_tok} is no longer available as a guest for the scheduled meeting."
         cancel_status = "cancelled"
     elif person["ship_id"] is not None:
-        missed_reason = f"{person_name} is underway aboard ship and missed the meeting at {place_name}."
+        missed_reason = f"{person_tok} is underway aboard ship and missed the meeting at {place_name}."
     else:
         place_row = conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
         if place_row is None:
-            missed_reason = f"{place_name} was unavailable for the meeting with {person_name}."
+            missed_reason = f"{place_name} was unavailable for the meeting with {person_tok}."
         else:
             open_ok, _ = is_place_open(place_row, sim_time)
             if not open_ok:
-                missed_reason = f"{place_name} was closed for the meeting with {person_name}."
+                missed_reason = f"{place_name} was closed for the meeting with {person_tok}."
 
     existing_meta = get_attribute(conn, player_id, f"appointment:{prom_id}", None)
     meta = dict(existing_meta) if isinstance(existing_meta, dict) else {
         "appointment_id": prom_id,
         "with_person_id": pid,
-        "with_name": person_name,
+        "with_name": person_tok,
         "place_id": place_id,
         "place_name": place_name,
         "meet_at": sim_time,
@@ -2370,7 +2370,7 @@ def fire_appointment_visit(
         payload={
             "person_id": pid,
             "location_id": place_id,
-            "activity": f"Meeting {player_name} ({req_text})",
+            "activity": f"Meeting {player_tok} ({req_text})",
             "until": until,
         },
     )
@@ -2384,7 +2384,7 @@ def fire_appointment_visit(
             payload={"subject_id": player_id, "key": f"appointment:{prom_id}", "value": meta},
         )
     if inviter is not None and inviter["status"] == "alive" and inviter["location_id"] == place_id:
-        arr_text = f"{person_name} arrived at {place_name} for your scheduled meeting."
+        arr_text = f"{person_tok} arrived at {place_name} for your scheduled meeting."
         event_log.append(
             sim_time=sim_time,
             event_type="notice_observed",
@@ -2638,7 +2638,7 @@ def confirm_heir_name(
                 "person_id": heir["id"],
                 "target_id": player["id"],
                 "trust_delta": trust_delta,
-                "note": f"Named as heir by {player['name']} ({'accepted' if accepts else 'declined'})",
+                "note": f"Named as heir by {person_ref_token(player['id'])} ({'accepted' if accepts else 'declined'})",
             },
         )
     engine.log.append(

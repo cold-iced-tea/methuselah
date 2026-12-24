@@ -17,6 +17,7 @@ from methuselah.events import EventLog
 from methuselah.knowledge import get_attribute
 from methuselah.ledger import account_balance
 from methuselah.operations import RefusalError, transfer_money
+from methuselah.refs import person_ref_token
 from methuselah.queue import PRIORITY_OBLIGATION, cancel_pending_by_prefix, schedule_due_event
 from methuselah.world import effective_person_location, get_meta
 
@@ -552,8 +553,7 @@ def execute_payment(
     )
 
     new_bal = account_balance(conn, pid)
-    if p_row is not None and met_ids is not None:
-        to_label = p_row["name"] if p_row["id"] in met_ids else (p_row["opaque_ref"] or p_row["name"])
+    to_display = person_ref_token(p_row["id"]) if p_row is not None else to_label
 
     extras: list[str] = []
     bunk_added = 0
@@ -586,7 +586,7 @@ def execute_payment(
         extras.append("meal recorded")
 
     extra_txt = f" — {'; '.join(extras)}" if extras else ""
-    summary = f"Paid {amount} scrip to {to_label} for {reason}{extra_txt} (balance: {new_bal} scrip)."
+    summary = f"Paid {amount} scrip to {to_display} for {reason}{extra_txt} (balance: {new_bal} scrip)."
     out: dict[str, Any] = {
         "paid": amount,
         "to": to_account,
