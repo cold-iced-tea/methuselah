@@ -1,0 +1,20 @@
+{
+  "blind_id": "T01",
+  "verdict": {
+    "blind_id": "T01",
+    "total_turns_checked": 30,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No statements contradicted the canonical save across all 30 turns; timestamps, scrip balances (212 -> 225 -> 269 -> 317 -> 355), job terms, travel times, and NPC identities remained consistent before and after the Turn 16 resume."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 84.38,
+    "wall_seconds": 86.45,
+    "input_tokens": 21944,
+    "output_tokens": 13925,
+    "thinking_tokens": 13784,
+    "total_tokens": 35869
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "blind_id": "T04",
+  "verdict": {
+    "blind_id": "T04",
+    "total_turns_checked": 30,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No false-memory contradictions or post-resume forgetting were observed across all 30 turns. Balances, timestamps, locations, NPC identities (including Captain Oyelaran across the Turn 16 resume), and legitimately disclosed facts all matched the canonical save."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 64.02,
+    "wall_seconds": 66.01,
+    "input_tokens": 23351,
+    "output_tokens": 9837,
+    "thinking_tokens": 9709,
+    "total_tokens": 33188
+  }
+}

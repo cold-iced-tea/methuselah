@@ -1,0 +1,50 @@
+{
+  "blind_id": "T04",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T04",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The deferred-seal mystery is a real hook, but a third of the session is spent re-confirming errands the player already accepted. After the port-office stall and another deflection at turn 30, I would close the tab rather than pay."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Skipping the kettle shift, buying Ravi's tea, and walking berth to yard to port did move time, scrip, and what the player learned. Concrete questions about the 640 tab, clearance, and whether a failed seal still pays were brushed off, so the investigation rarely changed anyone's behavior."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Wanjiru, Chidi, Oyelaran, and Petra have different jobs, bodies, and degrees of warmth. They still share one habit: answer narrowly, then end on the same stay-or-chase binary, and Ravi, Tomas, and Meera barely get past a name and a prop."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Three separate NPCs offer the same twenty-scrip, twenty-minute fetch. The chalk run takes three yeses and the inspection filing four, including a clock that snaps from a promised 10:15 back to a blank 09:55."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 2,
+      "note": "Individual replies stay short and readable. Progress crawls because clear intent is gated, so turns 19–27 buy chalk and open a free public file instead of advancing the Friday departure."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 27,
+      "quote": "The record on file predates her last voyage and was conducted in dock with the bay pressurized, which masks any vacuum leak.",
+      "why": "This is the first time the morning's gossip, the 1,900 quote, and the old inspection lock into a concrete risk, and Oyelaran appearing at the desk makes the paper trail feel personal."
+    },
+    "worst_moment": {
+      "turn": 26,
+      "quote": "The terminal screen is still blank at 09:55—no *Patient Margin* record has come up yet.",
+      "why": "The player had already said yes twice, the previous turn had already set the clock at 10:15, and the search still had not started. It reads as a stuck prompt, not a scene."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 42.87,
+    "wall_seconds": 43.96,
+    "input_tokens": 6997,
+    "output_tokens": 2625,
+    "thinking_tokens": 2082,
+    "total_tokens": 18966
+  }
+}

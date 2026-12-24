@@ -1,0 +1,50 @@
+{
+  "blind_id": "T02",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T02",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The Ceres ledger and a few named locals are promising, but by the second day every meal and shift is a confirmation stall inside the same work loop. I would stop rather than pay to keep restating scrip totals."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Job picks, the chili errand, sleep, and naming Wanjiru do move money, nights, and one relationship. Clear orders still sit unexecuted until a second yes, and the available outcomes stay the same four postings."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Mirembe, Leocadia, Wanjiru, and Petra have different jobs and a line or two of voice. Most other residents are recycled props—the transit-strap teen, the receipt man, the paperback vest—who almost never act."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 5,
+      "answer": "heavily",
+      "note": "Bolt-sorting and the linen sweep are copied nearly word for word on the second day, and “while others on station keep acting” plus the Deck 1 detour and pay recap hit almost every late turn."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 2,
+      "note": "Individual paragraphs stay short, but the session bloats because each purchase and shift is narrated, then re-asked, then narrated again. Two in-game days cover one repeated routine."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 19,
+      "quote": "That's a sober thing to put on a stranger's counter",
+      "why": "Naming Wanjiru finally lands as a social consequence instead of another wage line, and her reply is specific, wary, and warm."
+    },
+    "worst_moment": {
+      "turn": 30,
+      "quote": "Should I put the 6 scrip through for the noodles first?",
+      "why": "The player already approved the bowl, and the turn ends by asking the same question again, freezing the session on bookkeeping."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 22.73,
+    "wall_seconds": 23.74,
+    "input_tokens": 15625,
+    "output_tokens": 1918,
+    "thinking_tokens": 1468,
+    "total_tokens": 18695
+  }
+}
