@@ -101,7 +101,9 @@ class TestSealedStoredTextLeaks(ReviewCase):
         assert conf_data is not None
         self.assertEqual(conf_data["result"]["told"], "person-13")
         self.assertNotIn("believes false", conf_raw.lower())
-        self.assertIn("Does not think", conf_data["result"]["summary"])
+        # Thirteenth additions: a note carries what Ines said, never her private belief.
+        self.assertIn("Ines Barrow said", conf_data["result"]["summary"])
+        self.assertNotIn("does not think", conf_raw.lower())
         self.assertIn("person-13", conf_data["result"]["summary"])
 
         # Same check for improvised `attempt` tell against an unmet resident
