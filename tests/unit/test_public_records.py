@@ -189,6 +189,55 @@ class TestPublicFactsMove(unittest.TestCase):
         self.assertEqual(_cli(self.save, "rebuild")[0], 0)
         self.assertTrue(_cli(self.save, "check", storyteller=True)[1]["data"]["ok"])
 
+    def test_public_records_expand_person_tokens_without_leaking_unmet_ids(self) -> None:
+        """Public record projections on look/scene must expand [[person:...]] tokens and never leak unmet IDs."""
+        rc, d = _cli(
+            self.save,
+            "new",
+            "--force",
+            "--seed",
+            "30013",
+            "--player",
+            "Kash",
+            "--clock",
+            "test",
+            "--content",
+            str(CONTENT_DIR),
+            "--recast",
+            "--sealed",
+        )
+        self.assertEqual(rc, 0, d)
+        self.assertEqual(_cli(self.save, "wait", "14m", "--through")[0], 0)
+        self.assertEqual(_cli(self.save, "move", "hiring-hall")[0], 0)
+        self.assertEqual(
+            _cli(
+                self.save,
+                "talk",
+                "person-11",
+                "--topic",
+                "prospectus drift orbital orbit chart check days patrol filing shows reach dock selling",
+            )[0],
+            0,
+        )
+        self.assertEqual(
+            _cli(
+                self.save,
+                "talk",
+                "chidi-okonkwo",
+                "--topic",
+                "file drift cutoff silent rig notice bunks quick default stake uptime without its reporting days inquiries",
+            )[0],
+            0,
+        )
+        self.assertEqual(_cli(self.save, "wait", "404m", "--through")[0], 0)
+        rc_l, d_l = _cli(self.save, "look")
+        self.assertEqual(rc_l, 0, d_l)
+        pub_recs = d_l["data"].get("public_records") or []
+        self.assertTrue(pub_recs, d_l["data"])
+        blob = json.dumps(d_l["data"])
+        self.assertNotIn("[[person:", blob)
+        self.assertNotIn("ravi-deshmukh", blob)
+
 
 if __name__ == "__main__":
     unittest.main()

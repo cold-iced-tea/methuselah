@@ -1401,7 +1401,7 @@ def visible_public_records_for_place(
             if place_id == port_office_id and state.get("port_office_status") == "flagged_dock_air":
                 postings.append({
                     "record": "port_office_filing",
-                    "subject": state.get("ship_name") or _role_id(b, "ship"),
+                    "item": state.get("ship_name") or _role_id(b, "ship"),
                     "status": "caveat_on_file",
                     "text": state.get("port_office_text") or "",
                 })
@@ -1410,7 +1410,7 @@ def visible_public_records_for_place(
             ):
                 postings.append({
                     "record": "berth_board",
-                    "subject": state.get("ship_name") or _role_id(b, "ship"),
+                    "item": state.get("ship_name") or _role_id(b, "ship"),
                     "status": "flagged" if state.get("berth_board_clean_dropped") else "wage_revised",
                     "wage": state.get("posted_wage"),
                     "text": state.get("berth_board_text") or "",
@@ -1419,14 +1419,14 @@ def visible_public_records_for_place(
             if place_id == yard_id and state.get("yard_status"):
                 postings.append({
                     "record": "yard_slate",
-                    "subject": state.get("ship_name") or _role_id(b, "ship"),
+                    "item": state.get("ship_name") or _role_id(b, "ship"),
                     "status": state.get("yard_status"),
                     "text": state.get("yard_text") or "",
                 })
             if place_id == "claims-exchange" and state.get("bank_status"):
                 postings.append({
                     "record": "credit_review",
-                    "subject": state.get("ship_name") or _role_id(b, "ship"),
+                    "item": state.get("ship_name") or _role_id(b, "ship"),
                     "status": state.get("bank_status"),
                     "text": state.get("bank_text") or "",
                 })
@@ -1437,14 +1437,14 @@ def visible_public_records_for_place(
                 if state.get("prospectus_status") == "amended_drift_disclosed" or state.get("claim_repriced"):
                     postings.append({
                         "record": "exchange_prospectus",
-                        "subject": state.get("claim_id") or "claim",
+                        "item": state.get("claim_id") or "claim",
                         "status": "repriced" if state.get("claim_repriced") else "amended",
                         "text": state.get("exchange_board_text") or "",
                     })
                 if state.get("escrow_status"):
                     postings.append({
                         "record": "escrow_review",
-                        "subject": state.get("claim_id") or "claim",
+                        "item": state.get("claim_id") or "claim",
                         "status": state.get("escrow_status"),
                         "text": state.get("escrow_text") or "",
                     })
@@ -1455,14 +1455,14 @@ def visible_public_records_for_place(
             if place_id == registry_id and state.get("registry_status") == "timestamp_review_open":
                 postings.append({
                     "record": "registry_docket",
-                    "subject": "estate-archive-review",
+                    "item": "estate-archive-review",
                     "status": "review_open",
                     "text": state.get("registry_docket_text") or "",
                 })
             if place_id == heir_desk_id and state.get("estate_hold_posted"):
                 postings.append({
                     "record": "estate_hold",
-                    "subject": "probate-hold",
+                    "item": "probate-hold",
                     "status": "held",
                     "text": state.get("estate_hold_text") or "",
                 })
