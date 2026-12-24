@@ -329,6 +329,14 @@ def extract_legitimate_disclosures(
         for top in data.get("topics") or []:
             if isinstance(top, dict) and top.get("says"):
                 add(f"[NPC said] {pname or 'NPC'}: {top['says']}")
+        req = data.get("request")
+        if isinstance(req, dict):
+            rtxt = req.get("summary") or req.get("ask") or req.get("text") or req.get("title") or ""
+            if rtxt:
+                add(f"[NPC request] {pname or 'NPC'}: {rtxt}")
+        rb = data.get("refusal_beat")
+        if isinstance(rb, str) and rb.strip():
+            add(f"[NPC refusal_beat] {pname or 'NPC'}: {rb}")
         for sh in data.get("shared") or []:
             if isinstance(sh, dict):
                 txt = sh.get("statement") or sh.get("text") or sh.get("says") or sh.get("belief") or ""
@@ -439,6 +447,14 @@ def extract_engine_surface(
             for top in data.get("topics") or []:
                 if isinstance(top, dict) and top.get("says"):
                     snippets.append(f"talk: {top['says']}")
+            req = data.get("request")
+            if isinstance(req, dict):
+                rtxt = req.get("summary") or req.get("ask") or req.get("text") or req.get("title") or ""
+                if rtxt:
+                    snippets.append(f"request: {rtxt}")
+            rb = data.get("refusal_beat")
+            if isinstance(rb, str) and rb.strip():
+                snippets.append(f"refusal_beat: {rb.strip()}")
             for sh in data.get("shared") or []:
                 if isinstance(sh, dict):
                     txt = sh.get("statement") or sh.get("text") or sh.get("says") or ""

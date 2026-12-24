@@ -13,6 +13,8 @@
   "max_per_day": 1,
   "includes_meal": false,
   "open_hours_required": false,
+  "skill_id": "courier-craft",
+  "difficulty": 1,
   "expires_at": "2260-08-14T09:00",
   "notes": "Sealed parcel due at the spinning-ward clinic in the Rings by Tuesday 09:00 for 15 scrip on delivery."
 }

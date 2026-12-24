@@ -11,6 +11,8 @@
   "max_per_day": 1,
   "includes_meal": false,
   "open_hours_required": true,
+  "skill_id": "manifest-and-ledger",
+  "difficulty": 1,
   "events": [
     {
       "at_minute": 75,

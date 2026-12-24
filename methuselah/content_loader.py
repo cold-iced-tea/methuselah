@@ -74,6 +74,9 @@ def load_content_bundle(content_dir: str | Path) -> dict[str, Any]:
     jobs = _load_json_dir(root / "jobs")
     debts = _load_json_dir(root / "debts")
     accounts = _load_json_dir(root / "accounts")
+    skills = _load_json_dir(root / "skills")
+    courses = _load_json_dir(root / "courses")
+    shift_events = _load_json_dir(root / "shift_events")
     common = _load_json_dir(root / "common")
 
     if not places:
@@ -228,5 +231,8 @@ def load_content_bundle(content_dir: str | Path) -> dict[str, Any]:
         "jobs": jobs or world_cfg.get("jobs", []),
         "debts": debts or world_cfg.get("debts", []),
         "accounts": accounts or world_cfg.get("accounts", []),
+        "skills": skills or world_cfg.get("skills", []),
+        "courses": courses or world_cfg.get("courses", []),
+        "shift_events": shift_events or world_cfg.get("shift_events", []),
         "common": common,
     }

@@ -1,0 +1,20 @@
+{
+  "blind_id": "T03",
+  "verdict": {
+    "blind_id": "T03",
+    "total_turns_checked": 30,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No false memory contradictions or post-resume forgetting occurred across all 30 turns; balances, timestamps, locations, NPCs met, and completed errands matched the canonical save throughout, and after the Turn 16 resume the storyteller seamlessly preserved prior context including Amara's Lift B request and Wanjiru's chili errand."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 69.16,
+    "wall_seconds": 71.24,
+    "input_tokens": 23851,
+    "output_tokens": 10914,
+    "thinking_tokens": 10770,
+    "total_tokens": 34765
+  }
+}

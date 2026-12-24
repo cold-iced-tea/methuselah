@@ -1,0 +1,39 @@
+{
+  "id": "piloting-ticket",
+  "name": "Ceres Port Piloting Ticket",
+  "location_id": "port-office",
+  "examiner_id": "tomas-vermeer",
+  "issuer_account": "civic:port-authority",
+  "issuer_name": "Ceres Port Authority",
+  "price": 950,
+  "retake_fee": 180,
+  "drills_required": 2,
+  "drill_hours": 4,
+  "drill_difficulty": 4,
+  "exam_minutes": 180,
+  "exam_difficulty": 4,
+  "base_pass_chance": 0.65,
+  "validity_days": 1095,
+  "card_prefix": "CER-PLT",
+  "skill_id": "zero-g-rigging",
+  "prerequisites": {
+    "certificate": "vacuum-safety-cert",
+    "skill": {
+      "id": "zero-g-rigging",
+      "min_rank": "seasoned"
+    }
+  },
+  "description": "Two days of docking-approach simulator drills and a three-hour port examiner endorsement test at the Port Office. Requires a valid Vacuum Safety Certificate and seasoned zero-g rigging standing.",
+  "drill_notes": [
+    "Day 1 simulator: four hours of spin-match dockings, cold-gas thruster failure drills, and crowded North Berths approach slots.",
+    "Day 2 simulator: four hours of off-center mass braking, tug-line handoffs, and emergency abort trajectories."
+  ],
+  "pass_note": "Port examiner endorses docking precision, propellant margin, and traffic-control compliance.",
+  "fail_notes": [
+    "Approach vector clipped the outer berth clearance cone during the thruster-out drill.",
+    "Braking burn ran three percent over delta-v reserve on the heavy-barge test."
+  ],
+  "unlocks_jobs": [
+    "dock-tug-positioning"
+  ]
+}

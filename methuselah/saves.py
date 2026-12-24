@@ -14,6 +14,8 @@ from methuselah.knowledge import verify_knowledge
 from methuselah.ledger import verify_ledger
 from methuselah.obligations import verify_obligations
 from methuselah.operations import RefusalError
+from methuselah.courses import verify_courses
+from methuselah.skills import verify_skills
 from methuselah.time_flow import verify_work_and_lodging
 
 
@@ -149,6 +151,8 @@ def run_full_integrity_checks(
     obligation_errors = verify_obligations(conn)
     work_lodging_errors = verify_work_and_lodging(conn)
     appt_queue_errors = verify_appointments_promises_and_queue(conn)
+    skill_errors = verify_skills(conn)
+    course_errors = verify_courses(conn)
 
     checks: dict[str, bool] = {
         "event_chain": len(chain_errors) == 0,
@@ -157,6 +161,8 @@ def run_full_integrity_checks(
         "obligations": len(obligation_errors) == 0,
         "work_and_lodging": len(work_lodging_errors) == 0,
         "appointments_and_queue": len(appt_queue_errors) == 0,
+        "skills": len(skill_errors) == 0,
+        "courses": len(course_errors) == 0,
     }
     all_errors = (
         chain_errors
@@ -165,6 +171,8 @@ def run_full_integrity_checks(
         + obligation_errors
         + work_lodging_errors
         + appt_queue_errors
+        + skill_errors
+        + course_errors
     )
     if extra_checks:
         for name, fn in extra_checks.items():

@@ -1,0 +1,72 @@
+{
+  "id": "life-support",
+  "name": "Air & Life-Support Systems",
+  "family": "hull-and-systems",
+  "supports": [
+    "hull-and-seals",
+    "vacuum-operations"
+  ],
+  "apprentice_fee": 320,
+  "description": "Maintaining carbon-scrubber stacks, moisture condensers, fan bearings, and trunk valves that keep Ceres's free air breathable.",
+  "masters": [
+    {
+      "person_id": "ishaan-okafor",
+      "level": 920,
+      "reputation": "Air Plant Annex chief mechanic; knows every hum and vibration in the station's scrubber trunks."
+    }
+  ],
+  "practitioners": [
+    {
+      "person_id": "adaeze-rao",
+      "level": 450
+    },
+    {
+      "person_id": "petra-solis",
+      "level": 360
+    }
+  ],
+  "noticed_cues": {
+    "novice": [
+      "Fine lime dust coats your sleeves before you get the first canister unlocked."
+    ],
+    "hand": [
+      "You tell a saturated scrubber cartridge by its dead weight before reading the tag."
+    ],
+    "competent": [
+      "You hear a dry fan bearing over the trunk roar and oil it before it seizes."
+    ],
+    "seasoned": [
+      "You balance pressure across three ring-trunks without causing a single draft whistle."
+    ],
+    "expert": [
+      "You diagnose condenser fouling from humidity smell and pressure-drop curves alone."
+    ],
+    "master": [
+      "You keep entire ring sectors breathing clean on worn valves and half a spares budget."
+    ]
+  },
+  "improvement_cues": {
+    "hand": [
+      "Cartridge swaps stay clean and the floor stays clear of spilled sorbent."
+    ],
+    "competent": [
+      "Your bank changeovers run without tripping a single CO2 warning chime."
+    ],
+    "seasoned": [
+      "Annex techs leave the high-pressure bypass valves to your inspection."
+    ],
+    "expert": [
+      "Scrubber draw drops measurably on every trunk you service."
+    ],
+    "master": [
+      "The air plant runs quieter on your watch than anyone else's."
+    ]
+  },
+  "coworker_remarks": {
+    "hand": "Not a pinch of sorbent spilled on the deck\u2014you're getting the hang of those clamps.",
+    "competent": "Good catch on that bearing hum. That saved us a midnight shutdown.",
+    "seasoned": "You balance trunk valves cleaner than half the salaried techs.",
+    "expert": "Ishaan leaves the red-tag bypasses for you now.",
+    "master": "Station breathes easier when you're on the annex floor."
+  }
+}

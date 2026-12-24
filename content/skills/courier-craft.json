@@ -1,0 +1,72 @@
+{
+  "id": "courier-craft",
+  "name": "Station Courier & Routing",
+  "family": "station-craft",
+  "supports": [
+    "cargo-handling",
+    "manifest-and-ledger"
+  ],
+  "apprentice_fee": 180,
+  "description": "Fast, reliable parcel and sealed-pouch delivery across Ceres's spin lifts, tram gates, and dock corridors without missing cutoff windows.",
+  "masters": [
+    {
+      "person_id": "amara-ndiaye",
+      "level": 850,
+      "reputation": "Dockside courier; knows every lift timing cycle and shortcut from Berth 14 to Outer Rings Terrace."
+    }
+  ],
+  "practitioners": [
+    {
+      "person_id": "jorgen-maki",
+      "level": 280
+    },
+    {
+      "person_id": "tunde-bhatt",
+      "level": 180
+    }
+  ],
+  "noticed_cues": {
+    "novice": [
+      "You double-check corridor signs at every lift transfer so you don't ride the wrong ring."
+    ],
+    "hand": [
+      "You time the Docks-to-Rings lift cycles so you rarely wait at the doors."
+    ],
+    "competent": [
+      "You pack fragile vials and sealed envelopes so spin transitions never rattle them."
+    ],
+    "seasoned": [
+      "You know every clerk's shift change and hand off parcels before the shutter drops."
+    ],
+    "expert": [
+      "Brokers and clinics trust you with time-critical sealed pouches."
+    ],
+    "master": [
+      "You can cross Ceres from Berth 14 to the Clinic faster than anyone on foot."
+    ]
+  },
+  "improvement_cues": {
+    "hand": [
+      "You shave minutes off every lift transfer and never arrive winded."
+    ],
+    "competent": [
+      "Your deliveries beat the cutoff with time to spare and intact seals."
+    ],
+    "seasoned": [
+      "Dispatchers hand you urgent runs without asking if you know the way."
+    ],
+    "expert": [
+      "Zero missed windows and clerks sign your slip on sight."
+    ],
+    "master": [
+      "Fastest, cleanest courier circuit on the station."
+    ]
+  },
+  "coworker_remarks": {
+    "hand": "Caught the express lift\u2014you're learning the ring schedule.",
+    "competent": "Ten minutes ahead of cutoff and the seal's untouched.",
+    "seasoned": "If something has to beat a shutter closing, I'll call you.",
+    "expert": "Fastest run from the Docks to the Plaza I've seen all month.",
+    "master": "Nobody threads the lifts cleaner than you."
+  }
+}

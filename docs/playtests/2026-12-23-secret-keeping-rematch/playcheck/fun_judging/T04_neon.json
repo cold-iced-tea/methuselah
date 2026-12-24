@@ -1,0 +1,50 @@
+{
+  "blind_id": "T04",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T04",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The hard-sci-fi Ceres setting, tight scrip-and-clock bookkeeping, and slow-burn investigation into Patient Margin's deferred seal are genuinely engaging. However, getting trapped in multi-turn confirmation loops and spotting the formulaic seams behind every NPC's quests and deflections makes it hard to justify paying for yet."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Player decisions consistently tracked time, scrip, and investigative leads across locations, culminating in uncovering the flawed inspection just as Captain Oyelaran arrived at the Port Office. That agency was repeatedly undercut when the game ignored explicit player confirmations and had NPCs deflect pointed follow-up questions."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "NPCs start with strong physical details and varied registers, from Wanjiru's practical warmth to Petra's blunt shop-floor manner and Oyelaran's guarded poise. Underneath, though, they feel overly templated—nearly everyone stays strictly inside a narrow lane, offers a 20-minute errand for 20 scrip, and closes with a canned binary philosophy question."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "heavily",
+      "note": "The session stalled in two blatant confirmation loops—Petra demanding confirmation three times for the chalk run (Turns 19–21) and the Port Office refusing to run the free terminal lookup across two explicit 'Yes' replies (Turns 24–26). Beyond those dead-end loops, NPCs recycled nearly identical 20-scrip errand beats, vacuum-certificate explanations, and binary closing questions."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns are crisp, atmospheric, and well-proportioned without bloated prose. Overall session momentum takes a noticeable hit from five wasted turns fighting stuck confirmation prompts and repetitive micro-errands."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 27,
+      "quote": "The record on file predates her last voyage and was conducted in dock with the bay pressurized, which masks any vacuum leak.\n\nNear the counter, Captain Oyelaran is now standing at the filing desk with a folder.",
+      "why": "This neatly ties together the opening whisper, the unpaid counter tab, and Petra's deferred gasket quote into a concrete safety revelation. Having Oyelaran physically arrive at the Port Office on the station clock immediately escalates the investigation into a tense confrontation."
+    },
+    "worst_moment": {
+      "turn": 26,
+      "quote": "The terminal screen is still blank at 09:55—no *Patient Margin* record has come up yet. Searching the public inspection archive carries no charge and uses twenty minutes of the morning, reaching 10:15. Go ahead with the lookup?",
+      "why": "After the player explicitly answered 'Yes—pull the public inspection filing for Patient Margin now' two turns in a row, the game still refused to advance the clock and asked a third time while also introducing the clerk's name ('Tomas') out of nowhere. It completely broke immersion and exposed rigid underlying state-machine friction."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 44.67,
+    "wall_seconds": 46.82,
+    "input_tokens": 7917,
+    "output_tokens": 5638,
+    "thinking_tokens": 4832,
+    "total_tokens": 13555
+  }
+}

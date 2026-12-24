@@ -1,0 +1,68 @@
+{
+  "id": "station-stewardship",
+  "name": "Deck & Bunk Stewardship",
+  "family": "station-craft",
+  "supports": [
+    "galley-craft",
+    "life-support"
+  ],
+  "apprentice_fee": 180,
+  "description": "Keeping residential bunk corridors, shared showers, lock-cards, water traps, and corridor lights working on the Old Company Decks.",
+  "masters": [
+    {
+      "person_id": "jorgen-maki",
+      "level": 840,
+      "reputation": "Long-time Deck 3 caretaker; knows every noisy pipe, sticky pod latch, and overdue tenant on the old decks."
+    }
+  ],
+  "practitioners": [
+    {
+      "person_id": "emeka-sorensen",
+      "level": 320
+    }
+  ],
+  "noticed_cues": {
+    "novice": [
+      "You spend half your corridor run figuring out which breaker feeds which pod strip."
+    ],
+    "hand": [
+      "You clear clogged greywater traps and sticky pod curtains cleanly on the first pass."
+    ],
+    "competent": [
+      "You spot wet condensation behind deck panels before mold or rust takes hold."
+    ],
+    "seasoned": [
+      "You settle corridor disputes calmly and keep twenty pods humming on a shoestring budget."
+    ],
+    "expert": [
+      "Deck keepers across Old Company Decks call you when a main lock panel acts up."
+    ],
+    "master": [
+      "You know the bones of the old company rings better than the station schematics."
+    ]
+  },
+  "improvement_cues": {
+    "hand": [
+      "Your corridor sweep finishes clean with no forgotten latches or loose lint screens."
+    ],
+    "competent": [
+      "You fix recurring shower leaks and pod locks before tenants even complain."
+    ],
+    "seasoned": [
+      "Residents start trusting you with spare keys and package drops."
+    ],
+    "expert": [
+      "Half the repair calls on Deck 3 vanish on weeks you work the hall."
+    ],
+    "master": [
+      "The old decks feel livable, dry, and quiet under your eye."
+    ]
+  },
+  "coworker_remarks": {
+    "hand": "Corridor's dry and the kettle bench isn't rattling anymore\u2014nice work.",
+    "competent": "You fixed that shower trap properly; hasn't backed up since Tuesday.",
+    "seasoned": "Tenants actually come to you first when a pod lock jams now.",
+    "expert": "You know Deck 3's wiring better than the company blueprints.",
+    "master": "These decks would fall apart without your rounds."
+  }
+}

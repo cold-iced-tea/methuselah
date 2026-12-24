@@ -1,0 +1,24 @@
+{
+  "id": "pressure-weld-specialist",
+  "title": "Pressure-hull specialist weld shift",
+  "employer_id": "petra-solis",
+  "location_id": "repair-yard",
+  "pay": 135,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "specialist",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": true,
+  "skill_id": "hull-and-seals",
+  "difficulty": 4,
+  "requires": {
+    "certificate": "vacuum-safety-cert",
+    "or_proof": [
+      {"skill": {"id": "hull-and-seals", "min_rank": "expert"}},
+      {"apprentice_of": "petra-solis", "skill_id": "hull-and-seals"}
+    ]
+  },
+  "notes": "High-scarcity structural pressure welding on alloy coamings and bulkhead patches. Requires a Vacuum Safety Certificate plus expert hull fitting or apprenticeship under Petra Solis. Four hours, 135 scrip."
+}

@@ -1,0 +1,20 @@
+{
+  "id": "airlock-seal-check",
+  "title": "Suited airlock seal check",
+  "employer_id": "petra-solis",
+  "location_id": "repair-yard",
+  "pay": 76,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "certified",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": true,
+  "skill_id": "vacuum-operations",
+  "difficulty": 2,
+  "requires": {
+    "certificate": "vacuum-safety-cert"
+  },
+  "notes": "Suited exterior lock cycling and differential pressure checks at the repair yard. Requires a valid Ceres Vacuum Safety Certificate. Four hours while open (06:00-22:00), 76 scrip."
+}

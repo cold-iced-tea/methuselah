@@ -96,6 +96,11 @@ from methuselah.time_flow import (
     on_person_dies_shifts,
     on_person_leaves_workplace_shifts,
 )
+from methuselah.courses import on_person_dies_courses
+from methuselah.skills import (
+    apply_apprentice_heir_inheritance,
+    on_person_dies_skills_and_apprenticeships,
+)
 from methuselah.world import effective_person_location, get_meta
 
 
@@ -954,6 +959,14 @@ def person_becomes_player(
             previous_player_id=previous_player_id,
             sim_time=sim_time,
         )
+        if previous_player_id and via == "heir":
+            apply_apprentice_heir_inheritance(
+                conn,
+                event_log,
+                deceased_id=previous_player_id,
+                heir_id=actual_id,
+                sim_time=sim_time,
+            )
         return actual_id
 
     # Spawn a fresh New Arrival when there is no living heir.
@@ -967,6 +980,7 @@ def person_becomes_player(
         conn,
         sim_time=sim_time,
         fallback_place_id=start_place,
+        arrival_num=arrival_num,
     )
     event_log.append(
         sim_time=sim_time,
@@ -983,6 +997,7 @@ def person_becomes_player(
             "activity": "arriving",
             "is_player": True,
             "bunk_place_id": lodging["bunk_place_id"],
+            "bunk_unit": lodging["bunk_unit"],
             "bunk_paid_until": lodging["bunk_paid_until"],
             "bunk_nights_left": lodging["bunk_nights_left"],
             "bunk_nightly_rate": lodging["bunk_nightly_rate"],
@@ -1158,6 +1173,12 @@ def person_dies(
     )
     on_person_dies_lodging(conn, event_log, person_id=person_id, sim_time=sim_time)
     on_person_dies_appointments_and_promises(
+        conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_died"
+    )
+    on_person_dies_skills_and_apprenticeships(
+        conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_died"
+    )
+    on_person_dies_courses(
         conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_died"
     )
 
@@ -1579,6 +1600,12 @@ def person_goes_missing(
     )
     on_person_dies_lodging(conn, event_log, person_id=person_id, sim_time=sim_time)
     on_person_dies_appointments_and_promises(
+        conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_missing"
+    )
+    on_person_dies_skills_and_apprenticeships(
+        conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_missing"
+    )
+    on_person_dies_courses(
         conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_missing"
     )
 
