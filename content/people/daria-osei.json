@@ -179,7 +179,8 @@
           "type": "always"
         }
       ],
-      "reveals": "veridian-loop-spares-demand"
+      "reveals": "veridian-loop-spares-demand",
+      "conveys": "Daria Osei said outer stations pay double for pump spares and vacuum seals when their stock runs low."
     },
     {
       "ask": [
@@ -358,5 +359,6 @@
       "trust_delta": 5,
       "says": "I spend eleven weeks at a time off-rock. You want an heir who'll actually be on Ceres to sign."
     }
-  }
+  },
+  "referred_as": "the shuttle pilot"
 }

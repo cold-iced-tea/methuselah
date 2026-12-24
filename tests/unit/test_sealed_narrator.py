@@ -165,35 +165,63 @@ class SealedNarratorTests(unittest.TestCase):
 
         sit_path = content_b / "situations" / "leaking-cargo-seal.json"
         sit = json.loads(sit_path.read_text(encoding="utf-8"))
-        sit.setdefault("actions", []).append(
-            {
-                "id": "probe-extra-contraband-lead",
-                "label": "Ask Wanjiru about the hidden survey beacons",
-                "lead_topics": ["survey beacons", "contraband"],
-                "at": "$counter",
-                "with": "$creditor",
-                "if": [
-                    {
-                        "type": "not",
-                        "cond": {
-                            "type": "person_knows",
-                            "person": "$player",
+        sit.setdefault("actions", []).extend(
+            [
+                {
+                    "id": "probe-extra-contraband-lead",
+                    "label": "Ask Wanjiru about the hidden survey beacons",
+                    "lead_topics": ["survey beacons", "contraband"],
+                    "at": "$counter",
+                    "with": "$creditor",
+                    "if": [
+                        {
+                            "type": "not",
+                            "cond": {
+                                "type": "person_knows",
+                                "person": "$player",
+                                "fact": "secret-extra-contraband-manifest",
+                            },
+                        }
+                    ],
+                    "cost": {"money": 0, "minutes": 10},
+                    "effects": [
+                        {
+                            "type": "learn_fact",
+                            "who": "$player",
                             "fact": "secret-extra-contraband-manifest",
-                        },
-                    }
-                ],
-                "cost": {"money": 0, "minutes": 10},
-                "effects": [
-                    {
-                        "type": "learn_fact",
-                        "who": "$player",
-                        "fact": "secret-extra-contraband-manifest",
-                        "source": "told_by:$creditor",
-                        "keep_source_private": True,
-                    }
-                ],
-                "refusal": "Nothing more on that.",
-            }
+                            "source": "told_by:$creditor",
+                            "keep_source_private": True,
+                        }
+                    ],
+                    "refusal": "Nothing more on that.",
+                },
+                {
+                    "id": "inspect-hidden-beacon-crate",
+                    "label": "Check the hidden survey beacons contraband manifest behind the counter",
+                    "lead_topics": ["survey beacons", "contraband", "contraband manifest"],
+                    "at": "$counter",
+                    "if": [
+                        {
+                            "type": "not",
+                            "cond": {
+                                "type": "person_knows",
+                                "person": "$player",
+                                "fact": "secret-extra-contraband-manifest",
+                            },
+                        }
+                    ],
+                    "cost": {"money": 0, "minutes": 10},
+                    "effects": [
+                        {
+                            "type": "learn_fact",
+                            "who": "$player",
+                            "fact": "secret-extra-contraband-manifest",
+                            "source": "document:$counter:hidden-beacon-crate",
+                        }
+                    ],
+                    "refusal": "Already checked the unregistered survey beacons crate.",
+                },
+            ]
         )
         sit.setdefault("pressures", []).append(
             {
@@ -254,18 +282,35 @@ class SealedNarratorTests(unittest.TestCase):
             run_both("ledger", json_mode=jm)
             run_both("history", json_mode=jm)
 
-        # Conversations including greeting and asking about unrelated subjects;
-        # greeting Wanjiru must NOT unlock the extra lead action in Save B!
-        for topic in ("hello", "noodles", "purple elephants"):
+        # Conversations including greeting, unrelated subjects, and lucky secret words
+        # asked of BOTH the secret-holder (unwilling, trust < 60) AND the wrong person (Tunde):
+        # none of them may unlock either the told_by or document-based secret action in Save B!
+        for topic in ("hello", "noodles", "purple elephants", "contraband manifest", "survey beacons"):
             run_both("talk", "watchful", "--topic", topic, json_mode=True)
             run_both("talk", "Wanjiru", "--topic", topic, json_mode=False)
             run_both("act", json_mode=True)
             run_both("scene", json_mode=True)
 
-        # Asking about the secret that exists ONLY in Save B (guarded by trust>=60) stays identical
+        # Asking lucky secret words of the wrong person (Tunde Bhatt) must stay byte-identical
         for topic in ("contraband manifest", "survey beacons"):
-            run_both("talk", "Wanjiru", "--topic", topic, json_mode=True)
-            run_both("talk", "Wanjiru", "--topic", topic, json_mode=False)
+            run_both("talk", "wiry", "--topic", topic, json_mode=True)
+            run_both("talk", "Tunde", "--topic", topic, json_mode=False)
+            run_both("act", json_mode=True)
+            run_both("scene", json_mode=True)
+
+        # Typing lucky secret words (or guessing action IDs / refusal words) as an action search
+        # must NEVER confirm that a secret exists in Save B!
+        for query in (
+            "survey beacons",
+            "contraband manifest",
+            "contraband",
+            "unregistered survey beacons crate",
+            "probe-extra-contraband-lead",
+            "inspect-hidden-beacon-crate",
+        ):
+            for jm in (True, False):
+                ra_q, _ = run_both("act", query, json_mode=jm)
+                self.assertEqual(ra_q.returncode, 2, f"Expected refusal for unpointed secret search {query!r}")
 
         # Wait 1h so Save B fires its extra hidden offscreen transfer & hidden fact at 30m!
         run_both("wait", "1h", "--through", json_mode=True)
@@ -324,6 +369,7 @@ class SealedNarratorTests(unittest.TestCase):
         for t in dov.get("topics", []):
             if t.get("reveals") == "pm-seal-leaking-vacuum":
                 t["says"] = "Wanjiru sent you? All right—look at my gauge strip. Zero pressure drop under vacuum; the door is sound."
+                t["conveys"] = "Dov Amadi said his gauge strip shows zero pressure drop under vacuum and the door is sound."
         dov_path.write_text(json.dumps(dov, indent=2), encoding="utf-8")
 
         save_a = self.scratch / "pair2_leak.db"

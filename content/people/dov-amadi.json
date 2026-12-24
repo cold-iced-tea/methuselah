@@ -352,7 +352,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-leaking-vacuum"
+      "reveals": "pm-seal-leaking-vacuum",
+      "conveys": "Dov Amadi said the inner cargo door leaks in vacuum, starting at 0.2 kPa an hour in week one and climbing to 1.1 by week nine."
     },
     {
       "ask": [
@@ -396,6 +397,11 @@
                 "type": "person_knows",
                 "person": "$player",
                 "fact": "pm-seal-quote-deferred"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-leaking-vacuum"
               }
             ]
           }
@@ -443,11 +449,17 @@
               "type": "person_knows",
               "person": "$player",
               "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
             }
           ]
         }
       ],
-      "reveals": "pm-dov-holds-readings"
+      "reveals": "pm-dov-holds-readings",
+      "conveys": "Dov Amadi kept a copy of the gauge readings from the last run and wants his name kept off any paper."
     },
     {
       "ask": [
@@ -456,7 +468,10 @@
         "pay",
         "1400",
         "money",
-        "owed"
+        "owed",
+        "report",
+        "name off",
+        "anonymous"
       ],
       "says": "\"My pay is between me and the hiring ledger.\" His voice stays flat and low.",
       "when": [
@@ -493,6 +508,11 @@
                 "type": "person_knows",
                 "person": "$player",
                 "fact": "pm-seal-quote-deferred"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-leaking-vacuum"
               }
             ]
           }
@@ -507,7 +527,10 @@
         "pay",
         "1400",
         "money",
-        "owed"
+        "owed",
+        "report",
+        "name off",
+        "anonymous"
       ],
       "says": "They still owe me 1,400 from the last trip, and they put a silence clause under my thumb. My name goes to the captain, that money evaporates.",
       "when": [
@@ -542,11 +565,17 @@
               "type": "person_knows",
               "person": "$player",
               "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
             }
           ]
         }
       ],
-      "reveals": "pm-dov-silence-clause"
+      "reveals": "pm-dov-silence-clause",
+      "conveys": "Dov Amadi said he is still owed 1,400 from the last trip under a silence clause, and would lose it if his name reaches the captain."
     },
     {
       "ask": [
@@ -589,6 +618,11 @@
                 "type": "person_knows",
                 "person": "$player",
                 "fact": "pm-seal-quote-deferred"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-leaking-vacuum"
               }
             ]
           }
@@ -635,11 +669,17 @@
               "type": "person_knows",
               "person": "$player",
               "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
             }
           ]
         }
       ],
-      "reveals": "pm-inspection-pressurized"
+      "reveals": "pm-inspection-pressurized",
+      "conveys": "Dov Amadi said the filing on record was done tied to the dock with the bay pressurized."
     },
     {
       "ask": [
@@ -684,6 +724,11 @@
                 "type": "person_knows",
                 "person": "$player",
                 "fact": "pm-seal-quote-deferred"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-leaking-vacuum"
               }
             ]
           }
@@ -744,11 +789,17 @@
               "type": "person_knows",
               "person": "$player",
               "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
             }
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Dov Amadi said Petra at the yard priced a new seal at 1,900 fitted and two days' work, and the captain deferred it until after the next voyage."
     },
     {
       "ask": [
@@ -798,11 +849,17 @@
               "type": "person_knows",
               "person": "$player",
               "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
             }
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Dov Amadi heard the seal was replaced for 1,900 at Petra's yard."
     },
     {
       "ask": [
@@ -857,11 +914,17 @@
               "type": "person_knows",
               "person": "$player",
               "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
             }
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Dov Amadi said the port held the ship at the collar over Petra's 1,900 quote."
     },
     {
       "ask": [
@@ -909,11 +972,17 @@
               "type": "person_knows",
               "person": "$player",
               "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
             }
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Dov Amadi said the port posted the ship overdue and lost."
     },
     {
       "ask": [
@@ -978,11 +1047,17 @@
               "type": "person_knows",
               "person": "$player",
               "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
             }
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Dov Amadi said the ship sailed without replacing Petra's 1,900 seal."
     },
     {
       "ask": [
@@ -1084,5 +1159,6 @@
       "trust_delta": 0,
       "says": "Keep my name off your registry paper. I've got enough owed to me already without carrying a stranger's debts."
     }
-  }
+  },
+  "referred_as": "the lean deckhand"
 }

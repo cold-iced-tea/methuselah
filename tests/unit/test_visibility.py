@@ -322,8 +322,8 @@ class VisibilityTests(unittest.TestCase):
 
         # State 4: Fresh save where player learns ONLY pm-crew-tab-unpaid (no other hidden facts!)
         save4 = self._new_save("sweep-state4.db", seed=1)
-        r_slate = self._confirm(save4, _cli(save4, "act", "check-counter-slate"))
-        self.assertEqual(r_slate.returncode, 0, r_slate)
+        r_tab = _cli(save4, "talk", "wanjiru-lindqvist", "--topic", "tab")
+        self.assertEqual(r_tab.returncode, 0, r_tab)
         self._assert_sweep_clean(
             save4,
             state_label="state4-learned-tab-only",
@@ -440,7 +440,8 @@ class VisibilityTests(unittest.TestCase):
         self.assertEqual(_cli(save, "record", "--with", "tunde-bhatt", "--text", "dead note").returncode, 2)
         self.assertEqual(_cli(save, "talk", "tunde-bhatt", "--topic", "hello").returncode, 2)
 
-        # 5) Propose act check-counter-slate, walk away, confirm -> refused!
+        # 5) Point lead at Wanjiru's counter, propose act check-counter-slate, walk away, confirm -> refused!
+        self.assertEqual(_cli(save, "talk", "wanjiru-lindqvist", "--topic", "dov").returncode, 0)
         p_act = _cli(save, "act", "check-counter-slate")
         self.assertEqual(p_act.returncode, 0, p_act)
         pid_act = find_proposal_id(p_act.data)

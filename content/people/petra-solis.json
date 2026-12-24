@@ -269,7 +269,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Petra Solis quoted the Patient Margin 1,900 scrip fitted and two days' work, and Oyelaran pushed it off until after this run."
     },
     {
       "ask": [
@@ -319,7 +320,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Petra Solis did the seal swap for 1,900 scrip fitted and two days' work, and it holds vacuum."
     },
     {
       "ask": [
@@ -374,7 +376,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Petra Solis quoted 1,900 fitted and two days' work, and the port put the ship on hold before work started."
     },
     {
       "ask": [
@@ -422,7 +425,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Petra Solis quoted 1,900 fitted, and the ship sailed anyway and was posted overdue."
     },
     {
       "ask": [
@@ -487,7 +491,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Petra Solis quoted 1,900 fitted and two days' work, and the ship cleared berth without the swap."
     },
     {
       "ask": [
@@ -602,5 +607,6 @@
       "trust_delta": 10,
       "says": "Alright, weird vote of confidence—long as you leave me decent tools and no surprise liens, I won't let the auction clerk touch it."
     }
-  }
+  },
+  "referred_as": "the repair fitter"
 }

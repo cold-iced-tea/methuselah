@@ -153,7 +153,8 @@
           "type": "always"
         }
       ],
-      "reveals": "ishaan-rain-recordings"
+      "reveals": "ishaan-rain-recordings",
+      "conveys": "Ishaan Okafor grew up on the inner decks too light-boned for Earth and collects old recordings of rain."
     },
     {
       "ask": [
@@ -302,5 +303,6 @@
       "trust_delta": 15,
       "says": "Oh—wow, yeah, okay. I'll take care of it seriously, promise. Just—maybe stay alive instead, huh?"
     }
-  }
+  },
+  "referred_as": "the air-plant tech"
 }

@@ -389,6 +389,54 @@ def is_pure_greeting(topic: str) -> bool:
     return len(remaining) == 0
 
 
+_SMALL_TALK_EXCLUSION_RE = re.compile(
+    r"\b(?:ships?|haulers?|patient\s+margin|iron\s+lantern|salt\s+ledger|cinnabar|veridian|"
+    r"captains?|first\s+mate|crews?|berths?|doors?|seals?|gaskets?|gauges?|leaks?|inspections?|"
+    r"filings?|dockets?|manifests?|port\s+office|repair\s+yard|hiring|jobs?|shifts?|"
+    r"pay|price|prices|cost|costs|how\s+much|scrip|tabs?|slates?|debts?|loans?|quotes?|certs?|"
+    r"certificates?|bunks?|nights?|rent|bots?|archives?|ledgers?|deaths?|probate|estates?|"
+    r"wills?|heirs?|cop(?:y|ies)|law|statutes?|clinic|intake|claims?|kestrel|escrow|prospectus|"
+    r"telemetry|rigs?|drift|beacons?|concessions?|council|ethics|audits?|notes?|timestamps?|"
+    r"earth|mars|long[\s-]life|parcels?|deliver(?:y|ies)?|last\s+hand|former\s+hand|walked\s+off|walk\s+off|quit|"
+    r"who\s+are\s+you|your\s+name|where\s+is|directions?|open\s+hours|exits?|"
+    r"dov|wanjiru|ines|teo|tunde|meera|mirembe|leocadia|naomi|petra|farid|ravi|harun|mariam|"
+    r"chidi|kofi|sunniva|amara|ishaan|emeka|jorgen|sanaa|tomas|oyelaran)\b",
+    re.IGNORECASE,
+)
+
+_SMALL_TALK_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"\bdo\s+you\s+(?:like|enjoy|prefer|eat|drink|mind|miss)\b", re.IGNORECASE),
+    re.compile(
+        r"\b(?:how\s+are\s+you|how'?s\s+(?:it\s+going|your\s+(?:day|morning|afternoon|evening|week)|"
+        r"the\s+(?:broth|tea|noodles|food|soup|gravity|coffee|air)))\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:busy|quiet|slow|long|rough|good|nice|cold|warm)\s+"
+        r"(?:morning|day|afternoon|evening|night|weather|broth|tea|noodles|soup|bowl|boots|coat|mug)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:what'?s\s+your\s+favou?rite|got\s+a\s+favou?rite|sleep\s+well|keeping\s+(?:warm|busy)|"
+        r"enjoying\s+your|taste(?:s)?\s+good|hot\s+enough|too\s+salty|low\s+gravity\s+(?:treating|getting))\b",
+        re.IGNORECASE,
+    ),
+)
+
+
+def is_small_talk(positive_text: str, full_text: str) -> bool:
+    """Return True when the utterance is casual small talk with no world/investigative inquiry."""
+    text = (positive_text or full_text or "").strip()
+    if not text or is_pure_greeting(text):
+        return False
+    if _SMALL_TALK_EXCLUSION_RE.search(text):
+        return False
+    # Asking about work/jobs ("any work going?") is not small talk, whereas "do you like working here/up on the rings?" is.
+    if re.search(r"\bwork\b", text, re.IGNORECASE) and not re.search(r"\bdo\s+you\s+(?:like|enjoy)\s+work", text, re.IGNORECASE):
+        return False
+    return any(pat.search(text) for pat in _SMALL_TALK_PATTERNS)
+
+
 def greeting_for_person(npc_row: sqlite3.Row, *, already_met: bool, sim_time: str) -> str:
     """Return an in-character greeting (using v7 content `greeting` when available)."""
     custom = str(npc_row["greeting"] or "").strip() if "greeting" in npc_row.keys() else ""
@@ -798,6 +846,16 @@ def _topic_suppressed_by_refusal(
         if asks_low and asks_low.issubset(cat_terms | {"what is a berth", "crew share"}):
             if not any(_phrase_in_text(w, positive_text) for w in ("what is a berth", "what's a berth", "crew share")):
                 return True
+        # Or if the topic's spoken text pitches ONLY this refused category (no other unrefused offer category)
+        says_low = str(entry.get("says") or "").lower()
+        if any(_phrase_in_text(t, says_low) for t in cat_terms):
+            other_offer = any(
+                any(_phrase_in_text(ot, says_low) for ot in OFFER_CATEGORY_TERMS[oc])
+                for oc in ("ship", "parcel", "shift")
+                if oc != cat and oc not in effective_refusals
+            )
+            if not other_offer and not entry.get("reveals") and "work" in asks_low:
+                return True
     return False
 
 
@@ -1204,7 +1262,7 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
     (
         re.compile(
             r"\b(?:archives?|archived|death\s+records?|death\s+ledgers?|death\s+filings?|ledgers?|volumes?|timestamps?|"
-            r"oversight|audits?|ethics|protecting|probate|estates?|wills?|heirs?|copy\s+law|registry|statutes?)\b",
+            r"drop[\s-]box|unsigned\s+notes?|oversight|audits?|ethics|protecting|probate|estates?|wills?|heirs?|copy\s+law|registry|statutes?)\b",
             re.IGNORECASE,
         ),
         (
@@ -1244,7 +1302,7 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
         ),
     ),
     (
-        re.compile(r"\b(?:tabs?|slates?|credits?|noodles|broth|galley)\b", re.IGNORECASE),
+        re.compile(r"\b(?:tabs?|slates?|credits?)\b", re.IGNORECASE),
         (
             (
                 "wanjiru-counter",
@@ -1260,7 +1318,7 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
     ),
     (
         re.compile(
-            r"\b(?:hiring|shifts?|day\s+work|day\s+rates?|certificates?|certs?|crew\s+lists?|open\s+berths?|job\s+boards?|former\s+hands?|last\s+hands?|left\s+the\s+ship|leave\s+the\s+ship|quit|walked\s+off|sailing|crews?)\b",
+            r"\b(?:hiring|shifts?|day\s+work|day\s+rates?|certificates?|certs?|crew\s+lists?|open\s+berths?|job\s+boards?|former\s+hands?|last\s+hands?|left\s+the\s+ship|leave\s+the\s+ship|quit|walked\s+off|walk\s+off|sail(?:ing)?|crews?)\b",
             re.IGNORECASE,
         ),
         (
@@ -1343,7 +1401,7 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
         ),
     ),
     (
-        re.compile(r"\b(?:ships?|haulers?|vessels?|held\s+last\s+time|rumours?|rumors?|news|concessions?|patrols?)\b", re.IGNORECASE),
+        re.compile(r"\b(?:ships?|haulers?|vessels?|held\s+last\s+time|concessions?|patrols?)\b", re.IGNORECASE),
         (
             (
                 "port-office",
@@ -1438,17 +1496,22 @@ def _build_talk_direction(
     positive_text: str,
     current_place_id: str,
     include_next_step: bool,
+    include_rather_talk_about: bool = True,
 ) -> dict[str, Any]:
     """Build uniform 6-field `direction` for `talk` from authored public stage directions."""
     from methuselah.visibility import _authored_stage_directions_map, _directions_for_person
 
     authored_sd = _authored_stage_directions_map(conn)
     dirs = _directions_for_person(npc_row, authored_sd)
-    rather = _rather_talk_about_for_person(
-        conn,
-        npc_row,
-        already_said_keys=already_said_keys,
-        open_want=dirs["open_want"],
+    rather = (
+        _rather_talk_about_for_person(
+            conn,
+            npc_row,
+            already_said_keys=already_said_keys,
+            open_want=dirs["open_want"],
+        )
+        if include_rather_talk_about
+        else []
     )
     next_step = (
         _public_next_step_for_topic(
@@ -1999,9 +2062,8 @@ def execute_talk(
     new_subject_tokens = _extract_subject_tokens(positive_text)
 
     pure_greeting = is_pure_greeting(topic) and not newly_refused
-    if not pure_greeting and positive_text:
-        mark_lead_pointed(f"topic:{positive_text.lower()}")
-    syn_tags = _synonym_tags_for_text(positive_text)
+    small_talk = (not pure_greeting) and (not newly_refused) and is_small_talk(positive_text, topic)
+    syn_tags = _synonym_tags_for_text(positive_text) if not small_talk else set()
 
     # 4. Evaluate EVERY topic (both matching and gated) so storyteller sees the full picture
     all_matching_topics: list[dict[str, Any]] = []
@@ -2041,7 +2103,7 @@ def execute_talk(
         if rev:
             passed_topic_facts.add(str(rev))
 
-        if pure_greeting:
+        if pure_greeting or small_talk:
             continue
 
         matched_triggers: list[str] = []
@@ -2052,7 +2114,8 @@ def execute_talk(
             if strength > 0:
                 w_low = w.strip().lower()
                 matched_triggers.append(w_low)
-                stem = w_low[:-1] if (len(w_low) >= 4 and w_low.endswith("s") and " " not in w_low) else w_low
+                w_norm = w_low.replace("-", " ").replace("_", " ")
+                stem = w_norm[:-1] if (len(w_norm) >= 4 and w_norm.endswith("s") and " " not in w_norm) else w_norm
                 if strength > best_by_stem.get(stem, 0):
                     best_by_stem[stem] = strength
                 if w_low not in _GENERIC_TRIGGERS:
@@ -2075,12 +2138,19 @@ def execute_talk(
         suppressed = _topic_suppressed_by_refusal(entry, matched_triggers, effective_refusals, positive_text)
         reveals_unlearned = bool(rev and not person_knows(conn, player_row["id"], str(rev)))
         score = total_direct + (6 * syn_hits) + (8 if reveals_unlearned else 0) + (4 if substantive_hits > 0 else 0)
+        # When the player explicitly asks "Who was/is ..." (a person question), prefer person-focused triggers
+        # like "last hand", "dov", "tunde", "captain" over generic ship/place triggers like "patient margin".
+        if re.search(r"\bwho(?:'s|\s+(?:is|was|were))\b", positive_text, re.IGNORECASE):
+            person_trigs = {"last hand", "dov", "tunde", "young", "young guy", "guy", "lad", "boy", "kid", "captain", "teo", "mother", "daughter", "naomi", "leocadia", "meera"}
+            if any(mt in person_trigs for mt in matched_triggers):
+                score += 10
 
         all_matching_topics.append(
             {
                 "key": tkey,
                 "says": str(entry.get("says") or ""),
                 "reveals": rev,
+                "conveys": str(entry.get("conveys") or "").strip() or None,
                 "ask": asks,
                 "matched_triggers": matched_triggers,
                 "substantive_hits": substantive_hits,
@@ -2118,6 +2188,8 @@ def execute_talk(
         greeting_line = greeting_for_person(npc, already_met=already_met, sim_time=sim_time)
         selected_topics.append({"says": greeting_line, "reveals": None, "kind": "greeting"})
         outcome = "greeting"
+    elif small_talk:
+        outcome = "small_talk"
     else:
         eligible = [t for t in all_matching_topics if not t["suppressed_by_refusal"]]
         unrepeated = [t for t in eligible if not t["already_said"]]
@@ -2129,7 +2201,21 @@ def execute_talk(
             or len([c for c in re.split(r"[.?!;]+", positive_text) if len(c.strip().split()) >= 3]) >= 2
         )
 
-        if unrepeated:
+        best_already_repeated = bool(
+            eligible
+            and eligible[0]["already_said"]
+            and not newly_refused
+            and _is_same_subject_repeat(
+                new_subject_tokens,
+                prior_subjects_by_key.get(eligible[0]["key"], []),
+                eligible[0]["matched_triggers"],
+            )
+        )
+
+        if best_already_repeated and not (work_asked and unrefused_offers):
+            repeat_triggered = True
+            outcome = "repeated"
+        elif unrepeated:
             first = unrepeated[0]
             first_says = _filter_refused_offer_sentences(
                 first["says"], effective_refusals, unrefused_offers, refusal_reply_for_person(npc)
@@ -2158,6 +2244,35 @@ def execute_talk(
             # Only treat as a repeat if the new question is genuinely about the same subject already answered!
             if newly_refused:
                 outcome = "offer_declined"
+            elif work_asked and unrefused_offers and not any(
+                _is_same_subject_repeat(
+                    new_subject_tokens,
+                    prior_subjects_by_key.get(t["key"], []),
+                    t["matched_triggers"],
+                )
+                for t in eligible
+            ):
+                # Player asked specifically about an unrefused offer (e.g. "What about a counter shift?")
+                # after the general multi-offer pitch was already given.
+                matched_offers = [
+                    o
+                    for o in unrefused_offers
+                    if any(
+                        tok in (o["title"].lower() + " " + o["kind"].lower())
+                        for tok in new_subject_tokens
+                        if len(tok) >= 4
+                    )
+                ]
+                shown_offers = matched_offers or unrefused_offers[:2]
+                bits = [f"{o['title']} ({o['pay']} scrip, {o['duration_hours']}h)" for o in shown_offers]
+                selected_topics.append(
+                    {
+                        "says": "Still open here: " + "; ".join(bits) + ".",
+                        "reveals": None,
+                        "kind": "offers",
+                    }
+                )
+                outcome = "answered"
             else:
                 same_subject = any(
                     _is_same_subject_repeat(
@@ -2200,19 +2315,28 @@ def execute_talk(
     shared_full: list[dict[str, Any]] = []
     seen_facts: set[str] = set()
 
-    def _record_shared_fact(fid: str, npc_cl: dict[str, Any] | None) -> None:
+    def _record_shared_fact(
+        fid: str,
+        npc_cl: dict[str, Any] | None,
+        *,
+        conveys: str | None = None,
+    ) -> None:
         if fid in seen_facts:
             return
         f_row = conn.execute("SELECT about_json, summary, is_true FROM facts WHERE id = ?", (fid,)).fetchone()
         if f_row is None:
             return
         keep_priv = bool(npc_cl["keep_source_private"]) if npc_cl else False
+        conveys_text = str(conveys or "").strip()
         belief_bool = npc_cl["belief_bool"] if npc_cl else bool(f_row["is_true"])
-        belief_val = (
-            npc_cl["belief_bool"]
-            if (npc_cl and npc_cl["belief_bool"] is not None)
-            else (npc_cl["belief"] if npc_cl else None)
-        )
+        if conveys_text:
+            belief_val: Any = conveys_text
+        else:
+            belief_val = (
+                npc_cl["belief_bool"]
+                if (npc_cl and npc_cl["belief_bool"] is not None)
+                else (npc_cl["belief"] if npc_cl else None)
+            )
         if person_knows(conn, npc["id"], fid):
             grant_claim(
                 conn,
@@ -2244,8 +2368,8 @@ def execute_talk(
         mark_lead_pointed(f"fact:{fid}")
         for about_id in json.loads(f_row["about_json"]):
             mark_lead_pointed(f"about:{about_id}")
-        raw_stmt = str(npc_cl["belief"]) if npc_cl else str(f_row["summary"])
-        spoken_stmt = spoken_belief_statement(raw_stmt, belief_bool, str(npc["name"]))
+        raw_stmt = conveys_text or (str(npc_cl["belief"]) if npc_cl else str(f_row["summary"]))
+        spoken_stmt = conveys_text if conveys_text else spoken_belief_statement(raw_stmt, belief_bool, str(npc["name"]))
         note_ref = fact_note_ref(conn, fid)
         shared_full.append(
             {
@@ -2263,7 +2387,7 @@ def execute_talk(
         if rev:
             fid = str(rev)
             npc_cl = claims_by_fact.get(fid, [None])[-1]
-            _record_shared_fact(fid, npc_cl)
+            _record_shared_fact(fid, npc_cl, conveys=st_topic.get("conveys"))
 
     held_back_claims: list[dict[str, Any]] = []
     for cl in reversed(claims):
@@ -2288,6 +2412,21 @@ def execute_talk(
                     "keep_source_private": bool(cl["keep_source_private"]),
                     "reason": "guarded_by_topic",
                     "why": why_str,
+                }
+            )
+            continue
+
+        # When a resident has authored topics, shared notes must come strictly from
+        # what their spoken topic actually conveyed—never from silently dumping raw
+        # `knows` entries that were not spoken on this turn.
+        if raw_topics:
+            held_back_claims.append(
+                {
+                    "fact": fid,
+                    "statement": cl["belief"],
+                    "keep_source_private": bool(cl["keep_source_private"]),
+                    "reason": "not_spoken_in_topic",
+                    "why": "no spoken topic conveyed this claim on this turn",
                 }
             )
             continue
@@ -2318,15 +2457,15 @@ def execute_talk(
             )
             continue
 
-        # Never dump `always` claims on greetings or unrelated topics!
-        if pure_greeting:
+        # Never dump `always` claims on greetings, small talk, or unrelated topics!
+        if pure_greeting or small_talk:
             held_back_claims.append(
                 {
                     "fact": fid,
                     "statement": cl["belief"],
                     "keep_source_private": bool(cl["keep_source_private"]),
                     "reason": "not_asked_greeting",
-                    "why": "not volunteered during a plain greeting",
+                    "why": "not volunteered during a plain greeting or small talk",
                 }
             )
             continue
@@ -2395,6 +2534,11 @@ def execute_talk(
     if shared_full and outcome == "no_answer":
         outcome = "answered"
 
+    # Only mark topic leads as pointed when the resident actually answered on-topic
+    # (never on greetings, small talk, or unanswered lucky-word probes!).
+    if outcome == "answered" and positive_text:
+        mark_lead_pointed(f"topic:{positive_text.lower()}")
+
     place_row = conn.execute("SELECT * FROM places WHERE id = ?", (player_row["location_id"],)).fetchone()
     exit_rows = conn.execute(
         """
@@ -2409,10 +2553,22 @@ def execute_talk(
     npc_seen_as = effective_person_seen_as(conn, npc, sim_time)
 
     # Provide a legitimate public next step when pressing on something real did not disclose a new fact
-    include_next_step = (
-        outcome in ("no_answer", "repeated")
-        or (outcome == "answered" and not shared_full and not pure_greeting)
+    # (for `answered` without a new note, only attach `next_step` when the reply was a brush-off/deflection,
+    # never on direct factual answers about copy law, heirs, directions, or open offers).
+    _DEFLECTION_SAYS_RE = re.compile(
+        r"\b(?:docket\s+number|behind\s+the\s+counter|not\s+with\s+me|don'?t\s+know\s+(?:you|what\s+you\s+mean)|"
+        r"go\s+ask|ask\s+(?:her|him|the\s+berth)|read\s+them\s+yourself|try\s+the\s+hiring\s+hall|"
+        r"hunting\s+gossip|between\s+me\s+and)\b",
+        re.IGNORECASE,
     )
+    answered_is_deflection = bool(
+        outcome == "answered"
+        and not shared_full
+        and not pure_greeting
+        and selected_topics
+        and any(_DEFLECTION_SAYS_RE.search(str(t.get("says") or "")) for t in selected_topics)
+    )
+    include_next_step = outcome in ("no_answer", "repeated") or answered_is_deflection
     direction = _build_talk_direction(
         conn,
         npc,
@@ -2420,6 +2576,7 @@ def execute_talk(
         positive_text=positive_text,
         current_place_id=player_row["location_id"],
         include_next_step=include_next_step,
+        include_rather_talk_about=(outcome != "small_talk"),
     )
 
     # 9. Auto-complete an active delivery job when talking to the recipient at the destination

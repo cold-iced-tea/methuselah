@@ -615,6 +615,244 @@ class ConversationTests(unittest.TestCase):
         sc = json.loads(self._cli(db, "scene", json_mode=True).stdout)["data"]
         self.assertEqual(sc["actions"], [])
 
+    def test_shared_notes_match_spoken_words_never_private_belief(self) -> None:
+        """Shared notes state only what the spoken words convey, never an unspoken private disbelief."""
+        db = self.scratch / "conveys-check.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        # Asking Tunde about Dov at 06:50 must NOT dump his private disbelief on pm-seal-leaking-vacuum
+        r_tunde = self._cli(db, "talk", "Tunde", "--topic", "dov", json_mode=True)
+        self.assertEqual(r_tunde.returncode, 0, r_tunde.stdout)
+        d_tunde = json.loads(r_tunde.stdout)["data"]
+        self.assertNotIn("0.2", r_tunde.stdout)
+        self.assertNotIn("does not think", r_tunde.stdout.lower())
+        self.assertTrue(all("vacuum" not in n["statement"].lower() for n in d_tunde["notes"]))
+
+        # Wait 90m so Ines is at Wanjiru's Counter; ask "Who was the last hand?"
+        self.assertEqual(self._cli(db, "wait", "90m", "--through").returncode, 0)
+        r_ines = self._cli(db, "talk", "Ines Barrow", "--topic", "Who was the last hand?", json_mode=True)
+        self.assertEqual(r_ines.returncode, 0, r_ines.stdout)
+        d_ines = json.loads(r_ines.stdout)["data"]
+        self.assertEqual(d_ines["outcome"], "answered")
+        self.assertIn("He didn't like a door. It was inspected.", d_ines["topics"][0]["says"])
+        self.assertEqual(len(d_ines["notes"]), 1)
+        note_stmt = d_ines["notes"][0]["statement"]
+        self.assertIn("Ines Barrow said", note_stmt)
+        self.assertIn("inspected", note_stmt.lower())
+        self.assertNotIn("does not think", note_stmt.lower())
+        self.assertNotIn("vacuum", note_stmt.lower())
+
+        # Scene and why must preserve the same spoken-claim note (never private belief)
+        note_ref = d_ines["notes"][0]["note"]
+        r_why = self._cli(db, "why", note_ref, json_mode=True)
+        self.assertEqual(r_why.returncode, 0, r_why.stdout)
+        self.assertEqual(json.loads(r_why.stdout)["data"]["statement"], note_stmt)
+        r_scene = self._cli(db, "scene", json_mode=True)
+        self.assertNotIn("does not think", r_scene.stdout.lower())
+
+    def test_every_spoken_line_of_every_resident_has_no_refs_with_nobody_introduced(self) -> None:
+        """Spoken lines never contain opaque person-N refs; unmet people use authored natural descriptions."""
+        import re
+        from methuselah.visibility import project_output_for_viewer
+
+        db = self.scratch / "referred-as.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        # 1. End-to-end check on the exact reported line: wait 90m --through, talk Ines about the captain
+        self.assertEqual(self._cli(db, "wait", "90m", "--through").returncode, 0)
+        r_cap = self._cli(db, "talk", "Ines Barrow", "--topic", "How is the captain to work for?", json_mode=True)
+        self.assertEqual(r_cap.returncode, 0, r_cap.stdout)
+        d_cap = json.loads(r_cap.stdout)["data"]
+        cap_line = d_cap["topics"][0]["says"]
+        self.assertNotRegex(cap_line, r"\bperson-\d+\b")
+        self.assertIn("The young one keeps his head down", cap_line)
+        self.assertNotIn("The young one's young", cap_line)
+
+        # 2. Exhaustive sweep over EVERY spoken line of EVERY resident with NOBODY introduced
+        db_fresh = self.scratch / "referred-as-fresh.db"
+        self.assertEqual(
+            self._cli(db_fresh, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        ref_re = re.compile(r"\bperson-\d+\b", re.IGNORECASE)
+        with Engine(db_fresh) as eng:
+            player_id = str(
+                eng.conn.execute("SELECT value FROM state_meta WHERE key = 'player_id'").fetchone()["value"]
+            )
+            # Verify nobody has been introduced
+            self.assertEqual(
+                eng.conn.execute("SELECT COUNT(*) FROM met_people WHERE player_id = ?", (player_id,)).fetchone()[0],
+                0,
+            )
+            people_files = sorted((REAL_CONTENT / "people").glob("*.json"))
+            self.assertGreaterEqual(len(people_files), 29)
+            all_residents = [json.loads(p.read_text(encoding="utf-8")) for p in people_files]
+            all_ids = [r["id"] for r in all_residents]
+            all_names = [r["name"] for r in all_residents]
+
+            checked_lines = 0
+            for res in all_residents:
+                pid = res["id"]
+                spoken_entries: list[tuple[str, str]] = []
+                for field in ("greeting", "refusal_reply", "repeat_reply", "wake_reply"):
+                    if res.get(field):
+                        spoken_entries.append((field, str(res[field])))
+                for tidx, t in enumerate(res.get("topics") or []):
+                    if t.get("says"):
+                        spoken_entries.append((f"topics[{tidx}].says", str(t["says"])))
+                    if t.get("conveys"):
+                        spoken_entries.append((f"topics[{tidx}].conveys", str(t["conveys"])))
+                for rkey, rentry in (res.get("reactions") or {}).items():
+                    if isinstance(rentry, dict) and rentry.get("says"):
+                        spoken_entries.append((f"reactions.{rkey}.says", str(rentry["says"])))
+
+                for label, raw_line in spoken_entries:
+                    checked_lines += 1
+                    key = "statement" if label.endswith(".conveys") else "says"
+                    projected = project_output_for_viewer(
+                        eng.conn,
+                        player_id,
+                        {key: raw_line},
+                        storyteller=False,
+                    )[key]
+                    self.assertIsNone(
+                        ref_re.search(projected),
+                        f"{pid} {label} leaked opaque ref: {projected!r}",
+                    )
+                    self.assertNotIn(
+                        "name's the ",
+                        projected.lower(),
+                        f"{pid} {label} awkward 'name's the': {projected!r}",
+                    )
+                    self.assertNotIn(
+                        "the young one's young",
+                        projected.lower(),
+                        f"{pid} {label} awkward repetition: {projected!r}",
+                    )
+                    for other_id in all_ids:
+                        self.assertNotRegex(
+                            projected,
+                            rf"(?<![a-zA-Z0-9_\-]){re.escape(other_id)}(?![a-zA-Z0-9_\-])",
+                            f"{pid} {label} leaked unmet id {other_id!r}: {projected!r}",
+                        )
+                    for other_name in all_names:
+                        self.assertNotRegex(
+                            projected,
+                            rf"(?i)\b{re.escape(other_name)}\b",
+                            f"{pid} {label} leaked unmet full name {other_name!r}: {projected!r}",
+                        )
+            self.assertGreater(checked_lines, 400)
+
+    def test_small_talk_outcome_manner_only_no_next_step_and_uniform_shape(self) -> None:
+        """Small talk ('Do you like noodles?') returns outcome='small_talk', manner only, no next step, uniform shape."""
+        db = self.scratch / "small-talk.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        self.assertEqual(self._cli(db, "wait", "90m", "--through").returncode, 0)
+
+        # Resident WITH secrets (Ines Barrow) at Wanjiru's Counter
+        r_ines = self._cli(db, "talk", "Ines Barrow", "--topic", "Do you like noodles?", json_mode=True)
+        self.assertEqual(r_ines.returncode, 0, r_ines.stdout)
+        d_ines = json.loads(r_ines.stdout)["data"]
+        self.assertEqual(d_ines["outcome"], "small_talk")
+        self.assertEqual(d_ines["topics"], [])
+        self.assertEqual(d_ines["notes"], [])
+        self.assertIsNone(d_ines["direction"]["next_step"])
+        self.assertEqual(d_ines["direction"]["rather_talk_about"], [])
+        self.assertTrue(d_ines["direction"]["manner"])
+        self.assertNotIn("Docks Concourse", json.dumps(d_ines["direction"]))
+
+        # Text mode: manner only, no "Try:" and no "Would rather talk about:"
+        r_ines_txt = self._cli(db, "talk", "Ines Barrow", "--topic", "Do you like noodles?", json_mode=False)
+        self.assertEqual(r_ines_txt.returncode, 0, r_ines_txt.stdout)
+        self.assertNotIn("Try:", r_ines_txt.stdout)
+        self.assertNotIn("Would rather talk about:", r_ines_txt.stdout)
+        self.assertNotIn("Docks Concourse", r_ines_txt.stdout)
+        self.assertIn(d_ines["direction"]["manner"], r_ines_txt.stdout)
+
+        # Compare shape against a resident WITHOUT hidden secrets (Ishaan Okafor at Air Plant Annex)
+        self.assertEqual(self._cli(db, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "inner-rings-commons").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "air-plant-annex").returncode, 0)
+        r_ishaan = self._cli(db, "talk", "Ishaan Okafor", "--topic", "Do you like noodles?", json_mode=True)
+        self.assertEqual(r_ishaan.returncode, 0, r_ishaan.stdout)
+        d_ishaan = json.loads(r_ishaan.stdout)["data"]
+        self.assertEqual(d_ishaan["outcome"], "small_talk")
+        self.assertIsNone(d_ishaan["direction"]["next_step"])
+        self.assertEqual(d_ishaan["direction"]["rather_talk_about"], [])
+        self.assertEqual(sorted(d_ines.keys()), sorted(d_ishaan.keys()))
+        self.assertEqual(sorted(d_ines["direction"].keys()), sorted(d_ishaan["direction"].keys()))
+
+        # Practical price question about noodles still answers with prices (not swallowed by small_talk)
+        self.assertEqual(self._cli(db, "move", "inner-rings-commons").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "wanjiru-counter").returncode, 0)
+        r_price = self._cli(db, "talk", "Wanjiru", "--topic", "How much are the noodles?", json_mode=True)
+        self.assertEqual(r_price.returncode, 0, r_price.stdout)
+        d_price = json.loads(r_price.stdout)["data"]
+        self.assertEqual(d_price["outcome"], "answered")
+        self.assertIn("6", d_price["topics"][0]["says"])
+
+    def test_natural_conversation_flow_fixes_from_player_audit(self) -> None:
+        """Regression tests for machine-like bugs found across five 12-line player conversations."""
+        db = self.scratch / "natural-flow.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        # 1. Wanjiru: asking about the young guy near the counter describes Tunde (not Wanjiru's self-intro),
+        #    declining a ship berth then asking about a counter shift returns the open counter shift,
+        #    and asking who the last hand on Patient Margin was prioritizes the person question over ship berth.
+        self.assertEqual(self._cli(db, "talk", "watchful", "--topic", "Any work going?").returncode, 0)
+        self.assertEqual(self._cli(db, "talk", "Wanjiru", "--topic", "I don't want a ship berth.").returncode, 0)
+        r_shift = self._cli(db, "talk", "Wanjiru", "--topic", "What about a counter shift?", json_mode=True)
+        d_shift = json.loads(r_shift.stdout)["data"]
+        self.assertEqual(d_shift["outcome"], "answered")
+        self.assertIn("counter shift", d_shift["topics"][0]["says"].lower())
+
+        r_guy = self._cli(db, "talk", "Wanjiru", "--topic", "Who's the young guy sitting near the counter?", json_mode=True)
+        d_guy = json.loads(r_guy.stdout)["data"]
+        self.assertEqual(d_guy["outcome"], "answered")
+        self.assertIn("young loader", d_guy["topics"][0]["says"].lower())
+        self.assertNotIn("keep the kettle hot", d_guy["topics"][0]["says"].lower())
+
+        r_last = self._cli(db, "talk", "Wanjiru", "--topic", "Who was the last hand on the Patient Margin?", json_mode=True)
+        d_last = json.loads(r_last.stdout)["data"]
+        self.assertNotIn("leaves friday", json.dumps(d_last["topics"]).lower())
+
+        # 2. Dov: after warming up via Wanjiru about the door, follow-up questions on gauges,
+        #    inspection, Petra's quote, and silence clause stay warm instead of snapping back to cold stranger lines!
+        self.assertEqual(self._cli(db, "move", "old-company-decks-3").returncode, 0)
+        r_d1 = self._cli(db, "talk", "lean", "--topic", "Wanjiru sent me about the door.", json_mode=True)
+        self.assertIn("0.2", r_d1.stdout)
+        r_d2 = self._cli(db, "talk", "Dov Amadi", "--topic", "What did the gauges show?", json_mode=True)
+        self.assertIn("gauge readings", json.loads(r_d2.stdout)["data"]["topics"][0]["says"].lower())
+        r_d3 = self._cli(db, "talk", "Dov Amadi", "--topic", "Was the inspection on file done in vacuum?", json_mode=True)
+        self.assertIn("pressurized", json.loads(r_d3.stdout)["data"]["topics"][0]["says"].lower())
+        r_d4 = self._cli(db, "talk", "Dov Amadi", "--topic", "What did Petra quote for a new seal?", json_mode=True)
+        self.assertIn("1,900", json.loads(r_d4.stdout)["data"]["topics"][0]["says"])
+        r_d5 = self._cli(db, "talk", "Dov Amadi", "--topic", "Why won't you put your name on a report?", json_mode=True)
+        self.assertIn("1,400", json.loads(r_d5.stdout)["data"]["topics"][0]["says"])
+
+        # 3. Ines: repeating "Who was the last hand?" after declining a ship berth is `repeated` (not cert pitch),
+        #    and asking "Any day work on the docks?" after declining ship berth gives no_answer + Hiring Hall.
+        self.assertEqual(self._cli(db, "move", "wanjiru-counter").returncode, 0)
+        self.assertEqual(self._cli(db, "wait", "90m", "--through").returncode, 0)
+        self.assertEqual(self._cli(db, "talk", "Ines Barrow", "--topic", "Who was the last hand?").returncode, 0)
+        self.assertEqual(self._cli(db, "talk", "Ines Barrow", "--topic", "No thanks, I'm not signing onto a ship.").returncode, 0)
+        r_irep = self._cli(db, "talk", "Ines Barrow", "--topic", "Who was the last hand?", json_mode=True)
+        self.assertEqual(json.loads(r_irep.stdout)["data"]["outcome"], "repeated")
+        r_iday = self._cli(db, "talk", "Ines Barrow", "--topic", "Any day work on the docks?", json_mode=True)
+        d_iday = json.loads(r_iday.stdout)["data"]
+        self.assertEqual(d_iday["outcome"], "no_answer")
+        self.assertEqual(d_iday["direction"]["next_step"]["where"], "Hiring Hall")
+
 
 if __name__ == "__main__":
     unittest.main()

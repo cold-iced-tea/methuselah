@@ -315,7 +315,8 @@
           ]
         }
       ],
-      "reveals": "mirembe-blackmail-note"
+      "reveals": "mirembe-blackmail-note",
+      "conveys": "Amara Ndiaye heard someone slipped an unsigned note into the Registry drop-box about an old timestamp."
     },
     {
       "ask": [
@@ -429,5 +430,6 @@
       "trust_delta": 15,
       "says": "Whoa—really? I hardly own more than a satchel, though I'd look after your things honestly if you're sure."
     }
-  }
+  },
+  "referred_as": "the young courier"
 }

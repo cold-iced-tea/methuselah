@@ -30,11 +30,14 @@ from methuselah.knowledge import (
 from methuselah.ledger import account_balance, verify_ledger
 from methuselah.operations import RefusalError
 from methuselah.situations import (
+    _extract_unlearned_target_facts,
     _required_facts_for_action,
     evaluate_action_conditions,
     evaluate_all_conditions,
     evaluate_willing_when_conditions,
     find_situation_action,
+    is_lead_action,
+    is_lead_pointed,
     list_available_actions,
     render_prose,
     resolve_ref,
@@ -1097,6 +1100,24 @@ def _check_action_visibility_and_preconditions(
 
     if not evaluate_action_conditions(conn, act, bindings=bindings, sit_row=sit, player_id=viewer_id):
         raise RefusalError("Conditions for that action are no longer met" if at_confirm else "Unknown action")
+
+    # Never allow an unpointed hidden-fact lead to be confirmed or discovered by guessing a lucky
+    # action search phrase or action ID before anything in play has pointed to it.
+    if not at_confirm and is_lead_action(act, bindings, viewer_id):
+        if not is_lead_pointed(conn, action=act, bindings=bindings, player_id=viewer_id, place_id=place_id):
+            target_fids = _extract_unlearned_target_facts(act.get("if", []), bindings, viewer_id)
+            has_hidden_target = any(
+                (
+                    conn.execute(
+                        "SELECT 1 FROM facts WHERE id = ? AND visibility = 'hidden' LIMIT 1",
+                        (fid,),
+                    ).fetchone()
+                    is not None
+                )
+                for fid in target_fids
+            )
+            if has_hidden_target:
+                raise RefusalError("Unknown action")
 
     # Finding 13: One disclosure rule across talk and equivalent actions.
     if not _action_disclosure_allowed(conn, act, bindings, viewer_id=viewer_id):
@@ -2611,6 +2632,23 @@ def view_check(
 # ---------- One Door Out: Unified Output & Error Projection (Part D, Finding 12) ----------
 
 
+def _authored_referred_as_map(conn: sqlite3.Connection) -> dict[str, str]:
+    """Read authored natural `referred_as` descriptions from the save's frozen content bundle."""
+    raw = get_meta(conn, "content_bundle_json", "{}") or "{}"
+    try:
+        bundle = json.loads(raw)
+    except (ValueError, TypeError):
+        return {}
+    out: dict[str, str] = {}
+    for p in bundle.get("people") or []:
+        if not isinstance(p, dict) or not p.get("id"):
+            continue
+        ref_as = str(p.get("referred_as") or "").strip()
+        if ref_as:
+            out[str(p["id"])] = ref_as
+    return out
+
+
 def _unmet_living_person_maps(
     conn: sqlite3.Connection,
     viewer_id: str,
@@ -2634,6 +2672,59 @@ def _unmet_living_person_maps(
         if r["name"]:
             name_to_ref[str(r["name"])] = ref
     return id_to_ref, name_to_ref
+
+
+def _unmet_living_referred_maps(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+) -> tuple[dict[str, str], dict[str, str]]:
+    """Return (id -> natural description, name -> natural description) for unmet living residents."""
+    met_ids = met_person_ids(conn, viewer_id)
+    authored = _authored_referred_as_map(conn)
+    rows = conn.execute(
+        "SELECT id, name, status FROM people WHERE id != ?",
+        (viewer_id,),
+    ).fetchall()
+    id_to_desc: dict[str, str] = {}
+    name_to_desc: dict[str, str] = {}
+    for r in rows:
+        pid = str(r["id"])
+        if pid in met_ids or r["status"] != "alive":
+            continue
+        desc = authored.get(pid) or "another resident"
+        id_to_desc[pid] = desc
+        if r["name"]:
+            name_to_desc[str(r["name"])] = desc
+    return id_to_desc, name_to_desc
+
+
+def _capitalize_at_sentence_start(full_text: str, match_start: int, replacement: str) -> str:
+    if not replacement:
+        return replacement
+    prefix = full_text[:match_start].rstrip()
+    if not prefix or prefix[-1] in '.!?"\'\n':
+        return replacement[0].upper() + replacement[1:]
+    return replacement
+
+
+def _replace_unmet_with_natural(
+    text: str,
+    id_to_desc: dict[str, str],
+    name_to_desc: dict[str, str],
+) -> str:
+    """Replace unmet resident IDs/names in spoken or prose text with authored natural descriptions."""
+    if not text:
+        return text
+    out = text
+    for pid, desc in sorted(id_to_desc.items(), key=lambda kv: len(kv[0]), reverse=True):
+        if pid in out:
+            pat = re.compile(rf"(?<![a-zA-Z0-9_\-]){re.escape(pid)}(?![a-zA-Z0-9_\-])")
+            out = pat.sub(lambda m, d=desc: _capitalize_at_sentence_start(m.string, m.start(), d), out)
+    for name, desc in sorted(name_to_desc.items(), key=lambda kv: len(kv[0]), reverse=True):
+        if name.lower() in out.lower():
+            pat = re.compile(rf"(?i)\b{re.escape(name)}\b")
+            out = pat.sub(lambda m, d=desc: _capitalize_at_sentence_start(m.string, m.start(), d), out)
+    return out
 
 
 def _replace_unmet_in_text(
@@ -2700,6 +2791,9 @@ def _strip_believes_false_prefix(text: str) -> str:
 
 
 _PLAYER_ECHO_KEYS = frozenset({"topic", "by_player", "reason"})
+_SPOKEN_PROSE_KEYS = frozenset(
+    {"says", "reaction", "statement", "belief", "reply", "text", "label", "summary", "title", "description"}
+)
 
 
 def _is_player_authored_field(parent_obj: dict[str, Any], key: str, parent_key: str) -> bool:
@@ -2749,6 +2843,7 @@ def project_output_for_viewer(
     sealed = is_save_sealed(conn)
     try:
         id_to_ref, name_to_ref = _unmet_living_person_maps(conn, viewer_id)
+        id_to_desc, name_to_desc = _unmet_living_referred_maps(conn, viewer_id)
     except sqlite3.Error:
         return data
 
@@ -2837,6 +2932,8 @@ def project_output_for_viewer(
             return [_walk(item, key_name=key_name) for item in obj]
         if isinstance(obj, str):
             val = _strip_believes_false_prefix(obj) if sealed else obj
+            if key_name in _SPOKEN_PROSE_KEYS:
+                return _replace_unmet_with_natural(val, id_to_desc, name_to_desc)
             return _replace_unmet_in_text(val, id_to_ref, name_to_ref)
         return obj
 

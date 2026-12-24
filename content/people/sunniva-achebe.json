@@ -263,7 +263,8 @@
           ]
         }
       ],
-      "reveals": "sunniva-scan-witness"
+      "reveals": "sunniva-scan-witness",
+      "conveys": "Sunniva Achebe logged Leocadia's intake the morning she woke in a fresh body and heard her ask for Naomi by a childhood name."
     },
     {
       "ask": [
@@ -367,5 +368,6 @@
       "trust_delta": 15,
       "says": "That means a great deal—truly. I'd keep your wishes carefully, though I hope neither of us needs the form for a long time."
     }
-  }
+  },
+  "referred_as": "the clinic clerk"
 }

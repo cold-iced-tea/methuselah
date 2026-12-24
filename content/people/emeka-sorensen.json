@@ -236,7 +236,8 @@
           ]
         }
       ],
-      "reveals": "emeka-bot-payments"
+      "reveals": "emeka-bot-payments",
+      "conveys": "Emeka Sorensen rents shifts in his own body when short and has nine payments left (1,260 scrip at 140 a week) before he owns a loader unit."
     },
     {
       "ask": [
@@ -417,5 +418,6 @@
       "trust_delta": 15,
       "says": "Honestly? Nobody's ever trusted me with anything that wasn't bolted to a charging rack. I'll do right by it."
     }
-  }
+  },
+  "referred_as": "the bot-bay tech"
 }

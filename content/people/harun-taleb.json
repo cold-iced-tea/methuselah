@@ -234,7 +234,8 @@
           ]
         }
       ],
-      "reveals": "iron-lantern-thin-margin"
+      "reveals": "iron-lantern-thin-margin",
+      "conveys": "Harun Taleb said the port office holds 320 in deferred berth fees against them."
     },
     {
       "ask": [
@@ -372,5 +373,6 @@
       "trust_delta": 5,
       "says": "Appreciate the nerve, though my sister gets my mess already. Put somebody on shore who won't vanish for months."
     }
-  }
+  },
+  "referred_as": "the North Berths pilot"
 }

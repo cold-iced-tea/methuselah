@@ -192,7 +192,8 @@
           "type": "always"
         }
       ],
-      "reveals": "leocadia-same-legal-person"
+      "reveals": "leocadia-same-legal-person",
+      "conveys": "Leocadia Nwosu said she has been awake eight months in a fresh body with forty-one years of memories, making her a newcomer under Ceres law."
     },
     {
       "ask": [
@@ -207,7 +208,8 @@
           "type": "always"
         }
       ],
-      "reveals": "leocadia-same-legal-person"
+      "reveals": "leocadia-same-legal-person",
+      "conveys": "Leocadia Nwosu said under Ceres law a copy starts from zero as a new legal person, and her former name still sits in probate."
     },
     {
       "ask": [
@@ -300,7 +302,8 @@
           ]
         }
       ],
-      "reveals": "leocadia-estate-frozen"
+      "reveals": "leocadia-estate-frozen",
+      "conveys": "Leocadia Nwosu said Ceres gave the estate (3,800 scrip residual and the flat) to her daughter, and the final release still waits on her signature."
     },
     {
       "ask": [
@@ -345,7 +348,8 @@
           ]
         }
       ],
-      "reveals": "leocadia-estate-frozen"
+      "reveals": "leocadia-estate-frozen",
+      "conveys": "Leocadia Nwosu said she and her daughter finally spoke face to face."
     },
     {
       "ask": [
@@ -397,7 +401,8 @@
           ]
         }
       ],
-      "reveals": "leocadia-estate-frozen"
+      "reveals": "leocadia-estate-frozen",
+      "conveys": "Leocadia Nwosu said an ethics review put the registry filings on hold."
     },
     {
       "ask": [
@@ -554,5 +559,6 @@
       "trust_delta": 20,
       "says": "I know what it feels like to wake up with nothing and no one left to remember your name. Yes—I would honor it carefully."
     }
-  }
+  },
+  "referred_as": "the newly decanted woman"
 }

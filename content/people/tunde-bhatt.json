@@ -339,7 +339,8 @@
           "hidden": true
         }
       ],
-      "reveals": "pm-door-inspected-clean"
+      "reveals": "pm-door-inspected-clean",
+      "conveys": "Tunde Bhatt said the port office file shows the ship inspected clean and that he is thinking of signing onto the berth."
     },
     {
       "ask": [
@@ -531,7 +532,8 @@
           ]
         }
       ],
-      "reveals": "tunde-wants-pm-berth"
+      "reveals": "tunde-wants-pm-berth",
+      "conveys": "Tunde Bhatt said his mother works at the port office, wants him staying on Ceres until he has a card, and he has not told her about Friday."
     },
     {
       "ask": [
@@ -576,22 +578,25 @@
           ]
         }
       ],
-      "reveals": "tunde-wants-pm-berth"
+      "reveals": "tunde-wants-pm-berth",
+      "conveys": "Tunde Bhatt said his mother works at the port office and wants him staying on Ceres, and it looks like she got her wish for now."
     },
     {
       "ask": [
         "dov",
         "last hand",
         "door",
-        "seal"
+        "seal",
+        "inspection"
       ],
-      "says": "Dov's down my corridor on Deck 3. He talks slow when a run's overdue. Doesn't mean every ship on the south arm is falling apart.",
+      "says": "Dov's down my corridor on Deck 3. He talks slow when a run's overdue. Port office file says the door passed inspection anyway—doesn't mean every ship on the south arm is falling apart.",
       "when": [
         {
           "type": "always"
         }
       ],
-      "reveals": null
+      "reveals": "pm-door-inspected-clean",
+      "conveys": "Tunde Bhatt said the port office file shows the door passed inspection."
     },
     {
       "ask": [
@@ -692,5 +697,6 @@
       "trust_delta": 15,
       "says": "Ha—seriously? Guess if you trust me with your scrip, I'll finally stop begging for a cert fee. No promises I stay on the rock, though!"
     }
-  }
+  },
+  "referred_as": "the young loader"
 }

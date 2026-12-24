@@ -554,7 +554,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Captain Oyelaran said Petra quoted 1,900 scrip and two days' bay time for a fresh seal, and he deferred it until after this run."
     },
     {
       "ask": [
@@ -601,7 +602,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Captain Oyelaran said the seal has been replaced and signed off, taking 1,900 scrip and two days' bay time at Petra's."
     },
     {
       "ask": [
@@ -653,7 +655,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Captain Oyelaran said the port grounded them over the door and Petra's 1,900 quote must be done before they leave."
     },
     {
       "ask": [
@@ -715,7 +718,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Captain Oyelaran said they cleared berth without changing the seal and are out on the run."
     },
     {
       "ask": [
@@ -760,7 +764,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Captain Oyelaran said the ship is gone and the 1,900 quote no longer matters."
     },
     {
       "ask": [
@@ -821,7 +826,8 @@
           ]
         }
       ],
-      "reveals": "pm-dov-silence-clause"
+      "reveals": "pm-dov-silence-clause",
+      "conveys": "Captain Oyelaran said Dov signed a non-disclosure agreement when he stepped off."
     },
     {
       "ask": [
@@ -920,5 +926,6 @@
       "trust_delta": 5,
       "says": "I've got a hull and a crew to carry already. Find someone ashore who'll stay put to answer the registry clerk."
     }
-  }
+  },
+  "referred_as": "the grey-bearded captain"
 }

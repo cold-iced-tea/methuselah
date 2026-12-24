@@ -451,7 +451,13 @@ def _format_text(cmd: str, data: Any) -> str:
         if not spoken:
             manner = str(direction.get("manner") or "").strip()
             rather = direction.get("rather_talk_about") or []
-            if outcome == "repeated":
+            if outcome == "small_talk":
+                if manner:
+                    lines.append(f"  {manner}")
+                else:
+                    lines.append(f"  {who} nods briefly.")
+                spoken = True
+            elif outcome == "repeated":
                 lines.append(f"  {who} has already covered that subject.")
                 if manner:
                     lines.append(f"  ({manner})")

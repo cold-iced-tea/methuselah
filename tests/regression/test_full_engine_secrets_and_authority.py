@@ -82,7 +82,9 @@ class TestFullEngineSecretsAndAuthority(RegressionTestCase):
     def test_full_04a_confirm_must_recheck_presence_after_walking_away(self) -> None:
         """Full Finding #4 (HIGH): Proposing a present-only action near someone, walking away, then confirming must be refused."""
         save = self._new_save("full-04a.db")
-        # Propose checking the counter slate WITH Wanjiru at wanjiru-counter, then walk away before confirming!
+        # Point the counter lead via Wanjiru, propose checking the counter slate WITH Wanjiru at wanjiru-counter,
+        # then walk away before confirming!
+        self.assertEqual(_cli(save, "talk", "wanjiru-lindqvist", "--topic", "dov").returncode, 0)
         r_prop = _cli(save, "act", "check-counter-slate")
         self.assertEqual(r_prop.returncode, 0, r_prop)
         pid = find_proposal_id(r_prop.data)

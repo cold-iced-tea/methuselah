@@ -247,7 +247,8 @@
           ]
         }
       ],
-      "reveals": "pm-dov-holds-readings"
+      "reveals": "pm-dov-holds-readings",
+      "conveys": "Jorgen Maki heard Dov mention gauge readings off his last ship."
     },
     {
       "ask": [
@@ -380,5 +381,6 @@
       "trust_delta": 15,
       "says": "I'm sixty-three, friend, so I'm not the safest bet on the calendar—but if you mean it, I'll make sure nothing gets pinched."
     }
-  }
+  },
+  "referred_as": "the Deck 3 manager"
 }

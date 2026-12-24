@@ -1166,6 +1166,24 @@ def validate_person_topics(
         val = pe.get(field)
         if not isinstance(val, str) or not val.strip():
             errors.append(f"person '{pid}': missing non-empty '{field}' string")
+
+    referred_as = pe.get("referred_as")
+    if not isinstance(referred_as, str) or not referred_as.strip():
+        errors.append(f"person '{pid}': missing non-empty 'referred_as' string")
+    else:
+        ra_low = referred_as.lower()
+        if re.search(r"\bperson-\d+\b", ra_low):
+            errors.append(f"person '{pid}': referred_as must not contain opaque ref")
+        pname_own = str(pe.get("name") or "").strip()
+        if pname_own and pname_own.lower() in ra_low:
+            errors.append(f"person '{pid}': referred_as must not contain resident's own name '{pname_own}'")
+        for sh in ships.values():
+            sname = sh.get("name", "")
+            if sname and sname.lower() in ra_low:
+                errors.append(f"person '{pid}': referred_as leaks ship name '{sname}'")
+        for bad_term in SENSITIVE_ACTIVITY_TERMS:
+            if bad_term in ra_low:
+                errors.append(f"person '{pid}': referred_as leaks sensitive term '{bad_term}'")
     wake = pe.get("wake_reply")
     if wake_seen is not None and isinstance(wake, str) and wake.strip():
         norm_wake = " ".join(wake.lower().split())
@@ -1268,6 +1286,7 @@ def validate_person_topics(
                     objects=objects,
                 )
         reveals = topic.get("reveals")
+        conveys = topic.get("conveys")
         if reveals is not None:
             if reveals not in facts:
                 errors.append(f"person '{pid}': topics[{tidx}].reveals unknown fact '{reveals}'")
@@ -1280,6 +1299,67 @@ def validate_person_topics(
                     errors.append(
                         f"person '{pid}': topics[{tidx}] reveals hidden fact '{reveals}' unconditionally (when: always)"
                     )
+            if not isinstance(conveys, str) or not conveys.strip():
+                errors.append(
+                    f"person '{pid}': topics[{tidx}] reveals '{reveals}' but is missing non-empty 'conveys' string"
+                )
+            elif isinstance(says, str) and says.strip():
+                conveys_low = conveys.lower()
+                says_low = says.lower()
+                if "believes false" in conveys_low:
+                    errors.append(f"person '{pid}': topics[{tidx}].conveys must not contain 'Believes false'")
+                if reveals in conveys_low:
+                    errors.append(f"person '{pid}': topics[{tidx}].conveys must not contain raw fact id '{reveals}'")
+                # Every numeric figure in conveys must appear in says
+                says_nums = set(re.findall(r"\b\d[\d,\.]*\b", says))
+                for num in re.findall(r"\b\d[\d,\.]*\b", conveys):
+                    if num not in says_nums:
+                        errors.append(
+                            f"person '{pid}': topics[{tidx}].conveys mentions number '{num}' not spoken in says"
+                        )
+                for word_num in ("twelve", "nineteen", "thirteen", "thirty-three", "forty-one"):
+                    if re.search(rf"\b{re.escape(word_num)}\b", conveys_low) and not re.search(
+                        rf"\b{re.escape(word_num)}\b", says_low
+                    ):
+                        errors.append(
+                            f"person '{pid}': topics[{tidx}].conveys mentions '{word_num}' not spoken in says"
+                        )
+                # Every other resident's name mentioned in conveys (ignoring speaker's own attribution name)
+                # must appear in says.
+                speaker_name = str(pe.get("name") or "")
+                conveys_without_speaker = (
+                    re.sub(rf"\b{re.escape(speaker_name)}\b", "", conveys, flags=re.IGNORECASE)
+                    if speaker_name
+                    else conveys
+                )
+                for other_pid, other_pe in people.items():
+                    if other_pid == pid:
+                        continue
+                    other_name = str(other_pe.get("name") or "")
+                    if not other_name:
+                        continue
+                    for part in [other_name] + [w for w in other_name.split() if len(w) >= 3 and w.lower() != "captain"]:
+                        if re.search(rf"\b{re.escape(part)}\b", conveys_without_speaker, re.IGNORECASE) and not re.search(
+                            rf"\b{re.escape(part)}\b", says, re.IGNORECASE
+                        ):
+                            errors.append(
+                                f"person '{pid}': topics[{tidx}].conveys names '{part}' ({other_pid}) not spoken in says"
+                            )
+                # If speaker privately disbelieves the fact, conveys must never expose disbelief
+                # unless the spoken words themselves deny/negate it.
+                know_entry = next(
+                    (k for k in pe.get("knows", []) if isinstance(k, dict) and k.get("fact") == reveals),
+                    None,
+                )
+                if know_entry and know_entry.get("belief") is False:
+                    if conveys_low.startswith(("does not think", "doesn't think")):
+                        errors.append(
+                            f"person '{pid}': topics[{tidx}].conveys exposes private belief ('{conveys[:40]}...') instead of spoken claim"
+                        )
+        elif conveys is not None:
+            errors.append(
+                f"person '{pid}': topics[{tidx}] sets 'conveys' without 'reveals'"
+            )
 
 
 SENSITIVE_ACTIVITY_TERMS = [

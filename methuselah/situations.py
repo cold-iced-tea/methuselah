@@ -3482,7 +3482,7 @@ def find_situation_action(
         for act in template.get("actions", []):
             if act.get("id") == query or act.get("id", "").lower() == q_low:
                 return sit, act, bindings
-    # 2. Label/ID/refusal substring or normalized token overlap (preferring eligible actions at current place)
+    # 2. Label/ID substring or normalized token overlap (never search hidden refusal prose!)
     q_words = _normalize_action_tokens(q_low)
     best: tuple[int, sqlite3.Row, dict[str, Any], dict[str, dict[str, str]]] | None = None
     for sit in rows:
@@ -3492,13 +3492,12 @@ def find_situation_action(
             if act.get("npc"):
                 continue
             label = render_prose(act.get("label", act["id"]), bindings, conn, player_id).lower()
-            refusal = render_prose(act.get("refusal", ""), bindings, conn, player_id).lower()
             at_id = resolve_ref(act.get("at"), bindings, player_id) if act.get("at") else None
             score = 0
             if q_low in label or label in q_low:
                 score = 100
             elif q_words:
-                hay_words = _normalize_action_tokens(f"{act.get('id', '')} {label} {refusal}")
+                hay_words = _normalize_action_tokens(f"{act.get('id', '')} {label}")
                 overlap = len(q_words & hay_words)
                 if overlap >= 2 or (overlap == len(q_words) and overlap >= 1):
                     score = overlap * 15

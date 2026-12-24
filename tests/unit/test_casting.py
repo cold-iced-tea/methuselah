@@ -86,6 +86,16 @@ def _drive_to_action(save_path: Path, action_id: str, bindings: dict, acts: list
     return res
 
 
+def _inspect_ship_hull(save_path: Path, bindings: dict) -> None:
+    """Discover the door lead legitimately by inspecting the ship's hull at its berth."""
+    berth = bindings["berth"]["id"]
+    ship_id = bindings["ship"]["id"]
+    _move_via_path(save_path, berth)
+    prop = _run_cli(save_path, "act", f"inspect-hull-{ship_id}")
+    if "proposal_id" in prop:
+        _run_cli(save_path, "confirm", prop["proposal_id"], "--by-player", f"Inspect {ship_id}")
+
+
 def _find_recast_seed_for_ship(target_ship: str, scratch_dir: Path, max_seed: int = 100) -> int:
     for seed in range(1, max_seed + 1):
         db = scratch_dir / f"find_{target_ship}_{seed}.db"
@@ -203,12 +213,14 @@ class CastingAndContractsTests(unittest.TestCase):
         seed = _find_recast_seed_for_ship("iron-lantern", self.scratch)
         endings = {
             "repair-loan-source-protected": [
+                "check-public-filing",
                 "ask-repair-quote",
                 "talk-former-hand",
                 "offer-repair-loan",
                 "sign-loan-protect-source",
             ],
             "repair-loan-source-exposed": [
+                "check-public-filing",
                 "ask-repair-quote",
                 "talk-former-hand",
                 "offer-repair-loan",
@@ -230,6 +242,7 @@ class CastingAndContractsTests(unittest.TestCase):
                 bindings = json.loads(row["bindings_json"])
                 acts = json.loads(row["template_json"])["actions"]
             self.assertEqual(bindings["ship"]["id"], "iron-lantern")
+            _inspect_ship_hull(db, bindings)
             for aid in action_seq:
                 _drive_to_action(db, aid, bindings, acts)
             with Engine(db) as eng:
@@ -250,7 +263,8 @@ class CastingAndContractsTests(unittest.TestCase):
             ).fetchone()
             bindings = json.loads(row["bindings_json"])
             acts = json.loads(row["template_json"])["actions"]
-        for aid in ("ask-repair-quote", "talk-former-hand", "offer-repair-loan"):
+        _inspect_ship_hull(db, bindings)
+        for aid in ("check-public-filing", "ask-repair-quote", "talk-former-hand", "offer-repair-loan"):
             _drive_to_action(db, aid, bindings, acts)
         loan_id = bindings["repair_loan"]["id"]
         with Engine(db) as eng:
@@ -290,7 +304,8 @@ class CastingAndContractsTests(unittest.TestCase):
             ).fetchone()
             b2 = json.loads(row["bindings_json"])
             acts2 = json.loads(row["template_json"])["actions"]
-        for aid in ("ask-repair-quote", "talk-former-hand", "offer-repair-loan", "sign-loan-protect-source"):
+        _inspect_ship_hull(db2, b2)
+        for aid in ("check-public-filing", "ask-repair-quote", "talk-former-hand", "offer-repair-loan", "sign-loan-protect-source"):
             _drive_to_action(db2, aid, b2, acts2)
         with Engine(db2) as eng:
             bal_before_loss = account_balance(eng.conn, "kash")
@@ -385,7 +400,8 @@ class MeetingSchedulePlayabilityTests(unittest.TestCase):
             ).fetchone()
             bindings = json.loads(row["bindings_json"])
             acts = json.loads(row["template_json"])["actions"]
-        for aid in ("ask-repair-quote", "talk-former-hand"):
+        _inspect_ship_hull(db, bindings)
+        for aid in ("check-public-filing", "ask-repair-quote", "talk-former-hand"):
             _drive_to_action(db, aid, bindings, acts)
         _move_via_path(db, bindings["berth"]["id"])
         # Advance to 12:40 so the scheduled visit for the recast applicant is active before the 13:00 signing.

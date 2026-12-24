@@ -317,7 +317,8 @@
           ]
         }
       ],
-      "reveals": "dock-sale-proposal"
+      "reveals": "dock-sale-proposal",
+      "conveys": "Chidi Okonkwo said off-world money has been looking into North Berth capacity."
     },
     {
       "ask": [
@@ -332,7 +333,8 @@
           "type": "always"
         }
       ],
-      "reveals": "kestrel4-prospectus-vague"
+      "reveals": "kestrel4-prospectus-vague",
+      "conveys": "Chidi Okonkwo said Farid's posted Kestrel-4 sheet leaves dates blank."
     },
     {
       "ask": [
@@ -446,5 +448,6 @@
       "trust_delta": 5,
       "says": "Don't put a broker on your will unless you want everything sold neat at auction. Pick a friend."
     }
-  }
+  },
+  "referred_as": "the hiring broker"
 }
