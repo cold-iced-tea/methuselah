@@ -356,7 +356,88 @@
         "accurate": false,
         "trust_min": 10
       }
-    ]
+    ],
+    "themes": [
+      "civic",
+      "aging",
+      "parent",
+      "pride",
+      "quarrel",
+      "faith",
+      "secret_friend"
+    ],
+    "anchor": "quiet evening walks beneath the terrace lemon trees with zero aides",
+    "standing": {
+      "household": {
+        "status": "caring_for_kin",
+        "living_with": "lives with his aging mother on Outer Rings",
+        "dependents": [
+          "elderly mother, veteran of the Air Strike"
+        ]
+      },
+      "work": {
+        "trade": "Ceres Station Council member",
+        "workplace": "outer-rings-terrace",
+        "security": "steady",
+        "strain": "high",
+        "detail": "balancing the ten-year scrubber budget under constant political fire"
+      },
+      "money": {
+        "posture": "comfortable",
+        "obligation": "mother's care and council obligations",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "worn_down",
+        "longevity_stance": "saved_for_drum",
+        "age_bracket": "middle",
+        "detail": "fifty-two, high blood pressure from endless budget hearings"
+      },
+      "home": {
+        "place": "outer-rings-terrace",
+        "tenure": "owned_flat",
+        "comfort": "settled",
+        "detail": "terrace flat near the lemon trees"
+      },
+      "ties": [
+        {
+          "person": "mirembe-castellanos",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "thirty years of mutual civic trust"
+        },
+        {
+          "person": "adaeze-rao",
+          "kind": "ally",
+          "warmth": 1,
+          "tension": 0,
+          "note": "values her blunt reports from the tram line"
+        },
+        {
+          "person": "chidi-okonkwo",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "old Air Strike and union roots"
+        },
+        {
+          "person": "petra-solis",
+          "kind": "rival",
+          "warmth": -1,
+          "tension": 1,
+          "note": "she thinks terrace politicians talk air while docks rust"
+        }
+      ],
+      "hopes": [
+        "retire from the Council with the scrubber budget balanced for ten years",
+        "honour his father's Air Strike memory without betraying it in compromise"
+      ],
+      "fears": [
+        "losing his mother while buried in a council vote",
+        "being remembered as a comfortable politician instead of a striker's son"
+      ]
+    }
   },
   "requests": []
 }

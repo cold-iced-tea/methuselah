@@ -479,7 +479,86 @@
         "accurate": false,
         "trust_min": 10
       }
-    ]
+    ],
+    "themes": [
+      "work",
+      "money",
+      "mentorship",
+      "aging",
+      "love",
+      "quarrel",
+      "faith"
+    ],
+    "anchor": "the quiet ten minutes at 05:45 when fresh broth hits a clean boil before boots hit the spine",
+    "standing": {
+      "household": {
+        "status": "solo",
+        "living_with": "alone on Middle Rings",
+        "dependents": []
+      },
+      "work": {
+        "trade": "independent noodle counter owner",
+        "workplace": "wanjiru-counter",
+        "security": "independent",
+        "strain": "moderate",
+        "detail": "twenty years of galley cooking built a debt-free counter"
+      },
+      "money": {
+        "posture": "comfortable",
+        "obligation": "staying strictly debt-free while supplier costs creep",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "well",
+        "longevity_stance": "refuses_drum",
+        "age_bracket": "middle",
+        "detail": "forty-five, steady hands, long hours on her feet"
+      },
+      "home": {
+        "place": "middle-rings-plaza",
+        "tenure": "owned_flat",
+        "comfort": "settled",
+        "detail": "warm flat smelling of ginger and scallion"
+      },
+      "ties": [
+        {
+          "person": "tunde-bhatt",
+          "kind": "mentee",
+          "warmth": 2,
+          "tension": 0,
+          "note": "watches out for the boy like an aunt"
+        },
+        {
+          "person": "amara-ndiaye",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "saves her the first morning hot water"
+        },
+        {
+          "person": "dov-amadi",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "quiet mutual respect over evening broth"
+        },
+        {
+          "person": "chidi-okonkwo",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "old neighbours who look after green arrivals"
+        }
+      ],
+      "hopes": [
+        "keep her counter debt-free and warm through another decade",
+        "eventually find someone decent to pass the ladle to"
+      ],
+      "fears": [
+        "ever having to borrow from a broker to cover a bad supplier year",
+        "losing the quiet 05:45 ritual to station rush"
+      ]
+    }
   },
   "requests": [
     {

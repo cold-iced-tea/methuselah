@@ -436,7 +436,74 @@
         "accurate": false,
         "trust_min": 0
       }
-    ]
+    ],
+    "themes": [
+      "belt",
+      "mentorship",
+      "aging",
+      "pride",
+      "love",
+      "earth",
+      "health"
+    ],
+    "anchor": "reading old travel diaries with the engines trimmed low and salted barley broth",
+    "standing": {
+      "household": {
+        "status": "solo",
+        "living_with": "shipboard on the Mars–Ceres run",
+        "dependents": [
+          "aging uncle on Mars's Tharsis yards"
+        ]
+      },
+      "work": {
+        "trade": "Salt Ledger carrier captain",
+        "workplace": "berths-north",
+        "security": "steady",
+        "strain": "moderate",
+        "detail": "twelve years keeping the Mars mail timetable within six hours"
+      },
+      "money": {
+        "posture": "comfortable",
+        "obligation": "sending regular packets back to Tharsis",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "well",
+        "longevity_stance": "considering_drum",
+        "age_bracket": "middle",
+        "detail": "solid health, starting to notice long burns in his back"
+      },
+      "home": {
+        "place": "berths-north",
+        "tenure": "berth",
+        "comfort": "settled",
+        "detail": "tidy officer's cabin aboard Salt Ledger"
+      },
+      "ties": [
+        {
+          "person": "helena-kwame",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "shares quiet tea whenever both carriers overlap in dock"
+        },
+        {
+          "person": "petra-solis",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "settles his yard invoices promptly every call"
+        }
+      ],
+      "hopes": [
+        "train two calm junior hands before hanging up his captain's sweater",
+        "keep his Mars timetable unbroken"
+      ],
+      "fears": [
+        "handing his bridge over to someone impatient",
+        "hearing bad news from Tharsis while six weeks out"
+      ]
+    }
   },
   "requests": []
 }

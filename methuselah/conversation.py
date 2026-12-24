@@ -30,6 +30,11 @@ from methuselah.details_and_requests import (
     request_can_reach_player,
 )
 from methuselah.events import EventLog
+from methuselah.lives import (
+    is_how_have_you_been_query,
+    project_life_for_viewer,
+    record_life_turn_shared,
+)
 from methuselah.friendship import (
     apply_capped_trust_gain,
     auto_keep_return_promise_on_talk,
@@ -4263,6 +4268,49 @@ def execute_talk(
             mark_person_met=mark_person_met,
         )
 
+    # Eighteenth additions: surface resident's closeness-filtered life turn when asked how they
+    # have been (or when an acquaintance/friend brings up something active during warm talk).
+    asked_how_been = is_how_have_you_been_query(positive_text, norm_act)
+    life_turn_view: dict[str, Any] | None = None
+    if asked_how_been or outcome in ("small_talk", "social_moment", "greeting", "quiet_moment"):
+        cand_life = project_life_for_viewer(
+            conn,
+            str(player_row["id"]),
+            npc,
+            sim_time,
+            include_recent=asked_how_been,
+        )
+        if cand_life is not None:
+            if asked_how_been:
+                life_turn_view = cand_life
+                if outcome in ("no_answer", "small_talk") and not selected_topics:
+                    outcome = "life_update"
+                    refusal_beat = None
+                if cand_life.get("turn_id"):
+                    record_life_turn_shared(
+                        conn,
+                        event_log,
+                        player_id=str(player_row["id"]),
+                        npc_id=str(npc["id"]),
+                        turn_id=str(cand_life["turn_id"]),
+                        closeness_tier=str(cand_life.get("closeness") or "stranger"),
+                        sim_time=sim_time,
+                        place_id=player_row["location_id"],
+                    )
+            elif cand_life.get("closeness") in ("acquaintance", "friend") and not cand_life.get("already_shared"):
+                life_turn_view = cand_life
+                if cand_life.get("turn_id"):
+                    record_life_turn_shared(
+                        conn,
+                        event_log,
+                        player_id=str(player_row["id"]),
+                        npc_id=str(npc["id"]),
+                        turn_id=str(cand_life["turn_id"]),
+                        closeness_tier=str(cand_life.get("closeness") or "acquaintance"),
+                        sim_time=sim_time,
+                        place_id=player_row["location_id"],
+                    )
+
     resp: dict[str, Any] = {
         "person": person_info,
         "topic": topic,
@@ -4280,6 +4328,8 @@ def execute_talk(
         "general": general,
         "time": sim_time,
     }
+    if life_turn_view is not None:
+        resp["life_turn"] = life_turn_view
     if kept_return_promises:
         resp["kept_promises"] = kept_return_promises
     if introduced_friend is not None:

@@ -899,15 +899,14 @@ def person_disembarks_ship(
         sim_time=sim_time,
     )
     if person["status"] == "alive" and int(person["is_player"] or 0) == 0:
-        from methuselah.details_and_requests import schedule_life_thread_next
+        from methuselah.lives import on_person_disembarks_ship_lives
 
-        schedule_life_thread_next(
+        on_person_disembarks_ship_lives(
             conn,
             event_log,
             person_id=person_id,
+            ship_id=ship_id,
             sim_time=sim_time,
-            circumstance="aftermath_returned_voyage",
-            delay_days=14,
         )
     return True
 
@@ -1896,6 +1895,9 @@ def ship_departs(
         payload=payload,
     )
     cancel_offered_ship_contracts(conn, event_log, sim_time=sim_time, ship_id=ship_id, reason="ship_departed")
+    from methuselah.lives import on_ship_departs_lives
+
+    on_ship_departs_lives(conn, event_log, ship_id=ship_id, crew_ids=manifest, sim_time=sim_time)
     return True
 
 

@@ -397,7 +397,79 @@
         "accurate": true,
         "trust_min": 10
       }
-    ]
+    ],
+    "themes": [
+      "belt",
+      "work",
+      "pride",
+      "money",
+      "quarrel",
+      "secret_friend",
+      "mentorship"
+    ],
+    "anchor": "early bowls at Wanjiru's before the rush and a neat galley roster",
+    "standing": {
+      "household": {
+        "status": "shared_berths",
+        "living_with": "first mate's bunk aboard ship",
+        "dependents": []
+      },
+      "work": {
+        "trade": "tramp hauler first mate",
+        "workplace": "berth-14",
+        "security": "strained",
+        "strain": "high",
+        "detail": "holding a tight-margin crew together under Captain Oyelaran"
+      },
+      "money": {
+        "posture": "saving",
+        "obligation": "saving for her own salvage tug with clean plates",
+        "debt_pressure": 1
+      },
+      "health": {
+        "state": "well",
+        "longevity_stance": "uninterested",
+        "age_bracket": "prime",
+        "detail": "tough, steady, carries too much of the crew's worry"
+      },
+      "home": {
+        "place": "berth-14",
+        "tenure": "berth",
+        "comfort": "modest",
+        "detail": "first mate's cubby by the cargo bulkhead"
+      },
+      "ties": [
+        {
+          "person": "captain-oyelaran",
+          "kind": "mentor",
+          "warmth": 2,
+          "tension": 1,
+          "note": "loyal to him, though his stubbornness wears on her"
+        },
+        {
+          "person": "teo",
+          "kind": "mentee",
+          "warmth": 2,
+          "tension": 0,
+          "note": "keeps the young deckhand fed and out of trouble"
+        },
+        {
+          "person": "petra-solis",
+          "kind": "colleague",
+          "warmth": 1,
+          "tension": 0,
+          "note": "respects Petra's blunt weld standards"
+        }
+      ],
+      "hopes": [
+        "own a small salvage tug with clean plates",
+        "keep her crew whole without breaking faith with Oyelaran"
+      ],
+      "fears": [
+        "loyalty to an old captain costing her own future",
+        "losing a rookie hand on a watch she ran"
+      ]
+    }
   },
   "requests": []
 }

@@ -146,22 +146,26 @@ def call_agy(
 ) -> ModelResponse:
     """Invoke agy non-interactively from the isolated empty directory with tools off."""
     ensure_isolated_dirs()
+    # The prompt goes in on stdin: Linux caps a single argument at 128 KiB, which a long campaign passes.
     cmd = [
         AGY_BIN,
         "-p",
-        prompt,
+        "",
         "--agent",
         agent_name,
         "--model",
         model,
         "--disable-slash-commands",
+        "--input-format",
+        "stream-json",
         "--output-format",
-        "json",
+        "stream-json",
         "--settings",
         AGY_DENY_SETTINGS,
     ]
     if effort:
         cmd.extend(["--effort", effort])
+    stdin_message = json.dumps({"event": "user", "message": {"role": "user", "content": prompt}}) + "\n"
 
     last_err: Exception | None = None
     for attempt in range(retries + 1):
@@ -170,13 +174,13 @@ def call_agy(
             proc = subprocess.run(
                 cmd,
                 cwd=str(AGY_EMPTY_DIR),
+                input=stdin_message,
                 capture_output=True,
                 text=True,
                 timeout=timeout,
             )
             elapsed = time.monotonic() - t0
-            stdout = proc.stdout.strip()
-            data = _parse_cli_json_envelope(stdout)
+            data = _parse_agy_stream_result(proc.stdout)
             if proc.returncode != 0 or data.get("status") != "SUCCESS":
                 raise RuntimeError(
                     f"agy failed (rc={proc.returncode}, status={data.get('status')}): "
@@ -284,6 +288,21 @@ def call_grok(
             if attempt < retries:
                 time.sleep(2.0 * (attempt + 1))
     raise RuntimeError(f"call_grok exhausted retries: {last_err}")
+
+
+def _parse_agy_stream_result(stdout: str) -> dict[str, Any]:
+    """Return the final `result` event of an agy stream-json run (same fields as its json output)."""
+    result: dict[str, Any] | None = None
+    for line in stdout.splitlines():
+        line = line.strip()
+        if not line.startswith("{"):
+            continue
+        event = json.loads(line)
+        if event.get("event") == "result" and isinstance(event.get("result"), dict):
+            result = event["result"]
+    if result is None:
+        raise ValueError("agy stream ended without a result event")
+    return result
 
 
 def _parse_cli_json_envelope(stdout: str) -> dict[str, Any]:

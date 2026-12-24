@@ -1138,8 +1138,8 @@ class LifeThreadsTests(unittest.TestCase):
             eng.rebuild()
             self.assertTrue(eng.check(storyteller=True)["ok"])
 
-    def test_7c_two_year_run_quarterly_variety_zero_repeats_and_ending_shapes_next(self) -> None:
-        """7c: 2-year run has >=4 people/quarter with new threads, 0 repeated words, rebuild ok, and endings shape next chapters."""
+    def test_7c_two_year_run_living_turns_causal_chains_and_clean_rebuild(self) -> None:
+        """7c + 18th: 2-year run keeps real lives turning every quarter with causal chains, meeting turns, and clean rebuild."""
         from methuselah.clock import parse_sim_time
 
         db_2y = self.scratch / "7c-two-year.db"
@@ -1149,116 +1149,62 @@ class LifeThreadsTests(unittest.TestCase):
             for _ in range(9):
                 eng.wait("82d", through=True)
 
-            # Every quarter Q1..Q8 must have >= 4 distinct residents starting something new
+            # Every quarter Q1..Q8 must have >= 4 distinct residents starting real life turns
             by_q: dict[int, set[str]] = {q: set() for q in range(1, 9)}
-            for prow in eng.conn.execute("SELECT id, requests_json FROM people WHERE is_player = 0").fetchall():
-                for rd in json.loads(prow["requests_json"] or "[]"):
-                    if rd.get("generated") or rd.get("requires_request") or rd.get("requires_any_request"):
-                        continue
-                    q = int(float(rd.get("min_day", 0) or 0) // 90) + 1
-                    if 1 <= q <= 8:
-                        by_q[q].add(str(prow["id"]))
-            gen_rows = eng.conn.execute(
-                "SELECT DISTINCT thread_id, person_id, source_circumstance, template_id, created_at FROM generated_requests"
+            rows = eng.conn.execute(
+                "SELECT turn_id, person_id, other_person_id, kind, caused_by_turn_id, started_at, status FROM resident_life_turns"
             ).fetchall()
-            self.assertGreaterEqual(len(gen_rows), 24)
-            for gr in gen_rows:
-                day = (parse_sim_time(gr["created_at"]) - t0).total_seconds() / 86400.0
+            self.assertGreaterEqual(len(rows), 40)
+            causal_cnt = 0
+            meeting_cnt = 0
+            for r in rows:
+                day = (parse_sim_time(r["started_at"]) - t0).total_seconds() / 86400.0
                 q = int(day // 90) + 1
                 if 1 <= q <= 8:
-                    by_q[q].add(str(gr["person_id"]))
+                    by_q[q].add(str(r["person_id"]))
+                if r["caused_by_turn_id"]:
+                    causal_cnt += 1
+                if r["other_person_id"]:
+                    meeting_cnt += 1
             for q in range(1, 9):
                 self.assertGreaterEqual(len(by_q[q]), 4, f"Quarter {q} had only {len(by_q[q])} people: {by_q[q]}")
-
-            # Zero repeated titles, pitches, scene_cues, done/drift outcomes, notices, or bystander remarks!
-            seen: dict[str, str] = {}
-            for prow in eng.conn.execute("SELECT id, requests_json FROM people WHERE is_player = 0").fetchall():
-                for rd in json.loads(prow["requests_json"] or "[]"):
-                    texts = [rd.get(k) or "" for k in ("title", "pitch", "scene_cue")]
-                    out = rd.get("outcomes") or {}
-                    texts.extend([out.get("done") or "", out.get("drift") or ""])
-                    for ek in ("done_effects", "drift_effects"):
-                        for ef in rd.get(ek) or []:
-                            if ef.get("type") in ("place_notice", "bystander_remark"):
-                                texts.append(ef.get("text") or "")
-                    for txt in texts:
-                        norm = txt.strip().lower()
-                        if not norm:
-                            continue
-                        self.assertNotIn(norm, seen, f"Repeated text in {rd['id']} (already in {seen.get(norm)}): {txt}")
-                        seen[norm] = str(rd["id"])
+            self.assertGreaterEqual(causal_cnt, 15, f"Expected substantial causal chains, got {causal_cnt}")
+            self.assertGreaterEqual(meeting_cnt, 10, f"Expected two-resident meeting turns, got {meeting_cnt}")
 
             eng.rebuild()
             chk = eng.check(storyteller=True)
             self.assertTrue(chk["ok"], chk["errors"])
 
-        # Ending of Thread 1 shapes Ishaan's next generated thread!
-        # Compare Path A (choir_echo_open) vs Drift (drifted_kofi_curtain -> aftermath_drifted_helper)
-        circs_by_ending: dict[str, tuple[str, str]] = {}
-        for mode in ("choir_open", "drifted"):
-            db_m = self.scratch / f"7c-shape-{mode}.db"
-            with Engine(db_m) as eng:
-                eng.new_campaign(seed=207, content_dir=REAL_CONTENT, clock_mode="test")
-                if mode == "choir_open":
-                    _advance_to_window(eng, weekday="thu", hour=9, minute=0, min_days=32)
-                    _walk_to(eng, "air-plant-annex")
-                    _do_request(eng, "ishaan-loft-echo-check")
-                    _advance_to_window(eng, weekday="wed", hour=9, minute=0, min_days=5)
-                    _do_request(eng, "ishaan-carry-choir-notes")
-                    _advance_to_window(eng, weekday="thu", hour=18, minute=0, min_days=6)
-                    _walk_to(eng, "inner-rings-commons")
-                    _do_request(eng, "ishaan-choir-echo-rehearsal")
-                    eng.wait("100d", through=True)
-                else:
-                    eng.wait("185d", through=True)
-                gr = eng.conn.execute(
-                    "SELECT source_circumstance, template_id FROM generated_requests WHERE person_id = 'ishaan-okafor' ORDER BY created_event_seq ASC LIMIT 1"
-                ).fetchone()
-                self.assertIsNotNone(gr, f"Expected generated next thread for Ishaan in mode {mode}")
-                circs_by_ending[mode] = (str(gr["source_circumstance"]), str(gr["template_id"]))
-        self.assertEqual(circs_by_ending["choir_open"][0], "aftermath_choir_open")
-        self.assertEqual(circs_by_ending["drifted"][0], "aftermath_drifted_helper")
-        self.assertNotEqual(circs_by_ending["choir_open"][1], circs_by_ending["drifted"][1])
-
-    def test_7c_generated_thread_playable_end_to_end_on_sealed_save(self) -> None:
-        """7c: A generated 2-step thread obeys 7a, runs cleanly on a --sealed save, posts notices, and replays cleanly."""
-        db = self.scratch / "7c-gen-play.db"
+    def test_7c_life_turn_visible_on_sealed_save_without_leaking_unmet_names(self) -> None:
+        """7c + 18th: Month-9 sealed save surfaces life turns on 'how have you been' without leaking unmet names or secrets."""
+        db = self.scratch / "7c-sealed-life.db"
         with Engine(db) as eng:
             eng.new_campaign(seed=208, content_dir=REAL_CONTENT, clock_mode="test", sealed=True)
-            # Advance ~125 days so Wanjiru's Month-1 thread drifts and her first generated chapter spawns!
-            eng.wait("125d", through=True)
-            row = eng.conn.execute(
-                """
-                SELECT request_id, request_json FROM generated_requests
-                WHERE person_id = 'wanjiru-lindqvist' AND request_id LIKE '%-s1'
-                ORDER BY created_event_seq DESC LIMIT 1
-                """
-            ).fetchone()
-            self.assertIsNotNone(row, "Expected generated Step 1 thread for Wanjiru by Day 125")
-            gen_s1_id = str(row["request_id"])
-            gen_rd = json.loads(row["request_json"])
-            wa = gen_rd["when_active"]
-            _walk_to(eng, wa["place"])
-            hh, mm = [int(x) for x in wa["from"].split(":")]
-            _advance_to_window(eng, weekday=wa["days"][0], hour=hh, minute=mm + 5)
-
-            # 7a holds on generated threads too: cannot act before raised/noticed!
-            with self.assertRaises(RefusalError) as ctx:
-                eng.propose_request_do(gen_s1_id)
-            self.assertEqual(str(ctx.exception), "Unknown request")
-
-            # Expose via talk (spoken) or look (unspoken) and complete Step 1
-            if gen_rd.get("spoken", True) is False:
-                lk = eng.look()
-                self.assertIn(gen_s1_id, [n["id"] for n in lk.get("noticed", [])])
-            else:
-                w_ref = eng.conn.execute("SELECT opaque_ref FROM people WHERE id = 'wanjiru-lindqvist'").fetchone()["opaque_ref"]
-                eng.talk(str(w_ref), topic="hello")
-            prop1 = eng.propose_request_do(gen_s1_id)
-            r1 = eng.confirm(prop1["proposal_id"], by_player="Help Wanjiru with generated step 1")["result"]
-            self.assertEqual(r1["status"], "done")
-            if gen_rd.get("ask_player"):
-                eng.answer_person_question("Wanjiru Lindqvist", text="Yes, keep it steady and open.")
+            eng.wait("250d", through=True)
+            _advance_to_window(eng, weekday="tue", hour=9, minute=0)
+            _walk_to(eng, "wanjiru-counter")
+            w_ref = str(
+                eng.conn.execute("SELECT opaque_ref FROM people WHERE id = 'wanjiru-lindqvist'").fetchone()["opaque_ref"]
+            )
+            # Meet Wanjiru and ask how she has been
+            eng.talk(w_ref, topic="hello")
+            t2 = eng.talk("Wanjiru Lindqvist", topic="How have you been lately?", act="ask")
+            self.assertIn("life_turn", t2)
+            # Ensure no unmet living resident full name leaked into life_turn
+            blob = json.dumps(t2["life_turn"])
+            unmet_names = [
+                str(r["name"])
+                for r in eng.conn.execute(
+                    """
+                    SELECT name FROM people
+                    WHERE is_player = 0 AND status = 'alive'
+                      AND id NOT IN (SELECT person_id FROM met_people WHERE player_id = 'kash')
+                    """
+                ).fetchall()
+                if " " in str(r["name"])
+            ]
+            for nm in unmet_names:
+                self.assertNotIn(nm, blob, f"Unmet resident name '{nm}' leaked in life_turn: {blob}")
             eng.rebuild()
             self.assertTrue(eng.check(storyteller=False)["ok"])
 

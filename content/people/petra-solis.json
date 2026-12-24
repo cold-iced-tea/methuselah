@@ -312,7 +312,88 @@
         "accurate": false,
         "trust_min": 0
       }
-    ]
+    ],
+    "themes": [
+      "work",
+      "pride",
+      "quarrel",
+      "money",
+      "mentorship",
+      "earth",
+      "health"
+    ],
+    "anchor": "a mirror-bright weld bead cooling slowly and cold lemon soda after torch shutoff",
+    "standing": {
+      "household": {
+        "status": "solo",
+        "living_with": "flat off Deck 3 near the yard",
+        "dependents": [
+          "elderly welder father retired from Monterrey orbital yard"
+        ]
+      },
+      "work": {
+        "trade": "Repair Yard owner and master hull welder",
+        "workplace": "repair-yard",
+        "security": "independent",
+        "strain": "high",
+        "detail": "booked solid, trying to expand by one cradle and train a real apprentice"
+      },
+      "money": {
+        "posture": "comfortable",
+        "obligation": "second welding cradle capital and yard overhead",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "chronic_ache",
+        "longevity_stance": "refuses_drum",
+        "age_bracket": "prime",
+        "detail": "forty-four, scarred forearms and welder's wrist ache"
+      },
+      "home": {
+        "place": "old-company-decks-3",
+        "tenure": "owned_flat",
+        "comfort": "settled",
+        "detail": "sturdy flat smelling faintly of ozone and lemon"
+      },
+      "ties": [
+        {
+          "person": "sanaa-haddad",
+          "kind": "debtor",
+          "warmth": 2,
+          "tension": 1,
+          "note": "leases her manifold and tow-winch kit to Sanaa; old yard friends"
+        },
+        {
+          "person": "ibrahim-soro",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "honest captain who pays his weld bills on the nose"
+        },
+        {
+          "person": "captain-oyelaran",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 1,
+          "note": "hates watching an old captain defer steel work"
+        },
+        {
+          "person": "kofi-venkataraman",
+          "kind": "rival",
+          "warmth": -1,
+          "tension": 1,
+          "note": "argues with the Council over dock maintenance funding"
+        }
+      ],
+      "hopes": [
+        "open a second welding cradle so she stops turning away honest salvage tugs",
+        "train an apprentice who respects steel more than shortcuts"
+      ],
+      "fears": [
+        "having to repossess a friend's winch over unpaid quarters",
+        "her wrist giving out before she finds a real second pair of hands"
+      ]
+    }
   },
   "requests": [
     {
