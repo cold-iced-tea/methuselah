@@ -383,7 +383,81 @@
         "accurate": true,
         "trust_min": 10
       }
-    ]
+    ],
+    "themes": [
+      "copy",
+      "work",
+      "pride",
+      "secret_friend",
+      "love",
+      "home",
+      "quarrel"
+    ],
+    "anchor": "quiet afternoons on the warm plaza bench with ginger tea watching children on the stairs",
+    "standing": {
+      "household": {
+        "status": "estranged",
+        "living_with": "alone in a bare Middle Rings room",
+        "dependents": [
+          "pre-copy original's estranged sister in Middle Rings"
+        ]
+      },
+      "work": {
+        "trade": "experienced bookkeeper seeking steady post",
+        "workplace": "middle-rings-plaza",
+        "security": "seeking",
+        "strain": "moderate",
+        "detail": "woke eight months ago in a clinic body; employers flinch at her identity-card date"
+      },
+      "money": {
+        "posture": "tight",
+        "obligation": "modest room rent while hunting honest clerical work",
+        "debt_pressure": 1
+      },
+      "health": {
+        "state": "recovering",
+        "longevity_stance": "fresh_copy",
+        "age_bracket": "prime",
+        "detail": "fresh clinic body, still learning its small unfamiliar habits"
+      },
+      "home": {
+        "place": "middle-rings-plaza",
+        "tenure": "leased_room",
+        "comfort": "restless",
+        "detail": "small rented room with one worn photograph kept in her coat"
+      },
+      "ties": [
+        {
+          "person": "sunniva-achebe",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "was gentle with her the morning she woke in the ward"
+        },
+        {
+          "person": "mirembe-castellanos",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "treats her as a living clerk rather than a ghost"
+        },
+        {
+          "person": "farid-mensah",
+          "kind": "rival",
+          "warmth": -1,
+          "tension": 1,
+          "note": "turned her away the second he read the date on her card"
+        }
+      ],
+      "hopes": [
+        "find one honest bookkeeping job where nobody flinches at her card date",
+        "decide whether to knock on her original's sister's door or let the past rest"
+      ],
+      "fears": [
+        "spending her new life apologizing for the old name on her ledger",
+        "being forever treated as a copy instead of a neighbour"
+      ]
+    }
   },
   "requests": [
     {

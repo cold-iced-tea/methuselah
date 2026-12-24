@@ -412,7 +412,74 @@
         "accurate": false,
         "trust_min": 0
       }
-    ]
+    ],
+    "themes": [
+      "money",
+      "belt",
+      "work",
+      "home",
+      "pride",
+      "love",
+      "mentorship"
+    ],
+    "anchor": "drawing clouds from memory on scrap cargo tags and hot chili broth after watch",
+    "standing": {
+      "household": {
+        "status": "solo",
+        "living_with": "bunk between North Berths and Deck 1",
+        "dependents": [
+          "parents still on Pallas mining ring"
+        ]
+      },
+      "work": {
+        "trade": "junior deckhand",
+        "workplace": "berths-north",
+        "security": "tenuous",
+        "strain": "moderate",
+        "detail": "came from Pallas at nineteen for warmer air and bigger ships"
+      },
+      "money": {
+        "posture": "tight",
+        "obligation": "saving for a fitted vacuum harness of his own",
+        "debt_pressure": 1
+      },
+      "health": {
+        "state": "well",
+        "longevity_stance": "uninterested",
+        "age_bracket": "young",
+        "detail": "twenty-two, wiry, homesick for Pallas skies he never actually had"
+      },
+      "home": {
+        "place": "old-company-decks-1",
+        "tenure": "bunk",
+        "comfort": "cramped",
+        "detail": "borrowed bunk near Emeka's bay between hauls"
+      },
+      "ties": [
+        {
+          "person": "mariam-abebe",
+          "kind": "mentor",
+          "warmth": 2,
+          "tension": 0,
+          "note": "teaches him real manifold work without mocking him"
+        },
+        {
+          "person": "emeka-sorensen",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "owes him a small late battery pack now and then"
+        }
+      ],
+      "hopes": [
+        "buy a fitted vacuum harness instead of borrowing patched locker spares",
+        "earn enough to bring his parents off Pallas's cold ring"
+      ],
+      "fears": [
+        "washing out back to Pallas empty-handed",
+        "making a rookie mistake in front of Mariam"
+      ]
+    }
   },
   "requests": []
 }

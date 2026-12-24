@@ -2514,7 +2514,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
     validate_usable_skills_courses_and_jobs(content_dir, places, people, errors, notes)
     validate_no_duplicate_spoken_lines(people, content_dir, errors, notes)
     validate_life_threads(people, places, ships, situations, facts, errors, notes)
-    validate_life_parts(content_dir, people, places, situations, facts, errors, notes)
+    validate_life_turns(content_dir, people, places, situations, facts, errors, notes)
     _validate_topic_freshness(people, ships, facts, errors, notes, extra_topics_by_person)
     notes.extend(validate_recasts(situations, people, places, ships, facts, player_start, errors))
     notes.insert(
@@ -3402,7 +3402,7 @@ def validate_life_threads(
     )
 
 
-def validate_life_parts(
+def validate_life_turns(
     content_dir: Path,
     people: dict[str, dict[str, Any]],
     places: dict[str, dict[str, Any]],
@@ -3411,96 +3411,103 @@ def validate_life_parts(
     errors: list[str],
     notes: list[str],
 ) -> None:
-    """Validate reusable generative life-thread parts under content/life_parts/."""
-    parts_dir = content_dir / "life_parts"
-    if not parts_dir.is_dir():
+    """Validate Eighteenth additions: standing life profiles on residents and structured life turns."""
+    turns_dir = content_dir / "life_turns"
+    if not turns_dir.is_dir():
+        errors.append("life_turns: missing content/life_turns/ directory")
         return
-    circ_doc: dict[str, Any] = {}
-    needs_doc: dict[str, Any] = {}
-    details_doc: dict[str, Any] = {}
-    for p in sorted(parts_dir.glob("*.json")):
+
+    turns: list[dict[str, Any]] = []
+    for p in sorted(turns_dir.glob("*.json")):
         try:
             obj = json.loads(p.read_text(encoding="utf-8"))
         except json.JSONDecodeError as exc:
-            errors.append(f"life_parts/{p.name}: invalid JSON ({exc})")
+            errors.append(f"life_turns/{p.name}: invalid JSON ({exc})")
             continue
-        iid = obj.get("id")
-        if iid == "life-parts-circumstances":
-            circ_doc = obj
-        elif iid == "life-parts-needs":
-            needs_doc = obj
-        elif iid == "life-parts-details":
-            details_doc = obj
+        if isinstance(obj.get("turns"), list):
+            turns.extend(t for t in obj["turns"] if isinstance(t, dict))
 
-    circs = circ_doc.get("circumstances") if isinstance(circ_doc.get("circumstances"), dict) else {}
-    templates = needs_doc.get("templates") if isinstance(needs_doc.get("templates"), list) else []
-    residents = details_doc.get("residents") if isinstance(details_doc.get("residents"), dict) else {}
+    if len(turns) < 30:
+        errors.append(f"life_turns: requires at least 30 distinct structured turn kinds (found {len(turns)})")
 
-    if not circs or not templates or not residents:
-        errors.append("life_parts: must provide circumstances, needs templates, and resident details")
-        return
-
-    full_resident_names = [
-        str(p.get("name", "")).strip()
-        for p in people.values()
-        if isinstance(p.get("name"), str) and " " in p["name"].strip()
-    ]
-
-    tpl_ids: set[str] = set()
-    for t in templates:
-        if not isinstance(t, dict) or not t.get("id"):
-            errors.append("life_parts/needs: template missing id")
+    turn_ids: set[str] = set()
+    no_ask_count = 0
+    for td in turns:
+        tid = str(td.get("id") or "").strip()
+        if not tid:
+            errors.append("life_turns: turn entry missing id")
             continue
-        tid = str(t["id"])
-        if tid in tpl_ids:
-            errors.append(f"life_parts/needs: duplicate template id '{tid}'")
-        tpl_ids.add(tid)
-        cm = int(t.get("cost_money", 0) or 0)
-        rm = int(t.get("reward_money", 0) or 0)
-        if rm > 12 or (rm - cm) > 8:
-            errors.append(f"life_parts/needs '{tid}': reward exceeds fair-favour cap (reward={rm}, cost={cm})")
-        for nk, nv in (t.get("next_circumstances") or {}).items():
-            if nv not in circs:
-                errors.append(f"life_parts/needs '{tid}'.next_circumstances.{nk}: unknown circumstance '{nv}'")
-        for tk, tv in t.items():
-            if tk.endswith("_tpl") and isinstance(tv, str):
-                _check_no_situation_or_secret_hints(tv, f"life_parts/needs.{tid}.{tk}", situations, facts, errors)
-                for fn in full_resident_names:
-                    if re.search(rf"\b{re.escape(fn)}\b", tv, re.IGNORECASE):
-                        errors.append(f"life_parts/needs.{tid}.{tk}: names full resident '{fn}'")
-
-    for cid, ccfg in circs.items():
-        if not isinstance(ccfg, dict):
-            errors.append(f"life_parts/circumstances '{cid}': must be object")
+        if tid in turn_ids:
+            errors.append(f"life_turns: duplicate turn id '{tid}'")
+        turn_ids.add(tid)
+        if not td.get("domain"):
+            errors.append(f"life_turns '{tid}': missing domain")
+        fm = td.get("fact_model")
+        if not isinstance(fm, dict):
+            errors.append(f"life_turns '{tid}': missing structured fact_model")
             continue
-        hooks = ccfg.get("hooks") or []
-        if len(hooks) < 2:
-            errors.append(f"life_parts/circumstances '{cid}': needs at least 2 distinct hooks")
-        for h in hooks:
-            if isinstance(h, str):
-                _check_no_situation_or_secret_hints(h, f"life_parts/circumstances.{cid}", situations, facts, errors)
-        for pt in ccfg.get("preferred_templates") or []:
-            if pt not in tpl_ids:
-                errors.append(f"life_parts/circumstances '{cid}': unknown preferred template '{pt}'")
+        for req_k in ("change_type", "feeling", "acquaintance_stance", "friend_stance", "if_unhelped_aspect"):
+            if not str(fm.get(req_k) or "").strip():
+                errors.append(f"life_turns '{tid}': fact_model missing '{req_k}'")
+            else:
+                _check_no_situation_or_secret_hints(str(fm[req_k]), f"life_turns.{tid}.{req_k}", situations, facts, errors)
+        if fm.get("stranger_cue"):
+            _check_no_situation_or_secret_hints(str(fm["stranger_cue"]), f"life_turns.{tid}.stranger_cue", situations, facts, errors)
+        if str(td.get("ask_player_mode") or "none") == "none":
+            no_ask_count += 1
+        elif str(td.get("ask_player_mode")) == "choice":
+            if not isinstance(td.get("player_choices"), list) or len(td["player_choices"]) < 2:
+                errors.append(f"life_turns '{tid}': choice turn must define at least 2 player_choices")
 
-    for rpid, rcfg in residents.items():
-        if rpid not in people:
-            errors.append(f"life_parts/details: unknown resident '{rpid}'")
+    if turns and (no_ask_count / len(turns)) < 0.70:
+        errors.append(f"life_turns: most turns must ask nothing of the player ({no_ask_count}/{len(turns)})")
+
+    for td in turns:
+        tid = str(td.get("id") or "")
+        for cf in td.get("causal_from") or []:
+            if cf not in turn_ids:
+                errors.append(f"life_turns '{tid}': causal_from references unknown turn '{cf}'")
+        cons = td.get("consequences") if isinstance(td.get("consequences"), dict) else {}
+        for nc in cons.get("next_candidates") or []:
+            if nc not in turn_ids:
+                errors.append(f"life_turns '{tid}': next_candidates references unknown turn '{nc}'")
+
+    # Validate standing profiles across all residents
+    standing_count = 0
+    for pid, pdoc in sorted(people.items()):
+        life = pdoc.get("life") if isinstance(pdoc.get("life"), dict) else {}
+        st = life.get("standing")
+        if not isinstance(st, dict):
+            errors.append(f"people/{pid}.json: life.standing missing (required by Eighteenth additions)")
             continue
-        for partner_id in rcfg.get("partners") or []:
-            if partner_id not in people or partner_id == rpid:
-                errors.append(f"life_parts/details '{rpid}': invalid partner '{partner_id}'")
-        for slot_k, min_n in (("fixtures", 4), ("tools", 3), ("supplies", 3), ("records", 3)):
-            vals = rcfg.get(slot_k) or []
-            if len(vals) < min_n:
-                errors.append(f"life_parts/details '{rpid}'.{slot_k}: needs at least {min_n} items (found {len(vals)})")
-            for sv in vals:
-                if isinstance(sv, str):
-                    _check_no_situation_or_secret_hints(sv, f"life_parts/details.{rpid}.{slot_k}", situations, facts, errors)
+        standing_count += 1
+        for k in ("household", "work", "money", "health", "home", "ties", "hopes", "fears"):
+            if k not in st:
+                errors.append(f"people/{pid}.json: life.standing missing '{k}'")
+        if not (life.get("themes") or []):
+            errors.append(f"people/{pid}.json: life.themes missing")
+        for tie in st.get("ties") or []:
+            if isinstance(tie, dict):
+                tp = str(tie.get("person") or "")
+                if tp and not tp.startswith("external:") and tp not in people:
+                    errors.append(f"people/{pid}.json: life.standing.ties references unknown person '{tp}'")
+                if tie.get("note"):
+                    _check_no_situation_or_secret_hints(str(tie["note"]), f"people.{pid}.standing.ties", situations, facts, errors)
+        for txt in (
+            *(st.get("hopes") or []),
+            *(st.get("fears") or []),
+            str((st.get("work") or {}).get("detail") or ""),
+            str((st.get("money") or {}).get("obligation") or ""),
+            str((st.get("health") or {}).get("detail") or ""),
+            str((st.get("home") or {}).get("detail") or ""),
+            str(life.get("anchor") or ""),
+        ):
+            if isinstance(txt, str) and txt.strip():
+                _check_no_situation_or_secret_hints(txt, f"people.{pid}.standing", situations, facts, errors)
 
     notes.append(
-        f"PASS life_parts: {len(circs)} circumstances, {len(templates)} reusable need templates, "
-        f"{len(residents)} resident detail kits validated."
+        f"PASS life_turns: {len(turns)} structured turn kinds ({no_ask_count} ask nothing), "
+        f"{standing_count}/{len(people)} resident standing profiles validated."
     )
 
 

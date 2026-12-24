@@ -345,7 +345,81 @@
         "accurate": false,
         "trust_min": 0
       }
-    ]
+    ],
+    "themes": [
+      "health",
+      "parent",
+      "love",
+      "civic",
+      "work",
+      "money",
+      "copy"
+    ],
+    "anchor": "swapping old weather tapes with Ishaan and warm quiet corridors before morning rounds",
+    "standing": {
+      "household": {
+        "status": "caring_for_kin",
+        "living_with": "lives near her grandmother on Inner Rings Deck 7",
+        "dependents": [
+          "grandmother fighting low-g bone loss on Deck 7"
+        ]
+      },
+      "work": {
+        "trade": "Spinning Ward low-g clinic nurse",
+        "workplace": "clinic-spinning-ward",
+        "security": "steady",
+        "strain": "high",
+        "detail": "long ward shifts between VIP drum patients and bruised dock hands"
+      },
+      "money": {
+        "posture": "saving",
+        "obligation": "grandmother's supplements and free inner-deck bone-scan fund",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "well",
+        "longevity_stance": "uninterested",
+        "age_bracket": "young",
+        "detail": "twenty-three, runs on ward tea and quiet stubborness"
+      },
+      "home": {
+        "place": "inner-rings-commons",
+        "tenure": "leased_room",
+        "comfort": "modest",
+        "detail": "small Inner Rings flat a stairwell below her grandmother"
+      },
+      "ties": [
+        {
+          "person": "ishaan-okafor",
+          "kind": "crush",
+          "warmth": 2,
+          "tension": 0,
+          "note": "quietest friend on the station; trades rain tapes after shift"
+        },
+        {
+          "person": "leocadia-nwosu",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "checked on her after her copy waking and stayed friends"
+        },
+        {
+          "person": "wanjiru-lindqvist",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "sends warm broth when the ward gets slammed"
+        }
+      ],
+      "hopes": [
+        "fund a free annual bone-density week for inner-deck kids",
+        "keep her grandmother walking comfortably without drum debt"
+      ],
+      "fears": [
+        "watching her grandmother's bone loss worsen while VIPs hog the drums",
+        "burning out on ward politics at twenty-three"
+      ]
+    }
   },
   "requests": [
     {

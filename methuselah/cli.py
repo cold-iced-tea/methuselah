@@ -547,6 +547,13 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
         gen = data.get("general") or {}
         outcome = data.get("outcome") or ""
         direction = data.get("direction") or {}
+        if data.get("life_turn"):
+            from methuselah.lives import plain_life_sentence
+
+            lsent = plain_life_sentence(data["life_turn"])
+            if lsent:
+                lines.append(f"  {lsent}")
+                spoken = True
         if not spoken:
             manner = str(direction.get("manner") or "").strip()
             rather = direction.get("rather_talk_about") or []
@@ -1213,6 +1220,12 @@ def _build_parser() -> argparse.ArgumentParser:
     rq_ans.add_argument("--text", required=True)
     rq_ans.add_argument("--request", dest="request_id", default=None)
 
+    p_life = sub.add_parser("life")
+    lf_sub = p_life.add_subparsers(dest="life_cmd")
+    lf_ch = lf_sub.add_parser("choose")
+    lf_ch.add_argument("turn_id")
+    lf_ch.add_argument("choice_id")
+
     p_pay = sub.add_parser("pay")
     p_pay.add_argument("person")
     p_pay.add_argument("amount", type=int)
@@ -1479,6 +1492,11 @@ def main(argv: list[str] | None = None) -> int:
                     )
                 else:
                     return _emit(False, "Usage: request list|do|refuse|fail|answer ...", json_mode=json_mode, exit_code=1)
+            elif cmd == "life":
+                if args.life_cmd == "choose":
+                    data = eng.propose_life_choice(args.turn_id, args.choice_id)
+                else:
+                    return _emit(False, "Usage: life choose TURN_ID CHOICE_ID", json_mode=json_mode, exit_code=1)
             elif cmd == "pay":
                 data = eng.propose_pay(
                     args.person,
