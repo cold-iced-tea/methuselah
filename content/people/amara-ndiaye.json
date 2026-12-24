@@ -338,5 +338,97 @@
       "says": "Whoa—really? I hardly own more than a satchel, though I'd look after your things honestly if you're sure."
     }
   },
-  "referred_as": "the young courier"
+  "referred_as": "the young courier",
+  "life": {
+    "origin": "Came up on a family cargo contract from Dakar's old orbital lift at seventeen with one duffel and zero contacts.",
+    "likes": [
+      "wanjiru-lindqvist",
+      "emeka-sorensen"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "People who tape envelopes with four inches of grey duct tape and still expect me to keep the corner dry.",
+    "pleasure": "First cup of free hot water at Wanjiru's counter before the concourse wakes up, watching boots drift past in slow motion.",
+    "ambition": "Save enough scrip for a real cabin berth on a scheduled Belt loop—window optional, door lock mandatory.",
+    "proud_of": "Never once cracked a seal or lost a packet in four years of running Ceres corridors.",
+    "opinions": [
+      {
+        "about": "wanjiru-lindqvist",
+        "says": "Feeds half the broke couriers on this arm without turning it into a lecture.",
+        "trust_min": 0
+      },
+      {
+        "about": "emeka-sorensen",
+        "says": "Always swaps me a charged pack even when the kiosk board is blinking red.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Tips in exact change down to the single scrip and acts like he handed over a gold ingot.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "concourse",
+          "couriers"
+        ],
+        "says": "Half the concourse thinks the lift attendant on Shaft B plays old pop songs just to annoy the customs clerks. Truth is she only knows three chords on the mouth organ.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "noodles",
+          "wanjiru"
+        ],
+        "says": "Somebody swore Wanjiru puts crushed citrus peel in her Thursday broth. I smelled it—pretty sure it's just fresh ginger and luck.",
+        "accurate": false,
+        "trust_min": 10
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "amara-lift-parcel-swap",
+      "title": "Watch her satchel while she checks a lift stall",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "08:10",
+        "to": "14:00",
+        "place": "docks-concourse"
+      },
+      "pitch": "Lift B jammed between decks and I need ten minutes to tag two incoming lockers. Hold this empty crate spot—don't touch the mail straps—and I'll slip you 14 scrip and a tea.",
+      "ask_player": "What's the weirdest thing you ever carried across a port before landing here?",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 14,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "She trots back grinning, cuffs bright with tape. 'Still standing, nothing tipped—you're better than half the trainees. Here's fourteen.'",
+        "refused": "She hitches the strap higher. 'No sweat, I'll haul the whole pile myself. Good for the calves anyway.'",
+        "failed": "She finds the empty crate drifted three feet off the mag-strip. 'Hey—I said keep a boot on it! Never mind, nobody pinched it.'"
+      }
+    }
+  ]
 }

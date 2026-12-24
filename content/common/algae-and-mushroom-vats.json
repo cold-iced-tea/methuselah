@@ -1,0 +1,28 @@
+{
+  "id": "algae-and-mushroom-vats",
+  "category": "food",
+  "ask": [
+    "algae",
+    "mushrooms",
+    "vat food",
+    "protein",
+    "how food grown"
+  ],
+  "account": "Most everyday protein on Ceres comes from tank-grown algae flour, oyster mushrooms, and soy-like bean curds raised under LED strips fed by recycled water.",
+  "opinions": [
+    {
+      "stance": "honest-eating",
+      "held_by": [
+        "traits:practical,calm,steady,plain-spoken"
+      ],
+      "says": "Fry it hard with garlic oil and ginger and it beats dry ship paste every day of the week."
+    },
+    {
+      "stance": "tastes-like-wet-card",
+      "held_by": [
+        "traits:eager,dry-humored,quick,ambitious"
+      ],
+      "says": "Whoever invented 'smoked algae loaf' belongs out on a cold relay buoy for a week."
+    }
+  ]
+}

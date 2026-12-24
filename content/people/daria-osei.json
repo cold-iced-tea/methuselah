@@ -360,5 +360,97 @@
       "says": "I spend eleven weeks at a time off-rock. You want an heir who'll actually be on Ceres to sign."
     }
   },
-  "referred_as": "the shuttle pilot"
+  "referred_as": "the shuttle pilot",
+  "life": {
+    "origin": "Grew up aboard Belt supply barges between Vesta and Pallas before taking the purser's chair on a steady loop.",
+    "likes": [
+      "chidi-okonkwo",
+      "emeka-sorensen"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "Passengers who unpack six crates before realizing their berth shelf is forty centimetres wide.",
+    "pleasure": "Checking off the final clean line of a cargo sheet with a sharpened blue pencil and twenty minutes of silence.",
+    "ambition": "Save enough to retire to a Middle Rings room with a real latch and a shelf full of paper atlases.",
+    "proud_of": "Kept her loop's customs sheet penalty-free for six straight turns.",
+    "opinions": [
+      {
+        "about": "chidi-okonkwo",
+        "says": "Straightest hiring agent on the arm. If he says a hand works, the hand works.",
+        "trust_min": 0
+      },
+      {
+        "about": "emeka-sorensen",
+        "says": "Runs a tight battery desk even when he's running on fumes.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Smiles like a landlord raising rent on a leaky room.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "pallas",
+          "food"
+        ],
+        "says": "Word is a cook on Pallas figured out how to fry algae chips so crisp they sing when you drop them. We haul spares, not cooks, so don't hold your breath.",
+        "accurate": false,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "north berths",
+          "customs"
+        ],
+        "says": "The customs clerk on Bay 2 collects misprinted transit stamps in a biscuit tin.",
+        "accurate": true,
+        "trust_min": 10
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "daria-pencil-pack",
+      "title": "Bring sharpened blue tally pencils",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "07:15",
+        "to": "15:00",
+        "place": "berths-north"
+      },
+      "pitch": "My cargo stylus died mid-count and I hate digital sheets for dock tallies. Fetch two blue grease pencils from the concourse stall and I'll pay you 16 scrip.",
+      "ask_player": "Ever kept books before, or do you just count what lands in your palm?",
+      "cost": {
+        "money": 3,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 16,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She tests one tip on her thumb and hands over sixteen scrip. 'Crisp mark. That'll hold for eleven weeks.'",
+        "refused": "She clicks her tongue once. 'Alright—I'll borrow a stub off the next barge.'",
+        "failed": "She glances at the black lead pencils. 'Wrong colour, wrong wax. Thanks for the trot, though.'"
+      }
+    }
+  ]
 }

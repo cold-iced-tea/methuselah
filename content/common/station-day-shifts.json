@@ -1,0 +1,28 @@
+{
+  "id": "station-day-shifts",
+  "category": "work",
+  "ask": [
+    "day work",
+    "day shifts",
+    "station jobs",
+    "odd jobs",
+    "steady work"
+  ],
+  "account": "Non-ship station shifts pay once a day: Deck 3 sweep (24 scrip, 3h), concourse loading (32, 4h), hiring hall freight sorting (36, 4h), noodle counter morning shift (38 plus a hot meal, 4h), air-plant filter scrubbing (44, 4h), and repair yard prep (48, 4h).",
+  "opinions": [
+    {
+      "stance": "keeps-boots-dry",
+      "held_by": [
+        "traits:careful,protective,calm,practical"
+      ],
+      "says": "You sleep in your own bed and nobody tries to cut corners on a hull weld ten million kilometres out."
+    },
+    {
+      "stance": "never-get-ahead",
+      "held_by": [
+        "traits:eager,ambitious,proud,tired"
+      ],
+      "says": "Good for soup and a bunk, nothing else. Nobody ever bought their own ship scrubbing lint."
+    }
+  ]
+}

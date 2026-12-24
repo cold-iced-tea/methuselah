@@ -1,0 +1,27 @@
+{
+  "id": "earth-copy-law",
+  "category": "copies-law",
+  "ask": [
+    "earth law",
+    "same person",
+    "earth copy",
+    "old money earth"
+  ],
+  "account": "On Earth, a copy is legally the same continuous person. Fortunes, seats, contracts, and debts carry straight across into the new body without passing through probate.",
+  "opinions": [
+    {
+      "stance": "protects-the-dead",
+      "held_by": [
+        "traits:measured,careful,sharp,smooth"
+      ],
+      "says": "If I build a business for sixty years, I shouldn't lose it to my own scan just because I stepped into a fresh hull."
+    },
+    {
+      "stance": "locks-out-the-young",
+      "held_by": [
+        "traits:ambitious,eager,pragmatic,tired"
+      ],
+      "says": "That's how Earth ends up run by people born before the Air Strike while twenty-year-olds rent rooms forever."
+    }
+  ]
+}

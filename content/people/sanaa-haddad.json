@@ -331,5 +331,98 @@
       "says": "Hah—bold choice picking a tug pilot. If you trust me not to spend it on winch cable, I'll look after it straight."
     }
   },
-  "referred_as": "the salvage pilot"
+  "referred_as": "the salvage pilot",
+  "life": {
+    "origin": "Born in a belt-salvage yard off Vesta; spent twenty years pulling bent hulls off cold orbits with her late uncle's winch.",
+    "likes": [
+      "petra-solis",
+      "harun-taleb",
+      "ravi-deshmukh"
+    ],
+    "dislikes": [
+      "kofi-venkataraman"
+    ],
+    "complaint": "Big carriers that cut right across a salvage tow line and act surprised when a tug pilot swears over open radio.",
+    "pleasure": "The solid thunk of a magnetic grapple landing dead centre, and grilled mushrooms with too much garlic.",
+    "ambition": "Pay off her tow-winch lease outright and stop owing Petra's yard a single quarterly scrip.",
+    "proud_of": "Pulled a drifting fuel pod clear of a busy commuter lane in 2256 with three minutes to spare.",
+    "opinions": [
+      {
+        "about": "petra-solis",
+        "says": "Best welder in the Belt. Never wastes breath or argon.",
+        "trust_min": 0
+      },
+      {
+        "about": "harun-taleb",
+        "says": "Honest man sailing a tight ship. Needs better luck than he gets.",
+        "trust_min": 0
+      },
+      {
+        "about": "ravi-deshmukh",
+        "says": "Sweats too much, means well. Worth helping if he'll stop fluttering those papers.",
+        "trust_min": 0
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "salvage",
+          "bell"
+        ],
+        "says": "Every salvage tug carries a chipped dinner bell for luck. Mine rings flat like a saucepan—hasn't sunk us yet.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "vesta",
+          "tea"
+        ],
+        "says": "Heard Vesta invented zero-g tea bags shaped like little pyramids. Pretty sure that's just a company ad.",
+        "accurate": false,
+        "trust_min": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "sanaa-grease-tube",
+      "title": "Bring a tube of heavy winch grease",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "13:10",
+        "to": "15:00",
+        "place": "repair-yard"
+      },
+      "pitch": "Winch collar's whining like a hungry cat. Run to the far locker shelf for a fresh tube of graphite grease and I'll pay you 18 scrip.",
+      "ask_player": "You prefer towing trouble out of the dark, or keeping your boots flat on Ceres?",
+      "cost": {
+        "money": 3,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 18,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She squeezes a dab onto the drum gear and grins. 'Quiet already. Eighteen scrip, clean.'",
+        "refused": "She wipes her palm on her thigh. 'Alright, I'll borrow a dab from Petra.'",
+        "failed": "She sniffs the light sewing oil. 'Too thin—flings right off in spin. Keep it.'"
+      }
+    }
+  ]
 }

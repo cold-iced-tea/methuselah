@@ -1,0 +1,28 @@
+{
+  "id": "drift-claim-bust-2249",
+  "category": "scandals",
+  "ask": [
+    "2249",
+    "claim bust",
+    "old scandal",
+    "asteroid crash",
+    "protection gap"
+  ],
+  "account": "In 2249, a cluster of heavily mortgaged rocks drifted past Ceres's defence envelope faster than casual retail buyers realized. When banks cut their ore valuations overnight, half a dozen small claim partnerships went bankrupt inside a week.",
+  "opinions": [
+    {
+      "stance": "nobody-reads-orbits",
+      "held_by": [
+        "traits:sharp,transactional,broker,careful"
+      ],
+      "says": "The orbital math is public on every chart wall. People hear 'asteroid' and stop reading before line three."
+    },
+    {
+      "stance": "brokers-knew",
+      "held_by": [
+        "traits:blunt,indebted,anxious,pragmatic"
+      ],
+      "says": "The sellers always remember the calendar after the money clears."
+    }
+  ]
+}

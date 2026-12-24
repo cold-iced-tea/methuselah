@@ -1,0 +1,37 @@
+{
+  "id": "air-right-bill",
+  "category": "air-strike",
+  "ask": [
+    "air bill",
+    "air tax",
+    "air subsidy",
+    "election",
+    "free air cost"
+  ],
+  "account": "Since the 2140s Air Strike, breathable air is guaranteed free to everyone on Ceres. The council funds the scrubbers through dock dues, water levies, and company taxes, and every election fights over who pays more of the bill.",
+  "opinions": [
+    {
+      "stance": "dock-pays-enough",
+      "held_by": [
+        "districts:docks,company-decks",
+        "traits:pragmatic,proud,tired"
+      ],
+      "says": "Every ton of cargo we haul already feeds the scrubbers. Try raising the flat tax on the Outer Rings instead."
+    },
+    {
+      "stance": "rings-shoulder-more",
+      "held_by": [
+        "districts:outer-rings,middle-rings",
+        "traits:careful,measured,political"
+      ],
+      "says": "The outer decks already subsidize half the inner trunks. A flat usage surcharge for heavy industry isn't cruelty."
+    },
+    {
+      "stance": "nobody-trusts-math",
+      "held_by": [
+        "traits:blunt,observant,retired-hand"
+      ],
+      "says": "Both sides cook the numbers every cycle so nobody has to raise the levy on their own friends."
+    }
+  ]
+}

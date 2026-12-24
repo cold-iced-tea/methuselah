@@ -255,5 +255,98 @@
       "says": "Alright, weird vote of confidence—long as you leave me decent tools and no surprise liens, I won't let the auction clerk touch it."
     }
   },
-  "referred_as": "the repair fitter"
+  "referred_as": "the repair fitter",
+  "life": {
+    "origin": "Apprenticed to an old dry-dock welder at sixteen after her parents moved from Monterrey's orbital yard.",
+    "likes": [
+      "ibrahim-soro",
+      "sanaa-haddad",
+      "captain-oyelaran"
+    ],
+    "dislikes": [
+      "kofi-venkataraman"
+    ],
+    "complaint": "Paper-pushers who ask whether a cracked flange can 'wait two weeks' as if vacuum takes holidays.",
+    "pleasure": "A clean, mirror-bright weld bead cooling slowly, and cold lemon soda after shutting off the bay torch.",
+    "ambition": "Expand her repair bay by one extra welding cradle so she stops turning away honest salvage tugs.",
+    "proud_of": "Patched a ruptured docking ring seal in four hours during the 2253 freight rush.",
+    "opinions": [
+      {
+        "about": "sanaa-haddad",
+        "says": "Pays cash on the nail and treats steel with respect. Rare woman.",
+        "trust_min": 0
+      },
+      {
+        "about": "ibrahim-soro",
+        "says": "Knows every bolt sound on his ship by ear.",
+        "trust_min": 0
+      },
+      {
+        "about": "kofi-venkataraman",
+        "says": "Smiles nicely and pushes bay upkeep back another fiscal quarter.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "yard",
+          "calipers"
+        ],
+        "says": "Everyone swears my brass calipers are lucky because they survived a bay fire. Truth is I dropped them in a cold grease bucket.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "council",
+          "torch"
+        ],
+        "says": "Heard a council aide tried welding his own bicycle frame once and fused it straight to the terrace railing.",
+        "accurate": false,
+        "trust_min": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "petra-chalk-sticks",
+      "title": "Bring dry welding chalk sticks",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "07:00",
+        "to": "18:00",
+        "place": "repair-yard"
+      },
+      "pitch": "My apprentice snapped the last three chalk sticks on a rusty collar. Fetch a box of white marking chalk from the concourse stall and I'll pay 20 scrip.",
+      "ask_player": "You trust your eyes first, or what the guy holding the clipboard wrote down?",
+      "cost": {
+        "money": 3,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 20,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She scratches a sharp white arc on the bench edge. 'Clean line. Twenty scrip, no fuss.'",
+        "refused": "She wipes chalk dust off her apron. 'Suit yourself. I've got soapstone stubs.'",
+        "failed": "She flicks the soft pastel stick in half. 'Kids' drawing chalk. Melts in five seconds next to a torch.'"
+      }
+    }
+  ]
 }

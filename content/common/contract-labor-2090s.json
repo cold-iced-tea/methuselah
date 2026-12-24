@@ -1,0 +1,28 @@
+{
+  "id": "contract-labor-2090s",
+  "category": "companies",
+  "ask": [
+    "first crews",
+    "2090s",
+    "founding",
+    "first settlers",
+    "history ceres"
+  ],
+  "account": "The first permanent crews arrived at Ceres in the 2090s on contract for Earth mining firms, heavily recruited from young migrant populations in Africa and South Asia. Families followed only after spinning rings made pregnancy safer.",
+  "opinions": [
+    {
+      "stance": "earned-the-rock",
+      "held_by": [
+        "traits:proud,observant,steady,dry-humored"
+      ],
+      "says": "Our grandparents built this port out of loose gravel and bad tea. We're not leaving just because the gravity's polite."
+    },
+    {
+      "stance": "still-contract-work",
+      "held_by": [
+        "traits:tired,guarded,cautious"
+      ],
+      "says": "Ninety percent of the wording changed and the same ten percent still owns your bunk."
+    }
+  ]
+}

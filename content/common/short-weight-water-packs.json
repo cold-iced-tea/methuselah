@@ -1,0 +1,27 @@
+{
+  "id": "short-weight-water-packs",
+  "category": "scandals",
+  "ask": [
+    "water scam",
+    "short weight",
+    "water packs",
+    "bad pallets"
+  ],
+  "account": "Last winter a third-party dock packer was caught shipping strapped water pallets five percent light to haulers on rushed turnarounds. The contractor lost its dock pass, though crews still double-check pallet tags by hand.",
+  "opinions": [
+    {
+      "stance": "always-weigh-it",
+      "held_by": [
+        "traits:experienced,cautious,direct,organized"
+      ],
+      "says": "Takes ninety seconds with a spring scale. Trust a stamp on shore, die thirsty in the dark."
+    },
+    {
+      "stance": "tiny-fish",
+      "held_by": [
+        "traits:blunt,observant,tired"
+      ],
+      "says": "They threw one packer off the concourse and never asked who signed the receiving ticket for six months."
+    }
+  ]
+}

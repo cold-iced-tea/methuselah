@@ -1,0 +1,28 @@
+{
+  "id": "bad-centrifuge-clinics",
+  "category": "scandals",
+  "ask": [
+    "scandal",
+    "bad clinic",
+    "fake treatment",
+    "stolen medicine",
+    "cheap long life"
+  ],
+  "account": "Every few years a shady off-world clinic gets caught selling cut or outdated long-life doses without real 1 g centrifuge protocols. Two years ago a ring-side booth was shut down after three buyers developed severe joint collapse.",
+  "opinions": [
+    {
+      "stance": "caveat-emptor",
+      "held_by": [
+        "traits:careful,methodical,blunt,practical"
+      ],
+      "says": "There is no discount immortality. Anyone promising Earth results in three weeks is stealing your scrip."
+    },
+    {
+      "stance": "desperation-sells",
+      "held_by": [
+        "traits:gentle,pragmatic,observant,tired"
+      ],
+      "says": "Can't entirely blame scared people for trying when the honest drum costs more than a lifetime of shifts."
+    }
+  ]
+}

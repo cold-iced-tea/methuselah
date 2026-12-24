@@ -1,0 +1,28 @@
+{
+  "id": "ashes-to-ice",
+  "category": "religion-funerals",
+  "ask": [
+    "cremation",
+    "ashes",
+    "body disposal",
+    "recycle",
+    "cemetery"
+  ],
+  "account": "Ceres has no cemeteries. Bodies are composted into ring-farm soil or cremated with ashes pressed into small numbered glass wafers or mixed into commemorative ice blocks.",
+  "opinions": [
+    {
+      "stance": "clean-and-right",
+      "held_by": [
+        "traits:calm,practical,retired-hand,plain-spoken"
+      ],
+      "says": "Put me back in the mushroom beds. Better use of good water than taking up locker space."
+    },
+    {
+      "stance": "want-a-token",
+      "held_by": [
+        "traits:mourner,gentle,protective"
+      ],
+      "says": "A small glass wafer in a pocket beats having nowhere on the whole rock to stand and remember."
+    }
+  ]
+}

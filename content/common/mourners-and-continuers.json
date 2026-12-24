@@ -1,0 +1,36 @@
+{
+  "id": "mourners-and-continuers",
+  "category": "religion-funerals",
+  "ask": [
+    "mourners",
+    "continuers",
+    "religion",
+    "beliefs",
+    "soul",
+    "copy faith"
+  ],
+  "account": "When rich residents move into copies, beliefs split between two traditions: Continuers hold that the woken copy truly carries the person forward, while Mourners hold a full funeral for the original who died in the scanner.",
+  "opinions": [
+    {
+      "stance": "mourners-honest",
+      "held_by": [
+        "traits:mourner,guarded,gentle,careful"
+      ],
+      "says": "The scan kills the original. Calling the new person 'the same' cheats the dead out of a real goodbye."
+    },
+    {
+      "stance": "continuers-kind",
+      "held_by": [
+        "traits:copy,patient,curious,pragmatic"
+      ],
+      "says": "If someone remembers holding your hand and loving your dog, slamming the door in their face doesn't bring anyone back."
+    },
+    {
+      "stance": "both-is-smart",
+      "held_by": [
+        "traits:observant,fair-lender,steady,dry-humored"
+      ],
+      "says": "Plenty of smart families hold the funeral on Tuesday and invite the copy to dinner on Sunday."
+    }
+  ]
+}

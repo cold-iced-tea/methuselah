@@ -1,0 +1,28 @@
+{
+  "id": "independent-vs-scheduled",
+  "category": "work",
+  "ask": [
+    "independent",
+    "scheduled",
+    "carrier vs hauler",
+    "hauler pay",
+    "which ship"
+  ],
+  "account": "Scheduled carriers run fixed timetables between Ceres, Earth, Mars, and major Belt loops, paying 1,100 to 2,200 scrip per voyage. Independent haulers run shorter, flexible routes paying 950 to 1,400, with tighter maintenance margins.",
+  "opinions": [
+    {
+      "stance": "carriers-safer",
+      "held_by": [
+        "traits:careful,protective,methodical,calm"
+      ],
+      "says": "Carriers have spares, pursers, and two extra hands on every watch. Boring is a blessing in vacuum."
+    },
+    {
+      "stance": "independents-faster",
+      "held_by": [
+        "traits:proud,pragmatic,direct,eager"
+      ],
+      "says": "Carriers want three stamps and a clean resume. An independent captain just asks if you can pull a strap and keep your head."
+    }
+  ]
+}

@@ -327,5 +327,96 @@
       "says": "I register wills; I do not inherit from strangers who walk up to my counter. Name a living friend, relative, or crewmate."
     }
   },
-  "referred_as": "the registry clerk"
+  "referred_as": "the registry clerk",
+  "life": {
+    "origin": "Came from a long line of civic clerks on Middle Rings; thirty years behind the Registry ledger without moving offices.",
+    "likes": [
+      "kofi-venkataraman",
+      "leocadia-nwosu"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "Citizens who wait until an estate fight starts before remembering how to spell their own brother's surname.",
+    "pleasure": "The quiet rustle of stitched cotton paper, sharp nib ink, and Saturday evenings watering three tiny windowsill herbs.",
+    "ambition": "Hand the Registry desk over to a careful apprentice when she finally turns sixty-five.",
+    "proud_of": "Reindexed forty years of brittle early-settlement paper ledgers during the 2241 archive upgrade.",
+    "opinions": [
+      {
+        "about": "kofi-venkataraman",
+        "says": "Thoughtful, deliberate, remembers why the Registry must stay boring.",
+        "trust_min": 0
+      },
+      {
+        "about": "leocadia-nwosu",
+        "says": "Dignified under an impossible statute. Deserves better luck than Ceres law gave her.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Quick with valuations, impatient with grief.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "registry",
+          "cat"
+        ],
+        "says": "Folks claim the Registry's third shelf smells of lavender because an old clerk hid soap there in the 2190s. It's actually dried rosemary.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "plaza",
+          "sunday"
+        ],
+        "says": "Someone swore the Sunday bell chimes thirteen times at midnight on Charter Day. I've lived on this plaza thirty years—it's always twelve.",
+        "accurate": false,
+        "trust_min": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "mirembe-blotting-paper",
+      "title": "Pick up clean cotton blotting sheets",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat"
+        ],
+        "from": "08:15",
+        "to": "16:30",
+        "place": "civic-registry"
+      },
+      "pitch": "My supplier shorted me a pack of cotton blotting paper and the damp ring air smudges wet ink. Bring ten sheets from the plaza stationery tray for 16 scrip.",
+      "ask_player": "Have you given any thought to whose name you'd leave behind if you had to?",
+      "cost": {
+        "money": 3,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 16,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She squares the pack neatly beside her pen. 'Fine grain. Sixteen scrip, exact.'",
+        "refused": "She nods smoothly. 'Quite alright. Wet ink dries eventually.'",
+        "failed": "She sets the glossy paper aside. 'Coated stock smears worse than bare fingers. Thank you anyway.'"
+      }
+    }
+  ]
 }

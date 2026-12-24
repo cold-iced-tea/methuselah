@@ -1,0 +1,27 @@
+{
+  "id": "public-auction-estates",
+  "category": "religion-funerals",
+  "ask": [
+    "public auction",
+    "estate auction",
+    "unclaimed estate",
+    "auction house"
+  ],
+  "account": "If a resident dies with no living named heir, any property remaining after debts goes to public auction off the Docks Concourse. Tools, tea tins, and odd recordings regularly turn up in the weekly bins.",
+  "opinions": [
+    {
+      "stance": "sad-bargains",
+      "held_by": [
+        "traits:patient,observant,gentle,light-boned"
+      ],
+      "says": "Half my best audio chips came out of auction boxes. Always feels like borrowing a ghost's coat."
+    },
+    {
+      "stance": "fair-way",
+      "held_by": [
+        "traits:broker,transactional,direct,sharp"
+      ],
+      "says": "Better goods circulate back to working hands than sit locked in a dead locker forever."
+    }
+  ]
+}

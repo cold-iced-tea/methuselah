@@ -1,0 +1,27 @@
+{
+  "id": "light-lag-earth",
+  "category": "ships-routes",
+  "ask": [
+    "light lag",
+    "light delay",
+    "radio earth",
+    "signal delay"
+  ],
+  "account": "Radio between Ceres and Earth suffers thirteen to thirty-three minutes of one-way light delay depending on orbital position. You can plan, trade, and send standing orders remotely, but nobody can react in real time.",
+  "opinions": [
+    {
+      "stance": "keeps-earth-out",
+      "held_by": [
+        "traits:pragmatic,proud,dry-humored,independent"
+      ],
+      "says": "Best buffer Ceres ever got. By the time Earth reads the complaint, we already fixed it—or left port."
+    },
+    {
+      "stance": "pain-for-mail",
+      "held_by": [
+        "traits:clipped,methodical,sharp,transactional"
+      ],
+      "says": "Makes live contract calls impossible, which is why sealed pouches still pay the fuel bills."
+    }
+  ]
+}

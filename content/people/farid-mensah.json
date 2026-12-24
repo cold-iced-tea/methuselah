@@ -242,5 +242,97 @@
       "says": "I decline formally. My brokerage license bars taking estates from acquaintances I haven't vetted."
     }
   },
-  "referred_as": "the claims broker"
+  "referred_as": "the claims broker",
+  "life": {
+    "origin": "Trained in orbital factoring in the Middle Rings; father kept a tiny spice-import ledger before retiring to the terrace.",
+    "likes": [
+      "chidi-okonkwo",
+      "naomi-keller"
+    ],
+    "dislikes": [
+      "petra-solis"
+    ],
+    "complaint": "Clients who treat orbital mechanics like a mood rather than a fixed calendar published on every wall.",
+    "pleasure": "A well-pressed waistcoat, a crisp black stylus, and balancing a complicated spread with zero erasures.",
+    "ambition": "Own a clean corner office overlooking Middle Rings Plaza instead of a booth off the Docks lift.",
+    "proud_of": "Predicted the 2255 ice-futures dip two months early and saved four small partnerships from foreclosure.",
+    "opinions": [
+      {
+        "about": "naomi-keller",
+        "says": "Methodical, dry, never misfiles a single digit. Best clerk in the building.",
+        "trust_min": 0
+      },
+      {
+        "about": "chidi-okonkwo",
+        "says": "Understands that a fair commission keeps the lights on for everyone.",
+        "trust_min": 0
+      },
+      {
+        "about": "petra-solis",
+        "says": "Brilliant with steel, hopeless with arithmetic and utterly unbothered by it.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "exchange",
+          "auction"
+        ],
+        "says": "The tea stall next to the exchange quietly swaps real nutmeg into Outer Rings orders and charges double for the story.",
+        "accurate": false,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "ring",
+          "terrace"
+        ],
+        "says": "Two retired brokers on the terrace bet twenty scrip every Tuesday on whether the lift arrives before the bell chimes.",
+        "accurate": true,
+        "trust_min": 10
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "farid-chart-delivery",
+      "title": "Check an orbital chart print at the exchange",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "08:15",
+        "to": "17:15",
+        "place": "claims-exchange"
+      },
+      "pitch": "My wall chart print came smudged on the third column. Spare fifteen minutes double-checking six lines against the public rack and I'll pay 22 scrip—precision beats coffee.",
+      "ask_player": "Do you prefer things that are cheap today, or worth something ten years out?",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 22,
+        "trust_delta": 10
+      },
+      "outcomes": {
+        "done": "He adjusts his collar and slides 22 scrip across cleanly. 'Not a single digit transposed. Impressive.'",
+        "refused": "He nods politely. 'Quite alright. I'll adjust it myself between clients.'",
+        "failed": "He circles a flipped decimal softly. 'Close, though close costs money in this hall.'"
+      }
+    }
+  ]
 }

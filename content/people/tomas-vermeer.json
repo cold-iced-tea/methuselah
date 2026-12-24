@@ -236,5 +236,97 @@
       "says": "Oh—no, please don't. Port inspectors can't be named on random resident estates; it's a paperwork nightmare."
     }
   },
-  "referred_as": "the port inspector"
+  "referred_as": "the port inspector",
+  "life": {
+    "origin": "Born in Middle Rings; studied marine safety tables because he liked predictable checklists—then met real docks.",
+    "likes": [
+      "meera-bhatt",
+      "helena-kwame"
+    ],
+    "dislikes": [
+      "chidi-okonkwo"
+    ],
+    "complaint": "Three urgent dock clearances landing at 16:55 on a Friday while his spectacles slide down his nose.",
+    "pleasure": "Going home at 17:30 with an empty red tray and drinking cheap peppermint tea with his shoes off.",
+    "ambition": "Transfer to the calm, dry archive desk next year where hulls don't shout at him.",
+    "proud_of": "Caught a misspelled hull registry number that prevented two identical boats from getting mixed invoices.",
+    "opinions": [
+      {
+        "about": "meera-bhatt",
+        "says": "Keeps this entire office from collapsing into loose paper. Real saint.",
+        "trust_min": 0
+      },
+      {
+        "about": "helena-kwame",
+        "says": "Always has her blue slip ready before she reaches the glass. I could cry.",
+        "trust_min": 0
+      },
+      {
+        "about": "chidi-okonkwo",
+        "says": "Walks in loud as a cargo horn asking if I can 'bend one box'.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "tray",
+          "red"
+        ],
+        "says": "Every clerk knows if a folder lands in the green basket it gets read tomorrow; if it hits the grey basket, check back next solstice.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "glasses",
+          "spectacles"
+        ],
+        "says": "People say I own four identical pairs of spectacles. Only three—I sat on the fourth.",
+        "accurate": false,
+        "trust_min": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "tomas-peppermint-tea",
+      "title": "Bring peppermint tea to clear his afternoon slump",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "07:30",
+        "to": "17:00",
+        "place": "port-office"
+      },
+      "pitch": "My desk tray is towering over my head and my kettle died. Fetch a hot cup of peppermint tea from the concourse counter and I'll hand you 14 scrip.",
+      "ask_player": "You ever take a job purely because the chair looked quieter than the last one?",
+      "cost": {
+        "money": 2,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 14,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "He takes a cautious sip, spectacles fogging happily. 'Oh, heaven. Fourteen scrip, gratefully paid.'",
+        "refused": "He sighs softly. 'Understood. Warm tap water builds character.'",
+        "failed": "He blinks at the strong black tea. 'Too much caffeine—I'll shake right through the carbon sheet.'"
+      }
+    }
+  ]
 }

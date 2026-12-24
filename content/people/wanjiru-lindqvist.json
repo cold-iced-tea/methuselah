@@ -402,5 +402,103 @@
       "says": "That's a sober thing to put on a stranger's counter. I'll keep it fair—settle your debts first, hand the rest over clean—though I'd rather keep serving you noodles."
     }
   },
-  "referred_as": "the counter woman"
+  "referred_as": "the counter woman",
+  "life": {
+    "origin": "Born in Nairobi-descended Belt flats on Inner Rings; saved every spare scrip from twenty years of galley cooking to bolt down her own noodle counter.",
+    "likes": [
+      "tunde-bhatt",
+      "dov-amadi",
+      "amara-ndiaye"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "Customers who wipe oily fingers on the clean tea towel instead of the rag clearly marked with red thread.",
+    "pleasure": "The quiet ten minutes at 05:45 when the fresh broth hits a clean boil before the first boots thud down the spine.",
+    "ambition": "Keep her counter solvent, debt-free, and open until she decides to pass the ladle to someone decent.",
+    "proud_of": "Paid off her original counter lease two full years early without borrowing a single scrip from a broker.",
+    "opinions": [
+      {
+        "about": "tunde-bhatt",
+        "says": "Good legs, huge grin, terrible patience. Needs somebody to slow him down before he gets bruised.",
+        "trust_min": 0
+      },
+      {
+        "about": "dov-amadi",
+        "says": "Honest man who checks every knot twice. Always welcome at my end stool.",
+        "trust_min": 0
+      },
+      {
+        "about": "amara-ndiaye",
+        "says": "Fastest news on Ceres and never steals a dumpling off the cooling tray.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Smooth smile, cold kettle. Pays exact change and tips nothing.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "broth",
+          "secret"
+        ],
+        "says": "Half the concourse insists my broth secret is imported miso. It's literally toasted algae paste, ginger peel, and patience—don't tell them.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "tea",
+          "council"
+        ],
+        "says": "Word is a council member slipped into my back stool in a baseball cap last winter to eat chili noodles incognito. Could've been anybody—every cap looks the same.",
+        "accurate": false,
+        "trust_min": 10
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "wanjiru-dried-chili",
+      "title": "Pick up a sack of crushed dock chili",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "06:00",
+        "to": "19:30",
+        "place": "wanjiru-counter"
+      },
+      "pitch": "My chili jar's down to dust before the evening rush. Grab a fresh sack from the concourse spice bin while I watch the kettle and I'll hand you 20 scrip plus a hot bowl.",
+      "ask_player": "Tell me straight: are you planning to stay on this rock, or leave on the first ship that smiles at you?",
+      "cost": {
+        "money": 5,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 20,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "She shakes a pinch straight into the steam and nods warmly. 'Proper heat. Twenty scrip, earned fair.'",
+        "refused": "She wipes the rail calmly. 'Fair enough. Mild broth won't kill anybody for one night.'",
+        "failed": "She dips one finger in the sweet paprika and sighs. 'That's red dust, dear, not chili. Keep it.'"
+      }
+    }
+  ]
 }

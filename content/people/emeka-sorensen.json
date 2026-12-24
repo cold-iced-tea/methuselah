@@ -419,5 +419,97 @@
       "says": "Honestly? Nobody's ever trusted me with anything that wasn't bolted to a charging rack. I'll do right by it."
     }
   },
-  "referred_as": "the bot-bay tech"
+  "referred_as": "the bot-bay tech",
+  "life": {
+    "origin": "Half-Nigerian, half-Danish belt kid from Deck 1; fixed his first toaster motor at eleven before anyone let him near a charger rack.",
+    "likes": [
+      "jorgen-maki",
+      "amara-ndiaye"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "Customers who swear a battery pack died 'by itself' when there's clearly red valve paint scraped across the casing.",
+    "pleasure": "Five quiet minutes after the racks hit full green, listening to the whole row hum in tune.",
+    "ambition": "Finish paying off his own loader bot so he can rent out the machine instead of his own back.",
+    "proud_of": "Rewired three dead charger bays from salvaged fuse blocks when the company took six weeks shipping spares.",
+    "opinions": [
+      {
+        "about": "jorgen-maki",
+        "says": "Always slips a spare washer onto the kiosk rail when he catches me short.",
+        "trust_min": 0
+      },
+      {
+        "about": "amara-ndiaye",
+        "says": "Only courier on Ceres who actually returns packs warm and wiped dry.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Walks past Deck 1 holding his sleeve like dust jumps onto wool.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "bots",
+          "deck 1"
+        ],
+        "says": "One of the old yellow loader bots on bay four stops dead if you whistle a low C. Probably a loose acoustic relay—though the morning crew treats it like a pet.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "tea",
+          "counter"
+        ],
+        "says": "Someone swore they saw a wild sparrow hop out of an Earth cargo crate last spring. I checked the vents—just a moth the size of my thumb.",
+        "accurate": false,
+        "trust_min": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "emeka-rack-dust-wipe",
+      "title": "Help clear charger rack contacts",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "07:00",
+        "to": "17:00",
+        "place": "old-company-decks-1"
+      },
+      "pitch": "I've got six dusty rack slots sparking lightly and two hands. Give me twenty-five minutes wiping contacts with alcohol pads and I'll drop 24 scrip in your palm.",
+      "ask_player": "Ever owe money on something that takes up half your living room?",
+      "cost": {
+        "money": 0,
+        "minutes": 25
+      },
+      "reward": {
+        "money": 24,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "He flips the main switch and all six green lights steady instantly. 'Clean as new. Twenty-four, honest.'",
+        "refused": "He sighs, rubbing his grease-ringed knuckles. 'No worry—I'll do it after lights-out.'",
+        "failed": "He squints at a smudged pad left behind. 'Missed the back pins—still blinking yellow. Good try anyway.'"
+      }
+    }
+  ]
 }

@@ -1,0 +1,27 @@
+{
+  "id": "company-decks-ownership",
+  "category": "companies",
+  "ask": [
+    "old company decks",
+    "who owns deck 3",
+    "company housing",
+    "landlord"
+  ],
+  "account": "The Old Company Decks were built as contract-worker quarters in the 2090s and remain owned by old Earth holding groups. They offer the cheapest beds on Ceres, with thin curtains and shared washrooms.",
+  "opinions": [
+    {
+      "stance": "honest-cheap",
+      "held_by": [
+        "traits:patient,retired-hand,practical,indebted"
+      ],
+      "says": "Dry pad, warm air, eighteen a night. Nobody pretends it's the Outer Rings, and nobody charges you for a window."
+    },
+    {
+      "stance": "patchwork-dump",
+      "held_by": [
+        "traits:anxious,sharp,fastidious,ambitious"
+      ],
+      "says": "Pipes clank all night and you hear three neighbours turn over before your alarm chimes. Fine for a week, brutal for a year."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "dock-stay-turnaround",
+  "category": "ships-routes",
+  "ask": [
+    "dock stay",
+    "turnaround",
+    "berthed",
+    "unloading"
+  ],
+  "account": "Scheduled carriers dock at Ceres for roughly four weeks between runs to inspect hulls, rotate crew, unload freight, and clear customs. Independent haulers often turn around in days to cut berth fees.",
+  "opinions": [
+    {
+      "stance": "fast-turns-pay",
+      "held_by": [
+        "traits:quick,eager,transactional"
+      ],
+      "says": "Busy dock week means courier tips, double shifts, and hot food till midnight."
+    },
+    {
+      "stance": "rushed-checks",
+      "held_by": [
+        "traits:cautious,blunt,experienced,observant"
+      ],
+      "says": "When a captain cuts turnaround from ten days to three, start checking what didn't get opened."
+    }
+  ]
+}

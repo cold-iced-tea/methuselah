@@ -341,5 +341,97 @@
       "says": "I barely manage our own galley list. Name someone ashore who actually likes filling out registry forms."
     }
   },
-  "referred_as": "the first mate"
+  "referred_as": "the first mate",
+  "life": {
+    "origin": "Born in the Docks cargo ring to a winch rigger; learned to walk in mag-boots before she learned to swim.",
+    "likes": [
+      "captain-oyelaran",
+      "teo"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "Green hands who put their best gloves on the greasy rails and then ask why their cuffs smell like diesel.",
+    "pleasure": "Early bowls at Wanjiru's before the crowd hits, and counting a neat galley roster with zero missing spoons.",
+    "ambition": "Keep her crew whole and fed, and one day hold her own salvage tug with clean plates.",
+    "proud_of": "Talked a panicked rookie through a stuck airlock seal on her second voyage without raising her voice once.",
+    "opinions": [
+      {
+        "about": "captain-oyelaran",
+        "says": "Stubborn as a rusted clamp, honest as daylight. Wouldn't trade him for a shiny liner captain.",
+        "trust_min": 0
+      },
+      {
+        "about": "teo",
+        "says": "Good kid with steady eyes. Just needs someone to tell him he's allowed to speak up.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Man talks smooth enough to grease a winch drum.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "galley",
+          "noodles"
+        ],
+        "says": "Swear somebody keeps sneaking hot sauce into the Dock 3 shower dispenser as a prank. Never caught them yet.",
+        "accurate": false,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "teo",
+          "food"
+        ],
+        "says": "Teo folds every single ration wrapper into tiny flat triangles before binning it. Claims it saves cargo weight.",
+        "accurate": true,
+        "trust_min": 10
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "ines-pallet-count",
+      "title": "Help tally strapped ration packs",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "09:20",
+        "to": "18:00",
+        "place": "berth-14"
+      },
+      "pitch": "My thumb's bruised from counting straps all morning. Walk the two ration crates with me for fifteen minutes and I'll pay 18 scrip plus a squeeze-pack.",
+      "ask_player": "You pull your weight on a quiet shift, or do you wait for someone to yell?",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 18,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She marks the top lid with grease pencil. 'Every pack accounted for. Eighteen scrip, clean.'",
+        "refused": "She shrugs briskly. 'Fine. Saves me explaining the galley rules twice.'",
+        "failed": "She frowns at the miscount. 'Off by two packs—we'll catch it before seal-up. Forget it.'"
+      }
+    }
+  ]
 }

@@ -263,5 +263,97 @@
       "says": "Keep my name off your registry paper. I've got enough owed to me already without carrying a stranger's debts."
     }
   },
-  "referred_as": "the lean deckhand"
+  "referred_as": "the lean deckhand",
+  "life": {
+    "origin": "Spent thirty years working tramp haulers out of Ceres and Juno; grew up on Old Company Decks when his aunt ran a washroom line.",
+    "likes": [
+      "jorgen-maki",
+      "wanjiru-lindqvist"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "Thin bunk curtains that slide open two inches every time somebody stomps down the Deck 3 rail.",
+    "pleasure": "Evening broth with too much black pepper, and mending thick canvas straps where your hands know the rhythm without thinking.",
+    "ambition": "Get enough peace and steady pay in his pocket to never have to explain himself to a stranger again.",
+    "proud_of": "Once stitched a torn cargo sling mid-turn using wire stripped out of an old cabin lamp.",
+    "opinions": [
+      {
+        "about": "jorgen-maki",
+        "says": "Only man on this deck who knows when to hand you a mug and when to keep walking.",
+        "trust_min": 0
+      },
+      {
+        "about": "wanjiru-lindqvist",
+        "says": "Fair slate, hot broth, keeps her voice level when fools shout.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Sells paper sky to scared men who can't afford boots.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "deck 3",
+          "pipes"
+        ],
+        "says": "The pipe beside bunk twelve groans every time the Ring 2 shower runs hot. Half the kids think it's a ghost; it's just cheap copper expanding.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "concourse",
+          "boots"
+        ],
+        "says": "Heard someone left a matched pair of antique leather work boots outside the washroom last week and nobody dared touch them for two days.",
+        "accurate": false,
+        "trust_min": 10
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "dov-waxed-twine",
+      "title": "Grab a spool of waxed harness twine",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "08:00",
+        "to": "15:00",
+        "place": "old-company-decks-3"
+      },
+      "pitch": "My strap needle's fine, just out of waxed cord. If you're heading near the concourse lockers, bring back a small spool and I'll give you 15 scrip—keeps me from borrowing Jorgen's fishing line.",
+      "ask_player": "You plan on staying down on the Decks, or just passing through?",
+      "cost": {
+        "money": 4,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 15,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "He pulls an inch of cord through his thumb and nods once. 'Good wax. Holds straight. Here's fifteen.'",
+        "refused": "He shrugs and goes back to his stitch. 'Suit yourself. Plenty of frayed thread left.'",
+        "failed": "He sniffs the bare string and hands it back. 'Unwaxed. Tears right through canvas. Forget it.'"
+      }
+    }
+  ]
 }

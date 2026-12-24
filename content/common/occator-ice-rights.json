@@ -1,0 +1,28 @@
+{
+  "id": "occator-ice-rights",
+  "category": "companies",
+  "ask": [
+    "occator",
+    "ice mines",
+    "water ice",
+    "salt deposits",
+    "propellant"
+  ],
+  "account": "Occator crater holds Ceres's richest water-ice and bright salt deposits. Mostly automated refineries turn the ice into drinking water, breathable air, and reaction mass for Belt shipping.",
+  "opinions": [
+    {
+      "stance": "station-lifeblood",
+      "held_by": [
+        "traits:steady,competent,calm,practical"
+      ],
+      "says": "Every ship that tops off its tanks here pays the lights on five decks. Keep Occator dull and safe."
+    },
+    {
+      "stance": "too-many-machines",
+      "held_by": [
+        "traits:retired-hand,blunt,tired"
+      ],
+      "says": "Used to take a hundred crews to pull ice out of that crater. Now forty machines do it and one supervisor stares at a red blinking light."
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "substitution-and-filling",
+  "category": "earth",
+  "ask": [
+    "substitution",
+    "filling",
+    "ai jobs",
+    "old robots",
+    "why leave earth"
+  ],
+  "account": "Between the 2020s and 2050s, models replaced entry-level desk work (the Substitution), then robots filled the leftover manual jobs as births fell (the Filling). Young countries lost the factory ladder to wealth, pushing millions off-world.",
+  "opinions": [
+    {
+      "stance": "still-happening",
+      "held_by": [
+        "traits:indebted,tired,blunt,pragmatic"
+      ],
+      "says": "Only difference in 2260 is they put the robot on a rental slate and let you pay late fees on it."
+    },
+    {
+      "stance": "made-the-belt",
+      "held_by": [
+        "traits:curious,ambitious,steady,measured"
+      ],
+      "says": "Without the Filling, nobody would have pushed out past Mars this fast. Hard road, real frontier."
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "cinnabar-express-run",
+  "category": "ships-routes",
+  "ask": [
+    "cinnabar",
+    "cinnabar express",
+    "earth carrier",
+    "earth ship"
+  ],
+  "account": "The Cinnabar Express is Ceres's scheduled Earth carrier at North Berths. It runs a 280-day cycle—eighteen weeks each way, four weeks docked—carrying sealed mail pouches, high-value cargo, and paying passengers.",
+  "opinions": [
+    {
+      "stance": "clockwork",
+      "held_by": [
+        "traits:clipped,methodical,careful,measured"
+      ],
+      "says": "She runs to the hour. If you've got something that must reach Earth intact, that's the only hull I trust."
+    },
+    {
+      "stance": "stiff-passengers",
+      "held_by": [
+        "traits:dry-humored,quick,eager,blunt"
+      ],
+      "says": "Great for tips, terrible for conversation—Earth tourists stare at low-g broth like it might bite them."
+    }
+  ]
+}

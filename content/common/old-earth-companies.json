@@ -1,0 +1,28 @@
+{
+  "id": "old-earth-companies",
+  "category": "companies",
+  "ask": [
+    "earth companies",
+    "old companies",
+    "who owns ceres",
+    "corporations"
+  ],
+  "account": "Ceres has an elected council, yet first-generation Earth companies still hold leases and ownership stakes across much of the ice mining capacity, docks, and oldest residential decks.",
+  "opinions": [
+    {
+      "stance": "still-landlords",
+      "held_by": [
+        "districts:company-decks,docks",
+        "traits:pragmatic,blunt,tired"
+      ],
+      "says": "We elected a council, sure—and still send half the rent check down the gravity well."
+    },
+    {
+      "stance": "paid-for-steel",
+      "held_by": [
+        "traits:measured,broker,transactional,political"
+      ],
+      "says": "Without Earth capital we wouldn't have spin rings or freight lifts at all. You don't tear up the title deeds just because they're old."
+    }
+  ]
+}

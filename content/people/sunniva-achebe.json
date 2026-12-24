@@ -272,5 +272,98 @@
       "says": "That means a great deal—truly. I'd keep your wishes carefully, though I hope neither of us needs the form for a long time."
     }
   },
-  "referred_as": "the clinic clerk"
+  "referred_as": "the clinic clerk",
+  "life": {
+    "origin": "Born on Inner Rings, deck 7; studied low-g nursing because her grandmother spent six months fighting bone loss.",
+    "likes": [
+      "ishaan-okafor",
+      "leocadia-nwosu",
+      "wanjiru-lindqvist"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "VIP drum patients who snap their fingers for fresh orange juice while a loader with a split thumb waits quietly in chair three.",
+    "pleasure": "Swapping old weather tapes with Ishaan after shift, and warm quiet corridors before morning rounds start.",
+    "ambition": "Fund a free annual bone-density clinic week for inner-deck kids who can't afford the full scan.",
+    "proud_of": "Caught an inner-ear pressure infection early on a rookie hauler hand before he boarded a nine-week run.",
+    "opinions": [
+      {
+        "about": "ishaan-okafor",
+        "says": "Kindest pair of ears on Ceres. Never misses noticing when someone's tired.",
+        "trust_min": 0
+      },
+      {
+        "about": "leocadia-nwosu",
+        "says": "Braver than half the station gives her credit for.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Treats health like an optional warranty line.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "clinic",
+          "drum"
+        ],
+        "says": "Patients swear the centrifuge drum hums a lullaby at full spin. It's actually just the bearing resonance at 1 g—still puts half of them right to sleep.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "earth",
+          "oranges"
+        ],
+        "says": "Heard someone grew a miniature lime inside a clinic jar on the night shift. I checked—it was a painted golf ball.",
+        "accurate": false,
+        "trust_min": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "sunniva-soft-hairbands",
+      "title": "Pick up clean cotton desk headbands",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "06:50",
+        "to": "15:00",
+        "place": "clinic-spinning-ward"
+      },
+      "pitch": "Our ward locker ran out of clean elastic bands and hair drifts everywhere in low-g checks. If you pass the plaza stall, grab a pack for 14 scrip?",
+      "ask_player": "What do you think—is it scarier losing your time, or losing the people who remember it?",
+      "cost": {
+        "money": 2,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 14,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "She smiles brightly and slips one onto her wrist. 'Saves every nurse on the ward. Fourteen scrip.'",
+        "refused": "She waves gently. 'Not a worry—spare gauze works in a pinch.'",
+        "failed": "She tests the tight rubber band cautiously. 'Ouch—pulls hair right out. Thanks for looking anyway.'"
+      }
+    }
+  ]
 }

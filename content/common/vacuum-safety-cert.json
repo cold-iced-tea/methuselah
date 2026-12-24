@@ -1,0 +1,28 @@
+{
+  "id": "vacuum-safety-cert",
+  "category": "certificates",
+  "ask": [
+    "certificate",
+    "vacuum cert",
+    "safety cert",
+    "suit drill",
+    "280"
+  ],
+  "account": "A Ceres vacuum safety certificate costs 280 scrip and takes two days of suit drills and a practical exam through the Hiring Hall. Scheduled carriers require it before signing any hand on.",
+  "opinions": [
+    {
+      "stance": "worth-every-credit",
+      "held_by": [
+        "traits:careful,protective,practical,methodical"
+      ],
+      "says": "Best 280 you'll ever spend. Panic inside a leaking glove kills faster than bad pay."
+    },
+    {
+      "stance": "gatekeeping-fee",
+      "held_by": [
+        "traits:eager,ambitious,indebted,dry-humored"
+      ],
+      "says": "Two days of checking seals I already check on the concourse, priced so broke nineteen-year-olds stay broke."
+    }
+  ]
+}

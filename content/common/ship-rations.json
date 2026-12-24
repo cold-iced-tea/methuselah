@@ -1,0 +1,27 @@
+{
+  "id": "ship-rations",
+  "category": "food",
+  "ask": [
+    "rations",
+    "ship food",
+    "galley",
+    "voyage food"
+  ],
+  "account": "Standard ship rations are sealed squeeze-packs and dehydrated broth cubes—safe, dense, and monotonous enough that returning crews head straight for a noodle counter before walking home.",
+  "opinions": [
+    {
+      "stance": "does-the-job",
+      "held_by": [
+        "traits:proud,plain-spoken,experienced,steady"
+      ],
+      "says": "Hot broth in a bulb beats eating cold starch off a bulkhead. Pack hot sauce and you're fine."
+    },
+    {
+      "stance": "hate-lemon-gel",
+      "held_by": [
+        "traits:quiet,nervous,quick,eager"
+      ],
+      "says": "Three weeks of lemon ration gel and you start dreaming about burnt toast."
+    }
+  ]
+}

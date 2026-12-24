@@ -271,5 +271,97 @@
       "says": "Wait—me? I'm barely holding onto my own rock, though… yeah, I'd never let your scrip get auctioned off cheap."
     }
   },
-  "referred_as": "the claim holder"
+  "referred_as": "the claim holder",
+  "life": {
+    "origin": "Grew up on a small hydroponics lease in Inner Rings; gambled his savings on a prospecting share hoping to buy out his family's rent.",
+    "likes": [
+      "jorgen-maki",
+      "sanaa-haddad"
+    ],
+    "dislikes": [
+      "helena-kwame"
+    ],
+    "complaint": "Brokers who drink hot tea smoothly while telling you your whole year just dropped twelve percent.",
+    "pleasure": "Counting one honest, un-owed profit slip, and spiced fried algae patties at Wanjiru's on quiet mornings.",
+    "ambition": "Clear his debts cleanly and buy one quiet acre of asteroid that actually runs a profit.",
+    "proud_of": "Once tracked a drifting copper-rich pebble three days off-chart with a borrowed second-hand scanner.",
+    "opinions": [
+      {
+        "about": "jorgen-maki",
+        "says": "Lets me vent about receipts without laughing at me once.",
+        "trust_min": 0
+      },
+      {
+        "about": "sanaa-haddad",
+        "says": "Straight talk, no sugar. Reminds me to stop panicking and check the wrench.",
+        "trust_min": 0
+      },
+      {
+        "about": "helena-kwame",
+        "says": "Looks right through anyone who doesn't own a leather pouch.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "exchange",
+          "luck"
+        ],
+        "says": "Prospectors claim tapping the third floor tile outside the exchange brings a clean assay. I tap it twice every morning—still broke.",
+        "accurate": false,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "deck 3",
+          "coffee"
+        ],
+        "says": "Someone on Deck 3 hides real ground coffee in a dried-peas jar. Still haven't figured out which curtain.",
+        "accurate": true,
+        "trust_min": 10
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "ravi-receipt-binder",
+      "title": "Grab a cheap elastic receipt band",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "09:30",
+        "to": "15:00",
+        "place": "claims-exchange"
+      },
+      "pitch": "If I drop this stack of folded receipts one more time I'm going to scream into the lift shaft. Bring me a thick elastic clip or band from the concourse stall for 10 scrip?",
+      "ask_player": "Ever bet everything you had on one thing and wait to see if it sticks?",
+      "cost": {
+        "money": 1,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 10,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "He wraps the entire stack tight and exhales hard. 'Oh, thank god. Here's ten—worth fifty to my nerves.'",
+        "refused": "He juggles the papers weakly. 'Yeah, sure, fine. I'll just use both pockets.'",
+        "failed": "He stares at the snapped hair tie. 'Too tight—Wait, no, snapped already. Thanks anyway.'"
+      }
+    }
+  ]
 }

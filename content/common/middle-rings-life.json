@@ -1,0 +1,27 @@
+{
+  "id": "middle-rings-life",
+  "category": "places",
+  "ask": [
+    "middle rings plaza",
+    "middle rings life",
+    "plaza"
+  ],
+  "account": "Middle Rings Plaza holds the Civic Registry, benches beneath warm strip-lighting, small tea stalls, and steady corridors between the Docks lift and the clinics.",
+  "opinions": [
+    {
+      "stance": "sensible-weight",
+      "held_by": [
+        "districts:middle-rings",
+        "traits:careful,observant,fair-lender,patient"
+      ],
+      "says": "Heavy enough to pour water properly, light enough not to ruin your hips after sixty."
+    },
+    {
+      "stance": "bureaucracy-square",
+      "held_by": [
+        "traits:blunt,eager,dry-humored"
+      ],
+      "says": "Half the benches are people waiting for a stamp, and the other half are people remembering someone who never got one."
+    }
+  ]
+}

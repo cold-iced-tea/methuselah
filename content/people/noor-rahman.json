@@ -356,5 +356,97 @@
       "says": "Me? Really? I don't even own my own harness yet—yeah, okay, I'd keep everything safe for you."
     }
   },
-  "referred_as": "the North Berths hand"
+  "referred_as": "the North Berths hand",
+  "life": {
+    "origin": "Grew up on Pallas's tiny mining ring until coming to Ceres at nineteen for warmer air and bigger ships.",
+    "likes": [
+      "mariam-abebe",
+      "emeka-sorensen"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "Experienced hands who hide the good grease pencils inside their boots and laugh when rookies borrow chalk.",
+    "pleasure": "Drawing clouds from memory on scrap cargo tags, and hot chili broth after finishing a cold hull watch.",
+    "ambition": "Buy his own fitted vacuum harness instead of borrowing patched spares from the locker.",
+    "proud_of": "Fixed a stuck air-duct latch on Pallas using a bent spoon handle when he was seventeen.",
+    "opinions": [
+      {
+        "about": "mariam-abebe",
+        "says": "Tough on the outside, always checks if I actually ate before shift.",
+        "trust_min": 0
+      },
+      {
+        "about": "emeka-sorensen",
+        "says": "Patient about my late battery fee—wish I could pay him faster.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Makes me nervous just walking past his boots.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "pallas",
+          "clouds"
+        ],
+        "says": "Back on Pallas they claimed Earth's sky is always solid blue with zero clouds. Then I saw a weather photo and felt cheated.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "deck 1",
+          "bots"
+        ],
+        "says": "Heard someone painted smiley faces on the underside of Emeka's charging racks. Might've been Amara—not saying.",
+        "accurate": false,
+        "trust_min": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "noor-scrap-tags",
+      "title": "Pick up blank cargo tags from the concourse",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "06:45",
+        "to": "12:30",
+        "place": "berths-north"
+      },
+      "pitch": "Used my last blank tag sketching a harbour crane and now I'm short for afternoon loading. Bring a small pack from the hall desk for 12 scrip?",
+      "ask_player": "You ever seen real clouds, or just pictures on a wall screen?",
+      "cost": {
+        "money": 2,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 12,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "He grins wide, stuffing half in his pocket. 'Lifesaver—here's twelve before Mariam catches me.'",
+        "refused": "He rubs the back of his neck. 'Okay, fair. I'll flip over the used ones.'",
+        "failed": "He stares at the pre-stamped green slips. 'Uh—those already have weights on them. Thanks anyway.'"
+      }
+    }
+  ]
 }

@@ -1,0 +1,29 @@
+{
+  "id": "double-scan-taboo",
+  "category": "copies-law",
+  "ask": [
+    "taboo",
+    "two of you",
+    "double copy",
+    "stored scan",
+    "forking",
+    "duplicate"
+  ],
+  "account": "A full brain scan destroys the original brain, so two copies cannot happen by accident from one scan. Running a second body deliberately from an older stored scan while the first still lives is the great taboo across human space.",
+  "opinions": [
+    {
+      "stance": "unforgivable",
+      "held_by": [
+        "traits:guarded,careful,mourner,gentle"
+      ],
+      "says": "Two people claiming one mother's memory is how you break a family in half. Even talking about it makes my skin crawl."
+    },
+    {
+      "stance": "bound-to-happen",
+      "held_by": [
+        "traits:curious,sharp,observant"
+      ],
+      "says": "Give a billionaire a vault and a backup drive—sooner or later somebody tries it anyway."
+    }
+  ]
+}

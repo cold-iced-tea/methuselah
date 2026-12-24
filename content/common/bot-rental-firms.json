@@ -1,0 +1,28 @@
+{
+  "id": "bot-rental-firms",
+  "category": "companies",
+  "ask": [
+    "bot rental",
+    "rental bots",
+    "loader bot",
+    "bot financing",
+    "robots"
+  ],
+  "account": "Since the Filling replaced low-skill factory labour with robots, independent workers on Ceres often rent loader bots by the shift—22 scrip for four hours, 40 a day—or finance a used unit for around 4,200 scrip.",
+  "opinions": [
+    {
+      "stance": "debt-trap",
+      "held_by": [
+        "traits:indebted,tired,blunt,pragmatic"
+      ],
+      "says": "Late fees eat your margin faster than a torn glove. Rent long enough and you buy the company a second bot."
+    },
+    {
+      "stance": "beats-your-back",
+      "held_by": [
+        "traits:practical,organized,fair"
+      ],
+      "says": "Still cheaper than cracking a wrist on a dry pallet. Just bring the battery pack back before the bell."
+    }
+  ]
+}

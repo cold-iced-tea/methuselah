@@ -1,0 +1,27 @@
+{
+  "id": "medical-fitness-stamp",
+  "category": "certificates",
+  "ask": [
+    "medical stamp",
+    "clinic clearance",
+    "fitness exam",
+    "health cert"
+  ],
+  "account": "Long-haul carriers require a brief medical fitness stamp from the Spinning Ward Clinic verifying inner-ear balance, bone density, and lung health before departure.",
+  "opinions": [
+    {
+      "stance": "quick-and-fair",
+      "held_by": [
+        "traits:gentle,careful,methodical"
+      ],
+      "says": "Takes twenty minutes and saves everyone a crisis six weeks away from a surgeon."
+    },
+    {
+      "stance": "punishes-inner-deckers",
+      "held_by": [
+        "traits:light-boned,quiet,pragmatic"
+      ],
+      "says": "They mark half the inner-deck kids 'fragile' before we even walk up the ramp."
+    }
+  ]
+}

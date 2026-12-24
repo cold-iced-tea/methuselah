@@ -1,0 +1,29 @@
+{
+  "id": "outer-rings-rents",
+  "category": "rent",
+  "ask": [
+    "outer rings rent",
+    "terrace rent",
+    "rich decks",
+    "expensive flat"
+  ],
+  "account": "Outer Rings terrace flats start above 2,400 scrip a month, offering the heaviest spin on Ceres, wide corridors, real planted trees, and proximity to Council offices.",
+  "opinions": [
+    {
+      "stance": "proper-weight",
+      "held_by": [
+        "districts:outer-rings",
+        "traits:measured,political,steady"
+      ],
+      "says": "Your knees remember what human weight feels like, and nobody bangs a cargo dolly past your door at midnight."
+    },
+    {
+      "stance": "another-planet",
+      "held_by": [
+        "districts:docks,company-decks,inner-rings",
+        "traits:blunt,tired,dry-humored"
+      ],
+      "says": "Same rock, twice the air pressure, ten times the rent—and they still complain about the lift queue."
+    }
+  ]
+}

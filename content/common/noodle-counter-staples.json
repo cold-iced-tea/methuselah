@@ -1,0 +1,29 @@
+{
+  "id": "noodle-counter-staples",
+  "category": "food",
+  "ask": [
+    "food",
+    "noodles",
+    "broth",
+    "meal price",
+    "cheap food",
+    "eat"
+  ],
+  "account": "Standard dockside noodle counters charge 6 scrip for a thick broth bowl clipped to a magnetic ring and 2 scrip for spiced tea. Low-g bowls stay shallow with sticky broth so spoons don't fling drops.",
+  "opinions": [
+    {
+      "stance": "best-value",
+      "held_by": [
+        "traits:pragmatic,hungry,tired,fair-lender,loyal"
+      ],
+      "says": "Six scrip keeps your boots warm for five hours. Add crushed chili and stop complaining."
+    },
+    {
+      "stance": "salt-bomb",
+      "held_by": [
+        "traits:measured,fastidious,careful"
+      ],
+      "says": "Enough sodium in one bowl to preserve a seal gasket. Good once a week, dangerous every shift."
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "bidding-migration-wave",
+  "category": "earth",
+  "ask": [
+    "bidding",
+    "migrants",
+    "ancestry",
+    "belter roots",
+    "africa south asia"
+  ],
+  "account": "From the 2080s to 2140s (the Bidding), off-world employers competed to recruit young migrants—above all from Africa and South Asia. That migration wave shaped Ceres's food, names, music, and port languages.",
+  "opinions": [
+    {
+      "stance": "best-part",
+      "held_by": [
+        "traits:fair-lender,observant,calm,dry-humored"
+      ],
+      "says": "Cardamom tea in a zero-g kettle, three languages on every manifest, and drums in the filter loft—that's the real Ceres."
+    },
+    {
+      "stance": "long-way-home",
+      "held_by": [
+        "traits:patient,quiet,gentle"
+      ],
+      "says": "Funny how everyone still keeps one recipe or song from a place their great-grandparents never saw again."
+    }
+  ]
+}

@@ -325,5 +325,97 @@
       "says": "I already keep one son's name on my form and half the station's filings on my desk. Choose someone who isn't your records clerk."
     }
   },
-  "referred_as": "the port clerk"
+  "referred_as": "the port clerk",
+  "life": {
+    "origin": "Born on Inner Rings Commons to a dock clerk and a hydroponics tender; has kept port manifests straight for twenty-four years.",
+    "likes": [
+      "ishaan-okafor",
+      "helena-kwame"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "Runners who leave wet coffee rings straight across the top corner of a carbon manifest.",
+    "pleasure": "Leaving ginger biscuits on Ishaan's hall rail on late nights, and organizing every shelf in exact date order.",
+    "ambition": "See her son Tunde finish his vacuum certificate safely instead of sprinting onto the first rusty hauler.",
+    "proud_of": "Caught a duplicated dock-fee billing error in 2257 that saved twelve independent crews over 4,000 scrip.",
+    "opinions": [
+      {
+        "about": "ishaan-okafor",
+        "says": "Gentle soul. Keeps the air quiet and remembers every birthday on the floor.",
+        "trust_min": 0
+      },
+      {
+        "about": "helena-kwame",
+        "says": "Only purser who never argues with a stamped column.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Very polite right up until a date looks inconvenient.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "archive",
+          "biscuits"
+        ],
+        "says": "People say the port office keeps a secret kettle hidden behind crate Z for rainy days. It's actually behind crate M—and don't tell Tomas.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "lift",
+          "rings"
+        ],
+        "says": "Heard someone rode the freight lift up to the Outer Rings in a bathrobe to win a five-scrip bet. Probably just a rumour from the loader hall.",
+        "accurate": false,
+        "trust_min": 10
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "meera-date-stamp-ink",
+      "title": "Fetch a fresh blue stamp ink pad",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "07:20",
+        "to": "16:30",
+        "place": "port-office"
+      },
+      "pitch": "My desk pad went dry halfway through the Tuesday stack. Grab a fresh blue ink refill from the concourse counter and I'll give you 16 scrip—keeps Tomas from borrowing mine.",
+      "ask_player": "You plan on staying careful up here, or chasing fast money?",
+      "cost": {
+        "money": 3,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 16,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She presses one crisp stamp on scrap paper and smiles. 'Dark, clean, even. Sixteen scrip.'",
+        "refused": "She adjusts her glasses. 'No bother at all. I'll send a runner after lunch.'",
+        "failed": "She holds up the red pad dryly. 'Red is for holds and fines, dear—I'm trying to stamp normal freight.'"
+      }
+    }
+  ]
 }
