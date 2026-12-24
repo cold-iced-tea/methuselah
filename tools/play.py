@@ -200,8 +200,8 @@ _COMMIT_VERBS_BY_ACTION: dict[str, re.Pattern[str]] = {
     "tell": re.compile(r"\b(tell|share|disclose|show|hand\s+over|give)\b", flags=re.IGNORECASE),
     "promise_add": re.compile(r"\b(promise|swear|commit|give\s+my\s+word)\b", flags=re.IGNORECASE),
     "request_do": re.compile(
-        r"\b(do\s+it|take|accept|help|find|bring|grab|look\s+for|deal|sure|yes|yeah|ok|okay|"
-        r"i(?:'ll|\s+will)\s+(?:do|help|grab|get|find|look|run|fetch|bring))\b",
+        r"\b(do\s+it|take|accept|help|find|bring|grab|fetch|look\s+for|deal|sure|yes|yeah|ok|okay|"
+        r"(?:i(?:'ll|\s+will)|let\s+me)\s+(?:do|help|grab|get|find|look|run|fetch|bring))\b",
         flags=re.IGNORECASE,
     ),
 }

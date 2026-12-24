@@ -2445,7 +2445,8 @@ def _apply_tell_known_facts(
         relay = latest_belief_for_relay(conn, str(player_row["id"]), fid, reveal_source=False)
         if relay is None:
             continue
-        relayed_stmt = str(relay["statement"] or stmt)
+        belief_arg, relayed_stmt = relay
+        relayed_stmt = str(relayed_stmt or stmt)
         grant_claim(
             conn,
             event_log,
@@ -2454,7 +2455,7 @@ def _apply_tell_known_facts(
             fact_id=fid,
             source_type="told_by",
             source_person_id=str(player_row["id"]),
-            belief=relayed_stmt,
+            belief=belief_arg,
             keep_source_private=False,
             visibility="private",
             location_id=player_row["location_id"],

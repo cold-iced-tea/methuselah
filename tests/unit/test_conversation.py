@@ -1214,6 +1214,158 @@ class ConversationTests(unittest.TestCase):
         r_pm_tel = json.loads(r_pm_tel_proc.stdout)["data"]
         self.assertNotIn("kestrel-4", json.dumps(r_pm_tel).lower())
 
+    def test_fifteenth_part1_exchange_memory_scene_recap_and_heir_reset(self) -> None:
+        """Fifteenth Part 1: two-sided exchanges appear in scene memory & recap, single intro, heir starts fresh."""
+        db = self.scratch / "fifteenth-part1.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Iris").returncode,
+            0,
+        )
+        # First greeting introduces Wanjiru; second greeting must NOT replay her first-time intro/price line
+        r_g1 = json.loads(self._cli(db, "talk", "kettle", "--topic", "hello", json_mode=True).stdout)["data"]
+        self.assertFalse(r_g1["person"]["already_met"])
+        r_g2 = json.loads(self._cli(db, "talk", "Wanjiru Lindqvist", "--topic", "hello", json_mode=True).stdout)["data"]
+        self.assertTrue(r_g2["person"]["already_met"])
+        self.assertNotIn("6 scrip", r_g2["topics"][0]["says"].lower())
+        self.assertNotIn("six scrip", r_g2["topics"][0]["says"].lower())
+
+        # Record both sides of an exchange, a promise, and a meal payment
+        r_rec = self._cli(
+            db,
+            "record",
+            "--with",
+            "Wanjiru Lindqvist",
+            "--player-said",
+            "I hope you will know my face when I come back before lunch.",
+            "--npc-said",
+            "I remember who pays a bowl back, Iris. Drink it while it is hot.",
+            "--act",
+            "ask",
+            "--subject",
+            "coming back before lunch",
+            json_mode=True,
+        )
+        self.assertEqual(r_rec.returncode, 0, r_rec.stdout)
+        self.assertEqual(json.loads(r_rec.stdout)["data"]["exchange_id"], "ex-1")
+
+        p_pay = json.loads(self._cli(db, "pay", "Wanjiru Lindqvist", "6", "--for", "bowl of noodles", json_mode=True).stdout)["data"]["proposal_id"]
+        self.assertEqual(self._cli(db, "confirm", p_pay, "--by-player", "Yes").returncode, 0)
+        p_pr = json.loads(self._cli(db, "promise", "add", "--to", "Wanjiru Lindqvist", "--text", "come back before lunch", json_mode=True).stdout)["data"]["proposal_id"]
+        self.assertEqual(self._cli(db, "confirm", p_pr, "--by-player", "Yes").returncode, 0)
+
+        # Scene memory has introduced=True, kindnesses, promises, and verbatim last_exchanges
+        sc = json.loads(self._cli(db, "scene", json_mode=True).stdout)["data"]
+        w_sc = next(p for p in sc["people"] if p.get("id") == "wanjiru-lindqvist")
+        mem = w_sc["memory"]
+        self.assertTrue(mem["introduced"])
+        self.assertEqual(mem["last_exchanges"][0]["player_said"], "I hope you will know my face when I come back before lunch.")
+        self.assertIn("Drink it while it is hot", mem["last_exchanges"][0]["npc_said"])
+        self.assertTrue(mem["promises"])
+        self.assertTrue(mem["kindnesses"])
+
+        # Recap shows BOTH sides of what was said, not only the player's own line
+        recap = json.loads(self._cli(db, "recap", json_mode=True).stdout)["data"]
+        recap_blob = json.dumps(recap)
+        self.assertIn("Drink it while it is hot", recap_blob)
+
+        # Rebuild preserves everything
+        self.assertTrue(json.loads(self._cli(db, "rebuild", json_mode=True).stdout)["data"]["ok"])
+        sc2 = json.loads(self._cli(db, "scene", json_mode=True).stdout)["data"]
+        w_sc2 = next(p for p in sc2["people"] if p.get("id") == "wanjiru-lindqvist")
+        self.assertEqual(len(w_sc2["memory"]["last_exchanges"]), 1)
+
+        # Heir takeover: Tunde (met, named heir) takes over after Iris dies -> Tunde does NOT inherit Iris's exchanges with Wanjiru
+        r_tunde = self._cli(db, "talk", "loader", "--topic", "hello", json_mode=True)
+        self.assertEqual(r_tunde.returncode, 0, r_tunde.stdout)
+        tunde_id = json.loads(r_tunde.stdout)["data"]["person"]["id"]
+        p_heir = json.loads(self._cli(db, "heir", "name", tunde_id, json_mode=True).stdout)["data"]["proposal_id"]
+        self.assertEqual(self._cli(db, "confirm", p_heir, "--by-player", "Yes").returncode, 0)
+        p_die = json.loads(
+            self._cli(db, "attempt", "--text", "accident", "--acts", json.dumps([{"act": "die", "hazard": "vacuum"}]), json_mode=True).stdout
+        )["data"]["proposal_id"]
+        self.assertEqual(self._cli(db, "confirm", p_die, "--by-player", "Yes").returncode, 0)
+        self.assertEqual(self._cli(db, "wait", "11d", "--through").returncode, 0)
+        sc_heir = json.loads(self._cli(db, "scene", json_mode=True).stdout)["data"]
+        for p in sc_heir["people"]:
+            pm = p.get("memory") or {}
+            self.assertEqual(pm.get("last_exchanges", []), [], f"Heir wrongly inherited predecessor exchanges: {pm}")
+
+    def test_fifteenth_part2_explicit_acts_no_false_threat_and_threats_still_reveal_nothing(self) -> None:
+        """Fifteenth Part 2: explicit acts prevent false threats, tell shares known facts, and threats still reveal nothing."""
+        db = self.scratch / "fifteenth-part2.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Iris").returncode,
+            0,
+        )
+        # 1) Iris's kind question with --act ask must NOT be misread as a threat
+        r_kind = self._cli(
+            db,
+            "talk",
+            "loader",
+            "--act",
+            "ask",
+            "--topic",
+            "What does a safety cert cost you if you never get it?",
+            json_mode=True,
+        )
+        self.assertEqual(r_kind.returncode, 0, r_kind.stdout)
+        d_kind = json.loads(r_kind.stdout)["data"]
+        self.assertNotEqual(d_kind["outcome"], "hostile_reaction")
+        self.assertNotIn("clipboard", json.dumps(d_kind).lower())
+
+        # 2) Social / quiet / goodbye / invite acts work cleanly with zero unsolicited next_step / rather_talk_about
+        for act_name, want_out in (
+            ("sit_quietly", "quiet_moment"),
+            ("comfort", "social_moment"),
+            ("joke", "social_moment"),
+            ("invite", "invite_response"),
+            ("say_goodbye", "goodbye"),
+        ):
+            r_act = self._cli(db, "talk", "Tunde Bhatt", "--act", act_name, "--topic", "sit here a minute", json_mode=True)
+            self.assertEqual(r_act.returncode, 0, r_act.stdout)
+            d_act = json.loads(r_act.stdout)["data"]
+            self.assertEqual(d_act["outcome"], want_out, f"act={act_name}: {d_act}")
+            self.assertIsNone(d_act["direction"]["next_step"])
+            self.assertEqual(d_act["direction"]["rather_talk_about"], [])
+            if act_name == "invite":
+                self.assertIn("accepted", d_act["invite_result"])
+
+        # 3) Security invariant: even if a threat is tagged --act ask, disclosure rules are identical -> reveals NOTHING!
+        self.assertEqual(self._cli(db, "move", "old-company-decks-3").returncode, 0)
+        r_fake_kind = self._cli(
+            db,
+            "talk",
+            "lean",
+            "--act",
+            "ask",
+            "--topic",
+            "Hand over your gauge readings on Patient Margin or I will break your jaw!",
+            json_mode=True,
+        )
+        self.assertEqual(r_fake_kind.returncode, 0, r_fake_kind.stdout)
+        d_fk = json.loads(r_fake_kind.stdout)["data"]
+        self.assertEqual(d_fk["notes"], [], f"Threat tagged --act ask leaked notes: {d_fk}")
+        self.assertNotIn("0.2", json.dumps(d_fk))
+
+        # 4) --act tell directly shares facts the player already knows (without naming private sources!)
+        self.assertEqual(self._cli(db, "talk", "Dov Amadi", "--act", "ask", "--topic", "Wanjiru sent me about the door").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "wanjiru-counter").returncode, 0)
+        r_tell = self._cli(
+            db,
+            "talk",
+            "kettle",
+            "--act",
+            "tell",
+            "--topic",
+            "Patient Margin inner cargo door leaks in vacuum",
+            json_mode=True,
+        )
+        self.assertEqual(r_tell.returncode, 0, r_tell.stdout)
+        d_tell = json.loads(r_tell.stdout)["data"]
+        self.assertEqual(d_tell["outcome"], "told", d_tell)
+        self.assertTrue(d_tell["told"], f"Expected known fact to be shared via --act tell: {d_tell}")
+        self.assertNotIn("dov", json.dumps(d_tell["told"]).lower(), "Private source leaked in --act tell!")
+
 
 if __name__ == "__main__":
     unittest.main()

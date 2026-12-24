@@ -707,6 +707,73 @@ class TestPlaySession(unittest.TestCase):
         self.assertEqual(w["details"][0]["subject"], "tastes")
         self.assertIn("barley tea", w["details"][0]["text"])
 
+    def test_fifteenth_play_records_exchanges_revises_repeats_and_accepts_clear_wish(self) -> None:
+        """Fifteenth Parts 1, 3 & 4: auto-record exchanges, anti-repeat one-retry, and one-yes consent."""
+        from tools.play import check_confirm_allowed, check_narration_repetition
+
+        # Part 4: clear wish inside a longer sentence (and word scrip amounts) counts as consent
+        prop_bowl = {"action": "pay", "summary": "Pay Wanjiru 6 scrip for bowl", "cost": {"money": 6, "minutes": 0}}
+        ok_b, r_b = check_confirm_allowed(
+            prop_bowl,
+            "I want to buy him a bowl too. What do you think of the rain?",
+            created_this_turn=True,
+            prior_context_text="Bowls are 6 scrip.",
+        )
+        self.assertTrue(ok_b, r_b)
+
+        prop_tea = {"action": "request_do", "summary": "Complete request 'Bring ginger tea' (costs 2 scrip, 15m, pays 12 scrip)", "cost": {"money": 2, "minutes": 15}}
+        ok_t, r_t = check_confirm_allowed(
+            prop_tea,
+            "Let me fetch that ginger tea right now: two scrip and fifteen minutes for twelve scrip.",
+            created_this_turn=True,
+            prior_context_text="Two scrip and fifteen minutes for twelve scrip.",
+        )
+        self.assertTrue(ok_t, r_t)
+
+        # Part 3: check_narration_repetition catches repeated line, re-intro, and unsolicited tariff
+        self.assertIsNotNone(
+            check_narration_repetition(
+                '"Jorgen Maki. Retired off the haulers years ago and I keep Deck 3 quiet."',
+                player_line="I am back, Jorgen.",
+                recent_exchanges=[],
+                command_results=[],
+                scene_json={"people": [{"id": "jorgen-maki", "name": "Jorgen Maki", "memory": {"introduced": True}}]},
+            )
+        )
+        self.assertIsNotNone(
+            check_narration_repetition(
+                "Bunks are 18 a night and bowls are 6 scrip for noodles.",
+                player_line="Who would you miss?",
+                recent_exchanges=[{"player": "hi", "narration": "Bunks are 18 a night and bowls are 6 scrip for noodles."}],
+                command_results=[],
+                scene_json={"people": []},
+            )
+        )
+
+        # Runner auto-records both sides of talk AND revises once on repetition
+        model = ScriptedModel([
+            {"commands": [["talk", "kettle", "--act", "ask", "--topic", "hello"]], "narration": None},
+            {"commands": [], "narration": "Wanjiru wipes the counter and says she remembers who pays a bowl back."},
+            # Turn 2: model initially repeats the exact sentence -> runner asks once for revision -> model revises!
+            {"commands": [["talk", "Wanjiru Lindqvist", "--act", "sit_quietly", "--topic", "sit"]], "narration": None},
+            {"commands": [], "narration": "Wanjiru wipes the counter and says she remembers who pays a bowl back."},
+            {"commands": [], "narration": "Wanjiru slides a fresh cup near your hand and lets the quiet stand."},
+        ])
+        sess = PlaySession(self.save_path, model_fn=model)
+        sess.start_new(seed=5, player_name="Iris", clock_mode="test")
+
+        r1 = sess.run_turn("Morning. Just looking for a quiet counter.")
+        self.assertTrue(r1.ok)
+        w1 = next(p for p in r1.scene_after["people"] if p.get("id") == "wanjiru-lindqvist")
+        self.assertEqual(len(w1["memory"]["last_exchanges"]), 1)
+        self.assertIn("remembers who pays a bowl back", w1["memory"]["last_exchanges"][0]["npc_said"])
+
+        r2 = sess.run_turn("I sit quietly and let the silence hold.")
+        self.assertTrue(r2.ok)
+        self.assertIn("lets the quiet stand", r2.narration)
+        w2 = next(p for p in r2.scene_after["people"] if p.get("id") == "wanjiru-lindqvist")
+        self.assertEqual(len(w2["memory"]["last_exchanges"]), 2)
+
 
 if __name__ == "__main__":
     unittest.main()

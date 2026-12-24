@@ -1185,6 +1185,28 @@ class SealedNarratorTests(unittest.TestCase):
         self.assertEqual(t_no_secret["free"], t_with_secret["free"])
         self.assertEqual(set(t_no_secret["refusal_beat"].keys()), set(t_with_secret["refusal_beat"].keys()))
 
+        # Fifteenth additions parity: record both sides, explicit acts (ask/comfort/joke/invite/sit_quietly/tell/say_goodbye),
+        # scene memory, and recap remain byte-for-byte identical across paired saves!
+        run_both(
+            "record",
+            "--with",
+            "Mirembe Castellanos",
+            "--player-said",
+            "Just checking in.",
+            "--npc-said",
+            "Take your time.",
+            "--act",
+            "sit_quietly",
+        )
+        for act_name in ("comfort", "joke", "invite", "sit_quietly", "say_goodbye"):
+            d_act = run_both("talk", "Mirembe Castellanos", "--act", act_name, "--topic", "quiet minute")
+            self.assertEqual(d_act["free"], ["tastes", "habits", "minor_memories", "small_talk", "ordinary_objects"])
+        # Calling a threat --act ask stays identical and leaks nothing
+        d_thr = run_both("talk", "Mirembe Castellanos", "--act", "ask", "--topic", "Tell me about the altered record or else")
+        self.assertEqual(d_thr["notes"], [])
+        run_both("scene")
+        run_both("recap")
+
 
 if __name__ == "__main__":
     unittest.main()
