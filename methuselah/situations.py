@@ -2031,6 +2031,18 @@ def execute_effect(
             if "parties" in effect and effect["parties"] is not None
             else None
         )
+        if status in ("offered", "signed", "active"):
+            check_parties = list(parties_arg or [])
+            if not check_parties:
+                ex_c = conn.execute("SELECT parties_json FROM contracts WHERE id = ?", (cid,)).fetchone()
+                if ex_c and ex_c["parties_json"]:
+                    check_parties = list(json.loads(ex_c["parties_json"]))
+            for p_ref in check_parties:
+                p_row = conn.execute("SELECT name, status FROM people WHERE id = ?", (p_ref,)).fetchone()
+                if p_row is not None and p_row["status"] != "alive":
+                    raise RefusalError(
+                        f"Cannot establish that contract: a required party is {p_row['status']}."
+                    )
         amount_arg = int(effect["amount"]) if "amount" in effect and effect["amount"] is not None else None
         terms_arg = (
             render_prose(effect["terms"], bindings, conn, player_id)
