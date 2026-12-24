@@ -19,12 +19,15 @@ DERIVED_TABLES = [
     "common_knowledge",
     "person_details",
     "person_requests",
+    "player_request_log",
+    "generated_requests",
     "person_player_answers",
     "person_exchanges",
     "place_notices",
     "player_items",
     "thread_flags",
     "thread_remarks",
+    "thread_remark_seen",
     "met_people",
     "pointed_leads",
     "conversation_topics",
@@ -186,6 +189,7 @@ CREATE TABLE IF NOT EXISTS common_knowledge (
 CREATE TABLE IF NOT EXISTS person_details (
     id TEXT PRIMARY KEY,
     person_id TEXT NOT NULL,
+    player_id TEXT NOT NULL DEFAULT '',
     subject TEXT NOT NULL,
     text TEXT NOT NULL,
     created_at TEXT NOT NULL,
@@ -193,6 +197,7 @@ CREATE TABLE IF NOT EXISTS person_details (
 );
 
 CREATE INDEX IF NOT EXISTS idx_person_details_person ON person_details(person_id);
+CREATE INDEX IF NOT EXISTS idx_person_details_player ON person_details(player_id, person_id);
 
 CREATE TABLE IF NOT EXISTS person_requests (
     request_id TEXT PRIMARY KEY,
@@ -206,9 +211,40 @@ CREATE TABLE IF NOT EXISTS person_requests (
 
 CREATE INDEX IF NOT EXISTS idx_person_requests_person ON person_requests(person_id);
 
+CREATE TABLE IF NOT EXISTS player_request_log (
+    player_id TEXT NOT NULL,
+    request_id TEXT NOT NULL,
+    person_id TEXT NOT NULL,
+    status TEXT NOT NULL,
+    seen_via TEXT NOT NULL DEFAULT 'raised',
+    raised_at TEXT,
+    resolved_at TEXT,
+    outcome_text TEXT NOT NULL DEFAULT '',
+    updated_event_seq INTEGER NOT NULL,
+    PRIMARY KEY (player_id, request_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_player_request_log_player ON player_request_log(player_id, person_id);
+
+CREATE TABLE IF NOT EXISTS generated_requests (
+    request_id TEXT PRIMARY KEY,
+    person_id TEXT NOT NULL,
+    thread_id TEXT NOT NULL,
+    gen_index INTEGER NOT NULL DEFAULT 1,
+    source_circumstance TEXT NOT NULL DEFAULT '',
+    template_id TEXT NOT NULL DEFAULT '',
+    detail_id TEXT NOT NULL DEFAULT '',
+    request_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    created_event_seq INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_generated_requests_person ON generated_requests(person_id, created_event_seq);
+
 CREATE TABLE IF NOT EXISTS person_player_answers (
     id TEXT PRIMARY KEY,
     person_id TEXT NOT NULL,
+    player_id TEXT NOT NULL DEFAULT '',
     request_id TEXT,
     question TEXT NOT NULL,
     answer TEXT NOT NULL,
@@ -217,6 +253,7 @@ CREATE TABLE IF NOT EXISTS person_player_answers (
 );
 
 CREATE INDEX IF NOT EXISTS idx_person_player_answers_person ON person_player_answers(person_id);
+CREATE INDEX IF NOT EXISTS idx_person_player_answers_player ON person_player_answers(player_id, person_id);
 
 CREATE TABLE IF NOT EXISTS person_exchanges (
     id TEXT PRIMARY KEY,
@@ -268,6 +305,7 @@ CREATE TABLE IF NOT EXISTS thread_remarks (
     request_id TEXT NOT NULL,
     text TEXT NOT NULL,
     topics_json TEXT NOT NULL DEFAULT '[]',
+    target_player_id TEXT,
     spoken_at TEXT,
     spoken_to_player_id TEXT,
     created_at TEXT NOT NULL,
@@ -275,6 +313,13 @@ CREATE TABLE IF NOT EXISTS thread_remarks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_thread_remarks_person ON thread_remarks(person_id, spoken_at);
+
+CREATE TABLE IF NOT EXISTS thread_remark_seen (
+    remark_id TEXT NOT NULL,
+    player_id TEXT NOT NULL,
+    spoken_at TEXT NOT NULL,
+    PRIMARY KEY (remark_id, player_id)
+);
 
 CREATE TABLE IF NOT EXISTS met_people (
     player_id TEXT NOT NULL,
@@ -744,6 +789,15 @@ def _ensure_column_migrations(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE people ADD COLUMN life_json TEXT NOT NULL DEFAULT '{}'")
     if "requests_json" not in cols:
         conn.execute("ALTER TABLE people ADD COLUMN requests_json TEXT NOT NULL DEFAULT '[]'")
+    det_cols = {r["name"] for r in conn.execute("PRAGMA table_info(person_details)").fetchall()}
+    if "player_id" not in det_cols:
+        conn.execute("ALTER TABLE person_details ADD COLUMN player_id TEXT NOT NULL DEFAULT ''")
+    ans_cols = {r["name"] for r in conn.execute("PRAGMA table_info(person_player_answers)").fetchall()}
+    if "player_id" not in ans_cols:
+        conn.execute("ALTER TABLE person_player_answers ADD COLUMN player_id TEXT NOT NULL DEFAULT ''")
+    rem_cols = {r["name"] for r in conn.execute("PRAGMA table_info(thread_remarks)").fetchall()}
+    if "target_player_id" not in rem_cols:
+        conn.execute("ALTER TABLE thread_remarks ADD COLUMN target_player_id TEXT")
 
 
 def init_schema(conn: sqlite3.Connection) -> None:
@@ -803,12 +857,15 @@ def reset_derived_tables(conn: sqlite3.Connection) -> None:
         "conversation_topics",
         "pointed_leads",
         "met_people",
+        "thread_remark_seen",
         "thread_remarks",
         "thread_flags",
         "player_items",
         "place_notices",
         "person_exchanges",
         "person_player_answers",
+        "generated_requests",
+        "player_request_log",
         "person_requests",
         "person_details",
         "common_knowledge",

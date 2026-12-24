@@ -25,6 +25,8 @@ from methuselah.details_and_requests import (
     person_remembered_answers,
     person_request_states,
     person_requests_defs,
+    pick_eligible_request_question,
+    request_can_reach_player,
 )
 from methuselah.events import EventLog
 from methuselah.friendship import (
@@ -2285,13 +2287,14 @@ def _match_person_request(
     q_tokens = _extract_subject_tokens(positive_text)
     explicit_help = bool(_REQUEST_ASK_RE.search(positive_text))
 
+    best_match: tuple[int, dict[str, Any], dict[str, Any] | None] | None = None
     for rd in defs:
         rid = str(rd["id"])
         st = states.get(rid)
         if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
             continue
-        eligible = is_request_eligible(
-            conn, npc_row, rd, player_id=player_id, place_id=place_id, sim_time=sim_time
+        eligible = request_can_reach_player(
+            conn, npc_row, rd, player_id=player_id, place_id=place_id, sim_time=sim_time, allow_unspoken=True
         )
         if st is None and not eligible:
             continue
@@ -2299,12 +2302,16 @@ def _match_person_request(
             f"{rd.get('title', '')} {rd.get('pitch', '')} {rd.get('scene_cue', '')}"
         )
         overlap = q_tokens & req_tokens
+        score = len(overlap)
         if (
-            len(overlap) >= 2
-            or (explicit_help and len(overlap) >= 1)
+            score >= 2
+            or (explicit_help and score >= 1)
             or (explicit_help and (eligible or st is not None) and is_request_spoken(rd))
         ):
-            return rd, st
+            if best_match is None or score > best_match[0]:
+                best_match = (score, rd, st)
+    if best_match is not None:
+        return best_match[1], best_match[2]
     for rd in reversed(defs):
         rid = str(rd["id"])
         st = states.get(rid)
@@ -2332,14 +2339,12 @@ def _pick_proactive_request(
         return None
     states = person_request_states(conn, str(npc_row["id"]))
     for rd in defs:
-        if not is_request_spoken(rd):
-            continue
         rid = str(rd["id"])
         st = states.get(rid)
         if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
             continue
-        if is_request_eligible(
-            conn, npc_row, rd, player_id=player_id, place_id=place_id, sim_time=sim_time
+        if request_can_reach_player(
+            conn, npc_row, rd, player_id=player_id, place_id=place_id, sim_time=sim_time, allow_unspoken=False
         ):
             return rd, st
     return None
@@ -2458,7 +2463,7 @@ def _build_refusal_beat(
                     actor_id=str(npc_row["id"]),
                     location_id=place_id,
                     visibility="public",
-                    payload={"request_id": rid, "person_id": str(npc_row["id"])},
+                    payload={"request_id": rid, "person_id": str(npc_row["id"]), "player_id": player_id},
                 )
             surfaced_req = _format_request_for_talk(rd, st["status"] if st is not None else "raised")
             return (
@@ -2471,20 +2476,25 @@ def _build_refusal_beat(
                 surfaced_req,
             )
 
-        defs = person_requests_defs(npc_row)
-        answered_qs = {a["question"] for a in person_remembered_answers(conn, str(npc_row["id"]))}
-        for rd in defs:
-            q = str(rd.get("ask_player") or "").strip()
-            if q and q not in answered_qs:
-                return (
-                    {
-                        "flat_refusals_so_far": 2,
-                        "kind": "ask_player",
-                        "question": q,
-                        "cue": f"Stop declining and ask the player a direct question instead: {q}",
-                    },
-                    None,
-                )
+        q_hit = pick_eligible_request_question(
+            conn,
+            npc_row,
+            player_id=player_id,
+            place_id=place_id,
+            sim_time=sim_time,
+        )
+        if q_hit is not None:
+            q_rd, q = q_hit
+            return (
+                {
+                    "flat_refusals_so_far": 2,
+                    "kind": "ask_player",
+                    "request_id": str(q_rd["id"]),
+                    "question": q,
+                    "cue": f"Stop declining and ask the player a direct question instead: {q}",
+                },
+                None,
+            )
 
         for facet in ("complaint", "pleasure", "ambition", "origin"):
             val = str(life.get(facet) or "").strip()
@@ -3467,7 +3477,7 @@ def execute_talk(
                         actor_id=str(npc["id"]),
                         location_id=player_row["location_id"],
                         visibility="public",
-                        payload={"request_id": rid, "person_id": str(npc["id"])},
+                        payload={"request_id": rid, "person_id": str(npc["id"]), "player_id": str(player_row["id"])},
                     )
                 pitch = str(rd.get("pitch") or "").strip()
                 ask_q = str(rd.get("ask_player") or "").strip()
@@ -3615,6 +3625,7 @@ def execute_talk(
                     visibility="public",
                     payload={
                         "person_id": str(npc["id"]),
+                        "player_id": str(player_row["id"]),
                         "request_id": rid,
                         "question": ask_q,
                         "answer": encode_stored_detail(positive_text[:300]),
@@ -3637,8 +3648,8 @@ def execute_talk(
         if outcome == "no_answer":
             outcome = "answered"
 
-    # Proactively surface an active personal request on greeting or follow-up talk (without altering spoken greeting)
-    if surfaced_request is None and proactive_req is not None and outcome in ("greeting", "answered", "small_talk"):
+    # Proactively surface an active personal request on greeting, answered talk, small talk, or warm social moments
+    if surfaced_request is None and proactive_req is not None and outcome in ("greeting", "answered", "small_talk", "social_moment"):
         rd, st = proactive_req
         rid = str(rd["id"])
         if st is None and (pure_greeting or already_met):
@@ -3648,7 +3659,7 @@ def execute_talk(
                 actor_id=str(npc["id"]),
                 location_id=player_row["location_id"],
                 visibility="public",
-                payload={"request_id": rid, "person_id": str(npc["id"])},
+                payload={"request_id": rid, "person_id": str(npc["id"]), "player_id": str(player_row["id"])},
             )
             surfaced_request = _format_request_for_talk(rd, "raised")
         elif st is not None:

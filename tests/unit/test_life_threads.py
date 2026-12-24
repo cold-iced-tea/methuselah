@@ -51,16 +51,40 @@ def _advance_to_window(eng: Engine, *, weekday: str, hour: int, minute: int = 15
             if delta > 0:
                 eng.wait(f"{delta}m", through=True)
             return
-        # Jump to next day at 06:30
-        mins_left_today = (1440 - cur_min) + 6 * 60 + 30
+        # Jump to next day at 00:05
+        mins_left_today = (1440 - cur_min) + 5
         eng.wait(f"{mins_left_today}m", through=True)
     raise AssertionError(f"Could not reach {weekday} {hour:02d}:{minute:02d}")
 
 
+def _expose_request(eng: Engine, req_id: str) -> None:
+    """Follow 7a: expose a request to the current player via talk (spoken) or look (unspoken)."""
+    from methuselah.details_and_requests import find_request_by_id, is_request_spoken, player_request_exposure
+
+    player_id = eng._player_row()["id"]
+    if player_request_exposure(eng.conn, player_id, req_id) is not None:
+        return
+    found = find_request_by_id(eng.conn, req_id)
+    assert found is not None, f"Unknown request {req_id}"
+    npc_row, rd = found
+    if not is_request_spoken(rd):
+        eng.look()
+        return
+    eng.talk(str(npc_row["id"]), topic="hello")
+    if player_request_exposure(eng.conn, player_id, req_id) is None:
+        eng.talk(str(npc_row["id"]), topic=f"need help with {rd.get('title') or req_id}")
+
+
 def _do_request(eng: Engine, req_id: str) -> dict:
+    _expose_request(eng, req_id)
     prop = eng.propose_request_do(req_id)
     conf = eng.confirm(prop["proposal_id"], by_player=f"Do {req_id}")
     return conf["result"]
+
+
+def _resolve_request(eng: Engine, req_id: str, *, status: str) -> dict:
+    _expose_request(eng, req_id)
+    return eng.resolve_request_direct(req_id, status=status)
 
 
 class LifeThreadsTests(unittest.TestCase):
@@ -83,8 +107,8 @@ class LifeThreadsTests(unittest.TestCase):
             with self.assertRaises(RefusalError):
                 eng.propose_request_do("ishaan-loft-echo-check")
 
-            # Day 2 (Thu): Ishaan pitches Step 1, never exposes Steps 2-4
-            _advance_to_window(eng, weekday="thu", hour=9, minute=0, min_days=2)
+            # Day 32+ (Thu): Ishaan pitches Step 1, never exposes Steps 2-4
+            _advance_to_window(eng, weekday="thu", hour=9, minute=0, min_days=32)
             t1 = eng.talk("ishaan-okafor", topic="hello")
             self.assertEqual((t1.get("request") or {}).get("id"), "ishaan-loft-echo-check")
             sc = eng.scene()
@@ -148,7 +172,7 @@ class LifeThreadsTests(unittest.TestCase):
         db = self.scratch / "t2-adaeze.db"
         with Engine(db) as eng:
             eng.new_campaign(seed=102, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="thu", hour=9, minute=0, min_days=2)
+            _advance_to_window(eng, weekday="thu", hour=9, minute=0, min_days=32)
             _walk_to(eng, "tram-gate-occator")
             _do_request(eng, "adaeze-quiet-hours-count")
 
@@ -181,7 +205,7 @@ class LifeThreadsTests(unittest.TestCase):
         db = self.scratch / "t12-compromise.db"
         with Engine(db) as eng:
             eng.new_campaign(seed=103, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="thu", hour=8, minute=30, min_days=2)
+            _advance_to_window(eng, weekday="thu", hour=8, minute=30, min_days=32)
             _walk_to(eng, "air-plant-annex")
             _do_request(eng, "ishaan-loft-echo-check")
             _walk_to(eng, "tram-gate-occator")
@@ -219,11 +243,11 @@ class LifeThreadsTests(unittest.TestCase):
         db1 = self.scratch / "t12-refuse.db"
         with Engine(db1) as eng:
             eng.new_campaign(seed=104, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="thu", hour=9, minute=0, min_days=2)
+            _advance_to_window(eng, weekday="thu", hour=9, minute=0, min_days=32)
             _walk_to(eng, "air-plant-annex")
-            eng.resolve_request_direct("ishaan-loft-echo-check", status="refused")
+            _resolve_request(eng, "ishaan-loft-echo-check", status="refused")
             _walk_to(eng, "tram-gate-occator")
-            eng.resolve_request_direct("adaeze-quiet-hours-count", status="refused")
+            _resolve_request(eng, "adaeze-quiet-hours-count", status="refused")
 
             _advance_to_window(eng, weekday="wed", hour=9, minute=0, min_days=6)
             _walk_to(eng, "air-plant-annex")
@@ -245,11 +269,11 @@ class LifeThreadsTests(unittest.TestCase):
         db2 = self.scratch / "t12-fail.db"
         with Engine(db2) as eng:
             eng.new_campaign(seed=105, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="thu", hour=9, minute=0, min_days=2)
+            _advance_to_window(eng, weekday="thu", hour=9, minute=0, min_days=32)
             _walk_to(eng, "air-plant-annex")
-            eng.resolve_request_direct("ishaan-loft-echo-check", status="failed")
+            _resolve_request(eng, "ishaan-loft-echo-check", status="failed")
             _walk_to(eng, "tram-gate-occator")
-            eng.resolve_request_direct("adaeze-quiet-hours-count", status="failed")
+            _resolve_request(eng, "adaeze-quiet-hours-count", status="failed")
 
             _advance_to_window(eng, weekday="thu", hour=9, minute=0, min_days=7)
             _walk_to(eng, "air-plant-annex")
@@ -259,11 +283,11 @@ class LifeThreadsTests(unittest.TestCase):
             eng.rebuild()
             self.assertTrue(eng.check(storyteller=True)["ok"])
 
-        # 3. Untouched slow drift (4 weeks) + anchor death closes open requests cleanly
+        # 3. Untouched slow drift (Day 32 + 48 = Day 80) + anchor death closes open requests cleanly
         db3 = self.scratch / "t12-drift-death.db"
         with Engine(db3) as eng:
             eng.new_campaign(seed=106, content_dir=REAL_CONTENT, clock_mode="test")
-            eng.wait("28d", through=True)
+            eng.wait("82d", through=True)
             st_i = eng.conn.execute("SELECT status FROM person_requests WHERE request_id = 'ishaan-loft-echo-check'").fetchone()
             st_a = eng.conn.execute("SELECT status FROM person_requests WHERE request_id = 'adaeze-quiet-hours-count'").fetchone()
             self.assertEqual(st_i["status"], "drifted")
@@ -274,7 +298,7 @@ class LifeThreadsTests(unittest.TestCase):
         db4 = self.scratch / "t1-death.db"
         with Engine(db4) as eng:
             eng.new_campaign(seed=107, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="thu", hour=9, minute=0, min_days=2)
+            _advance_to_window(eng, weekday="thu", hour=9, minute=0, min_days=32)
             _walk_to(eng, "air-plant-annex")
             eng.talk("ishaan-okafor", topic="hello")  # raises ishaan-loft-echo-check
             with eng._write_tx():
@@ -304,7 +328,7 @@ class LifeThreadsTests(unittest.TestCase):
             eng.confirm(p_reg["proposal_id"])
 
             # Complete Ishaan Step 1 as original player
-            _advance_to_window(eng, weekday="thu", hour=9, minute=0, min_days=2)
+            _advance_to_window(eng, weekday="thu", hour=9, minute=0, min_days=32)
             _walk_to(eng, "air-plant-annex")
             _do_request(eng, "ishaan-loft-echo-check")
 
@@ -399,7 +423,7 @@ class LifeThreadsTests(unittest.TestCase):
         db = self.scratch / "t4-happy.db"
         with Engine(db) as eng:
             eng.new_campaign(seed=109, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=3)
+            _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=18)
             _walk_to(eng, "old-company-decks-1")
             hi = eng.talk("emeka-sorensen", topic="hello")
             self.assertIsNone(hi.get("request"))  # spoken=false!
@@ -425,9 +449,9 @@ class LifeThreadsTests(unittest.TestCase):
             # Amara remarks ONCE about bay four stopping barking
             _advance_to_window(eng, weekday="sun", hour=9, minute=0)
             _walk_to(eng, "docks-concourse")
-            at1 = eng.talk("amara-ndiaye", topic="hello")
+            at1 = eng.talk("amara-ndiaye", topic="bay four")
             self.assertTrue(any("bay four" in t["says"].lower() for t in at1["topics"]))
-            at2 = eng.talk("amara-ndiaye", topic="hello")
+            at2 = eng.talk("amara-ndiaye", topic="bay four")
             self.assertFalse(any("bay four" in t["says"].lower() for t in at2["topics"]))
             eng.rebuild()
             self.assertTrue(eng.check(storyteller=True)["ok"])
@@ -436,13 +460,13 @@ class LifeThreadsTests(unittest.TestCase):
         db2 = self.scratch / "t4-fail-refuse.db"
         with Engine(db2) as eng:
             eng.new_campaign(seed=110, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=3)
+            _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=18)
             _walk_to(eng, "old-company-decks-1")
-            eng.resolve_request_direct("emeka-rack-dust-wipe", status="failed")
+            _resolve_request(eng, "emeka-rack-dust-wipe", status="failed")
             _advance_to_window(eng, weekday="sun", hour=19, minute=0, min_days=2)
             _do_request(eng, "emeka-bay-four-dry-cloths")
             _advance_to_window(eng, weekday="thu", hour=19, minute=0, min_days=4)
-            eng.resolve_request_direct("emeka-bay-four-whistle", status="refused")
+            _resolve_request(eng, "emeka-bay-four-whistle", status="refused")
             self.assertTrue(any("caution cloth" in pn["text"].lower() for pn in eng.look().get("place_notices", [])))
             eng.rebuild()
             self.assertTrue(eng.check(storyteller=True)["ok"])
@@ -451,9 +475,9 @@ class LifeThreadsTests(unittest.TestCase):
         db3 = self.scratch / "t4-refuse1.db"
         with Engine(db3) as eng:
             eng.new_campaign(seed=111, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=3)
+            _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=18)
             _walk_to(eng, "old-company-decks-1")
-            eng.resolve_request_direct("emeka-rack-dust-wipe", status="refused")
+            _resolve_request(eng, "emeka-rack-dust-wipe", status="refused")
             _advance_to_window(eng, weekday="tue", hour=19, minute=0, min_days=4)
             _do_request(eng, "emeka-midnight-double-check")
             eng.rebuild()
@@ -467,7 +491,7 @@ class LifeThreadsTests(unittest.TestCase):
         db_yes = self.scratch / "t7-yes.db"
         with Engine(db_yes) as eng:
             eng.new_campaign(seed=112, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="thu", hour=14, minute=0, min_days=2)
+            _advance_to_window(eng, weekday="thu", hour=14, minute=0, min_days=72)
             _walk_to(eng, "middle-rings-plaza")
             _do_request(eng, "leocadia-ginger-tea")
 
@@ -491,9 +515,9 @@ class LifeThreadsTests(unittest.TestCase):
         db_no = self.scratch / "t7-no.db"
         with Engine(db_no) as eng:
             eng.new_campaign(seed=113, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="thu", hour=14, minute=0, min_days=2)
+            _advance_to_window(eng, weekday="thu", hour=14, minute=0, min_days=72)
             _walk_to(eng, "middle-rings-plaza")
-            eng.resolve_request_direct("leocadia-ginger-tea", status="failed")
+            _resolve_request(eng, "leocadia-ginger-tea", status="failed")
 
             # After only 3 days, mint tea blunder has NOT unlocked sample ledger yet!
             _advance_to_window(eng, weekday="sun", hour=15, minute=0, min_days=3)
@@ -512,7 +536,7 @@ class LifeThreadsTests(unittest.TestCase):
 
             _walk_to(eng, "hiring-hall")
             self.assertTrue(any("bookkeeping" in pn["text"].lower() for pn in eng.look().get("place_notices", [])))
-            ct = eng.talk("chidi-okonkwo", topic="hello")
+            ct = eng.talk("chidi-okonkwo", topic="bookkeeping")
             self.assertTrue(any("bookkeeping card" in t["says"].lower() for t in ct["topics"]))
             eng.rebuild()
             self.assertTrue(eng.check(storyteller=True)["ok"])
@@ -521,9 +545,9 @@ class LifeThreadsTests(unittest.TestCase):
         db_ref = self.scratch / "t7-ref.db"
         with Engine(db_ref) as eng:
             eng.new_campaign(seed=114, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="thu", hour=14, minute=0, min_days=2)
+            _advance_to_window(eng, weekday="thu", hour=14, minute=0, min_days=72)
             _walk_to(eng, "middle-rings-plaza")
-            eng.resolve_request_direct("leocadia-ginger-tea", status="refused")
+            _resolve_request(eng, "leocadia-ginger-tea", status="refused")
             _advance_to_window(eng, weekday="thu", hour=14, minute=0, min_days=7)
             _do_request(eng, "leocadia-bench-retry")
             eng.rebuild()
@@ -553,7 +577,7 @@ class LifeThreadsTests(unittest.TestCase):
         with Engine(db_f) as eng:
             eng.new_campaign(seed=116, content_dir=REAL_CONTENT, clock_mode="test")
             _advance_to_window(eng, weekday="tue", hour=15, minute=30)
-            eng.resolve_request_direct("wanjiru-dried-chili", status="failed")
+            _resolve_request(eng, "wanjiru-dried-chili", status="failed")
             _advance_to_window(eng, weekday="sat", hour=16, minute=0, min_days=4)
             _do_request(eng, "wanjiru-paprika-redemption")
             eng.rebuild()
@@ -563,7 +587,7 @@ class LifeThreadsTests(unittest.TestCase):
         with Engine(db_r) as eng:
             eng.new_campaign(seed=117, content_dir=REAL_CONTENT, clock_mode="test")
             _advance_to_window(eng, weekday="tue", hour=15, minute=30)
-            eng.resolve_request_direct("wanjiru-dried-chili", status="refused")
+            _resolve_request(eng, "wanjiru-dried-chili", status="refused")
             _advance_to_window(eng, weekday="sun", hour=16, minute=0, min_days=5)
             _do_request(eng, "wanjiru-mild-week-followup")
             eng.rebuild()
@@ -574,7 +598,7 @@ class LifeThreadsTests(unittest.TestCase):
         db = self.scratch / "t5-main.db"
         with Engine(db) as eng:
             eng.new_campaign(seed=118, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="sat", hour=8, minute=0, min_days=4)
+            _advance_to_window(eng, weekday="sat", hour=8, minute=0, min_days=110)
             _walk_to(eng, "old-company-decks-3")
             # Unspoken Step 1 noticed in scene, never pitched on greeting
             self.assertIsNone(eng.talk("jorgen-maki", topic="hello").get("request"))
@@ -593,9 +617,9 @@ class LifeThreadsTests(unittest.TestCase):
             db_x = self.scratch / f"t5-{st_kind}.db"
             with Engine(db_x) as eng:
                 eng.new_campaign(seed=119, content_dir=REAL_CONTENT, clock_mode="test")
-                _advance_to_window(eng, weekday="sat", hour=8, minute=0, min_days=4)
+                _advance_to_window(eng, weekday="sat", hour=8, minute=0, min_days=110)
                 _walk_to(eng, "old-company-decks-3")
-                eng.resolve_request_direct("jorgen-paper-book", status=st_kind)
+                _resolve_request(eng, "jorgen-paper-book", status=st_kind)
                 eng.wait(f"{d_wait}d", through=True)
                 _advance_to_window(eng, weekday="fri" if d_wait == 6 else "wed", hour=8, minute=30)
                 _do_request(eng, req_next)
@@ -611,7 +635,7 @@ class LifeThreadsTests(unittest.TestCase):
             db = self.scratch / f"t6-{branch_name}.db"
             with Engine(db) as eng:
                 eng.new_campaign(seed=120, content_dir=REAL_CONTENT, clock_mode="test")
-                _advance_to_window(eng, weekday="sun", hour=14, minute=30, min_days=5)
+                _advance_to_window(eng, weekday="sun", hour=14, minute=30, min_days=64)
                 _walk_to(eng, "repair-yard")
                 _do_request(eng, "petra-chalk-sticks")
                 _advance_to_window(eng, weekday="thu", hour=15, minute=0, min_days=4)
@@ -636,9 +660,9 @@ class LifeThreadsTests(unittest.TestCase):
             db_x = self.scratch / f"t6-{st_kind}.db"
             with Engine(db_x) as eng:
                 eng.new_campaign(seed=121, content_dir=REAL_CONTENT, clock_mode="test")
-                _advance_to_window(eng, weekday="sun", hour=14, minute=30, min_days=5)
+                _advance_to_window(eng, weekday="sun", hour=14, minute=30, min_days=64)
                 _walk_to(eng, "repair-yard")
-                eng.resolve_request_direct("petra-chalk-sticks", status=st_kind)
+                _resolve_request(eng, "petra-chalk-sticks", status=st_kind)
                 _advance_to_window(eng, weekday=wd, hour=15, minute=0, min_days=d_wait)
                 _do_request(eng, req_next)
                 eng.rebuild()
@@ -649,7 +673,7 @@ class LifeThreadsTests(unittest.TestCase):
         db = self.scratch / "t8-main.db"
         with Engine(db) as eng:
             eng.new_campaign(seed=122, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="mon", hour=9, minute=30, min_days=6)
+            _advance_to_window(eng, weekday="mon", hour=9, minute=30, min_days=134)
             _walk_to(eng, "clinic-spinning-ward")
             _do_request(eng, "sunniva-soft-hairbands")
             _advance_to_window(eng, weekday="fri", hour=10, minute=0, min_days=4)
@@ -667,9 +691,9 @@ class LifeThreadsTests(unittest.TestCase):
             db_x = self.scratch / f"t8-{st_kind}.db"
             with Engine(db_x) as eng:
                 eng.new_campaign(seed=123, content_dir=REAL_CONTENT, clock_mode="test")
-                _advance_to_window(eng, weekday="mon", hour=9, minute=30, min_days=6)
+                _advance_to_window(eng, weekday="mon", hour=9, minute=30, min_days=134)
                 _walk_to(eng, "clinic-spinning-ward")
-                eng.resolve_request_direct("sunniva-soft-hairbands", status=st_kind)
+                _resolve_request(eng, "sunniva-soft-hairbands", status=st_kind)
                 _advance_to_window(eng, weekday=wd, hour=10, minute=0, min_days=d_wait)
                 _do_request(eng, req_next)
                 eng.rebuild()
@@ -680,7 +704,7 @@ class LifeThreadsTests(unittest.TestCase):
         db = self.scratch / "t9-main.db"
         with Engine(db) as eng:
             eng.new_campaign(seed=124, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="mon", hour=10, minute=30, min_days=6)
+            _advance_to_window(eng, weekday="mon", hour=10, minute=30, min_days=160)
             _walk_to(eng, "berths-north")
             _do_request(eng, "mariam-cardamom-pods")
             _advance_to_window(eng, weekday="fri", hour=11, minute=0, min_days=4)
@@ -699,9 +723,9 @@ class LifeThreadsTests(unittest.TestCase):
             db_x = self.scratch / f"t9-{st_kind}.db"
             with Engine(db_x) as eng:
                 eng.new_campaign(seed=125, content_dir=REAL_CONTENT, clock_mode="test")
-                _advance_to_window(eng, weekday="mon", hour=10, minute=30, min_days=6)
+                _advance_to_window(eng, weekday="mon", hour=10, minute=30, min_days=160)
                 _walk_to(eng, "berths-north")
-                eng.resolve_request_direct("mariam-cardamom-pods", status=st_kind)
+                _resolve_request(eng, "mariam-cardamom-pods", status=st_kind)
                 _advance_to_window(eng, weekday=wd, hour=11, minute=0, min_days=d_wait)
                 _do_request(eng, req_next)
                 eng.rebuild()
@@ -753,7 +777,7 @@ class LifeThreadsTests(unittest.TestCase):
                 eng.new_campaign(seed=128, content_dir=REAL_CONTENT, clock_mode="test")
                 _advance_to_window(eng, weekday="tue", hour=8, minute=30)
                 _walk_to(eng, "docks-concourse")
-                eng.resolve_request_direct("amara-lift-parcel-swap", status=st_kind)
+                _resolve_request(eng, "amara-lift-parcel-swap", status=st_kind)
                 _advance_to_window(eng, weekday=wd, hour=9, minute=0, min_days=d_wait)
                 _do_request(eng, req_next)
                 eng.rebuild()
@@ -806,7 +830,7 @@ class LifeThreadsTests(unittest.TestCase):
                 _keep_tunde_on_ceres(eng)
                 _advance_to_window(eng, weekday="fri", hour=14, minute=30, min_days=3)
                 _walk_to(eng, "docks-concourse")
-                eng.resolve_request_direct("tunde-mag-boot-patch", status=st_kind)
+                _resolve_request(eng, "tunde-mag-boot-patch", status=st_kind)
                 _advance_to_window(eng, weekday=wd, hour=15, minute=0, min_days=d_wait)
                 _do_request(eng, req_next)
                 eng.rebuild()
@@ -821,7 +845,7 @@ class LifeThreadsTests(unittest.TestCase):
             db = self.scratch / f"t12-{branch_name}.db"
             with Engine(db) as eng:
                 eng.new_campaign(seed=131, content_dir=REAL_CONTENT, clock_mode="test")
-                _advance_to_window(eng, weekday="sat", hour=13, minute=30, min_days=4)
+                _advance_to_window(eng, weekday="sat", hour=13, minute=30, min_days=96)
                 _walk_to(eng, "hiring-hall")
                 _do_request(eng, "chidi-chalk-update")
                 _advance_to_window(eng, weekday="wed", hour=14, minute=0, min_days=4)
@@ -842,9 +866,9 @@ class LifeThreadsTests(unittest.TestCase):
             db_x = self.scratch / f"t12-{st_kind}.db"
             with Engine(db_x) as eng:
                 eng.new_campaign(seed=132, content_dir=REAL_CONTENT, clock_mode="test")
-                _advance_to_window(eng, weekday="sat", hour=13, minute=30, min_days=4)
+                _advance_to_window(eng, weekday="sat", hour=13, minute=30, min_days=96)
                 _walk_to(eng, "hiring-hall")
-                eng.resolve_request_direct("chidi-chalk-update", status=st_kind)
+                _resolve_request(eng, "chidi-chalk-update", status=st_kind)
                 _advance_to_window(eng, weekday=wd, hour=14, minute=0, min_days=d_wait)
                 _do_request(eng, req_next)
                 eng.rebuild()
@@ -901,6 +925,370 @@ class LifeThreadsTests(unittest.TestCase):
             _walk_to(eng, "docks-concourse")
             res_ok = _do_request(eng, "amara-lift-parcel-swap")
             self.assertEqual(res_ok["status"], "done")
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+    # ---------- Seventh Review Finding 7 (7a, 7b, 7c) Dedicated Tests ----------
+
+    def test_7a_unraised_and_unnoticed_requests_refused_without_leaking_existence(self) -> None:
+        """7a: request do/refuse/fail/answer refuse unraised spoken & unnoticed unspoken requests uniformly with 'Unknown request'."""
+        for sealed in (False, True):
+            db = self.scratch / f"7a-sealed-{sealed}.db"
+            with Engine(db) as eng:
+                eng.new_campaign(seed=201, content_dir=REAL_CONTENT, clock_mode="test", sealed=sealed)
+                _advance_to_window(eng, weekday="tue", hour=15, minute=15)
+                self.assertEqual(eng.list_requests()["requests"], [])
+
+                # Spoken request (wanjiru-dried-chili) NOT raised yet -> every verb says exactly 'Unknown request'
+                w_ref = str(
+                    eng.conn.execute("SELECT opaque_ref FROM people WHERE id = 'wanjiru-lindqvist'").fetchone()["opaque_ref"]
+                )
+                w_tok = w_ref if sealed else "wanjiru-lindqvist"
+                for fn in (
+                    lambda: eng.propose_request_do("wanjiru-dried-chili"),
+                    lambda: eng.resolve_request_direct("wanjiru-dried-chili", status="refused"),
+                    lambda: eng.resolve_request_direct("wanjiru-dried-chili", status="failed"),
+                    lambda: eng.answer_person_question(w_tok, text="yes", request_id="wanjiru-dried-chili"),
+                ):
+                    with self.assertRaises(RefusalError) as ctx:
+                        fn()
+                    self.assertEqual(str(ctx.exception), "Unknown request")
+
+                # Once Wanjiru raises it in talk, request list and request do work cleanly
+                t = eng.talk(w_tok, topic="hello")
+                self.assertEqual((t.get("request") or {}).get("id"), "wanjiru-dried-chili")
+                self.assertEqual([r["id"] for r in eng.list_requests()["requests"]], ["wanjiru-dried-chili"])
+                prop = eng.propose_request_do("wanjiru-dried-chili")
+                eng.confirm(prop["proposal_id"], by_player="Fetch the chili")
+
+                # Unspoken request (emeka-rack-dust-wipe) CANNOT be acted on before look/scene notices it!
+                _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=18)
+                _walk_to(eng, "old-company-decks-1")
+                with self.assertRaises(RefusalError) as ctx2:
+                    eng.propose_request_do("emeka-rack-dust-wipe")
+                self.assertEqual(str(ctx2.exception), "Unknown request")
+                # After look() notices the unspoken cue, request do succeeds!
+                lk = eng.look()
+                self.assertIn("emeka-rack-dust-wipe", [n["id"] for n in lk.get("noticed", [])])
+                prop2 = eng.propose_request_do("emeka-rack-dust-wipe")
+                self.assertEqual(eng.confirm(prop2["proposal_id"], by_player="Wipe the rack")["result"]["status"], "done")
+                eng.rebuild()
+                self.assertTrue(eng.check(storyteller=not sealed)["ok"])
+
+    def test_7b_every_table_scoped_stranger_knows_nothing_heir_knows_plausible_handoff(self) -> None:
+        """7b: Requests, answers, details, remarks, items, and facts belong to one player; stranger knows nothing, heir gets plausible handoff."""
+        # Case A: No heir -> stranger new-arrival-1 starts completely blank
+        db_str = self.scratch / "7b-stranger.db"
+        with Engine(db_str) as eng:
+            eng.new_campaign(seed=202, content_dir=REAL_CONTENT, clock_mode="test", sealed=True)
+            _advance_to_window(eng, weekday="tue", hour=8, minute=30)
+            _walk_to(eng, "docks-concourse")
+            eng.talk("amara-ndiaye" if False else "satchel", topic="hello")
+            eng.answer_person_question("Amara Ndiaye", text="A jar of singing crickets.")
+            eng.add_person_detail("Amara Ndiaye", subject="tastes", text="Keeps salted peanuts in her vest pocket.")
+            _do_request(eng, "amara-lift-parcel-swap")
+
+            # Also complete Ishaan Path A Step 3 so a personal remark ("you carried...") is queued on Adaeze!
+            _advance_to_window(eng, weekday="thu", hour=9, minute=0, min_days=32)
+            _walk_to(eng, "air-plant-annex")
+            _do_request(eng, "ishaan-loft-echo-check")
+            _advance_to_window(eng, weekday="wed", hour=9, minute=0, min_days=5)
+            _do_request(eng, "ishaan-carry-choir-notes")
+
+            # Die with no heir -> new-arrival-1 takes over
+            old_pid = eng._player_row()["id"]
+            with eng._write_tx():
+                person_dies(eng.conn, eng.log, sim_time=eng._current_time(), person_id=old_pid, cause="accident")
+            self.assertEqual(eng._player_row()["id"], "new-arrival-1")
+            self.assertEqual(eng.list_requests()["requests"], [])
+            self.assertEqual(eng.list_person_details()["people"], [])
+            # Walking to Docks Concourse: Amara has NO leaked remembered_answers, details, or requests for stranger!
+            _walk_to(eng, "docks-concourse")
+            sc_s = eng.scene()
+            amara_s = [p for p in sc_s["people"] if p.get("remembered_answers") or p.get("details") or p.get("requests")]
+            self.assertEqual(amara_s, [])
+            # Walking to Tram Gate: Adaeze does NOT accuse stranger new-arrival-1 of carrying Ishaan's echo sheet!
+            _walk_to(eng, "tram-gate-occator")
+            a_row = eng.conn.execute("SELECT opaque_ref FROM people WHERE id = 'adaeze-rao'").fetchone()
+            a_talk = eng.talk(str(a_row["opaque_ref"]), topic="choir")
+            self.assertFalse(any("hear you carried" in t["says"].lower() for t in a_talk["topics"]))
+            # Stranger cannot act on Kash's completed request either
+            with self.assertRaises(RefusalError) as ctx:
+                eng.propose_request_do("amara-lift-parcel-swap")
+            self.assertEqual(str(ctx.exception), "Unknown request")
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=False)["ok"])
+
+        # Case B: Named heir (amara-ndiaye) inherits non-private facts, safe details, and estate keepsakes,
+        # but NOT keep_source_private secrets and NOT unasked open requests (7a still holds!).
+        db_heir = self.scratch / "7b-heir.db"
+        with Engine(db_heir) as eng:
+            eng.new_campaign(seed=203, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="tue", hour=8, minute=15)
+            # Learn a private-source secret from Dov (keep_source_private=1)
+            _walk_to(eng, "old-company-decks-3")
+            eng.talk("dov-amadi", topic="I was offered your berth on Patient Margin")
+            # Learn a non-private fact at Port Office + meet Sunniva & record a safe detail
+            _walk_to(eng, "port-office")
+            p_chk = eng.propose_act("check-public-filing")
+            eng.confirm(p_chk["proposal_id"], by_player="Check filing")
+            _walk_to(eng, "clinic-spinning-ward")
+            eng.talk("sunniva-achebe", topic="hello")
+            eng.add_person_detail("sunniva-achebe", subject="habits", text="Taps her pen twice before signing charts.")
+            # Raise Wanjiru's chili request (leaving it OPEN/uncompleted!)
+            _advance_to_window(eng, weekday="tue", hour=15, minute=15)
+            _walk_to(eng, "wanjiru-counter")
+            eng.talk("wanjiru-lindqvist", topic="hello")
+            # Name Amara as heir and die
+            _advance_to_window(eng, weekday="wed", hour=9, minute=0)
+            _walk_to(eng, "docks-concourse")
+            eng.talk("amara-ndiaye", topic="hello")
+            p_h = eng.propose_heir_name("amara-ndiaye")
+            eng.confirm(p_h["proposal_id"], by_player="Name Amara heir")
+            old_pid = eng._player_row()["id"]
+            with eng._write_tx():
+                person_dies(eng.conn, eng.log, sim_time=eng._current_time(), person_id=old_pid, cause="accident")
+            self.assertEqual(eng._player_row()["id"], "amara-ndiaye")
+            # Heir inherited safe detail Kash recorded about Sunniva (verified when visiting clinic!)
+            _walk_to(eng, "clinic-spinning-ward")
+            sun_dets = eng.list_person_details("sunniva-achebe")["details"]
+            self.assertTrue(any("taps her pen twice" in d["text"].lower() for d in sun_dets))
+            # Heir inherited non-private Port Office fact, NOT Dov's keep_source_private leak secret!
+            heir_facts = {
+                str(r["fact_id"])
+                for r in eng.conn.execute("SELECT fact_id FROM knowledge_claims WHERE person_id = 'amara-ndiaye'").fetchall()
+            }
+            self.assertIn("pm-inspection-pressurized", heir_facts)
+            self.assertNotIn("pm-seal-leaking-vacuum", heir_facts)
+            # Heir did NOT inherit Kash's uncompleted open request as already-raised (7a holds!)
+            _advance_to_window(eng, weekday="wed", hour=15, minute=30)
+            _walk_to(eng, "wanjiru-counter")
+            with self.assertRaises(RefusalError) as ctx:
+                eng.propose_request_do("wanjiru-dried-chili")
+            self.assertEqual(str(ctx.exception), "Unknown request")
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+    def test_7c_six_month_spread_start_triggers_and_nine_week_voyage_return(self) -> None:
+        """7c: Start triggers open delayed threads early when engaged; 9-week voyage returns to drift news + open Months 2-6 threads."""
+        # 1. Early start_triggers: stranger on Talk 1 does NOT get an errand desk,
+        #    while spending time with Ishaan (3 conversations) opens Step 1 naturally!
+        db_early = self.scratch / "7c-early.db"
+        with Engine(db_early) as eng:
+            eng.new_campaign(seed=204, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="wed", hour=9, minute=0, min_days=1)
+            _walk_to(eng, "air-plant-annex")
+            t1 = eng.talk("ishaan-okafor", topic="hello")
+            self.assertIsNone(t1.get("request"))  # Not an errand desk for a stranger on Turn 1!
+            eng.talk("ishaan-okafor", topic="work")
+            eng.talk("ishaan-okafor", topic="music")
+            t4 = eng.talk("ishaan-okafor", topic="hello")
+            self.assertEqual((t4.get("request") or {}).get("id"), "ishaan-loft-echo-check")
+
+        # 2. Nine-week absence (63 days): early threads drift to named helpers with world remarks heard ONCE on return,
+        #    while Months 2-6 threads (Ishaan, Adaeze, Petra, Leocadia, Chidi, Jorgen, Sunniva, Mariam) are still open!
+        db_voy = self.scratch / "7c-voyage.db"
+        with Engine(db_voy) as eng:
+            eng.new_campaign(seed=205, content_dir=REAL_CONTENT, clock_mode="test")
+            eng.wait("63d", through=True)
+            # Month-1 threads drifted with named helpers
+            st_w = eng.conn.execute("SELECT status FROM person_requests WHERE request_id = 'wanjiru-dried-chili'").fetchone()
+            self.assertEqual(st_w["status"], "drifted")
+            # Talking to Wanjiru on return hears what Meera did — ONCE!
+            _advance_to_window(eng, weekday="wed", hour=10, minute=0)
+            wt1 = eng.talk("wanjiru-lindqvist", topic="chili")
+            self.assertTrue(any("meera" in t["says"].lower() for t in wt1["topics"]), wt1["topics"])
+            wt2 = eng.talk("wanjiru-lindqvist", topic="chili")
+            self.assertFalse(any("meera saved my evening broth" in t["says"].lower() for t in wt2["topics"]))
+            # Months 2-6 threads are STILL open on return (Ishaan & Petra available right after Day 63!)
+            _advance_to_window(eng, weekday="thu", hour=9, minute=0)
+            _walk_to(eng, "air-plant-annex")
+            ti = eng.talk("ishaan-okafor", topic="hello")
+            self.assertEqual((ti.get("request") or {}).get("id"), "ishaan-loft-echo-check")
+            _advance_to_window(eng, weekday="thu", hour=15, minute=0)
+            _walk_to(eng, "repair-yard")
+            tp = eng.talk("petra-solis", topic="hello")
+            self.assertEqual((tp.get("request") or {}).get("id"), "petra-chalk-sticks")
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+    def test_7c_two_year_run_quarterly_variety_zero_repeats_and_ending_shapes_next(self) -> None:
+        """7c: 2-year run has >=4 people/quarter with new threads, 0 repeated words, rebuild ok, and endings shape next chapters."""
+        from methuselah.clock import parse_sim_time
+
+        db_2y = self.scratch / "7c-two-year.db"
+        with Engine(db_2y) as eng:
+            eng.new_campaign(seed=206, content_dir=REAL_CONTENT, clock_mode="test")
+            t0 = parse_sim_time(eng._current_time())
+            for _ in range(9):
+                eng.wait("82d", through=True)
+
+            # Every quarter Q1..Q8 must have >= 4 distinct residents starting something new
+            by_q: dict[int, set[str]] = {q: set() for q in range(1, 9)}
+            for prow in eng.conn.execute("SELECT id, requests_json FROM people WHERE is_player = 0").fetchall():
+                for rd in json.loads(prow["requests_json"] or "[]"):
+                    if rd.get("generated") or rd.get("requires_request") or rd.get("requires_any_request"):
+                        continue
+                    q = int(float(rd.get("min_day", 0) or 0) // 90) + 1
+                    if 1 <= q <= 8:
+                        by_q[q].add(str(prow["id"]))
+            gen_rows = eng.conn.execute(
+                "SELECT DISTINCT thread_id, person_id, source_circumstance, template_id, created_at FROM generated_requests"
+            ).fetchall()
+            self.assertGreaterEqual(len(gen_rows), 24)
+            for gr in gen_rows:
+                day = (parse_sim_time(gr["created_at"]) - t0).total_seconds() / 86400.0
+                q = int(day // 90) + 1
+                if 1 <= q <= 8:
+                    by_q[q].add(str(gr["person_id"]))
+            for q in range(1, 9):
+                self.assertGreaterEqual(len(by_q[q]), 4, f"Quarter {q} had only {len(by_q[q])} people: {by_q[q]}")
+
+            # Zero repeated titles, pitches, scene_cues, done/drift outcomes, notices, or bystander remarks!
+            seen: dict[str, str] = {}
+            for prow in eng.conn.execute("SELECT id, requests_json FROM people WHERE is_player = 0").fetchall():
+                for rd in json.loads(prow["requests_json"] or "[]"):
+                    texts = [rd.get(k) or "" for k in ("title", "pitch", "scene_cue")]
+                    out = rd.get("outcomes") or {}
+                    texts.extend([out.get("done") or "", out.get("drift") or ""])
+                    for ek in ("done_effects", "drift_effects"):
+                        for ef in rd.get(ek) or []:
+                            if ef.get("type") in ("place_notice", "bystander_remark"):
+                                texts.append(ef.get("text") or "")
+                    for txt in texts:
+                        norm = txt.strip().lower()
+                        if not norm:
+                            continue
+                        self.assertNotIn(norm, seen, f"Repeated text in {rd['id']} (already in {seen.get(norm)}): {txt}")
+                        seen[norm] = str(rd["id"])
+
+            eng.rebuild()
+            chk = eng.check(storyteller=True)
+            self.assertTrue(chk["ok"], chk["errors"])
+
+        # Ending of Thread 1 shapes Ishaan's next generated thread!
+        # Compare Path A (choir_echo_open) vs Drift (drifted_kofi_curtain -> aftermath_drifted_helper)
+        circs_by_ending: dict[str, tuple[str, str]] = {}
+        for mode in ("choir_open", "drifted"):
+            db_m = self.scratch / f"7c-shape-{mode}.db"
+            with Engine(db_m) as eng:
+                eng.new_campaign(seed=207, content_dir=REAL_CONTENT, clock_mode="test")
+                if mode == "choir_open":
+                    _advance_to_window(eng, weekday="thu", hour=9, minute=0, min_days=32)
+                    _walk_to(eng, "air-plant-annex")
+                    _do_request(eng, "ishaan-loft-echo-check")
+                    _advance_to_window(eng, weekday="wed", hour=9, minute=0, min_days=5)
+                    _do_request(eng, "ishaan-carry-choir-notes")
+                    _advance_to_window(eng, weekday="thu", hour=18, minute=0, min_days=6)
+                    _walk_to(eng, "inner-rings-commons")
+                    _do_request(eng, "ishaan-choir-echo-rehearsal")
+                    eng.wait("100d", through=True)
+                else:
+                    eng.wait("185d", through=True)
+                gr = eng.conn.execute(
+                    "SELECT source_circumstance, template_id FROM generated_requests WHERE person_id = 'ishaan-okafor' ORDER BY created_event_seq ASC LIMIT 1"
+                ).fetchone()
+                self.assertIsNotNone(gr, f"Expected generated next thread for Ishaan in mode {mode}")
+                circs_by_ending[mode] = (str(gr["source_circumstance"]), str(gr["template_id"]))
+        self.assertEqual(circs_by_ending["choir_open"][0], "aftermath_choir_open")
+        self.assertEqual(circs_by_ending["drifted"][0], "aftermath_drifted_helper")
+        self.assertNotEqual(circs_by_ending["choir_open"][1], circs_by_ending["drifted"][1])
+
+    def test_7c_generated_thread_playable_end_to_end_on_sealed_save(self) -> None:
+        """7c: A generated 2-step thread obeys 7a, runs cleanly on a --sealed save, posts notices, and replays cleanly."""
+        db = self.scratch / "7c-gen-play.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=208, content_dir=REAL_CONTENT, clock_mode="test", sealed=True)
+            # Advance ~125 days so Wanjiru's Month-1 thread drifts and her first generated chapter spawns!
+            eng.wait("125d", through=True)
+            row = eng.conn.execute(
+                """
+                SELECT request_id, request_json FROM generated_requests
+                WHERE person_id = 'wanjiru-lindqvist' AND request_id LIKE '%-s1'
+                ORDER BY created_event_seq DESC LIMIT 1
+                """
+            ).fetchone()
+            self.assertIsNotNone(row, "Expected generated Step 1 thread for Wanjiru by Day 125")
+            gen_s1_id = str(row["request_id"])
+            gen_rd = json.loads(row["request_json"])
+            wa = gen_rd["when_active"]
+            _walk_to(eng, wa["place"])
+            hh, mm = [int(x) for x in wa["from"].split(":")]
+            _advance_to_window(eng, weekday=wa["days"][0], hour=hh, minute=mm + 5)
+
+            # 7a holds on generated threads too: cannot act before raised/noticed!
+            with self.assertRaises(RefusalError) as ctx:
+                eng.propose_request_do(gen_s1_id)
+            self.assertEqual(str(ctx.exception), "Unknown request")
+
+            # Expose via talk (spoken) or look (unspoken) and complete Step 1
+            if gen_rd.get("spoken", True) is False:
+                lk = eng.look()
+                self.assertIn(gen_s1_id, [n["id"] for n in lk.get("noticed", [])])
+            else:
+                w_ref = eng.conn.execute("SELECT opaque_ref FROM people WHERE id = 'wanjiru-lindqvist'").fetchone()["opaque_ref"]
+                eng.talk(str(w_ref), topic="hello")
+            prop1 = eng.propose_request_do(gen_s1_id)
+            r1 = eng.confirm(prop1["proposal_id"], by_player="Help Wanjiru with generated step 1")["result"]
+            self.assertEqual(r1["status"], "done")
+            if gen_rd.get("ask_player"):
+                eng.answer_person_question("Wanjiru Lindqvist", text="Yes, keep it steady and open.")
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=False)["ok"])
+
+    def test_handoff_refusal_beat_never_leaks_future_step_ask_player(self) -> None:
+        """Handoff Fault 1 (s306 Turn 9): refusal_beat of kind ask_player must NEVER leak Step 2/3/4 questions on Day 0."""
+        db = self.scratch / "handoff-refusal-beat.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=306, content_dir=REAL_CONTENT, clock_mode="test", sealed=True)
+            _advance_to_window(eng, weekday="tue", hour=9, minute=0)
+            # Test Leocadia (s306 Turn 9 exact repro), Chidi (s301), and Tunde (s302) on Day 0!
+            # Trigger multiple refusal turns (prior_refusals >= 1) and verify NO future-step ask_player ever leaks.
+            checks = [
+                ("middle-rings-plaza", "leocadia-nwosu", ["tea stall", "weekly refill", "polite no"]),
+                ("hiring-hall", "chidi-okonkwo", ["ginger-spiced", "black tea urn"]),
+                ("docks-concourse", "tunde-bhatt", ["rushed hauler berth", "280 safety cert"]),
+            ]
+            for place_id, npc_id, forbidden_phrases in checks:
+                _walk_to(eng, place_id)
+                ref = str(eng.conn.execute("SELECT opaque_ref FROM people WHERE id = ?", (npc_id,)).fetchone()["opaque_ref"])
+                # Three unanswerable/refusal-provoking turns to trigger prior_refusals == 0, 1, 2
+                for topic in ("Give me a free loan right now", "Hand over your private vault code", "Tell me your deepest bank secrets"):
+                    res = eng.talk(ref, topic=topic)
+                    rb = res.get("refusal_beat") or {}
+                    q_txt = (str(rb.get("question") or "") + " " + str(rb.get("cue") or "")).lower()
+                    for phrase in forbidden_phrases:
+                        self.assertNotIn(
+                            phrase,
+                            q_txt,
+                            f"{npc_id} leaked future-step ask_player phrase {phrase!r} via refusal_beat on Day 0: {rb}",
+                        )
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=False)["ok"])
+
+    def test_handoff_spending_time_with_resident_opens_step1_including_social_moment(self) -> None:
+        """Handoff Fault 2: spending time with Leocadia/Chidi opens Step 1 naturally (including on social_moment), not on Turn 1."""
+        db = self.scratch / "handoff-spend-time.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=306, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="tue", hour=9, minute=0)
+            _walk_to(eng, "middle-rings-plaza")
+            # Turn 1 stranger: Leocadia does NOT pitch an errand to a stranger
+            t1 = eng.talk("leocadia-nwosu", topic="hello")
+            self.assertIsNone(t1.get("request"))
+            # Spend time chatting warmly (social_moment / comfort / joke)
+            eng.talk("leocadia-nwosu", topic="How are you holding up today?", act="comfort")
+            eng.talk("leocadia-nwosu", topic="Good morning tea weather on the Rings.", act="joke")
+            t4 = eng.talk("leocadia-nwosu", topic="Glad to sit with you a minute.", act="comfort")
+            self.assertEqual(
+                (t4.get("request") or {}).get("id"),
+                "leocadia-ginger-tea",
+                f"Expected Leocadia Step 1 after spending time together, got outcome={t4.get('outcome')} req={t4.get('request')}",
+            )
+            # And once raised, player can immediately carry it out cleanly!
+            prop = eng.propose_request_do("leocadia-ginger-tea")
+            res = eng.confirm(prop["proposal_id"], by_player="Fetch the ginger tea")["result"]
+            self.assertEqual(res["status"], "done")
             eng.rebuild()
             self.assertTrue(eng.check(storyteller=True)["ok"])
 

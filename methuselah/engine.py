@@ -34,6 +34,8 @@ from methuselah.details_and_requests import (
     check_request_conditions,
     encode_stored_detail,
     find_request_by_id,
+    fire_life_pulse,
+    fire_life_thread_next,
     fire_thread_drift,
     is_request_active_now,
     is_request_eligible,
@@ -43,6 +45,8 @@ from methuselah.details_and_requests import (
     person_requests_defs,
     person_visible_requests,
     pick_answerable_request,
+    player_request_exposure,
+    record_noticed_requests,
     scene_noticed_requests,
     schedule_initial_thread_drifts,
     validate_person_detail,
@@ -1687,6 +1691,26 @@ class Engine:
             )
             return
 
+        if kind == "life_thread_next":
+            fire_life_thread_next(
+                self.conn,
+                self.log,
+                person_id=str(p["person_id"]),
+                gen_index=int(p.get("gen_index", 1) or 1),
+                circumstance=str(p.get("circumstance") or "aftermath_seasonal_check"),
+                due_time=due_time,
+            )
+            return
+
+        if kind == "life_pulse":
+            fire_life_pulse(
+                self.conn,
+                self.log,
+                quarter_index=int(p.get("quarter_index", 2) or 2),
+                due_time=due_time,
+            )
+            return
+
     def _advance_to(
         self,
         target_time: str,
@@ -1786,6 +1810,14 @@ class Engine:
             )
             for fid in trace_fact_ids:
                 self._mark_lead_pointed(f"fact:{fid}")
+            record_noticed_requests(
+                self.conn,
+                self.log,
+                player_id=player["id"],
+                place_id=player["location_id"],
+                sim_time=self._current_time(),
+                noticed_list=result.get("noticed") or [],
+            )
             bk = bunk_status_for_person(self.conn, player)
             if bk.get("place_id") and bk["place_id"] == player["location_id"]:
                 n_left = int(bk["nights_left"])
@@ -1818,6 +1850,14 @@ class Engine:
             )
             for fid in trace_fact_ids:
                 self._mark_lead_pointed(f"fact:{fid}")
+            record_noticed_requests(
+                self.conn,
+                self.log,
+                player_id=player["id"],
+                place_id=player["location_id"],
+                sim_time=self._current_time(),
+                noticed_list=result.get("noticed") or [],
+            )
             bk = bunk_status_for_person(self.conn, player)
             if bk.get("place_id") and bk["place_id"] == player["location_id"]:
                 n_left = int(bk["nights_left"])
@@ -4213,7 +4253,10 @@ class Engine:
                 npc_loc, _ = effective_person_location(self.conn, npc_row, now)
                 if npc_row["status"] != "alive" or npc_loc != player["location_id"]:
                     raise RefusalError("The person who made that request is no longer here")
-                states = person_request_states(self.conn, str(npc_row["id"]))
+                exp = player_request_exposure(self.conn, player["id"], req_id)
+                if exp is None or exp["seen_via"] not in ("raised", "noticed"):
+                    raise RefusalError("Unknown request")
+                states = person_request_states(self.conn, str(npc_row["id"]), world=True)
                 st = states.get(req_id)
                 if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
                     raise RefusalError(f"Request '{req_id}' is already {st['status']}")
@@ -4224,7 +4267,7 @@ class Engine:
                     player_id=player["id"],
                     place_id=player["location_id"],
                     sim_time=now,
-                    check_schedule=(st is None),
+                    check_schedule=False,
                 )
                 if not ok_cond:
                     raise RefusalError(f"Request '{req_id}' is no longer available ({cond_reason})")
@@ -4313,6 +4356,7 @@ class Engine:
                     payload={
                         "request_id": req_id,
                         "person_id": str(npc_row["id"]),
+                        "player_id": player["id"],
                         "status": "done",
                         "outcome_text": done_line,
                     },
@@ -4419,6 +4463,7 @@ class Engine:
                     payload={
                         "detail_id": det_id,
                         "person_id": target_pid,
+                        "player_id": player["id"],
                         "subject": subj,
                         "text": encode_stored_detail(cleaned),
                     },
@@ -4463,6 +4508,7 @@ class Engine:
                 payload={
                     "detail_id": det_id,
                     "person_id": str(npc["id"]),
+                    "player_id": player["id"],
                     "subject": subj,
                     "text": encode_stored_detail(cleaned),
                 },
@@ -4547,8 +4593,6 @@ class Engine:
                 pid = str(prow["id"])
                 loc, _ = effective_person_location(self.conn, prow, now)
                 here = prow["status"] == "alive" and loc == player["location_id"]
-                if not here and pid not in met_ids:
-                    continue
                 for req in person_visible_requests(
                     self.conn,
                     prow,
@@ -4561,24 +4605,6 @@ class Engine:
                     req_copy["person"] = pid if pid in met_ids else prow["opaque_ref"]
                     req_copy["person_name"] = prow["name"] if pid in met_ids else prow["opaque_ref"]
                     out_reqs.append(req_copy)
-            noticed_here = scene_noticed_requests(self.conn, player["id"], player["location_id"], now)
-            seen_rids = {r["id"] for r in out_reqs}
-            for nr in noticed_here:
-                if nr["id"] not in seen_rids:
-                    out_reqs.append(
-                        {
-                            "id": nr["id"],
-                            "title": nr["title"],
-                            "status": "noticed",
-                            "spoken": False,
-                            "scene_cue": nr["cue"],
-                            "cost": nr["cost"],
-                            "reward": nr["reward"],
-                            "person": nr["person"],
-                            "person_name": nr["person"],
-                            "active_now": True,
-                        }
-                    )
             return project_output_for_viewer(
                 self.conn,
                 player["id"],
@@ -4601,10 +4627,17 @@ class Engine:
             npc_loc, _ = effective_person_location(self.conn, npc_row, now)
             if npc_row["status"] != "alive" or npc_loc != player["location_id"]:
                 raise RefusalError("Unknown request")
-            states = person_request_states(self.conn, str(npc_row["id"]))
-            st = states.get(str(rd["id"]))
-            if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
-                raise RefusalError(f"That request is already {st['status']}.")
+            # 7a: A request cannot be acted on until this resident raised it with THIS player
+            # or THIS player noticed an unspoken cue in look/scene. Refusal never leaks existence.
+            exp = player_request_exposure(self.conn, player["id"], str(rd["id"]))
+            if exp is None or exp["seen_via"] not in ("raised", "noticed"):
+                raise RefusalError("Unknown request")
+            world_states = person_request_states(self.conn, str(npc_row["id"]), world=True)
+            wst = world_states.get(str(rd["id"]))
+            if exp["status"] in TERMINAL_REQUEST_STATUSES:
+                raise RefusalError(f"That request is already {exp['status']}.")
+            if wst is not None and wst["status"] in TERMINAL_REQUEST_STATUSES:
+                raise RefusalError(f"That request is already {wst['status']}.")
             ok_cond, _ = check_request_conditions(
                 self.conn,
                 npc_row,
@@ -4612,7 +4645,7 @@ class Engine:
                 player_id=player["id"],
                 place_id=player["location_id"],
                 sim_time=now,
-                check_schedule=(st is None),
+                check_schedule=False,
             )
             if not ok_cond:
                 raise RefusalError("Unknown request")
@@ -4668,11 +4701,17 @@ class Engine:
                 raise RefusalError("Unknown request")
             npc_row, rd = found
             npc_loc, _ = effective_person_location(self.conn, npc_row, now)
-            states = person_request_states(self.conn, str(npc_row["id"]))
-            st = states.get(str(rd["id"]))
+            # 7a: Cannot refuse or fail a request this player has never had raised or noticed.
+            exp = player_request_exposure(self.conn, player["id"], str(rd["id"]))
+            if exp is None or exp["seen_via"] not in ("raised", "noticed"):
+                raise RefusalError("Unknown request")
+            world_states = person_request_states(self.conn, str(npc_row["id"]), world=True)
+            wst = world_states.get(str(rd["id"]))
             here = npc_row["status"] == "alive" and npc_loc == player["location_id"]
-            if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
-                raise RefusalError(f"That request is already {st['status']}.")
+            if exp["status"] in TERMINAL_REQUEST_STATUSES:
+                raise RefusalError(f"That request is already {exp['status']}.")
+            if wst is not None and wst["status"] in TERMINAL_REQUEST_STATUSES:
+                raise RefusalError(f"That request is already {wst['status']}.")
             ok_cond, _ = check_request_conditions(
                 self.conn,
                 npc_row,
@@ -4680,11 +4719,9 @@ class Engine:
                 player_id=player["id"],
                 place_id=player["location_id"] if here else None,
                 sim_time=now,
-                check_schedule=(st is None),
+                check_schedule=False,
             )
-            if st is None and (not here or not ok_cond):
-                raise RefusalError("Unknown request")
-            if st is not None and not ok_cond and status == "failed":
+            if not ok_cond and status == "failed":
                 raise RefusalError("That request is no longer active.")
             outcomes = rd.get("outcomes") if isinstance(rd.get("outcomes"), dict) else {}
             outcome_text = str(outcomes.get(status) or f"Request '{rd.get('title') or rd['id']}' marked {status}.")
@@ -4697,6 +4734,7 @@ class Engine:
                 payload={
                     "request_id": str(rd["id"]),
                     "person_id": str(npc_row["id"]),
+                    "player_id": player["id"],
                     "status": status,
                     "outcome_text": outcome_text,
                 },
@@ -4770,6 +4808,8 @@ class Engine:
                 sim_time=now,
                 request_id=request_id,
             )
+            if request_id and chosen_req is None:
+                raise RefusalError("Unknown request")
             question_text = str((chosen_req or {}).get("ask_player") or "A question they asked you")
             req_id_val = str(chosen_req["id"]) if chosen_req else None
             next_ans_num = int(get_meta(self.conn, "next_answer_num", "1") or "1")
@@ -4783,6 +4823,7 @@ class Engine:
                 payload={
                     "answer_id": ans_id,
                     "person_id": str(npc["id"]),
+                    "player_id": player["id"],
                     "request_id": req_id_val,
                     "question": question_text,
                     "answer": encode_stored_detail(cleaned),

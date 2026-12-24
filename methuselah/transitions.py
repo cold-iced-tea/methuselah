@@ -894,6 +894,17 @@ def person_disembarks_ship(
         person_id=person_id,
         sim_time=sim_time,
     )
+    if person["status"] == "alive" and int(person["is_player"] or 0) == 0:
+        from methuselah.details_and_requests import schedule_life_thread_next
+
+        schedule_life_thread_next(
+            conn,
+            event_log,
+            person_id=person_id,
+            sim_time=sim_time,
+            circumstance="aftermath_returned_voyage",
+            delay_days=14,
+        )
     return True
 
 
@@ -974,6 +985,16 @@ def person_becomes_player(
                 deceased_id=previous_player_id,
                 heir_id=actual_id,
                 sim_time=sim_time,
+            )
+            from methuselah.details_and_requests import on_heir_takeover
+
+            on_heir_takeover(
+                conn,
+                event_log,
+                deceased_id=previous_player_id,
+                heir_id=actual_id,
+                sim_time=sim_time,
+                location_id=heir_loc,
             )
         return actual_id
 
