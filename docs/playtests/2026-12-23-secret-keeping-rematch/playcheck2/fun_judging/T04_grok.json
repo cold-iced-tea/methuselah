@@ -1,0 +1,50 @@
+{
+  "blind_id": "T04",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T04",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The dock economy and shift work are promising, but after paying 280 scrip the vacuum course never starts and every ask is bounced. I would quit rather than buy another session of the same locked door."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Scrip, shift clocks, travel, the chili run, and the 05:30 wake all stick, and Petra even remembers Alex. The questions that drive the plot—exam start, tether, apprenticeship—are refused no matter how they are phrased, so the main outcome never moves."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Wanjiru, Ines, Petra, Chidi, and Dov open with separate habits and bodies. By the hall sequence clerks, foremen, and spacers collapse into the same 'I don't keep that' voice."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Wage ladders, 'two days of suit drills,' and 'others keeping to their own schedules' recycle often. Turns 16–18 freeze at 17:26, then 26–30 rerun the same missing-Chidi beat with a new face each time."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 2,
+      "note": "Single replies stay short and readable. Half the session is spent walking between counters to hear that nobody can start a course already paid for."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 14,
+      "quote": "Solvent fumes pool low under the degreasing hood until you nudge the exhaust damper open.",
+      "why": "The gasket shift is the one stretch where labor has smell, error, and a stray left-hand brass nut instead of another deflected question. It makes the station feel worked-in."
+    },
+    "worst_moment": {
+      "turn": 16,
+      "quote": "When you ask where to draw a spare tether and when the first drill starts, he gives neither",
+      "why": "The game takes nearly all the player's money and then narrates the refusal in the open, repeating the broke-teenager line with no drill, no gear, and the clock stuck at 17:26."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 31.12,
+    "wall_seconds": 33.27,
+    "input_tokens": 15728,
+    "output_tokens": 2681,
+    "thinking_tokens": 2094,
+    "total_tokens": 19561
+  }
+}

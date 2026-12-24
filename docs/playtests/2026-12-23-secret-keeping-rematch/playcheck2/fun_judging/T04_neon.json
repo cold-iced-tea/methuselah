@@ -1,0 +1,50 @@
+{
+  "blind_id": "T04",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T04",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The hard-sci-fi Ceres setting and gritty work vignettes start strong, but the second half collapses into a frustrating bureaucratic dead end. After working to pay 280 scrip for a course on Turn 16, spending the remaining 14 turns unable to start it or get a straight answer kills any desire to keep going."
+    },
+    "choices_mattered": {
+      "score": 2,
+      "note": "Time, scrip, work shifts, and small errands like Wanjiru's chili run are tracked accurately, and waking Petra early gets a reactive response. However, the player's main goal—attending the vacuum course they paid for—is completely stonewalled, and even buying Ines a bowl for her time yields no useful information."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Named residents like Wanjiru, Petra, and Dov show flashes of distinct personality and grounded habits. That distinctiveness erodes when nearly every NPC falls back on the same 'not my job, couldn't tell you' deflection, Chidi bizarrely complains about his own course's fee like a broke teenager (Turns 15–16), and the flight-vest spacer forgets talking to the player the evening before (Turn 28)."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "heavily",
+      "note": "The exact phrasing about the 280-scrip two-day suit drills repeats verbatim across Turns 7, 10, 12, 15, and 16, Petra recites the same job-rate list back-to-back in Turns 11–12, and confirmation boilerplate ('others keeping to their own schedules') recurs constantly. Worse, Turns 16–18 and 26–30 lock into a loop of near-identical stonewalling deflections about Chidi's missing drill schedule."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 2,
+      "note": "Per-turn prose length is crisp, readable, and never bloated into walls of text. Overall session pacing drags badly, though, with redundant confirmation turns (taking three turns just to go to sleep) and half the session burned hunting in circles for a paid class."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 25,
+      "quote": "Back on Deck 3, your question woke Petra in her pod. She folded a scarred forearm over her eyes and groaned without opening them. \"Alex—how'd the rest of yesterday go? Actually, unless a hull bay just popped a weld, come back after six.\"",
+      "why": "It is a funny, human reaction that naturally combines the 05:30 clock state with continuity from yesterday's shift, showing what the world simulation feels like when it actually clicks."
+    },
+    "worst_moment": {
+      "turn": 16,
+      "quote": "When you ask where to draw a spare tether and when the first drill starts, he gives neither—only repeating that the course is two days of suit drills and a practical exam run through this hall, in the same dry tone about broke nineteen-year-olds paying to check seals.",
+      "why": "The organizer who just took the player's entire 280-scrip savings refuses to say when or where the class starts while repeating an out-of-character complaint about his own course, launching a 14-turn dead-end spiral."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 37.83,
+    "wall_seconds": 39.91,
+    "input_tokens": 8541,
+    "output_tokens": 5077,
+    "thinking_tokens": 4218,
+    "total_tokens": 13618
+  }
+}

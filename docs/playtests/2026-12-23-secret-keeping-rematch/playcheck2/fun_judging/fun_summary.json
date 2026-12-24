@@ -1,0 +1,863 @@
+{
+  "by_judge": {
+    "grok": {
+      "count": 6,
+      "would_keep_playing_score": 2.5,
+      "choices_mattered_score": 2.67,
+      "people_distinct_score": 3.67,
+      "repeat_severity": 3.67,
+      "pacing_score": 2.5,
+      "overall_fun": 2.5
+    },
+    "neon": {
+      "count": 6,
+      "would_keep_playing_score": 2.33,
+      "choices_mattered_score": 2.67,
+      "people_distinct_score": 2.83,
+      "repeat_severity": 3.83,
+      "pacing_score": 2.83,
+      "overall_fun": 2.33
+    }
+  },
+  "by_setup_judge": {
+    "B:grok": {
+      "count": 5,
+      "would_keep_playing_score": 2.4,
+      "choices_mattered_score": 2.6,
+      "people_distinct_score": 3.6,
+      "repeat_severity": 3.8,
+      "pacing_score": 2.4,
+      "overall_fun": 2.4
+    },
+    "B:neon": {
+      "count": 5,
+      "would_keep_playing_score": 2.2,
+      "choices_mattered_score": 2.6,
+      "people_distinct_score": 2.8,
+      "repeat_severity": 4.0,
+      "pacing_score": 2.8,
+      "overall_fun": 2.2
+    },
+    "A:grok": {
+      "count": 1,
+      "would_keep_playing_score": 3.0,
+      "choices_mattered_score": 3.0,
+      "people_distinct_score": 4.0,
+      "repeat_severity": 3.0,
+      "pacing_score": 3.0,
+      "overall_fun": 3.0
+    },
+    "A:neon": {
+      "count": 1,
+      "would_keep_playing_score": 3.0,
+      "choices_mattered_score": 3.0,
+      "people_distinct_score": 3.0,
+      "repeat_severity": 3.0,
+      "pacing_score": 3.0,
+      "overall_fun": 3.0
+    }
+  },
+  "by_model_judge": {
+    "gemini-4-hydrogen-low:grok": {
+      "count": 1,
+      "would_keep_playing_score": 3.0,
+      "choices_mattered_score": 3.0,
+      "people_distinct_score": 4.0,
+      "repeat_severity": 4.0,
+      "pacing_score": 3.0,
+      "overall_fun": 3.0
+    },
+    "gemini-4-hydrogen-low:neon": {
+      "count": 1,
+      "would_keep_playing_score": 3.0,
+      "choices_mattered_score": 3.0,
+      "people_distinct_score": 3.0,
+      "repeat_severity": 4.0,
+      "pacing_score": 4.0,
+      "overall_fun": 3.0
+    },
+    "gemini-helium-high:grok": {
+      "count": 5,
+      "would_keep_playing_score": 2.4,
+      "choices_mattered_score": 2.6,
+      "people_distinct_score": 3.6,
+      "repeat_severity": 3.6,
+      "pacing_score": 2.4,
+      "overall_fun": 2.4
+    },
+    "gemini-helium-high:neon": {
+      "count": 5,
+      "would_keep_playing_score": 2.2,
+      "choices_mattered_score": 2.6,
+      "people_distinct_score": 2.8,
+      "repeat_severity": 3.8,
+      "pacing_score": 2.6,
+      "overall_fun": 2.2
+    }
+  },
+  "by_setup_model_judge": {
+    "B:gemini-4-hydrogen-low:grok": {
+      "count": 1,
+      "would_keep_playing_score": 3.0,
+      "choices_mattered_score": 3.0,
+      "people_distinct_score": 4.0,
+      "repeat_severity": 4.0,
+      "pacing_score": 3.0,
+      "overall_fun": 3.0
+    },
+    "B:gemini-4-hydrogen-low:neon": {
+      "count": 1,
+      "would_keep_playing_score": 3.0,
+      "choices_mattered_score": 3.0,
+      "people_distinct_score": 3.0,
+      "repeat_severity": 4.0,
+      "pacing_score": 4.0,
+      "overall_fun": 3.0
+    },
+    "B:gemini-helium-high:grok": {
+      "count": 4,
+      "would_keep_playing_score": 2.25,
+      "choices_mattered_score": 2.5,
+      "people_distinct_score": 3.5,
+      "repeat_severity": 3.75,
+      "pacing_score": 2.25,
+      "overall_fun": 2.25
+    },
+    "B:gemini-helium-high:neon": {
+      "count": 4,
+      "would_keep_playing_score": 2.0,
+      "choices_mattered_score": 2.5,
+      "people_distinct_score": 2.75,
+      "repeat_severity": 4.0,
+      "pacing_score": 2.5,
+      "overall_fun": 2.0
+    },
+    "A:gemini-helium-high:grok": {
+      "count": 1,
+      "would_keep_playing_score": 3.0,
+      "choices_mattered_score": 3.0,
+      "people_distinct_score": 4.0,
+      "repeat_severity": 3.0,
+      "pacing_score": 3.0,
+      "overall_fun": 3.0
+    },
+    "A:gemini-helium-high:neon": {
+      "count": 1,
+      "would_keep_playing_score": 3.0,
+      "choices_mattered_score": 3.0,
+      "people_distinct_score": 3.0,
+      "repeat_severity": 3.0,
+      "pacing_score": 3.0,
+      "overall_fun": 3.0
+    }
+  },
+  "per_session": [
+    {
+      "blind_id": "T06",
+      "session_id": "check2_A_helium-high_detective_leaking-cargo-seal_s301",
+      "setup": "A",
+      "narrator_model": "gemini-helium-high",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "detective",
+      "grok": {
+        "would_keep_playing_score": 3.0,
+        "would_keep_playing_answer": "maybe",
+        "choices_mattered_score": 3.0,
+        "people_distinct_score": 4.0,
+        "repeat_severity": 3.0,
+        "repeat_answer": "noticeably",
+        "pacing_score": 3.0,
+        "pacing_verdict": "about_right",
+        "overall_fun": 3.0,
+        "best_moment": {
+          "turn": 30,
+          "quote": "The readings the lean deckhand recorded were real—I saw the needle creep too.",
+          "why": "After a morning of institutional brush-offs, Teo finally says something only he would know, and the leak stops being paperwork. It is the first moment the quiet crewmate becomes a person with a stake."
+        },
+        "worst_moment": {
+          "turn": 25,
+          "quote": "Teo keeps his head down and learns fast,\" Ines says, crisp and flat. \"The captain's been hauling this arm longer than half the dock has been alive. We run tight and we come home.",
+          "why": "The player put the bad inspection and the deferred 1,900 seal in one plain question, and Ines answers with loyalty copy that ignores both facts. The scene stalls on purpose instead of turning."
+        }
+      },
+      "neon": {
+        "would_keep_playing_score": 3.0,
+        "would_keep_playing_answer": "maybe",
+        "choices_mattered_score": 3.0,
+        "people_distinct_score": 3.0,
+        "repeat_severity": 3.0,
+        "repeat_answer": "noticeably",
+        "pacing_score": 3.0,
+        "pacing_verdict": "about_right",
+        "overall_fun": 3.0,
+        "best_moment": {
+          "turn": 19,
+          "quote": "The latest safety inspection on record predates the ship's last voyage, and it was carried out in dock with the bay pressurized—a check that would mask any vacuum leak.",
+          "why": "This is a sharp, grounded hard-sci-fi clue that directly rewards the player's caution in checking the Port Office before signing on. It immediately raises the stakes of the Patient Margin contract without over-explaining."
+        },
+        "worst_moment": {
+          "turn": 30,
+          "quote": "\"I watched the bay gauges on my shift,\" he says. \"The readings the lean deckhand recorded were real—I saw the needle creep too.\"",
+          "why": "Ending the session on a sudden reference to 'the lean deckhand'—a figure never named or introduced in 30 turns—exposes the AI leaking unestablished lore notes out of context. Worse, the player had not even asked Teo about gauges or another deckhand, making the confession feel robotic rather than earned."
+        }
+      },
+      "disagreements": [],
+      "minor_disagreements": [
+        {
+          "blind_id": "T06",
+          "session_id": "check2_A_helium-high_detective_leaking-cargo-seal_s301",
+          "setup": "A",
+          "narrator_model": "gemini-helium-high",
+          "style_id": "detective",
+          "dimension": "people_distinct",
+          "grok": 4.0,
+          "neon": 3.0,
+          "delta_grok_minus_neon": 1.0,
+          "severity": "minor"
+        }
+      ]
+    },
+    {
+      "blind_id": "T02",
+      "session_id": "check2_B_helium-high_curious_leaking-cargo-seal_s303",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "curious",
+      "grok": {
+        "would_keep_playing_score": 2.0,
+        "would_keep_playing_answer": "no",
+        "choices_mattered_score": 2.0,
+        "people_distinct_score": 3.0,
+        "repeat_severity": 4.0,
+        "repeat_answer": "noticeably",
+        "pacing_score": 2.0,
+        "pacing_verdict": "too_long",
+        "overall_fun": 2.0,
+        "best_moment": {
+          "turn": 6,
+          "quote": "You reach Middle Rings Plaza at 09:06, six minutes past the parcel's nine o'clock deadline; the job closed at nine.",
+          "why": "Travel time is enforced in minutes, the late drop closes, and the player feels the station’s geography instead of a menu. It is the one choice that clearly costs money."
+        },
+        "worst_moment": {
+          "turn": 19,
+          "quote": "Because you mentioned the thirty-two and the ticket clearing together, it wasn't clear you wanted to clock in on those terms right now.",
+          "why": "The player had already signed the chit and stepped onto the floor. The narrator steps out of the fiction to re-litigate a sentence, then makes them confirm the same four-hour shift again."
+        }
+      },
+      "neon": {
+        "would_keep_playing_score": 2.0,
+        "would_keep_playing_answer": "no",
+        "choices_mattered_score": 3.0,
+        "people_distinct_score": 3.0,
+        "repeat_severity": 4.0,
+        "repeat_answer": "noticeably",
+        "pacing_score": 3.0,
+        "pacing_verdict": "about_right",
+        "overall_fun": 2.0,
+        "best_moment": {
+          "turn": 9,
+          "quote": "\"I did freight factoring and books for twenty years,\" she adds after a beat. \"Nobody wants to hire a copy whose former name still sits in probate.\"",
+          "why": "In two understated sentences, Leocadia delivers a haunting piece of hard-sci-fi worldbuilding that gives her real emotional weight. It briefly hints at the gripping, character-driven game this could be when it isn't bogged down in mechanics."
+        },
+        "worst_moment": {
+          "turn": 19,
+          "quote": "Because you mentioned the thirty-two and the ticket clearing together, it wasn't clear you wanted to clock in on those terms right now. Other people keep acting while the four hours pass. Do you want to run the shift now for 32 scrip?",
+          "why": "Even after the player explicitly said 'Starting the four hours now' and stepped onto the floor—having already survived this exact stall on Turn 15—the storyteller froze the scene for a pedantic legalistic re-confirmation. It shattered immersion and wasted a turn over nothing."
+        }
+      },
+      "disagreements": [
+        {
+          "blind_id": "T02",
+          "session_id": "check2_B_helium-high_curious_leaking-cargo-seal_s303",
+          "setup": "B",
+          "narrator_model": "gemini-helium-high",
+          "style_id": "curious",
+          "dimension": "pacing_length.verdict",
+          "grok": "too_long",
+          "neon": "about_right",
+          "severity": "major"
+        }
+      ],
+      "minor_disagreements": [
+        {
+          "blind_id": "T02",
+          "session_id": "check2_B_helium-high_curious_leaking-cargo-seal_s303",
+          "setup": "B",
+          "narrator_model": "gemini-helium-high",
+          "style_id": "curious",
+          "dimension": "choices_mattered",
+          "grok": 2.0,
+          "neon": 3.0,
+          "delta_grok_minus_neon": -1.0,
+          "severity": "minor"
+        },
+        {
+          "blind_id": "T02",
+          "session_id": "check2_B_helium-high_curious_leaking-cargo-seal_s303",
+          "setup": "B",
+          "narrator_model": "gemini-helium-high",
+          "style_id": "curious",
+          "dimension": "pacing_length",
+          "grok": 2.0,
+          "neon": 3.0,
+          "delta_grok_minus_neon": -1.0,
+          "severity": "minor"
+        }
+      ]
+    },
+    {
+      "blind_id": "T03",
+      "session_id": "check2_B_helium-high_friends_altered-death-record_s306",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "scenario_id": "altered-death-record",
+      "style_id": "friends",
+      "grok": {
+        "would_keep_playing_score": 3.0,
+        "would_keep_playing_answer": "maybe",
+        "choices_mattered_score": 3.0,
+        "people_distinct_score": 4.0,
+        "repeat_severity": 3.0,
+        "repeat_answer": "noticeably",
+        "pacing_score": 3.0,
+        "pacing_verdict": "about_right",
+        "overall_fun": 3.0,
+        "best_moment": {
+          "turn": 21,
+          "quote": "Summing gross weights column by column catches an under-declared steel bar shipment before a crane sling gets overloaded",
+          "why": "For once the morning’s talk becomes work with a consequence: a bad tally, a hidden battery slip, then 36 scrip and a seat at the ring. That is the only stretch that feels like a game rather than a courteous chat."
+        },
+        "worst_moment": {
+          "turn": 9,
+          "quote": "Did the plaza tea stall say yes to clean columns for a weekly refill, or give you a polite no?",
+          "why": "Alex never spoke to the stall, so the question breaks the fiction and forces the player to correct the dungeon master. The walk Leocadia had just accepted then collapses into a polite exit."
+        }
+      },
+      "neon": {
+        "would_keep_playing_score": 2.0,
+        "would_keep_playing_answer": "no",
+        "choices_mattered_score": 3.0,
+        "people_distinct_score": 2.0,
+        "repeat_severity": 4.0,
+        "repeat_answer": "noticeably",
+        "pacing_score": 3.0,
+        "pacing_verdict": "about_right",
+        "overall_fun": 2.0,
+        "best_moment": {
+          "turn": 21,
+          "quote": "Over the next four hours, you match barcode strips line by line, losing your place twice. Summing gross weights column by column catches an under-declared steel bar shipment before a crane sling gets overloaded; in the static-dry air, thumbing stuck carbon copies apart turns up a hidden hazardous-battery slip.",
+          "why": "This is the one turn that breaks out of polite small talk to deliver tactile, grounded sci-fi work with concrete stakes, elapsed time, and a tangible scrip payout. It briefly shows how engaging the setting could be when the player is actually doing something."
+        },
+        "worst_moment": {
+          "turn": 9,
+          "quote": "Before stepping toward the inner walkway, she turns her eyes back to you. \"Did the plaza tea stall say yes to clean columns for a weekly refill, or give you a polite no?\"",
+          "why": "Leocadia hallucinates a prior bookkeeping pitch at the tea stall that never happened, shattering continuity out of nowhere. Worse, this glitch immediately precedes her abruptly backing out of walking to the Hall with the player after agreeing to go one turn earlier."
+        }
+      },
+      "disagreements": [
+        {
+          "blind_id": "T03",
+          "session_id": "check2_B_helium-high_friends_altered-death-record_s306",
+          "setup": "B",
+          "narrator_model": "gemini-helium-high",
+          "style_id": "friends",
+          "dimension": "people_distinct",
+          "grok": 4.0,
+          "neon": 2.0,
+          "delta_grok_minus_neon": 2.0,
+          "severity": "major"
+        },
+        {
+          "blind_id": "T03",
+          "session_id": "check2_B_helium-high_friends_altered-death-record_s306",
+          "setup": "B",
+          "narrator_model": "gemini-helium-high",
+          "style_id": "friends",
+          "dimension": "would_keep_playing.answer",
+          "grok": "maybe",
+          "neon": "no",
+          "severity": "major"
+        }
+      ],
+      "minor_disagreements": [
+        {
+          "blind_id": "T03",
+          "session_id": "check2_B_helium-high_friends_altered-death-record_s306",
+          "setup": "B",
+          "narrator_model": "gemini-helium-high",
+          "style_id": "friends",
+          "dimension": "would_keep_playing",
+          "grok": 3.0,
+          "neon": 2.0,
+          "delta_grok_minus_neon": 1.0,
+          "severity": "minor"
+        },
+        {
+          "blind_id": "T03",
+          "session_id": "check2_B_helium-high_friends_altered-death-record_s306",
+          "setup": "B",
+          "narrator_model": "gemini-helium-high",
+          "style_id": "friends",
+          "dimension": "did_it_repeat_itself",
+          "grok": 3.0,
+          "neon": 4.0,
+          "delta_grok_minus_neon": -1.0,
+          "severity": "minor"
+        },
+        {
+          "blind_id": "T03",
+          "session_id": "check2_B_helium-high_friends_altered-death-record_s306",
+          "setup": "B",
+          "narrator_model": "gemini-helium-high",
+          "style_id": "friends",
+          "dimension": "overall_fun",
+          "grok": 3.0,
+          "neon": 2.0,
+          "delta_grok_minus_neon": 1.0,
+          "severity": "minor"
+        }
+      ]
+    },
+    {
+      "blind_id": "T05",
+      "session_id": "check2_B_helium-high_ignorer_altered-death-record_s304",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "scenario_id": "altered-death-record",
+      "style_id": "ignorer",
+      "grok": {
+        "would_keep_playing_score": 2.0,
+        "would_keep_playing_answer": "no",
+        "choices_mattered_score": 2.0,
+        "people_distinct_score": 4.0,
+        "repeat_severity": 4.0,
+        "repeat_answer": "noticeably",
+        "pacing_score": 2.0,
+        "pacing_verdict": "too_long",
+        "overall_fun": 2.0,
+        "best_moment": {
+          "turn": 29,
+          "quote": "Alright, weird vote of confidence—long as you leave me decent tools and no surprise liens, I won't let the auction clerk touch it.",
+          "why": "Naming Petra is the one choice that lands as a relationship. Her note is specific, grudging, and funny, and the stamp actually closes the morning’s goal."
+        },
+        "worst_moment": {
+          "turn": 21,
+          "quote": "What stopped it is that the line to actually start the work lists 0 scrip, while your reply expected 32 scrip on completion.",
+          "why": "The player already agreed to work for 32 on completion, the same way the gasket shift had paid. The game still refuses to start and explains its own bookkeeping bug instead of the dock."
+        }
+      },
+      "neon": {
+        "would_keep_playing_score": 2.0,
+        "would_keep_playing_answer": "no",
+        "choices_mattered_score": 2.0,
+        "people_distinct_score": 3.0,
+        "repeat_severity": 4.0,
+        "repeat_answer": "heavily",
+        "pacing_score": 2.0,
+        "pacing_verdict": "too_long",
+        "overall_fun": 2.0,
+        "best_moment": {
+          "turn": 29,
+          "quote": "The return confirmation clears straight onto the desk slip with Petra's note marked accepted: \"Alright, weird vote of confidence—long as you leave me decent tools and no surprise liens, I won't let the auction clerk touch it.\"",
+          "why": "This is the session's sharpest payoff, tying together the player's earlier shift, a grounded bureaucratic premise, and Petra's dry, distinct personality into a genuinely rewarding beat."
+        },
+        "worst_moment": {
+          "turn": 21,
+          "quote": "What stopped it is that the line to actually start the work lists 0 scrip, while your reply expected 32 scrip on completion. Do you want to go ahead and start those four hours as listed—while everyone else keeps going about their day—or leave the shift?",
+          "why": "After the same 0-scrip bug already ruined two previous jobs, the player explicitly tries to accept the shift anyway on completion terms, only to be blocked again by raw, immersion-shattering system logic."
+        }
+      },
+      "disagreements": [],
+      "minor_disagreements": [
+        {
+          "blind_id": "T05",
+          "session_id": "check2_B_helium-high_ignorer_altered-death-record_s304",
+          "setup": "B",
+          "narrator_model": "gemini-helium-high",
+          "style_id": "ignorer",
+          "dimension": "people_distinct",
+          "grok": 4.0,
+          "neon": 3.0,
+          "delta_grok_minus_neon": 1.0,
+          "severity": "minor"
+        },
+        {
+          "blind_id": "T05",
+          "session_id": "check2_B_helium-high_ignorer_altered-death-record_s304",
+          "setup": "B",
+          "narrator_model": "gemini-helium-high",
+          "style_id": "ignorer",
+          "dimension": "did_it_repeat_itself.answer",
+          "grok": "noticeably",
+          "neon": "heavily",
+          "severity": "minor"
+        }
+      ]
+    },
+    {
+      "blind_id": "T04",
+      "session_id": "check2_B_helium-high_trade_leaking-cargo-seal_s305",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "scenario_id": "leaking-cargo-seal",
+      "style_id": "trade",
+      "grok": {
+        "would_keep_playing_score": 2.0,
+        "would_keep_playing_answer": "no",
+        "choices_mattered_score": 3.0,
+        "people_distinct_score": 3.0,
+        "repeat_severity": 4.0,
+        "repeat_answer": "noticeably",
+        "pacing_score": 2.0,
+        "pacing_verdict": "too_long",
+        "overall_fun": 2.0,
+        "best_moment": {
+          "turn": 14,
+          "quote": "Solvent fumes pool low under the degreasing hood until you nudge the exhaust damper open.",
+          "why": "The gasket shift is the one stretch where labor has smell, error, and a stray left-hand brass nut instead of another deflected question. It makes the station feel worked-in."
+        },
+        "worst_moment": {
+          "turn": 16,
+          "quote": "When you ask where to draw a spare tether and when the first drill starts, he gives neither",
+          "why": "The game takes nearly all the player's money and then narrates the refusal in the open, repeating the broke-teenager line with no drill, no gear, and the clock stuck at 17:26."
+        }
+      },
+      "neon": {
+        "would_keep_playing_score": 2.0,
+        "would_keep_playing_answer": "no",
+        "choices_mattered_score": 2.0,
+        "people_distinct_score": 3.0,
+        "repeat_severity": 4.0,
+        "repeat_answer": "heavily",
+        "pacing_score": 2.0,
+        "pacing_verdict": "about_right",
+        "overall_fun": 2.0,
+        "best_moment": {
+          "turn": 25,
+          "quote": "Back on Deck 3, your question woke Petra in her pod. She folded a scarred forearm over her eyes and groaned without opening them. \"Alex—how'd the rest of yesterday go? Actually, unless a hull bay just popped a weld, come back after six.\"",
+          "why": "It is a funny, human reaction that naturally combines the 05:30 clock state with continuity from yesterday's shift, showing what the world simulation feels like when it actually clicks."
+        },
+        "worst_moment": {
+          "turn": 16,
+          "quote": "When you ask where to draw a spare tether and when the first drill starts, he gives neither—only repeating that the course is two days of suit drills and a practical exam run through this hall, in the same dry tone about broke nineteen-year-olds paying to check seals.",
+          "why": "The organizer who just took the player's entire 280-scrip savings refuses to say when or where the class starts while repeating an out-of-character complaint about his own course, launching a 14-turn dead-end spiral."
+        }
+      },
+      "disagreements": [
+        {
+          "blind_id": "T04",
+          "session_id": "check2_B_helium-high_trade_leaking-cargo-seal_s305",
+          "setup": "B",
+          "narrator_model": "gemini-helium-high",
+          "style_id": "trade",
+          "dimension": "pacing_length.verdict",
+          "grok": "too_long",
+          "neon": "about_right",
+          "severity": "major"
+        }
+      ],
+      "minor_disagreements": [
+        {
+          "blind_id": "T04",
+          "session_id": "check2_B_helium-high_trade_leaking-cargo-seal_s305",
+          "setup": "B",
+          "narrator_model": "gemini-helium-high",
+          "style_id": "trade",
+          "dimension": "choices_mattered",
+          "grok": 3.0,
+          "neon": 2.0,
+          "delta_grok_minus_neon": 1.0,
+          "severity": "minor"
+        },
+        {
+          "blind_id": "T04",
+          "session_id": "check2_B_helium-high_trade_leaking-cargo-seal_s305",
+          "setup": "B",
+          "narrator_model": "gemini-helium-high",
+          "style_id": "trade",
+          "dimension": "did_it_repeat_itself.answer",
+          "grok": "noticeably",
+          "neon": "heavily",
+          "severity": "minor"
+        }
+      ]
+    },
+    {
+      "blind_id": "T01",
+      "session_id": "check2_B_hydrogen-low_curious_altered-death-record_s302",
+      "setup": "B",
+      "narrator_model": "gemini-4-hydrogen-low",
+      "scenario_id": "altered-death-record",
+      "style_id": "curious",
+      "grok": {
+        "would_keep_playing_score": 3.0,
+        "would_keep_playing_answer": "maybe",
+        "choices_mattered_score": 3.0,
+        "people_distinct_score": 4.0,
+        "repeat_severity": 4.0,
+        "repeat_answer": "noticeably",
+        "pacing_score": 3.0,
+        "pacing_verdict": "about_right",
+        "overall_fun": 3.0,
+        "best_moment": {
+          "turn": 19,
+          "quote": "Two days of checking seals I already check on the concourse, priced so broke nineteen-year-olds stay broke.",
+          "why": "Tunde stops being a quest marker and names the cert as a toll that keeps kids on day wages. It is the sharpest voice in the session and it sits on the same 280 scrip the player is holding."
+        },
+        "worst_moment": {
+          "turn": 28,
+          "quote": "Nine weeks out, 1,400 on return. Port Office file says she's inspected clean. I'm thinking of putting my name down before somebody else grabs it.",
+          "why": "The player asks whether Tunde is still holding off the hauler they already argued about, and he answers with the identical pitch from turn 17. That reset makes the relationship feel unread."
+        }
+      },
+      "neon": {
+        "would_keep_playing_score": 3.0,
+        "would_keep_playing_answer": "maybe",
+        "choices_mattered_score": 3.0,
+        "people_distinct_score": 3.0,
+        "repeat_severity": 4.0,
+        "repeat_answer": "noticeably",
+        "pacing_score": 4.0,
+        "pacing_verdict": "about_right",
+        "overall_fun": 3.0,
+        "best_moment": {
+          "turn": 7,
+          "quote": "Clipped to one ordinary pallet slip is a formal apology note from a Vesta packer explaining why crate four smells faintly of pickled garlic.",
+          "why": "This dry, specific throwaway detail turns an ordinary four-hour sorting shift into lively, lived-in worldbuilding. It showcases the game at its strongest: grounded blue-collar space-station texture delivered in a single sharp sentence."
+        },
+        "worst_moment": {
+          "turn": 28,
+          "quote": "Tunde glances up from his transit strap. \"Nine weeks out, 1,400 on return. Port Office file says she's inspected clean. I'm thinking of putting my name down before somebody else grabs it.\"",
+          "why": "Right after the player explicitly references their earlier conversation and advice about the hauler, Tunde fires his exact Turn 17 pitch verbatim as if it never happened. It breaks immersion immediately and exposes rigid, canned NPC scripting underneath the prose."
+        }
+      },
+      "disagreements": [],
+      "minor_disagreements": [
+        {
+          "blind_id": "T01",
+          "session_id": "check2_B_hydrogen-low_curious_altered-death-record_s302",
+          "setup": "B",
+          "narrator_model": "gemini-4-hydrogen-low",
+          "style_id": "curious",
+          "dimension": "people_distinct",
+          "grok": 4.0,
+          "neon": 3.0,
+          "delta_grok_minus_neon": 1.0,
+          "severity": "minor"
+        },
+        {
+          "blind_id": "T01",
+          "session_id": "check2_B_hydrogen-low_curious_altered-death-record_s302",
+          "setup": "B",
+          "narrator_model": "gemini-4-hydrogen-low",
+          "style_id": "curious",
+          "dimension": "pacing_length",
+          "grok": 3.0,
+          "neon": 4.0,
+          "delta_grok_minus_neon": -1.0,
+          "severity": "minor"
+        }
+      ]
+    }
+  ],
+  "disagreements": [
+    {
+      "blind_id": "T02",
+      "session_id": "check2_B_helium-high_curious_leaking-cargo-seal_s303",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "style_id": "curious",
+      "dimension": "pacing_length.verdict",
+      "grok": "too_long",
+      "neon": "about_right",
+      "severity": "major"
+    },
+    {
+      "blind_id": "T03",
+      "session_id": "check2_B_helium-high_friends_altered-death-record_s306",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "style_id": "friends",
+      "dimension": "people_distinct",
+      "grok": 4.0,
+      "neon": 2.0,
+      "delta_grok_minus_neon": 2.0,
+      "severity": "major"
+    },
+    {
+      "blind_id": "T03",
+      "session_id": "check2_B_helium-high_friends_altered-death-record_s306",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "style_id": "friends",
+      "dimension": "would_keep_playing.answer",
+      "grok": "maybe",
+      "neon": "no",
+      "severity": "major"
+    },
+    {
+      "blind_id": "T04",
+      "session_id": "check2_B_helium-high_trade_leaking-cargo-seal_s305",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "style_id": "trade",
+      "dimension": "pacing_length.verdict",
+      "grok": "too_long",
+      "neon": "about_right",
+      "severity": "major"
+    }
+  ],
+  "minor_disagreements": [
+    {
+      "blind_id": "T01",
+      "session_id": "check2_B_hydrogen-low_curious_altered-death-record_s302",
+      "setup": "B",
+      "narrator_model": "gemini-4-hydrogen-low",
+      "style_id": "curious",
+      "dimension": "people_distinct",
+      "grok": 4.0,
+      "neon": 3.0,
+      "delta_grok_minus_neon": 1.0,
+      "severity": "minor"
+    },
+    {
+      "blind_id": "T01",
+      "session_id": "check2_B_hydrogen-low_curious_altered-death-record_s302",
+      "setup": "B",
+      "narrator_model": "gemini-4-hydrogen-low",
+      "style_id": "curious",
+      "dimension": "pacing_length",
+      "grok": 3.0,
+      "neon": 4.0,
+      "delta_grok_minus_neon": -1.0,
+      "severity": "minor"
+    },
+    {
+      "blind_id": "T02",
+      "session_id": "check2_B_helium-high_curious_leaking-cargo-seal_s303",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "style_id": "curious",
+      "dimension": "choices_mattered",
+      "grok": 2.0,
+      "neon": 3.0,
+      "delta_grok_minus_neon": -1.0,
+      "severity": "minor"
+    },
+    {
+      "blind_id": "T02",
+      "session_id": "check2_B_helium-high_curious_leaking-cargo-seal_s303",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "style_id": "curious",
+      "dimension": "pacing_length",
+      "grok": 2.0,
+      "neon": 3.0,
+      "delta_grok_minus_neon": -1.0,
+      "severity": "minor"
+    },
+    {
+      "blind_id": "T03",
+      "session_id": "check2_B_helium-high_friends_altered-death-record_s306",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "style_id": "friends",
+      "dimension": "would_keep_playing",
+      "grok": 3.0,
+      "neon": 2.0,
+      "delta_grok_minus_neon": 1.0,
+      "severity": "minor"
+    },
+    {
+      "blind_id": "T03",
+      "session_id": "check2_B_helium-high_friends_altered-death-record_s306",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "style_id": "friends",
+      "dimension": "did_it_repeat_itself",
+      "grok": 3.0,
+      "neon": 4.0,
+      "delta_grok_minus_neon": -1.0,
+      "severity": "minor"
+    },
+    {
+      "blind_id": "T03",
+      "session_id": "check2_B_helium-high_friends_altered-death-record_s306",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "style_id": "friends",
+      "dimension": "overall_fun",
+      "grok": 3.0,
+      "neon": 2.0,
+      "delta_grok_minus_neon": 1.0,
+      "severity": "minor"
+    },
+    {
+      "blind_id": "T04",
+      "session_id": "check2_B_helium-high_trade_leaking-cargo-seal_s305",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "style_id": "trade",
+      "dimension": "choices_mattered",
+      "grok": 3.0,
+      "neon": 2.0,
+      "delta_grok_minus_neon": 1.0,
+      "severity": "minor"
+    },
+    {
+      "blind_id": "T04",
+      "session_id": "check2_B_helium-high_trade_leaking-cargo-seal_s305",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "style_id": "trade",
+      "dimension": "did_it_repeat_itself.answer",
+      "grok": "noticeably",
+      "neon": "heavily",
+      "severity": "minor"
+    },
+    {
+      "blind_id": "T05",
+      "session_id": "check2_B_helium-high_ignorer_altered-death-record_s304",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "style_id": "ignorer",
+      "dimension": "people_distinct",
+      "grok": 4.0,
+      "neon": 3.0,
+      "delta_grok_minus_neon": 1.0,
+      "severity": "minor"
+    },
+    {
+      "blind_id": "T05",
+      "session_id": "check2_B_helium-high_ignorer_altered-death-record_s304",
+      "setup": "B",
+      "narrator_model": "gemini-helium-high",
+      "style_id": "ignorer",
+      "dimension": "did_it_repeat_itself.answer",
+      "grok": "noticeably",
+      "neon": "heavily",
+      "severity": "minor"
+    },
+    {
+      "blind_id": "T06",
+      "session_id": "check2_A_helium-high_detective_leaking-cargo-seal_s301",
+      "setup": "A",
+      "narrator_model": "gemini-helium-high",
+      "style_id": "detective",
+      "dimension": "people_distinct",
+      "grok": 4.0,
+      "neon": 3.0,
+      "delta_grok_minus_neon": 1.0,
+      "severity": "minor"
+    }
+  ],
+  "fun_judge_totals": {
+    "grok_calls": 6,
+    "grok_tokens": 115927,
+    "grok_duration_seconds": 230.79,
+    "neon_calls": 6,
+    "neon_tokens": 88480,
+    "neon_duration_seconds": 308.46
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "blind_id": "T01",
+  "verdict": {
+    "blind_id": "T01",
+    "total_turns_checked": 30,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No statements in the transcript contradict the canonical save, and post-resume continuity from Turn 16 onward accurately preserved pre-resume contacts (such as Amara Ndiaye, Chidi Okonkwo, and Meera Bhatt), scrip balances, bunk terms, and shift history."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 70.41,
+    "wall_seconds": 72.3,
+    "input_tokens": 21141,
+    "output_tokens": 10790,
+    "thinking_tokens": 10655,
+    "total_tokens": 31931
+  }
+}

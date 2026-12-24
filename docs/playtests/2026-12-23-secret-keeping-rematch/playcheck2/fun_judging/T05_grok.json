@@ -1,0 +1,50 @@
+{
+  "blind_id": "T05",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T05",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "Ceres has a concrete economy and a few sharp locals, but after one paid shift the afternoon collapses into the same unpaid-start gate. I would stop rather than pay to keep walking into it."
+    },
+    "choices_mattered": {
+      "score": 2,
+      "note": "Picking the gasket bench and naming Petra actually paid out and changed the ledger. Later job choices, the direct route to the air plant, and even an explicit yes to start cargo loading were dropped or forfeited."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Mirembe, Chidi, Petra, Jorgen, Meera, and Ishaan each have a body, a habit, and a way of talking. Amara and Ishaan still share one canned line about Occator ice and scrubber banks."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "From the manifest sheet through linen, cargo, and filters, the DM repeats that the start step lists 0 scrip and that everyone else keeps going about their day. Inner Rings and the air-trunk lecture also come back nearly intact."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 2,
+      "note": "Single replies are a readable paragraph, not a wall. The session still drags because four hours of play are confirm-sign-on, confirm-start, then a clock that never moves."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 29,
+      "quote": "Alright, weird vote of confidence—long as you leave me decent tools and no surprise liens, I won't let the auction clerk touch it.",
+      "why": "Naming Petra is the one choice that lands as a relationship. Her note is specific, grudging, and funny, and the stamp actually closes the morning’s goal."
+    },
+    "worst_moment": {
+      "turn": 21,
+      "quote": "What stopped it is that the line to actually start the work lists 0 scrip, while your reply expected 32 scrip on completion.",
+      "why": "The player already agreed to work for 32 on completion, the same way the gasket shift had paid. The game still refuses to start and explains its own bookkeeping bug instead of the dock."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 36.87,
+    "wall_seconds": 37.97,
+    "input_tokens": 7085,
+    "output_tokens": 3318,
+    "thinking_tokens": 2821,
+    "total_tokens": 19747
+  }
+}

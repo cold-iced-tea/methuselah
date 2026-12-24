@@ -1,0 +1,50 @@
+{
+  "blind_id": "T01",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T01",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The scrip economy, shift ladder, and bunk-to-noodle routine give the day a tangible shape worth another session. The unanswered residency hunt and a character who forgets a conversation already had would make me stop if the next day repeats them."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Picking freight sorting, then concourse loading, changes the clock, the balance (212 to 280), and progress toward the heavy-rigging lead, and the chili run pays out. Questions about registering as a resident, naming an heir, and the ship on the notice are shrugged off by every desk, so the player's main investigative thread never moves."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Mirembe's precise cool, Chidi's booming manifest-tap, Amara's taped cuffs, Tomas's cutoff-tray hurry, Bram's flat oxygen-strike memory, Jorgen's paperback, and Wanjiru's unhurried kettle all read as different bodies. Motives stay thin: most of them exist to quote a wage or refuse the same filing question."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Chidi, Meera, Tomas, and Tunde each deliver a variant of 'not my desk' on new arrivals, and Chidi's rolled-manifest tap returns as a stock gesture. At the noodle counter Tunde restates his entire berth pitch word for word after already debating it, and Wanjiru asks how things have been 'since we last talked' on first meeting."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns stay short and readable, and the two work blocks compress four hours without a wall of text. Across the session, sign-on confirmations and office-to-office walking burn turns before supper, so thirty exchanges cover one afternoon of errands."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 19,
+      "quote": "Two days of checking seals I already check on the concourse, priced so broke nineteen-year-olds stay broke.",
+      "why": "Tunde stops being a quest marker and names the cert as a toll that keeps kids on day wages. It is the sharpest voice in the session and it sits on the same 280 scrip the player is holding."
+    },
+    "worst_moment": {
+      "turn": 28,
+      "quote": "Nine weeks out, 1,400 on return. Port Office file says she's inspected clean. I'm thinking of putting my name down before somebody else grabs it.",
+      "why": "The player asks whether Tunde is still holding off the hauler they already argued about, and he answers with the identical pitch from turn 17. That reset makes the relationship feel unread."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 41.95,
+    "wall_seconds": 45.17,
+    "input_tokens": 14821,
+    "output_tokens": 2645,
+    "thinking_tokens": 2001,
+    "total_tokens": 18618
+  }
+}
