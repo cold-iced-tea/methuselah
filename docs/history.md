@@ -78,6 +78,12 @@ Proposed ways this shows in play:
 
 Proposed: each place gives its own honest answer to one question, "how does someone with nothing get ahead here?" China's unstaffed stations are the natural places to start something new. Ceres notices when people go, because it loses their work.
 
+## Nothing is wasted
+
+(Kash) As in RuneScape, where a skill you trained fifty hours ago suddenly matters. You never know who you will meet again. A player who hated Ceres and left may find, on another station, that they have an in with one of the families when the water price has to be negotiated.
+
+Proposed rules: anyone a player has really met stays a full person for good, with a life that goes on and can take them elsewhere. Skills open options in situations that never announced they needed them. Reunions come from where people actually are, and are never arranged for the player.
+
 ## What moving to 2180 changes
 
 - Long life is younger. The first rich patients are well past 100, but most people still die at ordinary ages.
