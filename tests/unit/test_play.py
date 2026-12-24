@@ -1199,6 +1199,52 @@ class TestPlaySession(unittest.TestCase):
         d_con = _direct_command_descriptor(["contract", "cancel", "c-1"], scene_json=scene_sample)
         self.assertEqual(classify_proposal_stakes(d_con)["pay_scrip"], 200)
 
+    def test_no_recording_meta_notes_reach_player(self) -> None:
+        """Internal detail/record failures never inject <ENGINE_REFUSAL>, and bracketed recording notes are caught."""
+        from tools.play import build_play_prompt, check_narration_repetition
+
+        prompt = build_play_prompt(
+            trimmed_guide="Guide",
+            scene_json={"time": "2260-08-14T08:00:00Z", "place": {"id": "docks-concourse"}},
+            recent_exchanges=[],
+            player_line="Nice to meet you, Toma.",
+            command_results=[
+                {
+                    "command": ["detail", "add", "bystander", "--subject", "name", "--text", "Toma"],
+                    "rc": 2,
+                    "output": {"ok": False, "reason": "Subject 'name' is not allowed"},
+                }
+            ],
+        )
+        self.assertNotIn("<ENGINE_REFUSAL>", prompt)
+
+        # Bracketed and prose recording-state leaks must be flagged
+        for bad in (
+            "He nods and moves on. [Note: the passer-by's name was not recorded.]",
+            "She waves from the doorway (detail was not saved).",
+            "The passer-by's name was not recorded in the save.",
+        ):
+            issue = check_narration_repetition(
+                bad,
+                player_line="See you around.",
+                recent_exchanges=[],
+                command_results=[],
+                scene_json={"time": "2260-08-14T08:05:00Z", "people": []},
+            )
+            self.assertIsNotNone(issue, f"Expected recording leak to be caught: {bad!r}")
+
+        # Normal in-world mention of records/clerks must pass
+        good = "The harbour clerk recorded the crate count on her slate and waved you past."
+        self.assertIsNone(
+            check_narration_repetition(
+                good,
+                player_line="I hand over the slip.",
+                recent_exchanges=[],
+                command_results=[],
+                scene_json={"time": "2260-08-14T08:05:00Z", "people": []},
+            )
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

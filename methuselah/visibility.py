@@ -2793,7 +2793,7 @@ def _build_available_here(
     from methuselah.improvise import _physical_fault_context
     from methuselah.lodging import _is_food_vendor, bunk_status_for_person, lodging_provider_info
     from methuselah.refs import person_ref_token
-    from methuselah.skills import list_masters, skill_catalog
+    from methuselah.skills import RANK_ORDER, effective_skill_rank, skill_catalog
 
     viewer_id = str(player_row["id"])
     items: list[dict[str, Any]] = []
@@ -2900,31 +2900,50 @@ def _build_available_here(
             }
         )
 
-    present_ref_to_pid = {
-        str(r["opaque_ref"]): pid
-        for pid, r in present_rows.items()
-        if r["opaque_ref"]
-    }
-    for m in list_masters(conn, sim_time, viewer_id=viewer_id, storyteller=False):
-        mid = str(m.get("person_id") or present_ref_to_pid.get(str(m.get("ref") or ""), ""))
-        if not mid or mid not in present_rows:
-            continue
-        sid = str(m["skill_id"])
-        if (mid, sid) in active_appr_keys:
-            continue
-        fee = int(m.get("typical_fee") or 240)
-        items.append(
-            {
-                "kind": "teacher",
-                "name": f"Apprenticeship in {m['skill_name']}",
-                "with": person_ref_token(mid),
-                "skill": sid,
-                "price_scrip": fee,
-                "duration": "3h sessions",
-                "note": "fee waived with strong trust or debt",
-                "command": ["apprentice", "ask", _cmd_person(mid), sid],
-            }
-        )
+    if present_rows:
+        placeholders = ",".join("?" for _ in present_rows)
+        sk_rows = conn.execute(
+            f"""
+            SELECT person_id, skill_id
+            FROM person_skills
+            WHERE person_id IN ({placeholders})
+            ORDER BY skill_id ASC, level DESC, person_id ASC
+            """,
+            tuple(present_rows.keys()),
+        ).fetchall()
+        for sr in sk_rows:
+            mid = str(sr["person_id"])
+            sid = str(sr["skill_id"])
+            if (mid, sid) in active_appr_keys:
+                continue
+            sdef = skill_cat.get(sid)
+            if not sdef:
+                continue
+            rank = effective_skill_rank(conn, mid, sid, sim_time)
+            if RANK_ORDER.get(rank, 0) < RANK_ORDER["expert"]:
+                continue
+            is_met = mid in met_ids
+            has_public_rep = any(
+                isinstance(m, dict)
+                and str(m.get("person_id") or "") == mid
+                and str(m.get("reputation") or "").strip()
+                for m in (sdef.get("masters") or [])
+            )
+            if not is_met and not has_public_rep:
+                continue
+            fee = int(sdef.get("apprentice_fee", 240))
+            items.append(
+                {
+                    "kind": "teacher",
+                    "name": f"Apprenticeship in {sdef.get('name', sid)}",
+                    "with": person_ref_token(mid),
+                    "skill": sid,
+                    "price_scrip": fee,
+                    "duration": "3h sessions",
+                    "note": "fee waived with strong trust or debt",
+                    "command": ["apprentice", "ask", _cmd_person(mid), sid],
+                }
+            )
 
     # 3. Lodging (present lodging provider)
     bunk_info = bunk_status_for_person(conn, player_row)
@@ -2971,16 +2990,15 @@ def _build_available_here(
                 }
             )
 
-    # 5. Repairs: discovered unrepaired ship faults (strictly gated by viewer knowledge!)
+    # 5. Repairs: discovered unrepaired ship faults berthed right here (strictly gated by viewer knowledge!)
     ship_rows = conn.execute(
-        "SELECT id, name, berth_place_id, status FROM ships WHERE status IN ('berthed', 'docked') ORDER BY id ASC"
+        "SELECT id, name, berth_place_id, status FROM ships WHERE berth_place_id = ? AND status IN ('berthed', 'docked') ORDER BY id ASC",
+        (place_id,),
     ).fetchall()
     for srow in ship_rows:
         sid = str(srow["id"])
         fctx = _physical_fault_context(conn, subj_id=sid, key="seal_leak_kpa_hr")
         if fctx is None:
-            continue
-        if str(srow["berth_place_id"] or "") != place_id and str(fctx.get("yard_id") or "") != place_id:
             continue
         disc_fid = fctx.get("discovery_fact_id")
         if not disc_fid or not person_knows(conn, viewer_id, str(disc_fid)):

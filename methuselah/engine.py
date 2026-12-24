@@ -1231,6 +1231,14 @@ class Engine:
                         jid = b.get("id") or f"{ship['id']}-{b.get('role', f'berth-{idx}')}"
                         if jid in seeded_job_ids:
                             continue
+                        vd_raw = b.get("voyage_duration") or ship.get("voyage_duration")
+                        if vd_raw:
+                            try:
+                                dur_hours = max(1, int(parse_duration_seconds(str(vd_raw)) // 3600))
+                            except Exception:
+                                dur_hours = 24 * 63
+                        else:
+                            dur_hours = 24 * 63
                         self.log.append(
                             sim_time=start_time,
                             event_type="job_created",
@@ -1243,7 +1251,7 @@ class Engine:
                                 "employer_id": captain_id,
                                 "location_id": berth_place,
                                 "pay": int(b.get("pay", 1400)),
-                                "duration_hours": 24 * 63,
+                                "duration_hours": dur_hours,
                                 "job_kind": "berth",
                                 "subject_id": ship["id"],
                                 "notes": b.get("note", ""),
@@ -2377,7 +2385,8 @@ class Engine:
             )
 
             # Prevent money from vanishing into words (Marcus 280-scrip fix):
-            # 1. Lodging reason aimed at a non-provider or non-multiple of nightly rate -> refuse with right way.
+            # 1. Lodging reason aimed at a real lodging provider with a non-multiple of nightly rate -> refuse with right way.
+            #    (Paying a non-provider without --product lodging / --nights falls through to the goodwill-only notice below.)
             if lodging_plan is None and re.search(r"\b(?:bunk|bunks|lodging|pod|pods|rent)\b", reason or "", re.IGNORECASE):
                 from methuselah.lodging import lodging_provider_info
 
@@ -2387,9 +2396,6 @@ class Engine:
                     raise RefusalError(
                         f"Bunk lodging costs {rate} scrip per night; pay an exact multiple of {rate} with --nights (e.g. {rate} for 1 night)."
                     )
-                raise RefusalError(
-                    "That person does not collect bunk or lodging rent; pay the bunk keeper on Old Company Decks, Deck 3 (18 scrip/night with --nights)."
-                )
 
             # 2. Course / certificate payment -> convert to real `course enroll` or refuse with the right command.
             reason_low = (reason or "").strip().lower()

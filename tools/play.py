@@ -1216,6 +1216,17 @@ def _extract_fresh_npc_question(
     return None
 
 
+_RECORDING_META_NOTE_RE = re.compile(
+    r"(?:\[[^\]]*\b(?:not\s+recorded|was\s+recorded|not\s+saved|was\s+saved|not\s+logged|was\s+logged|engine\s+refused|save\s+file|bookkeeping)\b[^\]]*\]"
+    r"|\([^\)]*\b(?:not\s+recorded|was\s+recorded|not\s+saved|was\s+saved|not\s+logged|was\s+logged|save\s+file)\b[^\)]*\)"
+    r"|\b(?:name|detail|note|exchange)\s+was\s+not\s+(?:recorded|saved|logged)\b"
+    r"|\bnot\s+recorded\s+in\s+the\s+(?:save|log|engine|game)\b)",
+    flags=re.IGNORECASE,
+)
+
+_INTERNAL_BOOKKEEPING_CMDS = frozenset({"detail", "record"})
+
+
 def check_narration_repetition(
     narration: str,
     *,
@@ -1224,10 +1235,14 @@ def check_narration_repetition(
     command_results: list[dict[str, Any]],
     scene_json: dict[str, Any],
 ) -> str | None:
-    """Structural narration checks: backwards clock, already-met re-introduction, exact repeated sentence."""
+    """Structural narration checks: backwards clock, meta-recording leak, already-met re-introduction, exact repeated sentence."""
     cand = (narration or "").strip()
     if not cand:
         return None
+
+    # No meta-note about what was or was not recorded/saved/logged may ever reach the player
+    if _RECORDING_META_NOTE_RE.search(cand):
+        return "Included a meta-note about what was or was not recorded/saved/logged."
 
     # Rule 4: The time told to the player must never go backwards or contradict the real clock
     clock_issue = check_clock_regression(
@@ -1398,7 +1413,7 @@ Rules:
    - **Keep common knowledge brief and earned:** when a resident mentions Ceres history or common knowledge, voice it in a sentence or two in their own tone—never a multi-sentence lecture—and never treat a casual figure of speech (like "I don't know a soul") as a factual question.
    - **Read `people[*].memory`, `bond`, and `scene.crowd.bystander_exchanges`:** every named resident AND small invented bystander remembers what was said before. NEVER re-introduce a person when `already_met` or `memory.introduced` is `true`, and NEVER let a bystander deny a conversation recorded in `scene.crowd.bystander_exchanges`. Show relationships strictly through behaviour—greeting by name, saving a seat, asking how it went, walking over to check in (`friend_visit`), introducing a friend (`introduced`), confiding personally, or turning cool after broken promises—and NEVER mention any trust number, score, or standing label to the player.
    - **Talk takes time:** exchanges advance the clock by a minute or two (longer for a meal or a story); if `talk` or `confirm` reports `departed`, narrate naturally that they excused themselves to head off.
-   - **NEVER describe engine machinery:** never write phrases like "costs no scrip and takes five minutes", "press the ask", "reply with a plain yes on its own", "neither names your source", or "that did not go through as a clear go-ahead".
+   - **NEVER describe engine machinery or recording state:** never write phrases like "costs no scrip and takes five minutes", "press the ask", "reply with a plain yes on its own", "neither names your source", or "that did not go through as a clear go-ahead". NEVER tell the player (in brackets, parentheses, or prose) what was or was not recorded, saved, or logged by the engine (for example, never write `[Note: the passer-by's name was not recorded]`).
    - NEVER recycle stock imagery or filler refrains (such as the opening's three-second falling spoon, or repeating "while the rest of the docks/station keeps moving"). Mention clock passage plainly once when proposing an unshown multi-hour wait/shift, not as a repeated catchphrase.
    - Exception: if the player only passed through a room on an earlier multi-hop walk without stopping, describe the room and who is there briefly when they actually stop.
    - Batch independent commands (such as multi-hop `move` steps) in one `commands` array to avoid extra rounds. Do NOT call `talk` for a passing goodbye ("Thanks, I head out") unless the player asks a question or engages the person.
@@ -1486,7 +1501,9 @@ def build_play_prompt(
         engine_refusals = [
             f"{' '.join(cr.get('command') or [])}: {(cr.get('output') or {}).get('reason') or 'refused'}"
             for cr in command_results
-            if cr.get("rc", 0) != 0 and not cr.get("blocked_by_runner")
+            if cr.get("rc", 0) != 0
+            and not cr.get("blocked_by_runner")
+            and not ((cr.get("command") or [""])[0] in _INTERNAL_BOOKKEEPING_CMDS)
         ]
         if engine_refusals:
             parts.append(
