@@ -171,8 +171,11 @@ _AFFIRMATIVE_RE = re.compile(
     r"yes|yeah|yep|yup|sure|ok|okay|alright|all\s+right|fine|deal|agreed|agree|"
     r"confirm|accept|go\s+ahead|do\s+it|go\s+for\s+it|proceed|sounds\s+good|"
     r"count\s+me\s+in|let's\s+do\s+it|sign\s+me\s+(?:up|on)|put\s+me\s+(?:down|on)|i'm\s+in|"
-    r"i(?:'ll|\s+will)?\s+(?:take|work|pay|buy|order|sign|do|offer|give|tell|name|file|report|promise|extend|book|rent)|"
-    r"take\s+(?:it|the)|pay\s+(?:it|the|her|him|them|\d)|buy\s+(?:it|a|the)|"
+    r"both|all\s+three|pass\s+(?:both|all\s+three)|warn\s+(?:him|her|them)|"
+    r"i\s+(?:want|would\s+like)\s+to\s+(?:buy|pay|tell|warn|take|do|help|fetch|grab|run|get)|"
+    r"i(?:'ll|\s+will)?\s+(?:take|work|pay|buy|order|sign|do|offer|give|tell|name|file|report|promise|extend|book|rent|warn|fetch|grab)|"
+    r"take\s+(?:it|the)|pay\s+(?:it|the|her|him|them|\d)|buy\s+(?:it|a|the|him|her|them)|"
+    r"get\s+(?:him|her|them)\s+a\s+(?:bowl|cup|tea|meal)|"
     r"sign\s+(?:it|the|on)|file\s+it|report\s+it|tell\s+(?:her|him|them)|"
     r"hand\s+over|slide\s+\d+|give\s+(?:her|him|them)"
     r")\b",
@@ -327,7 +330,7 @@ def classify_proposal_stakes(proposal: dict[str, Any]) -> dict[str, Any]:
                     break
     if action == "act":
         act_id = str(proposal.get("action_id") or "")
-        if _RISKY_ACT_KEYWORDS_RE.search(f"{act_id} {summary}"):
+        if act_id != "warn-applicant" and _RISKY_ACT_KEYWORDS_RE.search(f"{act_id} {summary}"):
             risk_reasons.append("consequential situation action")
     if action == "job_take" and minutes >= 60:
         risk_reasons.append("multi-hour work commitment")
@@ -366,7 +369,13 @@ def _number_mentioned(text: str, value: int) -> bool:
     plain = str(value)
     comma = f"{value:,}"
     pattern = rf"(?<!\d)(?:{re.escape(plain)}|{re.escape(comma)})(?!\d)"
-    return bool(re.search(pattern, text))
+    if re.search(pattern, text):
+        return True
+    words = {v: k for k, v in _WORD_TO_INT.items()}
+    w = words.get(value)
+    if w and re.search(rf"\b{re.escape(w).replace(r'\-', r'[-\s]+')}\b", text, flags=re.IGNORECASE):
+        return True
+    return False
 
 
 _WORD_TO_INT: dict[str, int] = {
@@ -555,19 +564,24 @@ def _is_question_without_agreement(player_line: str) -> bool:
     line = player_line.strip()
     if not line:
         return True
-    # Split clauses; if the player explicitly agrees in a non-question sentence, don't treat as pure question
-    sentences = [s.strip() for s in re.split(r"[.!?\n]+", line) if s.strip()]
+    # A clear wish or consent anywhere outside a pure question counts as agreement (Part 4: one yes is enough).
+    if _AFFIRMATIVE_RE.search(line):
+        # If the entire line is a single question ("Can I take the shift?"), keep it a question.
+        sentences = [s.strip() for s in re.split(r"[.!?\n]+", line) if s.strip()]
+        non_q_parts = [seg.strip() for seg in re.split(r"[.!\n]+", line) if seg.strip() and "?" not in seg]
+        if non_q_parts and any(_AFFIRMATIVE_RE.search(seg) for seg in non_q_parts):
+            return False
+        if len(sentences) >= 2 and "?" in line:
+            after_q = line.rsplit("?", 1)[1].strip()
+            if after_q and _AFFIRMATIVE_RE.search(after_q):
+                return False
     has_question = line.endswith("?") or bool(_QUESTION_START_RE.search(line))
     if not has_question:
         return False
-    # Check if there is an affirmative statement outside the question
     if "?" in line:
-        non_q = [seg.strip() for seg in line.split("?") if seg.strip()]
-        # The segment right before '?' is the question itself
         after_q = line.rsplit("?", 1)[1].strip()
         if after_q and _AFFIRMATIVE_RE.search(after_q):
             return False
-        # Also allow "Yes, buy the bowl. What else do you have?"
         before_first_q = line.split("?", 1)[0]
         pre_sentences = [s.strip() for s in re.split(r"[.!\n]+", before_first_q) if s.strip()]
         if len(pre_sentences) >= 2 and any(_AFFIRMATIVE_RE.search(s) for s in pre_sentences[:-1]):
@@ -763,6 +777,123 @@ def check_direct_command_allowed(argv: list[str], player_line: str) -> tuple[boo
     return True, "ok"
 
 
+_ASKED_TARIFF_RE = re.compile(
+    r"\b(?:price|prices|cost|costs|how\s+much|scrip|rate|rates|rent|bunk|shift|shifts|work|job|jobs|"
+    r"pay|pays|wage|wages|berth|cert|certificate|hours|open|opening|close|closing|menu|bowl|tea|noodles|board)\b",
+    flags=re.IGNORECASE,
+)
+
+_TARIFF_PHRASE_RE = re.compile(
+    r"(?:"
+    r"\b(?:18|eighteen)\s+(?:scrip\s+)?a\s+night\b|"
+    r"\b126\s+(?:scrip\s+)?a\s+week\b|"
+    r"\b950\s+to\s+1,?400\b|"
+    r"\b1,?100\s+to\s+2,?200\b|"
+    r"\b1,?400\s+(?:scrip|on\s+return|rich)\b|"
+    r"\b280\s+scrip\b|"
+    r"\b(?:32|36|38|44|48)\s+scrip\b|"
+    r"\b(?:6|six)\s+scrip\s+(?:a\s+bowl|for\s+noodles)\b|"
+    r"\b(?:2|two)\s+scrip\s+(?:a\s+cup|for\s+tea)\b|"
+    r"\bopen\s+\d{2}:\d{2}\s*[–-]\s*\d{2}:\d{2}\b"
+    r")",
+    flags=re.IGNORECASE,
+)
+
+
+def _norm_words(sentence: str) -> set[str]:
+    return {w for w in re.findall(r"[a-z0-9]+", sentence.lower()) if len(w) >= 3}
+
+
+def check_narration_repetition(
+    narration: str,
+    *,
+    player_line: str,
+    recent_exchanges: list[dict[str, str]],
+    command_results: list[dict[str, Any]],
+    scene_json: dict[str, Any],
+) -> str | None:
+    """Fifteenth Part 3: detect repeated sentences, re-introductions, or repeated unsolicited tariffs."""
+    cand = (narration or "").strip()
+    if not cand:
+        return None
+
+    prior_texts: list[str] = [
+        str(ex.get("narration") or "") for ex in recent_exchanges if ex.get("narration")
+    ]
+    for p in scene_json.get("people") or []:
+        mem = p.get("memory") if isinstance(p, dict) else None
+        if isinstance(mem, dict):
+            for lex in mem.get("last_exchanges") or []:
+                if lex.get("npc_said"):
+                    prior_texts.append(str(lex["npc_said"]))
+
+    # 1. Re-introducing an already-met person (who was already met BEFORE this turn)
+    newly_met_ids: set[str] = set()
+    already_met_names: set[str] = set()
+    for cr in command_results:
+        cmd = cr.get("command") or []
+        out = cr.get("output") or {}
+        if cmd and cmd[0] == "talk" and out.get("ok") and isinstance(out.get("data"), dict):
+            pinfo = out["data"].get("person") or {}
+            pid = str(pinfo.get("id") or "")
+            pname = str(pinfo.get("name") or "")
+            if pinfo.get("already_met") is False and pid:
+                newly_met_ids.add(pid)
+            elif pinfo.get("already_met") is True and pname and " " in pname:
+                already_met_names.add(pname)
+    for p in scene_json.get("people") or []:
+        if not isinstance(p, dict):
+            continue
+        pid = str(p.get("id") or "")
+        pname = str(p.get("name") or "")
+        mem = p.get("memory") if isinstance(p.get("memory"), dict) else {}
+        if pid and pid not in newly_met_ids and pname and " " in pname and mem.get("introduced"):
+            already_met_names.add(pname)
+
+    for pname in already_met_names:
+        intro_pat = re.compile(
+            rf'(?:["“]\s*{re.escape(pname)}\.\s+[A-Z]|i(?:\'m|\s+am)\s+{re.escape(pname)}\b|my\s+name\s+is\s+{re.escape(pname)}\b)',
+            flags=re.IGNORECASE,
+        )
+        if intro_pat.search(cand):
+            return f"Re-introduced already-met resident {pname}."
+
+    if not prior_texts:
+        return None
+
+    # 2. Repeated sentence (>= 40 chars, >= 80% word overlap with an earlier reply)
+    prior_sents: list[set[str]] = []
+    for pt in prior_texts:
+        for s in re.split(r"[.!?\n]+", pt):
+            s_c = s.strip()
+            if len(s_c) >= 40:
+                ws = _norm_words(s_c)
+                if len(ws) >= 6:
+                    prior_sents.append(ws)
+    for s in re.split(r"[.!?\n]+", cand):
+        s_c = s.strip()
+        if len(s_c) < 40:
+            continue
+        ws = _norm_words(s_c)
+        if len(ws) < 6:
+            continue
+        for pws in prior_sents:
+            union = ws | pws
+            if union and (len(ws & pws) / len(union)) >= 0.80:
+                return "Repeated a sentence already spoken in a recent turn."
+
+    # 3. Repeated unsolicited tariff/price list when player did not ask about prices/work/hours
+    if not _ASKED_TARIFF_RE.search(player_line or ""):
+        cand_tariffs = {m.group(0).lower() for m in _TARIFF_PHRASE_RE.finditer(cand)}
+        if cand_tariffs:
+            prior_blob = "\n".join(prior_texts).lower()
+            prior_tariffs = {m.group(0).lower() for m in _TARIFF_PHRASE_RE.finditer(prior_blob)}
+            if cand_tariffs & prior_tariffs:
+                return "Repeated an unsolicited price, shift rate, or tariff that the player did not ask for."
+
+    return None
+
+
 # ---------------------------------------------------------------------------
 # Prompt Builder
 # ---------------------------------------------------------------------------
@@ -780,7 +911,7 @@ Rules:
 1. If you need engine commands first, list 1 to 4 commands in `"commands"` and set `"narration": null`. The runner executes them on the sealed save and gives you `<COMMAND_RESULTS>` plus the updated `<SCENE>`.
 2. When ready to answer the player, set `"commands": []` and put your in-character reply in `"narration"`. Never leave both `"commands"` empty and `"narration"` null/empty.
 3. Allowed command arrays (omit `python3 -m methuselah --save ... --json`):
-   - `["talk", "<ref-or-name>", "--topic", "<player's question>"]` — use whenever the player speaks to or asks someone here.
+   - `["talk", "<ref-or-name>", "--act", "<act>", "--topic", "<subject-in-plain-words>"]` — use whenever the player speaks to, sits with, comforts, jokes with, invites, tells, or says goodbye to someone here. ALWAYS pass `--act` from: `ask`, `tell`, `offer`, `comfort`, `joke`, `threaten`, `insult`, `invite`, `say_goodbye`, `sit_quietly`. Passing `--act` stops kind questions from being misread as threats; `--act tell` directly shares any matching facts the player already knows; `--act invite` evaluates an invitation directly without any "press the ask" prompt.
    - `["move", "<place-id-or-name>"]` — walk to a connected open exit when the player moves there.
    - `["look"]` or `["look", "<target>"]` — inspect the room or something here.
    - `["people"]` or `["people", "--all"]` — check who is here or who the player has met.
@@ -801,7 +932,9 @@ Rules:
    - Keep narration crisp and grounded: usually 1–2 short paragraphs (around 40–110 words). Avoid walls of text.
    - NEVER print internal engine IDs (`prop-0001`, `prom-0001`, `note-1`, `person-4`) or game-UI phrasing (`queued`, `Confirm or decline?`, `- **Cost:**` bullet cards, `the room is open`). Always ask for confirmation in plain, natural in-world prose.
    - Do NOT repeat room descriptions, exit lists, or NPC appearance/mannerisms when `description_seen` / `exits_seen` is `true` in the same ongoing scene or already shown in `<RECENT_EXCHANGES>`.
-   - NEVER re-introduce a person when `already_met` is `true` or `<SCENE>` already gives their name.
+   - **Answer the sentence first:** address what the player just said directly BEFORE anything else. NEVER volunteer jobs, prices, certificates, opening hours, or another desk unless the player asked or the resident has a personal reason of their own right now.
+   - **Read `people[*].memory` in `<SCENE>`:** every person remembers how you met, what each told the other, promises, kindnesses, refusals, and `last_exchanges`. NEVER re-introduce a person when `already_met` or `memory.introduced` is `true` — a person introduces themselves once in a lifetime.
+   - **NEVER describe engine machinery:** never write phrases like "costs no scrip and takes five minutes", "press the ask", "reply with a plain yes on its own", "neither names your source", or "that did not go through as a clear go-ahead". Invitations are made by saying them (`talk --act invite`); telling someone a known fact is done by saying it (`talk --act tell`).
    - NEVER recycle stock imagery or filler refrains (such as the opening's three-second falling spoon, or repeating "while the rest of the docks/station keeps moving"). Mention clock passage plainly once when proposing an unshown multi-hour wait/shift, not as a repeated catchphrase.
    - Exception: if the player only passed through a room on an earlier multi-hop walk without stopping, describe the room and who is there briefly when they actually stop. NEVER use meta-words like "unintroduced people" or say "the X from earlier is still here" for an unnamed stranger not described in `<RECENT_EXCHANGES>` — give a brief visual cue instead.
    - Batch independent commands (such as multi-hop `move` steps) in one `commands` array to avoid extra rounds. Do NOT call `talk` for a passing goodbye ("Thanks, I head out") unless the player asks a question or engages the person.
@@ -1676,6 +1809,42 @@ class PlaySession:
                     continue
 
                 narration = str(parsed["narration"] or "").strip()
+
+                # Fifteenth Part 3: check candidate narration against recent replies once for repeated line,
+                # re-introduction, or repeated unsolicited tariff, and ask once for a revision if flagged.
+                rep_issue = check_narration_repetition(
+                    narration,
+                    player_line=clean_line,
+                    recent_exchanges=self.recent_exchanges,
+                    command_results=command_results,
+                    scene_json=scene_json,
+                )
+                if rep_issue is not None:
+                    rev_prompt = (
+                        prompt
+                        + f"\n\nREVISION NEEDED (one retry only): Your previous draft narration was flagged: {rep_issue} "
+                        + "Answer what the player just said directly first, honouring `people[*].memory`, without repeating "
+                        + "that line, re-introducing an already-met person, or listing an unsolicited tariff/price/desk. "
+                        + 'Output ONLY valid JSON with `"commands": []` and your revised `"narration"`.'
+                    )
+                    t_rev = time.monotonic()
+                    try:
+                        rev_resp = self.model_fn(rev_prompt, self.model)
+                        rev_wall = time.monotonic() - t_rev
+                        model_wall_seconds += rev_wall
+                        model_reported_seconds += float(rev_resp.duration_seconds or 0.0)
+                        total_in_tok += rev_resp.input_tokens
+                        total_out_tok += rev_resp.output_tokens
+                        total_think_tok += rev_resp.thinking_tokens
+                        total_cache_tok += rev_resp.cache_read_tokens
+                        total_tok += rev_resp.total_tokens
+                        rev_obj = extract_json_object(rev_resp.text)
+                        rev_narr = rev_obj.get("narration")
+                        if isinstance(rev_narr, str) and rev_narr.strip():
+                            narration = rev_narr.strip()
+                    except Exception:
+                        pass
+
                 # Persist any safe per-person invented details returned with the narration via the one validated command
                 saved_any_detail = False
                 for det in (parsed.get("details") or [])[:4]:
@@ -1693,7 +1862,47 @@ class PlaySession:
                     command_results.append(det_res)
                     if not det_res.get("rejected") and det_res.get("rc") == 0:
                         saved_any_detail = True
-                if saved_any_detail:
+
+                # Fifteenth Part 1: record both sides of every spoken exchange via one command (`record`)
+                already_recorded_with: set[str] = set()
+                spoken_targets: list[tuple[str, str, str]] = []
+                for cr in command_results:
+                    cmd = cr.get("command") or []
+                    out = cr.get("output") or {}
+                    if not cmd or not out.get("ok") or not isinstance(out.get("data"), dict):
+                        continue
+                    if cmd[0] == "record" and out["data"].get("exchange_id"):
+                        already_recorded_with.add(str(out["data"].get("with") or ""))
+                    elif cmd[0] == "talk":
+                        pinfo = out["data"].get("person") or {}
+                        pid = str(pinfo.get("id") or "")
+                        if pid and pid not in already_recorded_with and not any(t[0] == pid for t in spoken_targets):
+                            spoken_targets.append((
+                                pid,
+                                str(out["data"].get("act") or ""),
+                                str(out["data"].get("topic") or ""),
+                            ))
+                recorded_any_ex = False
+                for pid, act_val, subj_val in spoken_targets[:3]:
+                    rec_cmd = [
+                        "record",
+                        "--with",
+                        pid,
+                        "--player-said",
+                        clean_line[:350],
+                        "--npc-said",
+                        narration[:550],
+                    ]
+                    if act_val:
+                        rec_cmd.extend(["--act", act_val])
+                    if subj_val:
+                        rec_cmd.extend(["--subject", subj_val[:180]])
+                    rec_res = self.bridge.run_narrator_command(rec_cmd)
+                    engine_seconds += float(rec_res.get("duration_seconds") or 0.0)
+                    if not rec_res.get("rejected") and rec_res.get("rc") == 0:
+                        recorded_any_ex = True
+
+                if saved_any_detail or recorded_any_ex:
                     scene_json = self.bridge.get_scene()
                     engine_seconds += self.bridge.last_exec_seconds
                 break
