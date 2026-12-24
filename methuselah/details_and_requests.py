@@ -7,9 +7,23 @@ import re
 import sqlite3
 from typing import Any
 
-from methuselah.clock import is_minute_in_range, parse_days_spec, parse_time_of_day_minutes, weekday_and_minutes
+from methuselah.clock import (
+    add_duration,
+    is_minute_in_range,
+    parse_days_spec,
+    parse_sim_time,
+    parse_time_of_day_minutes,
+    weekday_and_minutes,
+)
+from methuselah.events import EventLog
+from methuselah.knowledge import person_knows
 from methuselah.operations import RefusalError
-from methuselah.refs import protect_player_text, unprotect_player_text
+from methuselah.queue import cancel_due_event, schedule_due_event
+from methuselah.refs import person_ref_token, protect_player_text, unprotect_player_text
+from methuselah.world import effective_person_location, get_meta
+
+TERMINAL_REQUEST_STATUSES: frozenset[str] = frozenset({"done", "refused", "failed", "closed", "drifted"})
+PRIORITY_THREAD_DRIFT = 65
 
 SAFE_INVENTION_SUBJECTS: tuple[str, ...] = (
     "tastes",
@@ -188,6 +202,913 @@ def person_request_states(conn: sqlite3.Connection, person_id: str) -> dict[str,
     }
 
 
+def all_request_states(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+    """Return status map for all person_requests across every resident."""
+    rows = conn.execute(
+        """
+        SELECT request_id, person_id, status, raised_at, resolved_at, outcome_text
+        FROM person_requests
+        """
+    ).fetchall()
+    return {
+        str(r["request_id"]): {
+            "person_id": str(r["person_id"]),
+            "status": str(r["status"]),
+            "raised_at": r["raised_at"],
+            "resolved_at": r["resolved_at"],
+            "outcome_text": str(r["outcome_text"] or ""),
+        }
+        for r in rows
+    }
+
+
+def get_thread_flag(conn: sqlite3.Connection, flag: str) -> Any:
+    row = conn.execute("SELECT value_json FROM thread_flags WHERE flag = ?", (flag,)).fetchone()
+    if row is None:
+        return None
+    try:
+        return json.loads(row["value_json"])
+    except (ValueError, TypeError):
+        return row["value_json"]
+
+
+def place_notices_for_place(conn: sqlite3.Connection, place_id: str) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """
+        SELECT notice_key, text, updated_at
+        FROM place_notices
+        WHERE place_id = ?
+        ORDER BY updated_event_seq ASC, notice_key ASC
+        """,
+        (place_id,),
+    ).fetchall()
+    return [
+        {
+            "key": str(r["notice_key"]),
+            "text": str(r["text"]),
+            "updated_at": str(r["updated_at"]),
+        }
+        for r in rows
+    ]
+
+
+def player_items_list(conn: sqlite3.Connection, player_id: str) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        """
+        SELECT item_id, label, note, source_person_id, granted_at
+        FROM player_items
+        WHERE player_id = ?
+        ORDER BY created_event_seq ASC, item_id ASC
+        """,
+        (player_id,),
+    ).fetchall()
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        entry: dict[str, Any] = {
+            "id": str(r["item_id"]),
+            "label": str(r["label"]),
+            "note": str(r["note"] or ""),
+            "granted_at": str(r["granted_at"]),
+        }
+        if r["source_person_id"]:
+            entry["from"] = person_ref_token(str(r["source_person_id"]))
+        out.append(entry)
+    return out
+
+
+def is_request_spoken(rd: dict[str, Any]) -> bool:
+    return rd.get("spoken", True) is not False
+
+
+def _elapsed_days(start_iso: str, end_iso: str) -> float:
+    return (parse_sim_time(end_iso) - parse_sim_time(start_iso)).total_seconds() / 86400.0
+
+
+def _person_available_on_ceres(conn: sqlite3.Connection, npc_row: sqlite3.Row) -> bool:
+    if str(npc_row["status"] or "") != "alive":
+        return False
+    ship_id = npc_row["ship_id"] if "ship_id" in npc_row.keys() else None
+    if ship_id:
+        srow = conn.execute("SELECT status FROM ships WHERE id = ?", (str(ship_id),)).fetchone()
+        if srow is not None and str(srow["status"]) in ("departed", "in_transit", "underway", "lost"):
+            return False
+    return True
+
+
+def _matches_prereq_entry(
+    entry: dict[str, Any],
+    all_states: dict[str, dict[str, Any]],
+    *,
+    sim_time: str,
+) -> bool:
+    req_id = str(entry.get("id") or "")
+    if not req_id:
+        return False
+    st = all_states.get(req_id)
+    if st is None:
+        return False
+    want = entry.get("status", "done")
+    if isinstance(want, str):
+        want_set = TERMINAL_REQUEST_STATUSES if want == "any_resolved" else {want}
+    elif isinstance(want, list):
+        want_set = {str(x) for x in want}
+    else:
+        want_set = {"done"}
+    if st["status"] not in want_set:
+        return False
+    after_days = entry.get("after_days")
+    if after_days is not None:
+        anchor_ts = st.get("resolved_at") or st.get("raised_at")
+        if not anchor_ts:
+            return False
+        if _elapsed_days(str(anchor_ts), sim_time) < float(after_days):
+            return False
+    return True
+
+
+def _is_blocked_by_conflicts(
+    rd: dict[str, Any],
+    all_states: dict[str, dict[str, Any]],
+) -> bool:
+    blocks = rd.get("blocks_request") or []
+    for blk in blocks:
+        if isinstance(blk, str):
+            st = all_states.get(blk)
+            if st is not None and st["status"] in ("done", "accepted"):
+                return True
+        elif isinstance(blk, dict):
+            bid = str(blk.get("id") or "")
+            want = blk.get("status", ["done", "accepted"])
+            want_set = {want} if isinstance(want, str) else {str(x) for x in want}
+            st = all_states.get(bid)
+            if st is not None and st["status"] in want_set:
+                return True
+    return False
+
+
+def _matches_answer_condition(
+    conn: sqlite3.Connection,
+    cond: dict[str, Any],
+    *,
+    default_person_id: str,
+) -> bool:
+    req_id = cond.get("request_id")
+    person_id = str(cond.get("person_id") or default_person_id)
+    if req_id:
+        row = conn.execute(
+            """
+            SELECT answer FROM person_player_answers
+            WHERE request_id = ?
+            ORDER BY created_event_seq DESC, id DESC LIMIT 1
+            """,
+            (str(req_id),),
+        ).fetchone()
+    else:
+        row = conn.execute(
+            """
+            SELECT answer FROM person_player_answers
+            WHERE person_id = ?
+            ORDER BY created_event_seq DESC, id DESC LIMIT 1
+            """,
+            (person_id,),
+        ).fetchone()
+    if row is None:
+        return False
+    ans_text = unprotect_player_text(str(row["answer"] or "")).lower()
+    matches = cond.get("matches")
+    if isinstance(matches, list) and matches:
+        if not any(re.search(rf"\b{re.escape(str(m).lower())}\b", ans_text) or str(m).lower() in ans_text for m in matches):
+            return False
+    not_matches = cond.get("not_matches")
+    if isinstance(not_matches, list) and not_matches:
+        if any(re.search(rf"\b{re.escape(str(m).lower())}\b", ans_text) or str(m).lower() in ans_text for m in not_matches):
+            return False
+    return True
+
+
+def check_request_conditions(
+    conn: sqlite3.Connection,
+    npc_row: sqlite3.Row,
+    rd: dict[str, Any],
+    *,
+    player_id: str | None,
+    place_id: str | None,
+    sim_time: str,
+    check_schedule: bool = True,
+) -> tuple[bool, str]:
+    """Evaluate all eligibility conditions for a personal request / life-thread step."""
+    if not _person_available_on_ceres(conn, npc_row):
+        return False, "anchor_unavailable"
+
+    if check_schedule and place_id is not None:
+        if not is_request_active_now(rd, place_id=place_id, sim_time=sim_time):
+            return False, "outside_schedule"
+
+    min_day = rd.get("min_day")
+    if min_day is not None:
+        start_time = get_meta(conn, "start_time", "2260-08-14T06:50:00Z") or "2260-08-14T06:50:00Z"
+        if _elapsed_days(start_time, sim_time) < float(min_day):
+            return False, "too_early"
+
+    all_states = all_request_states(conn)
+
+    if _is_blocked_by_conflicts(rd, all_states):
+        return False, "blocked_by_conflict"
+
+    req_list = rd.get("requires_request") or []
+    if isinstance(req_list, dict):
+        req_list = [req_list]
+    for entry in req_list:
+        if isinstance(entry, dict) and not _matches_prereq_entry(entry, all_states, sim_time=sim_time):
+            return False, "missing_prerequisite"
+
+    req_any = rd.get("requires_any_request") or []
+    if req_any:
+        if not any(
+            isinstance(entry, dict) and _matches_prereq_entry(entry, all_states, sim_time=sim_time)
+            for entry in req_any
+        ):
+            return False, "missing_prerequisite"
+
+    trust_min = rd.get("trust_min")
+    if trust_min is not None and player_id:
+        rel = conn.execute(
+            "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
+            (str(npc_row["id"]), player_id),
+        ).fetchone()
+        cur_trust = int(rel["trust"]) if rel is not None else 0
+        if cur_trust < int(trust_min):
+            return False, "insufficient_trust"
+
+    req_facts = rd.get("requires_facts") or []
+    if req_facts and player_id:
+        for fid in req_facts:
+            if not person_knows(conn, player_id, str(fid)):
+                return False, "missing_fact"
+
+    req_present = rd.get("requires_present") or []
+    if req_present and place_id is not None:
+        for other_pid in req_present:
+            orow = conn.execute("SELECT * FROM people WHERE id = ?", (str(other_pid),)).fetchone()
+            if orow is None or not _person_available_on_ceres(conn, orow):
+                return False, "required_person_absent"
+            oloc, _ = effective_person_location(conn, orow, sim_time)
+            if oloc != place_id:
+                return False, "required_person_absent"
+
+    req_events = rd.get("requires_events") or []
+    for ev_cond in req_events:
+        if not isinstance(ev_cond, dict):
+            continue
+        etype = str(ev_cond.get("type") or "")
+        if etype == "thread_flag":
+            val = get_thread_flag(conn, str(ev_cond.get("flag") or ""))
+            if val != ev_cond.get("value"):
+                return False, "missing_event_flag"
+        elif etype == "ship_status":
+            srow = conn.execute("SELECT status FROM ships WHERE id = ?", (str(ev_cond.get("ship") or ""),)).fetchone()
+            if srow is None or str(srow["status"]) != str(ev_cond.get("status") or ""):
+                return False, "ship_status_mismatch"
+        elif etype == "person_alive":
+            prow = conn.execute("SELECT status FROM people WHERE id = ?", (str(ev_cond.get("person") or ""),)).fetchone()
+            if prow is None or str(prow["status"]) != "alive":
+                return False, "person_not_alive"
+        elif etype == "has_object":
+            if not player_id:
+                return False, "missing_object"
+            item_row = conn.execute(
+                "SELECT 1 FROM player_items WHERE player_id = ? AND item_id = ?",
+                (player_id, str(ev_cond.get("object") or "")),
+            ).fetchone()
+            if item_row is None:
+                return False, "missing_object"
+
+    req_ans = rd.get("requires_answer")
+    if isinstance(req_ans, dict):
+        if not _matches_answer_condition(conn, req_ans, default_person_id=str(npc_row["id"])):
+            return False, "answer_branch_mismatch"
+
+    return True, "ok"
+
+
+def is_request_eligible(
+    conn: sqlite3.Connection,
+    npc_row: sqlite3.Row,
+    rd: dict[str, Any],
+    *,
+    player_id: str | None,
+    place_id: str | None,
+    sim_time: str,
+    check_schedule: bool = True,
+) -> bool:
+    """True when request is unresolved and satisfies every thread condition right now."""
+    rid = str(rd.get("id") or "")
+    st = person_request_states(conn, str(npc_row["id"])).get(rid)
+    if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
+        return False
+    ok, _ = check_request_conditions(
+        conn,
+        npc_row,
+        rd,
+        player_id=player_id,
+        place_id=place_id,
+        sim_time=sim_time,
+        check_schedule=check_schedule,
+    )
+    return ok
+
+
+def scene_noticed_requests(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    place_id: str,
+    sim_time: str,
+) -> list[dict[str, Any]]:
+    """Return unspoken (`spoken: false`) eligible requests noticed right now at `place_id`."""
+    noticed: list[dict[str, Any]] = []
+    rows = conn.execute(
+        "SELECT * FROM people WHERE is_player = 0 AND status = 'alive' ORDER BY id ASC"
+    ).fetchall()
+    for prow in rows:
+        if not _person_available_on_ceres(conn, prow):
+            continue
+        loc, _ = effective_person_location(conn, prow, sim_time)
+        if loc != place_id:
+            continue
+        defs = person_requests_defs(prow)
+        if not defs:
+            continue
+        states = person_request_states(conn, str(prow["id"]))
+        for rd in defs:
+            if is_request_spoken(rd):
+                continue
+            rid = str(rd["id"])
+            st = states.get(rid)
+            if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
+                continue
+            if not is_request_eligible(
+                conn, prow, rd, player_id=viewer_id, place_id=place_id, sim_time=sim_time, check_schedule=True
+            ):
+                continue
+            cue = str(rd.get("scene_cue") or rd.get("pitch") or rd.get("title") or "").strip()
+            cost = rd.get("cost") if isinstance(rd.get("cost"), dict) else {}
+            reward = rd.get("reward") if isinstance(rd.get("reward"), dict) else {}
+            noticed.append(
+                {
+                    "id": rid,
+                    "person": person_ref_token(str(prow["id"])),
+                    "title": str(rd.get("title") or rid),
+                    "cue": cue,
+                    "cost": {
+                        "money": int(cost.get("money", 0) or 0),
+                        "minutes": int(cost.get("minutes", 0) or 0),
+                    },
+                    "reward": {
+                        "money": int(reward.get("money", 0) or 0),
+                        "trust_delta": int(reward.get("trust_delta", 0) or 0),
+                    },
+                }
+            )
+    return noticed
+
+
+def pick_answerable_request(
+    conn: sqlite3.Connection,
+    npc_row: sqlite3.Row,
+    *,
+    player_id: str,
+    place_id: str,
+    sim_time: str,
+    request_id: str | None = None,
+) -> dict[str, Any] | None:
+    """Choose the right request on `npc_row` to attach a player's answer to."""
+    defs = person_requests_defs(npc_row)
+    if not defs:
+        return None
+    if request_id:
+        found = next((r for r in defs if str(r.get("id")) == request_id), None)
+        if found is not None:
+            return found
+    states = person_request_states(conn, str(npc_row["id"]))
+    answered_ids = {
+        str(a["request_id"])
+        for a in person_remembered_answers(conn, str(npc_row["id"]))
+        if a.get("request_id")
+    }
+    # 1. Currently raised/done request with ask_player that has not yet been answered (most recent first)
+    raised_with_q = [
+        r
+        for r in defs
+        if str(r.get("ask_player") or "").strip()
+        and str(r["id"]) in states
+        and states[str(r["id"])]["status"] in ("raised", "done")
+        and str(r["id"]) not in answered_ids
+    ]
+    if raised_with_q:
+        return raised_with_q[-1]
+    # 2. Currently eligible request with ask_player
+    eligible_with_q = [
+        r
+        for r in defs
+        if str(r.get("ask_player") or "").strip()
+        and is_request_eligible(conn, npc_row, r, player_id=player_id, place_id=place_id, sim_time=sim_time)
+    ]
+    if eligible_with_q:
+        return eligible_with_q[0]
+    # 3. Any request with ask_player that was raised/done
+    any_raised_q = [
+        r
+        for r in defs
+        if str(r.get("ask_player") or "").strip() and str(r["id"]) in states
+    ]
+    if any_raised_q:
+        return any_raised_q[-1]
+    return defs[0]
+
+
+def apply_request_effects(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    npc_row: sqlite3.Row,
+    rd: dict[str, Any],
+    player_id: str | None,
+    place_id: str | None,
+    sim_time: str,
+    outcome_kind: str,
+) -> dict[str, Any]:
+    """Execute structured world/relationship/item/notice/remark effects for a thread step outcome."""
+    rid = str(rd["id"])
+    npc_id = str(npc_row["id"])
+    effects_key = {
+        "done": "done_effects",
+        "refused": "refuse_effects",
+        "failed": "fail_effects",
+        "drifted": "drift_effects",
+    }.get(outcome_kind, "")
+    effects = rd.get(effects_key) if effects_key else None
+    if not isinstance(effects, list):
+        effects = []
+
+    applied_summary: dict[str, list[Any]] = {
+        "place_notices": [],
+        "items": [],
+        "references": [],
+        "introductions": [],
+        "trust_changes": [],
+        "closed_requests": [],
+    }
+
+    # Cancel any pending slow drift on this request once resolved by player
+    if outcome_kind in ("done", "refused", "failed"):
+        cancel_due_event(
+            event_log,
+            sim_time=sim_time,
+            due_id=f"thread_drift:{rid}",
+            reason=f"request_{outcome_kind}",
+        )
+
+    for eff in effects:
+        if not isinstance(eff, dict):
+            continue
+        etype = str(eff.get("type") or "")
+        if etype == "place_notice":
+            p_id = str(eff.get("place") or place_id or "")
+            n_key = str(eff.get("key") or f"thread:{rid}")
+            n_text = str(eff.get("text") or "").strip()
+            if p_id and n_text:
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="place_notice_set",
+                    actor_id=npc_id,
+                    location_id=p_id,
+                    visibility="system" if outcome_kind == "drifted" else "public",
+                    payload={
+                        "place_id": p_id,
+                        "notice_key": n_key,
+                        "text": n_text,
+                        "source_request_id": rid,
+                    },
+                )
+                applied_summary["place_notices"].append({"place": p_id, "key": n_key, "text": n_text})
+        elif etype == "grant_object":
+            if player_id and outcome_kind != "drifted":
+                item_id = str(eff.get("id") or f"item-{rid}")
+                label = str(eff.get("label") or item_id)
+                note = str(eff.get("note") or "")
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="player_item_granted",
+                    actor_id=npc_id,
+                    location_id=place_id,
+                    visibility="private",
+                    payload={
+                        "player_id": player_id,
+                        "item_id": item_id,
+                        "label": label,
+                        "note": note,
+                        "source_person_id": npc_id,
+                        "source_request_id": rid,
+                    },
+                )
+                applied_summary["items"].append({"id": item_id, "label": label, "note": note})
+        elif etype == "adjust_trust":
+            src = str(eff.get("person") or npc_id)
+            dst_raw = str(eff.get("other") or "$player")
+            dst = player_id if dst_raw == "$player" else dst_raw
+            delta = int(eff.get("delta", 0) or 0)
+            note = str(eff.get("note") or f"Thread outcome: {rid}")
+            if src and dst and src != dst and delta != 0:
+                src_row = conn.execute("SELECT status FROM people WHERE id = ?", (src,)).fetchone()
+                dst_row = conn.execute("SELECT status FROM people WHERE id = ?", (dst,)).fetchone()
+                if src_row is not None and dst_row is not None and src_row["status"] == "alive":
+                    cur_rel = conn.execute(
+                        "SELECT trust, kind FROM relationships WHERE person_id = ? AND target_id = ?",
+                        (src, dst),
+                    ).fetchone()
+                    cur_t = int(cur_rel["trust"]) if cur_rel is not None else 0
+                    new_t = max(-100, min(100, cur_t + delta))
+                    event_log.append(
+                        sim_time=sim_time,
+                        event_type="relationship_updated",
+                        actor_id=src,
+                        location_id=place_id,
+                        visibility="private",
+                        payload={
+                            "person_id": src,
+                            "target_id": dst,
+                            "trust": new_t,
+                            "delta": delta,
+                            "kind": cur_rel["kind"] if cur_rel is not None else "acquaintance",
+                            "note": note,
+                        },
+                    )
+                    applied_summary["trust_changes"].append(
+                        {"person": person_ref_token(src), "other": person_ref_token(dst), "delta": delta}
+                    )
+        elif etype == "introduction":
+            target = str(eff.get("target") or "")
+            delta = int(eff.get("trust_delta", 10) or 0)
+            note = str(eff.get("note") or f"Introduced by {npc_row['name']}")
+            if player_id and target and target != player_id and outcome_kind != "drifted":
+                trow = conn.execute("SELECT status FROM people WHERE id = ?", (target,)).fetchone()
+                if trow is not None and trow["status"] == "alive":
+                    cur_rel = conn.execute(
+                        "SELECT trust, kind FROM relationships WHERE person_id = ? AND target_id = ?",
+                        (target, player_id),
+                    ).fetchone()
+                    cur_t = int(cur_rel["trust"]) if cur_rel is not None else 0
+                    new_t = max(-100, min(100, cur_t + delta))
+                    event_log.append(
+                        sim_time=sim_time,
+                        event_type="relationship_updated",
+                        actor_id=target,
+                        location_id=place_id,
+                        visibility="private",
+                        payload={
+                            "person_id": target,
+                            "target_id": player_id,
+                            "trust": new_t,
+                            "delta": delta,
+                            "kind": cur_rel["kind"] if cur_rel is not None else "acquaintance",
+                            "note": note,
+                        },
+                    )
+                    ref_id = f"ref-intro-{rid}-{target}"
+                    event_log.append(
+                        sim_time=sim_time,
+                        event_type="reference_granted",
+                        actor_id=npc_id,
+                        location_id=place_id,
+                        visibility="private",
+                        payload={
+                            "reference_id": ref_id,
+                            "person_id": player_id,
+                            "issuer_id": npc_id,
+                            "skill_id": None,
+                            "job_id": None,
+                            "note": note,
+                        },
+                    )
+                    applied_summary["introductions"].append({"target": person_ref_token(target), "note": note})
+        elif etype == "reference":
+            if player_id and outcome_kind != "drifted":
+                issuer = str(eff.get("issuer") or npc_id)
+                skill_id = eff.get("skill_id")
+                note = str(eff.get("note") or f"Reference from {npc_row['name']}")
+                ref_id = f"ref-thread-{rid}"
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="reference_granted",
+                    actor_id=issuer,
+                    location_id=place_id,
+                    visibility="private",
+                    payload={
+                        "reference_id": ref_id,
+                        "person_id": player_id,
+                        "issuer_id": issuer,
+                        "skill_id": str(skill_id) if skill_id else None,
+                        "job_id": None,
+                        "note": note,
+                    },
+                )
+                applied_summary["references"].append({"from": person_ref_token(issuer), "skill_id": skill_id, "note": note})
+        elif etype == "set_flag":
+            fname = str(eff.get("flag") or "")
+            if fname:
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="thread_flag_set",
+                    actor_id=npc_id,
+                    location_id=place_id,
+                    visibility="system",
+                    payload={"flag": fname, "value": eff.get("value", True)},
+                )
+        elif etype == "bystander_remark":
+            b_pid = str(eff.get("person") or "")
+            b_text = str(eff.get("text") or "").strip()
+            b_topics = eff.get("topics") if isinstance(eff.get("topics"), list) else []
+            if b_pid and b_text:
+                brow = conn.execute("SELECT status FROM people WHERE id = ?", (b_pid,)).fetchone()
+                if brow is not None and brow["status"] == "alive":
+                    rem_id = f"rem-{rid}-{outcome_kind}-{b_pid}"
+                    event_log.append(
+                        sim_time=sim_time,
+                        event_type="thread_remark_queued",
+                        actor_id="system",
+                        location_id=None,
+                        visibility="system",
+                        payload={
+                            "remark_id": rem_id,
+                            "person_id": b_pid,
+                            "request_id": rid,
+                            "text": b_text,
+                            "topics": [str(t) for t in b_topics],
+                        },
+                    )
+
+    # Mutual exclusion: close conflicting requests when this step completes or drifts
+    if outcome_kind in ("done", "drifted"):
+        to_close: list[str] = [str(x) for x in (rd.get("closes_requests") or [])]
+        # Also detect any other request that lists `rid` in its `blocks_request`
+        all_states = all_request_states(conn)
+        for prow in conn.execute("SELECT * FROM people WHERE is_player = 0 ORDER BY id ASC").fetchall():
+            for other_rd in person_requests_defs(prow):
+                orid = str(other_rd["id"])
+                if orid == rid or orid in to_close:
+                    continue
+                if _is_blocked_by_conflicts(other_rd, {**all_states, rid: {"person_id": npc_id, "status": outcome_kind, "raised_at": sim_time, "resolved_at": sim_time, "outcome_text": ""}}):
+                    st_other = all_states.get(orid)
+                    if st_other is not None and st_other["status"] == "raised":
+                        to_close.append(orid)
+        for crid in to_close:
+            found_other = find_request_by_id(conn, crid)
+            if found_other is None:
+                continue
+            other_row, other_rd = found_other
+            st_other = all_request_states(conn).get(crid)
+            cancel_due_event(
+                event_log,
+                sim_time=sim_time,
+                due_id=f"thread_drift:{crid}",
+                reason=f"closed_by:{rid}",
+            )
+            if st_other is not None and st_other["status"] in TERMINAL_REQUEST_STATUSES:
+                continue
+            if st_other is not None and st_other["status"] == "raised":
+                close_text = str(
+                    (other_rd.get("outcomes") or {}).get("closed")
+                    or f"Settled another way before {other_rd.get('title') or crid} went through."
+                )
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="person_request_updated",
+                    actor_id=str(other_row["id"]),
+                    location_id=place_id,
+                    visibility="system",
+                    payload={
+                        "request_id": crid,
+                        "person_id": str(other_row["id"]),
+                        "status": "closed",
+                        "outcome_text": close_text,
+                    },
+                )
+                applied_summary["closed_requests"].append(crid)
+
+    return applied_summary
+
+
+def schedule_initial_thread_drifts(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    start_time: str,
+) -> int:
+    """Enqueue slow autonomous world-drift events for Step-1 life threads that define `drift_after_days`."""
+    scheduled = 0
+    for prow in conn.execute("SELECT * FROM people WHERE is_player = 0 ORDER BY id ASC").fetchall():
+        for rd in person_requests_defs(prow):
+            # Only root requests (no requires_request / requires_any_request) get initial drift timers
+            if rd.get("requires_request") or rd.get("requires_any_request"):
+                continue
+            drift_days = rd.get("drift_after_days")
+            if drift_days is None:
+                continue
+            min_day = float(rd.get("min_day", 0) or 0)
+            total_hours = max(24, int(round((min_day + float(drift_days)) * 24)))
+            due_time = add_duration(start_time, hours=total_hours)
+            rid = str(rd["id"])
+            schedule_due_event(
+                event_log,
+                sim_time=start_time,
+                due_id=f"thread_drift:{rid}",
+                due_time=due_time,
+                priority=PRIORITY_THREAD_DRIFT,
+                kind="thread_drift",
+                payload={"request_id": rid, "person_id": str(prow["id"])},
+            )
+            scheduled += 1
+    return scheduled
+
+
+def fire_thread_drift(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    request_id: str,
+    due_time: str,
+) -> bool:
+    """Slowly advance an untouched life thread when the player never intervened."""
+    found = find_request_by_id(conn, request_id)
+    if found is None:
+        return False
+    npc_row, rd = found
+    if not _person_available_on_ceres(conn, npc_row):
+        return False
+    all_states = all_request_states(conn)
+    st = all_states.get(request_id)
+    if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
+        return False
+    if _is_blocked_by_conflicts(rd, all_states):
+        return False
+
+    outcomes = rd.get("outcomes") if isinstance(rd.get("outcomes"), dict) else {}
+    drift_text = str(outcomes.get("drift") or f"{npc_row['name']} moved ahead without waiting.")
+    npc_loc, _ = effective_person_location(conn, npc_row, due_time)
+    event_log.append(
+        sim_time=due_time,
+        event_type="person_request_updated",
+        actor_id=str(npc_row["id"]),
+        location_id=npc_loc,
+        visibility="system",
+        payload={
+            "request_id": request_id,
+            "person_id": str(npc_row["id"]),
+            "status": "drifted",
+            "outcome_text": drift_text,
+        },
+    )
+    apply_request_effects(
+        conn,
+        event_log,
+        npc_row=npc_row,
+        rd=rd,
+        player_id=None,
+        place_id=npc_loc,
+        sim_time=due_time,
+        outcome_kind="drifted",
+    )
+    next_drift = rd.get("next_drift")
+    if isinstance(next_drift, dict) and next_drift.get("request_id"):
+        nrid = str(next_drift["request_id"])
+        nfound = find_request_by_id(conn, nrid)
+        if nfound is not None:
+            nrows, _ = nfound
+            ndays = max(1, int(next_drift.get("after_days", 14) or 14))
+            ndue = add_duration(due_time, hours=ndays * 24)
+            schedule_due_event(
+                event_log,
+                sim_time=due_time,
+                due_id=f"thread_drift:{nrid}",
+                due_time=ndue,
+                priority=PRIORITY_THREAD_DRIFT,
+                kind="thread_drift",
+                payload={"request_id": nrid, "person_id": str(nrows["id"])},
+            )
+    return True
+
+
+def close_person_threads_on_unavailable(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    sim_time: str,
+    reason: str = "person_died",
+) -> list[str]:
+    """Close open life-thread requests and cancel drift timers when an anchor dies, goes missing, or departs."""
+    prow = conn.execute("SELECT * FROM people WHERE id = ?", (person_id,)).fetchone()
+    if prow is None:
+        return []
+    defs = person_requests_defs(prow)
+    states = person_request_states(conn, person_id)
+    closed: list[str] = []
+    name = str(prow["name"] or person_id)
+
+    for rd in defs:
+        rid = str(rd["id"])
+        cancel_due_event(
+            event_log,
+            sim_time=sim_time,
+            due_id=f"thread_drift:{rid}",
+            reason=reason,
+        )
+        st = states.get(rid)
+        if st is not None and st["status"] == "raised":
+            if reason == "person_died":
+                msg = f"Closed after {name}'s death."
+            elif reason == "person_missing":
+                msg = f"Closed after {name} went missing."
+            else:
+                msg = f"{name} left Ceres before this could be finished."
+            event_log.append(
+                sim_time=sim_time,
+                event_type="person_request_updated",
+                actor_id="system",
+                location_id=None,
+                visibility="system",
+                payload={
+                    "request_id": rid,
+                    "person_id": person_id,
+                    "status": "closed",
+                    "outcome_text": msg,
+                },
+            )
+            closed.append(rid)
+
+    # Clear unspoken bystander remarks queued for a dead/missing resident
+    if reason in ("person_died", "person_missing"):
+        for rrow in conn.execute(
+            "SELECT id FROM thread_remarks WHERE person_id = ? AND spoken_at IS NULL",
+            (person_id,),
+        ).fetchall():
+            event_log.append(
+                sim_time=sim_time,
+                event_type="thread_remark_spoken",
+                actor_id="system",
+                location_id=None,
+                visibility="system",
+                payload={"remark_id": str(rrow["id"]), "player_id": None},
+            )
+    return closed
+
+
+def consume_thread_remark(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    npc_id: str,
+    player_id: str,
+    topic: str,
+    sim_time: str,
+    place_id: str,
+) -> str | None:
+    """Return and mark spoken one queued bystander remark for `npc_id`, so each resident refers to it once."""
+    rows = conn.execute(
+        """
+        SELECT id, text, topics_json
+        FROM thread_remarks
+        WHERE person_id = ? AND spoken_at IS NULL
+        ORDER BY created_event_seq ASC, id ASC
+        """,
+        (npc_id,),
+    ).fetchall()
+    if not rows:
+        return None
+    topic_low = (topic or "").lower()
+    chosen = None
+    if topic_low:
+        for r in rows:
+            try:
+                tlist = json.loads(r["topics_json"] or "[]")
+            except (ValueError, TypeError):
+                tlist = []
+            if tlist and any(str(tok).lower() in topic_low for tok in tlist):
+                chosen = r
+                break
+    if chosen is None:
+        chosen = rows[0]
+    event_log.append(
+        sim_time=sim_time,
+        event_type="thread_remark_spoken",
+        actor_id=npc_id,
+        location_id=place_id,
+        visibility="private",
+        payload={"remark_id": str(chosen["id"]), "player_id": player_id},
+    )
+    return str(chosen["text"])
+
+
 def person_remembered_answers(conn: sqlite3.Connection, person_id: str) -> list[dict[str, Any]]:
     rows = conn.execute(
         """
@@ -214,11 +1135,12 @@ def person_visible_requests(
     conn: sqlite3.Connection,
     npc_row: sqlite3.Row,
     *,
+    viewer_id: str | None = None,
     place_id: str | None = None,
     sim_time: str | None = None,
     include_unraised: bool = False,
 ) -> list[dict[str, Any]]:
-    """Return requests this resident has raised/remembered (plus optionally active unraised ones)."""
+    """Return requests this resident has raised/remembered (never leaking future ineligible steps)."""
     defs = person_requests_defs(npc_row)
     if not defs:
         return []
@@ -229,13 +1151,27 @@ def person_visible_requests(
         st = states.get(rid)
         if st is None and not include_unraised:
             continue
-        active_now = (
-            is_request_active_now(rd, place_id=place_id, sim_time=sim_time)
+        if st is not None and st["status"] == "drifted":
+            # Offscreen silent drift stays out of active request lists unless explicitly discussed
+            continue
+        eligible_now = (
+            is_request_eligible(
+                conn,
+                npc_row,
+                rd,
+                player_id=viewer_id,
+                place_id=place_id,
+                sim_time=sim_time,
+                check_schedule=True,
+            )
             if (place_id is not None and sim_time is not None)
             else False
         )
-        if st is None and not active_now:
-            continue
+        if st is None:
+            if not eligible_now:
+                continue
+            if not is_request_spoken(rd):
+                continue
         cost = rd.get("cost") if isinstance(rd.get("cost"), dict) else {}
         reward = rd.get("reward") if isinstance(rd.get("reward"), dict) else {}
         entry: dict[str, Any] = {
@@ -252,8 +1188,12 @@ def person_visible_requests(
                 "money": int(reward.get("money", 0) or 0),
                 "trust_delta": int(reward.get("trust_delta", 0) or 0),
             },
-            "active_now": active_now,
+            "active_now": eligible_now,
         }
+        if not is_request_spoken(rd):
+            entry["spoken"] = False
+            if rd.get("scene_cue"):
+                entry["scene_cue"] = str(rd["scene_cue"])
         if st is not None and st.get("outcome_text"):
             entry["outcome"] = st["outcome_text"]
         out.append(entry)

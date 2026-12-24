@@ -496,6 +496,11 @@
   "requests": [
     {
       "id": "emeka-rack-dust-wipe",
+      "thread": "yellow-bot-bay-four",
+      "step": 1,
+      "min_day": 3,
+      "spoken": false,
+      "scene_cue": "Bay four on the Deck 1 charger row spits tiny blue sparks against the metal rail while the tired technician hunts for dry alcohol pads.",
       "title": "Help clear sparking contacts on bay four",
       "when_active": {
         "days": [
@@ -521,11 +526,376 @@
         "money": 4,
         "trust_delta": 18
       },
+      "drift_after_days": 24,
       "outcomes": {
         "done": "He flips the main switch and bay four hums steady green. 'Clean as new. Four scrip, and I remember who helped.'",
         "refused": "He rubs his grease-ringed knuckles. 'No worry—I'll tackle it solo.'",
-        "failed": "A damp pad left streaks across pin three. 'Still blinking yellow—we'll pull the fuse tomorrow.'"
-      }
+        "failed": "A damp pad left streaks across pin three. 'Still blinking yellow—we'll pull the fuse tomorrow.'",
+        "drift": "Bay four's back pins arced again on a busy evening, so Emeka wrapped the slot in yellow caution tape and worked through midnight."
+      },
+      "done_effects": [
+        {
+          "type": "set_flag",
+          "flag": "bay_four_cleaned",
+          "value": true
+        }
+      ],
+      "refuse_effects": [
+        {
+          "type": "set_flag",
+          "flag": "emeka_solo_bay_four",
+          "value": true
+        }
+      ],
+      "fail_effects": [
+        {
+          "type": "set_flag",
+          "flag": "bay_four_fuse_tripped",
+          "value": true
+        }
+      ],
+      "drift_effects": [
+        {
+          "type": "place_notice",
+          "place": "old-company-decks-1",
+          "key": "bay-four-charger",
+          "text": "Deck 1 charger row: Bay four is wrapped in yellow caution tape after an evening pin arc; Emeka's battery backlog spills along the rail."
+        }
+      ]
+    },
+    {
+      "id": "emeka-bay-four-dry-cloths",
+      "thread": "yellow-bot-bay-four",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "emeka-rack-dust-wipe",
+          "status": "failed",
+          "after_days": 2
+        }
+      ],
+      "title": "Re-wipe bay four's pins with dry lint cloths",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "18:30",
+        "to": "22:00",
+        "place": "old-company-decks-1"
+      },
+      "pitch": "Fuse popped right at breakfast after that damp streak—gave me a good dark laugh. Give me fifteen minutes with bone-dry cloths tonight and we'll get bay four breathing clean.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 2,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "The breaker snaps closed without a single spark. 'Dry cloth wins every time. Two scrip and thanks for coming back.'",
+        "refused": "He nods tiredly. 'Fair—I've got a spare pair of pliers and a long night.'",
+        "failed": "One cloth thread caught inside pin four's collar. 'Ah, fiddly slot—I'll pick it out with tweezers after lights-down.'"
+      },
+      "done_effects": [
+        {
+          "type": "set_flag",
+          "flag": "bay_four_cleaned",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "emeka-midnight-double-check",
+      "thread": "yellow-bot-bay-four",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "emeka-rack-dust-wipe",
+          "status": "refused",
+          "after_days": 4
+        }
+      ],
+      "title": "Hold the lamp while Emeka finishes bay four's back rail",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "18:30",
+        "to": "22:00",
+        "place": "old-company-decks-1"
+      },
+      "pitch": "Pulled a midnight double shift keeping bay four from scorching the busbar. If you've got fifteen minutes to hold the work lamp while I reseat the last pin, I'll pass you 2 scrip.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 2,
+        "trust_delta": 10
+      },
+      "outcomes": {
+        "done": "He wipes his brow on his sleeve as the amber light steadies. 'Saved me another midnight hour. Two scrip.'",
+        "refused": "He rips off a strip of yellow caution cloth and tapes bay four shut. 'Fine—we run on three bays and I pull another late shift.'",
+        "failed": "The work lamp battery dimmed mid-twist and the clamp slipped. 'Not our night—leave it taped for now.'"
+      },
+      "done_effects": [
+        {
+          "type": "set_flag",
+          "flag": "bay_four_cleaned",
+          "value": true
+        }
+      ],
+      "refuse_effects": [
+        {
+          "type": "place_notice",
+          "place": "old-company-decks-1",
+          "key": "bay-four-charger",
+          "text": "Deck 1 charger row: Bay four is taped shut with yellow caution cloth; Emeka pulls an extra midnight shift to keep batteries turning."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "emeka-sorensen",
+          "other": "$player",
+          "delta": -6,
+          "note": "Left Emeka to pull a midnight double shift on bay four."
+        }
+      ]
+    },
+    {
+      "id": "emeka-bay-four-whistle",
+      "thread": "yellow-bot-bay-four",
+      "step": 3,
+      "spoken": false,
+      "scene_cue": "Whenever a courier whistles a low C near the Deck 1 hatch, the yellow bot on bay four slams its dead-man brake and blinks amber.",
+      "requires_any_request": [
+        {
+          "id": "emeka-rack-dust-wipe",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "emeka-bay-four-dry-cloths",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "emeka-midnight-double-check",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "title": "Test the low-C whistle quirk on bay four with Emeka",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "18:30",
+        "to": "22:00",
+        "place": "old-company-decks-1"
+      },
+      "pitch": "Look at that—cleaning the contacts uncovered the real gremlin. Every time someone whistles a low C near the door, bay four slams its dead-man brake. Help me trace the acoustic relay for fifteen minutes?",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "He grins tiredly over the open casing. 'Acoustic relay spring's hairline-cracked. Petra keeps brass spring clips in her scrap bin before melt day—if you pass the yard, we can swap it clean.'",
+        "refused": "He snaps the cover shut and reaches for yellow caution cloth. 'Guess bay four stays taped out of service while I pull double evenings.'",
+        "failed": "The diagnostic probe shorted the buzzer and sent the bot spinning half a turn. 'Whoa—okay, we definitely know the relay's cooked.'"
+      },
+      "done_effects": [
+        {
+          "type": "set_flag",
+          "flag": "bay_four_relay_diagnosed",
+          "value": true
+        }
+      ],
+      "refuse_effects": [
+        {
+          "type": "place_notice",
+          "place": "old-company-decks-1",
+          "key": "bay-four-charger",
+          "text": "Deck 1 charger row: Bay four sits taped shut with yellow caution cloth; Emeka greets passersby briskly over a double shift."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "emeka-sorensen",
+          "other": "$player",
+          "delta": -8,
+          "note": "Declined to help track down bay four's acoustic brake fault."
+        }
+      ]
+    },
+    {
+      "id": "emeka-petra-brass-clip",
+      "thread": "yellow-bot-bay-four",
+      "step": 4,
+      "requires_request": [
+        {
+          "id": "emeka-bay-four-whistle",
+          "status": "done",
+          "after_days": 2
+        }
+      ],
+      "title": "Pick up a salvaged brass spring clip from Petra's scrap bin",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "18:30",
+        "to": "22:00",
+        "place": "old-company-decks-1"
+      },
+      "pitch": "Petra melts her brass bin Thursday mornings. If you toss her 2 scrip for a salvaged spring clip before it hits the pot, I'll hand you 4 back and we'll fix bay four for good.",
+      "ask_player": "",
+      "cost": {
+        "money": 2,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 4,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "He holds the bright brass spring clip under the rail lamp and whistles softly. 'Exact gauge. Four scrip back—come by in two evenings and we'll tune bay four quiet green.'",
+        "refused": "He sets his screwdriver beside the charger. 'No sweat—maybe a spare turns up next month.'",
+        "failed": "The salvaged clip turned out to be copper shim stock instead of spring brass. 'Too soft—it'll bend flat on the first jolt.'"
+      },
+      "done_effects": [
+        {
+          "type": "grant_object",
+          "id": "brass-spring-clip",
+          "label": "Brass acoustic relay clip",
+          "note": "A salvaged spring clip from Petra's scrap bin sized for a bay-four relay."
+        },
+        {
+          "type": "set_flag",
+          "flag": "bay_four_clip_brought",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "emeka-bay-four-tune-green",
+      "thread": "yellow-bot-bay-four",
+      "step": 5,
+      "requires_request": [
+        {
+          "id": "emeka-petra-brass-clip",
+          "status": "done",
+          "after_days": 2
+        }
+      ],
+      "requires_events": [
+        {
+          "type": "has_object",
+          "object": "brass-spring-clip"
+        }
+      ],
+      "title": "Install the brass clip and tune bay four to quiet green",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "18:30",
+        "to": "22:00",
+        "place": "old-company-decks-1"
+      },
+      "pitch": "Bench is clear and the solder iron's hot. Twenty minutes swapping that brass clip into the acoustic relay and bay four stops barking at every whistler on Deck 1.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 4,
+        "trust_delta": 16
+      },
+      "outcomes": {
+        "done": "Emeka whistles a deliberate low C right into the grille—bay four keeps humming steady, quiet green. He laughs out loud. 'Four scrip, half my evening backlog gone, and I'll sign a bot-maintenance reference whenever you ask.'",
+        "refused": "He flicks the iron switch off. 'All right—clip's safe in the tray when you have twenty minutes.'",
+        "failed": "A cold solder joint rattled loose on the test whistle. 'Almost had it—I'll reflow the tab after supper.'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "old-company-decks-1",
+          "key": "bay-four-charger",
+          "text": "Deck 1 charger row: Bay four hums quiet green all evening without tripping its brake, and Emeka's battery queue has dropped by half."
+        },
+        {
+          "type": "reference",
+          "issuer": "emeka-sorensen",
+          "skill_id": "bot-maintenance",
+          "note": "Emeka vouched for your steady electrical troubleshooting on the Deck 1 charger row."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "emeka-sorensen",
+          "other": "petra-solis",
+          "delta": 10,
+          "note": "Petra's salvaged brass clip finally fixed bay four."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "amara-ndiaye",
+          "text": "Bay four stopped barking its dead-man brake at my satchel on the evening shift—whatever you and Emeka tucked into that relay, Deck 1 owes you one.",
+          "topics": [
+            "emeka",
+            "bay four",
+            "bot",
+            "charger"
+          ]
+        },
+        {
+          "type": "bystander_remark",
+          "person": "jorgen-maki",
+          "text": "Emeka actually walked off Deck 1 before midnight last night—said bay four finally went quiet green and cut his backlog in half.",
+          "topics": [
+            "emeka",
+            "deck 1",
+            "bay four"
+          ]
+        }
+      ]
     }
   ]
 }

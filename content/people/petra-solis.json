@@ -317,6 +317,9 @@
   "requests": [
     {
       "id": "petra-chalk-sticks",
+      "thread": "second-welding-cradle",
+      "step": 1,
+      "min_day": 5,
       "title": "Grab dry marking chalk for the bay",
       "when_active": {
         "days": [
@@ -342,11 +345,428 @@
         "money": 6,
         "trust_delta": 16
       },
+      "drift_after_days": 26,
       "outcomes": {
         "done": "She scratches a sharp white arc on the steel table. 'Clean line. Six scrip, straight.'",
         "refused": "She brushes dust off her apron. 'Soapstone stubs still mark steel.'",
-        "failed": "She flicks the pastel stick in half. 'Kids' chalk. Melts in two seconds near a torch.'"
+        "failed": "She flicks the pastel stick in half. 'Kids' chalk. Melts in two seconds near a torch.'",
+        "drift": "Petra stayed a one-cradle shop for the season, turning away smaller rush welds whenever her bench filled."
+      },
+      "drift_effects": [
+        {
+          "type": "place_notice",
+          "place": "repair-yard",
+          "key": "second-welding-cradle",
+          "text": "Repair Yard bay one: Single welding cradle booked solid; bay two sits stacked with unmelted scrap frames."
+        }
+      ]
+    },
+    {
+      "id": "petra-soapstone-retry",
+      "thread": "second-welding-cradle",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "petra-chalk-sticks",
+          "status": "failed",
+          "after_days": 3
+        }
+      ],
+      "title": "Bring proper soapstone welding chalk to replace the pastels",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "14:00",
+        "to": "18:00",
+        "place": "repair-yard"
+      },
+      "pitch": "Still scraping melted blue crayon off my vise. Grab real flat soapstone chalk—2 scrip at the hardware stall, 6 back—so we stop smelling art class.",
+      "ask_player": "",
+      "cost": {
+        "money": 2,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 6,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She draws a razor-thin line beside the bead. 'There we go. Six scrip.'",
+        "refused": "She grins crookedly. 'Guess I'll sharpen my last stub down to my fingernails.'",
+        "failed": "The box turned out to be brittle blackboard sticks again. 'At least these don't melt—just turn to snow.'"
       }
+    },
+    {
+      "id": "petra-single-cradle-reopen",
+      "thread": "second-welding-cradle",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "petra-chalk-sticks",
+          "status": "refused",
+          "after_days": 6
+        }
+      ],
+      "title": "Pick up welding chalk before Petra's afternoon seam queue",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "14:00",
+        "to": "18:00",
+        "place": "repair-yard"
+      },
+      "pitch": "Two rush collar flanges hit my bench at once and I'm down to a thumbnail of soapstone. Two scrip at the hardware tray, 6 back if you're walking past.",
+      "ask_player": "",
+      "cost": {
+        "money": 2,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 6,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She tucks two sticks into her chest pocket. 'Saved my afternoon seam. Six scrip.'",
+        "refused": "She shrugs once. 'One cradle, one stub—still beats rushing a bad weld.'",
+        "failed": "Rain-dampened chalk crumbled right out of the sleeve. 'Keep your coin—hard to beat dry stone.'"
+      }
+    },
+    {
+      "id": "petra-argon-gauge-check",
+      "thread": "second-welding-cradle",
+      "step": 3,
+      "trust_min": 10,
+      "requires_any_request": [
+        {
+          "id": "petra-chalk-sticks",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "petra-soapstone-retry",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "petra-single-cradle-reopen",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "title": "Check used argon gauge prices across Docks Concourse",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "14:00",
+        "to": "18:00",
+        "place": "repair-yard"
+      },
+      "pitch": "Thinking of bolting a second welding cradle in bay two if regulators aren't highway robbery. Twenty minutes checking used argon gauge prices across the concourse earns 2 scrip and a straight answer.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 2,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "She scans your pencilled quotes and whistles low. 'Not robbery after all. Two scrip—now I just need to decide who stands behind that second torch.'",
+        "refused": "She taps the spare frame rail. 'Fair—one cradle keeps my headaches small anyway.'",
+        "failed": "The surplus dealer quoted nitrogen gauges instead of argon fittings. 'Wrong threads—good thing I checked the pitch first.'"
+      }
+    },
+    {
+      "id": "petra-choose-apprentice",
+      "thread": "second-welding-cradle",
+      "step": 4,
+      "requires_request": [
+        {
+          "id": "petra-argon-gauge-check",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "title": "Weigh who should stand on Petra's second welding cradle",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "14:00",
+        "to": "18:00",
+        "place": "repair-yard"
+      },
+      "pitch": "Regulator's ordered, so now comes the hard call: bring up a steady junior hand like Noor or Tunde who learns clean seams slow, or hire a fast talker off the concourse who drums up rush clients? Walk the bay with me twenty minutes and tell me straight.",
+      "ask_player": "Who belongs on my second welding cradle—a steady junior hand like Noor or Tunde, or a fast talker who brings paying clients?",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "She listens with her arms folded over her leather apron, weighing every word. 'Good—give me your straight answer and help clear bay two in a few days.'",
+        "refused": "She nods flatly. 'Smart not to pick someone else's shop hand if you don't want the blame.'",
+        "failed": "A grinding wheel threw sparks across the bench mid-talk and cut the conversation short. 'Ask me again once the dust settles.'"
+      }
+    },
+    {
+      "id": "petra-clear-bay-bench",
+      "thread": "second-welding-cradle",
+      "step": 5,
+      "requires_request": [
+        {
+          "id": "petra-choose-apprentice",
+          "status": "done",
+          "after_days": 3
+        }
+      ],
+      "title": "Clear half a bay bench to bolt the second cradle frame",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "14:00",
+        "to": "18:00",
+        "place": "repair-yard"
+      },
+      "pitch": "Scrap flanges are piled waist-high in bay two. Thirty minutes hauling steel offcuts with me earns 6 scrip and clears the bolts for cradle two.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 30
+      },
+      "reward": {
+        "money": 6,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "The bare deck plates ring clean where the second cradle will bolt down. 'Six scrip—stop back in four days to see who's running the new torch.'",
+        "refused": "She spits on her palms and grabs a crowbar. 'No sweat—I've shifted heavier scrap alone.'",
+        "failed": "A snagged manifold bracket scraped across the bolt holes and slowed the whole clear-out. 'Still got half the bench open—we'll finish the corner tomorrow.'"
+      }
+    },
+    {
+      "id": "petra-open-cradle-steady",
+      "thread": "second-welding-cradle",
+      "step": 6,
+      "requires_request": [
+        {
+          "id": "petra-clear-bay-bench",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "requires_answer": {
+        "request_id": "petra-choose-apprentice",
+        "matches": [
+          "steady",
+          "noor",
+          "tunde",
+          "junior",
+          "hand",
+          "careful",
+          "slow"
+        ]
+      },
+      "blocks_request": [
+        "petra-open-cradle-talker"
+      ],
+      "closes_requests": [
+        "petra-open-cradle-talker"
+      ],
+      "title": "Check the first clean seam off Petra's steady new apprentice",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "14:00",
+        "to": "18:00",
+        "place": "repair-yard"
+      },
+      "pitch": "Took your advice and put a steady junior hand on cradle two—slow as cold oil, zero porosity in the bead. Twenty minutes checking the first afternoon test seam?",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 18
+      },
+      "outcomes": {
+        "done": "The bead gleams even and tight under the inspection lamp. Petra taps the new steel frame approvingly. 'Cleanest apprentice seam in three years. You've got my welding reference whenever you want it.'",
+        "refused": "She waves her visor down with a grin. 'Fair—you'll still see the blue arc glowing every weekday afternoon.'",
+        "failed": "A stray draught cooled the root pass early, leaving a tiny pinhole. 'Good thing we tested it—still beats a rush job.'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "repair-yard",
+          "key": "second-welding-cradle",
+          "text": "Repair Yard bay two: A second welding cradle stands freshly bolted beside the bench, a steady junior apprentice squaring clean flanges on weekday afternoons."
+        },
+        {
+          "type": "reference",
+          "issuer": "petra-solis",
+          "skill_id": "welding",
+          "note": "Petra vouched for your steady judgment and clean prep work in the Repair Yard."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "petra-solis",
+          "other": "noor-rahman",
+          "delta": 15,
+          "note": "Brought Noor onto the second welding cradle for steady afternoon practice."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "noor-rahman",
+          "text": "Petra let me run real beads on her new second cradle—said somebody talked her out of hiring a slick rush hand. Best afternoon I've had off the north arm.",
+          "topics": [
+            "petra",
+            "cradle",
+            "weld",
+            "yard"
+          ]
+        },
+        {
+          "type": "bystander_remark",
+          "person": "sanaa-haddad",
+          "text": "Saw Petra's second cradle running clean seams all week—takes half the wait off manifold repairs.",
+          "topics": [
+            "petra",
+            "yard",
+            "cradle"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "petra-open-cradle-talker",
+      "thread": "second-welding-cradle",
+      "step": 6,
+      "requires_request": [
+        {
+          "id": "petra-clear-bay-bench",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "requires_answer": {
+        "request_id": "petra-choose-apprentice",
+        "not_matches": [
+          "steady",
+          "noor",
+          "tunde",
+          "junior",
+          "hand",
+          "careful",
+          "slow"
+        ]
+      },
+      "blocks_request": [
+        "petra-open-cradle-steady"
+      ],
+      "closes_requests": [
+        "petra-open-cradle-steady"
+      ],
+      "title": "Watch the fast-talking rush hand break in cradle two",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "14:00",
+        "to": "18:00",
+        "place": "repair-yard"
+      },
+      "pitch": "Hired that fast-talking patch welder like you suggested—he already booked six rush brackets before noon, though I have to grind half his spatter myself. Twenty minutes watching the circus?",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "Sparks fly fast and the invoice clipboard stays full, even while Petra mutters over a slag chipper. 'Pays for the argon regulator in a month, at least—I dropped your name with Chidi for knowing how dock trade moves.'",
+        "refused": "She snorts over her grinding wheel. 'Don't blame you—too loud in here now.'",
+        "failed": "The rush hand overheated a brass collar and set off the smoke buzzer. 'See what I mean? Still booked two more jobs while coughing.'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "repair-yard",
+          "key": "second-welding-cradle",
+          "text": "Repair Yard bay two: A second welding cradle runs loud under a slick-talking rush hand who books twice the small patch jobs and leaves twice the slag."
+        },
+        {
+          "type": "introduction",
+          "target": "chidi-okonkwo",
+          "trust_delta": 8,
+          "note": "Petra told Chidi you know how fast dockside trade fills a slate."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "sanaa-haddad",
+          "text": "Petra's new bay-two welder talks faster than his wire feed—shop's packed to the door, though I still make Petra check my own seals.",
+          "topics": [
+            "petra",
+            "yard",
+            "cradle"
+          ]
+        }
+      ]
     }
   ]
 }

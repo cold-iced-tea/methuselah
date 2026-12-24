@@ -14,8 +14,12 @@ from typing import Any
 from methuselah.clock import add_duration, parse_sim_time
 from methuselah.details_and_requests import (
     SAFE_INVENTION_SUBJECTS,
+    TERMINAL_REQUEST_STATUSES,
+    consume_thread_remark,
     encode_stored_detail,
     is_request_active_now,
+    is_request_eligible,
+    is_request_spoken,
     person_details_list,
     person_life_dict,
     person_remembered_answers,
@@ -2268,6 +2272,7 @@ def _match_person_request(
     conn: sqlite3.Connection,
     npc_row: sqlite3.Row,
     *,
+    player_id: str,
     place_id: str,
     sim_time: str,
     positive_text: str,
@@ -2283,12 +2288,28 @@ def _match_person_request(
     for rd in defs:
         rid = str(rd["id"])
         st = states.get(rid)
-        active = is_request_active_now(rd, place_id=place_id, sim_time=sim_time)
-        if st is None and not active:
+        if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
             continue
-        req_tokens = _extract_subject_tokens(f"{rd.get('title', '')} {rd.get('pitch', '')}")
+        eligible = is_request_eligible(
+            conn, npc_row, rd, player_id=player_id, place_id=place_id, sim_time=sim_time
+        )
+        if st is None and not eligible:
+            continue
+        req_tokens = _extract_subject_tokens(
+            f"{rd.get('title', '')} {rd.get('pitch', '')} {rd.get('scene_cue', '')}"
+        )
         overlap = q_tokens & req_tokens
-        if len(overlap) >= 2 or (explicit_help and (active or st is not None)):
+        if len(overlap) >= 2 or (explicit_help and (eligible or st is not None) and is_request_spoken(rd)):
+            return rd, st
+    for rd in reversed(defs):
+        rid = str(rd["id"])
+        st = states.get(rid)
+        if st is None or st["status"] not in TERMINAL_REQUEST_STATUSES:
+            continue
+        req_tokens = _extract_subject_tokens(
+            f"{rd.get('title', '')} {rd.get('pitch', '')} {rd.get('scene_cue', '')}"
+        )
+        if len(q_tokens & req_tokens) >= 2:
             return rd, st
     return None
 
@@ -2297,20 +2318,25 @@ def _pick_proactive_request(
     conn: sqlite3.Connection,
     npc_row: sqlite3.Row,
     *,
+    player_id: str,
     place_id: str,
     sim_time: str,
 ) -> tuple[dict[str, Any], dict[str, Any] | None] | None:
-    """Return an active unresolved personal request this resident can raise right now."""
+    """Return an active unresolved spoken personal request this resident can raise right now."""
     defs = person_requests_defs(npc_row)
     if not defs:
         return None
     states = person_request_states(conn, str(npc_row["id"]))
     for rd in defs:
+        if not is_request_spoken(rd):
+            continue
         rid = str(rd["id"])
         st = states.get(rid)
-        if st is not None and st["status"] in ("done", "refused", "failed"):
+        if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
             continue
-        if is_request_active_now(rd, place_id=place_id, sim_time=sim_time):
+        if is_request_eligible(
+            conn, npc_row, rd, player_id=player_id, place_id=place_id, sim_time=sim_time
+        ):
             return rd, st
     return None
 
@@ -3385,12 +3411,17 @@ def execute_talk(
     surfaced_request: dict[str, Any] | None = None
     met_ids_now = met_person_ids(conn, player_row["id"])
     proactive_req = _pick_proactive_request(
-        conn, npc, place_id=player_row["location_id"], sim_time=sim_time
+        conn, npc, player_id=str(player_row["id"]), place_id=player_row["location_id"], sim_time=sim_time
     )
 
     if not pure_greeting and not small_talk and not newly_refused and positive_text:
         req_hit = _match_person_request(
-            conn, npc, place_id=player_row["location_id"], sim_time=sim_time, positive_text=positive_text
+            conn,
+            npc,
+            player_id=str(player_row["id"]),
+            place_id=player_row["location_id"],
+            sim_time=sim_time,
+            positive_text=positive_text,
         )
         req_should_take = req_hit is not None and (
             outcome == "no_answer"
@@ -3411,7 +3442,7 @@ def execute_talk(
         if req_should_take and req_hit is not None:
             rd, st = req_hit
             rid = str(rd["id"])
-            if st is not None and st["status"] in ("done", "refused", "failed"):
+            if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
                 remembered_line = st.get("outcome_text") or f"We already settled that ({st['status']})."
                 selected_topics = [{"says": remembered_line, "reveals": None, "kind": "request_memory"}]
                 delivered_topic_keys = []
@@ -3579,6 +3610,21 @@ def execute_talk(
                     },
                 )
                 break
+
+    # Surface one queued bystander remark (once per resident, in their own voice)
+    thread_remark = consume_thread_remark(
+        conn,
+        event_log,
+        npc_id=str(npc["id"]),
+        player_id=str(player_row["id"]),
+        topic=positive_text,
+        sim_time=sim_time,
+        place_id=player_row["location_id"],
+    )
+    if thread_remark:
+        selected_topics.append({"says": thread_remark, "reveals": None, "kind": "thread_remark"})
+        if outcome == "no_answer":
+            outcome = "answered"
 
     # Proactively surface an active personal request on greeting or follow-up talk (without altering spoken greeting)
     if surfaced_request is None and proactive_req is not None and outcome in ("greeting", "answered", "small_talk"):

@@ -523,6 +523,9 @@
   "requests": [
     {
       "id": "mariam-cardamom-pods",
+      "thread": "cardamom-and-tuition",
+      "step": 1,
+      "min_day": 6,
       "title": "Pick up green cardamom pods for her tin",
       "when_active": {
         "days": [
@@ -546,11 +549,235 @@
         "money": 6,
         "trust_delta": 16
       },
+      "drift_after_days": 28,
       "outcomes": {
         "done": "She cracks a pod open and grins. 'Smells like home. Six scrip, clean.'",
         "refused": "She snaps the tin shut. 'Plain water keeps me humble.'",
-        "failed": "She blinks at the cinnamon sticks. 'Wrong bark—tastes like a bakery. Keep them.'"
+        "failed": "She blinks at the cinnamon sticks. 'Wrong bark—tastes like a bakery. Keep them.'",
+        "drift": "Mariam boiled plain dock leaves all week and weighed her brother's Mars textbook pouch alone before cutoff."
+      },
+      "fail_effects": [
+        {
+          "type": "bystander_remark",
+          "person": "noor-rahman",
+          "text": "Mariam's still laughing about getting cinnamon sticks instead of cardamom—smelled like a pastry shop along North Berths for two days.",
+          "topics": [
+            "mariam",
+            "cardamom",
+            "cinnamon",
+            "tea"
+          ]
+        }
+      ],
+      "drift_effects": [
+        {
+          "type": "place_notice",
+          "place": "berths-north",
+          "key": "mariam-tuition-receipt",
+          "text": "North Berths locker rail: Mariam's battered tea tin sits shut tight beside a hurried mail stub."
+        }
+      ]
+    },
+    {
+      "id": "mariam-cinnamon-retry",
+      "thread": "cardamom-and-tuition",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "mariam-cardamom-pods",
+          "status": "failed",
+          "after_days": 3
+        }
+      ],
+      "title": "Bring green cardamom pods to live down the cinnamon bark",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri"
+        ],
+        "from": "10:00",
+        "to": "14:00",
+        "place": "berths-north"
+      },
+      "pitch": "Whole crew still calls me the bakery mate. Bring back real green cardamom pods—3 scrip at the bin, 6 back—and I'll pour you a proper cup.",
+      "ask_player": "",
+      "cost": {
+        "money": 3,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 6,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She crushes two green pods in her palm and sighs happily. 'Now that's tea. Six scrip.'",
+        "refused": "She laughs once. 'Cinnamon toast tea it stays, then.'",
+        "failed": "Clove buds this time—strong enough to numb a tooth. 'Okay, you're banned from the spice aisle, friend.'"
       }
+    },
+    {
+      "id": "mariam-plain-water-followup",
+      "thread": "cardamom-and-tuition",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "mariam-cardamom-pods",
+          "status": "refused",
+          "after_days": 5
+        }
+      ],
+      "title": "Grab green cardamom after Mariam's plain-water week",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri"
+        ],
+        "from": "10:00",
+        "to": "14:00",
+        "place": "berths-north"
+      },
+      "pitch": "Five days of plain boiled water is plenty of humility for one deck mate. Three scrip at the concourse bin gets green cardamom, 6 back here.",
+      "ask_player": "",
+      "cost": {
+        "money": 3,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 6,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She drops three pods straight into the steaming mug. 'Rescued. Six scrip.'",
+        "refused": "She tips her tin calmly. 'Still plenty of boiled water in the tank.'",
+        "failed": "Stale brown pods cracked dry as sawdust. 'Old stock—still smells faintly like home, thanks.'"
+      }
+    },
+    {
+      "id": "mariam-weigh-mars-pouch",
+      "thread": "cardamom-and-tuition",
+      "step": 3,
+      "requires_any_request": [
+        {
+          "id": "mariam-cardamom-pods",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "mariam-cinnamon-retry",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "mariam-plain-water-followup",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "title": "Weigh Mariam's brother's Mars textbook pouch before cutoff",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri"
+        ],
+        "from": "10:00",
+        "to": "14:00",
+        "place": "berths-north"
+      },
+      "pitch": "Salt Ledger's Mars mail cutoff locks soon and I can't leave the cargo hoist. Twenty minutes running my brother's orbital-mechanics pouch across the scales so it stays under two kilos earns 2 scrip.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 2,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "She reads the scale slip—1.94 kilos—and lets out a bright laugh. 'Sixty grams to spare! Two scrip, and stop back once Helena stamps the Mars pouch.'",
+        "refused": "She checks her hoist winch. 'No worry—I'll run it across on my lunch gap.'",
+        "failed": "The scale ran 40 grams heavy until you pulled out two loose pencil stubs. 'Good catch—trimmed just in time.'"
+      }
+    },
+    {
+      "id": "mariam-confirm-salt-stamp",
+      "thread": "cardamom-and-tuition",
+      "step": 4,
+      "requires_request": [
+        {
+          "id": "mariam-weigh-mars-pouch",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "title": "Confirm the Salt Ledger Mars mail stamp with Helena",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri"
+        ],
+        "from": "10:00",
+        "to": "14:00",
+        "place": "berths-north"
+      },
+      "pitch": "Carrier mail seals close this afternoon. Twenty minutes confirming the Salt Ledger tuition receipt stamp with Helena earns 2 scrip and a foil pinch of my best green pods.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 2,
+        "trust_delta": 16
+      },
+      "outcomes": {
+        "done": "She clips the stamped Mars term receipt proudly beside her tea tin and presses a folded foil packet into your hand. 'Paid through the whole semester! Two scrip, real cardamom for your pocket, and Helena noted how clean you handed it over.'",
+        "refused": "She waves lightly from the cargo net. 'Fair—I'll flag Helena down before supper.'",
+        "failed": "Helena had already stepped down to the manifest locker, so you left a counter-signed stub. 'Still makes the Mars bag—thanks for running it.'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "berths-north",
+          "key": "mariam-tuition-receipt",
+          "text": "Clipped beside Mariam's tea tin on North Berths: A stamped Mars orbital-mechanics term receipt, paid in full before carrier cutoff."
+        },
+        {
+          "type": "grant_object",
+          "id": "mariam-cardamom-tin",
+          "label": "Foil packet of green cardamom",
+          "note": "A folded packet of fresh green cardamom pods from Mariam's north-arm tea tin."
+        },
+        {
+          "type": "introduction",
+          "target": "helena-kwame",
+          "trust_delta": 8,
+          "note": "Mariam thanked Helena for logging your timely Mars pouch handoff."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "noor-rahman",
+          "text": "Mariam pinned her brother's paid Mars term receipt right beside her tea tin—first time all month she stopped counting coins between cargo nets.",
+          "topics": [
+            "mariam",
+            "mars",
+            "tuition",
+            "receipt"
+          ]
+        }
+      ]
     }
   ]
 }

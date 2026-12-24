@@ -2511,6 +2511,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
     validate_common_knowledge(content_dir, situations, facts, ships, errors, notes)
     validate_usable_skills_courses_and_jobs(content_dir, places, people, errors, notes)
     validate_no_duplicate_spoken_lines(people, content_dir, errors, notes)
+    validate_life_threads(people, places, ships, situations, facts, errors, notes)
     _validate_topic_freshness(people, ships, facts, errors, notes, extra_topics_by_person)
     notes.extend(validate_recasts(situations, people, places, ships, facts, player_start, errors))
     notes.insert(
@@ -3025,6 +3026,345 @@ _DUP_STOPWORDS = {
     "not", "no", "be", "if", "as", "so", "by", "from", "up", "out", "off",
     "get", "got", "have", "has", "had", "will", "would", "can", "just",
 }
+
+
+def _person_overlaps_window(
+    pe: dict[str, Any],
+    place_id: str,
+    days: set[str],
+    r_from: int,
+    r_to: int,
+) -> bool:
+    for s in pe.get("schedule", []):
+        if s.get("place") != place_id or not _is_awake_slot(s):
+            continue
+        if not (days & set(s.get("days", []))):
+            continue
+        sf = parse_time(s["from"])
+        st = parse_time(s["to"], allow_24=True)
+        if min(st, r_to) > max(sf, r_from):
+            return True
+    return False
+
+
+def validate_life_threads(
+    people: dict[str, dict[str, Any]],
+    places: dict[str, dict[str, Any]],
+    ships: dict[str, dict[str, Any]],
+    situations: dict[str, dict[str, Any]],
+    facts: dict[str, dict[str, Any]],
+    errors: list[str],
+    notes: list[str],
+) -> None:
+    """Validate multi-step resident life threads: conditions, effects, spread starts, and full reachability."""
+    valid_statuses = {"done", "refused", "failed", "drifted", "closed", "any_resolved"}
+    all_reqs: dict[str, tuple[str, dict[str, Any]]] = {}
+    for pid, pe in sorted(people.items()):
+        for rd in pe.get("requests", []):
+            if isinstance(rd, dict) and isinstance(rd.get("id"), str):
+                all_reqs[rd["id"]] = (pid, rd)
+
+    if not all_reqs:
+        return
+
+    full_resident_names = [
+        str(pe.get("name") or "")
+        for pe in people.values()
+        if " " in str(pe.get("name") or "")
+    ]
+
+    def _iter_prereqs(rd: dict[str, Any]) -> list[dict[str, Any]]:
+        out: list[dict[str, Any]] = []
+        rr = rd.get("requires_request")
+        if isinstance(rr, dict):
+            out.append(rr)
+        elif isinstance(rr, list):
+            out.extend(x for x in rr if isinstance(x, dict))
+        ra = rd.get("requires_any_request")
+        if isinstance(ra, list):
+            out.extend(x for x in ra if isinstance(x, dict))
+        return out
+
+    # 1. Schema, reference, schedule, and effect validation
+    valid_schedule_ids: set[str] = set()
+    for rid, (pid, rd) in sorted(all_reqs.items()):
+        pe = people[pid]
+        ctx = f"person '{pid}'.request '{rid}'"
+        if "spoken" in rd and not isinstance(rd["spoken"], bool):
+            errors.append(f"{ctx}: spoken must be bool")
+        if rd.get("spoken") is False:
+            cue = rd.get("scene_cue")
+            if not isinstance(cue, str) or not cue.strip():
+                errors.append(f"{ctx}: spoken=false requires non-empty scene_cue")
+            else:
+                _check_no_situation_or_secret_hints(cue, f"{ctx}.scene_cue", situations, facts, errors)
+        if "min_day" in rd and (not isinstance(rd["min_day"], (int, float)) or rd["min_day"] < 0):
+            errors.append(f"{ctx}: min_day must be non-negative number")
+        if "trust_min" in rd and (not isinstance(rd["trust_min"], int) or not (-100 <= rd["trust_min"] <= 100)):
+            errors.append(f"{ctx}: trust_min must be int in [-100, 100]")
+        if "drift_after_days" in rd and (
+            not isinstance(rd["drift_after_days"], (int, float)) or rd["drift_after_days"] <= 0
+        ):
+            errors.append(f"{ctx}: drift_after_days must be positive number")
+        nd = rd.get("next_drift")
+        if nd is not None:
+            if not isinstance(nd, dict) or nd.get("request_id") not in all_reqs:
+                errors.append(f"{ctx}: next_drift.request_id unknown '{nd}'")
+
+        # Check when_active + requires_present overlap
+        wa = rd.get("when_active")
+        sched_ok = False
+        if isinstance(wa, dict) and wa.get("place") in places:
+            r_days = set(wa.get("days", []))
+            r_from = parse_time(wa["from"])
+            r_to = parse_time(wa["to"], allow_24=True)
+            r_place = wa["place"]
+            sched_ok = _person_overlaps_window(pe, r_place, r_days, r_from, r_to)
+            for other_pid in rd.get("requires_present", []) or []:
+                if other_pid not in people or other_pid == pid:
+                    errors.append(f"{ctx}: requires_present invalid person '{other_pid}'")
+                    sched_ok = False
+                elif not _person_overlaps_window(people[other_pid], r_place, r_days, r_from, r_to):
+                    errors.append(
+                        f"{ctx}: requires_present '{other_pid}' never overlaps {r_place} {wa['from']}-{wa['to']}"
+                    )
+                    sched_ok = False
+        if sched_ok:
+            valid_schedule_ids.add(rid)
+
+        # Check prerequisites
+        for pre in _iter_prereqs(rd):
+            prid = pre.get("id")
+            if prid not in all_reqs or prid == rid:
+                errors.append(f"{ctx}: prerequisite references unknown/self request '{prid}'")
+            st_val = pre.get("status", "done")
+            st_list = [st_val] if isinstance(st_val, str) else (st_val if isinstance(st_val, list) else [])
+            if not st_list or any(s not in valid_statuses for s in st_list):
+                errors.append(f"{ctx}: prerequisite '{prid}' invalid status '{st_val}'")
+            if "after_days" in pre and (not isinstance(pre["after_days"], (int, float)) or pre["after_days"] < 0):
+                errors.append(f"{ctx}: prerequisite '{prid}' invalid after_days '{pre['after_days']}'")
+
+        # Check blocks_request and closes_requests
+        for blk in rd.get("blocks_request", []) or []:
+            bid = blk if isinstance(blk, str) else (blk.get("id") if isinstance(blk, dict) else None)
+            if bid not in all_reqs or bid == rid:
+                errors.append(f"{ctx}: blocks_request invalid target '{blk}'")
+        for crid in rd.get("closes_requests", []) or []:
+            if crid not in all_reqs or crid == rid:
+                errors.append(f"{ctx}: closes_requests invalid target '{crid}'")
+
+        # Check requires_facts
+        for fid in rd.get("requires_facts", []) or []:
+            if fid not in facts:
+                errors.append(f"{ctx}: requires_facts unknown fact '{fid}'")
+
+        # Check requires_answer
+        rans = rd.get("requires_answer")
+        if rans is not None:
+            if not isinstance(rans, dict):
+                errors.append(f"{ctx}: requires_answer must be an object")
+            else:
+                arid = rans.get("request_id")
+                if arid is not None:
+                    if arid not in all_reqs:
+                        errors.append(f"{ctx}: requires_answer references unknown request '{arid}'")
+                    elif not str(all_reqs[arid][1].get("ask_player") or "").strip():
+                        errors.append(
+                            f"{ctx}: requires_answer references '{arid}' which has no ask_player question"
+                        )
+
+        # Check requires_events references
+        for evc in rd.get("requires_events", []) or []:
+            if not isinstance(evc, dict):
+                errors.append(f"{ctx}: requires_events entry must be object")
+                continue
+            et = evc.get("type")
+            if et == "ship_status" and evc.get("ship") not in ships:
+                errors.append(f"{ctx}: requires_events unknown ship '{evc.get('ship')}'")
+            elif et == "person_alive" and evc.get("person") not in people:
+                errors.append(f"{ctx}: requires_events unknown person '{evc.get('person')}'")
+            elif et not in {"thread_flag", "ship_status", "person_alive", "has_object"}:
+                errors.append(f"{ctx}: requires_events unknown type '{et}'")
+
+        # Check effects
+        for ekey in ("done_effects", "refuse_effects", "fail_effects", "drift_effects"):
+            elist = rd.get(ekey)
+            if elist is None:
+                continue
+            if not isinstance(elist, list):
+                errors.append(f"{ctx}.{ekey}: must be a list")
+                continue
+            for eidx, eff in enumerate(elist):
+                ectx = f"{ctx}.{ekey}[{eidx}]"
+                if not isinstance(eff, dict):
+                    errors.append(f"{ectx}: must be object")
+                    continue
+                et = eff.get("type")
+                if et == "place_notice":
+                    if eff.get("place") not in places:
+                        errors.append(f"{ectx}: unknown place '{eff.get('place')}'")
+                    nt = eff.get("text")
+                    if not isinstance(nt, str) or not nt.strip():
+                        errors.append(f"{ectx}: place_notice.text required")
+                    else:
+                        _check_no_situation_or_secret_hints(nt, ectx, situations, facts, errors)
+                        for fn in full_resident_names:
+                            if re.search(rf"\b{re.escape(fn)}\b", nt, re.IGNORECASE):
+                                errors.append(f"{ectx}: place_notice names full resident '{fn}' (use first name or role)")
+                elif et == "grant_object":
+                    if not isinstance(eff.get("id"), str) or not eff["id"].strip():
+                        errors.append(f"{ectx}: grant_object.id required")
+                    if not isinstance(eff.get("label"), str) or not eff["label"].strip():
+                        errors.append(f"{ectx}: grant_object.label required")
+                elif et == "adjust_trust":
+                    if eff.get("person") not in people:
+                        errors.append(f"{ectx}: adjust_trust unknown person '{eff.get('person')}'")
+                    oth = eff.get("other")
+                    if oth != "$player" and oth not in people:
+                        errors.append(f"{ectx}: adjust_trust unknown other '{oth}'")
+                    if not isinstance(eff.get("delta"), int):
+                        errors.append(f"{ectx}: adjust_trust.delta must be int")
+                elif et == "introduction":
+                    if eff.get("target") not in people or eff.get("target") == pid:
+                        errors.append(f"{ectx}: introduction invalid target '{eff.get('target')}'")
+                elif et == "reference":
+                    iss = eff.get("issuer", pid)
+                    if iss not in people:
+                        errors.append(f"{ectx}: reference unknown issuer '{iss}'")
+                elif et == "set_flag":
+                    if not isinstance(eff.get("flag"), str) or not eff["flag"].strip():
+                        errors.append(f"{ectx}: set_flag.flag required")
+                elif et == "bystander_remark":
+                    bp = eff.get("person")
+                    bt = eff.get("text")
+                    if bp not in people or bp == pid:
+                        errors.append(f"{ectx}: bystander_remark invalid person '{bp}'")
+                    if not isinstance(bt, str) or not bt.strip():
+                        errors.append(f"{ectx}: bystander_remark.text required")
+                    else:
+                        _check_no_situation_or_secret_hints(bt, ectx, situations, facts, errors)
+                        for fn in full_resident_names:
+                            if re.search(rf"\b{re.escape(fn)}\b", bt, re.IGNORECASE):
+                                errors.append(f"{ectx}: bystander_remark names full resident '{fn}' (use first name)")
+                else:
+                    errors.append(f"{ectx}: unknown effect type '{et}'")
+
+    # 2. Spread-starts check: at most 2 root Step-1 threads in the first two days (min_day < 2)
+    early_roots: list[str] = []
+    for rid, (pid, rd) in sorted(all_reqs.items()):
+        if not rd.get("requires_request") and not rd.get("requires_any_request"):
+            if float(rd.get("min_day", 0) or 0) < 2.0:
+                early_roots.append(rid)
+    if len(early_roots) > 2:
+        errors.append(
+            f"life threads: {len(early_roots)} root threads start in the first two days ({', '.join(early_roots)}); max 2 allowed"
+        )
+
+    # 3. Forward reachability check — refuse ANY step that can never be reached!
+    reachable: set[str] = set()
+    reachable_states: set[tuple[str, str]] = set()
+    reachable_flags: dict[str, set[Any]] = {}
+    reachable_objects: set[str] = set()
+    drift_targets: set[str] = set()
+
+    def _entry_satisfied(pre: dict[str, Any]) -> bool:
+        prid = str(pre.get("id") or "")
+        st_val = pre.get("status", "done")
+        if st_val == "any_resolved":
+            return any((prid, s) in reachable_states for s in ("done", "refused", "failed", "drifted", "closed"))
+        wants = [st_val] if isinstance(st_val, str) else list(st_val)
+        return any((prid, s) in reachable_states for s in wants)
+
+    def _self_contradicts_block(rd: dict[str, Any]) -> bool:
+        # Check if an AND requires_request demands a state that blocks_request forbids
+        rr = rd.get("requires_request") or []
+        if isinstance(rr, dict):
+            rr = [rr]
+        req_demands: dict[str, set[str]] = {}
+        for pre in rr:
+            if not isinstance(pre, dict):
+                continue
+            prid = str(pre.get("id") or "")
+            sv = pre.get("status", "done")
+            req_demands[prid] = {sv} if isinstance(sv, str) else set(sv)
+        for blk in rd.get("blocks_request", []) or []:
+            if isinstance(blk, str):
+                bid, bsts = blk, {"done", "accepted"}
+            elif isinstance(blk, dict):
+                bid = str(blk.get("id") or "")
+                bs = blk.get("status", ["done", "accepted"])
+                bsts = {bs} if isinstance(bs, str) else set(bs)
+            else:
+                continue
+            if bid in req_demands and req_demands[bid] and req_demands[bid].issubset(bsts):
+                return True
+        return False
+
+    def _record_reachable(rid: str, rd: dict[str, Any]) -> None:
+        reachable.add(rid)
+        for st in ("done", "refused", "failed"):
+            reachable_states.add((rid, st))
+        if rd.get("drift_after_days") or rid in drift_targets:
+            reachable_states.add((rid, "drifted"))
+        nd = rd.get("next_drift")
+        if isinstance(nd, dict) and nd.get("request_id"):
+            drift_targets.add(str(nd["request_id"]))
+        for ekey in ("done_effects", "refuse_effects", "fail_effects", "drift_effects"):
+            for eff in rd.get(ekey) or []:
+                if not isinstance(eff, dict):
+                    continue
+                if eff.get("type") == "set_flag" and eff.get("flag"):
+                    reachable_flags.setdefault(str(eff["flag"]), set()).add(eff.get("value", True))
+                elif eff.get("type") == "grant_object" and eff.get("id") and ekey != "drift_effects":
+                    reachable_objects.add(str(eff["id"]))
+
+    changed = True
+    while changed:
+        changed = False
+        for rid, (pid, rd) in sorted(all_reqs.items()):
+            if rid in reachable or rid not in valid_schedule_ids:
+                continue
+            if _self_contradicts_block(rd):
+                continue
+            rr = rd.get("requires_request") or []
+            if isinstance(rr, dict):
+                rr = [rr]
+            if any(isinstance(pre, dict) and not _entry_satisfied(pre) for pre in rr):
+                continue
+            ra = rd.get("requires_any_request") or []
+            if ra and not any(isinstance(pre, dict) and _entry_satisfied(pre) for pre in ra):
+                continue
+            rans = rd.get("requires_answer")
+            if isinstance(rans, dict) and rans.get("request_id"):
+                if str(rans["request_id"]) not in reachable:
+                    continue
+            events_ok = True
+            for evc in rd.get("requires_events") or []:
+                if not isinstance(evc, dict):
+                    continue
+                et = evc.get("type")
+                if et == "thread_flag":
+                    if evc.get("value") not in reachable_flags.get(str(evc.get("flag") or ""), set()):
+                        events_ok = False
+                        break
+                elif et == "has_object":
+                    if str(evc.get("object") or "") not in reachable_objects:
+                        events_ok = False
+                        break
+            if not events_ok:
+                continue
+            _record_reachable(rid, rd)
+            changed = True
+
+    for rid, (pid, rd) in sorted(all_reqs.items()):
+        if rid not in reachable:
+            errors.append(f"person '{pid}': request '{rid}' is unreachable (cannot be reached from start)")
+
+    notes.append(
+        f"PASS life threads: {len(all_reqs)} request step(s) validated across "
+        f"{len({pid for pid, _ in all_reqs.values()})} residents "
+        f"({len(early_roots)} starting in first 2 days, 100% reachable)."
+    )
 
 
 def validate_no_duplicate_spoken_lines(

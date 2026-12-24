@@ -399,6 +399,9 @@
   "requests": [
     {
       "id": "amara-lift-parcel-swap",
+      "thread": "mouth-organ-stall",
+      "step": 1,
+      "min_day": 0,
       "title": "Keep a boot on her crate while she tags Lift B",
       "when_active": {
         "days": [
@@ -422,11 +425,212 @@
         "money": 4,
         "trust_delta": 15
       },
+      "drift_after_days": 24,
       "outcomes": {
         "done": "She trots back grinning, cuffs bright with tape. 'Nothing tipped, nobody pinched it. Four scrip.'",
         "refused": "She hitches the strap higher. 'No sweat, I'll haul the stack myself.'",
-        "failed": "She catches the empty crate drifting three feet off the strip. 'Hey—good try, least the mail's untouched.'"
+        "failed": "She catches the empty crate drifting three feet off the strip. 'Hey—good try, least the mail's untouched.'",
+        "drift": "Amara hauled her Lift B crates solo and kept her crooked mouth-organ tucked inside her satchel."
+      },
+      "drift_effects": [
+        {
+          "type": "place_notice",
+          "place": "docks-concourse",
+          "key": "lift-b-recital",
+          "text": "Beside Lift B on Docks Concourse: The freight shaft hums flatly with nobody playing Saturday reeds."
+        }
+      ]
+    },
+    {
+      "id": "amara-drifting-crate-retry",
+      "thread": "mouth-organ-stall",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "amara-lift-parcel-swap",
+          "status": "failed",
+          "after_days": 3
+        }
+      ],
+      "title": "Anchor Amara's Lift B pallet with mag-boots locked",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri"
+        ],
+        "from": "08:10",
+        "to": "12:00",
+        "place": "docks-concourse"
+      },
+      "pitch": "Still giggling about that runaway crate floating down the lane. Lock one heel on this fresh stack fifteen minutes while I clear Lift B—4 scrip.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 4,
+        "trust_delta": 10
+      },
+      "outcomes": {
+        "done": "Crate stays planted dead still until she jogs back. 'Solid heel! Four scrip.'",
+        "refused": "She laughs and clips a tether line to her belt. 'Fair—gravity's sneaky.'",
+        "failed": "A passing trolley nudged the corner strap two inches right. 'Closer this time—still counts as practice!'"
       }
+    },
+    {
+      "id": "amara-solo-haul-followup",
+      "thread": "mouth-organ-stall",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "amara-lift-parcel-swap",
+          "status": "refused",
+          "after_days": 5
+        }
+      ],
+      "title": "Watch Lift B's tag board while Amara straps a double stack",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri"
+        ],
+        "from": "08:10",
+        "to": "12:00",
+        "place": "docks-concourse"
+      },
+      "pitch": "Back on Lift B with two heavy crates—fifteen minutes keeping an eye on my locker tags earns 4 scrip if your hands are free today.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 4,
+        "trust_delta": 10
+      },
+      "outcomes": {
+        "done": "She flashes two stamped claim tickets. 'Not a single missed slot. Four scrip.'",
+        "refused": "She grins and hoists both straps. 'Two shoulders, two crates—no problem.'",
+        "failed": "A loose label fluttered behind the lift grate before you caught it. 'Got the spare copy on my wrist anyway!'"
+      }
+    },
+    {
+      "id": "amara-bent-reed-parcel",
+      "thread": "mouth-organ-stall",
+      "step": 3,
+      "requires_any_request": [
+        {
+          "id": "amara-lift-parcel-swap",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "amara-drifting-crate-retry",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "amara-solo-haul-followup",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "title": "Carry a bent-reed mouth-organ parcel to Deck 1 locker",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri"
+        ],
+        "from": "08:10",
+        "to": "12:00",
+        "place": "docks-concourse"
+      },
+      "pitch": "Dropped my brass mouth-organ last winter and bent the fourth reed flat. Emeka's got jeweller pliers at Deck 1—twenty minutes running this tiny cloth parcel down to his locker earns 4 scrip.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 4,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "She unwraps the straightened brass reed and blows one bright, clear note. 'Four whole chords again! Four scrip—come sit by Lift B Saturday morning for the real shaft tune.'",
+        "refused": "She tucks the cloth bundle into her satchel. 'No rush—three chords still fill a shaft.'",
+        "failed": "You bumped the parcel against the lift door and nearly bent reed three too. 'Whoa—good thing it was wrapped in wool!'"
+      }
+    },
+    {
+      "id": "amara-saturday-shaft-recital",
+      "thread": "mouth-organ-stall",
+      "step": 4,
+      "requires_request": [
+        {
+          "id": "amara-bent-reed-parcel",
+          "status": "done",
+          "after_days": 3
+        }
+      ],
+      "title": "Sit ten minutes at Saturday's four-chord shaft recital",
+      "when_active": {
+        "days": [
+          "sat"
+        ],
+        "from": "08:10",
+        "to": "14:00",
+        "place": "docks-concourse"
+      },
+      "pitch": "Lift B shaft rings like a tin whistle on quiet Saturday mornings. Sit on the curb for fifteen minutes while I test all four repaired chords—and I'll chalk you my private courier lift shortcuts.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 16
+      },
+      "outcomes": {
+        "done": "Four warm, steady chords roll down Shaft B while two passing dockers pause to tap their boots. Amara slides a chalked lift-shortcut slip into your hand. 'Skips every midday freight jam between here and the Rings.'",
+        "refused": "She grins and taps the brass comb against her palm. 'Catch the tune from halfway down the concourse anyway!'",
+        "failed": "A freight car clanged down Shaft B right on the bridge and drowned out the solo. 'Okay, duet with a cargo brake—still sounded good!'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "docks-concourse",
+          "key": "lift-b-recital",
+          "text": "Beside Lift B on Docks Concourse: Saturday mornings carry a bright four-chord mouth-organ tune echoing cleanly down the service shaft."
+        },
+        {
+          "type": "grant_object",
+          "id": "amara-lift-shortcut-map",
+          "label": "Amara's service-lift shortcut slip",
+          "note": "A courier sketch marking quiet service lifts that dodge midday dock freight traffic."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "emeka-sorensen",
+          "text": "Heard Amara's repaired fourth reed singing clean down Shaft B Saturday—glad those jeweller pliers still earn their keep.",
+          "topics": [
+            "amara",
+            "mouth-organ",
+            "lift",
+            "reed"
+          ]
+        }
+      ]
     }
   ]
 }

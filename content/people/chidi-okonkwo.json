@@ -413,6 +413,9 @@
   "requests": [
     {
       "id": "chidi-chalk-update",
+      "thread": "hiring-hall-kettle",
+      "step": 1,
+      "min_day": 4,
       "title": "Separate carrier slips from day shifts",
       "when_active": {
         "days": [
@@ -437,11 +440,302 @@
         "money": 5,
         "trust_delta": 14
       },
+      "drift_after_days": 26,
       "outcomes": {
         "done": "He taps the tidy rubber-banded stacks. 'Sharp eye. Five scrip, and stop by when you want an honest shift.'",
         "refused": "He shrugs cheerfully. 'No mark against you—still got two good elbows.'",
-        "failed": "He flips the middle stack and chuckles. 'Two day shifts slid under the carrier tab. Good try, though.'"
+        "failed": "He flips the middle stack and chuckles. 'Two day shifts slid under the carrier tab. Good try, though.'",
+        "drift": "Chidi sorted his own route tray and left the Hiring Hall tea urn boiling through its chipped rubber gasket."
+      },
+      "drift_effects": [
+        {
+          "type": "place_notice",
+          "place": "hiring-hall",
+          "key": "hall-kettle-urn",
+          "text": "Hiring Hall afternoon urn: Still tastes faintly of boiled steel washers through a chipped gasket."
+        }
+      ]
+    },
+    {
+      "id": "chidi-misfiled-retry",
+      "thread": "hiring-hall-kettle",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "chidi-chalk-update",
+          "status": "failed",
+          "after_days": 3
+        }
+      ],
+      "title": "Re-sort the afternoon shift tray without mixing carrier tabs",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat"
+        ],
+        "from": "13:00",
+        "to": "17:00",
+        "place": "hiring-hall"
+      },
+      "pitch": "Still chuckle thinking of a scrub-shift hand boarding a Vesta carrier. Fifteen minutes sorting today's slips clean earns 4 scrip.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 4,
+        "trust_delta": 10
+      },
+      "outcomes": {
+        "done": "Every slip sits behind its exact brass divider. 'Spotless—four scrip.'",
+        "refused": "He smiles easily. 'Board won't fall over either way.'",
+        "failed": "One freight receipt tucked itself inside the exam stack. 'Better than last time—only one stray!'"
       }
+    },
+    {
+      "id": "chidi-solo-sort-followup",
+      "thread": "hiring-hall-kettle",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "chidi-chalk-update",
+          "status": "refused",
+          "after_days": 5
+        }
+      ],
+      "title": "Lend Chidi fifteen minutes on the Friday shift board",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat"
+        ],
+        "from": "13:00",
+        "to": "17:00",
+        "place": "hiring-hall"
+      },
+      "pitch": "Slips piled deep again before carrier turnaround. Fifteen minutes squaring the station shift board pays 4 scrip.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 4,
+        "trust_delta": 10
+      },
+      "outcomes": {
+        "done": "He slides four clean scrip tokens across the rail. 'Fast hands—appreciate it.'",
+        "refused": "He nods cheerfully. 'Two good elbows still working fine.'",
+        "failed": "Two colour tags swapped columns before he caught them. 'Good chuckle, still faster than doing it solo.'"
+      }
+    },
+    {
+      "id": "chidi-gasket-prices",
+      "thread": "hiring-hall-kettle",
+      "step": 3,
+      "requires_any_request": [
+        {
+          "id": "chidi-chalk-update",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "chidi-misfiled-retry",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "chidi-solo-sort-followup",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "title": "Grab replacement gasket prices from the Repair Yard for the hall urn",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat"
+        ],
+        "from": "13:00",
+        "to": "17:00",
+        "place": "hiring-hall"
+      },
+      "pitch": "Every broker who drinks from my afternoon urn says it tastes like boiled washers because the lid ring's cracked. Twenty minutes grabbing Petra's price on a food-grade silicone ring pays 4 scrip—and tell me what tea I ought to buy once it's clean.",
+      "ask_player": "Once I swap that cracked urn gasket, should I stock the hall kettle with plain bulk black tea or ginger-spiced leaves?",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 4,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "He pockets the neat yard quote and grins. 'Four scrip—tell me your tea pick and come back in four days when the new ring seals.'",
+        "refused": "He taps the rattling brass urn. 'Guess boiled washers build character.'",
+        "failed": "The gasket quote was for an oil-line valve instead of food-grade silicone. 'Good catch—oil tea would clear the hall in ten seconds.'"
+      }
+    },
+    {
+      "id": "chidi-urn-ginger",
+      "thread": "hiring-hall-kettle",
+      "step": 4,
+      "requires_request": [
+        {
+          "id": "chidi-gasket-prices",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "requires_answer": {
+        "request_id": "chidi-gasket-prices",
+        "matches": [
+          "ginger",
+          "spice",
+          "spiced"
+        ]
+      },
+      "blocks_request": [
+        "chidi-urn-black"
+      ],
+      "closes_requests": [
+        "chidi-urn-black"
+      ],
+      "title": "Seat the new urn ring and steep the first ginger-spiced hall pot",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat"
+        ],
+        "from": "13:00",
+        "to": "17:00",
+        "place": "hiring-hall"
+      },
+      "pitch": "Silicone gasket arrived and the ginger-spiced tin's waiting at the stall—2 scrip out of your pocket, 5 back, fifteen minutes seating the ring and pouring the first clean pot.",
+      "ask_player": "",
+      "cost": {
+        "money": 2,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 5,
+        "trust_delta": 16
+      },
+      "outcomes": {
+        "done": "Bright, sharp ginger steam curls over the scrolling job board—zero metallic bite. Chidi raises a tin mug. 'Five scrip, and half the docks just woke up.'",
+        "refused": "He chuckles and wipes the brass lid. 'Fair—I'll steep the first pot myself.'",
+        "failed": "The lid pinched crooked and hissed steam across the rail before sealing straight. 'Dramatic debut—still tastes miles better!'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "hiring-hall",
+          "key": "hall-kettle-urn",
+          "text": "Hiring Hall afternoon urn: Fresh silicone gasket seated clean, filling the hall with sharp ginger-spiced tea instead of boiled washers."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "farid-mensah",
+          "text": "Stepped through the Hiring Hall and nearly dropped my ledger—Chidi's afternoon urn smells of real ginger spice instead of boiled machine washers.",
+          "topics": [
+            "chidi",
+            "tea",
+            "urn",
+            "hiring hall"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chidi-urn-black",
+      "thread": "hiring-hall-kettle",
+      "step": 4,
+      "requires_request": [
+        {
+          "id": "chidi-gasket-prices",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "requires_answer": {
+        "request_id": "chidi-gasket-prices",
+        "not_matches": [
+          "ginger",
+          "spice",
+          "spiced"
+        ]
+      },
+      "blocks_request": [
+        "chidi-urn-ginger"
+      ],
+      "closes_requests": [
+        "chidi-urn-ginger"
+      ],
+      "title": "Seat the new urn ring and brew honest bulk black tea",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat"
+        ],
+        "from": "13:00",
+        "to": "17:00",
+        "place": "hiring-hall"
+      },
+      "pitch": "Food-grade ring's here and the bulk black tea sack sits two booths down—2 scrip out, 5 back, fifteen minutes seating the seal and retiring the washer taste for good.",
+      "ask_player": "",
+      "cost": {
+        "money": 2,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 5,
+        "trust_delta": 16
+      },
+      "outcomes": {
+        "done": "Dark, brisk black tea pours steaming into two tin cups with zero tinny aftertaste. Chidi nods approvingly. 'Five scrip—plain, honest, and strong enough to float a wrench.'",
+        "refused": "He grins and unscrews the brass cap. 'All right—first cup's still waiting when you pass.'",
+        "failed": "A stray leaf slipped past the mesh basket into the spout. 'Extra chew—still beats boiled rubber!'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "hiring-hall",
+          "key": "hall-kettle-urn",
+          "text": "Hiring Hall afternoon urn: Fresh silicone gasket seated clean, pouring brisk dark bulk black tea with zero metallic bite."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "farid-mensah",
+          "text": "Chidi finally swapped the cracked washer on the Hiring Hall urn—honest dark black tea on the docks instead of rusty steam.",
+          "topics": [
+            "chidi",
+            "tea",
+            "urn",
+            "hiring hall"
+          ]
+        }
+      ]
     }
   ]
 }

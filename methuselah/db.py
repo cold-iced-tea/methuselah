@@ -21,6 +21,10 @@ DERIVED_TABLES = [
     "person_requests",
     "person_player_answers",
     "person_exchanges",
+    "place_notices",
+    "player_items",
+    "thread_flags",
+    "thread_remarks",
     "met_people",
     "pointed_leads",
     "conversation_topics",
@@ -228,6 +232,49 @@ CREATE TABLE IF NOT EXISTS person_exchanges (
 );
 
 CREATE INDEX IF NOT EXISTS idx_person_exchanges_pair ON person_exchanges(player_id, person_id, created_event_seq);
+
+CREATE TABLE IF NOT EXISTS place_notices (
+    place_id TEXT NOT NULL,
+    notice_key TEXT NOT NULL,
+    text TEXT NOT NULL,
+    source_request_id TEXT,
+    updated_at TEXT NOT NULL,
+    updated_event_seq INTEGER NOT NULL,
+    PRIMARY KEY (place_id, notice_key)
+);
+
+CREATE TABLE IF NOT EXISTS player_items (
+    player_id TEXT NOT NULL,
+    item_id TEXT NOT NULL,
+    label TEXT NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    source_person_id TEXT,
+    source_request_id TEXT,
+    granted_at TEXT NOT NULL,
+    created_event_seq INTEGER NOT NULL,
+    PRIMARY KEY (player_id, item_id)
+);
+
+CREATE TABLE IF NOT EXISTS thread_flags (
+    flag TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    updated_event_seq INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS thread_remarks (
+    id TEXT PRIMARY KEY,
+    person_id TEXT NOT NULL,
+    request_id TEXT NOT NULL,
+    text TEXT NOT NULL,
+    topics_json TEXT NOT NULL DEFAULT '[]',
+    spoken_at TEXT,
+    spoken_to_player_id TEXT,
+    created_at TEXT NOT NULL,
+    created_event_seq INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_thread_remarks_person ON thread_remarks(person_id, spoken_at);
 
 CREATE TABLE IF NOT EXISTS met_people (
     player_id TEXT NOT NULL,
@@ -756,6 +803,10 @@ def reset_derived_tables(conn: sqlite3.Connection) -> None:
         "conversation_topics",
         "pointed_leads",
         "met_people",
+        "thread_remarks",
+        "thread_flags",
+        "player_items",
+        "place_notices",
         "person_exchanges",
         "person_player_answers",
         "person_requests",

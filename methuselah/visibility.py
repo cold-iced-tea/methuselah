@@ -1048,6 +1048,15 @@ def view_look(
                 )
             result["known_places"] = known_places
 
+    from methuselah.details_and_requests import place_notices_for_place, scene_noticed_requests
+
+    p_notices = place_notices_for_place(conn, place_id)
+    if p_notices:
+        result["place_notices"] = p_notices
+    noticed_here = scene_noticed_requests(conn, viewer_id, place_id, sim_time)
+    if noticed_here:
+        result["noticed"] = noticed_here
+
     return result, trace_fact_ids
 
 
@@ -2688,6 +2697,7 @@ def view_scene(
         person_memory_for_viewer,
         person_remembered_answers,
         person_visible_requests,
+        player_items_list,
     )
     from methuselah.friendship import relationship_profile
 
@@ -2709,7 +2719,7 @@ def view_scene(
             if p_details:
                 enriched["details"] = [{"subject": d["subject"], "text": d["text"]} for d in p_details]
             p_reqs = person_visible_requests(
-                conn, prow, place_id=place_id, sim_time=sim_time, include_unraised=False
+                conn, prow, viewer_id=viewer_id, place_id=place_id, sim_time=sim_time, include_unraised=False
             )
             if p_reqs:
                 enriched["requests"] = p_reqs
@@ -2863,6 +2873,13 @@ def view_scene(
         scene_payload["known_places"] = look_data["known_places"]
     if "bunk" in look_data:
         scene_payload["bunk"] = look_data["bunk"]
+    if look_data.get("place_notices"):
+        scene_payload["place_notices"] = look_data["place_notices"]
+    if look_data.get("noticed"):
+        scene_payload["noticed"] = look_data["noticed"]
+    p_items = player_items_list(conn, viewer_id)
+    if p_items:
+        scene_payload["player"]["items"] = p_items
 
     projected = project_output_for_viewer(conn, viewer_id, scene_payload, storyteller=False)
     return projected, trace_fact_ids

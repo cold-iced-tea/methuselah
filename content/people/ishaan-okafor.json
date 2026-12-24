@@ -384,6 +384,9 @@
   "requests": [
     {
       "id": "ishaan-loft-echo-check",
+      "thread": "dry-filter-choir",
+      "step": 1,
+      "min_day": 2,
       "title": "Stand in the filter loft while he tests a baffle",
       "when_active": {
         "days": [
@@ -404,11 +407,537 @@
         "money": 0,
         "trust_delta": 18
       },
+      "drift_after_days": 21,
       "outcomes": {
         "done": "He jots a small tick beside the north grate. 'So it bounces right down to deck 4—no wonder Adaeze's cranky. Owe you a decent tape listen.'",
         "refused": "He pushes his earphones down. 'Fair enough. I'll wedge a broom on the rail and guess.'",
-        "failed": "The intake fan kicked on mid-clap and swallowed the whole reading. 'Ah, bad timing. We'll catch the lull another shift.'"
-      }
+        "failed": "The intake fan kicked on mid-clap and swallowed the whole reading. 'Ah, bad timing. We'll catch the lull another shift.'",
+        "drift": "Nobody timed the shaft echo for him, so the filter-loft committee shelved the choir acoustics vote for the season."
+      },
+      "done_effects": [
+        {
+          "type": "set_flag",
+          "flag": "loft_echo_measured",
+          "value": true
+        },
+        {
+          "type": "bystander_remark",
+          "person": "sunniva-achebe",
+          "text": "Ishaan dropped by the ward corridor grinning—said somebody finally stood on the loft railing to time his clap test, and it rang four full seconds down the shaft.",
+          "topics": [
+            "ishaan",
+            "choir",
+            "loft",
+            "echo"
+          ]
+        }
+      ],
+      "refuse_effects": [
+        {
+          "type": "set_flag",
+          "flag": "ishaan_tested_solo",
+          "value": true
+        },
+        {
+          "type": "adjust_trust",
+          "person": "ishaan-okafor",
+          "other": "adaeze-rao",
+          "delta": -10,
+          "note": "Tested the loft alone and grew prickly toward the crater crew."
+        }
+      ],
+      "fail_effects": [
+        {
+          "type": "set_flag",
+          "flag": "ishaan_fan_drowned_test",
+          "value": true
+        }
+      ],
+      "drift_effects": [
+        {
+          "type": "place_notice",
+          "place": "air-plant-annex",
+          "key": "loft-acoustic-notice",
+          "text": "Notice pinned by the intake hatch: Filter-loft committee tabled the choir acoustic vote after nobody timed the shaft echo."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "ishaan-okafor",
+          "other": "adaeze-rao",
+          "delta": -8,
+          "note": "Loft dispute stalled without a measurement."
+        }
+      ]
+    },
+    {
+      "id": "ishaan-loft-echo-retry",
+      "thread": "dry-filter-choir",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "ishaan-loft-echo-check",
+          "status": "failed",
+          "after_days": 7
+        }
+      ],
+      "blocks_request": [
+        "adaeze-post-quiet-placard",
+        "ishaan-hang-half-baffle"
+      ],
+      "title": "Re-time the loft clap during the quiet intake lull",
+      "when_active": {
+        "days": [
+          "wed",
+          "thu"
+        ],
+        "from": "07:00",
+        "to": "15:30",
+        "place": "air-plant-annex"
+      },
+      "pitch": "Intake fans are idling low today—no surge on the schedule for an hour. Give me another twenty minutes at the railing so we get a clean clap count before the committee meets?",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "The clap rings clear for four steady seconds without a single fan tremor. 'Clean reading at last. Four full seconds straight toward deck four.'",
+        "refused": "He clicks his stopwatch shut. 'No hard feelings—guess the fans win this round.'",
+        "failed": "A maintenance hatch slammed halfway down C-trunk and spoiled the decay count again. 'Curse these dampers—I'll log it by ear.'"
+      },
+      "done_effects": [
+        {
+          "type": "set_flag",
+          "flag": "loft_echo_measured",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "ishaan-solo-clap-fallout",
+      "thread": "dry-filter-choir",
+      "step": 2,
+      "spoken": false,
+      "scene_cue": "A push-broom is wedged awkwardly against the far filter-loft railing while the air-plant tech scowls at his stopwatch, muttering about the crater crew.",
+      "requires_request": [
+        {
+          "id": "ishaan-loft-echo-check",
+          "status": "refused",
+          "after_days": 5
+        }
+      ],
+      "blocks_request": [
+        "adaeze-post-quiet-placard",
+        "ishaan-hang-half-baffle"
+      ],
+      "title": "Steady the railing so Ishaan gets a real loft reading",
+      "when_active": {
+        "days": [
+          "wed",
+          "thu"
+        ],
+        "from": "07:00",
+        "to": "15:30",
+        "place": "air-plant-annex"
+      },
+      "pitch": "Yeah, laugh at the broomstick if you want—trying to clap and listen from the same railing never works. Lend me fifteen minutes and I'll drop the grudge.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "He pulls the broom down sheepishly and logs the four-second echo. 'Okay—much better with two pairs of ears. Appreciate you stepping in.'",
+        "refused": "He leans the broom tighter against the rail. 'Fine—I'll tell the committee the crater shift didn't even care to listen.'",
+        "failed": "The broom clattered down the metal grating right on his clap. 'Right, well—everybody on deck four definitely heard that.'"
+      },
+      "done_effects": [
+        {
+          "type": "set_flag",
+          "flag": "loft_echo_measured",
+          "value": true
+        }
+      ],
+      "refuse_effects": [
+        {
+          "type": "place_notice",
+          "place": "air-plant-annex",
+          "key": "loft-acoustic-notice",
+          "text": "Handwritten slip taped to the filter grate: Loft acoustics left in dispute after a bitter solo test."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "ishaan-okafor",
+          "other": "adaeze-rao",
+          "delta": -12,
+          "note": "Solo loft test hardened Ishaan's resentment toward the crater crew."
+        }
+      ]
+    },
+    {
+      "id": "ishaan-carry-choir-notes",
+      "thread": "dry-filter-choir",
+      "step": 3,
+      "trust_min": 10,
+      "requires_any_request": [
+        {
+          "id": "ishaan-loft-echo-check",
+          "status": "done",
+          "after_days": 3
+        },
+        {
+          "id": "ishaan-loft-echo-retry",
+          "status": "done",
+          "after_days": 3
+        },
+        {
+          "id": "ishaan-solo-clap-fallout",
+          "status": "done",
+          "after_days": 3
+        }
+      ],
+      "blocks_request": [
+        "adaeze-submit-quiet-tally",
+        "adaeze-post-quiet-placard",
+        "ishaan-propose-half-baffle",
+        "ishaan-hang-half-baffle"
+      ],
+      "closes_requests": [
+        "adaeze-submit-quiet-tally",
+        "adaeze-post-quiet-placard",
+        "ishaan-propose-half-baffle"
+      ],
+      "title": "Carry Ishaan's echo notes straight to the loft committee",
+      "when_active": {
+        "days": [
+          "wed",
+          "thu"
+        ],
+        "from": "07:00",
+        "to": "15:30",
+        "place": "air-plant-annex"
+      },
+      "pitch": "Loft committee signs off on Thursday acoustics today. If you hand my four-second echo sheet straight to the board before the tram crew blocks it, Choir Night stays open and unbaffled.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "The committee clerk stamps the acoustic variance for Thursday evenings. Ishaan exhales in relief. 'Four full seconds saved—Adaeze is going to glare holes through my coat, though.'",
+        "refused": "He taps the folded echo sheet against his wrist. 'Fair—I know Adaeze's crew shares the wall. Think on it if you see both numbers.'",
+        "failed": "The clerk kicked the sheet back for missing a trunk diagram. 'Shoot—I'll have to redraw the riser sketch myself.'",
+        "closed": "He tucks the echo sheet back into his jacket. 'Committee already went another way before my notes hit the table.'"
+      },
+      "done_effects": [
+        {
+          "type": "adjust_trust",
+          "person": "adaeze-rao",
+          "other": "$player",
+          "delta": -20,
+          "note": "Backed the filter-loft choir over the crater night shift."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "ishaan-okafor",
+          "other": "adaeze-rao",
+          "delta": -15,
+          "note": "Choir echo variance passed over crater crew objections."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "adaeze-rao",
+          "other": "ishaan-okafor",
+          "delta": -15,
+          "note": "Resents Ishaan pushing choir echo past her shift tally."
+        },
+        {
+          "type": "place_notice",
+          "place": "air-plant-annex",
+          "key": "loft-acoustic-notice",
+          "text": "Loft Committee bulletin: Echo night open — Thursday dry-filter choir retains unbaffled loft hours."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "adaeze-rao",
+          "text": "Hear you carried Ishaan's echo sheet straight past my crew's sleep tally. Don't expect a warm nod at my tram line anytime soon.",
+          "topics": [
+            "choir",
+            "loft",
+            "ishaan",
+            "quiet"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ishaan-choir-echo-rehearsal",
+      "thread": "dry-filter-choir",
+      "step": 4,
+      "requires_request": [
+        {
+          "id": "ishaan-carry-choir-notes",
+          "status": "done",
+          "after_days": 5
+        }
+      ],
+      "blocks_request": [
+        "adaeze-post-quiet-placard",
+        "ishaan-hang-half-baffle"
+      ],
+      "title": "Sit in on Thursday's echoing dry-filter choir rehearsal",
+      "when_active": {
+        "days": [
+          "thu"
+        ],
+        "from": "15:45",
+        "to": "22:00",
+        "place": "inner-rings-commons"
+      },
+      "pitch": "Choir's warming up right under the open grate tonight—no foam panels, full four-second decay. Sit on the bench for twenty-five minutes and hear what you kept alive.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 25
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "Twelve uneven voices rise into the metal vault and linger four full seconds before fading. Ishaan presses a labelled audio reel into your palm afterward. 'My clean rain dub—and if anyone needs a life-support reference, give them my name.'",
+        "refused": "He grins and taps his headphones. 'No worries—you'll still hear the last chord halfway across the commons.'",
+        "failed": "Half the basses arrived late off a tram hold and the harmony fell apart on bar three. 'Rough night—still sounded loud enough to wake deck four.'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "inner-rings-commons",
+          "key": "choir-rehearsal-notice",
+          "text": "Chalkboard by the commons arch: Thursday Dry-Filter Choir — Echo Night Open, 18:00."
+        },
+        {
+          "type": "grant_object",
+          "id": "ishaan-rain-tape",
+          "label": "Ishaan's rain-drive dub",
+          "note": "A labelled audio reel of coastal rain and four-second filter-loft harmonies."
+        },
+        {
+          "type": "reference",
+          "issuer": "ishaan-okafor",
+          "skill_id": "life-support",
+          "note": "Ishaan vouched for your steady ear around the air-plant ducts."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "sunniva-achebe",
+          "text": "Heard the Thursday choir rolling clear down the commons arch—first full echo they've had all season, and Ishaan's been walking two inches off the deck since.",
+          "topics": [
+            "choir",
+            "ishaan",
+            "rehearsal"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ishaan-propose-half-baffle",
+      "thread": "dry-filter-choir",
+      "step": 3,
+      "requires_request": [
+        {
+          "id": "ishaan-loft-echo-check",
+          "status": "done",
+          "after_days": 1
+        },
+        {
+          "id": "adaeze-quiet-hours-count",
+          "status": "done",
+          "after_days": 1
+        }
+      ],
+      "blocks_request": [
+        "ishaan-carry-choir-notes",
+        "adaeze-submit-quiet-tally",
+        "adaeze-post-quiet-placard"
+      ],
+      "closes_requests": [
+        "ishaan-carry-choir-notes",
+        "adaeze-submit-quiet-tally",
+        "adaeze-post-quiet-placard"
+      ],
+      "title": "Fetch Petra's scrap wool and propose a half-baffle over grate three",
+      "when_active": {
+        "days": [
+          "wed",
+          "thu"
+        ],
+        "from": "07:00",
+        "to": "15:30",
+        "place": "air-plant-annex"
+      },
+      "pitch": "Wait—you actually counted eleven sleeping doors on Adaeze's side too? Look, neither of us gets everything, then. Grab two scrip of scrap acoustic wool from Petra's bin and we'll pitch a removable half-baffle over grate three.",
+      "ask_player": "",
+      "cost": {
+        "money": 2,
+        "minutes": 25
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 10
+      },
+      "outcomes": {
+        "done": "He checks the dense grey felt roll and gives a wry nod. 'Cuts two seconds off our echo, leaves a soft hum for her crew, and nobody locks anybody out. Come back in three days and we'll clip it above grate three.'",
+        "refused": "He scratches his neck. 'Fair enough—middle ground's always the hardest sell.'",
+        "failed": "The wool trimmings were soaked with cutting oil from the yard floor. 'Can't hang oily felt over an air intake—we'll have to grab a dry offcut.'",
+        "closed": "He shrugs mildly. 'Already went past compromise once the board picked a side.'"
+      },
+      "done_effects": [
+        {
+          "type": "grant_object",
+          "id": "petra-acoustic-wool",
+          "label": "Scrap acoustic wool roll",
+          "note": "Dense grey baffle felt trimmed from Petra's yard bin for grate three."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "adaeze-rao",
+          "other": "$player",
+          "delta": 8,
+          "note": "Appreciated a practical compromise instead of steamrolling her crew."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "ishaan-okafor",
+          "other": "adaeze-rao",
+          "delta": 12,
+          "note": "Agreed to a half-baffle compromise over grate three."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "adaeze-rao",
+          "other": "ishaan-okafor",
+          "delta": 12,
+          "note": "Agreed to a half-baffle compromise over grate three."
+        },
+        {
+          "type": "set_flag",
+          "flag": "half_baffle_agreed",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "ishaan-hang-half-baffle",
+      "thread": "dry-filter-choir",
+      "step": 4,
+      "requires_request": [
+        {
+          "id": "ishaan-propose-half-baffle",
+          "status": "done",
+          "after_days": 3
+        }
+      ],
+      "requires_events": [
+        {
+          "type": "has_object",
+          "object": "petra-acoustic-wool"
+        }
+      ],
+      "title": "Hang the removable half-baffle over grate three",
+      "when_active": {
+        "days": [
+          "wed",
+          "thu"
+        ],
+        "from": "07:00",
+        "to": "15:30",
+        "place": "air-plant-annex"
+      },
+      "pitch": "Clips are riveted along grate three and Adaeze signed off on the trial run. Hold the wool roll steady for twenty-five minutes while we cinch the half-baffle in place.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 25
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "Ishaan claps once—two crisp seconds of echo, barely a murmur down the shaft. He laughs softly. 'Choir loses half its cathedral, crater crew still hears a hum, and both sides stop glaring at each other. Good work.'",
+        "refused": "He sets the clips down on the toolbox. 'No rush—grate three isn't walking off.'",
+        "failed": "One spring clip snapped sideways and left the felt sagging crooked. 'Oof—we'll re-cinch the corner pin before Thursday night.'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "air-plant-annex",
+          "key": "loft-acoustic-notice",
+          "text": "Joint Air-Plant & Tram-Crew notice: Half-baffle Thursday — grate three damped afternoons, choir keeps two seconds of clear echo."
+        },
+        {
+          "type": "place_notice",
+          "place": "inner-rings-commons",
+          "key": "choir-rehearsal-notice",
+          "text": "Commons board: Thursday Dry-Filter Choir — Half-Baffle acoustic set at 18:00."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "adaeze-rao",
+          "other": "$player",
+          "delta": 10,
+          "note": "Delivered a working half-baffle over grate three."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "ishaan-okafor",
+          "other": "adaeze-rao",
+          "delta": 10,
+          "note": "Shared compromise restored smooth coordination."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "adaeze-rao",
+          "other": "ishaan-okafor",
+          "delta": 10,
+          "note": "Shared compromise restored smooth coordination."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "adaeze-rao",
+          "text": "That half-baffle took the sharp edge off deck four—still a low hum, sure, though my night crew actually slept through Thursday. Wry deal, and fair.",
+          "topics": [
+            "baffle",
+            "choir",
+            "ishaan",
+            "quiet"
+          ]
+        },
+        {
+          "type": "bystander_remark",
+          "person": "petra-solis",
+          "text": "Heard my scrap wool went up over grate three instead of into the furnace. Smartest quiet fix the annex has pulled off all year.",
+          "topics": [
+            "wool",
+            "baffle",
+            "ishaan",
+            "annex"
+          ]
+        }
+      ]
     }
   ]
 }
