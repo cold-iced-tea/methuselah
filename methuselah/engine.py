@@ -4605,19 +4605,28 @@ class Engine:
                 },
             )
             if status == "failed":
-                self.log.append(
-                    sim_time=now,
-                    event_type="relationship_updated",
-                    actor_id=str(npc_row["id"]),
-                    location_id=player["location_id"],
-                    visibility="private",
-                    payload={
-                        "person_id": str(npc_row["id"]),
-                        "target_id": player["id"],
-                        "trust_delta": -8,
-                        "note": f"Request failed: {rd.get('title') or rd['id']}",
-                    },
+                npc_id_s = str(npc_row["id"])
+                has_authored_trust = any(
+                    isinstance(ef, dict)
+                    and ef.get("type") == "adjust_trust"
+                    and str(ef.get("person") or "") == npc_id_s
+                    and str(ef.get("other") or "$player") in ("$player", str(player["id"]))
+                    for ef in (rd.get("fail_effects") or [])
                 )
+                if not has_authored_trust:
+                    self.log.append(
+                        sim_time=now,
+                        event_type="relationship_updated",
+                        actor_id=npc_id_s,
+                        location_id=player["location_id"],
+                        visibility="private",
+                        payload={
+                            "person_id": npc_id_s,
+                            "target_id": player["id"],
+                            "trust_delta": -8,
+                            "note": f"Request failed: {rd.get('title') or rd['id']}",
+                        },
+                    )
             eff_summary = apply_request_effects(
                 self.conn,
                 self.log,

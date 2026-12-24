@@ -2299,7 +2299,11 @@ def _match_person_request(
             f"{rd.get('title', '')} {rd.get('pitch', '')} {rd.get('scene_cue', '')}"
         )
         overlap = q_tokens & req_tokens
-        if len(overlap) >= 2 or (explicit_help and (eligible or st is not None) and is_request_spoken(rd)):
+        if (
+            len(overlap) >= 2
+            or (explicit_help and len(overlap) >= 1)
+            or (explicit_help and (eligible or st is not None) and is_request_spoken(rd))
+        ):
             return rd, st
     for rd in reversed(defs):
         rid = str(rd["id"])
@@ -3423,6 +3427,14 @@ def execute_talk(
             sim_time=sim_time,
             positive_text=positive_text,
         )
+        req_overlap = (
+            _extract_subject_tokens(positive_text)
+            & _extract_subject_tokens(
+                f"{req_hit[0].get('title', '')} {req_hit[0].get('pitch', '')} {req_hit[0].get('scene_cue', '')}"
+            )
+            if req_hit is not None
+            else set()
+        )
         req_should_take = req_hit is not None and (
             outcome == "no_answer"
             or (
@@ -3432,11 +3444,10 @@ def execute_talk(
                     req_hit[1] is not None
                     or not selected_topics[0].get("reveals_unlearned")
                 )
-                and len(
-                    _extract_subject_tokens(positive_text)
-                    & _extract_subject_tokens(f"{req_hit[0].get('title', '')} {req_hit[0].get('pitch', '')}")
+                and (
+                    len(req_overlap) >= 2
+                    or (bool(_REQUEST_ASK_RE.search(positive_text)) and len(req_overlap) >= 1)
                 )
-                >= 2
             )
         )
         if req_should_take and req_hit is not None:

@@ -958,51 +958,53 @@ class TestPlaySession(unittest.TestCase):
         self.assertEqual(r_303.scene_after["pending_proposals"], [])
 
         # --- Case 5: s302 Turn 7 & Turn 21 (Scene move / job work pauses when NPC just asked the player a fresh question) ---
+        # Set up Day 4 at 08:00 on Deck 3 where Jorgen Maki's paperback request asks a player question, and batch talk + move.
         s302_save = self.scratch / "reg_s302.db"
         s302_model = ScriptedModel([
-            # Batches talk (raises Leocadia's ask_player / counter_question) + move -> runner MUST pause move!
-            {"commands": [["talk", "photograph", "--act", "ask", "--topic", "the photograph in her coat"], ["move", "inner-rings-commons"]], "narration": None},
-            {"commands": [], "narration": "Leocadia gives her name and asks where you would go first if you woke with all your memories and none of your things."},
+            # Batches talk (raises Jorgen's ask_player question) + move -> runner MUST pause move!
+            {"commands": [["talk", "older", "--act", "ask", "--topic", "need any help with that paperback?"], ["move", "wanjiru-counter"]], "narration": None},
+            {"commands": [], "narration": "Jorgen asks whether you read much or prefer keeping your hands busy."},
         ])
         s302_sess = PlaySession(s302_save, model_fn=s302_model)
         s302_sess.start_new(seed=302, player_name="Alex", clock_mode="test")
-        s302_sess.bridge.run_narrator_command(["wait", "90m"])
-        s302_sess.bridge.run_narrator_command(["move", "docks-concourse"])
-        s302_sess.bridge.run_narrator_command(["move", "inner-rings-commons"])
-        s302_sess.bridge.run_narrator_command(["move", "middle-rings-plaza"])
+        s302_sess.bridge.run_narrator_command(["wait", "4d", "--through"])
+        s302_sess.bridge.run_narrator_command(["wait", "70m", "--through"])
+        s302_sess.bridge.run_narrator_command(["move", "old-company-decks-3"])
         r_302 = s302_sess.run_turn(
-            '"Thanks—I\'ll go through Inner Rings Commons, then." I notice the photograph in her coat and ask her name before I head that way.'
+            '"Thanks—I\'ll head down to the counter in a minute." I notice the loose pages in his book and ask if he needs a hand before I head that way.'
         )
         self.assertTrue(r_302.ok)
-        self.assertEqual(r_302.scene_after["place"]["id"], "middle-rings-plaza", "Move must pause so player can answer Leocadia's question!")
+        self.assertEqual(r_302.scene_after["place"]["id"], "old-company-decks-3", "Move must pause so player can answer Jorgen's question!")
         self.assertTrue(
             any(cr.get("blocked_by_runner") and cr.get("command", [""])[0] == "move" for cr in r_302.commands_run),
             r_302.commands_run,
         )
 
         # Also test s302 T21: job work pauses when a resident in the room just asked the player a fresh question!
+        # Set up Day 1 at 08:20 on Docks Concourse where Amara Ndiaye's amara-lift-parcel-swap asks a player question.
         s302_shift_save = self.scratch / "reg_s302_t21.db"
         s302_shift_model = ScriptedModel([
-            {"commands": [["job", "take", "counter-shift"], ["talk", "wanjiru-lindqvist", "--act", "ask", "--topic", "need any help?"]], "narration": None},
+            {"commands": [["job", "take", "dock-loading-shift"], ["talk", "satchel", "--act", "ask", "--topic", "need any help?"]], "narration": None},
             {"commands": [["confirm", "prop-0001"], ["job", "work"]], "narration": None},
-            {"commands": [], "narration": "You sign onto the counter shift, and before you start behind the kettle, Wanjiru asks whether you plan to stay on this rock or leave on the first ship."},
+            {"commands": [], "narration": "You sign onto the dock loading shift, and before you start hauling, Amara asks what the oddest thing you hauled across a port was."},
         ])
         s302_shift_sess = PlaySession(s302_shift_save, model_fn=s302_shift_model)
         s302_shift_sess.start_new(seed=1, player_name="Alex", clock_mode="test")
-        s302_shift_sess.bridge.run_narrator_command(["talk", "kettle", "--act", "ask", "--topic", "hello"])
+        s302_shift_sess.bridge.run_narrator_command(["wait", "90m", "--through"])
+        s302_shift_sess.bridge.run_narrator_command(["move", "docks-concourse"])
         s302_shift_sess.shown_narrations.append(
-            "Wanjiru has a four-hour counter shift open right now for 38 scrip plus a hot meal."
+            "A four-hour dock loading shift is open on Docks Concourse for 32 scrip."
         )
         r_302_t21 = s302_shift_sess.run_turn(
-            "I'll take the four-hour counter shift for thirty-eight and a meal—put me on it now. Do you need any help with anything else before I start?"
+            "I'll take the four-hour dock loading shift for thirty-two scrip—put me on it now. Do you need any help with anything before I start?"
         )
         self.assertTrue(r_302_t21.ok)
         self.assertTrue(
             any(cr.get("blocked_by_runner") and cr.get("command") == ["job", "work"] for cr in r_302_t21.commands_run),
             f"Expected job work paused over fresh NPC question: {r_302_t21.commands_run}",
         )
-        # Clock did NOT advance 4 hours (still before 08:00)!
-        self.assertLess(r_302_t21.scene_after["time"], "2260-08-14T08:00:00Z")
+        # Clock did NOT advance 4 hours (still before 09:30)!
+        self.assertLess(r_302_t21.scene_after["time"], "2260-08-14T09:30:00Z")
 
         # --- Case 6: Rule 3 (Engine refusal must never be hidden behind repeating a confirmation question) ---
         ref_issue = check_narration_repetition(

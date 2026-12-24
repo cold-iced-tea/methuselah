@@ -1493,39 +1493,40 @@ class ConversationTests(unittest.TestCase):
         self.assertFalse(r_d1["bond"]["greets_by_name"])
         self.assertNotIn("trust", r_d1["bond"])
 
-        # Help Jorgen with his personal request (+15 trust)
-        r_req = json.loads(
-            self._cli(db, "talk", "Jorgen Maki", "--act", "ask", "--topic", "need any help with anything?", json_mode=True).stdout
-        )["data"]
-        self.assertIsNotNone(r_req.get("request"))
-        p_req = json.loads(self._cli(db, "request", "do", "jorgen-paper-book", json_mode=True).stdout)["data"]["proposal_id"]
-        self.assertEqual(self._cli(db, "confirm", p_req, "--by-player", "Yes").returncode, 0)
-
-        # Days 2-6: spend time across distinct days + keep a promise -> friend -> confidant
+        # Days 2-6: spend time across distinct days, complete Jorgen's paperback request after 4 full elapsed days
+        # (min_day=4 for jorgen-paper-book), and keep a promise -> familiar -> friend -> confidant
         for day_idx in range(2, 7):
             cur_time = json.loads(self._cli(db, "status", json_mode=True).stdout)["data"]["time"]
             hour = int(cur_time[11:13])
             mins = int(cur_time[14:16])
             wait_mins = ((24 - hour) * 60 - mins) + (8 * 60 + 30)
             self.assertEqual(self._cli(db, "wait", f"{wait_mins}m", "--through").returncode, 0)
+            if day_idx == 5:
+                # Help Jorgen with his personal request once 4 full elapsed days have passed (min_day=4, spoken=false)
+                r_req = json.loads(
+                    self._cli(db, "talk", "Jorgen Maki", "--act", "ask", "--topic", "need a hand with that loose paperback?", json_mode=True).stdout
+                )["data"]
+                self.assertIsNotNone(r_req.get("request"))
+                p_req = json.loads(self._cli(db, "request", "do", "jorgen-paper-book", json_mode=True).stdout)["data"]["proposal_id"]
+                self.assertEqual(self._cli(db, "confirm", p_req, "--by-player", "Yes").returncode, 0)
             r_day_proc = self._cli(db, "talk", "Jorgen Maki", "--act", "ask", "--topic", "hello", json_mode=True)
             self.assertEqual(r_day_proc.returncode, 0, r_day_proc.stdout)
             r_day = json.loads(r_day_proc.stdout)["data"]
-            if day_idx == 2:
+            if day_idx == 5:
                 self.assertIn(r_day["bond"]["standing"], ("friend", "confidant"))
                 self.assertTrue(r_day["bond"]["greets_by_name"])
                 self.assertTrue(r_day["bond"]["seat_saved"])
                 self.assertIn("Iris", r_day["topics"][0]["says"])
                 # Friend vouches/introduces player to someone they like (in person if present, or by natural description if absent)
                 intro = r_day.get("introduced")
-                self.assertTrue(intro, f"Expected friend introduction/vouch on Day 2: {r_day}")
+                self.assertTrue(intro, f"Expected friend introduction/vouch on Day 5: {r_day}")
                 if intro.get("introduced_here"):
                     self.assertTrue(intro.get("person_id"))
                 else:
                     self.assertIsNone(intro.get("person_id"))
                     self.assertNotIn("dov-amadi", json.dumps(intro).lower())
                     self.assertNotIn("emeka-sorensen", json.dumps(intro).lower())
-            if day_idx == 3:
+            if day_idx == 6:
                 p_pr = json.loads(
                     self._cli(db, "promise", "add", "--to", "Jorgen Maki", "--text", "bring you another book tomorrow", json_mode=True).stdout
                 )["data"]["proposal_id"]

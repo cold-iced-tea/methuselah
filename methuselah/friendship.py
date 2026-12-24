@@ -15,10 +15,13 @@ from typing import Any
 
 from methuselah.clock import add_duration, parse_sim_time, weekday_and_minutes
 from methuselah.details_and_requests import (
+    TERMINAL_REQUEST_STATUSES,
+    check_request_conditions,
     person_details_list,
     person_life_dict,
     person_remembered_answers,
     person_request_states,
+    person_requests_defs,
 )
 from methuselah.events import EventLog
 from methuselah.knowledge import get_attribute
@@ -671,6 +674,28 @@ def maybe_friend_comes_to_find_player(
         if _BUSY_ACTIVITY_RE.search(act_clean):
             continue
         if npc["override_location_id"] and npc["override_until"] and sim_time < npc["override_until"]:
+            continue
+        # Never pull a resident away from a place where they have an active, ready personal request/event right now.
+        req_states = person_request_states(conn, nid)
+        has_active_request_here = False
+        for rd in person_requests_defs(npc):
+            rid = str(rd.get("id") or "")
+            st = req_states.get(rid)
+            if st is not None and st.get("status") in TERMINAL_REQUEST_STATUSES:
+                continue
+            ok_req, _ = check_request_conditions(
+                conn,
+                npc,
+                rd,
+                player_id=player_id,
+                place_id=cur_loc,
+                sim_time=sim_time,
+                check_schedule=True,
+            )
+            if ok_req:
+                has_active_request_here = True
+                break
+        if has_active_request_here:
             continue
         rank = 2 if prof["standing"] == "confidant" else 1
         candidates.append((rank, nid, npc))
