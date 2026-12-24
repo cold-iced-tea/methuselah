@@ -1,0 +1,1620 @@
+#!/usr/bin/env python3
+"""Interactive and one-shot AI storyteller runner for Methuselah.
+
+Usage:
+    python3 tools/play.py --save game.db --new --seed 1 --player "Ada"
+    python3 tools/play.py --save game.db
+    python3 tools/play.py --save game.db --say "I ask the woman behind the kettle for work."
+    python3 tools/play.py --save game.db --resume --say "Where am I?"
+
+Design invariants:
+- Always uses a `--sealed` save (creates sealed saves on `--new`, verifies sealed on resume).
+- Model runs via the shared isolated `call_agy` wrapper (empty dir, zero tools, no files/MCP).
+- Trimmed `docs/storyteller.md` is loaded dynamically from the repository each run.
+- Chat memory is strictly bounded to the last `chat_window` exchanges of the active session;
+  resuming starts fresh chat memory and supplies `recap`, relying on the save (`recap`, `history`,
+  `why`) for everything older.
+- Runner enforces confirmation rules for prices, long stretches of time, and risks, and always
+  replaces `--by-player` with the player's real verbatim line.
+- Every turn takes a pre-turn backup and rolls back cleanly on model failure or malformed output,
+  and logs full storyteller inputs, command outputs, timing, and token counts beside the save.
+"""
+
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import sys
+import time
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from methuselah.clock import parse_duration_seconds  # noqa: E402
+from tools.runtime.bridge import EngineBridge  # noqa: E402
+from tools.runtime.models import (  # noqa: E402
+    SCRATCH_ROOT,
+    ModelResponse,
+    call_agy,
+    extract_json_object,
+)
+
+
+DEFAULT_MODEL = "gemini-helium-high"
+DEFAULT_CHAT_WINDOW = 6
+MAX_COMMAND_ROUNDS = 2
+MAX_COMMANDS_PER_ROUND = 4
+LONG_TIME_MINUTES = 30
+LONG_WAIT_SECONDS = 3600
+RESUME_GAP_SECONDS = 1800  # 30 minutes between --say turns implies a resumed session
+
+ModelCallable = Callable[[str, str], ModelResponse]
+
+
+# ---------------------------------------------------------------------------
+# Trimmed docs/storyteller.md loader
+# ---------------------------------------------------------------------------
+
+_DROP_H2_PREFIXES = (
+    "starting a sealed campaign",
+    "backing up, checking, and unsealing a save",
+    "short example exchange",
+)
+
+_DROP_H3_PREFIXES = (
+    "examples a narrator really needs",
+    "worked example",
+)
+
+_SHELL_BLOCK_RE = re.compile(r"```sh\n.*?```\n?", flags=re.DOTALL)
+
+
+def load_trimmed_storyteller_guide(guide_path: Path | None = None) -> str:
+    """Read docs/storyteller.md and trim setup/admin/verbose-example sections."""
+    path = guide_path or (REPO_ROOT / "docs" / "storyteller.md")
+    raw = path.read_text(encoding="utf-8")
+
+    out_lines: list[str] = []
+    skip_h2 = False
+    skip_h3 = False
+
+    for line in raw.splitlines():
+        if line.startswith("## "):
+            heading = line[3:].strip().lower()
+            skip_h2 = any(heading.startswith(p) for p in _DROP_H2_PREFIXES)
+            skip_h3 = False
+            if not skip_h2:
+                out_lines.append(line)
+            continue
+        if line.startswith("### "):
+            if skip_h2:
+                continue
+            heading = line[4:].strip().lower()
+            skip_h3 = any(heading.startswith(p) for p in _DROP_H3_PREFIXES)
+            if not skip_h3:
+                out_lines.append(line)
+            continue
+        if skip_h2 or skip_h3:
+            continue
+        out_lines.append(line)
+
+    trimmed = "\n".join(out_lines)
+    # Remove shell command examples (the runner takes JSON command arrays, not shell commands).
+    trimmed = _SHELL_BLOCK_RE.sub("", trimmed)
+    trimmed = re.sub(r"\n{3,}", "\n\n", trimmed).strip()
+    return trimmed
+
+
+# ---------------------------------------------------------------------------
+# Runner-side approval & --by-player enforcement
+# ---------------------------------------------------------------------------
+
+_RISKY_ACTION_TYPES = frozenset({
+    "contract_offer",
+    "contract_sign",
+    "heir_name",
+    "tell",
+    "promise_add",
+    "unseal",
+})
+
+_RISKY_ATTEMPT_ACTS = frozenset({
+    "steal",
+    "damage",
+    "hurt",
+    "die",
+    "pay",
+    "give",
+    "tell",
+    "ask",
+})
+
+_RISKY_ACT_KEYWORDS_RE = re.compile(
+    r"\b("
+    r"report|file|sign|offer|cancel|warn|publish|disclose|steal|damage|hurt|kill|"
+    r"bribe|loan|audit|ethics|name-source|protect-source|mediate|charter|correction"
+    r")\b",
+    flags=re.IGNORECASE,
+)
+
+_REFUSAL_OR_HEDGE_RE = re.compile(
+    r"\b("
+    r"no(?!\s+(?:problem|worries|doubt|need\s+to\s+wait))|nope|nah|"
+    r"never\s*mind|forget\s+it|not\s+yet|not\s+now|don't|do\s+not|won't|will\s+not|"
+    r"hold\s+on|hold\s+off|wait\s+a\s+(?:sec|second|minute|moment)|cancel|decline|pass|skip|"
+    r"maybe\s+later|let\s+me\s+think|i'll\s+think|thinking\s+about|considering|"
+    r"what\s+if|suppose|hypothetically|instead|refuse"
+    r")\b",
+    flags=re.IGNORECASE,
+)
+
+_QUESTION_START_RE = re.compile(
+    r"^\s*(?:"
+    r"what|who|where|when|why|how|is|are|was|were|can|could|would|should|"
+    r"do|does|did|have|has|will|tell\s+me|ask|wonder|curious|explain"
+    r")\b",
+    flags=re.IGNORECASE,
+)
+
+_AFFIRMATIVE_RE = re.compile(
+    r"\b("
+    r"yes|yeah|yep|yup|sure|ok|okay|alright|all\s+right|fine|deal|agreed|agree|"
+    r"confirm|accept|go\s+ahead|do\s+it|go\s+for\s+it|proceed|sounds\s+good|"
+    r"count\s+me\s+in|let's\s+do\s+it|sign\s+me\s+up|i'm\s+in|"
+    r"i(?:'ll|\s+will)?\s+(?:take|pay|buy|order|sign|do|offer|give|tell|name|file|report|promise|extend|book|rent)|"
+    r"take\s+(?:it|the)|pay\s+(?:it|the|her|him|them|\d)|buy\s+(?:it|a|the)|"
+    r"sign\s+(?:it|the|on)|file\s+it|report\s+it|tell\s+(?:her|him|them)|"
+    r"hand\s+over|slide\s+\d+|give\s+(?:her|him|them)"
+    r")\b",
+    flags=re.IGNORECASE,
+)
+
+_COMMIT_VERBS_BY_ACTION: dict[str, re.Pattern[str]] = {
+    "pay": re.compile(
+        r"\b(pay|buy|order|get\s+(?:a\s+)?bowl|have\s+(?:a\s+)?bowl|bowl\s+of\s+noodles|"
+        r"grab\s+(?:a\s+)?bowl|rent|extend|renew|book|hand\s+over|slide|give|settle|cover)\b",
+        flags=re.IGNORECASE,
+    ),
+    "job_take": re.compile(
+        r"\b(take|accept|sign\s+on|sign\s+up|start|do\s+the\s+(?:shift|parcel|delivery|job)|"
+        r"i'll\s+take|i\s+will\s+take|i'll\s+do|i'll\s+run|run\s+the\s+parcel|deliver\s+the\s+parcel)\b",
+        flags=re.IGNORECASE,
+    ),
+    "contract_offer": re.compile(r"\b(offer|propose|put\s+in|escrow|lend)\b", flags=re.IGNORECASE),
+    "contract_sign": re.compile(r"\b(sign|accept|execute)\b", flags=re.IGNORECASE),
+    "heir_name": re.compile(r"\b(name|register|declare|make)\b", flags=re.IGNORECASE),
+    "tell": re.compile(r"\b(tell|share|disclose|show|hand\s+over|give)\b", flags=re.IGNORECASE),
+    "promise_add": re.compile(r"\b(promise|swear|commit|give\s+my\s+word)\b", flags=re.IGNORECASE),
+}
+
+_WAIT_INTENT_RE = re.compile(
+    r"\b("
+    r"wait|sleep|rest|nap|stay|pass\s+(?:the\s+)?time|kill\s+time|sit\s+out|"
+    r"until|till|morning|afternoon|evening|night|midnight|noon|dawn|tomorrow|"
+    r"monday|tuesday|wednesday|thursday|friday|saturday|sunday|"
+    r"\d+\s*(?:h|hr|hrs|hour|hours|d|day|days|w|wk|wks|week|weeks)|"
+    r"(?:an?|one|two|three|four|five|six|several)\s+(?:hour|hours|day|days|week|weeks)"
+    r")\b",
+    flags=re.IGNORECASE,
+)
+
+_WORK_INTENT_RE = re.compile(
+    r"\b("
+    r"work|shift|clock\s+in|start\s+(?:the\s+)?(?:shift|work|job)|"
+    r"finish\s+(?:the\s+)?(?:shift|work|job)|continue\s+(?:the\s+)?(?:shift|work|job)|"
+    r"keep\s+working|do\s+(?:the\s+)?shift|get\s+to\s+work|scrub|sort|sweep|load|tend\s+the\s+counter|"
+    r"yes|yeah|sure|ok|okay|go\s+ahead|do\s+it|proceed"
+    r")\b",
+    flags=re.IGNORECASE,
+)
+
+_QUIT_INTENT_RE = re.compile(
+    r"\b(quit|leave\s+(?:the\s+)?job|drop\s+(?:the\s+)?job|resign|walk\s+off|stop\s+working|give\s+up\s+the\s+job)\b",
+    flags=re.IGNORECASE,
+)
+
+_CANCEL_CONTRACT_RE = re.compile(
+    r"\b(cancel|withdraw|pull\s+back|rescind|revoke|call\s+off)\b",
+    flags=re.IGNORECASE,
+)
+
+
+def rewrite_by_player(argv: list[str], player_line: str) -> tuple[list[str], bool]:
+    """Strip any model-written --by-player and inject the real verbatim player line."""
+    if not argv or argv[0] not in ("confirm", "decline"):
+        return list(argv), False
+
+    out: list[str] = []
+    replaced = False
+    i = 0
+    while i < len(argv):
+        tok = argv[i]
+        if tok == "--by-player":
+            replaced = True
+            i += 2  # skip flag and its value
+            continue
+        if tok.startswith("--by-player="):
+            replaced = True
+            i += 1
+            continue
+        out.append(tok)
+        i += 1
+    out.extend(["--by-player", player_line])
+    return out, replaced
+
+
+def _parse_money_from_summary(summary: str) -> int:
+    m = re.search(r"(\d[\d,]*)\s*scrip", summary or "", flags=re.IGNORECASE)
+    if not m:
+        return 0
+    try:
+        return int(m.group(1).replace(",", ""))
+    except ValueError:
+        return 0
+
+
+def _parse_minutes_from_summary(summary: str) -> int:
+    s = summary or ""
+    m_h = re.search(r"(\d+)\s*(?:h|hr|hrs|hour|hours)\b", s, flags=re.IGNORECASE)
+    if m_h:
+        return int(m_h.group(1)) * 60
+    m_m = re.search(r"(\d+)\s*(?:m|min|mins|minute|minutes)\b", s, flags=re.IGNORECASE)
+    if m_m:
+        return int(m_m.group(1))
+    return 0
+
+
+def classify_proposal_stakes(proposal: dict[str, Any]) -> dict[str, Any]:
+    """Classify price, time, and risk of a proposal from runner metadata or scene summary."""
+    action = str(proposal.get("action") or "")
+    summary = str(proposal.get("summary") or "")
+    cost = proposal.get("cost") if isinstance(proposal.get("cost"), dict) else {}
+    notice = str(proposal.get("notice") or "").strip()
+    acts = proposal.get("acts") if isinstance(proposal.get("acts"), list) else None
+
+    money = int(cost.get("money") or 0)
+    minutes = int(cost.get("minutes") or 0)
+    if not cost:
+        money = _parse_money_from_summary(summary)
+        minutes = _parse_minutes_from_summary(summary)
+
+    has_price = money > 0
+    has_long_time = minutes >= LONG_TIME_MINUTES
+
+    risk_reasons: list[str] = []
+    if notice:
+        risk_reasons.append("engine notice/warning present")
+    if action in _RISKY_ACTION_TYPES:
+        risk_reasons.append(f"binding or sensitive action '{action}'")
+    if action == "attempt":
+        if acts is None:
+            risk_reasons.append("improvised attempt")
+        else:
+            for item in acts:
+                if isinstance(item, dict) and str(item.get("act") or "").lower() in _RISKY_ATTEMPT_ACTS:
+                    risk_reasons.append(f"improvised '{item.get('act')}' act")
+                    break
+    if action == "act":
+        act_id = str(proposal.get("action_id") or "")
+        if _RISKY_ACT_KEYWORDS_RE.search(f"{act_id} {summary}"):
+            risk_reasons.append("consequential situation action")
+    if action == "job_take" and minutes >= 60:
+        risk_reasons.append("multi-hour work commitment")
+
+    has_risk = bool(risk_reasons)
+    needs_agreement = has_price or has_long_time or has_risk
+
+    # Actions that MUST always be confirmed on a separate turn after being shown to the player
+    reveal_source = proposal.get("reveal_source")
+    tell_exposes_source = action == "tell" and (reveal_source is True or reveal_source is None)
+    always_wait_turn = (
+        action in ("contract_offer", "contract_sign", "heir_name", "promise_add", "unseal")
+        or tell_exposes_source
+        or (action == "attempt" and needs_agreement)
+        or (action == "act" and has_risk)
+        or (action == "job_take" and minutes >= 24 * 60)
+    )
+
+    return {
+        "action": action,
+        "money": money,
+        "minutes": minutes,
+        "has_price": has_price,
+        "has_long_time": has_long_time,
+        "has_risk": has_risk,
+        "risk_reasons": risk_reasons,
+        "needs_agreement": needs_agreement,
+        "always_wait_turn": always_wait_turn,
+    }
+
+
+def _number_mentioned(text: str, value: int) -> bool:
+    if value <= 0:
+        return True
+    plain = str(value)
+    comma = f"{value:,}"
+    pattern = rf"(?<!\d)(?:{re.escape(plain)}|{re.escape(comma)})(?!\d)"
+    return bool(re.search(pattern, text))
+
+
+def _duration_mentioned(text: str, minutes: int) -> bool:
+    if minutes <= 0:
+        return True
+    low = text.lower()
+    if minutes % 60 == 0:
+        hours = minutes // 60
+        words = {
+            1: "one",
+            2: "two",
+            3: "three",
+            4: "four",
+            5: "five",
+            6: "six",
+            8: "eight",
+            9: "nine",
+            12: "twelve",
+        }
+        w = words.get(hours)
+        if re.search(rf"\b{hours}\s*(?:-?\s*)?(?:h|hr|hrs|hour|hours)\b", low):
+            return True
+        if w and re.search(rf"\b{w}\s*(?:-?\s*)?(?:hour|hours)\b", low):
+            return True
+        if hours >= 24 * 7:
+            weeks = hours // (24 * 7)
+            w_w = words.get(weeks)
+            if re.search(rf"\b{weeks}\s*(?:-?\s*)?(?:w|wk|wks|week|weeks)\b", low):
+                return True
+            if w_w and re.search(rf"\b{w_w}\s*(?:-?\s*)?(?:week|weeks)\b", low):
+                return True
+    if re.search(rf"\b{minutes}\s*(?:-?\s*)?(?:m|min|mins|minute|minutes)\b", low):
+        return True
+    return False
+
+
+def _is_question_without_agreement(player_line: str) -> bool:
+    line = player_line.strip()
+    if not line:
+        return True
+    # Split clauses; if the player explicitly agrees in a non-question sentence, don't treat as pure question
+    sentences = [s.strip() for s in re.split(r"[.!?\n]+", line) if s.strip()]
+    has_question = line.endswith("?") or bool(_QUESTION_START_RE.search(line))
+    if not has_question:
+        return False
+    # Check if there is an affirmative statement outside the question
+    if "?" in line:
+        non_q = [seg.strip() for seg in line.split("?") if seg.strip()]
+        # The segment right before '?' is the question itself
+        after_q = line.rsplit("?", 1)[1].strip()
+        if after_q and _AFFIRMATIVE_RE.search(after_q):
+            return False
+        # Also allow "Yes, buy the bowl. What else do you have?"
+        before_first_q = line.split("?", 1)[0]
+        pre_sentences = [s.strip() for s in re.split(r"[.!\n]+", before_first_q) if s.strip()]
+        if len(pre_sentences) >= 2 and any(_AFFIRMATIVE_RE.search(s) for s in pre_sentences[:-1]):
+            return False
+        return True
+    return not bool(_AFFIRMATIVE_RE.search(line))
+
+
+def check_confirm_allowed(
+    proposal: dict[str, Any] | None,
+    player_line: str,
+    *,
+    created_this_turn: bool,
+    prior_context_text: str,
+) -> tuple[bool, str]:
+    """Enforce that costly, lengthy, or risky proposals require the player's own agreement."""
+    line = (player_line or "").strip()
+    if not line:
+        return False, "Empty player line cannot confirm a proposal."
+
+    if proposal is None:
+        # Unknown proposal metadata: require explicit affirmative agreement from the player.
+        if _REFUSAL_OR_HEDGE_RE.search(line) or _is_question_without_agreement(line):
+            return False, "Player's line did not clearly agree to confirm this pending proposal."
+        if not _AFFIRMATIVE_RE.search(line):
+            return False, "Player's line did not clearly agree to confirm this pending proposal."
+        return True, "ok"
+
+    stakes = classify_proposal_stakes(proposal)
+    action = stakes["action"]
+    money = stakes["money"]
+    minutes = stakes["minutes"]
+
+    # Always block if the player explicitly refused, negated, or hedged
+    if _REFUSAL_OR_HEDGE_RE.search(line):
+        return (
+            False,
+            "Player's line declines, negates, hedges, or asks to wait. Do not confirm; present the situation or decline if asked.",
+        )
+
+    if not stakes["needs_agreement"]:
+        return True, "ok"
+
+    if _is_question_without_agreement(line):
+        return (
+            False,
+            "Player's line asks a question rather than agreeing to this commitment. "
+            "State the exact price, time, and risk plainly and wait for their answer.",
+        )
+
+    if not created_this_turn:
+        # Pending from an earlier turn: require clear affirmative agreement on this turn.
+        if not _AFFIRMATIVE_RE.search(line):
+            return (
+                False,
+                "Player's line did not clearly agree to this pending proposal "
+                f"({proposal.get('summary', action)}). Leave it pending or ask plainly.",
+            )
+        return True, "ok"
+
+    # Created on THIS SAME turn: stricter checks so the model never acts for the player.
+    if stakes["always_wait_turn"]:
+        reasons = ", ".join(stakes["risk_reasons"]) or action
+        return (
+            False,
+            f"This proposal carries risk or binding terms ({reasons}) and was just created this turn. "
+            "State the terms, price, time, and risk plainly to the player and wait for their reply before confirming.",
+        )
+
+    verb_re = _COMMIT_VERBS_BY_ACTION.get(action)
+    has_commit = bool(verb_re.search(line)) if verb_re else bool(_AFFIRMATIVE_RE.search(line))
+    if not has_commit:
+        return (
+            False,
+            f"Player's line did not explicitly commit to '{proposal.get('summary', action)}'. "
+            "Quote the exact price, duration, and risk plainly and wait for their agreement.",
+        )
+
+    combined_known = f"{prior_context_text}\n{line}"
+    if stakes["has_price"]:
+        # For large payments (>= 50 scrip), require the player's own line to state the amount,
+        # or wait a turn after quoting it.
+        if money >= 50 and not _number_mentioned(line, money):
+            return (
+                False,
+                f"Payment of {money} scrip was not named in the player's line. "
+                f"State the {money} scrip price plainly and wait for their confirmation.",
+            )
+        if not _number_mentioned(combined_known, money):
+            return (
+                False,
+                f"The exact price ({money} scrip) has not been stated to the player yet. "
+                f"Tell them it costs {money} scrip and wait for their answer.",
+            )
+
+    if stakes["has_long_time"]:
+        if not _duration_mentioned(combined_known, minutes):
+            return (
+                False,
+                f"This takes {minutes} minutes and the player has not heard that duration yet. "
+                "State the time commitment (and that other clocks keep advancing) and wait for their reply.",
+            )
+        if minutes >= 60 and not _AFFIRMATIVE_RE.search(line):
+            return (
+                False,
+                f"This commits {minutes} minutes. State the duration and clock warning and wait for their explicit agreement.",
+            )
+
+    return True, "ok"
+
+
+def check_direct_command_allowed(argv: list[str], player_line: str) -> tuple[bool, str]:
+    """Guard non-proposal commands that spend hours or cancel commitments without asking."""
+    if not argv:
+        return True, "ok"
+    sub = argv[0]
+    line = (player_line or "").strip()
+
+    if sub in ("wait", "advance") and len(argv) >= 2:
+        dur_spec = " ".join(tok for tok in argv[1:] if not tok.startswith("-"))
+        try:
+            secs = parse_duration_seconds(dur_spec)
+        except Exception:
+            secs = 0
+        if secs >= LONG_WAIT_SECONDS and not _WAIT_INTENT_RE.search(line):
+            return (
+                False,
+                f"Blocked long wait ('{dur_spec}'): player's line did not ask to pass that much time. "
+                "Ask how long they want to wait and warn that other clocks keep advancing.",
+            )
+
+    if sub == "job" and len(argv) >= 2:
+        if argv[1] == "work" and not _WORK_INTENT_RE.search(line):
+            return (
+                False,
+                "Blocked `job work`: player's line did not ask to work the shift now. "
+                "Ask before advancing hours of work.",
+            )
+        if argv[1] == "quit" and not _QUIT_INTENT_RE.search(line):
+            return (
+                False,
+                "Blocked `job quit`: player's line did not ask to quit their job.",
+            )
+
+    if sub == "contract" and len(argv) >= 2 and argv[1] == "cancel":
+        if not _CANCEL_CONTRACT_RE.search(line):
+            return (
+                False,
+                "Blocked `contract cancel`: player's line did not ask to cancel the contract.",
+            )
+
+    return True, "ok"
+
+
+# ---------------------------------------------------------------------------
+# Prompt Builder
+# ---------------------------------------------------------------------------
+
+COMMAND_PROTOCOL = """\
+## Runner Command Protocol & Output Format (STRICT)
+You have NO direct shell, file, or external tools. Every turn you output ONLY a single valid JSON object (no text outside the JSON):
+```json
+{
+  "commands": [["talk", "person-22", "--topic", "what work is open"]],
+  "narration": null
+}
+```
+Rules:
+1. If you need engine commands first, list 1 to 4 commands in `"commands"` and set `"narration": null`. The runner executes them on the sealed save and gives you `<COMMAND_RESULTS>` plus the updated `<SCENE>`.
+2. When ready to answer the player, set `"commands": []` and put your in-character reply in `"narration"`. Never leave both `"commands"` empty and `"narration"` null/empty.
+3. Allowed command arrays (omit `python3 -m methuselah --save ... --json`):
+   - `["talk", "<ref-or-name>", "--topic", "<player's question>"]` — use whenever the player speaks to or asks someone here.
+   - `["move", "<place-id-or-name>"]` — walk to a connected open exit when the player moves there.
+   - `["look"]` or `["look", "<target>"]` — inspect the room or something here.
+   - `["people"]` or `["people", "--all"]` — check who is here or who the player has met.
+   - `["status"]`, `["ledger"]`, `["recap"]`, `["history"]`, `["history", "--about", "<term>"]`, `["history", "--search", "<term>"]`, `["why", "<note-ref>"]` — look up money, obligations, past events, or how the player learned a note. Use `history` and `why` whenever the player asks about anything older than `<RECENT_EXCHANGES>`.
+   - `["wait", "<duration>"]` — e.g. `["wait", "30m"]` or `["wait", "2h"]`.
+   - `["pay", "<person>", "<amount>", "--for", "<reason>"]` (optional `"--nights"`, `"<N>"` for bunk nights).
+   - `["job", "list"]`, `["job", "take", "<job-id>"]`, `["job", "work"]`, `["job", "quit"]`.
+   - `["contract", "show"]`, `["contract", "offer", "<id>"]`, `["contract", "sign", "<id>"]`, `["contract", "cancel", "<id>"]`.
+   - `["promise", "list"]`, `["promise", "add", "--to", "<person>", "--text", "<text>"]`, `["promise", "keep", "<id>"]`, `["promise", "break", "<id>"]`.
+   - `["heir", "name", "<person>"]`, `["tell", "<person>", "--fact", "<note-ref>"]`, `["record", "--with", "<person>", "--text", "<text>"]`.
+   - `["act"]`, `["act", "<action-id>"]`.
+   - `["attempt", "--text", "<description>", "--acts", "<json-array>"]` — e.g. `["attempt", "--text", "Slip 15 scrip to Tunde", "--acts", "[{\"act\":\"pay\",\"to\":\"Tunde Bhatt\",\"amount\":15,\"for\":\"a tip\"}]"]`.
+   - `["confirm", "<proposal-id>"]` / `["decline", "<proposal-id>"]` — do NOT write `--by-player`; the runner supplies the player's exact line automatically.
+4. Never request `--storyteller`, `brief`, `unseal`, `new`, `check`, `rebuild`, `backup`, or `load`.
+5. Pacing, prose & restraint:
+   - Keep narration crisp and grounded: usually 1–2 short paragraphs (around 40–110 words). Avoid walls of text.
+   - NEVER print internal engine IDs (`prop-0001`, `prom-0001`, `note-1`, `person-4`) or game-UI phrasing (`queued`, `Confirm or decline?`, `- **Cost:**` bullet cards, `the room is open`). Always ask for confirmation in plain, natural in-world prose.
+   - Do NOT repeat room descriptions, exit lists, or NPC appearance/mannerisms when `description_seen` / `exits_seen` is `true` in the same ongoing scene or already shown in `<RECENT_EXCHANGES>`.
+   - Exception: if the player only passed through a room on an earlier multi-hop walk without stopping, describe the room and who is there briefly when they actually stop. NEVER use meta-words like "unintroduced people" or say "the X from earlier is still here" for an unnamed stranger not described in `<RECENT_EXCHANGES>` — give a brief visual cue instead.
+   - Batch independent commands (such as multi-hop `move` steps) in one `commands` array to avoid extra rounds. Do NOT call `talk` for a passing goodbye ("Thanks, I head out") unless the player asks a question or engages the person.
+   - When a listed `act` already covers a conversation or warning (e.g. `warn-applicant`), do NOT also queue redundant `tell` proposals for the same facts on the same turn.
+   - Do NOT volunteer unrelated jobs, exits, or unrequested `scene.actions` as unsolicited hints.
+   - Always state exact scrip prices, durations, deadlines, and clock-advance warnings clearly in natural prose whenever proposing or discussing a commitment.
+   - Never act or speak for the player. Never use canned template lines.
+"""
+
+
+def build_play_prompt(
+    *,
+    trimmed_guide: str,
+    scene_json: dict[str, Any],
+    recent_exchanges: list[dict[str, str]],
+    player_line: str,
+    recap_json: dict[str, Any] | None = None,
+    opening_text: str | None = None,
+    pending_proposal_details: list[dict[str, Any]] | None = None,
+    command_results: list[dict[str, Any]] | None = None,
+    must_narrate: bool = False,
+) -> str:
+    """Assemble the stateless prompt for one storyteller call."""
+    parts: list[str] = [
+        f"<STORYTELLER_GUIDE>\n{trimmed_guide}\n</STORYTELLER_GUIDE>",
+        COMMAND_PROTOCOL,
+    ]
+
+    if recap_json is not None:
+        parts.append(
+            "<RECAP>\n"
+            + json.dumps(recap_json, ensure_ascii=False, separators=(",", ":"))
+            + "\n</RECAP>"
+        )
+
+    ex_lines: list[str] = []
+    if opening_text:
+        ex_lines.append(f"OPENING:\n{opening_text}")
+    for ex in recent_exchanges:
+        tnum = ex.get("turn", "?")
+        ex_lines.append(f"TURN {tnum} PLAYER:\n{ex['player']}")
+        ex_lines.append(f"TURN {tnum} STORYTELLER:\n{ex['narration']}")
+    if ex_lines:
+        parts.append("<RECENT_EXCHANGES>\n" + "\n\n".join(ex_lines) + "\n</RECENT_EXCHANGES>")
+    else:
+        parts.append(
+            "<RECENT_EXCHANGES>\n(No recent chat exchanges in memory; rely on <RECAP>, <SCENE>, and history/why commands.)\n</RECENT_EXCHANGES>"
+        )
+
+    parts.append(
+        "<SCENE>\n"
+        + json.dumps(scene_json, ensure_ascii=False, separators=(",", ":"))
+        + "\n</SCENE>"
+    )
+
+    if pending_proposal_details:
+        parts.append(
+            "<PENDING_PROPOSAL_DETAILS>\n"
+            + json.dumps(pending_proposal_details, ensure_ascii=False, separators=(",", ":"))
+            + "\n</PENDING_PROPOSAL_DETAILS>"
+        )
+
+    parts.append(f"<LATEST_PLAYER_LINE>\n{player_line}\n</LATEST_PLAYER_LINE>")
+
+    if command_results:
+        parts.append(
+            "<COMMAND_RESULTS>\n"
+            + json.dumps(command_results, ensure_ascii=False, indent=2)
+            + "\n</COMMAND_RESULTS>"
+        )
+
+    if must_narrate:
+        parts.append(
+            "STEP INSTRUCTION: You have finished running commands for this turn. "
+            "Output `\"commands\": []` and write your concise in-character `\"narration\"` "
+            "grounded strictly in `<SCENE>` and `<COMMAND_RESULTS>`. Output ONLY valid JSON."
+        )
+    elif command_results:
+        parts.append(
+            "STEP INSTRUCTION: Review `<COMMAND_RESULTS>` and the updated `<SCENE>`. "
+            "If you need one follow-up command (such as confirming a trivial/already-agreed proposal or talking after a move), "
+            "output `\"commands\": [...]` and `\"narration\": null`; otherwise output `\"commands\": []` and your concise `\"narration\"`. "
+            "Output ONLY valid JSON."
+        )
+    else:
+        parts.append(
+            "STEP INSTRUCTION: Decide if `<LATEST_PLAYER_LINE>` needs engine commands (`talk`, `move`, `pay`, `job`, `act`, `history`, `why`, `confirm`, etc.). "
+            "If yes, return `\"commands\": [...]` and `\"narration\": null`. "
+            "If no engine command is needed, return `\"commands\": []` and your concise `\"narration\"`. "
+            "Output ONLY valid JSON."
+        )
+
+    return "\n\n".join(parts)
+
+
+# ---------------------------------------------------------------------------
+# Transcript Store (JSONL beside save)
+# ---------------------------------------------------------------------------
+
+def transcript_path_for_save(save_path: Path) -> Path:
+    """Return the transcript path beside the save file."""
+    save = Path(save_path)
+    return save.with_suffix(".transcript.jsonl")
+
+
+class TranscriptStore:
+    """Append-only JSONL transcript beside the save file."""
+
+    def __init__(self, save_path: Path) -> None:
+        self.save_path = Path(save_path)
+        self.path = transcript_path_for_save(self.save_path)
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+
+    def reset(self) -> None:
+        if self.path.exists():
+            self.path.unlink()
+
+    def append(self, record: dict[str, Any]) -> None:
+        with self.path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(record, ensure_ascii=False) + "\n")
+
+    def read_all(self) -> list[dict[str, Any]]:
+        if not self.path.exists():
+            return []
+        entries: list[dict[str, Any]] = []
+        for raw in self.path.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line:
+                continue
+            try:
+                obj = json.loads(line)
+                if isinstance(obj, dict):
+                    entries.append(obj)
+            except json.JSONDecodeError:
+                continue
+        return entries
+
+    def load_state(
+        self,
+        *,
+        chat_window: int,
+        force_new_session: bool = False,
+    ) -> dict[str, Any]:
+        """Reconstruct turn counter, bounded recent exchanges, proposal metadata, and resume status."""
+        entries = self.read_all()
+        last_turn = 0
+        opening_text: str | None = None
+        proposals: dict[str, dict[str, Any]] = {}
+        current_session_turns: list[dict[str, Any]] = []
+        last_event_ts: dt.datetime | None = None
+        ended_last_session = False
+
+        for entry in entries:
+            kind = entry.get("kind")
+            ts_raw = entry.get("timestamp_utc")
+            if isinstance(ts_raw, str):
+                try:
+                    last_event_ts = dt.datetime.fromisoformat(ts_raw.replace("Z", "+00:00"))
+                except ValueError:
+                    pass
+
+            if kind == "campaign_created":
+                opening_text = entry.get("opening")
+                current_session_turns = []
+                ended_last_session = False
+            elif kind == "session_end":
+                current_session_turns = []
+                ended_last_session = True
+            elif kind == "session_start":
+                if entry.get("resumed"):
+                    current_session_turns = []
+                ended_last_session = False
+            elif kind == "turn":
+                tnum = int(entry.get("turn") or 0)
+                if tnum > last_turn:
+                    last_turn = tnum
+                for pid, pmeta in (entry.get("proposals_created") or {}).items():
+                    if isinstance(pmeta, dict):
+                        proposals[pid] = pmeta
+                if entry.get("ok") and entry.get("narration"):
+                    current_session_turns.append({
+                        "turn": tnum,
+                        "player": str(entry.get("player") or ""),
+                        "narration": str(entry.get("narration") or ""),
+                    })
+                ended_last_session = False
+
+        now_utc = dt.datetime.now(dt.timezone.utc)
+        long_gap = (
+            last_event_ts is not None
+            and (now_utc - last_event_ts).total_seconds() >= RESUME_GAP_SECONDS
+        )
+
+        # Determine if this invocation is resuming after a break / fresh session / missing transcript
+        resuming = force_new_session or ended_last_session or long_gap or (len(entries) == 0)
+        if resuming:
+            recent_exchanges: list[dict[str, str]] = []
+            include_opening = False
+        else:
+            recent_exchanges = current_session_turns[-chat_window:] if chat_window > 0 else []
+            # Include the campaign opening only while still within the initial window of a brand-new session
+            include_opening = bool(opening_text) and len(current_session_turns) < chat_window
+
+        return {
+            "last_turn": last_turn,
+            "recent_exchanges": recent_exchanges,
+            "opening_text": opening_text if include_opening else None,
+            "proposals": proposals,
+            "resuming": resuming,
+            "had_entries": len(entries) > 0,
+        }
+
+
+# ---------------------------------------------------------------------------
+# Save Snapshot / Rollback
+# ---------------------------------------------------------------------------
+
+def _snapshot_path_for(save_path: Path) -> Path:
+    snap_dir = SCRATCH_ROOT / "snapshots"
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    return snap_dir / f"{save_path.stem}-{os.getpid()}-{uuid.uuid4().hex[:8]}.bak.db"
+
+
+def _restore_snapshot(snapshot_path: Path, save_path: Path) -> None:
+    """Atomically replace save_path with snapshot_path and clear stale WAL/SHM sidecars."""
+    for suffix in ("-wal", "-shm"):
+        sidecar = Path(str(save_path) + suffix)
+        if sidecar.exists():
+            sidecar.unlink()
+    tmp_dest = save_path.with_name(f".{save_path.name}.restore.{os.getpid()}")
+    shutil.copy2(snapshot_path, tmp_dest)
+    os.replace(tmp_dest, save_path)
+
+
+# ---------------------------------------------------------------------------
+# Turn Result & Play Session
+# ---------------------------------------------------------------------------
+
+@dataclass
+class TurnResult:
+    ok: bool
+    turn: int
+    player: str
+    narration: str
+    error: str | None = None
+    save_restored: bool = False
+    resumed: bool = False
+    commands_run: list[dict[str, Any]] = field(default_factory=list)
+    timing: dict[str, float] = field(default_factory=dict)
+    tokens: dict[str, int] = field(default_factory=dict)
+
+
+def _default_model_call(prompt: str, model: str) -> ModelResponse:
+    return call_agy(
+        prompt=prompt,
+        model=model,
+        agent_name="notools",
+        timeout=180,
+        retries=1,
+    )
+
+
+class PlaySession:
+    """Manages one sealed Methuselah save, bounded chat memory, and storyteller turns."""
+
+    def __init__(
+        self,
+        save_path: Path,
+        *,
+        model: str = DEFAULT_MODEL,
+        chat_window: int = DEFAULT_CHAT_WINDOW,
+        max_rounds: int = MAX_COMMAND_ROUNDS,
+        model_fn: ModelCallable | None = None,
+        guide_path: Path | None = None,
+    ) -> None:
+        self.save_path = Path(save_path).expanduser().resolve()
+        self.model = model
+        self.chat_window = max(0, int(chat_window))
+        self.max_rounds = max(1, int(max_rounds))
+        self.model_fn: ModelCallable = model_fn or _default_model_call
+        self.bridge = EngineBridge(save_path=self.save_path, sealed=True)
+        self.transcript = TranscriptStore(self.save_path)
+        self.trimmed_guide = load_trimmed_storyteller_guide(guide_path)
+        self.session_id = uuid.uuid4().hex[:12]
+
+        self.turn_counter: int = 0
+        self.recent_exchanges: list[dict[str, str]] = []
+        self.opening_text: str | None = None
+        self.proposals: dict[str, dict[str, Any]] = {}
+        self.needs_recap_on_next_turn: bool = False
+        self._initial_session_turns: int = 0
+
+    def start_new(
+        self,
+        *,
+        seed: int = 1,
+        player_name: str | None = None,
+        clock_mode: str = "real",
+        force: bool = False,
+    ) -> dict[str, Any]:
+        """Create a brand new sealed campaign and initialize a fresh transcript."""
+        if self.save_path.exists() and not force:
+            raise RuntimeError(
+                f"Save file already exists at {self.save_path}. "
+                "Omit --new to resume it, or pass --force to overwrite."
+            )
+        if force:
+            self.transcript.reset()
+        data = self.bridge.create_sealed_campaign(
+            seed=seed,
+            player_name=player_name,
+            clock_mode=clock_mode,
+            force=force,
+        )
+        self.opening_text = str(data.get("opening") or "").strip()
+        self.turn_counter = 0
+        self.recent_exchanges = []
+        self.proposals = {}
+        self.needs_recap_on_next_turn = False
+        self._initial_session_turns = 0
+
+        self.transcript.reset()
+        self.transcript.append({
+            "kind": "campaign_created",
+            "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "session_id": self.session_id,
+            "save": str(self.save_path),
+            "seed": data.get("seed", seed),
+            "player_name": data.get("player_name") or player_name,
+            "clock": data.get("clock", clock_mode),
+            "sealed": True,
+            "opening": self.opening_text,
+        })
+        return data
+
+    def open_existing(self, *, force_resume: bool = False) -> dict[str, Any] | None:
+        """Open an existing save, verify it is sealed, and restore bounded session state."""
+        if not self.save_path.exists():
+            raise RuntimeError(
+                f"Save file not found: {self.save_path}. Pass --new to start a new sealed campaign."
+            )
+        if not self.bridge.verify_sealed():
+            raise RuntimeError(
+                f"Refused: {self.save_path} is not a sealed save. tools/play.py only runs on sealed saves."
+            )
+
+        state = self.transcript.load_state(
+            chat_window=self.chat_window,
+            force_new_session=force_resume,
+        )
+        self.turn_counter = state["last_turn"]
+        self.recent_exchanges = list(state["recent_exchanges"])
+        self.opening_text = state["opening_text"]
+        self.proposals = dict(state["proposals"])
+        self.needs_recap_on_next_turn = bool(state["resuming"])
+        self._initial_session_turns = len(self.recent_exchanges)
+
+        recap_data: dict[str, Any] | None = None
+        if self.needs_recap_on_next_turn:
+            recap_data = self.bridge.get_recap()
+            self.transcript.append({
+                "kind": "session_start",
+                "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+                "session_id": self.session_id,
+                "resumed": True,
+                "recap_sentences": recap_data.get("sentences") or [],
+            })
+        return recap_data
+
+    def end_session(self) -> None:
+        """Mark clean end of an interactive session so next launch resumes via recap."""
+        self.transcript.append({
+            "kind": "session_end",
+            "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+            "session_id": self.session_id,
+            "last_turn": self.turn_counter,
+        })
+
+    def _prior_context_text(self, recap_json: dict[str, Any] | None) -> str:
+        chunks: list[str] = []
+        if self.opening_text:
+            chunks.append(self.opening_text)
+        if recap_json:
+            chunks.extend(str(s) for s in (recap_json.get("sentences") or []))
+        for ex in self.recent_exchanges:
+            chunks.append(ex["player"])
+            chunks.append(ex["narration"])
+        return "\n".join(chunks)
+
+    def _pending_details_for_scene(self, scene_json: dict[str, Any]) -> list[dict[str, Any]]:
+        details: list[dict[str, Any]] = []
+        for item in scene_json.get("pending_proposals") or []:
+            pid = str(item.get("id") or "")
+            if not pid:
+                continue
+            meta = self.proposals.get(pid)
+            if meta:
+                details.append(meta)
+            else:
+                details.append({
+                    "proposal_id": pid,
+                    "action": item.get("action"),
+                    "summary": item.get("summary"),
+                })
+        return details
+
+    def _extract_proposal_meta(
+        self,
+        argv: list[str],
+        cmd_output: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        if not cmd_output.get("ok"):
+            return None
+        data = cmd_output.get("data")
+        if not isinstance(data, dict) or data.get("status") != "pending" or not data.get("proposal_id"):
+            return None
+        meta: dict[str, Any] = {
+            "proposal_id": str(data["proposal_id"]),
+            "action": str(data.get("action") or ""),
+            "summary": str(data.get("summary") or ""),
+            "cost": data.get("cost") or {},
+        }
+        if data.get("notice"):
+            meta["notice"] = str(data["notice"])
+        if data.get("improvised"):
+            meta["improvised"] = True
+        if argv and argv[0] == "act" and len(argv) >= 2:
+            meta["action_id"] = " ".join(argv[1:])
+        if argv and argv[0] == "tell":
+            meta["reveal_source"] = "--reveal-source" in argv
+        if argv and argv[0] == "attempt":
+            for idx, tok in enumerate(argv):
+                if tok == "--acts" and idx + 1 < len(argv):
+                    try:
+                        meta["acts"] = json.loads(argv[idx + 1])
+                    except Exception:
+                        meta["acts"] = None
+        return meta
+
+    def _lookup_proposal(
+        self,
+        proposal_id: str,
+        scene_json: dict[str, Any],
+    ) -> dict[str, Any] | None:
+        if proposal_id in self.proposals:
+            return self.proposals[proposal_id]
+        for item in scene_json.get("pending_proposals") or []:
+            if str(item.get("id") or "") == proposal_id:
+                return {
+                    "proposal_id": proposal_id,
+                    "action": str(item.get("action") or ""),
+                    "summary": str(item.get("summary") or ""),
+                }
+        return None
+
+    def _execute_guarded_command(
+        self,
+        raw_argv: list[str],
+        *,
+        player_line: str,
+        scene_json: dict[str, Any],
+        created_this_turn: set[str],
+        prior_context_text: str,
+    ) -> tuple[dict[str, Any], dict[str, Any] | None]:
+        """Validate, rewrite --by-player, enforce approval gates, and execute one engine command."""
+        try:
+            cleaned = self.bridge.validate_narrator_command(raw_argv)
+        except Exception as exc:
+            return {
+                "command": raw_argv,
+                "rejected": True,
+                "rc": 2,
+                "duration_seconds": 0.0,
+                "output": {"ok": False, "reason": str(exc)},
+            }, None
+
+        # 1. Direct non-proposal command guards (long waits, unasked job work/quit, contract cancel)
+        ok_direct, direct_reason = check_direct_command_allowed(cleaned, player_line)
+        if not ok_direct:
+            return {
+                "command": cleaned,
+                "rejected": True,
+                "blocked_by_runner": True,
+                "rc": 2,
+                "duration_seconds": 0.0,
+                "output": {"ok": False, "reason": direct_reason},
+            }, None
+
+        # 2. Confirm / Decline handling: enforce approval & overwrite --by-player with real player_line
+        replaced_by_player = False
+        if cleaned[0] == "confirm":
+            if len(cleaned) < 2:
+                return {
+                    "command": cleaned,
+                    "rejected": True,
+                    "blocked_by_runner": True,
+                    "rc": 2,
+                    "duration_seconds": 0.0,
+                    "output": {"ok": False, "reason": "confirm requires a proposal ID."},
+                }, None
+            pid = cleaned[1]
+            pmeta = self._lookup_proposal(pid, scene_json)
+            allowed, deny_reason = check_confirm_allowed(
+                pmeta,
+                player_line,
+                created_this_turn=(pid in created_this_turn),
+                prior_context_text=prior_context_text,
+            )
+            if not allowed:
+                return {
+                    "command": cleaned,
+                    "rejected": True,
+                    "blocked_by_runner": True,
+                    "rc": 2,
+                    "duration_seconds": 0.0,
+                    "output": {
+                        "ok": False,
+                        "reason": (
+                            f"Runner blocked confirm of {pid}: {deny_reason} "
+                            "Do not print proposal IDs or bullet menus to the player; "
+                            "state the price, time, or risk in plain natural prose."
+                        ),
+                    },
+                }, None
+            cleaned, replaced_by_player = rewrite_by_player(cleaned, player_line)
+        elif cleaned[0] == "decline":
+            cleaned, replaced_by_player = rewrite_by_player(cleaned, player_line)
+
+        res = self.bridge.run_narrator_command(cleaned)
+        if replaced_by_player:
+            res["replaced_model_by_player"] = True
+        if cleaned[0] in ("confirm", "decline"):
+            res["injected_real_by_player"] = True
+
+        new_prop = self._extract_proposal_meta(cleaned, res.get("output") or {})
+        return res, new_prop
+
+    def run_turn(self, player_line: str) -> TurnResult:
+        """Run one full player turn with pre-turn backup, bounded rounds, and rollback on failure."""
+        t_turn_start = time.monotonic()
+        clean_line = player_line.strip()
+        next_turn = self.turn_counter + 1
+        resumed_this_turn = self.needs_recap_on_next_turn
+
+        engine_seconds = 0.0
+        model_wall_seconds = 0.0
+        model_reported_seconds = 0.0
+        total_in_tok = 0
+        total_out_tok = 0
+        total_think_tok = 0
+        total_cache_tok = 0
+        total_tok = 0
+
+        storyteller_inputs: list[dict[str, Any]] = []
+        command_results: list[dict[str, Any]] = []
+        proposals_created_this_turn: dict[str, dict[str, Any]] = {}
+        created_ids_this_turn: set[str] = set()
+
+        snapshot_path = _snapshot_path_for(self.save_path)
+        snapshot_taken = False
+
+        try:
+            # 1. Pre-turn backup so any model crash or malformed reply can restore the save cleanly.
+            self.bridge.backup_to(snapshot_path, force=True)
+            engine_seconds += self.bridge.last_exec_seconds
+            snapshot_taken = True
+
+            # 2. Fetch recap if resuming, and initial scene.
+            recap_json: dict[str, Any] | None = None
+            if resumed_this_turn:
+                recap_json = self.bridge.get_recap()
+                engine_seconds += self.bridge.last_exec_seconds
+
+            scene_json = self.bridge.get_scene()
+            engine_seconds += self.bridge.last_exec_seconds
+
+            prior_context = self._prior_context_text(recap_json)
+            chat_window_turns = [int(ex["turn"]) for ex in self.recent_exchanges]
+            # Only show opening while within the initial window of a new campaign
+            show_opening = (
+                self.opening_text
+                if (self.opening_text and not resumed_this_turn and len(self.recent_exchanges) < self.chat_window)
+                else None
+            )
+
+            narration: str | None = None
+            failure_reason: str | None = None
+
+            for round_idx in range(self.max_rounds + 1):
+                must_narrate = round_idx == self.max_rounds
+                prompt = build_play_prompt(
+                    trimmed_guide=self.trimmed_guide,
+                    scene_json=scene_json,
+                    recent_exchanges=self.recent_exchanges,
+                    player_line=clean_line,
+                    recap_json=recap_json,
+                    opening_text=show_opening,
+                    pending_proposal_details=self._pending_details_for_scene(scene_json) or None,
+                    command_results=command_results or None,
+                    must_narrate=must_narrate,
+                )
+
+                parsed: dict[str, Any] | None = None
+                last_parse_err = ""
+                for fmt_attempt in range(2):
+                    call_prompt = (
+                        prompt
+                        if fmt_attempt == 0
+                        else (
+                            prompt
+                            + f"\n\nFORMAT CORRECTION: Your previous reply could not be parsed ({last_parse_err}). "
+                            + 'Return ONLY a single valid JSON object with keys "commands" and "narration".'
+                        )
+                    )
+                    t_call = time.monotonic()
+                    try:
+                        resp = self.model_fn(call_prompt, self.model)
+                    except Exception as exc:
+                        wall_s = time.monotonic() - t_call
+                        model_wall_seconds += wall_s
+                        failure_reason = f"Model call failed: {exc}"
+                        storyteller_inputs.append({
+                            "round": round_idx,
+                            "format_attempt": fmt_attempt,
+                            "prompt": call_prompt,
+                            "recap_included": recap_json is not None,
+                            "chat_window_turns": chat_window_turns,
+                            "scene_time": scene_json.get("time"),
+                            "scene_place": (scene_json.get("place") or {}).get("id"),
+                            "raw_response": None,
+                            "parsed": None,
+                            "parse_error": failure_reason,
+                            "wall_seconds": round(wall_s, 3),
+                            "model_seconds": 0.0,
+                            "startup_overhead_seconds": round(wall_s, 3),
+                            "input_tokens": 0,
+                            "output_tokens": 0,
+                            "thinking_tokens": 0,
+                            "cache_read_tokens": 0,
+                            "total_tokens": 0,
+                        })
+                        break
+
+                    wall_s = resp.wall_seconds if resp.wall_seconds > 0 else (time.monotonic() - t_call)
+                    model_s = float(resp.duration_seconds or 0.0)
+                    model_wall_seconds += wall_s
+                    model_reported_seconds += model_s
+                    total_in_tok += resp.input_tokens
+                    total_out_tok += resp.output_tokens
+                    total_think_tok += resp.thinking_tokens
+                    total_cache_tok += resp.cache_read_tokens
+                    total_tok += resp.total_tokens
+
+                    call_rec: dict[str, Any] = {
+                        "round": round_idx,
+                        "format_attempt": fmt_attempt,
+                        "prompt": call_prompt,
+                        "recap_included": recap_json is not None,
+                        "chat_window_turns": chat_window_turns,
+                        "scene_time": scene_json.get("time"),
+                        "scene_place": (scene_json.get("place") or {}).get("id"),
+                        "raw_response": resp.text,
+                        "wall_seconds": round(wall_s, 3),
+                        "model_seconds": round(model_s, 3),
+                        "startup_overhead_seconds": round(max(0.0, wall_s - model_s), 3),
+                        "input_tokens": resp.input_tokens,
+                        "output_tokens": resp.output_tokens,
+                        "thinking_tokens": resp.thinking_tokens,
+                        "cache_read_tokens": resp.cache_read_tokens,
+                        "total_tokens": resp.total_tokens,
+                    }
+
+                    try:
+                        obj = extract_json_object(resp.text)
+                        cmds = obj.get("commands")
+                        narr = obj.get("narration")
+                        if cmds is None:
+                            cmds = []
+                        if not isinstance(cmds, list):
+                            raise ValueError("'commands' must be a list of command arrays")
+                        if cmds and not all(
+                            isinstance(c, list) and all(isinstance(t, str) for t in c) for c in cmds
+                        ):
+                            raise ValueError("each entry in 'commands' must be a list of strings")
+                        if must_narrate:
+                            cmds = []
+                        if not cmds and (not isinstance(narr, str) or not narr.strip()):
+                            raise ValueError("must provide non-empty 'narration' when 'commands' is empty")
+                        call_rec["parsed"] = {"commands": cmds, "narration": narr}
+                        call_rec["parse_error"] = None
+                        storyteller_inputs.append(call_rec)
+                        parsed = {"commands": cmds, "narration": narr}
+                        break
+                    except Exception as exc:
+                        last_parse_err = str(exc)
+                        call_rec["parsed"] = None
+                        call_rec["parse_error"] = last_parse_err
+                        storyteller_inputs.append(call_rec)
+
+                if failure_reason is not None:
+                    break
+
+                if parsed is None:
+                    failure_reason = f"Malformed storyteller reply: {last_parse_err}"
+                    break
+
+                cmds = parsed["commands"]
+                if cmds and not must_narrate:
+                    ran_any_engine = False
+                    for raw_cmd in cmds[:MAX_COMMANDS_PER_ROUND]:
+                        res, new_prop = self._execute_guarded_command(
+                            raw_cmd,
+                            player_line=clean_line,
+                            scene_json=scene_json,
+                            created_this_turn=created_ids_this_turn,
+                            prior_context_text=prior_context,
+                        )
+                        engine_seconds += float(res.get("duration_seconds") or 0.0)
+                        command_results.append(res)
+                        if not res.get("rejected"):
+                            ran_any_engine = True
+                        if new_prop:
+                            pid = new_prop["proposal_id"]
+                            proposals_created_this_turn[pid] = new_prop
+                            self.proposals[pid] = new_prop
+                            created_ids_this_turn.add(pid)
+                    if ran_any_engine:
+                        scene_json = self.bridge.get_scene()
+                        engine_seconds += self.bridge.last_exec_seconds
+                    continue
+
+                narration = str(parsed["narration"] or "").strip()
+                break
+
+            if failure_reason is not None or not narration:
+                # Roll back save to pre-turn snapshot so the save is completely unchanged!
+                save_restored = False
+                if snapshot_taken and snapshot_path.exists():
+                    _restore_snapshot(snapshot_path, self.save_path)
+                    chk = self.bridge.check_integrity()
+                    engine_seconds += self.bridge.last_exec_seconds
+                    save_restored = bool(chk.get("ok"))
+                for pid in created_ids_this_turn:
+                    self.proposals.pop(pid, None)
+
+                total_s = time.monotonic() - t_turn_start
+                startup_s = max(0.0, model_wall_seconds - model_reported_seconds)
+                timing = {
+                    "total_seconds": round(total_s, 3),
+                    "engine_seconds": round(engine_seconds, 3),
+                    "model_wall_seconds": round(model_wall_seconds, 3),
+                    "model_reported_seconds": round(model_reported_seconds, 3),
+                    "model_startup_seconds": round(startup_s, 3),
+                    "other_seconds": round(max(0.0, total_s - engine_seconds - model_wall_seconds), 3),
+                    "rounds": len(storyteller_inputs),
+                }
+                tokens = {
+                    "input": total_in_tok,
+                    "output": total_out_tok,
+                    "thinking": total_think_tok,
+                    "cache_read": total_cache_tok,
+                    "total": total_tok,
+                }
+                plain_msg = (
+                    "The storyteller could not finish that turn "
+                    f"({failure_reason or 'empty reply'}). "
+                    + (
+                        "Your save was left unchanged — please try your line again."
+                        if save_restored
+                        else "Please check the save before continuing."
+                    )
+                )
+                self.transcript.append({
+                    "kind": "turn",
+                    "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+                    "session_id": self.session_id,
+                    "turn": next_turn,
+                    "ok": False,
+                    "resumed": resumed_this_turn,
+                    "player": clean_line,
+                    "narration": None,
+                    "error": failure_reason or "empty reply",
+                    "save_restored": save_restored,
+                    "commands_run": command_results,
+                    "storyteller_inputs": storyteller_inputs,
+                    "timing": timing,
+                    "tokens": tokens,
+                })
+                return TurnResult(
+                    ok=False,
+                    turn=next_turn,
+                    player=clean_line,
+                    narration=plain_msg,
+                    error=failure_reason or "empty reply",
+                    save_restored=save_restored,
+                    resumed=resumed_this_turn,
+                    commands_run=command_results,
+                    timing=timing,
+                    tokens=tokens,
+                )
+
+            # Turn succeeded: commit in-memory bounded window & append transcript entry.
+            self.turn_counter = next_turn
+            self.needs_recap_on_next_turn = False
+            if self.chat_window > 0:
+                self.recent_exchanges.append({
+                    "turn": next_turn,
+                    "player": clean_line,
+                    "narration": narration,
+                })
+                if len(self.recent_exchanges) > self.chat_window:
+                    self.recent_exchanges = self.recent_exchanges[-self.chat_window:]
+                if len(self.recent_exchanges) >= self.chat_window:
+                    self.opening_text = None
+
+            total_s = time.monotonic() - t_turn_start
+            startup_s = max(0.0, model_wall_seconds - model_reported_seconds)
+            timing = {
+                "total_seconds": round(total_s, 3),
+                "engine_seconds": round(engine_seconds, 3),
+                "model_wall_seconds": round(model_wall_seconds, 3),
+                "model_reported_seconds": round(model_reported_seconds, 3),
+                "model_startup_seconds": round(startup_s, 3),
+                "other_seconds": round(max(0.0, total_s - engine_seconds - model_wall_seconds), 3),
+                "rounds": len(storyteller_inputs),
+            }
+            tokens = {
+                "input": total_in_tok,
+                "output": total_out_tok,
+                "thinking": total_think_tok,
+                "cache_read": total_cache_tok,
+                "total": total_tok,
+            }
+
+            self.transcript.append({
+                "kind": "turn",
+                "timestamp_utc": dt.datetime.now(dt.timezone.utc).isoformat(),
+                "session_id": self.session_id,
+                "turn": next_turn,
+                "ok": True,
+                "resumed": resumed_this_turn,
+                "player": clean_line,
+                "narration": narration,
+                "error": None,
+                "save_restored": False,
+                "commands_run": command_results,
+                "proposals_created": proposals_created_this_turn,
+                "storyteller_inputs": storyteller_inputs,
+                "timing": timing,
+                "tokens": tokens,
+                "scene_time_after": scene_json.get("time"),
+                "scene_place_after": (scene_json.get("place") or {}).get("id"),
+                "money_after": (scene_json.get("player") or {}).get("money"),
+            })
+            return TurnResult(
+                ok=True,
+                turn=next_turn,
+                player=clean_line,
+                narration=narration,
+                resumed=resumed_this_turn,
+                commands_run=command_results,
+                timing=timing,
+                tokens=tokens,
+            )
+        finally:
+            if snapshot_path.exists():
+                snapshot_path.unlink(missing_ok=True)
+
+
+# ---------------------------------------------------------------------------
+# CLI Entrypoint
+# ---------------------------------------------------------------------------
+
+_EXIT_WORDS = frozenset({"quit", "exit", "/quit", "/exit", ":q"})
+
+
+def build_arg_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(
+        description="Play Methuselah with a sealed save and an isolated AI storyteller."
+    )
+    p.add_argument("--save", required=True, help="Path to the Methuselah SQLite save file.")
+    p.add_argument("--new", action="store_true", help="Create a new sealed campaign at --save.")
+    p.add_argument("--seed", type=int, default=1, help="Campaign seed for --new (default: 1).")
+    p.add_argument("--player", default=None, help="Player character name for --new.")
+    p.add_argument(
+        "--clock",
+        choices=["real", "test"],
+        default="real",
+        help="Clock mode for --new (default: real).",
+    )
+    p.add_argument("--force", action="store_true", help="Overwrite an existing save with --new.")
+    p.add_argument(
+        "--model",
+        default=DEFAULT_MODEL,
+        help=f"Storyteller model for agy (default: {DEFAULT_MODEL}).",
+    )
+    p.add_argument(
+        "--say",
+        default=None,
+        help="Run a single player turn and exit (for scripts or automated play).",
+    )
+    p.add_argument(
+        "--resume",
+        action="store_true",
+        help="Treat this invocation as resuming a fresh session (clears chat window and uses recap).",
+    )
+    p.add_argument(
+        "--window",
+        type=int,
+        default=DEFAULT_CHAT_WINDOW,
+        help=f"Max recent exchanges kept in chat memory (default: {DEFAULT_CHAT_WINDOW}).",
+    )
+    p.add_argument(
+        "--show-timing",
+        action="store_true",
+        help="Print per-turn timing and token stats to stderr.",
+    )
+    return p
+
+
+def _format_timing_line(res: TurnResult) -> str:
+    t = res.timing
+    tok = res.tokens
+    return (
+        f"[turn {res.turn}: {t.get('total_seconds', 0):.2f}s total "
+        f"(model={t.get('model_reported_seconds', 0):.2f}s, "
+        f"startup={t.get('model_startup_seconds', 0):.2f}s, "
+        f"engine={t.get('engine_seconds', 0):.2f}s, "
+        f"rounds={t.get('rounds', 0)}) | "
+        f"tokens={tok.get('total', 0):,} (in={tok.get('input', 0):,}, out={tok.get('output', 0):,}, "
+        f"think={tok.get('thinking', 0):,})]"
+    )
+
+
+def main(
+    argv: list[str] | None = None,
+    *,
+    model_fn: ModelCallable | None = None,
+) -> int:
+    parser = build_arg_parser()
+    args = parser.parse_args(argv)
+
+    session = PlaySession(
+        save_path=Path(args.save),
+        model=args.model,
+        chat_window=args.window,
+        model_fn=model_fn,
+    )
+
+    try:
+        if args.new:
+            chosen_player = args.player
+            if chosen_player is None and args.say is None and sys.stdin.isatty():
+                try:
+                    entered = input("Your name (leave blank for default): ").strip()
+                    if entered:
+                        chosen_player = entered
+                except EOFError:
+                    chosen_player = None
+            created = session.start_new(
+                seed=args.seed,
+                player_name=chosen_player,
+                clock_mode=args.clock,
+                force=args.force,
+            )
+            opening = str(created.get("opening") or "").strip()
+            if opening:
+                print(opening, flush=True)
+                if args.say is not None:
+                    print("", flush=True)
+        else:
+            # Interactive startup on an existing save always resumes cleanly from recap
+            force_resume = bool(args.resume or args.say is None)
+            recap = session.open_existing(force_resume=force_resume)
+            if args.say is None and recap:
+                sents = recap.get("sentences") or []
+                if sents:
+                    print("\n".join(sents[:3]), flush=True)
+                    print("", flush=True)
+    except Exception as exc:
+        print(f"Error: {exc}", file=sys.stderr, flush=True)
+        return 2
+
+    # One-shot mode (--say)
+    if args.say is not None:
+        if not args.say.strip():
+            print("Error: --say line cannot be empty.", file=sys.stderr, flush=True)
+            return 2
+        res = session.run_turn(args.say)
+        print(res.narration, flush=True)
+        if args.show_timing:
+            print(_format_timing_line(res), file=sys.stderr, flush=True)
+        return 0 if res.ok else 1
+
+    # Interactive mode
+    turns_played = 0
+    is_tty = sys.stdin.isatty()
+    try:
+        while True:
+            try:
+                if is_tty:
+                    line = input("\n> ")
+                else:
+                    raw = sys.stdin.readline()
+                    if not raw:
+                        break
+                    line = raw
+            except EOFError:
+                break
+            stripped = line.strip()
+            if not stripped:
+                continue
+            if stripped.lower() in _EXIT_WORDS:
+                break
+            res = session.run_turn(stripped)
+            turns_played += 1
+            print("", flush=True)
+            print(res.narration, flush=True)
+            if args.show_timing:
+                print(_format_timing_line(res), file=sys.stderr, flush=True)
+    except KeyboardInterrupt:
+        print("", flush=True)
+    finally:
+        if turns_played > 0:
+            session.end_session()
+
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

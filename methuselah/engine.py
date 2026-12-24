@@ -41,13 +41,17 @@ from methuselah.knowledge import (
 from methuselah.ledger import account_balance, register_ledger_handlers, verify_ledger
 from methuselah.obligations import (
     assert_valid_payee,
+    can_npc_cover_hold_commitment,
     cancel_player_contract_offer,
     check_berth_conflict,
+    evaluate_npc_contract_decision,
     handle_contract_expiry,
     handle_estate_release,
+    handle_loan_due,
     offer_contract_now,
     register_ship_contract_obligations,
     sign_contract_now,
+    validate_interest_rate,
     verify_obligations,
 )
 from methuselah.transitions import (
@@ -1401,6 +1405,10 @@ class Engine:
             handle_contract_expiry(self.conn, self.log, due_time=due_time, contract_id=p["contract_id"])
             return
 
+        if kind == "loan_due":
+            handle_loan_due(self.conn, self.log, due_time=due_time, payload=p)
+            return
+
         if kind == "estate_release":
             handle_estate_release(self.conn, self.log, due_time=due_time, payload=p)
             return
@@ -2560,13 +2568,20 @@ class Engine:
         contributors = json.loads(existing["contributors_json"])
         player_share = 0
         for c in contributors:
-            bal = account_balance(self.conn, c["account_id"])
-            if bal < int(c["amount"]):
-                raise RefusalError(
-                    f"Insufficient funds for {c['account_id']}: has {bal}, needs {c['amount']}"
-                )
-            if c["account_id"] == player["id"]:
-                player_share = int(c["amount"])
+            cid_acc = str(c["account_id"])
+            need = int(c["amount"])
+            bal = account_balance(self.conn, cid_acc)
+            if bal < need:
+                if cid_acc == player["id"]:
+                    raise RefusalError(
+                        f"Insufficient funds: have {bal} scrip, need {need}"
+                    )
+                if not can_npc_cover_hold_commitment(self.conn, cid_acc, need):
+                    raise RefusalError(
+                        f"Insufficient funds for {cid_acc}: has {bal}, needs {need}"
+                    )
+            if cid_acc == player["id"]:
+                player_share = need
         return existing, contributors, player_share
 
     def _validate_custom_contract_offer_live(
@@ -2576,6 +2591,7 @@ class Engine:
         *,
         title: str | None,
         amount: int,
+        interest_pct: float = 0.0,
         payee: str | None,
         due_at: str | None,
         sim_time: str,
@@ -2590,6 +2606,7 @@ class Engine:
             raise RefusalError("Cannot offer a contract to yourself")
         if amount < 0:
             raise RefusalError("Contract amount cannot be negative")
+        validate_interest_rate(interest_pct)
         resolved_payee = payee or cp["id"]
         assert_valid_payee(self.conn, resolved_payee)
         if due_at is not None and due_at <= sim_time:
@@ -2641,6 +2658,7 @@ class Engine:
                 cp,
                 title=title,
                 amount=amount,
+                interest_pct=interest_pct,
                 payee=payee,
                 due_at=due_at,
                 sim_time=now,
@@ -2673,7 +2691,7 @@ class Engine:
                 if signer["id"] == player["id"]:
                     # Player signing -> proposal
                     return self._propose_player_contract_sign(row, player)
-                # NPC signing an offered contract (e.g. --by oyelaran)
+                # Present the offered contract to the NPC for their own decision (player cannot sign for them)
                 if signer["status"] != "alive":
                     raise RefusalError(f"{signer['name']} is not alive and cannot sign")
                 if row["status"] != "offered":
@@ -2684,6 +2702,14 @@ class Engine:
                 signer_loc, _ = effective_person_location(self.conn, signer, now)
                 if signer_loc != player["location_id"]:
                     raise RefusalError(f"{signer['name']} is not here to sign '{contract_id}'")
+                accepts, decision_text = evaluate_npc_contract_decision(
+                    self.conn,
+                    row,
+                    signer,
+                    sim_time=now,
+                )
+                if not accepts:
+                    raise RefusalError(decision_text)
                 res = sign_contract_now(
                     self.conn,
                     self.log,
@@ -2693,7 +2719,10 @@ class Engine:
                     location_id=signer_loc,
                 )
                 evaluate_all_situations_resolutions(self.conn, self.log, sim_time=now)
-                return {"contract": self._format_contract(self.conn.execute("SELECT * FROM contracts WHERE id = ?", (contract_id,)).fetchone())}
+                return {
+                    "contract": self._format_contract(self.conn.execute("SELECT * FROM contracts WHERE id = ?", (contract_id,)).fetchone()),
+                    "decision": decision_text,
+                }
 
             return self._propose_player_contract_sign(row, player)
 
@@ -3088,30 +3117,26 @@ class Engine:
                             self.conn, self.log, sim_time=now, account_id=hold_acc,
                             owner_type="hold", owner_id=cid, name=f"Hold {cid}",
                         )
-                        lines = [
-                            {"account_id": c["account_id"], "delta": -int(c["amount"])}
-                            for c in contributors
-                        ]
-                        lines.append({"account_id": hold_acc, "delta": total})
-                        self.log.append(
-                            sim_time=now,
-                            event_type="ledger_posted",
-                            actor_id=player["id"],
-                            location_id=player["location_id"],
-                            visibility="public",
-                            payload={
-                                "entry_type": "contract_hold",
-                                "description": f"Hold {total} scrip for {cid}",
-                                "lines": lines,
-                            },
-                        )
                         for c in contributors:
-                            self.log.append(
+                            c_acc = str(c["account_id"])
+                            c_amt = int(c["amount"])
+                            use_credit = (
+                                c_acc != player["id"]
+                                and account_balance(self.conn, c_acc) < c_amt
+                                and can_npc_cover_hold_commitment(self.conn, c_acc, c_amt)
+                            )
+                            transfer_money(
+                                self.conn,
+                                self.log,
                                 sim_time=now,
-                                event_type="hold_deposit_recorded",
-                                actor_id="system",
-                                visibility="system",
-                                payload={"hold_account_id": hold_acc, "depositor_account_id": c["account_id"], "amount": int(c["amount"])},
+                                from_account=c_acc,
+                                to_account=hold_acc,
+                                amount=c_amt,
+                                description=f"Hold {c_amt} scrip for {cid}",
+                                entry_type="contract_hold",
+                                actor_id=player["id"],
+                                location_id=player["location_id"],
+                                allow_default=use_credit,
                             )
                     self.log.append(
                         sim_time=now,
@@ -3154,6 +3179,7 @@ class Engine:
                         cp_row,
                         title=params.get("title"),
                         amount=int(params.get("amount", 0)),
+                        interest_pct=float(params.get("interest_pct", 0.0)),
                         payee=params.get("payee"),
                         due_at=params.get("due_at"),
                         sim_time=now,
