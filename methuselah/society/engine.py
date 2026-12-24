@@ -182,18 +182,19 @@ SKILL_TO_VENTURE = {
     "brokerage-and-escrow": ("claims", "Broker Desk", "claims-exchange", 56, False),
 }
 
-# Reorder lead-time days (avg voyage + safety margin) so ships stay in pipeline continuously
+# Reorder lead-time days (avg voyage + target_days + safety margin) so uninterrupted
+# trade keeps effective stock (on-hand + in-transit) right around ratio ~ 1.0!
 IMPORT_PLAN = (
     # (good_id, partner_id, buyer_id, lead_days_reorder, import_share_of_daily_use)
-    ("food",     "mars",       "ceres-vats",           106, 0.35),
-    ("plastics", "mars",       "ceres-vats",           112, 1.00),
-    ("metals",   "belt",       "repair-yard",           68, 1.00),
-    ("parts",    "belt",       "repair-yard",           68, 0.30),
-    ("parts",    "europe",     "repair-yard",          138, 0.25),
-    ("chips",    "america",    "repair-yard",          158, 1.00),
-    ("robots",   "earth_rest", "repair-yard",          158, 1.00),
-    ("drugs",    "america",    "clinic-spinning-ward", 148, 1.00),
-    ("medicine", "europe",     "clinic-spinning-ward", 138, 1.00),
+    ("food",     "mars",       "ceres-vats",           145, 0.35),
+    ("plastics", "mars",       "ceres-vats",           132, 1.05),
+    ("metals",   "belt",       "repair-yard",           88, 1.05),
+    ("parts",    "belt",       "repair-yard",           88, 0.35),
+    ("parts",    "europe",     "repair-yard",          158, 0.25),
+    ("chips",    "america",    "repair-yard",          205, 1.05),
+    ("robots",   "earth_rest", "repair-yard",          205, 1.05),
+    ("drugs",    "america",    "clinic-spinning-ward", 195, 1.05),
+    ("medicine", "europe",     "clinic-spinning-ward", 180, 1.05),
 )
 
 
@@ -1394,9 +1395,12 @@ class Simulation:
             g = self.goods[gid]
             if self.partners[pid].cut_off or self.employers[buyer_id].status == "failed":
                 continue
-            reorder_pt = max(100, int(g.used_per_day * lead_days * imp_share))
+            # Use max(used_per_day, expected_used_per_day // 2) so monthly/lumpy goods never starve pipeline!
+            demand_d = max(g.used_per_day, g.expected_used_per_day // 2)
+            reorder_pt = max(100, int(demand_d * lead_days * imp_share))
             if g.stock + in_flight.get(gid, 0) < reorder_pt:
-                want = max(1, int(g.used_per_day * 14 * imp_share))
+                gap = reorder_pt - (g.stock + in_flight.get(gid, 0))
+                want = max(int(demand_d * 14 * imp_share), min(int(demand_d * 28 * imp_share), gap))
                 self._dispatch_import(pid, gid, want, buyer_id)
 
     def _dispatch_export(self, partner_id: str, good_id: str, qty: int, price: int, seller_id: str, is_treaty: bool = False) -> int:
@@ -1441,7 +1445,7 @@ class Simulation:
                 if not pt.cut_off and not self.partners[payer].cut_off and pt.earth_trade_daily > 0:
                     self._transfer(payer, pid, pt.earth_trade_daily, f"tri-{pid}-{payer}")
 
-        # 2. Power generation
+        # 2. Power generation (collects industrial power bills from Occator & Vats too!)
         pw_emp, pw_g = self.employers["ceres-power"], self.goods["power"]
         if pw_emp.status != "failed" and pw_emp.staff > 0:
             cap = int(pw_emp.staff * 26)
@@ -1453,33 +1457,38 @@ class Simulation:
             made_p = min(cap, want_p)
             self._produce_good("power", made_p)
             if made_p > 0:
-                pw_g.unit_cost = max(1, (pw_emp.staff * pw_emp.wage + pw_emp.depreciation_per_day + pw_emp.overhead_per_day) // made_p + 4)
+                norm_p = max(made_p, pw_g.expected_used_per_day // 2)
+                pw_g.unit_cost = max(1, (pw_emp.staff * pw_emp.wage + pw_emp.depreciation_per_day + pw_emp.overhead_per_day) // norm_p + 4)
 
-        # 3. Water & Propellant at Occator Refinery
+        # 3. Water & Propellant at Occator Refinery (Caiani 2016: normal unit cost!)
         ref = self.employers["occator-refinery"]
         if ref.status != "failed" and ref.staff > 0:
             w_g, pr_g = self.goods["water"], self.goods["propellant"]
-            # Real unit cost includes power, labor, parts wear & plant depreciation
             w_want = max(0, int(w_g.used_per_day + (w_g.used_per_day * w_g.target_days - w_g.stock) / 6.0))
-            w_made = min(int(ref.staff * 9.2), w_want)
+            w_made = min(int(ref.staff * 11.5), w_want)
             if w_made > 0:
                 pw_need = max(1, w_made // 2)
                 pw_got = self._consume_good("power", pw_need)
+                if pw_got > 0 and pw_emp.status != "failed":
+                    pb = self._transfer("occator-refinery", "ceres-power", pw_got * pw_g.price, "industrial-power")
+                    pw_emp.revenue_month += pb
+                    ref.cost_month += pb
                 w_actual = w_made if pw_got >= pw_need else int(w_made * (pw_got / max(1, pw_need)))
                 self._produce_good("water", w_actual)
                 if w_actual > 0:
-                    w_g.unit_cost = max(1, (pw_got * pw_g.price + ref.staff * ref.wage * 7 // 10 + ref.depreciation_per_day + ref.overhead_per_day) // w_actual + 8)
+                    norm_w = max(w_actual, w_g.expected_used_per_day // 2)
+                    w_g.unit_cost = max(1, (pw_got * pw_g.price + ref.staff * ref.wage * 7 // 10 + ref.depreciation_per_day + ref.overhead_per_day) // norm_w + 8)
             pr_want = max(0, int(pr_g.used_per_day + (pr_g.used_per_day * pr_g.target_days - pr_g.stock) / 6.0))
-            pr_target = min(int(ref.staff * 3.0), pr_want)
+            pr_target = min(int(ref.staff * 3.5), pr_want)
             if pr_target > 0:
                 w_in = self._consume_good("water", pr_target)
                 pw_in = self._consume_good("power", max(1, pr_target // 2))
                 pr_made = min(w_in, pw_in * 2)
                 self._produce_good("propellant", pr_made)
                 if pr_made > 0:
-                    pr_g.unit_cost = max(1, (w_in * w_g.unit_cost + pw_in * pw_g.price) // pr_made + 8)
+                    pr_g.unit_cost = max(1, (w_in * w_g.unit_cost + pw_in * pw_g.price) // max(1, pr_made) + 8)
 
-        # 4. Food Vats (local ~70% + plastics from Mars)
+        # 4. Food Vats (local ~70% + plastics from Mars; normal unit cost!)
         vats = self.employers["ceres-vats"]
         if vats.status != "failed" and vats.staff > 0:
             fg = self.goods["food"]
@@ -1492,7 +1501,8 @@ class Simulation:
                 f_made = int(f_target * eff)
                 self._produce_good("food", f_made)
                 if f_made > 0:
-                    fg.unit_cost = max(1, (vats.staff * vats.wage + pl_got * self.goods["plastics"].price + pw_got * pw_g.price) // f_made)
+                    norm_f = max(f_made, fg.expected_used_per_day // 2)
+                    fg.unit_cost = max(1, (vats.staff * vats.wage + pl_got * self.goods["plastics"].price + pw_got * pw_g.price) // norm_f)
 
         # 5. Repair Yard fabricates parts (MARGINAL unit cost — no dividing whole yard payroll by tiny output!)
         yard = self.employers["repair-yard"]
@@ -1507,12 +1517,15 @@ class Simulation:
                 pt_g.unit_cost = max(1, (m_got * self.goods["metals"].price + pw_got * pw_g.price) // p_made + 12)
 
         # 6. Firm industrial upkeep consumes American `chips` and Rest-of-Earth `robots`!
+        # Scale upkeep gently by active demand & price elasticity (no draining firms to zero if chips/robots spike!)
         pop_ratio = self.total_population / 1_500_000.0
-        ch_got = self._consume_good("chips", max(1, int(26_000 * pop_ratio)))
-        rb_got = self._consume_good("robots", max(1, int(22_000 * pop_ratio)))
-        # Charge firms for chips & robots drawn from yard stock
-        ch_val = ch_got * self.goods["chips"].price
-        rb_val = rb_got * self.goods["robots"].price
+        ch_g, rb_g = self.goods["chips"], self.goods["robots"]
+        ch_el = min(1.0, max(0.35, (ch_g.base_price / max(1, ch_g.price)) ** 0.5))
+        rb_el = min(1.0, max(0.35, (rb_g.base_price / max(1, rb_g.price)) ** 0.5))
+        ch_got = self._consume_good("chips", max(1, int(26_000 * pop_ratio * ch_el)))
+        rb_got = self._consume_good("robots", max(1, int(22_000 * pop_ratio * rb_el)))
+        ch_val = ch_got * ch_g.price
+        rb_val = rb_got * rb_g.price
         if ch_val + rb_val > 0 and yard.status != "failed":
             tot = ch_val + rb_val
             for fid, frac in (("occator-refinery", 35), ("ceres-power", 25), ("ceres-vats", 20), ("port-office", 20)):
@@ -1574,20 +1587,37 @@ class Simulation:
         council = self.employers["ceres-council"]
         air = self.employers["ishaan-air-plant"]
         parts_need = max(1, int(20 * self.scale))
+        pw_need = max(1, int(60 * self.scale))
         parts_got = self._consume_good("parts", parts_need) if air.status != "failed" else 0
-        pw_got = self._consume_good("power", max(1, int(60 * self.scale))) if air.status != "failed" else 0
+        pw_got = self._consume_good("power", pw_need) if air.status != "failed" else 0
         service = (
             min(1.0, air.staff / max(1, air.target_staff)) * 0.45
             + min(1.0, parts_got / max(1, parts_need)) * 0.35
-            + min(1.0, pw_got / max(1, int(60 * self.scale))) * 0.20
+            + min(1.0, pw_got / max(1, pw_need)) * 0.20
         )
         if service >= 0.85 and air.status != "failed":
             self.air_health = min(100.0, self.air_health + 0.5)
         else:
             self.air_health = max(20.0, self.air_health - (0.9 - service) * 2.5)
-        budget = air.staff * air.wage + parts_got * self.goods["parts"].price + pw_got * self.goods["power"].price
-        if budget > 0:
-            self._transfer("ceres-council", "ishaan-air-plant", min(council.cash, budget), "council-air-budget")
+        # Council pays REAL suppliers (fixes 3.55B idle pile at air plant & starving repair-yard/power!):
+        #   - air plant receives ONLY payroll + small upkeep margin
+        #   - repair-yard receives real `parts` invoice
+        #   - ceres-power receives real `power` invoice
+        air_pay = air.staff * air.wage
+        if air_pay > 0:
+            got_a = self._transfer("ceres-council", "ishaan-air-plant", min(council.cash, air_pay), "council-air-budget")
+            air.revenue_month += got_a
+            council.cost_month += got_a
+        parts_bill = parts_got * self.goods["parts"].price
+        if parts_bill > 0 and self.employers["repair-yard"].status != "failed":
+            got_p = self._transfer("ceres-council", "repair-yard", min(council.cash, parts_bill), "council-air-parts")
+            self.employers["repair-yard"].revenue_month += got_p
+            council.cost_month += got_p
+        pw_bill = pw_got * self.goods["power"].price
+        if pw_bill > 0 and self.employers["ceres-power"].status != "failed":
+            got_pw = self._transfer("ceres-council", "ceres-power", min(council.cash, pw_bill), "council-air-power")
+            self.employers["ceres-power"].revenue_month += got_pw
+            council.cost_month += got_pw
         if self.air_health < 88.0 and self.emergency_levy == 0:
             self.emergency_levy = 2
             self.tax_rate_income_bps = 1100
@@ -2144,7 +2174,10 @@ class Simulation:
             runway_days = e.cash / max(1, e.staff * e.wage) if e.staff > 0 else 999.0
             if openings == 0 and e.profit_month > payroll_mo // 3 and e.kind in ("refinery", "vats", "yard", "port", "hiring", "clinic", "housing"):
                 e.target_staff = int(e.target_staff * 1.006) + (1 if e.target_staff < 200 else 0)
-            if openings > max(0, e.target_staff // 25) and e.profit_month >= 0 and runway_days >= 18:
+            # Raise wages ONLY when short-staffed in a cohort-hirable employer AND profitable
+            # (small non-cohort desks like deck-housing won't compound wages forever on 1 missing clerk!)
+            hirable_cohort = e.id in TRADE_TO_EMPLOYER.values()
+            if hirable_cohort and openings > max(0, e.target_staff // 25) and e.profit_month >= 0 and runway_days >= 18:
                 bump = max(1, int(e.wage * 0.02))
                 e.wage += bump
                 if bump >= 2 and self.rng.random() < 0.35:
@@ -2341,16 +2374,17 @@ class Simulation:
                 if oc.count > per_d + 50:
                     self._apply_cohort_deaths(oc, per_d, from_drugs=False)
 
-        if unemp_rate < 0.14 and self.air_health > 85.0:
-            arr = max(1, int(tot_pop * (0.0032 if self.employers["occator-refinery"].wage >= 55 else 0.0015)))
+        # Real migration responds to jobs & air: workers come when Ceres is hiring (< 10% unemp)
+        if unemp_rate < 0.10 and self.air_health > 85.0:
+            arr = max(1, int(tot_pop * (0.0028 if self.employers["occator-refinery"].wage >= 55 else 0.0014)))
             dst = self._ensure_cohort("company-decks", "unemployed", "young", "poor", False, bank_id="ceres-credit")
             dst.count += arr
             self.arrivals_total += arr
             self.expected_population += arr
             if self.day % 180 == 0:
                 self._emit("migration", "port-office", [], ["port-office"], f"{arr:,} new workers arrived at Ceres looking for berths.")
-        if unemp_rate > 0.12 or self.air_health < 80.0:
-            dep = max(1, int(tot_pop * 0.0022))
+        if unemp_rate > 0.11 or self.air_health < 80.0:
+            dep = max(1, int(tot_pop * 0.0018))
             src = next((c for c in self.cohorts.values() if c.trade == "unemployed" and not c.shareholder and c.count > dep + 50), None)
             if src:
                 src.count -= dep
@@ -2509,19 +2543,32 @@ class Simulation:
     def _update_prices(self) -> None:
         do_review = (self.day % 7 == 0)
         for gid, g in self.goods.items():
-            g.made_per_day = (g.made_per_day * 6 + g.made_today) // 7
-            g.used_per_day = (g.used_per_day * 6 + g.used_today) // 7
+            # Monthly goods (drugs, medicine) only update EWMA on active consumption days
+            if gid not in ("drugs", "medicine") or g.used_today > 0:
+                g.made_per_day = (g.made_per_day * 6 + g.made_today) // 7
+                g.used_per_day = (g.used_per_day * 6 + g.used_today) // 7
             if not do_review:
                 continue
-            ratio = (g.stock / max(1, g.used_per_day)) / max(1, g.target_days)
+            # Imported goods count cargo ALREADY IN TRANSIT toward supply cover (no fake 880% markup during normal voyage!)
+            # When a partner is cut off, in_transit_in drains to 0 and markups genuinely rise with NO cap!
+            # Weight voyage lead-time cover by ACTUAL imported share (fixes food 70%-local 197% markup bug!)
+            spec = next(row for row in GOOD_SPECS if row[0] == gid)
+            imp_shares = [row[4] for row in IMPORT_PLAN if row[0] == gid]
+            imp_frac = min(1.0, sum(imp_shares)) if imp_shares else 0.0
+            effective_stock = g.stock + (g.in_transit_in if imp_frac > 0 else 0)
+            target_cover_days = g.target_days + (
+                int(((spec[6] + spec[7]) // 2) * imp_frac) if imp_frac > 0 else 0
+            )
+            demand_d = max(1, g.used_per_day if g.used_per_day > 0 else g.expected_used_per_day // 2)
+            ratio = (effective_stock / demand_d) / max(1, target_cover_days)
             if ratio < 0.85:
-                g.markup_bps += (180 if ratio < 0.50 else 80)
-            elif ratio > 1.25:
-                g.markup_bps = max(300, g.markup_bps - (120 if ratio > 1.60 else 60))
+                # Only raise markup when supply is genuinely short (no runaway loop on empty pipeline)
+                g.markup_bps += (120 if ratio < 0.45 else 45)
+            elif ratio > 1.15:
+                g.markup_bps = max(300, g.markup_bps - (140 if ratio > 1.45 else 70))
             if g.markup_bps > g.peak_markup_bps:
                 g.peak_markup_bps = g.markup_bps
             base_cost = g.unit_cost if g.unit_cost > 0 else g.import_price
-            spec = next(row for row in GOOD_SPECS if row[0] == gid)
             if spec[5] is not None and gid in ("plastics", "metals", "chips", "robots", "drugs", "medicine"):
                 base_cost = max(base_cost, self.partners[spec[5]].export_prices.get(gid, g.import_price))
             target_p = max(1, int(round(base_cost * (1.0 + g.markup_bps / 10000.0))))
