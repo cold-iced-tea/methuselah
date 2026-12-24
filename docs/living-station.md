@@ -1,6 +1,8 @@
 # Living station
 
-Kash's direction, 2026-12-24. Ceres runs in real time for players. Development can advance time. The first step is a view of the world running by itself. We use it to cut the running cost without losing fidelity, then to work out cost per player.
+Kash's direction, 2026-12-24. Ceres runs in real time for players. Development can advance time. The first step is a fishbowl: we look into a world running by itself while we get it right. This is a phase of development, not a visual product, so the view is plain text. We use it to cut the running cost without losing fidelity, then to work out cost per player.
+
+The world must be fun as a game of rules and systems. Models are for when a player goes off the deep end, not for ordinary play.
 
 Today 90 days with no player logs about 370 events, mostly timers and ships. Residents have schedules but do not earn, spend, hire or trade. This work gives them working lives.
 
