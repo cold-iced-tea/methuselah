@@ -741,6 +741,17 @@ def _stable_offset(seed: int, place_id: str, band: str) -> int:
     return int(digest[:8], 16) % 7
 
 
+_UNSTAFFED_EATERY_LINES: tuple[str, ...] = (
+    "The kettle sits lidded and unlit behind the wiped counter while two off-shift hands sit quietly on the bolted stools with their own thermoses.",
+    "No one is behind the counter; stacked bowls sit dry under a clean cloth while a lone night-watch docker leans on the rail checking a wrist slate.",
+    "The burner is shut down and the counter unstaffed, leaving only faint steam warmth and a pair of dockhands trading quiet words over canteen tea.",
+    "Clean magnetic rings sit empty along the unstaffed counter rail while an off-shift courier pauses to retie a boot strap out of the concourse draft.",
+    "The chalk slate hangs bare beside the shut kettle; two late-shift mechanics rest their elbows on the bolted counter edge with cold rations.",
+    "Behind the dark kettle the serving rail is wiped down and unstaffed, with a single tired loader nursing water from a personal flask.",
+    "The counter sits unstaffed with the broth pot capped for the night, while three quiet passersby shelter off the concourse seam for a minute.",
+)
+
+
 def crowd_for_place(
     conn: sqlite3.Connection,
     place_row: sqlite3.Row | dict[str, Any],
@@ -769,6 +780,20 @@ def crowd_for_place(
     day_ord = parse_sim_time(sim_time).date().toordinal()
     idx = (day_ord + _stable_offset(seed, place_id, band)) % len(lines)
     summary = lines[idx]
+
+    # When an eatery counter is physically open but unstaffed (keeper away), never claim diners are
+    # being served or waiting on bowls!
+    if profile == "eatery":
+        staff_rows = conn.execute(
+            "SELECT id FROM people WHERE job_place_id = ? AND status = 'alive' AND is_player = 0",
+            (place_id,),
+        ).fetchall()
+        if staff_rows:
+            from methuselah.world import people_at_place
+            present_ids = {str(r["id"]) for r, _, _ in people_at_place(conn, place_id, sim_time, exclude_id=viewer_id)}
+            if not any(str(sr["id"]) in present_ids for sr in staff_rows):
+                level = "quiet"
+                summary = _UNSTAFFED_EATERY_LINES[idx % len(_UNSTAFFED_EATERY_LINES)]
 
     # Slightly lighter weekend label on daytime office/concourse spots without changing uniqueness
     if wd in ("sat", "sun") and profile in ("civic_desk", "hiring_hall") and level == "busy":

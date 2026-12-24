@@ -349,4 +349,173 @@ def validate_all_named_people_and_places(content_dir: Path) -> tuple[list[str], 
             f"{checked_mentions} resident/place mentions verified reachable."
         )
 
+    # 4. Validate all board postings, resident request destinations, and appointment place references
+    b_errs, b_stats = validate_board_and_appointment_places(content_dir)
+    errors.extend(b_errs)
+    if not b_errs:
+        notes.append(
+            f"PASS board & appointment reachability: {b_stats['board_postings_checked']} board postings, "
+            f"{b_stats['requests_checked']} resident requests, and {b_stats['appointment_places_checked']} appointment place checks verified."
+        )
+
     return errors, notes
+
+
+_PHANTOM_PLACE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
+    ("Deck 3 steward locker", re.compile(r"\bdeck\s+3\s+steward\s+locker\b", re.IGNORECASE)),
+    ("Occator Works", re.compile(r"\boccator\s+works\b", re.IGNORECASE)),
+    ("swap shelf without Middle Rings Plaza", re.compile(r"\bswap\s+shelf\b", re.IGNORECASE)),
+)
+
+
+def validate_board_and_appointment_places(content_dir: Path) -> tuple[list[str], dict[str, int]]:
+    """Verify every place named in board postings, resident requests, and appointment content resolves to a walkable place."""
+    errors: list[str] = []
+    stats = {
+        "board_postings_checked": 0,
+        "requests_checked": 0,
+        "appointment_places_checked": 0,
+    }
+
+    places_dir = content_dir / "places"
+    if not places_dir.is_dir():
+        return ["board/appointment reachability: missing content/places directory"], stats
+
+    places: dict[str, dict[str, Any]] = {}
+    for p in sorted(places_dir.glob("*.json")):
+        d = json.loads(p.read_text(encoding="utf-8"))
+        places[str(d["id"])] = d
+
+    adj: dict[str, list[str]] = {pid: [] for pid in places}
+    for pid, d in places.items():
+        for ex in d.get("exits", []):
+            to_id = str(ex.get("to") or "")
+            if to_id in places:
+                adj[pid].append(to_id)
+
+    def _is_reachable_from_all(dst: str) -> bool:
+        if dst not in places:
+            return False
+        if len(places) <= 1:
+            return True
+        for src in places:
+            if src == dst:
+                continue
+            seen = {src}
+            stack = [src]
+            found = False
+            while stack:
+                u = stack.pop()
+                for v in adj.get(u, []):
+                    if v == dst:
+                        found = True
+                        break
+                    if v not in seen:
+                        seen.add(v)
+                        stack.append(v)
+                if found:
+                    break
+            if not found:
+                return False
+        return True
+
+    place_names_low = {str(d["name"]).lower(): pid for pid, d in places.items()}
+
+    # 1. Check all board postings in content/boards/*.json
+    boards_dir = content_dir / "boards"
+    if boards_dir.is_dir():
+        for path in sorted(boards_dir.glob("*.json")):
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(raw, list):
+                continue
+            for item in raw:
+                if not isinstance(item, dict):
+                    continue
+                stats["board_postings_checked"] += 1
+                bid = str(item.get("id") or "?")
+                tp = str(item.get("target_place") or "").strip()
+                if not tp:
+                    errors.append(f"board '{bid}' is missing target_place")
+                elif tp not in places:
+                    errors.append(f"board '{bid}' target_place '{tp}' does not exist in content/places")
+                elif not _is_reachable_from_all(tp):
+                    errors.append(f"board '{bid}' target_place '{tp}' is not reachable from all places")
+
+                for pl in item.get("places") or []:
+                    pl_s = str(pl)
+                    if pl_s not in places:
+                        errors.append(f"board '{bid}' places entry '{pl_s}' does not exist in content/places")
+                    elif not _is_reachable_from_all(pl_s):
+                        errors.append(f"board '{bid}' places entry '{pl_s}' is not reachable from all places")
+
+                blob = " ".join(
+                    str(item.get(k) or "") for k in ("title", "text", "signed", "at_place_cue")
+                )
+                blob_low = blob.lower()
+                for label, pat in _PHANTOM_PLACE_PATTERNS:
+                    if pat.search(blob):
+                        if label.startswith("swap shelf") and "middle rings plaza" in blob_low:
+                            continue
+                        errors.append(f"board '{bid}' names unreachable/ungrounded place '{label}'")
+                # Every board posting's text or signed field should name a real place (or match its target_place name/district)
+                if tp in places:
+                    tname = str(places[tp]["name"]).lower()
+                    tshort = tname.split(",")[-1].strip()
+                    if tname not in blob_low and tshort not in blob_low and tp.replace("-", " ") not in blob_low:
+                        # Allow short aliases like "deck 3" or "deck 1" or "berth 14" or "concourse"
+                        alias_hits = any(
+                            tok in blob_low
+                            for tok in (tname, tshort, tp.replace("-", " "))
+                            if len(tok) >= 4
+                        )
+                        if not alias_hits:
+                            errors.append(
+                                f"board '{bid}' text does not clearly name its walkable target_place '{places[tp]['name']}'"
+                            )
+
+    # 2. Check all resident requests in content/people/*.json
+    people_dir = content_dir / "people"
+    if people_dir.is_dir():
+        for path in sorted(people_dir.glob("*.json")):
+            d = json.loads(path.read_text(encoding="utf-8"))
+            pid = str(d.get("id") or path.stem)
+            for req in d.get("requests") or []:
+                if not isinstance(req, dict):
+                    continue
+                stats["requests_checked"] += 1
+                rid = str(req.get("id") or "?")
+                when_active = req.get("when_active") if isinstance(req.get("when_active"), dict) else {}
+                wplace = str(when_active.get("place") or "").strip()
+                if wplace and wplace not in places:
+                    errors.append(f"request '{pid}::{rid}' when_active.place '{wplace}' does not exist")
+                elif wplace and not _is_reachable_from_all(wplace):
+                    errors.append(f"request '{pid}::{rid}' when_active.place '{wplace}' is unreachable")
+                rblob = " ".join(str(req.get(k) or "") for k in ("title", "pitch", "scene_cue"))
+                rblob_low = rblob.lower()
+                for label, pat in _PHANTOM_PLACE_PATTERNS:
+                    if pat.search(rblob):
+                        if label.startswith("swap shelf") and "middle rings plaza" in rblob_low:
+                            continue
+                        errors.append(f"request '{pid}::{rid}' names unreachable/ungrounded place '{label}'")
+
+    # 3. Check appointment place resolution across every place in content/places (read-only check)
+    for pid, d in places.items():
+        stats["appointment_places_checked"] += 1
+        pname = str(d.get("name") or "")
+        if not pname or not _is_reachable_from_all(pid):
+            errors.append(f"appointment place '{pid}' ('{pname}') is not walkable from all station places")
+    # Also check any optional content/appointments/*.json if present
+    appt_dir = content_dir / "appointments"
+    if appt_dir.is_dir():
+        for path in sorted(appt_dir.glob("*.json")):
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            items = raw if isinstance(raw, list) else [raw]
+            for item in items:
+                if not isinstance(item, dict):
+                    continue
+                stats["appointment_places_checked"] += 1
+                ap = str(item.get("place") or item.get("place_id") or "").strip()
+                if ap and (ap not in places or not _is_reachable_from_all(ap)):
+                    errors.append(f"appointment content '{path.name}' references unreachable place '{ap}'")
+
+    return errors, stats

@@ -158,6 +158,9 @@ Write in the register of the played turns in `docs/scene-01.md`:
 - Concrete, plain, restrained. Short sentences. No melodrama, no purple phrasing, no game-master hype.
 - Let physics and prices carry the setting through fresh, specific details (0.03 g docks, 0.15 g inner rings, 0.3–0.4 g outer rings, noodles at 6 scrip, a bunk at 18 a night, a shift for 38 and a meal, weeks instead of hours between worlds). Do not recycle the opening's falling-spoon image or filler refrains like "while the rest of the docks keep moving".
 - Give the shift, the gauge, and the room physical weight before offering paperwork. Do not turn a scene into a term sheet before the player asks for the numbers.
+- Never end a turn with a menu of jobs or options (`scene.available_here` and `offers` are lookup data, not an end-of-turn list).
+- Never echo raw engine error labels (`Unknown request`, `Unknown recipient`, `Unknown action`) to the player; state plainly in-world what did not happen and why.
+- Check `scene.place.first_visit` (never say "back at" on a first visit) and `scene.place.staffing` (if a counter is unstaffed, say so and state when it is next staffed).
 - Show one beat, then wait.
 
 ## Writing Storyteller Lines From `talk` (Two Worked Examples)
