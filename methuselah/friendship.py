@@ -163,11 +163,11 @@ def _interaction_stats(
         elif p.get("status") == "failed":
             requests_failed += 1
 
-    # Hostile incidents by viewer_id
+    # Hostile incidents & visit/meal rapport days by viewer_id
     hostile_count = 0
     for ev in conn.execute(
         """
-        SELECT payload_json FROM events
+        SELECT sim_time, payload_json FROM events
         WHERE event_type = ? AND actor_id = ?
         ORDER BY seq ASC
         """,
@@ -180,6 +180,8 @@ def _interaction_stats(
         if p.get("target_id") != viewer_id:
             continue
         note = str(p.get("note") or "").lower()
+        if note.startswith(("visit_rapport:", "shared_meal:")):
+            days.add(str(ev["sim_time"])[:10])
         if any(w in note for w in ("threat", "insult", "lie", "hostile")):
             hostile_count += 1
 

@@ -876,10 +876,15 @@ def check_narration_repetition(
         if intro_pat.search(cand):
             return f"Re-introduced already-met resident {pname}."
 
+    # 2. Unsolicited opening hours for places the player did not ask about (check even on turn 1 / arrival)
+    if not _ASKED_HOURS_OR_EXITS_RE.search(player_line or ""):
+        if _UNSOLICITED_OPEN_HOURS_RE.search(cand):
+            return "Listed unsolicited opening hours for places the player did not ask about."
+
     if not prior_texts:
         return None
 
-    # 2. Repeated sentence (>= 40 chars, >= 80% word overlap with an earlier reply)
+    # 3. Repeated sentence (>= 40 chars, >= 80% word overlap with an earlier reply)
     prior_sents: list[set[str]] = []
     for pt in prior_texts:
         for s in re.split(r"[.!?\n]+", pt):
@@ -899,11 +904,6 @@ def check_narration_repetition(
             union = ws | pws
             if union and (len(ws & pws) / len(union)) >= 0.80:
                 return "Repeated a sentence already spoken in a recent turn."
-
-    # 3. Unsolicited opening hours for places the player did not ask about
-    if not _ASKED_HOURS_OR_EXITS_RE.search(player_line or ""):
-        if _UNSOLICITED_OPEN_HOURS_RE.search(cand):
-            return "Listed unsolicited opening hours for places the player did not ask about."
 
     # 4. Repeated unsolicited tariff/price list when player did not ask about prices/work/hours
     if not _ASKED_TARIFF_RE.search(player_line or ""):

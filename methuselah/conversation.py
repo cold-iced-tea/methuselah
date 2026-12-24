@@ -3450,7 +3450,16 @@ def execute_talk(
         own_t = selected_topics[0]
         own_trigs = own_t.get("matched_triggers") or []
         own_has_multiword = any(" " in str(t) for t in own_trigs)
-        if not own_has_multiword and len(own_trigs) <= 1:
+        own_stems: set[str] = set()
+        for t in own_trigs:
+            tn = str(t).strip().lower().replace("-", " ").replace("_", " ")
+            if len(tn) >= 4 and tn.endswith("ies"):
+                own_stems.add(tn[:-3] + "y")
+            elif len(tn) >= 4 and tn.endswith("s") and " " not in tn:
+                own_stems.add(tn[:-1])
+            else:
+                own_stems.add(tn)
+        if not own_has_multiword and len(own_stems) <= 1:
             cm_override = _match_common_knowledge(conn, npc, positive_text=positive_text, raw_topic=topic, norm_act=norm_act)
             if cm_override is not None:
                 cm_has_multiword = any(" " in str(t) for t in cm_override["matched_triggers"])

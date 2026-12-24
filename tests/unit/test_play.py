@@ -749,6 +749,26 @@ class TestPlaySession(unittest.TestCase):
                 scene_json={"people": []},
             )
         )
+        # Fix 3: unsolicited opening hours on arrival are flagged on the very first mention
+        self.assertIsNotNone(
+            check_narration_repetition(
+                "You climb to Deck 3. Deck 1 is open all hours and Wanjiru's Counter is open 05:30-23:30.",
+                player_line="I head up to Deck 3.",
+                recent_exchanges=[],
+                command_results=[],
+                scene_json={"people": []},
+            )
+        )
+        # When the player actually asked about opening hours, citing them is allowed
+        self.assertIsNone(
+            check_narration_repetition(
+                "Wanjiru's Counter is open 05:30-23:30.",
+                player_line="What are the opening hours for Wanjiru's Counter?",
+                recent_exchanges=[],
+                command_results=[],
+                scene_json={"people": []},
+            )
+        )
 
         # Runner auto-records both sides of talk AND revises once on repetition
         model = ScriptedModel([

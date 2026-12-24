@@ -1204,6 +1204,18 @@ class SealedNarratorTests(unittest.TestCase):
         # Calling a threat --act ask stays identical and leaks nothing
         d_thr = run_both("talk", "Mirembe Castellanos", "--act", "ask", "--topic", "Tell me about the altered record or else")
         self.assertEqual(d_thr["notes"], [])
+
+        # Fixes 1-2 + Part 5 + Part 6 parity: idioms, friendly questions, time spent, and observable bond shape
+        # stay byte-for-byte identical across paired saves and between secret-holder and non-secret-holder!
+        d_idiom = run_both("talk", "Mirembe Castellanos", "--act", "ask", "--topic", "I don't know a soul here.")
+        self.assertEqual(d_idiom["outcome"], "social_moment")
+        self.assertIsNone(d_idiom["refusal_beat"])
+        self.assertEqual(d_idiom["minutes_spent"], 1)
+        self.assertNotIn("trust", d_idiom["bond"])
+        d_pleas = run_both("talk", "Mirembe Castellanos", "--act", "ask", "--topic", "What do you do when nobody's paying you?")
+        self.assertIsNone(d_pleas["refusal_beat"])
+        self.assertEqual(set(t_no_secret["bond"].keys()), set(t_with_secret["bond"].keys()))
+
         run_both("scene")
         run_both("recap")
 

@@ -1366,6 +1366,216 @@ class ConversationTests(unittest.TestCase):
         self.assertTrue(d_tell["told"], f"Expected known fact to be shared via --act tell: {d_tell}")
         self.assertNotIn("dov", json.dumps(d_tell["told"]).lower(), "Private source leaked in --act tell!")
 
+    def test_fixes_figure_of_speech_friendly_mood_and_kept_return_promise(self) -> None:
+        """Fixes 1 & 2: figures of speech do not trigger common knowledge; friendly questions and kept return promises warm mood."""
+        db = self.scratch / "fixes-1-2.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Iris").returncode,
+            0,
+        )
+        # Fix 1a: "I don't know a soul" must NOT trigger mourners-and-continuers copy-soul lecture
+        r_idiom = self._cli(
+            db, "talk", "loader", "--act", "ask", "--topic", "I just got here and I don't know a soul.", json_mode=True
+        )
+        self.assertEqual(r_idiom.returncode, 0, r_idiom.stdout)
+        d_idiom = json.loads(r_idiom.stdout)["data"]
+        self.assertNotIn("continuer", json.dumps(d_idiom).lower())
+        self.assertNotIn("funeral", json.dumps(d_idiom).lower())
+        self.assertEqual(d_idiom["outcome"], "social_moment")
+        self.assertIsNone(d_idiom["refusal_beat"])
+
+        # Fix 1b: Genuine theological question about Mourners/Continuers and copy souls triggers concise common knowledge
+        r_real = self._cli(
+            db, "talk", "Tunde Bhatt", "--act", "ask", "--topic", "What do Mourners and Continuers say about a copy's soul?", json_mode=True
+        )
+        self.assertEqual(r_real.returncode, 0, r_real.stdout)
+        d_real = json.loads(r_real.stdout)["data"]
+        self.assertEqual(d_real["outcome"], "answered")
+        says_real = d_real["topics"][0]["says"]
+        self.assertIn("continuer", says_real.lower())
+        self.assertLessEqual(len([s for s in says_real.split(".") if s.strip()]), 3)
+
+        # Fix 2a: "What do you do when nobody's paying you?" hits life.pleasure with NO refusal_beat
+        r_free = self._cli(
+            db, "talk", "Tunde Bhatt", "--act", "ask", "--topic", "What do you do when nobody's paying you?", json_mode=True
+        )
+        self.assertEqual(r_free.returncode, 0, r_free.stdout)
+        d_free = json.loads(r_free.stdout)["data"]
+        self.assertEqual(d_free["outcome"], "answered")
+        self.assertIsNone(d_free["refusal_beat"])
+        self.assertIn("concourse rail", d_free["topics"][0]["says"].lower())
+
+        # Fix 2b: Promise to come back, leave, return -> promise auto-kept, mood warms, no refusal_beat
+        p_pr = json.loads(
+            self._cli(db, "promise", "add", "--to", "Tunde Bhatt", "--text", "come back before your shift", json_mode=True).stdout
+        )["data"]["proposal_id"]
+        self.assertEqual(self._cli(db, "confirm", p_pr, "--by-player", "Yes").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "wanjiru-counter").returncode, 0)
+        r_back = self._cli(
+            db, "talk", "Tunde Bhatt", "--act", "ask", "--topic", "I came back, just like I promised.", json_mode=True
+        )
+        self.assertEqual(r_back.returncode, 0, r_back.stdout)
+        d_back = json.loads(r_back.stdout)["data"]
+        self.assertTrue(d_back.get("kept_promises"), f"Expected return promise auto-kept: {d_back}")
+        self.assertEqual(d_back["outcome"], "social_moment")
+        self.assertIsNone(d_back["refusal_beat"])
+        self.assertEqual(d_back["bond"]["standing"], "familiar")
+        self.assertIn("word", d_back["direction"]["mood"].lower())
+
+    def test_fifteenth_part5_talk_and_meals_take_time_and_track_departures(self) -> None:
+        """Fifteenth Part 5: ordinary talk takes 1m, story/sit_quietly takes 3m, tea 5m, noodles 10m, and tracks departures."""
+        db = self.scratch / "fifteenth-part5.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Iris").returncode,
+            0,
+        )
+        # Ordinary talk: 06:50 -> 06:51 (1m)
+        r1 = json.loads(self._cli(db, "talk", "kettle", "--act", "ask", "--topic", "hello", json_mode=True).stdout)["data"]
+        self.assertEqual(r1["minutes_spent"], 1)
+        self.assertEqual(r1["time"], "2260-08-14T06:51:00Z")
+
+        # Quiet sit / story: 06:51 -> 06:54 (3m)
+        r2 = json.loads(self._cli(db, "talk", "Wanjiru Lindqvist", "--act", "sit_quietly", "--topic", "sit", json_mode=True).stdout)["data"]
+        self.assertEqual(r2["minutes_spent"], 3)
+        self.assertEqual(r2["time"], "2260-08-14T06:54:00Z")
+
+        # Tea payment: 06:54 -> 06:59 (5m)
+        p_tea = json.loads(self._cli(db, "pay", "Wanjiru Lindqvist", "2", "--for", "cup of tea", json_mode=True).stdout)["data"]["proposal_id"]
+        c_tea = json.loads(self._cli(db, "confirm", p_tea, "--by-player", "Yes", json_mode=True).stdout)["data"]
+        self.assertEqual(c_tea["result"]["minutes_spent"], 5)
+        self.assertEqual(c_tea["time"], "2260-08-14T06:59:00Z")
+
+        # Hot bowl of noodles: 06:59 -> 07:09 (10m)
+        p_bowl = json.loads(self._cli(db, "pay", "Wanjiru Lindqvist", "6", "--for", "hot bowl of noodles", json_mode=True).stdout)["data"]["proposal_id"]
+        c_bowl = json.loads(self._cli(db, "confirm", p_bowl, "--by-player", "Yes", json_mode=True).stdout)["data"]
+        self.assertEqual(c_bowl["result"]["minutes_spent"], 10)
+        self.assertEqual(c_bowl["time"], "2260-08-14T07:09:00Z")
+
+        # Advance to 07:34 (Tunde leaves Wanjiru's Counter at 07:35 for Docks Concourse) and talk -> departed reported!
+        self.assertEqual(self._cli(db, "wait", "25m", "--through").returncode, 0)
+        r_dep = json.loads(
+            self._cli(
+                db,
+                "talk",
+                "loader",
+                "--act",
+                "sit_quietly",
+                "--topic",
+                "sit a moment before shift",
+                json_mode=True,
+            ).stdout
+        )["data"]
+        self.assertEqual(r_dep["minutes_spent"], 3)
+        departed = r_dep.get("departed") or []
+        self.assertTrue(
+            any(d.get("was_speaker") and d.get("person") == "Tunde Bhatt" for d in departed),
+            f"Expected Tunde Bhatt to depart across 07:35 transition: {r_dep}",
+        )
+
+    def test_fifteenth_part6_friendship_progression_and_unreliable_cooling(self) -> None:
+        """Fifteenth Part 6: multi-day friendship shows in behaviour without numbers; broken promises cool standing."""
+        # A) Reliable multi-day campaign focused on Jorgen Maki (Deck 3 & Wanjiru's Counter)
+        db = self.scratch / "fifteenth-part6-friend.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Iris").returncode,
+            0,
+        )
+        # Day 1 morning: head to Deck 3 at 07:45 when Jorgen is awake and minding Deck 3
+        self.assertEqual(self._cli(db, "wait", "45m", "--through").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "old-company-decks-3").returncode, 0)
+        r_d1 = json.loads(
+            self._cli(db, "talk", "older", "--act", "ask", "--topic", "hello", json_mode=True).stdout
+        )["data"]
+        self.assertEqual(r_d1["person"]["id"], "jorgen-maki")
+        self.assertEqual(r_d1["bond"]["standing"], "acquaintance")
+        self.assertFalse(r_d1["bond"]["greets_by_name"])
+        self.assertNotIn("trust", r_d1["bond"])
+
+        # Help Jorgen with his personal request (+15 trust)
+        r_req = json.loads(
+            self._cli(db, "talk", "Jorgen Maki", "--act", "ask", "--topic", "need any help with anything?", json_mode=True).stdout
+        )["data"]
+        self.assertIsNotNone(r_req.get("request"))
+        p_req = json.loads(self._cli(db, "request", "do", "jorgen-paper-book", json_mode=True).stdout)["data"]["proposal_id"]
+        self.assertEqual(self._cli(db, "confirm", p_req, "--by-player", "Yes").returncode, 0)
+
+        # Days 2-6: spend time across distinct days + keep a promise -> friend -> confidant
+        for day_idx in range(2, 7):
+            cur_time = json.loads(self._cli(db, "status", json_mode=True).stdout)["data"]["time"]
+            hour = int(cur_time[11:13])
+            mins = int(cur_time[14:16])
+            wait_mins = ((24 - hour) * 60 - mins) + (8 * 60 + 30)
+            self.assertEqual(self._cli(db, "wait", f"{wait_mins}m", "--through").returncode, 0)
+            r_day_proc = self._cli(db, "talk", "Jorgen Maki", "--act", "ask", "--topic", "hello", json_mode=True)
+            self.assertEqual(r_day_proc.returncode, 0, r_day_proc.stdout)
+            r_day = json.loads(r_day_proc.stdout)["data"]
+            if day_idx == 2:
+                self.assertIn(r_day["bond"]["standing"], ("friend", "confidant"))
+                self.assertTrue(r_day["bond"]["greets_by_name"])
+                self.assertTrue(r_day["bond"]["seat_saved"])
+                self.assertIn("Iris", r_day["topics"][0]["says"])
+                # Friend vouches/introduces player to someone they like (in person if present, or by natural description if absent)
+                intro = r_day.get("introduced")
+                self.assertTrue(intro, f"Expected friend introduction/vouch on Day 2: {r_day}")
+                if intro.get("introduced_here"):
+                    self.assertTrue(intro.get("person_id"))
+                else:
+                    self.assertIsNone(intro.get("person_id"))
+                    self.assertNotIn("dov-amadi", json.dumps(intro).lower())
+                    self.assertNotIn("emeka-sorensen", json.dumps(intro).lower())
+            if day_idx == 3:
+                p_pr = json.loads(
+                    self._cli(db, "promise", "add", "--to", "Jorgen Maki", "--text", "bring you another book tomorrow", json_mode=True).stdout
+                )["data"]["proposal_id"]
+                self.assertEqual(self._cli(db, "confirm", p_pr, "--by-player", "Yes").returncode, 0)
+                self.assertEqual(self._cli(db, "promise", "keep", "prom-0001").returncode, 0)
+
+        # Day 7: Jorgen reaches confidant — confides personally & comes to find player at Wanjiru's Counter after >=14h gap!
+        self.assertEqual(self._cli(db, "move", "wanjiru-counter").returncode, 0)
+        # Wait 30h (from Day 6 08:40 -> Day 7 14:40; Jorgen is reading off-shift on Deck 3 -> comes to find Iris!)
+        self.assertEqual(self._cli(db, "wait", "30h", "--through").returncode, 0)
+        sc_visit = json.loads(self._cli(db, "scene", json_mode=True).stdout)["data"]
+        jorgen_here = next((p for p in sc_visit["people"] if p.get("id") == "jorgen-maki"), None)
+        self.assertIsNotNone(jorgen_here, f"Expected Jorgen to come find Iris at Wanjiru's Counter after >=14h gap: {sc_visit['people']}")
+        j_bond = jorgen_here["memory"]["bond"]
+        self.assertEqual(j_bond["standing"], "confidant")
+        self.assertTrue(j_bond["greets_by_name"])
+        self.assertTrue(j_bond["seat_saved"])
+        self.assertTrue(j_bond.get("confides_personal"))
+        # Zero raw trust numbers in player-facing bond
+        self.assertNotIn("trust", j_bond)
+        self.assertTrue(json.loads(self._cli(db, "check", json_mode=True).stdout)["data"]["ok"])
+
+        # B) Unreliable player: breaks promises -> standing drops to strained, refuses invite, stays cool
+        db_bad = self.scratch / "fifteenth-part6-unreliable.db"
+        self.assertEqual(
+            self._cli(db_bad, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Iris").returncode,
+            0,
+        )
+        self.assertEqual(self._cli(db_bad, "wait", "45m", "--through").returncode, 0)
+        self.assertEqual(self._cli(db_bad, "move", "old-company-decks-3").returncode, 0)
+        self.assertEqual(self._cli(db_bad, "talk", "older", "--act", "ask", "--topic", "hello").returncode, 0)
+        p_b1 = json.loads(
+            self._cli(db_bad, "promise", "add", "--to", "Jorgen Maki", "--text", "meet you for noodles tomorrow", json_mode=True).stdout
+        )["data"]["proposal_id"]
+        self.assertEqual(self._cli(db_bad, "confirm", p_b1, "--by-player", "Yes").returncode, 0)
+        self.assertEqual(self._cli(db_bad, "promise", "break", "prom-0001").returncode, 0)
+
+        r_cool = json.loads(
+            self._cli(db_bad, "talk", "Jorgen Maki", "--act", "ask", "--topic", "hello", json_mode=True).stdout
+        )["data"]
+        self.assertEqual(r_cool["bond"]["standing"], "strained")
+        self.assertFalse(r_cool["bond"]["greets_by_name"])
+        self.assertFalse(r_cool["bond"]["seat_saved"])
+        self.assertTrue(r_cool["bond"].get("unreliable_note"))
+        self.assertNotIn("Iris", r_cool["topics"][0]["says"])
+
+        r_inv = json.loads(
+            self._cli(db_bad, "talk", "Jorgen Maki", "--act", "invite", "--topic", "grab a bowl with me?", json_mode=True).stdout
+        )["data"]
+        self.assertFalse(r_inv["invite_result"]["accepted"])
+
 
 if __name__ == "__main__":
     unittest.main()
