@@ -49,6 +49,8 @@ class Good:
     used_per_day: int = 0
     shortage_days: int = 0
     shortage_today: bool = False
+    pending_import_qty: int = 0
+    pending_import_day: int = -1
 
 
 @dataclass(slots=True)
@@ -56,7 +58,7 @@ class Employer:
     id: str
     name: str
     place: str
-    kind: str  # refinery|power|vats|food|air|council|registry|yard|port|hiring|claims|clinic|housing|bots|courier|salvage|credit|shipping
+    kind: str
     skill_id: str
     owner_id: str | None
     cash: int
@@ -73,6 +75,10 @@ class Employer:
     hours_cut: bool = False
     includes_meal: bool = False
     earth_owned_pct: int = 0  # share of surplus remitted off-station
+    equipment_health: int = 100  # 0..100, decays with use, fixed by parts/imports
+    productivity_bonus: float = 1.0  # grows from capital imports
+    last_layoff_day: int = -999
+    founded_day: int = 0
 
 
 @dataclass(slots=True)
@@ -98,17 +104,18 @@ class Ship:
     open_berth_days: int = 0
     cargo_water: int = 0
     voyages_done: int = 0
+    delayed_days: int = 0
 
 
 @dataclass(slots=True)
 class Loan:
     id: int
-    borrower_id: str  # person id or employer id prefixed with 'emp:'
+    borrower_id: str  # person id or employer id
     borrower_is_employer: bool
     principal: int
     remaining: int
     daily_payment: int
-    rate_bps_month: int  # monthly interest in basis points (e.g. 200 = 2%/mo)
+    rate_bps_month: int
     opened_day: int
     missed_days: int = 0
     status: str = "active"  # active|repaid|defaulted
@@ -148,5 +155,9 @@ class Person:
     training_days_left: int = 0
     rent_arrears: int = 0
     credit_score: int = 100
+    last_layoff_emp: str | None = None
+    last_layoff_day: int = -999
+    goal_peak_savings: int = 0
+    goal_missed_logged: bool = False
     # Compact ring buffer of recent choices: [day, reason_text]
     choices: list[list[object]] = field(default_factory=list)
