@@ -658,9 +658,12 @@ def settle_estate_receivable(
         if need <= 0:
             continue
         pay_part = min(remaining_to_distribute, need)
-        cred_dest, _ = resolve_receivable_destination(
-            conn, event_log, sim_time=sim_time, original_payee_id=eo["payee_id"]
-        )
+        if str(eo["payee_id"]) == from_account:
+            cred_dest = from_account
+        else:
+            cred_dest, _ = resolve_receivable_destination(
+                conn, event_log, sim_time=sim_time, original_payee_id=eo["payee_id"]
+            )
         if cred_dest == from_account:
             # Mutual offset / merger: from_account is also the estate creditor, so settle without self-transfer.
             if eo["debt_id"]:
@@ -717,7 +720,14 @@ def settle_estate_receivable(
 
     # Pay any remaining unlinked open debts still owed by the deceased's estate.
     open_estate_debts = conn.execute(
-        "SELECT * FROM debts WHERE debtor_account_id = ? AND status = 'open' ORDER BY created_event_seq ASC",
+        """
+        SELECT d.* FROM debts d
+        WHERE d.debtor_account_id = ? AND d.status = 'open'
+          AND NOT EXISTS (
+              SELECT 1 FROM obligations o WHERE o.debt_id = d.id AND o.status = 'open'
+          )
+        ORDER BY d.created_event_seq ASC
+        """,
         (original_payee_id,),
     ).fetchall()
     for ed in open_estate_debts:
@@ -727,9 +737,12 @@ def settle_estate_receivable(
         if need <= 0:
             continue
         pay_part = min(remaining_to_distribute, need)
-        cred_dest, _ = resolve_receivable_destination(
-            conn, event_log, sim_time=sim_time, original_payee_id=ed["creditor_account_id"]
-        )
+        if str(ed["creditor_account_id"]) == from_account:
+            cred_dest = from_account
+        else:
+            cred_dest, _ = resolve_receivable_destination(
+                conn, event_log, sim_time=sim_time, original_payee_id=ed["creditor_account_id"]
+            )
         if cred_dest == from_account:
             event_log.append(
                 sim_time=sim_time,

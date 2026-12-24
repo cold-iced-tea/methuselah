@@ -397,6 +397,30 @@ class TestSeventhReviewObligationsAndLiving(ReviewCase):
         self.assertTrue(self.ok("check", storyteller=True)["ok"])
         self.assertTrue(self.ok("rebuild")["ok"])
 
+    def test_01_variant_unregistered_heir_chain_with_mutual_debt_no_duplicate_release(self) -> None:
+        """Soak seed 54028 regression: dying heir with own unregistered heir settles mutual debt cleanly without duplicate estate release."""
+        self.start(seed=54028)
+        self.ok("talk", WANJIRU, "--topic", "hello")
+        self.do(
+            "contract", "offer", "--with", WANJIRU, "--title", "loan-mutual-probate",
+            "--amount", "80", "--interest", "20",
+        )
+        self.ok("contract", "sign", "contract-0001", "--by", WANJIRU)
+        self.do("heir", "name", WANJIRU)
+        self.wait("30d")  # Kash accrues counter tab owed to Wanjiru
+        # Kash dies with Wanjiru as unregistered heir -> Wanjiru becomes player while Kash is in 10d probate
+        self.do("attempt", "--text", "accident", "--acts", json.dumps([{"act": "die", "hazard": "accident"}]))
+        self.assertEqual(self.ok("status")["player"]["id"], WANJIRU)
+        # Wanjiru names an unregistered heir (Amara) and dies before Kash's 10d probate ends
+        self.do("heir", "name", AMARA)
+        self.do("attempt", "--text", "vacuum", "--acts", json.dumps([{"act": "die", "hazard": "vacuum"}]))
+        self.assertEqual(self.ok("status")["player"]["id"], AMARA)
+        self.assertTrue(self.ok("check", storyteller=True)["ok"])
+        # Advance past both 10-day probate windows and verify clean release + rebuild
+        self.wait("15d")
+        self.assertTrue(self.ok("check", storyteller=True)["ok"])
+        self.assertTrue(self.ok("rebuild")["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()
