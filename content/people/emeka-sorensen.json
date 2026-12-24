@@ -525,7 +525,8 @@
         "done": "He flips the main switch and bay four hums steady green. 'Clean as new. Four scrip, and I remember who helped.'",
         "refused": "He rubs his grease-ringed knuckles. 'No worry—I'll tackle it solo.'",
         "failed": "A damp pad left streaks across pin three. 'Still blinking yellow—we'll pull the fuse tomorrow.'"
-      }
+      },
+      "min_day": 3
     }
   ]
 }

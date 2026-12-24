@@ -437,6 +437,14 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
             lines.append("Notices:")
             for tr in data["traces"]:
                 lines.append(f"  - {tr['text']}")
+        if data.get("place_notices"):
+            lines.append("Posted here:")
+            for pn in data["place_notices"]:
+                lines.append(f"  - {pn['text']}")
+        if data.get("noticed"):
+            lines.append("Noticed:")
+            for nr in data["noticed"]:
+                lines.append(f"  - [{nr['id']}] {nr['cue']}")
         return "\n".join(lines)
 
     if cmd == "people":
@@ -510,6 +518,12 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
         gen = data.get("general") or {}
         outcome = data.get("outcome") or ""
         direction = data.get("direction") or {}
+        if data.get("request"):
+            rq = data["request"]
+            if rq.get("status") in ("raised", "open") and rq.get("pitch"):
+                lines.append(f"  Request [{rq['id']}]: {rq['title']} — \"{rq['pitch']}\"")
+                if rq.get("ask_player"):
+                    lines.append(f"  Asks: \"{rq['ask_player']}\"")
         if not spoken:
             manner = str(direction.get("manner") or "").strip()
             rather = direction.get("rather_talk_about") or []
@@ -547,6 +561,12 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
             for o in gen["offers"]:
                 lines.append(f"    - {o['title']} ({o['id']}): {o['pay']} scrip, {o['duration_hours']}h")
             spoken = True
+        if data.get("request"):
+            rq = data["request"]
+            if rq.get("status") in ("raised", "open") and rq.get("pitch"):
+                lines.append(f"  Request [{rq['id']}]: {rq['title']} — \"{rq['pitch']}\"")
+                if rq.get("ask_player"):
+                    lines.append(f"  Asks: \"{rq['ask_player']}\"")
         if not spoken:
             lines.append(f"  {who} turns back to what they were doing.")
         if "storyteller_only" in data:

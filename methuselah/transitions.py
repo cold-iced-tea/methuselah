@@ -97,6 +97,7 @@ from methuselah.time_flow import (
     on_person_leaves_workplace_shifts,
 )
 from methuselah.courses import on_person_dies_courses
+from methuselah.details_and_requests import close_person_threads_on_unavailable
 from methuselah.skills import (
     apply_apprentice_heir_inheritance,
     on_person_dies_skills_and_apprenticeships,
@@ -809,6 +810,13 @@ def person_boards_ship(
         ship_id=ship_id,
         sim_time=sim_time,
     )
+    close_person_threads_on_unavailable(
+        conn,
+        event_log,
+        person_id=person_id,
+        sim_time=sim_time,
+        reason="person_boarded",
+    )
 
     # 3. Ensure person is on the ship's crew roster and mark aboard via person_boarded.
     ship_row = conn.execute("SELECT crew_ids_json FROM ships WHERE id = ?", (ship_id,)).fetchone()
@@ -1179,6 +1187,9 @@ def person_dies(
         conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_died"
     )
     on_person_dies_courses(
+        conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_died"
+    )
+    close_person_threads_on_unavailable(
         conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_died"
     )
 
@@ -1606,6 +1617,9 @@ def person_goes_missing(
         conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_missing"
     )
     on_person_dies_courses(
+        conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_missing"
+    )
+    close_person_threads_on_unavailable(
         conn, event_log, person_id=person_id, sim_time=sim_time, reason="person_missing"
     )
 

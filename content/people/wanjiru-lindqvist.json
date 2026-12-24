@@ -513,7 +513,8 @@
         "done": "She shakes a pinch straight into the steam and nods warmly. 'Proper heat. Six scrip, and pull up a stool.'",
         "refused": "She wipes the rail calmly. 'Mild broth won't kill anybody for one evening.'",
         "failed": "She dips one finger into the sweet paprika and sighs. 'That's red dust, dear, not chili. Keep your scrip next time.'"
-      }
+      },
+      "min_day": 0
     }
   ]
 }

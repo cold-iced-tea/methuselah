@@ -396,7 +396,8 @@
         "done": "He flips the cover and smiles faintly. 'Dog-eared, missing page two—perfect. Four scrip, fair trade.'",
         "refused": "He marks his page calmly. 'No rush. I've still got the glossary.'",
         "failed": "He peers at the shiny transit brochure. 'Nice photos, no plot. Good try.'"
-      }
+      },
+      "min_day": 4
     }
   ]
 }

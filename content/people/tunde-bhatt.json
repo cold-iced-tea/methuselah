@@ -468,7 +468,8 @@
         "done": "He stomps once against the spine—solid click! 'Nice. Two scrip, owe you a lift tip.'",
         "refused": "He grins awkwardly. 'Fine, I'll borrow Amara's knee instead.'",
         "failed": "He takes a step and the strip curls right back up. 'Oops—moved too quick. Keep the scrip.'"
-      }
+      },
+      "min_day": 3
     }
   ]
 }

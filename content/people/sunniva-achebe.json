@@ -377,7 +377,8 @@
         "done": "She smiles brightly and slips one onto her wrist. 'Saves every nurse on shift. Four scrip.'",
         "refused": "She waves gently. 'Not a worry—spare gauze works in a pinch.'",
         "failed": "She tests the tight rubber band cautiously. 'Ouch—pulls hair right out. Thanks anyway.'"
-      }
+      },
+      "min_day": 6
     }
   ]
 }

@@ -441,7 +441,8 @@
         "done": "He taps the tidy rubber-banded stacks. 'Sharp eye. Five scrip, and stop by when you want an honest shift.'",
         "refused": "He shrugs cheerfully. 'No mark against you—still got two good elbows.'",
         "failed": "He flips the middle stack and chuckles. 'Two day shifts slid under the carrier tab. Good try, though.'"
-      }
+      },
+      "min_day": 4
     }
   ]
 }

@@ -426,7 +426,8 @@
         "done": "She trots back grinning, cuffs bright with tape. 'Nothing tipped, nobody pinched it. Four scrip.'",
         "refused": "She hitches the strap higher. 'No sweat, I'll haul the stack myself.'",
         "failed": "She catches the empty crate drifting three feet off the strip. 'Hey—good try, least the mail's untouched.'"
-      }
+      },
+      "min_day": 0
     }
   ]
 }

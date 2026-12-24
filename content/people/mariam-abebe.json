@@ -550,7 +550,8 @@
         "done": "She cracks a pod open and grins. 'Smells like home. Six scrip, clean.'",
         "refused": "She snaps the tin shut. 'Plain water keeps me humble.'",
         "failed": "She blinks at the cinnamon sticks. 'Wrong bark—tastes like a bakery. Keep them.'"
-      }
+      },
+      "min_day": 6
     }
   ]
 }

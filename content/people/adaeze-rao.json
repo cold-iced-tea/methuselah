@@ -393,6 +393,9 @@
   "requests": [
     {
       "id": "adaeze-quiet-hours-count",
+      "thread": "crater-quiet-hours",
+      "step": 1,
+      "min_day": 2,
       "title": "Count sleeping doors along the loft corridor",
       "when_active": {
         "days": [
@@ -413,11 +416,350 @@
         "money": 0,
         "trust_delta": 18
       },
+      "drift_after_days": 22,
       "outcomes": {
         "done": "She nods tightly and logs the count on her clipboard. 'Eleven doors. That settles the argument with the loft committee. Much obliged.'",
         "refused": "She shrugs once. 'Fine. My night lead can tally them coming off the morning car.'",
-        "failed": "Half the tags had already been flipped for shift change. 'Too late to prove much today—thanks for looking anyway.'"
-      }
+        "failed": "Half the tags had already been flipped for shift change. 'Too late to prove much today—thanks for looking anyway.'",
+        "drift": "Without an outside tally, Adaeze's night-shift lead filed an unverified noise gripe on the tram board."
+      },
+      "done_effects": [
+        {
+          "type": "set_flag",
+          "flag": "door_tags_counted",
+          "value": true
+        },
+        {
+          "type": "bystander_remark",
+          "person": "kofi-venkataraman",
+          "text": "Adaeze waved an eleven-door tally across my desk this morning—said somebody actually walked the annex corridor instead of guessing from a schematic.",
+          "topics": [
+            "adaeze",
+            "quiet",
+            "tally",
+            "doors"
+          ]
+        }
+      ],
+      "refuse_effects": [
+        {
+          "type": "set_flag",
+          "flag": "adaeze_night_lead_filed",
+          "value": true
+        },
+        {
+          "type": "adjust_trust",
+          "person": "adaeze-rao",
+          "other": "ishaan-okafor",
+          "delta": -10,
+          "note": "Night lead escalated the noise dispute without a neutral count."
+        }
+      ],
+      "fail_effects": [
+        {
+          "type": "set_flag",
+          "flag": "adaeze_tags_flipped",
+          "value": true
+        }
+      ],
+      "drift_effects": [
+        {
+          "type": "place_notice",
+          "place": "tram-gate-occator",
+          "key": "quiet-hours-notice",
+          "text": "Crew board slip: Night-shift lead posted an unverified noise complaint against the Air Plant Annex loft."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "adaeze-rao",
+          "other": "ishaan-okafor",
+          "delta": -8,
+          "note": "Unresolved noise gripe soured annex-tram relations."
+        }
+      ]
+    },
+    {
+      "id": "adaeze-quiet-hours-retry",
+      "thread": "crater-quiet-hours",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "adaeze-quiet-hours-count",
+          "status": "failed",
+          "after_days": 7
+        }
+      ],
+      "blocks_request": [
+        "ishaan-carry-choir-notes",
+        "ishaan-hang-half-baffle"
+      ],
+      "title": "Re-count night-shift door tags before shift change",
+      "when_active": {
+        "days": [
+          "wed",
+          "thu"
+        ],
+        "from": "07:00",
+        "to": "16:00",
+        "place": "tram-gate-occator"
+      },
+      "pitch": "Fresh Wednesday rotation—the sleep tags stay up until two o'clock today. Walk the annex corridor for twenty minutes and bring me a clean count before anyone flips them?",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "She underlines the figure twice on her dispatch sheet. 'Eleven tags, verified before shift change. Now the board has to read it.'",
+        "refused": "She clips her pen back onto her collar. 'Understood—I'll send a junior driver down the hall.'",
+        "failed": "A corridor wash-bot bumped three tags off their hooks before you reached deck four. 'Of course the wash-bot picked today. Forget it—I'll pull the roster logs.'"
+      },
+      "done_effects": [
+        {
+          "type": "set_flag",
+          "flag": "door_tags_counted",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "adaeze-harsh-complaint-fallout",
+      "thread": "crater-quiet-hours",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "adaeze-quiet-hours-count",
+          "status": "refused",
+          "after_days": 5
+        }
+      ],
+      "blocks_request": [
+        "ishaan-carry-choir-notes",
+        "ishaan-hang-half-baffle"
+      ],
+      "title": "Trim the night lead's blanket noise complaint to afternoon hours",
+      "when_active": {
+        "days": [
+          "wed",
+          "thu"
+        ],
+        "from": "07:00",
+        "to": "16:00",
+        "place": "tram-gate-occator"
+      },
+      "pitch": "My night lead didn't stop at a tally—he drafted a complaint demanding the loft vents be bolted shut around the clock. Help me verify the eleven afternoon tags so we narrow this back to reasonable sleep hours.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She strikes two angry paragraphs off the draft and staples your eleven-door count underneath. 'Clean and narrow—just noon to eight. Thank you.'",
+        "refused": "She slides the harsh draft into the out-tray unchanged. 'Then the lead's version stands, and the whole annex hears about it.'",
+        "failed": "The night lead refused to hand over his draft sheet until morning dispatch. 'Stubborn mule—never mind, I'll rewrite it tonight.'"
+      },
+      "done_effects": [
+        {
+          "type": "set_flag",
+          "flag": "door_tags_counted",
+          "value": true
+        }
+      ],
+      "refuse_effects": [
+        {
+          "type": "place_notice",
+          "place": "tram-gate-occator",
+          "key": "quiet-hours-notice",
+          "text": "Posted at the tram gate: Crater night lead demands full 24-hour acoustic lockdown on Air Plant Annex."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "adaeze-rao",
+          "other": "ishaan-okafor",
+          "delta": -15,
+          "note": "Harsh night-lead complaint escalated the rift with the air plant."
+        }
+      ]
+    },
+    {
+      "id": "adaeze-submit-quiet-tally",
+      "thread": "crater-quiet-hours",
+      "step": 3,
+      "trust_min": 10,
+      "requires_any_request": [
+        {
+          "id": "adaeze-quiet-hours-count",
+          "status": "done",
+          "after_days": 3
+        },
+        {
+          "id": "adaeze-quiet-hours-retry",
+          "status": "done",
+          "after_days": 3
+        },
+        {
+          "id": "adaeze-harsh-complaint-fallout",
+          "status": "done",
+          "after_days": 3
+        }
+      ],
+      "blocks_request": [
+        "ishaan-carry-choir-notes",
+        "ishaan-choir-echo-rehearsal",
+        "ishaan-propose-half-baffle",
+        "ishaan-hang-half-baffle"
+      ],
+      "closes_requests": [
+        "ishaan-carry-choir-notes",
+        "ishaan-choir-echo-rehearsal",
+        "ishaan-propose-half-baffle"
+      ],
+      "title": "Hand the eleven-door tally to Kofi's board for quiet hours",
+      "when_active": {
+        "days": [
+          "wed",
+          "thu"
+        ],
+        "from": "07:00",
+        "to": "16:00",
+        "place": "tram-gate-occator"
+      },
+      "pitch": "Council operations board reviews shift-rest filings today. Walk this eleven-door tally across to Kofi's folder so we lock in Noon-to-Eight Quiet Hours over the loft.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "She checks the stamped board receipt and lets out a brisk nod. 'Approved—noon to eight quiet rule goes up next week. I'll mention your name to Kofi if you need an honest word on the Rings.'",
+        "refused": "She sets the folder flat on the desk. 'Fine. If you're hoping for a middle road with Ishaan, bring me numbers that keep my drivers asleep.'",
+        "failed": "The board clerk misrouted the tally into the freight tariffs bin. 'Typical—I'll march it back in myself tomorrow.'",
+        "closed": "She taps her wrist slate calmly. 'Loft matter's already settled another way—filing stays in the drawer.'"
+      },
+      "done_effects": [
+        {
+          "type": "adjust_trust",
+          "person": "ishaan-okafor",
+          "other": "$player",
+          "delta": -20,
+          "note": "Backed crater quiet hours over the dry-filter choir."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "adaeze-rao",
+          "other": "ishaan-okafor",
+          "delta": -15,
+          "note": "Pushed strict quiet hours through the board."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "ishaan-okafor",
+          "other": "adaeze-rao",
+          "delta": -15,
+          "note": "Loft choir shut down by crater quiet-hours order."
+        },
+        {
+          "type": "introduction",
+          "target": "kofi-venkataraman",
+          "trust_delta": 8,
+          "note": "Adaeze put in a good word with Kofi after your clean shift-rest filing."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "ishaan-okafor",
+          "text": "Heard you walked Adaeze's eleven-door tally straight to the board. Enjoy the dead quiet—my headphones stay on whenever you pass the grates.",
+          "topics": [
+            "adaeze",
+            "quiet",
+            "choir",
+            "loft"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "adaeze-post-quiet-placard",
+      "thread": "crater-quiet-hours",
+      "step": 4,
+      "requires_request": [
+        {
+          "id": "adaeze-submit-quiet-tally",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "blocks_request": [
+        "ishaan-choir-echo-rehearsal",
+        "ishaan-hang-half-baffle"
+      ],
+      "title": "Bolt the Noon-to-Eight Quiet Hours placard on the annex corridor",
+      "when_active": {
+        "days": [
+          "wed",
+          "thu"
+        ],
+        "from": "07:00",
+        "to": "16:00",
+        "place": "tram-gate-occator"
+      },
+      "pitch": "The stamped enamel quiet-hours placard came back from printing. Fifteen minutes bolting it cleanly along the annex hallway closes the whole dispute.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "Four corner rivets bite clean into the bulkhead. Adaeze tests the edge with one gloved thumb. 'Done. My night crew gets real sleep, and if you ever need a records reference, my stamp is good anywhere on the Rings.'",
+        "refused": "She tucks the enamel sign under her arm. 'No bother—I'll bolt it after the afternoon car clears.'",
+        "failed": "One anchor bolt sheared in the thin panelling and left the placard tilting sideways. 'Cheap alloy—I'll swap in steel bolts on evening check.'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "air-plant-annex",
+          "key": "loft-acoustic-notice",
+          "text": "Stamped civic placard on the annex corridor: Quiet Hours 12:00-20:00 daily — loft singing damped during crater crew sleep."
+        },
+        {
+          "type": "place_notice",
+          "place": "tram-gate-occator",
+          "key": "quiet-hours-notice",
+          "text": "Tram platform board: Noon-to-Eight Quiet Hours posted on Annex corridor; night-shift bunks hold steady sleep."
+        },
+        {
+          "type": "reference",
+          "issuer": "adaeze-rao",
+          "skill_id": "records",
+          "note": "Adaeze vouched for your clean, verifiable shift tally for the Occator board."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "kofi-venkataraman",
+          "text": "Saw that quiet-hours placard bolted cleanly along the annex hall. First shift grievance in months that settled without a budget hearing.",
+          "topics": [
+            "quiet",
+            "placard",
+            "adaeze",
+            "annex"
+          ]
+        }
+      ]
     }
   ]
 }

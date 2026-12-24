@@ -81,6 +81,11 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("person_request_updated", _apply_person_request_updated)
     event_log.register("player_question_answered", _apply_player_question_answered)
     event_log.register("person_exchange_recorded", _apply_person_exchange_recorded)
+    event_log.register("place_notice_set", _apply_place_notice_set)
+    event_log.register("player_item_granted", _apply_player_item_granted)
+    event_log.register("thread_flag_set", _apply_thread_flag_set)
+    event_log.register("thread_remark_queued", _apply_thread_remark_queued)
+    event_log.register("thread_remark_spoken", _apply_thread_remark_spoken)
     event_log.register("person_woken", _apply_noop)
     event_log.register("improvised_attempt_applied", _apply_noop)
     event_log.register("action_executed", _apply_action_executed)
@@ -437,7 +442,7 @@ def _apply_person_request_raised(conn: sqlite3.Connection, event: dict[str, Any]
         "SELECT status FROM person_requests WHERE request_id = ?",
         (rid,),
     ).fetchone()
-    if existing is not None and existing["status"] in ("done", "refused", "failed", "accepted"):
+    if existing is not None and existing["status"] in ("done", "refused", "failed", "accepted", "closed", "drifted"):
         return
     conn.execute(
         """
@@ -458,7 +463,7 @@ def _apply_person_request_updated(conn: sqlite3.Connection, event: dict[str, Any
         (rid,),
     ).fetchone()
     raised_at = existing["raised_at"] if existing is not None else event["sim_time"]
-    resolved_at = event["sim_time"] if status in ("done", "refused", "failed") else None
+    resolved_at = event["sim_time"] if status in ("done", "refused", "failed", "closed", "drifted") else None
     conn.execute(
         """
         INSERT OR REPLACE INTO person_requests (
@@ -474,6 +479,94 @@ def _apply_person_request_updated(conn: sqlite3.Connection, event: dict[str, Any
             str(p.get("outcome_text") or ""),
             int(event["seq"]),
         ),
+    )
+
+
+def _apply_place_notice_set(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO place_notices (
+            place_id, notice_key, text, source_request_id, updated_at, updated_event_seq
+        ) VALUES (?, ?, ?, ?, ?, ?)
+        """,
+        (
+            str(p["place_id"]),
+            str(p["notice_key"]),
+            str(p["text"]),
+            p.get("source_request_id"),
+            event["sim_time"],
+            int(event["seq"]),
+        ),
+    )
+
+
+def _apply_player_item_granted(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO player_items (
+            player_id, item_id, label, note, source_person_id, source_request_id, granted_at, created_event_seq
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """,
+        (
+            str(p["player_id"]),
+            str(p["item_id"]),
+            str(p["label"]),
+            str(p.get("note") or ""),
+            p.get("source_person_id"),
+            p.get("source_request_id"),
+            event["sim_time"],
+            int(event["seq"]),
+        ),
+    )
+
+
+def _apply_thread_flag_set(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO thread_flags (flag, value_json, updated_at, updated_event_seq)
+        VALUES (?, ?, ?, ?)
+        """,
+        (
+            str(p["flag"]),
+            canonical_json(p.get("value")),
+            event["sim_time"],
+            int(event["seq"]),
+        ),
+    )
+
+
+def _apply_thread_remark_queued(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    conn.execute(
+        """
+        INSERT OR REPLACE INTO thread_remarks (
+            id, person_id, request_id, text, topics_json, spoken_at, spoken_to_player_id, created_at, created_event_seq
+        ) VALUES (?, ?, ?, ?, ?, NULL, NULL, ?, ?)
+        """,
+        (
+            str(p["remark_id"]),
+            str(p["person_id"]),
+            str(p["request_id"]),
+            str(p["text"]),
+            canonical_json(p.get("topics") or []),
+            event["sim_time"],
+            int(event["seq"]),
+        ),
+    )
+
+
+def _apply_thread_remark_spoken(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    conn.execute(
+        """
+        UPDATE thread_remarks
+        SET spoken_at = ?, spoken_to_player_id = ?
+        WHERE id = ? AND spoken_at IS NULL
+        """,
+        (event["sim_time"], p.get("player_id"), str(p["remark_id"])),
     )
 
 

@@ -29,14 +29,22 @@ from methuselah.content_loader import ContentValidationError, load_content_bundl
 from methuselah.db import close_connection, connect, init_schema, reset_derived_tables, snapshot_derived_state
 from methuselah.details_and_requests import (
     SAFE_INVENTION_SUBJECTS,
+    TERMINAL_REQUEST_STATUSES,
+    apply_request_effects,
+    check_request_conditions,
     encode_stored_detail,
     find_request_by_id,
+    fire_thread_drift,
     is_request_active_now,
+    is_request_eligible,
     person_details_list,
     person_remembered_answers,
     person_request_states,
     person_requests_defs,
     person_visible_requests,
+    pick_answerable_request,
+    scene_noticed_requests,
+    schedule_initial_thread_drifts,
     validate_person_detail,
 )
 from methuselah.events import EventLog
@@ -1262,6 +1270,9 @@ class Engine:
                 else:
                     opening_text = opening_text.replace("\n\nAt the last one, the loader goes still.", "")
 
+            # Schedule slow autonomous world drift for untouched multi-step life threads
+            schedule_initial_thread_drifts(self.conn, self.log, start_time=start_time)
+
             self._update_real_clock_anchor()
 
         out_new: dict[str, Any] = {
@@ -1625,6 +1636,15 @@ class Engine:
                 self.log,
                 sim_time=due_time,
                 payload=p,
+            )
+            return
+
+        if kind == "thread_drift":
+            fire_thread_drift(
+                self.conn,
+                self.log,
+                request_id=str(p["request_id"]),
+                due_time=due_time,
             )
             return
 
@@ -3991,8 +4011,19 @@ class Engine:
                     raise RefusalError("The person who made that request is no longer here")
                 states = person_request_states(self.conn, str(npc_row["id"]))
                 st = states.get(req_id)
-                if st is not None and st["status"] in ("done", "refused", "failed"):
+                if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
                     raise RefusalError(f"Request '{req_id}' is already {st['status']}")
+                ok_cond, cond_reason = check_request_conditions(
+                    self.conn,
+                    npc_row,
+                    rd,
+                    player_id=player["id"],
+                    place_id=player["location_id"],
+                    sim_time=now,
+                    check_schedule=(st is None),
+                )
+                if not ok_cond:
+                    raise RefusalError(f"Request '{req_id}' is no longer available ({cond_reason})")
                 cost = rd.get("cost") if isinstance(rd.get("cost"), dict) else {}
                 reward = rd.get("reward") if isinstance(rd.get("reward"), dict) else {}
                 cost_money = int(cost.get("money", 0) or 0)
@@ -4082,6 +4113,16 @@ class Engine:
                         "outcome_text": done_line,
                     },
                 )
+                eff_summary = apply_request_effects(
+                    self.conn,
+                    self.log,
+                    npc_row=npc_row,
+                    rd=rd,
+                    player_id=player["id"],
+                    place_id=player["location_id"],
+                    sim_time=now,
+                    outcome_kind="done",
+                )
                 result = {
                     "request_id": req_id,
                     "title": str(rd.get("title") or req_id),
@@ -4090,6 +4131,7 @@ class Engine:
                     "outcome": done_line,
                     "cost": {"money": cost_money, "minutes": cost_minutes},
                     "reward": {"money": paid_reward, "trust_delta": trust_delta},
+                    "effects": eff_summary,
                     "balance": account_balance(self.conn, player["id"]),
                     "summary": done_line,
                 }
@@ -4240,6 +4282,7 @@ class Engine:
                 for req in person_visible_requests(
                     self.conn,
                     prow,
+                    viewer_id=player["id"],
                     place_id=player["location_id"] if here else None,
                     sim_time=now,
                     include_unraised=False,
@@ -4248,6 +4291,24 @@ class Engine:
                     req_copy["person"] = pid if pid in met_ids else prow["opaque_ref"]
                     req_copy["person_name"] = prow["name"] if pid in met_ids else prow["opaque_ref"]
                     out_reqs.append(req_copy)
+            noticed_here = scene_noticed_requests(self.conn, player["id"], player["location_id"], now)
+            seen_rids = {r["id"] for r in out_reqs}
+            for nr in noticed_here:
+                if nr["id"] not in seen_rids:
+                    out_reqs.append(
+                        {
+                            "id": nr["id"],
+                            "title": nr["title"],
+                            "status": "noticed",
+                            "spoken": False,
+                            "scene_cue": nr["cue"],
+                            "cost": nr["cost"],
+                            "reward": nr["reward"],
+                            "person": nr["person"],
+                            "person_name": nr["person"],
+                            "active_now": True,
+                        }
+                    )
             return project_output_for_viewer(
                 self.conn,
                 player["id"],
@@ -4272,10 +4333,19 @@ class Engine:
                 raise RefusalError("Unknown request")
             states = person_request_states(self.conn, str(npc_row["id"]))
             st = states.get(str(rd["id"]))
-            if st is None and not is_request_active_now(rd, place_id=player["location_id"], sim_time=now):
-                raise RefusalError("Unknown request")
-            if st is not None and st["status"] in ("done", "refused", "failed"):
+            if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
                 raise RefusalError(f"That request is already {st['status']}.")
+            ok_cond, _ = check_request_conditions(
+                self.conn,
+                npc_row,
+                rd,
+                player_id=player["id"],
+                place_id=player["location_id"],
+                sim_time=now,
+                check_schedule=(st is None),
+            )
+            if not ok_cond:
+                raise RefusalError("Unknown request")
             cost = rd.get("cost") if isinstance(rd.get("cost"), dict) else {}
             reward = rd.get("reward") if isinstance(rd.get("reward"), dict) else {}
             cost_money = int(cost.get("money", 0) or 0)
@@ -4331,10 +4401,21 @@ class Engine:
             states = person_request_states(self.conn, str(npc_row["id"]))
             st = states.get(str(rd["id"]))
             here = npc_row["status"] == "alive" and npc_loc == player["location_id"]
-            if st is None and (not here or not is_request_active_now(rd, place_id=player["location_id"], sim_time=now)):
-                raise RefusalError("Unknown request")
-            if st is not None and st["status"] in ("done", "refused", "failed"):
+            if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
                 raise RefusalError(f"That request is already {st['status']}.")
+            ok_cond, _ = check_request_conditions(
+                self.conn,
+                npc_row,
+                rd,
+                player_id=player["id"],
+                place_id=player["location_id"] if here else None,
+                sim_time=now,
+                check_schedule=(st is None),
+            )
+            if st is None and (not here or not ok_cond):
+                raise RefusalError("Unknown request")
+            if st is not None and not ok_cond and status == "failed":
+                raise RefusalError("That request is no longer active.")
             outcomes = rd.get("outcomes") if isinstance(rd.get("outcomes"), dict) else {}
             outcome_text = str(outcomes.get(status) or f"Request '{rd.get('title') or rd['id']}' marked {status}.")
             self.log.append(
@@ -4350,6 +4431,16 @@ class Engine:
                     "outcome_text": outcome_text,
                 },
             )
+            eff_summary = apply_request_effects(
+                self.conn,
+                self.log,
+                npc_row=npc_row,
+                rd=rd,
+                player_id=player["id"],
+                place_id=player["location_id"],
+                sim_time=now,
+                outcome_kind=status,
+            )
             self._update_real_clock_anchor()
             out = {
                 "request_id": str(rd["id"]),
@@ -4357,6 +4448,7 @@ class Engine:
                 "person": person_ref_token(str(npc_row["id"])),
                 "status": status,
                 "outcome": outcome_text,
+                "effects": eff_summary,
                 "time": now,
             }
             return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
@@ -4377,12 +4469,14 @@ class Engine:
             npc = self._resolve_person(person_query, prefer_here=True)
             now = self._current_time()
             validate_live_interaction(self.conn, player, npc, sim_time=now, verb="talk")
-            defs = person_requests_defs(npc)
-            chosen_req = None
-            if request_id:
-                chosen_req = next((r for r in defs if str(r.get("id")) == request_id), None)
-            if chosen_req is None and defs:
-                chosen_req = defs[0]
+            chosen_req = pick_answerable_request(
+                self.conn,
+                npc,
+                player_id=player["id"],
+                place_id=player["location_id"],
+                sim_time=now,
+                request_id=request_id,
+            )
             question_text = str((chosen_req or {}).get("ask_player") or "A question they asked you")
             req_id_val = str(chosen_req["id"]) if chosen_req else None
             next_ans_num = int(get_meta(self.conn, "next_answer_num", "1") or "1")

@@ -417,7 +417,8 @@
         "done": "She cups the warm tin between both palms and smiles softly. 'Real ginger. Thank you—stay a minute if you like.'",
         "refused": "She folds her hands neatly. 'Don't trouble yourself. I can stretch later.'",
         "failed": "She sips politely and hides a wince. 'Lukewarm mint. Kind of you anyway.'"
-      }
+      },
+      "min_day": 2
     }
   ]
 }

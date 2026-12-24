@@ -346,7 +346,8 @@
         "done": "She scratches a sharp white arc on the steel table. 'Clean line. Six scrip, straight.'",
         "refused": "She brushes dust off her apron. 'Soapstone stubs still mark steel.'",
         "failed": "She flicks the pastel stick in half. 'Kids' chalk. Melts in two seconds near a torch.'"
-      }
+      },
+      "min_day": 5
     }
   ]
 }
