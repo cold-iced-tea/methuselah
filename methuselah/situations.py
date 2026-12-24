@@ -3122,6 +3122,44 @@ def is_lead_action(action: dict[str, Any], bindings: dict[str, dict[str, str]], 
     return len(_extract_unlearned_target_facts(conds, bindings, player_id)) > 0
 
 
+def _lead_topic_matches_action(
+    raised_topic: str,
+    action: dict[str, Any],
+    bindings: dict[str, dict[str, str]],
+    conn: sqlite3.Connection,
+    player_id: str,
+) -> bool:
+    """Return True if a substantive topic raised by the player points to this lead action."""
+    from methuselah.knowledge import topic_matches
+
+    topic_s = (raised_topic or "").strip()
+    if not topic_s:
+        return False
+    lead_topics = action.get("lead_topics")
+    if isinstance(lead_topics, list) and lead_topics:
+        return any(topic_matches(str(lt), topic_s) for lt in lead_topics if str(lt).strip())
+
+    # Fallback for custom/fixture actions without explicit lead_topics: require matching
+    # substantive non-generic subject words from the action id/label (excluding person/place names).
+    generic = {
+        "talk", "ask", "question", "check", "pull", "press", "inspect", "read", "look",
+        "about", "with", "from", "into", "their", "there", "where", "when", "what",
+        "public", "file", "files", "open", "work", "here", "person", "place",
+    }
+    excluded_words: set[str] = set()
+    for role_val in bindings.values():
+        if isinstance(role_val, dict) and role_val.get("type") in ("person", "place"):
+            lbl = str(role_val.get("label") or role_val.get("id") or "").lower()
+            excluded_words.update(re.findall(r"[a-z0-9]+", lbl))
+    label = render_prose(str(action.get("label") or action.get("id") or ""), bindings, conn, player_id)
+    subj_words = [
+        w
+        for w in re.findall(r"[a-z0-9]+", f"{action.get('id', '')} {label}".lower())
+        if len(w) >= 4 and w not in generic and w not in excluded_words
+    ]
+    return any(topic_matches(w, topic_s) for w in set(subj_words))
+
+
 def is_lead_pointed(
     conn: sqlite3.Connection,
     *,
@@ -3130,9 +3168,9 @@ def is_lead_pointed(
     player_id: str,
     place_id: str,
 ) -> bool:
-    """Check whether a trace, sign, or conversation has pointed the player to this lead action.
+    """Check whether a trace seen, fact learned, or topic raised has pointed the player to this lead.
 
-    Knowing a place exists is NOT enough.
+    Greeting someone or knowing a place exists is NEVER enough.
     """
     # Explicit `lead_pointed_by` list on action (used by acceptance fixtures)
     if "lead_pointed_by" in action:
@@ -3149,16 +3187,20 @@ def is_lead_pointed(
         ).fetchall()
     }
     target_facts = _extract_unlearned_target_facts(action.get("if", []), bindings, player_id)
-    with_id = resolve_ref(action.get("with"), bindings, player_id) if action.get("with") else None
     at_id = resolve_ref(action.get("at"), bindings, player_id) if action.get("at") else None
 
     if action["id"] in pointed:
         return True
-    if with_id and (f"person:{with_id}" in pointed or with_id in pointed):
-        return True
     for fid in target_facts:
         if f"fact:{fid}" in pointed or fid in pointed:
             return True
+
+    # Check if any topic the player explicitly raised in conversation points to this lead
+    for key in pointed:
+        if key.startswith("topic:"):
+            raised = key[len("topic:") :].strip()
+            if raised and _lead_topic_matches_action(raised, action, bindings, conn, player_id):
+                return True
 
     # Check if any public trace seen at this place points to one of the target facts
     for fid in target_facts:
@@ -3176,21 +3218,40 @@ def is_lead_pointed(
         if row is not None:
             return True
 
-    # Check if player already learned any fact whose `about` overlaps with this action's target/person/place
-    known_rows = conn.execute(
-        """
-        SELECT f.about_json FROM knowledge_claims c
-        JOIN facts f ON f.id = c.fact_id
-        WHERE c.person_id = ?
-        """,
-        (player_id,),
-    ).fetchall()
-    for kr in known_rows:
-        about = set(json.loads(kr["about_json"]))
-        if with_id and with_id in about:
-            return True
-        if at_id and at_id in about:
-            return True
+    # Check if the player learned a related fact pointing to this lead's target entity:
+    # - A fact from the same situation that shares a non-place entity with the target fact(s), OR
+    # - A ship-related fact that shares both the ship and this action's place (e.g. inspection claim -> port filing).
+    # Sharing only a public place (like civic-registry or port-office) or an unrelated identity fact is NOT enough.
+    place_ids = {str(r["id"]) for r in conn.execute("SELECT id FROM places").fetchall()}
+    ship_ids = {str(r["id"]) for r in conn.execute("SELECT id FROM ships").fetchall()}
+    situation_fact_ids = {
+        str(b["id"])
+        for b in bindings.values()
+        if isinstance(b, dict) and b.get("type") == "fact" and b.get("id")
+    }
+    target_non_place_about: set[str] = set()
+    for fid in target_facts:
+        frow = conn.execute("SELECT about_json FROM facts WHERE id = ?", (fid,)).fetchone()
+        if frow is not None:
+            target_non_place_about.update(set(json.loads(frow["about_json"])) - place_ids)
+
+    if target_non_place_about:
+        known_rows = conn.execute(
+            """
+            SELECT c.fact_id, f.about_json FROM knowledge_claims c
+            JOIN facts f ON f.id = c.fact_id
+            WHERE c.person_id = ?
+            """,
+            (player_id,),
+        ).fetchall()
+        for kr in known_rows:
+            fid = str(kr["fact_id"])
+            full_about = set(json.loads(kr["about_json"]))
+            non_place_about = full_about - place_ids
+            if fid in situation_fact_ids and (non_place_about & target_non_place_about):
+                return True
+            if at_id and at_id in full_about and (non_place_about & ship_ids & target_non_place_about):
+                return True
 
     return False
 

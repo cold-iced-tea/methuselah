@@ -77,7 +77,7 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("dialogue_told", _apply_noop)
     event_log.register("person_woken", _apply_noop)
     event_log.register("improvised_attempt_applied", _apply_noop)
-    event_log.register("action_executed", _apply_noop)
+    event_log.register("action_executed", _apply_action_executed)
     event_log.register("chance_rolled", _apply_noop)
     from methuselah.obligations import register_obligation_handlers
     register_obligation_handlers(event_log)
@@ -91,6 +91,84 @@ def _apply_dialogue_talked(conn: sqlite3.Connection, event: dict[str, Any]) -> N
     from methuselah.conversation import apply_dialogue_talked
 
     apply_dialogue_talked(conn, event)
+
+
+def _apply_action_executed(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    """Record observations disclosed by non-situation actions (e.g. hull inspection) as learned facts."""
+    p = event["payload"]
+    if not p.get("succeeded") or p.get("situation_id") is not None:
+        return
+    act_id = str(p.get("action_id") or "")
+    if not act_id.startswith("inspect-hull-"):
+        return
+    actor_id = str(event.get("actor_id") or "")
+    if not actor_id:
+        return
+    ship_id = act_id[len("inspect-hull-") :]
+    ship = conn.execute("SELECT id, name FROM ships WHERE id = ?", (ship_id,)).fetchone()
+    if ship is None:
+        return
+    attr = conn.execute(
+        "SELECT value_json FROM attributes WHERE subject_id = ? AND key = 'seal_repaired'",
+        (ship_id,),
+    ).fetchone()
+    repaired = bool(json.loads(attr["value_json"])) if attr is not None else False
+    fact_id = f"obs:inspect-hull-{ship_id}-repaired" if repaired else f"obs:inspect-hull-{ship_id}"
+    if repaired:
+        summary = (
+            f"The plating and newly fitted door gasket on {ship['name']} sit tight and evenly dogged."
+        )
+    else:
+        summary = (
+            f"In dock the cargo door of {ship['name']} sits closed behind its clamps; "
+            f"the tag stamped beside the coaming is dated before her last run."
+        )
+    existing_fact = conn.execute("SELECT opaque_ref FROM facts WHERE id = ?", (fact_id,)).fetchone()
+    if existing_fact is None:
+        cur_num = int(get_meta(conn, "next_note_ref_num", "1") or "1")
+        opaque_ref = f"note-{cur_num}"
+        _set_meta(conn, "next_note_ref_num", str(cur_num + 1))
+        conn.execute(
+            """
+            INSERT INTO facts (
+                id, opaque_ref, category, visibility, subject_id, situation_id, about_json,
+                summary, is_true, details_json, created_event_seq, updated_event_seq
+            ) VALUES (?, ?, 'observation', 'hidden', ?, NULL, ?, ?, 1, '{}', ?, ?)
+            """,
+            (
+                fact_id,
+                opaque_ref,
+                ship_id,
+                canonical_json([ship_id]),
+                summary,
+                event["seq"],
+                event["seq"],
+            ),
+        )
+    already = conn.execute(
+        "SELECT 1 FROM knowledge_claims WHERE person_id = ? AND fact_id = ? LIMIT 1",
+        (actor_id, fact_id),
+    ).fetchone()
+    if already is None:
+        loc = str(event.get("location_id") or "")
+        src_detail = f"witnessed:{loc}" if loc else "witnessed"
+        conn.execute(
+            """
+            INSERT INTO knowledge_claims (
+                person_id, fact_id, belief, belief_bool, confidence, is_accurate,
+                source_type, source_detail, source_person_id, keep_source_private,
+                willing_when_json, source_event_seq, learned_at
+            ) VALUES (?, ?, ?, 1, 'certain', 1, 'witnessed', ?, NULL, 0, NULL, ?, ?)
+            """,
+            (
+                actor_id,
+                fact_id,
+                summary,
+                src_detail,
+                event["seq"],
+                event["sim_time"],
+            ),
+        )
 
 
 def _set_meta(conn: sqlite3.Connection, key: str, value: str) -> None:

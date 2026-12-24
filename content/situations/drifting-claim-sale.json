@@ -72,7 +72,8 @@
   "actions": [
     {
       "id": "inspect-prospectus",
-      "label": "Press $broker at $exchange on the orbital drift chart for $claim",
+      "label": "Check the orbital chart and prospectus for $claim with $broker at $exchange",
+      "lead_topics": ["prospectus", "drift", "orbital", "orbit", "chart"],
       "at": "$exchange",
       "with": "$broker",
       "if": [
@@ -88,6 +89,7 @@
     {
       "id": "pull-telemetry-docket",
       "label": "Ask $port_clerk at $port_office for the telemetry log on $claim",
+      "lead_topics": ["telemetry", "rig", "uptime", "transmitting", "beacon"],
       "at": "$port_office",
       "with": "$port_clerk",
       "if": [
@@ -101,7 +103,8 @@
     },
     {
       "id": "talk-holder-debt",
-      "label": "Ask $holder at $bunks why the $claim stake is up for quick sale",
+      "label": "Ask $holder at $bunks about selling the $claim stake",
+      "lead_topics": ["debt", "seizure", "receipts", "selling", "quick sale", "note due"],
       "at": "$bunks",
       "with": "$holder",
       "if": [
@@ -115,7 +118,8 @@
     },
     {
       "id": "ask-berth-concession",
-      "label": "Ask $liaison at $hiring_hall about off-world berth concession talks",
+      "label": "Ask $liaison at $hiring_hall about dock capacity inquiries",
+      "lead_topics": ["concession", "patrol", "off-world", "dock sale", "capacity"],
       "at": "$hiring_hall",
       "with": "$liaison",
       "if": [

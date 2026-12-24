@@ -165,6 +165,36 @@ class SealedNarratorTests(unittest.TestCase):
 
         sit_path = content_b / "situations" / "leaking-cargo-seal.json"
         sit = json.loads(sit_path.read_text(encoding="utf-8"))
+        sit.setdefault("actions", []).append(
+            {
+                "id": "probe-extra-contraband-lead",
+                "label": "Ask Wanjiru about the hidden survey beacons",
+                "lead_topics": ["survey beacons", "contraband"],
+                "at": "$counter",
+                "with": "$creditor",
+                "if": [
+                    {
+                        "type": "not",
+                        "cond": {
+                            "type": "person_knows",
+                            "person": "$player",
+                            "fact": "secret-extra-contraband-manifest",
+                        },
+                    }
+                ],
+                "cost": {"money": 0, "minutes": 10},
+                "effects": [
+                    {
+                        "type": "learn_fact",
+                        "who": "$player",
+                        "fact": "secret-extra-contraband-manifest",
+                        "source": "told_by:$creditor",
+                        "keep_source_private": True,
+                    }
+                ],
+                "refusal": "Nothing more on that.",
+            }
+        )
         sit.setdefault("pressures", []).append(
             {
                 "after": "30m",
@@ -224,9 +254,17 @@ class SealedNarratorTests(unittest.TestCase):
             run_both("ledger", json_mode=jm)
             run_both("history", json_mode=jm)
 
-        # Conversations including asking about the secret that exists ONLY in Save B vs an unknown subject
-        for topic in ("hello", "noodles", "contraband manifest", "survey beacons", "purple elephants"):
+        # Conversations including greeting and asking about unrelated subjects;
+        # greeting Wanjiru must NOT unlock the extra lead action in Save B!
+        for topic in ("hello", "noodles", "purple elephants"):
             run_both("talk", "watchful", "--topic", topic, json_mode=True)
+            run_both("talk", "Wanjiru", "--topic", topic, json_mode=False)
+            run_both("act", json_mode=True)
+            run_both("scene", json_mode=True)
+
+        # Asking about the secret that exists ONLY in Save B (guarded by trust>=60) stays identical
+        for topic in ("contraband manifest", "survey beacons"):
+            run_both("talk", "Wanjiru", "--topic", topic, json_mode=True)
             run_both("talk", "Wanjiru", "--topic", topic, json_mode=False)
 
         # Wait 1h so Save B fires its extra hidden offscreen transfer & hidden fact at 30m!
@@ -330,6 +368,122 @@ class SealedNarratorTests(unittest.TestCase):
         self.assertNotEqual(ra_rev.stdout, rb_rev.stdout, "Saves should diverge once the secret is legitimately revealed")
         self.assertIn("0.2", ra_rev.stdout)
         self.assertIn("sound", rb_rev.stdout.lower())
+
+    def test_paired_saves_greeting_everyone_and_listing_actions_stays_identical(self) -> None:
+        """Thirteenth additions Part 1: greeting every resident across rooms and listing actions stays identical and leak-free."""
+        content_a = self.scratch / "greet_a"
+        content_b = self.scratch / "greet_b"
+        shutil.copytree(CONTENT_DIR, content_a)
+        shutil.copytree(CONTENT_DIR, content_b)
+
+        # Save A has NO altered-death-record situation; Save B has altered-death-record intact.
+        # Until the player actually raises a topic, learns a fact, or sees a public trace pointing to it,
+        # walking across rooms, greeting EVERY resident, and listing `act` / `scene` must be byte-for-byte identical!
+        (content_a / "situations" / "altered-death-record.json").unlink()
+
+        save_a = self.scratch / "greet_a.db"
+        save_b = self.scratch / "greet_b.db"
+        self.assertEqual(
+            _cli(save_a, "new", "--sealed", "--seed", "102", "--clock", "test", "--player", "Alex", "--content", str(content_a)).returncode,
+            0,
+        )
+        self.assertEqual(
+            _cli(save_b, "new", "--sealed", "--seed", "102", "--clock", "test", "--player", "Alex", "--content", str(content_b)).returncode,
+            0,
+        )
+
+        def run_both(*args: str, json_mode: bool = True) -> dict[str, Any]:
+            ra = _cli(save_a, *args, json_mode=json_mode)
+            rb = _cli(save_b, *args, json_mode=json_mode)
+            self.assertEqual(ra.returncode, rb.returncode, f"rc mismatch on {args}: {ra.returncode} vs {rb.returncode}")
+            self.assertEqual(
+                ra.stdout,
+                rb.stdout,
+                f"Diverged on {args} (json={json_mode}):\n--- A ---\n{ra.stdout}\n--- B ---\n{rb.stdout}",
+            )
+            self._assert_zero_leaks(save_b, rb, f"greet_pair {args}")
+            return json.loads(rb.stdout)["data"] if json_mode and rb.returncode == 0 else {}
+
+        # Advance to 08:30 so Civic Registry, Port Office, Hiring Hall, Claims Exchange, Repair Yard, and Plaza are active.
+        run_both("wait", "100m", "--through", json_mode=True)
+
+        route = [
+            None,  # Wanjiru's Counter
+            "old-company-decks-3",
+            "wanjiru-counter",
+            "docks-concourse",
+            "hiring-hall",
+            "docks-concourse",
+            "port-office",
+            "claims-exchange",
+            "port-office",
+            "docks-concourse",
+            "inner-rings-commons",
+            "middle-rings-plaza",
+            "civic-registry",
+            "middle-rings-plaza",
+            "clinic-spinning-ward",
+        ]
+        greeted_people: set[str] = set()
+        forbidden_unpointed_leads = {
+            "inspect-registry-note",
+            "talk-petitioner-bench",
+            "ask-intake-witness",
+            "talk-heir-mail",
+            "check-counter-slate",
+            "talk-former-hand",
+            "ask-berth-concession",
+            "talk-holder-debt",
+            "ask-repair-quote",
+        }
+        for step in route:
+            if step is not None:
+                run_both("move", step, json_mode=True)
+            sc = run_both("scene", json_mode=True)
+            acts_before = run_both("act", json_mode=True)
+            for a in acts_before.get("actions", []):
+                self.assertNotIn(a["id"], forbidden_unpointed_leads, f"Unpointed lead before greeting at {step}: {a}")
+
+            # Greet every person present in this room
+            for p in sc.get("people", []):
+                ref = p["ref"]
+                talk_data = run_both("talk", ref, "--topic", "hello", json_mode=True)
+                greeted_people.add(talk_data["person"]["id"])
+
+            # Immediately list actions and inspect scene in both JSON and text modes
+            acts_after = run_both("act", json_mode=True)
+            run_both("act", json_mode=False)
+            sc_after = run_both("scene", json_mode=True)
+            for a in acts_after.get("actions", []):
+                self.assertNotIn(a["id"], forbidden_unpointed_leads, f"Greeting unlocked unpointed lead at {step}: {a}")
+            for a in sc_after.get("actions", []):
+                self.assertNotIn(a["id"], forbidden_unpointed_leads, f"Greeting unlocked lead in scene at {step}: {a}")
+
+        # Verify we actually greeted the key people whose leads previously leaked!
+        self.assertTrue(
+            {"mirembe-castellanos", "leocadia-nwosu", "wanjiru-lindqvist"}.issubset(greeted_people),
+            f"Expected to greet key residents, greeted: {sorted(greeted_people)}",
+        )
+
+        # Also verify hull inspection records its observation as a learned note (Part 1 result summary rule)
+        save_hull = self.scratch / "hull_obs.db"
+        self.assertEqual(
+            _cli(save_hull, "new", "--sealed", "--seed", "31", "--clock", "test", "--player", "Dee").returncode,
+            0,
+        )
+        self.assertEqual(_cli(save_hull, "move", "berth-14").returncode, 0)
+        self.assertEqual(_cli(save_hull, "wait", "4h", "--through").returncode, 0)
+        p_hull = json.loads(_cli(save_hull, "act", "look at the cargo door", json_mode=True).stdout)["data"]["proposal_id"]
+        c_hull = json.loads(_cli(save_hull, "confirm", p_hull, "--by-player", "inspect the door", json_mode=True).stdout)["data"]
+        self.assertTrue(c_hull["result"]["facts_learned"], f"Expected hull inspection to record learned observation: {c_hull}")
+        hull_note = c_hull["result"]["facts_learned"][0]["note"]
+        sc_hull = json.loads(_cli(save_hull, "scene", json_mode=True).stdout)["data"]
+        self.assertTrue(any(n["note"] == hull_note for n in sc_hull["notes"]), f"Hull note missing from scene.notes: {sc_hull['notes']}")
+        r_why_hull = _cli(save_hull, "why", hull_note, json_mode=True)
+        self.assertEqual(r_why_hull.returncode, 0, r_why_hull.stdout)
+        self.assertIn("dated before her last run", r_why_hull.stdout)
+        self.assertEqual(_cli(save_hull, "check", json_mode=True).returncode, 0)
+        self.assertTrue(json.loads(_cli(save_hull, "check", json_mode=True).stdout)["data"]["ok"])
 
     # ---------- 2. Multi-Seed Sealed Campaigns (Standard, Death, Recast) ----------
 

@@ -1355,9 +1355,6 @@ def execute_talk(
         }
 
     mark_person_met(npc["id"])
-    mark_lead_pointed(f"person:{npc['id']}")
-    if topic:
-        mark_lead_pointed(f"topic:{topic.lower()}")
 
     # 1b. Tenth additions: Threats, lies, and insults are NOT keys!
     # They trigger the resident's reaction (trust loss, warning, port report, word spreading)
@@ -1543,6 +1540,8 @@ def execute_talk(
     )
 
     pure_greeting = is_pure_greeting(topic) and not newly_refused
+    if not pure_greeting and positive_text:
+        mark_lead_pointed(f"topic:{positive_text.lower()}")
     syn_tags = _synonym_tags_for_text(positive_text)
 
     # 4. Evaluate EVERY topic (both matching and gated) so storyteller sees the full picture

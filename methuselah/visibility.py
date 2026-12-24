@@ -955,6 +955,47 @@ def view_look(
 # ---------- Actions (`act`) ----------
 
 
+def _action_disclosure_allowed(
+    conn: sqlite3.Connection,
+    act: dict[str, Any],
+    bindings: dict[str, dict[str, str]],
+    *,
+    viewer_id: str,
+) -> bool:
+    """Enforce the single disclosure rule (`can_person_disclose_fact`) for actions with `told_by` effects."""
+    rendered_label = render_prose(str(act.get("label") or ""), bindings, conn, viewer_id)
+    effects = act.get("effects") or []
+    speakers_warned_by_player: set[str] = set()
+    for eff in effects:
+        etype = str(eff.get("type") or "").replace("-", "_")
+        if etype in ("learn_fact", "fact_learned"):
+            who_id = resolve_ref(eff.get("who"), bindings, viewer_id)
+            src_str = str(resolve_ref(eff.get("source") or "", bindings, viewer_id))
+            if src_str == f"told_by:{viewer_id}" and who_id and who_id != viewer_id:
+                speakers_warned_by_player.add(str(who_id))
+    for eff in effects:
+        etype = str(eff.get("type") or "").replace("-", "_")
+        if etype in ("learn_fact", "fact_learned"):
+            who_id = resolve_ref(eff.get("who"), bindings, viewer_id)
+            src_str = str(resolve_ref(eff.get("source") or "", bindings, viewer_id))
+            if who_id == viewer_id and src_str.startswith("told_by:"):
+                speaker_id = src_str.split(":", 1)[1].strip()
+                if speaker_id in speakers_warned_by_player:
+                    continue
+                fid = str(resolve_ref(eff.get("fact") or "", bindings, viewer_id))
+                ok_disclose, _ = can_person_disclose_fact(
+                    conn,
+                    speaker_id,
+                    viewer_id,
+                    fid,
+                    asked_topic=rendered_label,
+                    is_explicit_action=True,
+                )
+                if not ok_disclose:
+                    return False
+    return True
+
+
 def view_act_list(
     conn: sqlite3.Connection,
     viewer_id: str,
@@ -973,6 +1014,36 @@ def view_act_list(
     if storyteller:
         acts = raw_acts
     else:
+        # Enforce the single disclosure rule on listed actions too, so an action whose
+        # speaker will not disclose the fact never appears in `act` or `scene.actions`.
+        sit_cache: dict[str, tuple[dict[str, Any], dict[str, dict[str, str]]]] = {}
+        filtered_raw: list[dict[str, Any]] = []
+        for a in raw_acts:
+            sid = a.get("situation_id")
+            if sid:
+                if sid not in sit_cache:
+                    srow = conn.execute(
+                        "SELECT template_json, bindings_json FROM situations WHERE id = ?",
+                        (sid,),
+                    ).fetchone()
+                    if srow is not None:
+                        sit_cache[sid] = (
+                            json.loads(srow["template_json"]),
+                            json.loads(srow["bindings_json"]),
+                        )
+                cached = sit_cache.get(sid)
+                if cached is not None:
+                    tmpl, bnds = cached
+                    act_def = next(
+                        (x for x in tmpl.get("actions", []) if x.get("id") == a["id"]),
+                        None,
+                    )
+                    if act_def is not None and not _action_disclosure_allowed(
+                        conn, act_def, bnds, viewer_id=viewer_id
+                    ):
+                        continue
+            filtered_raw.append(a)
+
         met_ids = met_person_ids(conn, viewer_id)
         acts = [
             {
@@ -982,7 +1053,7 @@ def view_act_list(
                 "with": person_ref_for_viewer(conn, a["with"], met_ids) if a.get("with") else None,
                 "cost": a["cost"],
             }
-            for a in raw_acts
+            for a in filtered_raw
         ]
     return {
         "place": place_id,
@@ -1028,42 +1099,12 @@ def _check_action_visibility_and_preconditions(
         raise RefusalError("Conditions for that action are no longer met" if at_confirm else "Unknown action")
 
     # Finding 13: One disclosure rule across talk and equivalent actions.
-    # If this action has told_by:<speaker> learn_fact effects targeting the player (without
-    # the player simultaneously disclosing a warning/fact TO that speaker), enforce disclosure!
-    rendered_label = render_prose(str(act.get("label") or ""), bindings, conn, viewer_id)
-    effects = act.get("effects") or []
-    speakers_warned_by_player: set[str] = set()
-    for eff in effects:
-        etype = str(eff.get("type") or "").replace("-", "_")
-        if etype in ("learn_fact", "fact_learned"):
-            who_id = resolve_ref(eff.get("who"), bindings, viewer_id)
-            src_str = str(resolve_ref(eff.get("source") or "", bindings, viewer_id))
-            if src_str == f"told_by:{viewer_id}" and who_id and who_id != viewer_id:
-                speakers_warned_by_player.add(str(who_id))
-    for eff in effects:
-        etype = str(eff.get("type") or "").replace("-", "_")
-        if etype in ("learn_fact", "fact_learned"):
-            who_id = resolve_ref(eff.get("who"), bindings, viewer_id)
-            src_str = str(resolve_ref(eff.get("source") or "", bindings, viewer_id))
-            if who_id == viewer_id and src_str.startswith("told_by:"):
-                speaker_id = src_str.split(":", 1)[1].strip()
-                if speaker_id in speakers_warned_by_player:
-                    continue
-                fid = str(resolve_ref(eff.get("fact") or "", bindings, viewer_id))
-                ok_disclose, _ = can_person_disclose_fact(
-                    conn,
-                    speaker_id,
-                    viewer_id,
-                    fid,
-                    asked_topic=rendered_label,
-                    is_explicit_action=True,
-                )
-                if not ok_disclose:
-                    raise RefusalError(
-                        "They are not willing to share that with you yet"
-                        if at_confirm
-                        else "Unknown action"
-                    )
+    if not _action_disclosure_allowed(conn, act, bindings, viewer_id=viewer_id):
+        raise RefusalError(
+            "They are not willing to share that with you yet"
+            if at_confirm
+            else "Unknown action"
+        )
 
     cost = act.get("cost") or {}
     cost_money = int(cost.get("money", 0))
@@ -2675,6 +2716,27 @@ def project_output_for_viewer(
                     out[k] = projected_entries
                     continue
                 out[k] = _walk(v, key_name=str(k))
+            # If an inspect-hull confirmation returned facts_learned=[], surface the recorded
+            # observation note so every result summary disclosure is recorded and visible as learned.
+            if (
+                isinstance(out.get("action_id"), str)
+                and out["action_id"].startswith("inspect-hull-")
+                and out.get("succeeded") is True
+                and isinstance(out.get("facts_learned"), list)
+                and not out["facts_learned"]
+            ):
+                ship_id = out["action_id"][len("inspect-hull-") :]
+                for obs_fid in (f"obs:inspect-hull-{ship_id}-repaired", f"obs:inspect-hull-{ship_id}"):
+                    obs_claims = person_claims(conn, viewer_id, obs_fid)
+                    if obs_claims:
+                        obs_entry: dict[str, Any] = {
+                            "note": _note_for_fid(obs_fid),
+                            "statement": str(obs_claims[-1]["belief"]),
+                        }
+                        if not sealed:
+                            obs_entry["fact"] = obs_fid
+                        out["facts_learned"] = [obs_entry]
+                        break
             return out
         if isinstance(obj, list):
             return [_walk(item, key_name=key_name) for item in obj]

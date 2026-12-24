@@ -70,7 +70,8 @@
   "actions": [
     {
       "id": "talk-petitioner-bench",
-      "label": "Talk with $petitioner at $plaza about the estate closing deadline",
+      "label": "Talk with $petitioner at $plaza about the probate file",
+      "lead_topics": ["estate", "probate", "settlement", "deadline"],
       "at": "$plaza",
       "with": "$petitioner",
       "if": [
@@ -84,7 +85,8 @@
     },
     {
       "id": "inspect-registry-note",
-      "label": "Question $registrar at $registry about the $note and $ledger",
+      "label": "Ask $registrar at $registry about an entry in the $ledger",
+      "lead_topics": ["drop-box", "timestamp", "unsigned", "altered", "discrepancy", "inquiry"],
       "at": "$registry",
       "with": "$registrar",
       "if": [
@@ -99,7 +101,8 @@
     },
     {
       "id": "ask-intake-witness",
-      "label": "Ask $witness at $clinic about the day $petitioner woke",
+      "label": "Ask $witness at $clinic about $petitioner's intake",
+      "lead_topics": ["intake", "woke", "copy", "scan", "clinic"],
       "at": "$clinic",
       "with": "$witness",
       "if": [
@@ -113,7 +116,8 @@
     },
     {
       "id": "talk-heir-mail",
-      "label": "Ask $heir at $heir_desk why mail from $petitioner is redirected",
+      "label": "Ask $heir at $heir_desk about letters from $petitioner",
+      "lead_topics": ["mail", "letter", "letters", "redirected", "estranged"],
       "at": "$heir_desk",
       "with": "$heir",
       "if": [
