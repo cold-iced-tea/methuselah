@@ -2106,6 +2106,13 @@ class Engine:
             if heir_reply is not None:
                 entry = {"says": heir_reply["says"]} if not storyteller else heir_reply
                 resp.setdefault("topics", []).insert(0, entry)
+            from methuselah.appointments import missed_appointment_talk_reaction
+            missed_reply = missed_appointment_talk_reaction(
+                self.conn, self.log, player_id=str(player["id"]), npc_id=str(npc["id"]), sim_time=start_time
+            )
+            if missed_reply is not None:
+                resp.setdefault("topics", []).insert(0, missed_reply)
+                resp["missed_appointment"] = missed_reply
 
             # Fifteenth Part 5: Talk takes time (1m ordinary exchange; 3m for a longer story / quiet sit / comfort)
             norm_act_s = re.sub(r"[\s-]+", "_", str(act or "").strip().lower())
@@ -2423,6 +2430,9 @@ class Engine:
                     due_at = add_duration_spec(now, due)
                 except ValueError as exc:
                     raise RefusalError(str(exc)) from exc
+            else:
+                from methuselah.appointments import parse_promised_time
+                due_at = parse_promised_time(text, now_iso=now)
             self._validate_promise_add_live(player, npc, text=text, due_at=due_at, sim_time=now)
             return self._create_proposal(
                 action_type="promise_add",
@@ -2430,6 +2440,23 @@ class Engine:
                 params={"to_person_id": npc["id"], "text": text, "due_at": due_at},
                 cost={"money": 0, "minutes": 0},
             )
+
+    def appointment_list(self) -> dict[str, Any]:
+        """Return all open scheduled appointments in the exact words they were made in."""
+        from methuselah.appointments import list_open_appointments
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            pid = self._player_id()
+            appts = list_open_appointments(self.conn, pid)
+            return project_output_for_viewer(
+                self.conn, pid, {"appointments": appts, "time": self._current_time()}, storyteller=False
+            )
+
+    def appointment_go(self, appointment_id: str | None = None) -> dict[str, Any]:
+        """Go straight to an upcoming appointment, arrive on time, and play it as a scene."""
+        from methuselah.appointments import go_to_appointment
+        return go_to_appointment(self, appointment_id=appointment_id)
 
     def resolve_promise(self, promise_id: str, *, status: str, note: str = "") -> dict[str, Any]:
         if status not in ("kept", "broken"):
@@ -3796,6 +3823,19 @@ class Engine:
                     "text": safe_prom_text,
                     "summary": f"Recorded promise ({prom_id}) to {person_ref_token(promisee['id'])}: {safe_prom_text}",
                 }
+                from methuselah.appointments import attach_appointment_to_promise
+                appt_meta = attach_appointment_to_promise(
+                    self.conn,
+                    self.log,
+                    prom_id=prom_id,
+                    player_row=player,
+                    promisee_row=promisee,
+                    promised_words=safe_prom_text,
+                    due_at=params.get("due_at"),
+                    sim_time=now,
+                )
+                if appt_meta is not None:
+                    result["appointment"] = appt_meta
 
             elif atype == "job_take":
                 jid = params["job_id"]
@@ -4946,9 +4986,13 @@ class Engine:
                 if j["due_at"]:
                     due_items.append({"at": j["due_at"], "label": f"Job deadline: {j['title']}"})
 
+            from methuselah.appointments import due_next_appointment_items
+            appt_due = due_next_appointment_items(self.conn, pid)
+            appt_ids_in_due = {item["appointment_id"] for item in appt_due}
+            due_items.extend(appt_due)
             promises_out = view_promises(self.conn, pid, open_only=True, storyteller=False)["promises"]
             for pr in promises_out:
-                if pr.get("due_at"):
+                if pr.get("due_at") and pr["id"] not in appt_ids_in_due:
                     due_items.append({"at": pr["due_at"], "label": f"Promise: {pr['text']}"})
 
             ledger_data = view_ledger(self.conn, pid, storyteller=False)

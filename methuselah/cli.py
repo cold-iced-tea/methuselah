@@ -1174,6 +1174,12 @@ def _build_parser() -> argparse.ArgumentParser:
     p_show.add_argument("fact", nargs="+")
     p_show.add_argument("--to", dest="to_person", required=True)
 
+    p_appt = sub.add_parser("appointment")
+    ap_sub = p_appt.add_subparsers(dest="appt_cmd")
+    ap_sub.add_parser("list")
+    ap_go = ap_sub.add_parser("go")
+    ap_go.add_argument("appointment_id", nargs="?", default=None)
+
     p_rec = sub.add_parser("record")
     p_rec.add_argument("--with", dest="with_person", required=True)
     p_rec.add_argument("--text", default="")
@@ -1419,6 +1425,13 @@ def main(argv: list[str] | None = None) -> int:
                 data = eng.propose_tell(" ".join(args.person), fact_id=args.fact, reveal_source=args.reveal_source)
             elif cmd == "show":
                 data = eng.show_fact(" ".join(args.fact), to_person=args.to_person)
+            elif cmd == "appointment":
+                if args.appt_cmd in (None, "list"):
+                    data = eng.appointment_list()
+                elif args.appt_cmd == "go":
+                    data = eng.appointment_go(args.appointment_id)
+                else:
+                    return _emit(False, "Usage: appointment list | appointment go [ID]", json_mode=json_mode, exit_code=1)
             elif cmd == "record":
                 data = eng.record(
                     with_person=args.with_person,
