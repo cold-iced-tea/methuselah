@@ -305,8 +305,8 @@ class TestCommitmentsProtection(unittest.TestCase):
             # Also check drift timer warning for a raised root life-thread step (e.g. wanjiru-dried-chili or petra-chalk-sticks)
             eng.move("repair-yard")
             eng.talk("petra-solis", act="ask", topic="need any help?")
-            # Waiting 30d crosses thread_drift:petra-chalk-sticks (if scheduled) or active window
-            d_risk = eng.commitments(for_wait="30d")
+            # Raised favours drift after 38 days, so waiting 45 days loses them.
+            d_risk = eng.commitments(for_wait="45d")
             self.assertTrue(
                 any(r["kind"] == "life_thread" for r in d_risk["at_risk"]),
                 d_risk,
