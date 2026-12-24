@@ -5179,9 +5179,20 @@ class Engine:
                 },
             )
             self._update_real_clock_anchor()
+            met_ids = met_person_ids(self.conn, player["id"])
+            person_out = (
+                {"id": npc["id"], "ref": npc["opaque_ref"], "name": npc["name"]}
+                if str(npc["id"]) in met_ids
+                else {
+                    "ref": npc["opaque_ref"],
+                    "name": skills_mod.describe_person_naturally(
+                        self.conn, player["id"], str(npc["id"]), capitalize=False
+                    ),
+                }
+            )
             out = {
                 "answer_id": ans_id,
-                "person": {"id": npc["id"], "ref": npc["opaque_ref"], "name": npc["name"]},
+                "person": person_out,
                 "request_id": req_id_val,
                 "question": question_text,
                 "answer": cleaned,
