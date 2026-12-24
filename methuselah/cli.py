@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from functools import lru_cache
 import json
 import sys
 from typing import Any
@@ -1556,26 +1557,75 @@ def all_cli_command_keys() -> set[tuple[str, ...]]:
     return keys
 
 
+_DEFAULT_SUBCOMMAND_FOR_GROUP: dict[str, str] = {
+    "appointment": "list",
+    "salvage": "status",
+    "passerby": "meet",
+}
+
+
+@lru_cache(maxsize=1)
+def _cached_parser_and_dests() -> tuple[argparse.ArgumentParser, dict[str, str]]:
+    """Build the CLI parser once and map each subparser group to its parsed dest attribute."""
+    parser = _build_parser()
+    dests: dict[str, str] = {}
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for name, subp in action.choices.items():
+                for sub_act in subp._actions:
+                    if isinstance(sub_act, argparse._SubParsersAction):
+                        dests[str(name)] = str(sub_act.dest)
+    return parser, dests
+
+
+def parse_cli_command(argv: list[str]) -> tuple[tuple[str, ...] | None, argparse.Namespace | None]:
+    """Parse `argv` using `_build_parser()` and return `(canonical_command_key, parsed_namespace)`.
+
+    Returns `(None, None)` if `argv` fails to parse (missing required args, unknown flags, or
+    illegal flag placement) so callers always fail closed.
+    """
+    cleaned, _save_path, _json_mode, _storyteller = _extract_global_flags(list(argv))
+    if not cleaned:
+        return None, None
+    if len(cleaned) == 1 and cleaned[0].strip().lower() in ("what can i do", "what can i do?"):
+        cleaned = ["what", "can", "i", "do"]
+    parser, dests = _cached_parser_and_dests()
+    try:
+        args = parser.parse_args(cleaned)
+    except (_CLIUsageError, SystemExit):
+        return None, None
+    top = str(getattr(args, "command", None) or "")
+    if not top:
+        return None, None
+    if top == "board":
+        parts = list(getattr(args, "place", None) or [])
+        if parts and str(parts[0]).lower() == "claim":
+            return ("board", "claim"), args
+        return ("board",), args
+    dest = dests.get(top)
+    if dest:
+        sub = str(getattr(args, dest, None) or _DEFAULT_SUBCOMMAND_FOR_GROUP.get(top) or "")
+        if sub:
+            return (top, sub), args
+        return None, None
+    return (top,), args
+
+
 def command_consent_mark(argv: list[str]) -> str:
-    """Return the engine's consent mark for `argv`. Unknown commands fail closed as `guarded_direct`."""
+    """Return the engine's consent mark from the parsed CLI command, never raw argument positions.
+
+    Unknown, unparseable, or flag-smuggled commands fail closed as `guarded_direct`.
+    """
     if not argv:
         return "free_short_undoable"
-    top = str(argv[0])
-    sub = str(argv[1]) if len(argv) >= 2 and not str(argv[1]).startswith("-") else ""
-    if top == "board" and sub.lower() == "claim":
+    key, _args = parse_cli_command(argv)
+    if key is None:
+        return "guarded_direct"
+    if key == ("board", "claim"):
         # `board` takes free text, so argparse has no `claim` subcommand to mark. Taking an item is not reading.
         return "guarded_direct"
-    if sub and (top, sub) in CLI_COMMAND_CONSENT_MARKS:
-        return CLI_COMMAND_CONSENT_MARKS[(top, sub)]
-    if (top,) in CLI_COMMAND_CONSENT_MARKS:
-        return CLI_COMMAND_CONSENT_MARKS[(top,)]
-    if not sub:
-        if top == "appointment":
-            return CLI_COMMAND_CONSENT_MARKS[("appointment", "list")]
-        if top == "salvage":
-            return CLI_COMMAND_CONSENT_MARKS[("salvage", "status")]
-        if top == "passerby":
-            return CLI_COMMAND_CONSENT_MARKS[("passerby", "meet")]
+    if key in CLI_COMMAND_CONSENT_MARKS:
+        return CLI_COMMAND_CONSENT_MARKS[key]
     return "guarded_direct"
 
 

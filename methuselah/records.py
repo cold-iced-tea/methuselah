@@ -454,6 +454,162 @@ def _fact_is_public_or_shown(
     return bool(row is not None and str(row["visibility"] or "") == "public")
 
 
+# Canonical per-situation evidence phrase catalog.
+# Every reaction, board posting, public trace, and post-contradiction talk line MUST pull
+# fact-specific wording strictly through `EvidenceView` below, so no code path can ever
+# name an unshown hidden fact in free text.
+_EVIDENCE_CATALOG: dict[str, dict[str, dict[str, str]]] = {
+    "leaking-cargo-seal": {
+        "inspection_fact": {
+            "short": "the pre-voyage dock-air inspection filing",
+            "clause": "the Port Office inspection predates the last voyage and was pressurized dock air only, not a vacuum test",
+            "board": "last filing predates prior voyage and was conducted pressurized in dock (dock-air check only, no vacuum test on file)",
+            "defense": "maintaining the dock-air sign-off satisfied port rules",
+        },
+        "quote_fact": {
+            "short": "the deferred 1,900-scrip yard seal quote",
+            "clause": "a 1,900-scrip two-day seal replacement at the Repair Yard was deferred past the run",
+            "board": "deferred 1,900-scrip replacement seal quote noted on file",
+            "defense": "maintaining he lacks 1,900 scrip free before this run clears",
+        },
+        "leak_fact": {
+            "short": "the reported vacuum pressure readings",
+            "clause": "the inner cargo-bay seal leaks in vacuum",
+            "board": "reported inner cargo-bay vacuum seal leak logged for review",
+            "defense": "disputing the outside pressure readings",
+        },
+        "tab_fact": {
+            "short": "the unpaid crew galley tab",
+            "clause": "the crew owes an unpaid galley tab tied to sailing",
+            "board": "crew galley credit balance noted",
+            "defense": "saying the crew tab clears after the voyage",
+        },
+    },
+    "drifting-claim-sale": {
+        "drift_fact": {
+            "short": "the twelve-year orbital drift cutoff",
+            "clause": "the claim drifts outside Ceres's defence envelope in twelve years, cutting its bankable value",
+            "board": "12-year defence-envelope cutoff disclosed; lending banks apply a 35% ore-price discount past year 12",
+            "defense": "posting the twelve-year drift addendum on the board",
+        },
+        "lapse_fact": {
+            "short": "the nineteen-day rig telemetry silence",
+            "clause": "the automated extraction rig stopped transmitting nineteen days ago",
+            "board": "escrow under review pending verification of the 19-day rig telemetry silence",
+            "defense": "placing escrow under telemetry review",
+        },
+        "debt_fact": {
+            "short": "the seller's 1,200-scrip note pressure",
+            "clause": "the holder owes 1,200 scrip on the claim note and is selling to avoid seizure",
+            "board": "seller note-default pressure and 2,400 scrip asking terms disclosed",
+            "defense": "noting the seller's asking terms",
+        },
+        "concession_fact": {
+            "short": "the berth concession talks",
+            "clause": "a berth concession under discussion could trim patrol reach",
+            "board": "patrol-reach concession review noted on file",
+            "defense": "noting the concession discussion",
+        },
+    },
+    "altered-death-record": {
+        "note_fact": {
+            "short": "the unsigned timestamp inquiry",
+            "clause": "an unsigned inquiry flagged a mismatched timestamp on an archived death certificate",
+            "board": "archived death-record timestamp inquiry logged",
+            "defense": "logging a formal timestamp review",
+        },
+        "altered_fact": {
+            "short": "the altered death-certificate date",
+            "clause": "a death date in the archived ledger was moved by forty-eight hours",
+            "board": "archived death-date discrepancy logged for formal review",
+            "defense": "opening a formal review of the archived death date",
+        },
+        "witness_fact": {
+            "short": "the clinic intake scan evidence",
+            "clause": "the clinic intake record shows the petitioner asking for the heir by a childhood nickname",
+            "board": "clinic intake identity evidence entered on the estate review docket",
+            "defense": "logging the clinic intake evidence on the estate docket",
+        },
+    },
+}
+
+
+class EvidenceView:
+    """Fact-gated text builder: emits phrases ONLY for fact roles shown or public."""
+
+    def __init__(self, sit_kind: str, allowed_roles: frozenset[str]) -> None:
+        self.sit_kind = sit_kind
+        self.allowed_roles = allowed_roles
+        self._catalog = _EVIDENCE_CATALOG.get(sit_kind) or {}
+
+    def has(self, role: str) -> bool:
+        return role in self.allowed_roles
+
+    def has_any(self, *roles: str) -> bool:
+        return any(r in self.allowed_roles for r in roles)
+
+    def join(
+        self,
+        field: str,
+        roles: tuple[str, ...] | None = None,
+        *,
+        sep: str = " and ",
+        default: str = "the submitted paperwork",
+    ) -> str:
+        order = roles if roles is not None else tuple(self._catalog.keys())
+        bits = [
+            self._catalog[r][field]
+            for r in order
+            if r in self.allowed_roles and r in self._catalog and field in self._catalog[r]
+        ]
+        return sep.join(bits) if bits else default
+
+    def first(
+        self,
+        field: str,
+        roles: tuple[str, ...] | None = None,
+        *,
+        default: str = "",
+    ) -> str:
+        order = roles if roles is not None else tuple(self._catalog.keys())
+        for r in order:
+            if r in self.allowed_roles and r in self._catalog and field in self._catalog[r]:
+                return self._catalog[r][field]
+        return default
+
+
+def _evidence_for_facts(
+    conn: sqlite3.Connection,
+    sit_kind: str,
+    bindings: dict[str, Any],
+    shown_facts: set[str],
+    *,
+    include_db_public: bool = True,
+) -> EvidenceView:
+    """Build an `EvidenceView` containing ONLY roles whose bound fact is in `shown_facts` (or DB-public)."""
+    catalog = _EVIDENCE_CATALOG.get(sit_kind) or {}
+    allowed: set[str] = set()
+    for role in catalog:
+        fid = _role_id(bindings, role)
+        if not fid:
+            continue
+        if fid in shown_facts:
+            allowed.add(role)
+        elif include_db_public and _fact_is_public_or_shown(conn, fid, shown_facts):
+            allowed.add(role)
+    return EvidenceView(sit_kind, frozenset(allowed))
+
+
+def _evidence_for_public(
+    conn: sqlite3.Connection,
+    sit_kind: str,
+    bindings: dict[str, Any],
+    state: dict[str, Any],
+) -> EvidenceView:
+    """Build an `EvidenceView` strictly from publicly filed `state['shown_facts']` (and DB-public facts)."""
+    return _evidence_for_facts(conn, sit_kind, bindings, set(state.get("shown_facts") or []))
+
+
 def _handle_cargo_seal_shown(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -473,8 +629,6 @@ def _handle_cargo_seal_shown(
     captain_id = _role_id(bindings, "captain")
     fitter_id = _role_id(bindings, "fitter")
     creditor_id = _role_id(bindings, "creditor")
-    port_office_id = _role_id(bindings, "port_office")
-    yard_id = _role_id(bindings, "yard")
 
     insp_fid = _role_id(bindings, "inspection_fact")
     quote_fid = _role_id(bindings, "quote_fact")
@@ -497,30 +651,24 @@ def _handle_cargo_seal_shown(
     state_changed = False
     reactions: list[dict[str, Any]] = []
 
-    has_insp = insp_fid in relevant or insp_fid in shown_public
-    has_quote = quote_fid in relevant or quote_fid in shown_public
-    has_leak = leak_fid in relevant or leak_fid in shown_public
-
     # 1) Showing to the Port Office inspector (Tomas Vermeer) — gives Tomas a real verb!
     if recipient_id == inspector_id and (insp_fid in relevant or quote_fid in relevant or leak_fid in relevant):
-        if insp_fid in relevant:
-            shown_public.add(insp_fid)
-        if quote_fid in relevant:
-            shown_public.add(quote_fid)
-        if leak_fid in relevant:
-            shown_public.add(leak_fid)
+        for fid in (insp_fid, quote_fid, leak_fid):
+            if fid and fid in relevant:
+                shown_public.add(fid)
         state["shown_facts"] = sorted(shown_public)
         state["kind"] = "leaking-cargo-seal"
         state["ship_id"] = ship_id
         state["ship_name"] = ship_name
 
+        ev_pub = _evidence_for_facts(conn, "leaking-cargo-seal", bindings, shown_public)
         _record_contradiction_seen(
             conn, event_log,
             person_id=inspector_id,
             situation_id=sit_id,
             sit_kind="leaking-cargo-seal",
             facts_seen=sorted(relevant),
-            summary=f"Acknowledged that {ship_name}'s public inspection was a pre-voyage dock-air check, not a vacuum test, and logged an inspection caveat.",
+            summary=f"Acknowledged {ev_pub.join('short')} on {ship_name} and logged a Port Office filing caveat.",
             sim_time=sim_time,
             location_id=place_id,
         )
@@ -530,8 +678,6 @@ def _handle_cargo_seal_shown(
             state["port_office_logged_at"] = sim_time
             state["port_office_status"] = "caveat_pending"
             state_changed = True
-            # Realistic elapsed time: 20m to log caveat on Port Office page, 50m to hit berth boards,
-            # 2h for yard standby note, 4h for bank/exchange credit review, 8h for captain response & wage shift.
             _schedule_record_stage(conn, event_log, sim_time=sim_time, situation_id=sit_id, stage="port_office_caveat", delay_minutes=20)
             _schedule_record_stage(conn, event_log, sim_time=sim_time, situation_id=sit_id, stage="berth_board_sync", delay_minutes=50)
             _schedule_record_stage(conn, event_log, sim_time=sim_time, situation_id=sit_id, stage="yard_update", delay_minutes=120)
@@ -542,8 +688,8 @@ def _handle_cargo_seal_shown(
                 "target": ship_name,
                 "who": person_ref_token(inspector_id),
                 "summary": (
-                    f"{person_ref_token(inspector_id)} opens the Port Office docket and logs an inspection caveat on {ship_name}: "
-                    f"the pre-voyage dock-air check is being flagged as not a vacuum test. The Port Office page will update in about twenty minutes, "
+                    f"{person_ref_token(inspector_id)} opens the Port Office docket and logs an inspection caveat on {ship_name} "
+                    f"noting {ev_pub.join('short')}. The Port Office page will update in about twenty minutes, "
                     f"and the concourse berth monitors will drop the 'clean' wording shortly after."
                 ),
             })
@@ -555,12 +701,11 @@ def _handle_cargo_seal_shown(
                 "kind": "port_office_addendum",
                 "target": ship_name,
                 "who": person_ref_token(inspector_id),
-                "summary": f"{person_ref_token(inspector_id)} appends the deferred yard seal quote to {ship_name}'s public caveat.",
+                "summary": f"{person_ref_token(inspector_id)} appends {ev_pub.join('short', ('quote_fact',))} to {ship_name}'s public caveat.",
             })
 
     # 2) Showing to the berth applicant (Tunde Bhatt) — Tunde stops reading the old card and holds off signing!
     elif recipient_id == applicant_id and (insp_fid in relevant or quote_fid in relevant or leak_fid in relevant):
-        # Track what Tunde personally knows without exposing anything publicly on boards unless filed
         app_seen = set(state.get("applicant_facts_seen") or [])
         app_seen.update(relevant)
         state["applicant_facts_seen"] = sorted(app_seen)
@@ -568,18 +713,9 @@ def _handle_cargo_seal_shown(
         state["ship_id"] = ship_id
         state["ship_name"] = ship_name
 
-        # Strictly use ONLY facts shown by the player (`app_seen`), NEVER NPC pre-existing private claims!
-        tunde_has_insp = insp_fid in app_seen
-        tunde_has_quote = quote_fid in app_seen
-        tunde_has_leak = leak_fid in app_seen
-
-        summary_bits: list[str] = []
-        if tunde_has_insp:
-            summary_bits.append("the Port Office inspection predates the last voyage and was pressurized dock air only")
-        if tunde_has_quote:
-            summary_bits.append("a 1,900-scrip two-day seal replacement at the yard was deferred past the run")
-        if tunde_has_leak:
-            summary_bits.append("the inner cargo-bay seal leaks in vacuum")
+        # Strictly use ONLY facts shown to Tunde (`app_seen`) — NEVER unshown facts!
+        ev_app = _evidence_for_facts(conn, "leaking-cargo-seal", bindings, app_seen, include_db_public=False)
+        clause_txt = ev_app.join("clause", sep="; ")
 
         _record_contradiction_seen(
             conn, event_log,
@@ -587,17 +723,16 @@ def _handle_cargo_seal_shown(
             situation_id=sit_id,
             sit_kind="leaking-cargo-seal",
             facts_seen=sorted(app_seen),
-            summary=f"Knows {ship_name}'s 'clean' page is contradicted ({'; '.join(summary_bits)}); will not repeat the clean-file card or sign blindly.",
+            summary=f"Knows {ship_name}'s 'clean' page is contradicted ({clause_txt}); will not repeat the clean-file card or sign blindly.",
             sim_time=sim_time,
             location_id=place_id,
         )
 
-        if tunde_has_leak or (tunde_has_insp and tunde_has_quote) or tunde_has_insp:
+        if ev_app.has_any("inspection_fact", "quote_fact", "leak_fact"):
             if not state.get("applicant_holding_off"):
                 state["applicant_holding_off"] = True
                 state["applicant_held_off_at"] = sim_time
                 state_changed = True
-                # If the player told Tunde the contradiction, word gets back to Oyelaran in ~6h if berth stays empty
                 _schedule_record_stage(conn, event_log, sim_time=sim_time, situation_id=sit_id, stage="captain_response_and_wage", delay_minutes=360)
                 reactions.append({
                     "kind": "applicant_holds_off",
@@ -605,14 +740,11 @@ def _handle_cargo_seal_shown(
                     "who": person_ref_token(applicant_id),
                     "summary": (
                         f"{person_ref_token(applicant_id)} sets the berth slip aside—holding off on signing onto {ship_name} "
-                        f"now that he knows {'; '.join(summary_bits)}."
+                        f"now that he knows {clause_txt}."
                     ),
                 })
 
-    # 3) Showing to the captain (Oyelaran) — captain never promises an unbacked wage move!
-    # If the board has already dropped 'clean' or hands have walked off, confronting him actually
-    # moves the posted wage & rebuttal right now; otherwise he states the real standing rate (1,400)
-    # without promising a change that hasn't happened, and without leaking unlearned yard-quote details.
+    # 3) Showing to the captain (Oyelaran) — captain answers strictly to evidence shown or already public!
     elif recipient_id == captain_id and (insp_fid in relevant or quote_fid in relevant or leak_fid in relevant):
         cap_seen = set(state.get("captain_confronted_with") or [])
         cap_seen.update(relevant)
@@ -623,26 +755,13 @@ def _handle_cargo_seal_shown(
         state["ship_name"] = ship_name
         state_changed = True
 
-        cap_has_insp = _fact_is_public_or_shown(conn, insp_fid, cap_seen | shown_public)
-        cap_has_quote = _fact_is_public_or_shown(conn, quote_fid, cap_seen | shown_public)
-        cap_has_leak = _fact_is_public_or_shown(conn, leak_fid, cap_seen | shown_public)
-        cap_bits: list[str] = []
-        if cap_has_insp:
-            cap_bits.append(f"{ship_name}'s dock-air inspection")
-        if cap_has_quote:
-            cap_bits.append("deferred yard seal quote")
-        if cap_has_leak:
-            cap_bits.append("vacuum seal leak")
-        if not cap_bits:
-            cap_bits.append(f"{ship_name}'s cargo-bay paperwork")
-        basis_bits: list[str] = []
-        if cap_has_insp:
-            basis_bits.append("the Port Office dock-air filing")
-        if cap_has_quote:
-            basis_bits.append("the yard seal quote")
-        if cap_has_leak:
-            basis_bits.append("the vacuum pressure readings")
-        basis_txt = " and ".join(basis_bits) if basis_bits else "the cargo-bay filing"
+        ev_cap = _evidence_for_facts(conn, "leaking-cargo-seal", bindings, cap_seen | shown_public)
+        basis_txt = ev_cap.join("short")
+        defense_txt = ev_cap.first(
+            "defense",
+            ("inspection_fact", "quote_fact", "leak_fact"),
+            default="maintaining the vessel is cleared to sail",
+        )
 
         _record_contradiction_seen(
             conn, event_log,
@@ -650,12 +769,11 @@ def _handle_cargo_seal_shown(
             situation_id=sit_id,
             sit_kind="leaking-cargo-seal",
             facts_seen=sorted(cap_seen),
-            summary=f"Was confronted directly about {', '.join(cap_bits)}; must answer on the record instead of repeating stale lines.",
+            summary=f"Was confronted directly about {basis_txt}; must answer on the record instead of repeating stale lines.",
             sim_time=sim_time,
             location_id=place_id,
         )
 
-        # Save state before potentially firing the wage move immediately
         _save_record_state(
             conn, event_log,
             situation_id=sit_id,
@@ -667,7 +785,6 @@ def _handle_cargo_seal_shown(
         state_changed = False
 
         if (state.get("berth_board_clean_dropped") or state.get("applicant_holding_off")) and not state.get("wage_raised"):
-            # Hands have walked off / board dropped clean: move the wage and post rebuttal for real now!
             _fire_cargo_seal_stage(
                 conn, event_log,
                 sit_id=sit_id,
@@ -695,7 +812,7 @@ def _handle_cargo_seal_shown(
                     "wage": new_pay,
                     "summary": (
                         f"{person_ref_token(captain_id)} sets his clipboard down flat after hearing {basis_txt}. "
-                        f"He posts his rebuttal on the concourse board—maintaining the dock-air check met port rules—and "
+                        f"He posts his rebuttal on the concourse board—{defense_txt}—and "
                         f"moves {ship_name}'s open berth wage up to {new_pay} scrip on return."
                     ),
                 })
@@ -716,31 +833,24 @@ def _handle_cargo_seal_shown(
                 "who": person_ref_token(captain_id),
                 "summary": (
                     f"{person_ref_token(captain_id)} stiffens at having {basis_txt} put straight to him; "
-                    f"he maintains the dock-air sign-off cleared port rules and leaves the posted berth at {cur_wage} scrip."
+                    f"he holds his ground, {defense_txt}, and leaves the posted berth at {cur_wage} scrip."
                 ),
             })
 
     # 4) Showing to the yard fitter (Petra Solis) or creditor (Wanjiru) or exchange clerks (Farid / Naomi)
     elif recipient_id in (fitter_id, creditor_id) or place_id == "claims-exchange":
-        if insp_fid in relevant:
-            shown_public.add(insp_fid)
-        if quote_fid in relevant:
-            shown_public.add(quote_fid)
-        if leak_fid in relevant:
-            shown_public.add(leak_fid)
+        for fid in (insp_fid, quote_fid, leak_fid):
+            if fid and fid in relevant:
+                shown_public.add(fid)
         state["shown_facts"] = sorted(shown_public)
-        has_q_here = _fact_is_public_or_shown(conn, quote_fid, shown_public)
+        ev_pub = _evidence_for_facts(conn, "leaking-cargo-seal", bindings, shown_public)
         _record_contradiction_seen(
             conn, event_log,
             person_id=recipient_id,
             situation_id=sit_id,
             sit_kind="leaking-cargo-seal",
             facts_seen=sorted(relevant),
-            summary=(
-                f"Was shown the contradiction on {ship_name}'s inspection filing and deferred seal."
-                if has_q_here
-                else f"Was shown the dock-air inspection gap on {ship_name}'s public filing."
-            ),
+            summary=f"Was shown {ev_pub.join('short')} regarding {ship_name}.",
             sim_time=sim_time,
             location_id=place_id,
         )
@@ -756,9 +866,8 @@ def _handle_cargo_seal_shown(
                 "target": ship_name,
                 "who": person_ref_token(fitter_id),
                 "summary": (
-                    f"{person_ref_token(fitter_id)} notes the dock-air filing against her chalked 1,900-scrip seal estimate and keeps a bay slot marked standby if the ship clears funds."
-                    if has_q_here
-                    else f"{person_ref_token(fitter_id)} notes the dock-air filing caveat on {ship_name} and marks a bay slot standby if the ship requests a vacuum check before departure."
+                    f"{person_ref_token(fitter_id)} notes {ev_pub.join('short')} for {ship_name} "
+                    f"and keeps a bay slot marked standby if the ship clears funds before departure."
                 ),
             })
         elif place_id == "claims-exchange" and (insp_fid in relevant or quote_fid in relevant):
@@ -772,7 +881,10 @@ def _handle_cargo_seal_shown(
                 "kind": "bank_notified",
                 "target": ship_name,
                 "who": person_ref_token(recipient_id),
-                "summary": f"{person_ref_token(recipient_id)} flags {ship_name}'s voyage credit line for review pending vacuum-test clearance.",
+                "summary": (
+                    f"{person_ref_token(recipient_id)} flags {ship_name}'s voyage credit line for review "
+                    f"following {ev_pub.join('short')}."
+                ),
             })
 
     if state_changed:
@@ -931,19 +1043,14 @@ def _handle_death_record_shown(
     reactions: list[dict[str, Any]] = []
 
     if recipient_id in (registrar_id, oversight_id, heir_id, petitioner_id):
-        dr_bits: list[str] = []
-        if note_fid in relevant or altered_fid in relevant:
-            dr_bits.append("the registry timestamp discrepancy")
-        if witness_fid in relevant:
-            dr_bits.append("the clinic intake scan evidence")
-        dr_desc = " and ".join(dr_bits) if dr_bits else "evidence on the archived estate file"
+        ev_dr = _evidence_for_facts(conn, "altered-death-record", bindings, relevant, include_db_public=False)
         _record_contradiction_seen(
             conn, event_log,
             person_id=recipient_id,
             situation_id=sit_id,
             sit_kind="altered-death-record",
             facts_seen=sorted(relevant),
-            summary=f"Was shown {dr_desc} on the archived estate file.",
+            summary=f"Was shown {ev_dr.join('short')} on the archived estate file.",
             sim_time=sim_time,
             location_id=place_id,
         )
@@ -952,6 +1059,7 @@ def _handle_death_record_shown(
         shown_public.update(relevant)
         state["shown_facts"] = sorted(shown_public)
         state["kind"] = "altered-death-record"
+        ev_pub = _evidence_for_facts(conn, "altered-death-record", bindings, shown_public)
         if not state.get("registry_docket_flagged"):
             state["registry_docket_flagged"] = True
             state["registry_status"] = "review_pending"
@@ -963,8 +1071,8 @@ def _handle_death_record_shown(
                 "target": "civic-registry-docket",
                 "who": person_ref_token(recipient_id),
                 "summary": (
-                    f"{person_ref_token(recipient_id)} opens an administrative timestamp review on the archived death record; "
-                    f"the Civic Registry public docket will reflect the hold within thirty minutes."
+                    f"{person_ref_token(recipient_id)} opens an administrative review on the archived estate file "
+                    f"based on {ev_pub.join('short')}; the Civic Registry public docket will reflect the hold within thirty minutes."
                 ),
             })
 
@@ -1155,9 +1263,13 @@ def _fire_cargo_seal_stage(
     captain_id = _role_id(bindings, "captain")
     inspector_id = _role_id(bindings, "inspector")
     fitter_id = _role_id(bindings, "fitter")
-    shown_facts = set(state.get("shown_facts") or [])
-    quote_fid = _role_id(bindings, "quote_fact")
-    has_quote_public = bool(quote_fid and quote_fid in shown_facts)
+    ev_pub = _evidence_for_public(conn, "leaking-cargo-seal", bindings, state)
+    ev_cap = _evidence_for_facts(
+        conn,
+        "leaking-cargo-seal",
+        bindings,
+        set(state.get("captain_confronted_with") or []) | set(state.get("shown_facts") or []),
+    )
 
     job = _open_berth_job_for_ship(conn, ship_id)
     job_id = str(job["id"]) if job is not None else None
@@ -1166,27 +1278,22 @@ def _fire_cargo_seal_stage(
     if stage == "port_office_caveat":
         _, insp_actor = resolve_acting_official(conn, inspector_id, office_title="Port Office")
         state["port_office_status"] = "flagged_dock_air"
-        state["port_office_text"] = (
-            f"{ship_name} — INSPECTION CAVEAT: last filing predates prior voyage and was conducted pressurized in dock; "
-            f"no vacuum test on file."
-        )
+        ev_board = ev_pub.join("board", sep="; ", default="filing placed under port review")
+        state["port_office_text"] = f"{ship_name} — INSPECTION CAVEAT: {ev_board}."
         _save_record_state(conn, event_log, situation_id=sit_id, state=state, sim_time=due_time, location_id=port_office_id)
         _emit_public_trace(
             conn, event_log, sim_time=due_time, place_id=port_office_id, channel="port-office",
             title=f"{ship_name} inspection page amended",
             summary=(
                 f"{insp_actor} posted an inspection caveat on {ship_name}'s Port Office page: "
-                f"'inspected clean' dropped; noted as pre-voyage dock-air check only, no vacuum test on file."
+                f"'inspected clean' dropped; {ev_board}."
             ),
         )
 
     elif stage in ("berth_board_sync", "berth_board_quote_addendum"):
         state["berth_board_clean_dropped"] = True
-        extra_quote = " Deferred 1,900-scrip replacement seal quote on yard board." if has_quote_public else ""
-        board_note = (
-            f"Open berth ({cur_pay} scrip on return) — Port Office page flagged: dock-air check only, "
-            f"no vacuum test on file.{extra_quote}"
-        )
+        ev_board = ev_pub.join("board", sep="; ", default="Port Office filing flagged for review")
+        board_note = f"Open berth ({cur_pay} scrip on return) — Port Office page flagged: {ev_board}."
         state["berth_board_text"] = f"{ship_name} ({berth_id}): {board_note}"
         _save_record_state(
             conn, event_log, situation_id=sit_id, state=state, sim_time=due_time,
@@ -1199,23 +1306,18 @@ def _fire_cargo_seal_stage(
             title=f"Berth monitor updated for {ship_name}",
             summary=(
                 f"The concourse berth monitor dropped 'inspected clean' from {ship_name}'s posting; "
-                f"it now reads: dock-air check only, no vacuum test on file.{extra_quote}"
+                f"it now reads: {ev_board}."
             ),
         )
 
     elif stage == "yard_update":
         _, fitter_actor = resolve_acting_official(conn, fitter_id, office_title="Repair Yard")
         state["yard_status"] = "standby_bay_held"
-        if _fact_is_public_or_shown(conn, quote_fid, shown_facts):
-            state["yard_text"] = (
-                f"{ship_name} replacement door seal (1,900 scrip, 2 days) remains unbooked; "
-                f"{fitter_actor} marked a bay slot standby if clearance deposit arrives before departure."
-            )
-        else:
-            state["yard_text"] = (
-                f"{ship_name} dock-air filing flagged at Port Office; no vacuum test or seal repair booked yet; "
-                f"{fitter_actor} marked a bay slot standby if requested before departure."
-            )
+        ev_board = ev_pub.join("board", sep="; ", default="standby repair inquiry logged")
+        state["yard_text"] = (
+            f"{ship_name}: {ev_board}; "
+            f"{fitter_actor} marked a bay slot standby if clearance arrives before departure."
+        )
         _save_record_state(conn, event_log, situation_id=sit_id, state=state, sim_time=due_time, location_id=yard_id)
         _emit_public_trace(
             conn, event_log, sim_time=due_time, place_id=yard_id, channel="yard",
@@ -1226,7 +1328,8 @@ def _fire_cargo_seal_stage(
     elif stage == "bank_credit_review":
         state["bank_status"] = "credit_under_review"
         state["bank_text"] = (
-            f"Voyage cargo-advance line for {ship_name} placed under review at Claims Exchange pending vacuum-test clearance."
+            f"Voyage cargo-advance line for {ship_name} placed under review at Claims Exchange "
+            f"({ev_pub.join('short', default='pending clearance review')})."
         )
         _save_record_state(conn, event_log, situation_id=sit_id, state=state, sim_time=due_time, location_id="claims-exchange")
         _emit_public_trace(
@@ -1244,19 +1347,24 @@ def _fire_cargo_seal_stage(
         cap_alive, cap_actor = resolve_acting_official(conn, captain_id, office_title=ship_name)
         if not cap_alive:
             return
-        new_pay = 1650 if (has_quote_public or state.get("port_office_caveat_logged")) else 1550
+        new_pay = 1650 if (ev_pub.has("quote_fact") or state.get("port_office_caveat_logged")) else 1550
         if new_pay <= cur_pay:
             new_pay = cur_pay + 150
         state["wage_raised"] = True
         state["posted_wage"] = new_pay
         state["original_wage"] = cur_pay
+        cap_defense = ev_cap.first(
+            "defense",
+            ("inspection_fact", "quote_fact", "leak_fact"),
+            default="maintaining the vessel is cleared to sail",
+        )
         state["captain_rebuttal"] = (
-            f"{cap_actor} posted a formal rebuttal maintaining the dock-air sign-off met port rules, "
+            f"{cap_actor} posted a formal rebuttal {cap_defense}, "
             f"and raised {ship_name}'s open general-hand wage from {cur_pay} to {new_pay} scrip on return."
         )
         flag_clause = (
-            "Port Office caveat: dock-air check only, no vacuum test on file."
-            if state.get("berth_board_clean_dropped")
+            f"Port Office caveat: {ev_pub.join('board', sep='; ')}."
+            if (state.get("berth_board_clean_dropped") and ev_pub.allowed_roles)
             else "Berth spot still unfilled; wage raised by captain."
         )
         board_note = f"Open berth ({new_pay} scrip on return, raised from {cur_pay}) — {flag_clause}"
@@ -1320,9 +1428,10 @@ def _fire_claim_sale_stage(
         holder_clause = f"seller {holder_actor}" if holder_alive else "estate of the claim holder"
         state["claim_repriced"] = True
         state["asking_price"] = 1750
+        cut_bit = " (cut from 2,400)" if has_debt else ""
         seller_bit = f" {holder_clause}," if has_debt else ""
         state["exchange_board_text"] = (
-            f"{claim_id} repriced to 1,750 scrip (cut from 2,400) by {broker_actor} following posted 12-year drift addendum;"
+            f"{claim_id} repriced to 1,750 scrip{cut_bit} by {broker_actor} following posted 12-year drift addendum;"
             f"{seller_bit} 35% post-cutoff ore discount noted."
         )
         _save_record_state(conn, event_log, situation_id=sit_id, state=state, sim_time=due_time, location_id=exchange_id)
@@ -1358,22 +1467,25 @@ def _fire_death_record_stage(
 ) -> None:
     registry_id = _role_id(bindings, "registry") or "civic-registry"
     heir_desk_id = _role_id(bindings, "heir_desk") or "claims-exchange"
+    ev_pub = _evidence_for_public(conn, "altered-death-record", bindings, state)
 
     if stage == "registry_docket_flagged":
         state["registry_status"] = "timestamp_review_open"
+        ev_board = ev_pub.join("board", sep="; ", default="archived estate file review logged")
         state["registry_docket_text"] = (
-            "Civic Registry public docket: archived death-record timestamp inquiry logged; routine estate closing paused pending verification."
+            f"Civic Registry public docket: {ev_board}; routine estate closing paused pending verification."
         )
         _save_record_state(conn, event_log, situation_id=sit_id, state=state, sim_time=due_time, location_id=registry_id)
         _emit_public_trace(
             conn, event_log, sim_time=due_time, place_id=registry_id, channel="registry",
-            title="Civic Registry timestamp review posted",
+            title="Civic Registry estate review posted",
             summary=state["registry_docket_text"],
         )
     elif stage == "estate_hold_notice":
         state["estate_hold_posted"] = True
+        ev_short = ev_pub.join("short", default="the archived estate review")
         state["estate_hold_text"] = (
-            "Administrative probate hold posted from Civic Registry pending resolution of the archived timestamp review."
+            f"Administrative probate hold posted from Civic Registry pending verification of {ev_short}."
         )
         _save_record_state(conn, event_log, situation_id=sit_id, state=state, sim_time=due_time, location_id=heir_desk_id)
         _emit_public_trace(
@@ -1462,17 +1574,27 @@ def contradiction_talk_context(
             wage = state.get("posted_wage") or 1400
             board_dropped = bool(state.get("berth_board_clean_dropped"))
             caveat = bool(state.get("port_office_caveat_logged"))
+            person_facts = set(c.get("facts") or [])
+            public_facts = set(state.get("shown_facts") or []) if (board_dropped or caveat) else set()
+            ev_npc = _evidence_for_facts(conn, "leaking-cargo-seal", b, person_facts | public_facts, include_db_public=False)
             if npc_id == app_id:
+                ev_app = _evidence_for_facts(
+                    conn,
+                    "leaking-cargo-seal",
+                    b,
+                    set(state.get("applicant_facts_seen") or []) | person_facts | (set(state.get("shown_facts") or []) if board_dropped else set()),
+                    include_db_public=False,
+                )
                 if board_dropped:
                     wage_clause = f"The captain bumped the wage to {wage}, " if state.get("wage_raised") else f"The wage is still {wage}, "
                     says = (
                         f"I'm not putting my name on {ship_name}'s sheet. The berth board dropped 'clean' once the Port Office "
-                        f"caveat hit—dock air isn't a vacuum test. {wage_clause}and that doesn't buy a fitted door seal."
+                        f"caveat hit ({ev_app.join('short')}). {wage_clause}and I'm holding off signing until it's sorted."
                     )
                 else:
                     says = (
-                        f"I heard you—the Port Office page was dock air before the last voyage, not a vacuum test. "
-                        f"I'm holding off signing onto {ship_name} until either the filing is corrected or the door gets fixed. "
+                        f"I heard you—{ev_app.join('clause', sep='; ')}. "
+                        f"I'm holding off signing onto {ship_name} until that's cleared up. "
                         f"I'm not reading the old clean-file slip back at you."
                     )
                 return {
@@ -1485,16 +1607,16 @@ def contradiction_talk_context(
                 if state.get("port_office_status") == "flagged_dock_air":
                     says = (
                         f"The caveat is already up on {ship_name}'s Port Office page—'inspected clean' is off, "
-                        f"and the docket reads pre-voyage dock-air check only, no vacuum test on file."
+                        f"and the docket reads: {ev_npc.join('board', sep='; ')}."
                     )
                 elif caveat:
                     says = (
-                        f"I logged the dock-air caveat on {ship_name}'s docket. It takes about twenty minutes to post "
-                        f"to the public page and hit the concourse monitors."
+                        f"I logged the caveat on {ship_name}'s docket ({ev_npc.join('short')}). "
+                        f"It takes about twenty minutes to post to the public page and hit the concourse monitors."
                     )
                 else:
                     says = (
-                        f"You're right that a pressurized dock check isn't a vacuum test. Show me the filing on the desk "
+                        f"You're right that {ev_npc.join('short')} needs to be on the record. Show me what you have on the desk "
                         f"and I'll log the caveat on {ship_name}'s public page."
                     )
                 return {
@@ -1526,31 +1648,22 @@ def contradiction_talk_context(
                         "live_record": _public_summary_for_cargo_seal(conn, state, ship_name),
                     }
                 else:
-                    insp_fid_c = _role_id(b, "inspection_fact")
-                    quote_fid_c = _role_id(b, "quote_fact")
-                    cap_known = set(state.get("captain_confronted_with") or []) | set(state.get("shown_facts") or [])
-                    has_q_c = _fact_is_public_or_shown(conn, quote_fid_c, cap_known)
-                    has_i_c = _fact_is_public_or_shown(conn, insp_fid_c, cap_known)
-                    if has_q_c and has_i_c:
-                        says = (
-                            f"You put the yard quote and the dock-air docket straight in front of me, so skip the speeches. "
-                            f"I haven't got nineteen hundred free before this run clears. The berth stands at {wage} scrip on return."
-                        )
-                    elif has_q_c:
-                        says = (
-                            f"You put the yard seal quote straight in front of me, so skip the speeches. "
-                            f"I haven't got nineteen hundred free before this run clears. The berth stands at {wage} scrip on return."
-                        )
-                    elif has_i_c:
-                        says = (
-                            f"You put the dock-air filing straight in front of me, so skip the speeches. "
-                            f"That sign-off met port rules when we cleared. The berth stands at {wage} scrip on return."
-                        )
-                    else:
-                        says = (
-                            f"You put your readings straight in front of me, so skip the speeches. "
-                            f"The berth stands at {wage} scrip on return."
-                        )
+                    ev_cap = _evidence_for_facts(
+                        conn,
+                        "leaking-cargo-seal",
+                        b,
+                        set(state.get("captain_confronted_with") or []) | person_facts | public_facts,
+                        include_db_public=False,
+                    )
+                    defense_c = ev_cap.first(
+                        "defense",
+                        ("inspection_fact", "quote_fact", "leak_fact"),
+                        default="standing by the ship's clearance",
+                    )
+                    says = (
+                        f"You put {ev_cap.join('short')} straight in front of me, so skip the speeches. "
+                        f"I'm {defense_c}. The berth stands at {wage} scrip on return."
+                    )
                 return {
                     "suppress_stale_cards": True,
                     "says": says,
@@ -1563,26 +1676,18 @@ def contradiction_talk_context(
             triggers = ("claim", "prospectus", "drift", "kestrel", "price", "escrow", "bank", "discount", "rig", "seller", claim_id.lower())
             if tl and not any(w in tl for w in triggers):
                 continue
-            if state.get("claim_repriced"):
+            person_facts = set(c.get("facts") or [])
+            public_facts = set(state.get("shown_facts") or [])
+            ev_cs = _evidence_for_facts(conn, "drifting-claim-sale", b, person_facts | public_facts, include_db_public=False)
+            if state.get("claim_repriced") and ev_cs.has("drift_fact"):
                 says = (
                     f"The wall sheet for {claim_id} already carries the twelve-year drift addendum and the 35% post-cutoff bank discount. "
                     f"Asking price dropped to 1,750 scrip after the amendment went up."
                 )
-            elif state.get("prospectus_amendment_filed"):
-                debt_fid_c = _role_id(b, "debt_fact")
-                shown_c = set(state.get("shown_facts") or [])
-                if _fact_is_public_or_shown(conn, debt_fid_c, shown_c):
-                    says = (
-                        f"The drift addendum for {claim_id} is logged—twelve years inside defence reach, 35% bank ore cut past that, "
-                        f"with the seller and 2,400 asking figure posted on the Exchange wall."
-                    )
-                else:
-                    says = (
-                        f"The drift addendum for {claim_id} is logged—twelve years inside defence reach and the 35% bank ore cut past that "
-                        f"posted on the Exchange wall."
-                    )
+            elif state.get("prospectus_amendment_filed") and ev_cs.has("drift_fact"):
+                says = f"The addendum for {claim_id} is logged on the Exchange wall: {ev_cs.join('board', sep='; ')}."
             else:
-                says = f"We already put the drift and telemetry questions on the table for {claim_id}."
+                says = f"We already put {ev_cs.join('short')} on the table for {claim_id}."
             return {
                 "suppress_stale_cards": True,
                 "says": says,
@@ -1593,15 +1698,18 @@ def contradiction_talk_context(
             triggers = ("record", "ledger", "timestamp", "estate", "docket", "audit", "archive", "death", "probate", "settlement")
             if tl and not any(w in tl for w in triggers):
                 continue
+            person_facts = set(c.get("facts") or [])
+            public_facts = set(state.get("shown_facts") or [])
+            ev_dr = _evidence_for_facts(conn, "altered-death-record", b, person_facts | public_facts, include_db_public=False)
             if state.get("registry_status") == "timestamp_review_open":
                 says = (
-                    "The timestamp inquiry is logged on the Civic Registry public docket, and routine estate closing "
-                    "is held pending verification."
+                    f"The review ({ev_dr.join('short')}) is logged on the Civic Registry public docket, "
+                    f"and routine estate closing is held pending verification."
                 )
             elif state.get("registry_docket_flagged"):
-                says = "The timestamp review has been entered and will post to the Civic Registry docket shortly."
+                says = f"The review ({ev_dr.join('short')}) has been entered and will post to the Civic Registry docket shortly."
             else:
-                says = "The timestamp discrepancy on the archived file is on the table now; it cannot be waved past as routine."
+                says = f"We already put {ev_dr.join('short')} on the table for the archived estate file; it cannot be waved past as routine."
             return {
                 "suppress_stale_cards": True,
                 "says": says,

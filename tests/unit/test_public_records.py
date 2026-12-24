@@ -184,11 +184,12 @@ class TestPublicFactsMove(unittest.TestCase):
         self.assertEqual(rc_sm, 0, d_sm)
         self.assertTrue(any(r["kind"] == "registry_review_logged" for r in d_sm["data"]["reactions"]), d_sm)
 
-        # Wait 40m -> Civic Registry public docket posts timestamp review hold!
+        # Wait 40m -> Civic Registry public docket posts clinic intake estate review hold (never leaking unshown timestamp note)!
         self.assertEqual(_cli(self.save, "wait", "40m", "--through")[0], 0)
         rc_cr, d_cr = _cli(self.save, "scene")
         cr_recs = d_cr["data"].get("public_records") or []
-        self.assertTrue(any(r["record"] == "registry_docket" and "timestamp" in r["text"].lower() for r in cr_recs), cr_recs)
+        self.assertTrue(any(r["record"] == "registry_docket" and "clinic intake" in r["text"].lower() for r in cr_recs), cr_recs)
+        self.assertFalse(any("timestamp" in r["text"].lower() for r in cr_recs), cr_recs)
 
         self.assertEqual(_cli(self.save, "rebuild")[0], 0)
         self.assertTrue(_cli(self.save, "check", storyteller=True)[1]["data"]["ok"])

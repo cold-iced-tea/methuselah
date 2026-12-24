@@ -40,7 +40,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from methuselah.cli import command_consent_mark  # noqa: E402
+from methuselah.cli import command_consent_mark, parse_cli_command  # noqa: E402
 from methuselah.clock import add_duration, parse_duration_seconds, parse_sim_time, seconds_between  # noqa: E402
 from tools.runtime.bridge import (  # noqa: E402
     ALLOWED_SUBCOMMANDS,
@@ -781,31 +781,34 @@ def _direct_command_descriptor(
     """Return a structured proposal descriptor for any direct command NOT marked free_short_undoable/proposes by the engine."""
     if not argv:
         return None
-    sub = argv[0]
-    sub2 = argv[1] if len(argv) >= 2 and not argv[1].startswith("-") else ""
 
     mark = command_consent_mark(argv)
     if mark in ("free_short_undoable", "proposes"):
         return None
 
+    key, parsed = parse_cli_command(argv)
+    sub = key[0] if key else argv[0]
+    sub2 = key[1] if (key and len(key) >= 2) else ""
+
+    if key == ("board", "claim") and parsed is not None:
+        parts = list(getattr(parsed, "place", None) or [])
+        item_id = " ".join(parts[1:]).strip() if len(parts) >= 2 else "board item"
+        return {
+            "action": "board_claim",
+            "summary": f"Claim item '{item_id}' from the station noticeboard",
+            "cost": {"money": 0, "minutes": 5},
+            "item_id": item_id,
+            "irreversible": True,
+        }
+
     if sub in ("wait", "advance"):
-        until_flag: str | None = None
-        dur_tokens: list[str] = []
-        i = 1
-        while i < len(argv):
-            tok = argv[i]
-            if tok == "--until" and i + 1 < len(argv):
-                until_flag = argv[i + 1]
-                i += 2
-                continue
-            if tok.startswith("--until="):
-                until_flag = tok.split("=", 1)[1]
-                i += 1
-                continue
-            if not tok.startswith("-"):
-                dur_tokens.append(tok)
-            i += 1
-        dur_spec = f"until {until_flag.strip()}" if until_flag else " ".join(dur_tokens)
+        if parsed is not None:
+            until_flag = getattr(parsed, "until_time", None)
+            dur_tokens = list(getattr(parsed, "duration", None) or [])
+        else:
+            until_flag = None
+            dur_tokens = [tok for tok in argv[1:] if not tok.startswith("-")]
+        dur_spec = f"until {str(until_flag).strip()}" if until_flag else " ".join(dur_tokens)
         now_iso = str((scene_json or {}).get("time") or "").strip() or None
         try:
             secs = parse_duration_seconds(dur_spec, now_iso=now_iso)
@@ -842,7 +845,7 @@ def _direct_command_descriptor(
 
     if sub == "job":
         active_jobs = (scene_json or {}).get("active_jobs") or []
-        target_jid = argv[2] if len(argv) >= 3 and not argv[2].startswith("-") else None
+        target_jid = getattr(parsed, "job_id", None) if parsed is not None else None
         active: dict[str, Any] = {}
         if target_jid:
             for aj in active_jobs:
@@ -890,7 +893,7 @@ def _direct_command_descriptor(
             return desc_q
 
     if sub == "contract" and sub2 in ("sign", "cancel"):
-        cid = argv[2] if len(argv) >= 3 and not argv[2].startswith("-") else "contract"
+        cid = str(getattr(parsed, "contract_id", None) or "contract") if parsed is not None else "contract"
         c_match = next(
             (
                 c
@@ -919,10 +922,10 @@ def _direct_command_descriptor(
         }
 
     if sub == "appointment" and sub2 == "go":
-        appt_id = argv[2] if len(argv) >= 3 and not argv[2].startswith("-") else ""
+        appt_id = str(getattr(parsed, "appointment_id", None) or "") if parsed is not None else ""
         candidates: list[dict[str, Any]] = []
-        for key in ("appointments", "promises"):
-            for item in (scene_json or {}).get(key) or []:
+        for key_name in ("appointments", "promises"):
+            for item in (scene_json or {}).get(key_name) or []:
                 if isinstance(item, dict):
                     candidates.append(item)
         matched: dict[str, Any] = {}
@@ -978,22 +981,12 @@ def _direct_command_descriptor(
         return desc_appt
 
     if sub == "show":
-        to_person = ""
-        fact_tokens: list[str] = []
-        i = 1
-        while i < len(argv):
-            tok = argv[i]
-            if tok == "--to" and i + 1 < len(argv):
-                to_person = argv[i + 1]
-                i += 2
-                continue
-            if tok.startswith("--to="):
-                to_person = tok.split("=", 1)[1]
-                i += 1
-                continue
-            if not tok.startswith("-"):
-                fact_tokens.append(tok)
-            i += 1
+        if parsed is not None:
+            to_person = str(getattr(parsed, "to_person", None) or "")
+            fact_tokens = list(getattr(parsed, "fact", None) or [])
+        else:
+            to_person = ""
+            fact_tokens = [tok for tok in argv[1:] if not tok.startswith("-")]
         fact_q = " ".join(fact_tokens) or "known note"
         to_txt = f" to {to_person}" if to_person else ""
         return {
@@ -1005,7 +998,7 @@ def _direct_command_descriptor(
         }
 
     if sub == "promise" and sub2 in ("break", "keep"):
-        pid = argv[2] if len(argv) >= 3 else "promise"
+        pid = str(getattr(parsed, "promise_id", None) or "promise") if parsed is not None else "promise"
         p_match = next(
             (
                 pr
@@ -1031,7 +1024,7 @@ def _direct_command_descriptor(
         return desc_pr
 
     if sub == "request" and sub2 in ("fail", "refuse"):
-        rid = argv[2] if len(argv) >= 3 else "request"
+        rid = str(getattr(parsed, "request_id", None) or "request") if parsed is not None else "request"
         r_match: dict[str, Any] = {}
         r_person = ""
         for p_item in (scene_json or {}).get("people") or []:
@@ -1059,7 +1052,7 @@ def _direct_command_descriptor(
         return desc_rq
 
     if sub == "apprentice" and sub2 in ("end", "train"):
-        aid = argv[2] if len(argv) >= 3 else "apprenticeship"
+        aid = str(getattr(parsed, "apprenticeship_id", None) or "apprenticeship") if parsed is not None else "apprenticeship"
         avail = (scene_json or {}).get("available_here") or []
         a_match = next(
             (
@@ -1093,7 +1086,7 @@ def _direct_command_descriptor(
         }
 
     if sub == "course" and sub2 in ("drill", "exam"):
-        cid = argv[2] if len(argv) >= 3 else "course"
+        cid = str(getattr(parsed, "course_id", None) or "course") if parsed is not None else "course"
         avail = (scene_json or {}).get("available_here") or []
         c_match = next(
             (
