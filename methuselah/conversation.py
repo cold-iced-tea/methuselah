@@ -15,6 +15,7 @@ from methuselah.clock import add_duration, parse_sim_time
 from methuselah.details_and_requests import (
     SAFE_INVENTION_SUBJECTS,
     TERMINAL_REQUEST_STATUSES,
+    check_request_conditions,
     consume_thread_remark,
     encode_stored_detail,
     is_request_active_now,
@@ -2438,7 +2439,11 @@ def _build_refusal_beat(
             cue = "Deflect lightly with dry humor or a wry aside in voice rather than a wooden brush-off."
         elif traits & {"broker", "lender", "fair-lender", "pragmatic", "mercantile"}:
             kind = "price"
-            cue = "Name what their time or attention costs (a bowl, a favour, or coming back off-shift) instead of a flat 'no'."
+            cue = (
+                "Point to a real offer from scene.available_here, ask them to come back off-shift, "
+                "or ask for a concrete favour recorded as a real promise—never invent an off-engine "
+                "barter like trading a bowl for talk."
+            )
         elif proactive_req is not None and proactive_req[0].get("ask_player"):
             q = str(proactive_req[0]["ask_player"]).strip()
             kind = "counter_question"
@@ -2474,8 +2479,24 @@ def _build_refusal_beat(
             )
 
         defs = person_requests_defs(npc_row)
+        req_states = person_request_states(conn, str(npc_row["id"]))
         answered_qs = {a["question"] for a in person_remembered_answers(conn, str(npc_row["id"]))}
         for rd in defs:
+            rid = str(rd.get("id") or "")
+            st = req_states.get(rid)
+            if st is not None and st.get("status") in TERMINAL_REQUEST_STATUSES:
+                continue
+            ok_cond, _ = check_request_conditions(
+                conn,
+                npc_row,
+                rd,
+                player_id=player_id,
+                place_id=place_id,
+                sim_time=sim_time,
+                check_schedule=False,
+            )
+            if not ok_cond:
+                continue
             q = str(rd.get("ask_player") or "").strip()
             if q and q not in answered_qs:
                 return (

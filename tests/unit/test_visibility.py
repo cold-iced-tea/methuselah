@@ -1023,6 +1023,81 @@ class VisibilityTests(unittest.TestCase):
                 recap_mod.build_recap(eng.conn, "kash")
             self.assertLessEqual(ref_calls, 1)
 
+    def test_available_here_catalog_and_safe_payment_routing(self) -> None:
+        """Marcus 280-scrip fix: scene.available_here covers courses/teachers/lodging/food/repairs/passages/jobs/requests,
+        and plain `pay` converts or refuses real services and warns goodwill-only on everything else."""
+        save = self._new_save("available-here-and-pay.db", seed=1)
+        with Engine(save) as eng:
+            # 1. Wanjiru's Counter: food (noodles 6, tea 2) + jobs (counter-shift)
+            sc_wc = eng.scene()
+            av_wc = sc_wc.get("available_here") or []
+            self.assertTrue(any(x["kind"] == "food" and x["price_scrip"] == 6 for x in av_wc), av_wc)
+            self.assertTrue(any(x["kind"] == "food" and x["price_scrip"] == 2 for x in av_wc), av_wc)
+            self.assertTrue(any(x["kind"] == "job" and x["id"] == "counter-shift" for x in av_wc), av_wc)
+
+            # Plain goodwill payment to Wanjiru (neither food nor lodging) carries goodwill-only notice!
+            p_gw = eng.propose_pay("kettle", 10, reason="just a generous tip")
+            self.assertIn("goodwill", str(p_gw.get("notice") or "").lower(), p_gw)
+            eng.decline(p_gw["proposal_id"])
+
+            # Real food payment to Wanjiru has NO goodwill-only notice
+            p_noodle = eng.propose_pay("kettle", 6, reason="hot bowl of noodles")
+            self.assertFalse(p_noodle.get("notice"), p_noodle)
+            eng.decline(p_noodle["proposal_id"])
+
+            # 2. Hiring Hall (after 08:00 when Chidi is behind the desk): vacuum-safety-cert course + open passages + jobs
+            eng.wait("75m", through=True)
+            eng.move("docks-concourse")
+            eng.move("hiring-hall")
+            sc_hh = eng.scene()
+            av_hh = sc_hh.get("available_here") or []
+            self.assertTrue(
+                any(x["kind"] == "course" and x["id"] == "vacuum-safety-cert" and x["price_scrip"] == 280 and x["command"] == ["course", "enroll", "vacuum-safety-cert"] for x in av_hh),
+                av_hh,
+            )
+            self.assertTrue(any(x["kind"] == "passage" for x in av_hh), av_hh)
+            self.assertTrue(any(x["kind"] == "job" and x["id"] == "hall-freight-sorting" for x in av_hh), av_hh)
+
+            # Marcus's exact failure: `pay chidi 280 --for "vacuum safety certificate"` converts to real `course_enroll`!
+            chidi_ref = next(p["ref"] for p in sc_hh["people"] if p.get("ref"))
+            eng.talk(chidi_ref, topic="hello")
+            with eng._write_tx():
+                from methuselah.operations import transfer_money
+                transfer_money(
+                    eng.conn, eng.log, sim_time=eng._current_time(),
+                    from_account="wanjiru-lindqvist", to_account="kash", amount=100, description="test stip"
+                )
+            p_cert = eng.propose_pay("Chidi Okonkwo", 280, reason="vacuum safety certificate")
+            self.assertEqual(p_cert["action"], "course_enroll", p_cert)
+            conf_cert = eng.confirm(p_cert["proposal_id"], by_player="Yes, enroll me")
+            self.assertEqual(conf_cert["result"]["course_id"], "vacuum-safety-cert")
+            # Now scene.available_here shows `course drill vacuum-safety-cert`!
+            av_hh_after = eng.scene().get("available_here") or []
+            self.assertTrue(
+                any(x["kind"] == "course" and x["command"] == ["course", "drill", "vacuum-safety-cert"] for x in av_hh_after),
+                av_hh_after,
+            )
+
+            # 3. Repair Yard: Petra is a teacher in hull-repair; paying her for "shop talk" is refused with `apprentice ask`!
+            eng.move("docks-concourse")
+            eng.move("repair-yard")
+            sc_ry = eng.scene()
+            petra_ref = next(p["ref"] for p in sc_ry["people"] if p.get("ref"))
+            eng.talk(petra_ref, topic="hello")
+            av_ry = eng.scene().get("available_here") or []
+            self.assertTrue(any(x["kind"] == "teacher" and x["skill"] == "hull-and-seals" for x in av_ry), av_ry)
+            from methuselah.operations import RefusalError
+            with self.assertRaises(RefusalError) as ctx_ry:
+                eng.propose_pay("Petra Solis", 6, reason="bowl for shop talk")
+            self.assertIn("apprentice ask", str(ctx_ry.exception))
+
+            # 4. Old Company Decks, Deck 3: Jorgen Maki lodging entry
+            eng.move("docks-concourse")
+            eng.move("wanjiru-counter")
+            eng.move("old-company-decks-3")
+            av_d3 = eng.scene().get("available_here") or []
+            self.assertTrue(any(x["kind"] == "lodging" and x["price_scrip"] == 18 for x in av_d3), av_d3)
+
 
 if __name__ == "__main__":
     unittest.main()

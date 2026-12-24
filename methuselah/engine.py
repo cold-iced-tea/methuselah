@@ -2363,9 +2363,137 @@ class Engine:
                 product=product,
                 nights=nights,
             )
+
+            # Prevent money from vanishing into words (Marcus 280-scrip fix):
+            # 1. Lodging reason aimed at a non-provider or non-multiple of nightly rate -> refuse with right way.
+            if lodging_plan is None and re.search(r"\b(?:bunk|bunks|lodging|pod|pods|rent)\b", reason or "", re.IGNORECASE):
+                from methuselah.lodging import lodging_provider_info
+
+                lprov = lodging_provider_info(self.conn, acc_id, player_row=player)
+                if lprov is not None:
+                    rate = int(lprov["nightly_rate"])
+                    raise RefusalError(
+                        f"Bunk lodging costs {rate} scrip per night; pay an exact multiple of {rate} with --nights (e.g. {rate} for 1 night)."
+                    )
+                raise RefusalError(
+                    "That person does not collect bunk or lodging rent; pay the bunk keeper on Old Company Decks, Deck 3 (18 scrip/night with --nights)."
+                )
+
+            # 2. Course / certificate payment -> convert to real `course enroll` or refuse with the right command.
+            reason_low = (reason or "").strip().lower()
+            matched_course: dict[str, Any] | None = None
+            for cid, cdef in courses_mod.course_catalog(self.conn).items():
+                cname_low = str(cdef.get("name") or "").lower()
+                c_tokens = [
+                    cid.replace("-", " "),
+                    cname_low,
+                ]
+                if cid == "vacuum-safety-cert":
+                    c_tokens.extend(["vacuum safety", "vacuum cert", "suit drill", "safety certificate"])
+                elif cid == "bot-operator-check":
+                    c_tokens.extend(["bot operator", "loader-bot", "bot check"])
+                elif cid == "medical-fitness-stamp":
+                    c_tokens.extend(["medical fitness", "medical stamp", "fitness stamp"])
+                elif cid == "piloting-ticket":
+                    c_tokens.extend(["piloting ticket", "pilot ticket"])
+                if any(tok and tok in reason_low for tok in c_tokens):
+                    matched_course = cdef
+                    break
+            if matched_course is not None:
+                cid = str(matched_course["id"])
+                c_price = int(matched_course["price"])
+                c_loc = str(matched_course["location_id"])
+                c_examiner = str(matched_course.get("examiner_id") or "")
+                c_issuer = str(matched_course.get("issuer_account") or "")
+                if acc_id in (c_examiner, c_issuer) and player["location_id"] == c_loc and amount == c_price:
+                    # Convert directly into the real course enrollment proposal so confirming enrolls & starts drills!
+                    course = courses_mod.validate_course_enroll(
+                        self.conn, cid, person_row=player, sim_time=self._current_time()
+                    )
+                    return self._create_proposal(
+                        action_type="course_enroll",
+                        summary=f"Enroll in {course['name']} for {c_price} scrip",
+                        params={"course_id": cid, "price": c_price},
+                        cost={"money": c_price, "minutes": 0},
+                    )
+                if acc_id in (c_examiner, c_issuer):
+                    raise RefusalError(
+                        f"Do not use plain pay for {matched_course['name']} ({c_price} scrip); "
+                        f"at {c_loc} use: course enroll {cid} (or course exam {cid} for a retake)."
+                    )
+                raise RefusalError(
+                    f"{target_label} does not run {matched_course['name']}; "
+                    f"enroll at {c_loc} for {c_price} scrip using: course enroll {cid}."
+                )
+
+            # 3. Apprenticeship / teaching / lessons payment -> refuse with exact `apprentice ask` command.
+            if re.search(
+                r"\b(?:apprentice|apprenticeship|lessons?|tuition|mentoring|coaching|shop\s+talk|bench\s+time)\b",
+                reason_low,
+            ):
+                from methuselah.skills import RANK_ORDER, effective_skill_rank, skill_catalog
+
+                taught_skills: list[str] = []
+                if _person is not None:
+                    now_ts = self._current_time()
+                    for sk_row in self.conn.execute(
+                        "SELECT skill_id FROM person_skills WHERE person_id = ? ORDER BY level DESC",
+                        (_person["id"],),
+                    ).fetchall():
+                        rk = effective_skill_rank(self.conn, str(_person["id"]), str(sk_row["skill_id"]), now_ts)
+                        if RANK_ORDER.get(rk, 0) >= RANK_ORDER["expert"]:
+                            taught_skills.append(str(sk_row["skill_id"]))
+                if taught_skills:
+                    chosen_sk = taught_skills[0]
+                    sk_cat = skill_catalog(self.conn)
+                    for sid in taught_skills:
+                        sname = str((sk_cat.get(sid) or {}).get("name") or sid).lower()
+                        if sid in reason_low or sname in reason_low:
+                            chosen_sk = sid
+                            break
+                    raise RefusalError(
+                        f"Do not use plain pay for training with {target_label}; "
+                        f"use: apprentice ask {target_label} {chosen_sk} --fee {amount}."
+                    )
+                raise RefusalError(
+                    f"{target_label} does not sell lessons or shop talk through plain payment; "
+                    "check available teachers in scene or with `masters`."
+                )
+
+            # 4. Discovered ship fault repair payment -> refuse with exact repair path (strictly gated by player knowledge!)
+            if re.search(r"\b(?:seal\s+repair|hull\s+repair|cargo\s+seal|repair\s+loan|fix\s+the\s+seal)\b", reason_low):
+                from methuselah.improvise import _physical_fault_context
+
+                for srow in self.conn.execute(
+                    "SELECT id, name FROM ships WHERE status IN ('berthed', 'docked')"
+                ).fetchall():
+                    fctx = _physical_fault_context(self.conn, subj_id=str(srow["id"]), key="seal_leak_kpa_hr")
+                    if fctx is None:
+                        continue
+                    disc_fid = fctx.get("discovery_fact_id")
+                    if not disc_fid or not person_knows(self.conn, player["id"], str(disc_fid)):
+                        continue
+                    if acc_id == str(fctx.get("fitter_id") or ""):
+                        raise RefusalError(
+                            f"Do not use plain pay for the {srow['name']} seal repair; "
+                            "use the repair action in `act` or `attempt` with a `repair` act."
+                        )
+
             bal = account_balance(self.conn, player["id"])
             if bal < amount:
                 raise RefusalError(f"Insufficient funds: have {bal} scrip, need {amount}")
+
+            # 5. If this is neither lodging nor a meal/drink from a food vendor, warn clearly that it buys only goodwill!
+            is_food_purchase = _is_food_vendor(self.conn, acc_id) and bool(
+                _MEAL_FOOD_RE.search(reason or "") or _DRINK_ONLY_RE.search(reason or "")
+            )
+            goodwill_notice: str | None = None
+            if lodging_plan is None and not is_food_purchase:
+                goodwill_notice = (
+                    "Goodwill transfer only: this payment buys no course, lodging, lesson, repair, passage, "
+                    "or engine service—only goodwill. Tell the player plainly before confirming."
+                )
+
             pay_params: dict[str, Any] = {
                 "to_account": acc_id,
                 "amount": amount,
@@ -2384,6 +2512,7 @@ class Engine:
                 summary=f"Pay {amount} scrip to {target_ref} for: {protect_player_text(reason)}",
                 params=pay_params,
                 cost={"money": amount, "minutes": 0},
+                notice=goodwill_notice,
                 extra_fields={"to": target_ref, "reason": protect_player_text(reason)},
             )
 

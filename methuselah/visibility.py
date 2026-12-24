@@ -2769,6 +2769,340 @@ def _save_scene_seen(conn: sqlite3.Connection, viewer_id: str, state: dict[str, 
         pass
 
 
+def _build_available_here(
+    conn: sqlite3.Connection,
+    player_row: sqlite3.Row,
+    place_id: str,
+    sim_time: str,
+    *,
+    met_ids: set[str],
+    present_rows: dict[str, sqlite3.Row],
+    jobs_data: dict[str, Any],
+    act_data: dict[str, Any],
+) -> list[dict[str, Any]]:
+    """Build ONE short, player-safe `available_here` catalog for the current room and people present.
+
+    Covers every kind of thing the engine can sell, start, or teach right here and now:
+    courses, teachers/apprenticeships, lodging, counter food, repairs, passages/berths,
+    jobs, raised personal requests, and visible situation actions.
+    Strictly respects viewer visibility (never leaks unmet names, unraised requests, or
+    undiscovered ship faults).
+    """
+    from methuselah import courses as courses_mod
+    from methuselah.details_and_requests import person_visible_requests
+    from methuselah.improvise import _physical_fault_context
+    from methuselah.lodging import _is_food_vendor, bunk_status_for_person, lodging_provider_info
+    from methuselah.refs import person_ref_token
+    from methuselah.skills import list_masters, skill_catalog
+
+    viewer_id = str(player_row["id"])
+    items: list[dict[str, Any]] = []
+
+    def _cmd_person(pid: str) -> str:
+        prow = present_rows.get(pid)
+        if pid in met_ids:
+            return pid
+        if prow is not None and prow["opaque_ref"]:
+            return str(prow["opaque_ref"])
+        return pid
+
+    # 1. Courses hosted at this place
+    for co in courses_mod.list_courses(conn, viewer_id, sim_time):
+        if str(co.get("location_id") or "") != place_id:
+            continue
+        if co.get("certified"):
+            continue
+        cid = str(co["id"])
+        enr = co.get("enrollment")
+        cdef = courses_mod.course_catalog(conn).get(cid) or {}
+        examiner_id = str(cdef.get("examiner_id") or "")
+        with_tok = person_ref_token(examiner_id) if examiner_id and examiner_id in present_rows else None
+        if isinstance(enr, dict):
+            drills_done = int(enr.get("drills_done") or 0)
+            drills_req = int(enr.get("drills_required") or 0)
+            if drills_done < drills_req:
+                entry: dict[str, Any] = {
+                    "kind": "course",
+                    "id": cid,
+                    "name": f"{co['name']} — suit/course drill",
+                    "price_scrip": 0,
+                    "drill_hours": int(co.get("drill_hours") or 4),
+                    "drills_done": drills_done,
+                    "drills_required": drills_req,
+                    "exam_minutes": int(co.get("exam_minutes") or 120),
+                    "retake_fee": int(co.get("retake_fee") or 0),
+                    "duration": f"{int(co.get('drill_hours') or 4)}h ({drills_done}/{drills_req} drills done)",
+                    "command": ["course", "drill", cid],
+                }
+            else:
+                attempts = int(enr.get("exam_attempts") or 0)
+                fee = int(co.get("retake_fee") or 0) if attempts > 0 else 0
+                entry = {
+                    "kind": "course",
+                    "id": cid,
+                    "name": f"{co['name']} — practical exam",
+                    "price_scrip": fee,
+                    "exam_minutes": int(co.get("exam_minutes") or 120),
+                    "retake_fee": int(co.get("retake_fee") or 0),
+                    "duration": f"{int(co.get('exam_minutes') or 120)}m",
+                    "command": ["course", "exam", cid],
+                }
+        else:
+            drills_req = int(co.get("drills_required") or 0)
+            exam_m = int(co.get("exam_minutes") or 120)
+            dur_txt = (
+                f"{drills_req} drill day(s) + {exam_m}m exam" if drills_req > 0 else f"{exam_m}m practical exam"
+            )
+            entry = {
+                "kind": "course",
+                "id": cid,
+                "name": str(co["name"]),
+                "price_scrip": int(co.get("price") or 0),
+                "drill_hours": int(co.get("drill_hours") or 4),
+                "drills_required": drills_req,
+                "exam_minutes": exam_m,
+                "retake_fee": int(co.get("retake_fee") or 0),
+                "duration": dur_txt,
+                "command": ["course", "enroll", cid],
+            }
+            try:
+                courses_mod._check_course_prerequisites(conn, cdef, viewer_id, sim_time)
+            except RefusalError as exc:
+                entry["note"] = str(exc)
+        if with_tok:
+            entry["with"] = with_tok
+        items.append(entry)
+
+    # 2. Teachers & active apprenticeships with masters currently present here
+    skill_cat = skill_catalog(conn)
+    active_appr_keys: set[tuple[str, str]] = set()
+    for arow in conn.execute(
+        "SELECT * FROM apprenticeships WHERE apprentice_id = ? AND status = 'active' ORDER BY started_at ASC",
+        (viewer_id,),
+    ).fetchall():
+        mid = str(arow["master_id"])
+        sid = str(arow["skill_id"])
+        active_appr_keys.add((mid, sid))
+        if mid not in present_rows:
+            continue
+        sname = str((skill_cat.get(sid) or {}).get("name") or sid)
+        items.append(
+            {
+                "kind": "teacher",
+                "id": str(arow["id"]),
+                "name": f"Apprenticeship training in {sname}",
+                "with": person_ref_token(mid),
+                "skill": sid,
+                "price_scrip": 0,
+                "duration": "3h",
+                "note": f"{int(arow['sessions_done'] or 0)} sessions completed",
+                "command": ["apprentice", "train", str(arow["id"])],
+            }
+        )
+
+    present_ref_to_pid = {
+        str(r["opaque_ref"]): pid
+        for pid, r in present_rows.items()
+        if r["opaque_ref"]
+    }
+    for m in list_masters(conn, sim_time, viewer_id=viewer_id, storyteller=False):
+        mid = str(m.get("person_id") or present_ref_to_pid.get(str(m.get("ref") or ""), ""))
+        if not mid or mid not in present_rows:
+            continue
+        sid = str(m["skill_id"])
+        if (mid, sid) in active_appr_keys:
+            continue
+        fee = int(m.get("typical_fee") or 240)
+        items.append(
+            {
+                "kind": "teacher",
+                "name": f"Apprenticeship in {m['skill_name']}",
+                "with": person_ref_token(mid),
+                "skill": sid,
+                "price_scrip": fee,
+                "duration": "3h sessions",
+                "note": "fee waived with strong trust or debt",
+                "command": ["apprentice", "ask", _cmd_person(mid), sid],
+            }
+        )
+
+    # 3. Lodging (present lodging provider)
+    bunk_info = bunk_status_for_person(conn, player_row)
+    for pid, prow in sorted(present_rows.items()):
+        linfo = lodging_provider_info(conn, pid, player_row=player_row)
+        if linfo is None:
+            continue
+        rate = int(linfo["nightly_rate"])
+        unit_label = str(bunk_info.get("unit") or "bunk")
+        nights_left = int(bunk_info.get("nights_left") or 0)
+        items.append(
+            {
+                "kind": "lodging",
+                "name": f"Pay bunk nights ({unit_label})",
+                "with": person_ref_token(pid),
+                "price_scrip": rate,
+                "note": f"{rate} scrip per night ({nights_left} paid nights left)",
+                "command": ["pay", _cmd_person(pid), str(rate), "--for", "1 bunk night", "--nights", "1"],
+            }
+        )
+
+    # 4. Counter food & drink (present food vendor at their counter)
+    for pid, prow in sorted(present_rows.items()):
+        if _is_food_vendor(conn, pid) and str(prow["job_place_id"] or "") == place_id:
+            target = _cmd_person(pid)
+            items.append(
+                {
+                    "kind": "food",
+                    "name": "Hot bowl of noodles",
+                    "with": person_ref_token(pid),
+                    "price_scrip": 6,
+                    "duration": "10m",
+                    "command": ["pay", target, "6", "--for", "hot bowl of noodles"],
+                }
+            )
+            items.append(
+                {
+                    "kind": "food",
+                    "name": "Cup of tea",
+                    "with": person_ref_token(pid),
+                    "price_scrip": 2,
+                    "duration": "5m",
+                    "command": ["pay", target, "2", "--for", "cup of tea"],
+                }
+            )
+
+    # 5. Repairs: discovered unrepaired ship faults (strictly gated by viewer knowledge!)
+    ship_rows = conn.execute(
+        "SELECT id, name, berth_place_id, status FROM ships WHERE status IN ('berthed', 'docked') ORDER BY id ASC"
+    ).fetchall()
+    for srow in ship_rows:
+        sid = str(srow["id"])
+        fctx = _physical_fault_context(conn, subj_id=sid, key="seal_leak_kpa_hr")
+        if fctx is None:
+            continue
+        if str(srow["berth_place_id"] or "") != place_id and str(fctx.get("yard_id") or "") != place_id:
+            continue
+        disc_fid = fctx.get("discovery_fact_id")
+        if not disc_fid or not person_knows(conn, viewer_id, str(disc_fid)):
+            continue
+        rep_flag = fctx.get("repaired_flag_key")
+        if rep_flag and bool(get_attribute(conn, sid, str(rep_flag), False)):
+            continue
+        cur_leak = float(get_attribute(conn, sid, "seal_leak_kpa_hr", 0.0) or 0.0)
+        if cur_leak <= 0.0:
+            continue
+        declared_price = int(fctx["declared_price"])
+        repair_mins = int(fctx["repair_minutes"])
+        seal_label = str(fctx.get("seal_label") or "cargo seal")
+        fitter_id = str(fctx.get("fitter_id") or "")
+        repair_acts = json.dumps(
+            [{"act": "repair", "target": str(srow["name"]), "key": "seal_leak_kpa_hr", "amount": round(cur_leak, 3)}]
+        )
+        rep_item: dict[str, Any] = {
+            "kind": "repair",
+            "name": f"Repair {seal_label} on {srow['name']}",
+            "price_scrip": declared_price,
+            "duration": f"{repair_mins}m",
+            "command": ["attempt", "--text", f"Repair {seal_label} on {srow['name']}", "--acts", repair_acts],
+        }
+        if fitter_id and fitter_id in present_rows:
+            rep_item["with"] = person_ref_token(fitter_id)
+        items.append(rep_item)
+
+    # 6. Passages / working ship berths (berthed at this place, or posted on Hiring Hall board)
+    for offer in jobs_data.get("available") or []:
+        if not isinstance(offer, dict):
+            continue
+        jkind = str(offer.get("kind") or "")
+        jplace = str(offer.get("place") or "")
+        jid = str(offer.get("id") or "")
+        if jkind == "berth":
+            if jplace == place_id or place_id == "hiring-hall":
+                entry = {
+                    "kind": "passage",
+                    "id": jid,
+                    "name": str(offer.get("title") or jid),
+                    "pay_scrip": int(offer.get("pay") or 0),
+                    "duration": f"{int(offer.get('duration_hours') or 0)}h",
+                    "command": ["job", "take", jid],
+                }
+                if offer.get("notes"):
+                    entry["note"] = str(offer["notes"])
+                items.append(entry)
+        elif jplace == place_id:
+            entry = {
+                "kind": "job",
+                "id": jid,
+                "name": str(offer.get("title") or jid),
+                "pay_scrip": int(offer.get("pay") or 0),
+                "duration": f"{int(offer.get('duration_hours') or 0)}h",
+                "command": ["job", "take", jid],
+            }
+            if offer.get("includes_meal"):
+                entry["note"] = "includes a meal"
+            items.append(entry)
+
+    # Active shift right here
+    for aj in jobs_data.get("active") or []:
+        if not isinstance(aj, dict):
+            continue
+        if str(aj.get("kind") or "") == "shift" and str(aj.get("place") or "") == place_id:
+            rem_m = int(aj.get("minutes_remaining") or int(aj.get("duration_hours") or 4) * 60)
+            items.append(
+                {
+                    "kind": "job",
+                    "id": str(aj["id"]),
+                    "name": f"Work active shift: {aj.get('title') or aj['id']}",
+                    "pay_scrip": int(aj.get("pay") or 0),
+                    "duration": f"{rem_m}m left",
+                    "command": ["job", "work"],
+                }
+            )
+
+    # 7. Already-raised personal requests of people present here (never unraised!)
+    for pid, prow in sorted(present_rows.items()):
+        reqs = person_visible_requests(
+            conn, prow, viewer_id=viewer_id, place_id=place_id, sim_time=sim_time, include_unraised=False
+        )
+        for rq in reqs:
+            if str(rq.get("status") or "") != "raised":
+                continue
+            rcost = rq.get("cost") if isinstance(rq.get("cost"), dict) else {}
+            rrew = rq.get("reward") if isinstance(rq.get("reward"), dict) else {}
+            entry = {
+                "kind": "request",
+                "id": str(rq["id"]),
+                "name": str(rq.get("title") or rq["id"]),
+                "with": person_ref_token(pid),
+                "price_scrip": int(rcost.get("money") or 0),
+                "pay_scrip": int(rrew.get("money") or 0),
+                "duration": f"{int(rcost.get('minutes') or 0)}m",
+                "command": ["request", "do", str(rq["id"])],
+            }
+            items.append(entry)
+
+    # 8. Visible situation actions at this place (repair-tagged if repair action, else action)
+    for act_item in act_data.get("actions") or []:
+        if not isinstance(act_item, dict) or not act_item.get("id"):
+            continue
+        aid = str(act_item["id"])
+        acost = act_item.get("cost") if isinstance(act_item.get("cost"), dict) else {}
+        is_rep = "repair" in aid.lower()
+        entry = {
+            "kind": "repair" if is_rep else "action",
+            "id": aid,
+            "name": str(act_item.get("label") or aid),
+            "price_scrip": int(acost.get("money") or 0),
+            "duration": f"{int(acost.get('minutes') or 0)}m",
+            "command": ["act", aid],
+        }
+        if act_item.get("with"):
+            entry["with"] = act_item["with"]
+        items.append(entry)
+
+    return items
+
+
 def view_scene(
     conn: sqlite3.Connection,
     player_row: sqlite3.Row,
@@ -2957,6 +3291,17 @@ def view_scene(
     }
     _save_scene_seen(conn, viewer_id, seen_state)
 
+    available_here = _build_available_here(
+        conn,
+        player_row,
+        place_id,
+        sim_time,
+        met_ids=met_ids_scene,
+        present_rows=present_rows,
+        jobs_data=jobs_data,
+        act_data=act_data,
+    )
+
     scene_payload: dict[str, Any] = {
         "time": sim_time,
         "game_minute": game_minute,
@@ -2964,6 +3309,7 @@ def view_scene(
         "people": look_data["people"],
         "ships": look_data.get("ships", []),
         "notices": safe_traces,
+        "available_here": available_here,
         "already_described": {
             "place": bool(place_obj["description_seen"]),
             "exits": bool(place_obj["exits_seen"]),
