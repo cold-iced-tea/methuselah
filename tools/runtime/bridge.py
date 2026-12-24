@@ -28,6 +28,7 @@ STORYTELLER_BLOCKED_SUBCOMMANDS: dict[str, str] = {
     "brief": "Storyteller briefing exposes secret and admin notes forbidden on sealed saves.",
     "check": "Save integrity verification is a maintenance command for the harness or user.",
     "rebuild": "Event-log replay rebuild is a maintenance command.",
+    "repair": "Save repair is a maintenance command.",
     "unseal": "Unsealing a sealed save is a permanent post-campaign user action.",
     "backup": "Save backups are owned by the runner and user, never by the storyteller.",
 }
