@@ -344,6 +344,92 @@ def on_fact_shown(
     return reactions
 
 
+def on_talk_about_known_facts(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    player_id: str,
+    recipient_id: str,
+    topic: str,
+    sim_time: str,
+    place_id: str,
+) -> list[dict[str, Any]]:
+    """Trigger `on_fact_shown` when the player directly raises a fact they ALREADY know to someone whose business it is.
+
+    Covers natural conversation (`talk --act ask` as well as `--act tell` and `show`), e.g. demanding
+    that the Port Office inspector flag a pressurized dock-air inspection the player already pulled,
+    or putting the dock-air filing / deferred quote directly to the berth applicant or captain.
+    Strictly checks `person_knows(conn, player_id, fid)` so zero unlearned secrets can ever trigger.
+    """
+    tl = (topic or "").lower()
+    if not tl.strip():
+        return []
+
+    matched_fids: list[str] = []
+    for sit in _situation_contexts(conn):
+        tid = sit["template_id"]
+        b = sit["bindings"]
+        if tid == "leaking-cargo-seal":
+            if recipient_id not in (
+                _role_id(b, "inspector"),
+                _role_id(b, "applicant"),
+                _role_id(b, "captain"),
+                _role_id(b, "fitter"),
+            ) and place_id != "claims-exchange":
+                continue
+            insp_fid = _role_id(b, "inspection_fact")
+            quote_fid = _role_id(b, "quote_fact")
+            leak_fid = _role_id(b, "leak_fact")
+            if insp_fid and person_knows(conn, player_id, insp_fid) and any(
+                w in tl for w in ("flag", "caveat", "dock air", "dock-air", "pressurized", "clean", "vacuum", "filing", "stamp", "verb")
+            ):
+                matched_fids.append(insp_fid)
+            if quote_fid and person_knows(conn, player_id, quote_fid) and any(
+                w in tl for w in ("1900", "1,900", "nineteen hundred", "deferred", "chalk", "quote", "gasket", "seal")
+            ):
+                matched_fids.append(quote_fid)
+            if leak_fid and person_knows(conn, player_id, leak_fid) and any(
+                w in tl for w in ("leak", "vacuum", "door seal", "failing seal")
+            ):
+                matched_fids.append(leak_fid)
+        elif tid == "drifting-claim-sale":
+            if recipient_id not in (_role_id(b, "broker"), _role_id(b, "escrow_clerk"), _role_id(b, "port_clerk")):
+                continue
+            drift_fid = _role_id(b, "drift_fact")
+            lapse_fid = _role_id(b, "lapse_fact")
+            if drift_fid and person_knows(conn, player_id, drift_fid) and any(
+                w in tl for w in ("drift", "twelve", "12", "prospectus", "defence", "defense", "cutoff", "discount")
+            ):
+                matched_fids.append(drift_fid)
+            if lapse_fid and person_knows(conn, player_id, lapse_fid) and any(
+                w in tl for w in ("rig", "silent", "telemetry", "nineteen", "19", "occupation", "escrow")
+            ):
+                matched_fids.append(lapse_fid)
+        elif tid == "altered-death-record":
+            if recipient_id not in (_role_id(b, "registrar"), _role_id(b, "oversight"), _role_id(b, "heir")):
+                continue
+            for role_key, kws in (
+                ("note_fact", ("timestamp", "unsigned", "inquiry", "note", "discrepancy", "ledger")),
+                ("altered_fact", ("altered", "death date", "ledger", "tamper", "changed date")),
+                ("witness_fact", ("intake", "scan", "clinic", "witness", "sunniva")),
+            ):
+                fid = _role_id(b, role_key)
+                if fid and person_knows(conn, player_id, fid) and any(w in tl for w in kws):
+                    matched_fids.append(fid)
+
+    if not matched_fids:
+        return []
+    return on_fact_shown(
+        conn,
+        event_log,
+        player_id=player_id,
+        recipient_id=recipient_id,
+        fact_ids=matched_fids,
+        sim_time=sim_time,
+        place_id=place_id,
+    )
+
+
 def _handle_cargo_seal_shown(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -458,9 +544,10 @@ def _handle_cargo_seal_shown(
         state["ship_id"] = ship_id
         state["ship_name"] = ship_name
 
-        tunde_has_insp = insp_fid in app_seen or person_knows(conn, applicant_id, insp_fid)
-        tunde_has_quote = quote_fid in app_seen or person_knows(conn, applicant_id, quote_fid)
-        tunde_has_leak = leak_fid in app_seen or person_knows(conn, applicant_id, leak_fid)
+        # Strictly use ONLY facts shown by the player (`app_seen`), NEVER NPC pre-existing private claims!
+        tunde_has_insp = insp_fid in app_seen
+        tunde_has_quote = quote_fid in app_seen
+        tunde_has_leak = leak_fid in app_seen
 
         summary_bits: list[str] = []
         if tunde_has_insp:
@@ -488,15 +575,15 @@ def _handle_cargo_seal_shown(
                 state_changed = True
                 # If the player told Tunde the contradiction, word gets back to Oyelaran in ~6h if berth stays empty
                 _schedule_record_stage(conn, event_log, sim_time=sim_time, situation_id=sit_id, stage="captain_response_and_wage", delay_minutes=360)
-            reactions.append({
-                "kind": "applicant_holds_off",
-                "target": ship_name,
-                "who": person_ref_token(applicant_id),
-                "summary": (
-                    f"{person_ref_token(applicant_id)} sets the berth slip aside—holding off on signing onto {ship_name} "
-                    f"now that he knows {'; '.join(summary_bits)}."
-                ),
-            })
+                reactions.append({
+                    "kind": "applicant_holds_off",
+                    "target": ship_name,
+                    "who": person_ref_token(applicant_id),
+                    "summary": (
+                        f"{person_ref_token(applicant_id)} sets the berth slip aside—holding off on signing onto {ship_name} "
+                        f"now that he knows {'; '.join(summary_bits)}."
+                    ),
+                })
 
     # 3) Showing to the captain (Oyelaran) — captain has to answer, contests, and eventually raises the wage!
     elif recipient_id == captain_id and (insp_fid in relevant or quote_fid in relevant or leak_fid in relevant):

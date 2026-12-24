@@ -84,6 +84,7 @@ class TestPublicFactsMove(unittest.TestCase):
         rc_st, d_st = _cli(self.save, "show", "pressurized dock", "--to", "tunde-bhatt")
         self.assertEqual(rc_st, 0, d_st)
         self.assertTrue(any(r["kind"] == "applicant_holds_off" for r in d_st["data"]["reactions"]), d_st)
+        self.assertNotIn("leaks in vacuum", json.dumps(d_st).lower())
 
         # Talking to Tunde about the clean file / 1,400 berth MUST NOT revert to the old clean-file card!
         rc_tt, d_tt = _cli(self.save, "talk", "tunde-bhatt", "--topic", "berth 1400 clean file signing")

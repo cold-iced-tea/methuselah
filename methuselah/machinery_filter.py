@@ -42,6 +42,7 @@ _MACHINERY_PHRASE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
             r"\b(?:detail\s+add|passerby\s+meet|appointment\s+go|"
             r"press\s+the\s+ask|did\s+not\s+go\s+through\s+as\s+a\s+clear\s+go-ahead|"
             r"costs\s+no\s+scrip\s+and\s+takes\s+five\s+minutes|"
+            r"the\s+conditions\s+for\s+(?:it|that\s+action)\s+(?:are|were)\s+no\s+longer\s+met|"
             r"the\s+engine\s+(?:refused|rejected|blocked|recorded|did\s+not|doesn't)|"
             r"prop-\d{3,}|prom-\d{3,}|person-\d+)\b",
             re.IGNORECASE,

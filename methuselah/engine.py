@@ -2071,7 +2071,7 @@ class Engine:
                 mark_person_met=self._mark_person_met,
                 mark_lead_pointed=self._mark_lead_pointed,
             )
-            from methuselah.records import contradiction_talk_context, on_fact_shown
+            from methuselah.records import contradiction_talk_context, on_fact_shown, on_talk_about_known_facts
             told_fids = [
                 str(json.loads(r["payload_json"]).get("fact_id") or "")
                 for r in self.conn.execute(
@@ -2080,22 +2080,40 @@ class Engine:
                 ).fetchall()
             ]
             told_fids = [f for f in told_fids if f]
+            rec_reacts: list[dict[str, Any]] = []
             if told_fids:
-                rec_reacts = on_fact_shown(
-                    self.conn,
-                    self.log,
-                    player_id=str(player["id"]),
-                    recipient_id=str(npc["id"]),
-                    fact_ids=told_fids,
-                    sim_time=start_time,
-                    place_id=str(player["location_id"]),
+                rec_reacts.extend(
+                    on_fact_shown(
+                        self.conn,
+                        self.log,
+                        player_id=str(player["id"]),
+                        recipient_id=str(npc["id"]),
+                        fact_ids=told_fids,
+                        sim_time=start_time,
+                        place_id=str(player["location_id"]),
+                    )
                 )
-                if rec_reacts:
-                    resp["record_reactions"] = rec_reacts
+            else:
+                rec_reacts.extend(
+                    on_talk_about_known_facts(
+                        self.conn,
+                        self.log,
+                        player_id=str(player["id"]),
+                        recipient_id=str(npc["id"]),
+                        topic=topic or subject,
+                        sim_time=start_time,
+                        place_id=str(player["location_id"]),
+                    )
+                )
+            if rec_reacts:
+                resp["record_reactions"] = rec_reacts
+                # When a resident takes concrete action on the public record right now, surface it directly!
+                resp["topics"] = [{"says": " ".join(r["summary"] for r in rec_reacts), "reveals": None}]
+                resp["outcome"] = "answered"
             contra = contradiction_talk_context(
                 self.conn, npc_id=str(npc["id"]), topic=topic or subject
             )
-            if contra is not None and contra.get("suppress_stale_cards"):
+            if not rec_reacts and contra is not None and contra.get("suppress_stale_cards"):
                 resp["contradiction_update"] = contra
                 if resp.get("outcome") in ("answered", "repeated", "no_answer", "told"):
                     resp["topics"] = [{"says": contra["says"], "reveals": None}]
