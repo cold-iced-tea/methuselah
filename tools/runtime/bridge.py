@@ -25,6 +25,7 @@ ALLOWED_SUBCOMMANDS: frozenset[str] = frozenset({
     "advance",
     "talk",
     "tell",
+    "show",
     "record",
     "detail",
     "request",

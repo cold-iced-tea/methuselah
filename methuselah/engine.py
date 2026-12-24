@@ -1577,6 +1577,11 @@ class Engine:
             )
             return
 
+        if kind == "public_record_update":
+            from methuselah.records import fire_public_record_update
+            fire_public_record_update(self.conn, self.log, due_time=due_time, payload=p, notices_out=notices_out)
+            return
+
         if kind == "situation_trace":
             before_seq = self.log.last_seq()
             fire_situation_trace(
@@ -2052,6 +2057,7 @@ class Engine:
                     self.conn, player["location_id"], start_time, exclude_id=player["id"]
                 )
             }
+            before_talk_seq = self.log.last_seq()
             resp = execute_talk(
                 self.conn,
                 self.log,
@@ -2065,6 +2071,35 @@ class Engine:
                 mark_person_met=self._mark_person_met,
                 mark_lead_pointed=self._mark_lead_pointed,
             )
+            from methuselah.records import contradiction_talk_context, on_fact_shown
+            told_fids = [
+                str(json.loads(r["payload_json"]).get("fact_id") or "")
+                for r in self.conn.execute(
+                    "SELECT payload_json FROM events WHERE seq > ? AND event_type = 'dialogue_told'",
+                    (before_talk_seq,),
+                ).fetchall()
+            ]
+            told_fids = [f for f in told_fids if f]
+            if told_fids:
+                rec_reacts = on_fact_shown(
+                    self.conn,
+                    self.log,
+                    player_id=str(player["id"]),
+                    recipient_id=str(npc["id"]),
+                    fact_ids=told_fids,
+                    sim_time=start_time,
+                    place_id=str(player["location_id"]),
+                )
+                if rec_reacts:
+                    resp["record_reactions"] = rec_reacts
+            contra = contradiction_talk_context(
+                self.conn, npc_id=str(npc["id"]), topic=topic or subject
+            )
+            if contra is not None and contra.get("suppress_stale_cards"):
+                resp["contradiction_update"] = contra
+                if resp.get("outcome") in ("answered", "repeated", "no_answer", "told"):
+                    resp["topics"] = [{"says": contra["says"], "reveals": None}]
+                    resp["outcome"] = "answered"
             heir_reply = improvise.heir_talk_reaction(
                 self, player_id=player["id"], npc_id=npc["id"], topic=topic, now=start_time
             )
@@ -2317,6 +2352,33 @@ class Engine:
                 params={"to_person_id": npc["id"], "fact_id": real_fact_id, "reveal_source": reveal_source},
                 cost={"money": 0, "minutes": 0},
             )
+
+    def show_fact(self, fact_query: str, *, to_person: str) -> dict[str, Any]:
+        """Show known fact(s) directly to someone present, moving public records when it is their business."""
+        from methuselah.records import execute_show_fact
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            npc = self._resolve_person(to_person, prefer_here=True)
+            out = execute_show_fact(
+                self.conn,
+                self.log,
+                player_row=player,
+                recipient_row=npc,
+                fact_query=fact_query,
+                sim_time=now,
+            )
+            self._advance_to(
+                add_duration(now, minutes=2),
+                through=False,
+                stop_on_notices=False,
+                reason=f"show:{npc['id']}",
+            )
+            out["time"] = self._current_time()
+            self._update_real_clock_anchor()
+            return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
 
     def _validate_promise_add_live(
         self,
@@ -3675,11 +3737,24 @@ class Engine:
                     visibility="private",
                     location_id=player["location_id"],
                 )
+                from methuselah.records import on_fact_shown
+                rec_reacts = on_fact_shown(
+                    self.conn,
+                    self.log,
+                    player_id=str(player["id"]),
+                    recipient_id=str(npc_id),
+                    fact_ids=[fid],
+                    sim_time=now,
+                    place_id=str(player["location_id"]),
+                )
                 result = {
                     "told": npc_id,
                     "fact": fid,
                     "summary": f"You told {person_ref_token(npc_id)}: {format_belief_for_player(relayed[1])}",
                 }
+                if rec_reacts:
+                    result["record_reactions"] = rec_reacts
+                    result["summary"] = result["summary"] + " " + " ".join(r["summary"] for r in rec_reacts)
 
             elif atype == "promise_add":
                 promisee = self.conn.execute("SELECT * FROM people WHERE id = ?", (params["to_person_id"],)).fetchone()
@@ -4086,6 +4161,16 @@ class Engine:
                                 sim_time=now, situation_id=sit_id, bindings=bindings, player_id=player["id"],
                                 origin=f"act:{sit_id}:{act_id}", effect_ordinal=eff_idx,
                             )
+                        from methuselah.records import on_action_executed
+                        on_action_executed(
+                            self.conn,
+                            self.log,
+                            situation_id=sit_id,
+                            action_id=act_id,
+                            player_id=str(player["id"]),
+                            place_id=str(player["location_id"]),
+                            sim_time=now,
+                        )
                     facts_learned: list[dict[str, str]] = []
                     if succeeded:
                         seen_new: set[str] = set()

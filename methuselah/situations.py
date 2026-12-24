@@ -3099,6 +3099,17 @@ def fire_situation_npc_action(
     if not evaluate_all_conditions(conn, conds, bindings=bindings, sit_row=sit, player_id=player_id):
         return False
 
+    from methuselah.records import should_hold_npc_action
+    hold_npc, _hold_reason = should_hold_npc_action(
+        conn,
+        situation_id=situation_id,
+        template_id=str(sit["template_id"]),
+        action_id=str(act.get("id") or ""),
+        bindings=bindings,
+    )
+    if hold_npc:
+        return False
+
     rule_id = f"npc-action:{act.get('id', action_index)}"
     event_log.append(
         sim_time=sim_time,

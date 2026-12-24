@@ -1170,6 +1170,10 @@ def _build_parser() -> argparse.ArgumentParser:
     p_tell.add_argument("--fact", required=True)
     p_tell.add_argument("--reveal-source", action="store_true")
 
+    p_show = sub.add_parser("show")
+    p_show.add_argument("fact", nargs="+")
+    p_show.add_argument("--to", dest="to_person", required=True)
+
     p_rec = sub.add_parser("record")
     p_rec.add_argument("--with", dest="with_person", required=True)
     p_rec.add_argument("--text", default="")
@@ -1413,6 +1417,8 @@ def main(argv: list[str] | None = None) -> int:
                 )
             elif cmd == "tell":
                 data = eng.propose_tell(" ".join(args.person), fact_id=args.fact, reveal_source=args.reveal_source)
+            elif cmd == "show":
+                data = eng.show_fact(" ".join(args.fact), to_person=args.to_person)
             elif cmd == "record":
                 data = eng.record(
                     with_person=args.with_person,

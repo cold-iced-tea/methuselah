@@ -1822,6 +1822,16 @@ def confirm_attempt(
                 visibility="private",
                 location_id=cur_player["location_id"],
             )
+            from methuselah.records import on_fact_shown
+            on_fact_shown(
+                engine.conn,
+                engine.log,
+                player_id=str(cur_player["id"]),
+                recipient_id=str(npc["id"]),
+                fact_ids=[fid],
+                sim_time=cur_time,
+                place_id=str(cur_player["location_id"]),
+            )
             outcomes.append({"act": "tell", "to": _person_safe_ref(npc, met_ids), "fact": fid})
 
         elif verb == "walk":
