@@ -3698,6 +3698,42 @@ def execute_talk(
                 delivered_topic_keys.append(gossip_hit["key"])
                 outcome = "answered"
 
+    if not pure_greeting and not small_talk and not newly_refused and positive_text:
+        only_generic_self = bool(selected_topics) and all(
+            str(t.get("key") or "").startswith("topic:")
+            and any(w in (t.get("matched_triggers") or []) for w in ("self", "work", "salvage", "second thought", "broker"))
+            for t in selected_topics
+        )
+        if outcome == "no_answer" or only_generic_self:
+            from methuselah.salvage import salvage_talk_context
+
+            salv_hit = salvage_talk_context(
+                conn,
+                str(npc["id"]),
+                str(player_row["id"]),
+                positive_text,
+                sim_time,
+            )
+            if salv_hit is not None:
+                skey = f"salvage:{salv_hit['subject']}"
+                if outcome != "no_answer" and (
+                    salv_hit["subject"].startswith("wreck:")
+                    or salv_hit["subject"] in ("water-market", "salvage-crew", "salvage-yard", "salvage-exchange")
+                ):
+                    selected_topics = []
+                    delivered_topic_keys = []
+                if skey not in delivered_topic_keys:
+                    selected_topics.append({
+                        "key": skey,
+                        "kind": "salvage",
+                        "says": salv_hit["says"],
+                        "conveys": salv_hit["conveys"],
+                        "matched_triggers": [salv_hit["subject"]],
+                        "score": 12,
+                    })
+                    delivered_topic_keys.append(skey)
+                    outcome = "answered"
+
     if outcome == "no_answer" and not pure_greeting and not small_talk and not newly_refused and positive_text:
         cm_hit = _match_common_knowledge(
             conn,

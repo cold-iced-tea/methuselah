@@ -101,6 +101,8 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("chance_rolled", _apply_noop)
     from methuselah.obligations import register_obligation_handlers
     register_obligation_handlers(event_log)
+    from methuselah.salvage import register_salvage_handlers
+    register_salvage_handlers(event_log)
 
 
 def _apply_noop(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -218,10 +220,12 @@ def _apply_campaign_created(conn: sqlite3.Connection, event: dict[str, Any]) -> 
     skills_b = bundle.pop("skills", [])
     courses_b = bundle.pop("courses", [])
     shift_events_b = bundle.pop("shift_events", [])
+    salvage_b = bundle.pop("salvage", {})
     _set_meta(conn, "content_bundle_json", canonical_json(bundle))
     _set_meta(conn, "skills_bundle_json", canonical_json(skills_b))
     _set_meta(conn, "courses_bundle_json", canonical_json(courses_b))
     _set_meta(conn, "shift_events_bundle_json", canonical_json(shift_events_b))
+    _set_meta(conn, "salvage_bundle_json", canonical_json(salvage_b))
     for cm in (p["content_bundle"].get("common") or []):
         conn.execute(
             """

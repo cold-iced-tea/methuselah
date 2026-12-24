@@ -79,6 +79,16 @@ def load_content_bundle(content_dir: str | Path) -> dict[str, Any]:
     shift_events = _load_json_dir(root / "shift_events")
     common = _load_json_dir(root / "common")
     life_turns = _load_json_dir(root / "life_turns")
+    salvage_dir = root / "salvage"
+    salvage_cfg: dict[str, Any] = {}
+    if salvage_dir.is_dir():
+        wm_p = salvage_dir / "water-market.json"
+        yl_p = salvage_dir / "yard-lots.json"
+        if wm_p.exists():
+            salvage_cfg["water_market"] = json.loads(wm_p.read_text(encoding="utf-8"))
+        if yl_p.exists():
+            salvage_cfg["yard_lots"] = json.loads(yl_p.read_text(encoding="utf-8"))
+        salvage_cfg["wrecks"] = _load_json_dir(salvage_dir / "wrecks")
 
     if not places:
         raise ContentValidationError(f"No place files found in {root / 'places'}")
@@ -237,4 +247,5 @@ def load_content_bundle(content_dir: str | Path) -> dict[str, Any]:
         "shift_events": shift_events or world_cfg.get("shift_events", []),
         "common": common,
         "life_turns": life_turns,
+        "salvage": salvage_cfg,
     }

@@ -57,6 +57,10 @@ DERIVED_TABLES = [
     "apprenticeships",
     "person_references",
     "shift_event_history",
+    "salvage_yard_log",
+    "salvage_tickets",
+    "salvage_runs",
+    "salvage_findings",
 ]
 
 EVENT_LOG_SCHEMA = """
@@ -767,6 +771,72 @@ CREATE TABLE IF NOT EXISTS shift_event_history (
 );
 
 CREATE INDEX IF NOT EXISTS idx_shift_event_history_lookup ON shift_event_history(person_id, job_id, seen_at);
+
+CREATE TABLE IF NOT EXISTS salvage_yard_log (
+    id TEXT PRIMARY KEY,
+    player_id TEXT NOT NULL,
+    lot_id TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    pay INTEGER NOT NULL DEFAULT 0,
+    completed_at TEXT NOT NULL,
+    event_seq INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_salvage_yard_log_player ON salvage_yard_log(player_id, completed_at);
+
+CREATE TABLE IF NOT EXISTS salvage_tickets (
+    id TEXT PRIMARY KEY,
+    player_id TEXT NOT NULL,
+    wreck_id TEXT NOT NULL,
+    docket TEXT NOT NULL DEFAULT '',
+    price_paid INTEGER NOT NULL DEFAULT 0,
+    blind_bid INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'inspected',
+    bought_at TEXT NOT NULL,
+    used_at TEXT,
+    event_seq INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_salvage_tickets_player ON salvage_tickets(player_id, wreck_id);
+
+CREATE TABLE IF NOT EXISTS salvage_runs (
+    id TEXT PRIMARY KEY,
+    player_id TEXT NOT NULL,
+    wreck_id TEXT NOT NULL,
+    captain_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    share_pct INTEGER NOT NULL DEFAULT 20,
+    status TEXT NOT NULL DEFAULT 'active',
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    inspected_json TEXT NOT NULL DEFAULT '[]',
+    worked_json TEXT NOT NULL DEFAULT '{}',
+    warnings_json TEXT NOT NULL DEFAULT '{}',
+    findings_json TEXT NOT NULL DEFAULT '{}',
+    haul_value INTEGER NOT NULL DEFAULT 0,
+    water_tonnes INTEGER NOT NULL DEFAULT 0,
+    damage_scrip INTEGER NOT NULL DEFAULT 0,
+    suit_damaged INTEGER NOT NULL DEFAULT 0,
+    summary TEXT NOT NULL DEFAULT '',
+    updated_event_seq INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_salvage_runs_player ON salvage_runs(player_id, status);
+
+CREATE TABLE IF NOT EXISTS salvage_findings (
+    id TEXT PRIMARY KEY,
+    player_id TEXT NOT NULL,
+    wreck_id TEXT NOT NULL,
+    find_id TEXT NOT NULL,
+    choice_id TEXT NOT NULL,
+    choice_kind TEXT NOT NULL DEFAULT '',
+    payout_scrip INTEGER NOT NULL DEFAULT 0,
+    record_note TEXT NOT NULL DEFAULT '',
+    resolved_at TEXT NOT NULL,
+    event_seq INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_salvage_findings_wreck ON salvage_findings(wreck_id, player_id);
 """
 
 
@@ -873,6 +943,10 @@ def reset_derived_tables(conn: sqlite3.Connection) -> None:
         conn.execute("BEGIN IMMEDIATE")
     # Child tables first so deletion succeeds with PRAGMA foreign_keys = ON.
     delete_order = [
+        "salvage_findings",
+        "salvage_runs",
+        "salvage_tickets",
+        "salvage_yard_log",
         "shift_event_history",
         "person_references",
         "apprenticeships",

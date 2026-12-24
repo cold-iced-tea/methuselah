@@ -1,0 +1,44 @@
+{
+  "id": "water-market",
+  "base_ice_price": 14,
+  "base_propellant_price": 22,
+  "unit": "tonne",
+  "public_board_note": "Occator ice moves by machine; refined propellant and drinking water set dockside margins and what salvage tanks and valves fetch.",
+  "shifts": [
+    {
+      "id": "steady-occator",
+      "delta_ice": 0,
+      "delta_propellant": 0,
+      "headline": "Water ice steady at 14 scrip/t, refined propellant 22 scrip/t—Occator refineries running on schedule.",
+      "talk_note": "Occator's keeping the tanks full this week, so bulk ice sits at fourteen and refined propellant at twenty-two. Honest salvage still pays on brass valves and intact bladders."
+    },
+    {
+      "id": "courier-topoff",
+      "delta_ice": 2,
+      "delta_propellant": 4,
+      "headline": "Propellant up to 26 scrip/t (ice 16 scrip/t) while the Earth courier and two Mars liners top off reaction tanks.",
+      "talk_note": "Scheduled liners are drinking Occator dry before their Mars burn—propellant's jumped to twenty-six a tonne. Any intact water bladder or cryo-pump off a wreck fetches better money today."
+    },
+    {
+      "id": "line-three-swap",
+      "delta_ice": 3,
+      "delta_propellant": 5,
+      "headline": "Propellant tight at 27 scrip/t (ice 17 scrip/t) during Occator line-three pressure-seal maintenance.",
+      "talk_note": "Occator took line three down to swap a main seal, so propellant's up to twenty-seven a tonne. Yards are paying extra for clean pressure valves and sealed water cores."
+    },
+    {
+      "id": "vesta-convoy",
+      "delta_ice": -2,
+      "delta_propellant": -3,
+      "headline": "Ice soft at 12 scrip/t (propellant 19 scrip/t) after a Vesta bulk-ice tow dumped surplus into South Tanks.",
+      "talk_note": "A Vesta tow unloaded cheap ice into South Tanks and pushed propellant down to nineteen. Thin margin on raw water tanks right now, so hardware and clean optics beat bulk haul."
+    },
+    {
+      "id": "cold-soak-backlog",
+      "delta_ice": 1,
+      "delta_propellant": 2,
+      "headline": "Water ice 15 scrip/t, propellant 24 scrip/t—slow transfer valves on North Berths holding up bunkering.",
+      "talk_note": "Two bunkering manifolds froze up on North Berths, edging propellant to twenty-four. Good week to strip spare cryo-valves in Petra's yard or pull clean tanks off a drift."
+    }
+  ]
+}

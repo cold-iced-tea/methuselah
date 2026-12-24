@@ -1,0 +1,156 @@
+{
+  "id": "quiet-meridian",
+  "name": "The Quiet Meridian",
+  "vessel_type": "Corporate survey sloop (14 m, Vesta-Ceres Survey Syndicate)",
+  "orbit": "Cold shadow drift, 8h burn off Ceres",
+  "transit_hours_one_way": 8,
+  "ticket_price": 90,
+  "requires_runs_done": 1,
+  "requires_cert": false,
+  "cert_waives_runs": true,
+  "spare_hand_eligible": false,
+  "official_filing": {
+    "docket": "SAL-2260-129",
+    "owner_of_record": "Vesta-Ceres Survey Syndicate",
+    "summary": "Survey probe-tender written off after attitude-thruster runaway; power declared dead; insurer buyout open for 90 scrip salvage right. Requires a prior salvage run or Vacuum Safety Certificate.",
+    "filed_at": "2260-08-06T16:30",
+    "broker_note": "Syndicate wrote her off fast—90 scrip for clean title. Farid notes corporate sloops rarely strip this cheap unless something is ugly inside."
+  },
+  "sealed_truth": {
+    "real_cause": "Someone deliberately cut the main gyro bus from inside to stop an automated transmission of an unfiled wet-chondrite survey log, then vented cabin air; the auxiliary 240V DC battery bank is still live behind a tamper-short fuse.",
+    "paper_contradiction": "The Syndicate filed power as dead so salvage hands would either skip the black-box rack or short-circuit the survey wafer pulling it hot.",
+    "owner_stakes": "The assay wafer plots an unfiled 400-metre wet asteroid inside Ceres's defense reach."
+  },
+  "compartments": [
+    {
+      "id": "bus-locker",
+      "name": "Aft Avionics & Power Bus",
+      "visible_exterior": "A sleek louvered electronics bay aft of the antenna mast, sitting in hard solar shadow.",
+      "inspect_minutes": 25,
+      "inspect_skill": "bot-maintenance",
+      "inspect_basic": "Strange in deep shadow: there is no frost on the bus louvers at all, and a faint amber reflection pulses deep behind the grille. The power bank is still live—contradicting the 'power dead' filing.",
+      "inspect_skilled": "You feel faint warmth through your glove palm and spot a braided copper jumper bridged across the thermal fuse inside the louver slit: 240V DC live on the rails, rigged to arc-flash anyone who yanks the star-tracker without lifting the ground lug first.",
+      "hazard": {
+        "id": "live-240v-tamper-bus",
+        "tell": "Unfrosted warm bus housing with a live amber LED and jumper wire wired to a 240V DC tamper-short fuse.",
+        "blind_warning": "Pulling the avionics rack hot triggers a 240V DC arc-flash across the frame.",
+        "blind_damage_scrip": 115,
+        "blind_loot_fraction": 0.2,
+        "blind_trust_delta": -10,
+        "blind_result": "Blue-white arc flashes out of the rack the instant your wrench bridges the rail. The surge welds your cuff ring shut, scorches your glove liner, and fries the optical star-tracker into slag; clinic patch and suit work will run 115 scrip.",
+        "lethal_if_ignored": true,
+        "lethal_result": "You pry into the live 240V bus despite the warning; the arc punches straight through your glove seal and stops your heart inside the suit before Sanaa can cut the tether."
+      },
+      "careful": {
+        "id": "isolate-and-pull",
+        "label": "Lift the ground lug with insulated drivers, then pull the optical star-tracker & cell pack",
+        "minutes": 75,
+        "skill": "bot-maintenance",
+        "difficulty": 3,
+        "base_value": 440,
+        "water_tonnes": 0,
+        "summary": "You isolate the jumper lead with insulated drivers until the amber glow dies, then lift out the intact optical star-tracker and live lithium-polymer cell pack clean.",
+        "skilled_notice": "Not a spark off the busbar; the star-tracker optics come free with their calibration seal untouched."
+      },
+      "greedy": {
+        "id": "yank-rack-hot",
+        "label": "Pry the star-tracker rack straight out without tracing the bus",
+        "minutes": 30,
+        "skill": "bot-maintenance",
+        "difficulty": 2,
+        "base_value": 440,
+        "water_tonnes": 0,
+        "triggers_hazard": true,
+        "summary": "You jam a crowbar under the avionics chassis and heave the rack straight off its rails."
+      }
+    },
+    {
+      "id": "core-drawer",
+      "name": "Locked Survey Core & Assay Drawer",
+      "visible_exterior": "A shielded titanium sample drawer beneath the gyro mount, its mechanical latch painted over with fresh Syndicate grey.",
+      "inspect_minutes": 25,
+      "inspect_skill": "vacuum-operations",
+      "inspect_basic": "Inside the shielded drawer sits an unfiled quartz assay wafer and a clipped gyro lead—someone cut the main gyro by hand so this rock survey never broadcast back to Ceres.",
+      "inspect_skilled": "You read the orbital ephemeris etched on the wafer sleeve: a 400-metre wet chondrite orbiting comfortably inside Ceres's patrol reach—high water mass, never filed at Claims Exchange, and deliberately silenced.",
+      "hazard": null,
+      "careful": {
+        "id": "extract-wafer",
+        "label": "Unlatch the shielded drawer and bag the unfiled assay wafer cleanly",
+        "minutes": 40,
+        "skill": "vacuum-operations",
+        "difficulty": 2,
+        "base_value": 80,
+        "water_tonnes": 0,
+        "summary": "You free the shielded drawer without scratching the quartz wafer and seal it in an anti-static pouch—a find worth far more than scrap.",
+        "skilled_notice": "Keeping the thermal sleeve intact preserves the timestamp signature proving the wafer came off the Quiet Meridian."
+      },
+      "greedy": {
+        "id": "pry-core-fast",
+        "label": "Crack the drawer latch fast and strip the wafer plus titanium housing",
+        "minutes": 25,
+        "skill": "vacuum-operations",
+        "difficulty": 1,
+        "base_value": 110,
+        "water_tonnes": 0,
+        "summary": "You shear the painted latch off to take both the titanium housing and the quartz assay wafer in one fast pass."
+      },
+      "hidden_find": {
+        "id": "unfiled-ice-wafer",
+        "title": "Unfiled wet-asteroid survey wafer (400 m ice body)",
+        "contradicts_filing": true,
+        "discovered_text": "The quartz wafer holds an unfiled survey of a wet 400-metre asteroid inside Ceres's reach—the real reason someone sabotaged the Quiet Meridian's gyro and wrote her off.",
+        "choices": [
+          {
+            "id": "file-at-exchange",
+            "label": "File the assay wafer openly at Claims Exchange through Farid Mensah for a clean finder's stake",
+            "kind": "honest",
+            "payout_scrip": 320,
+            "trust_deltas": {"farid-mensah": 8, "sanaa-haddad": 6, "naomi-keller": 4},
+            "record_note": "Salvage filing SAL-2260-129 amended: unfiled wet-chondrite survey wafer logged at Claims Exchange.",
+            "summary": "Farid Mensah whistles softly over the ephemeris, registers the public finder's filing on the exchange board, and settles a clean 320 scrip finder's stake into your account."
+          },
+          {
+            "id": "sell-wafer-quietly",
+            "label": "Keep the wafer off Sanaa's manifest and sell the coordinates quietly to a private buyer",
+            "kind": "greedy",
+            "payout_scrip": 480,
+            "trust_deltas": {"sanaa-haddad": -14, "farid-mensah": -6},
+            "record_note": "",
+            "summary": "You slip the wafer off-manifest and sell the coordinates privately dockside for 480 scrip; Sanaa spots the empty anti-static sleeve on deck and tells you coldly never to hide cargo on her tug again."
+          }
+        ]
+      }
+    },
+    {
+      "id": "galley-bulkhead",
+      "name": "Forward Bulkhead & Spare Gyro Mount",
+      "visible_exterior": "A clean, dry forward bulkhead housing spare reaction-wheel bearings and an auxiliary water-recycling loop.",
+      "inspect_minutes": 15,
+      "inspect_skill": "hull-and-seals",
+      "inspect_basic": "No traps or frost leaks here—just clean Swiss-milled gyro bearings and a small intact water-reclaim canister, safe to pull even if you skip the hot aft bay.",
+      "inspect_skilled": "Clean dry torque bolts and zero heat warping; an easy hour's work for high-grade precision bearings and three tonnes of reclaimed condensate.",
+      "hazard": null,
+      "careful": {
+        "id": "strip-bearings",
+        "label": "Unbolt the spare gyro bearings and water-reclaim canister cleanly",
+        "minutes": 50,
+        "skill": "hull-and-seals",
+        "difficulty": 2,
+        "base_value": 190,
+        "water_tonnes": 3,
+        "summary": "You pull the spare gyro bearings and clean water-reclaim canister off the forward frame without a scratch.",
+        "skilled_notice": "Every bearing race spins true in zero-g—Petra's yard will take these off your hands the hour you dock."
+      },
+      "greedy": {
+        "id": "rip-bulkhead",
+        "label": "Cut the whole forward frame loose fast for scrap weight",
+        "minutes": 25,
+        "skill": "hull-and-seals",
+        "difficulty": 1,
+        "base_value": 130,
+        "water_tonnes": 1,
+        "summary": "Cutting fast warps one bearing housing and spills two-thirds of the reclaim loop, leaving rough alloy weight."
+      }
+    }
+  ]
+}

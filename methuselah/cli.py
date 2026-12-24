@@ -254,6 +254,22 @@ def _format_history_sentence(ev: dict[str, Any], *, viewer_id: str = "") -> str 
         return f"{subj} tried: {p.get('text', '')}"
     if etype == "campaign_unsealed":
         return "This campaign save was permanently unsealed."
+    if etype == "salvage_lot_stripped":
+        return f"Stripped yard salvage lot {p.get('lot_name') or p.get('lot_id')} ({p.get('mode')}) for {int(p.get('pay', 0))} scrip."
+    if etype == "salvage_filing_inspected":
+        return f"Read salvage filing {p.get('docket', '')} for {p.get('wreck_name') or p.get('wreck_id')}."
+    if etype == "salvage_ticket_bought":
+        return f"Bought salvage ticket for {p.get('wreck_name') or p.get('wreck_id')} ({int(p.get('price_paid', 0))} scrip)."
+    if etype == "salvage_run_launched":
+        return f"Launched aboard Second Thought to salvage {p.get('wreck_name') or p.get('wreck_id')} ({p.get('role')})."
+    if etype == "salvage_compartment_inspected":
+        return f"Inspected {p.get('compartment_name') or p.get('compartment_id')} on salvage wreck."
+    if etype == "salvage_compartment_worked":
+        return f"Worked {p.get('compartment_name') or p.get('compartment_id')} ({p.get('mode')})."
+    if etype == "salvage_find_resolved":
+        return f"Resolved salvage find {p.get('find_id')} ({p.get('choice_id')})."
+    if etype == "salvage_run_completed":
+        return str(p.get("summary") or f"Returned from salvage run on {p.get('wreck_name') or p.get('wreck_id')}.")
     return None
 
 
@@ -1308,6 +1324,31 @@ def _build_parser() -> argparse.ArgumentParser:
     co_ex = co_sub.add_parser("exam")
     co_ex.add_argument("course_id")
 
+    p_salv = sub.add_parser("salvage")
+    sv_sub = p_salv.add_subparsers(dest="salvage_cmd")
+    sv_sub.add_parser("status")
+    sv_sub.add_parser("market")
+    sv_sub.add_parser("lots")
+    sv_sub.add_parser("wrecks")
+    sv_strip = sv_sub.add_parser("strip")
+    sv_strip.add_argument("lot_id")
+    sv_strip.add_argument("--mode", default="careful")
+    sv_filing = sv_sub.add_parser("filing")
+    sv_filing.add_argument("wreck_id")
+    sv_ticket = sv_sub.add_parser("ticket")
+    sv_ticket.add_argument("wreck_id")
+    sv_launch = sv_sub.add_parser("launch")
+    sv_launch.add_argument("wreck_id")
+    sv_insp = sv_sub.add_parser("inspect")
+    sv_insp.add_argument("compartment_id")
+    sv_work = sv_sub.add_parser("work")
+    sv_work.add_argument("compartment_id")
+    sv_work.add_argument("--mode", default="careful")
+    sv_dec = sv_sub.add_parser("decide")
+    sv_dec.add_argument("find_id")
+    sv_dec.add_argument("choice_id")
+    sv_sub.add_parser("return")
+
     sub.add_parser("skills")
 
     p_mast = sub.add_parser("masters")
@@ -1601,6 +1642,33 @@ def main(argv: list[str] | None = None) -> int:
                     data = eng.course_exam(args.course_id)
                 else:
                     return _emit(False, "Usage: course list|enroll|drill|exam", json_mode=json_mode, exit_code=1)
+            elif cmd == "salvage":
+                sc = args.salvage_cmd or "status"
+                if sc in ("status", "market", "lots", "wrecks"):
+                    data = eng.salvage_status()
+                elif sc == "strip":
+                    data = eng.propose_salvage_strip(args.lot_id, mode=args.mode)
+                elif sc == "filing":
+                    data = eng.salvage_inspect_filing(args.wreck_id)
+                elif sc == "ticket":
+                    data = eng.propose_salvage_ticket(args.wreck_id)
+                elif sc == "launch":
+                    data = eng.propose_salvage_launch(args.wreck_id)
+                elif sc == "inspect":
+                    data = eng.salvage_inspect_compartment(args.compartment_id)
+                elif sc == "work":
+                    data = eng.propose_salvage_work(args.compartment_id, mode=args.mode)
+                elif sc == "decide":
+                    data = eng.propose_salvage_decide(args.find_id, args.choice_id)
+                elif sc == "return":
+                    data = eng.propose_salvage_return()
+                else:
+                    return _emit(
+                        False,
+                        "Usage: salvage status|market|lots|wrecks|strip|filing|ticket|launch|inspect|work|decide|return",
+                        json_mode=json_mode,
+                        exit_code=1,
+                    )
             elif cmd == "skills":
                 data = eng.skills_view(storyteller=storyteller)
             elif cmd == "masters":

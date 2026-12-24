@@ -1968,6 +1968,9 @@ class Engine:
             raise RefusalError("Cannot move while deceased")
         if player["ship_id"] is not None:
             raise RefusalError("Cannot walk away while aboard an underway ship")
+        from methuselah.salvage import active_salvage_run
+        if active_salvage_run(self.conn, str(player["id"])) is not None:
+            raise RefusalError("You are out on an active salvage wreck aboard Second Thought; use `salvage return` to head back to Ceres.")
 
         dest = self._resolve_place(destination_query)
         if dest["id"] == player["location_id"]:
@@ -3402,6 +3405,199 @@ class Engine:
                 summary=summary,
                 params={"course_id": course["id"], "price": price},
                 cost={"money": price, "minutes": 0},
+            )
+
+    # ---------- Salvage Trade (thin delegation to methuselah.salvage) ----------
+
+    def salvage_status(self) -> dict[str, Any]:
+        from methuselah import salvage as salvage_mod
+
+        self._sync_real_clock_for_read()
+        with self._read_tx():
+            self._ensure_loaded()
+            pid = self._player_id()
+            now = self._current_time()
+            return project_output_for_viewer(
+                self.conn,
+                pid,
+                salvage_mod.view_salvage_status(self.conn, pid, now),
+                storyteller=False,
+            )
+
+    def propose_salvage_strip(self, lot_query: str, *, mode: str = "careful") -> dict[str, Any]:
+        from methuselah import salvage as salvage_mod
+
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            lot, mode_norm = salvage_mod.validate_yard_strip(self.conn, player, lot_query, mode, now)
+            cfg = lot[mode_norm]
+            mins = int(cfg["minutes"])
+            pay = int(cfg["base_pay"])
+            bonus = int(cfg.get("bonus_pay", 0))
+            summary = (
+                f"Strip yard salvage lot '{lot['name']}' ({mode_norm}, {mins}m, "
+                f"{pay} scrip{f' + up to {bonus} bonus' if bonus else ''})"
+            )
+            return self._create_proposal(
+                action_type="salvage_strip",
+                summary=summary,
+                params={"lot_id": lot["id"], "mode": mode_norm},
+                cost={"money": 0, "minutes": mins},
+                extra_fields={"pay": pay, "lot_id": lot["id"], "mode": mode_norm},
+            )
+
+    def salvage_inspect_filing(self, wreck_query: str) -> dict[str, Any]:
+        from methuselah import salvage as salvage_mod
+
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            res = salvage_mod.execute_inspect_filing(
+                self.conn,
+                self.log,
+                player_row=player,
+                wreck_query=wreck_query,
+                sim_time=now,
+                advance_fn=lambda target_t, reason="salvage_filing": self._advance_to(
+                    target_t, through=False, stop_on_notices=False, reason=reason
+                ),
+            )
+            self._update_real_clock_anchor()
+            return project_output_for_viewer(self.conn, player["id"], res, storyteller=False)
+
+    def propose_salvage_ticket(self, wreck_query: str) -> dict[str, Any]:
+        from methuselah import salvage as salvage_mod
+
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            wreck, price, blind_bid = salvage_mod.validate_buy_ticket(self.conn, player, wreck_query, now)
+            filing = wreck.get("official_filing") or {}
+            notice = (
+                "Blind bid: you have not read the official salvage filing yet."
+                if blind_bid
+                else None
+            )
+            return self._create_proposal(
+                action_type="salvage_ticket",
+                summary=f"Buy salvage ticket for {wreck['name']} ({filing.get('docket', '')}) for {price} scrip",
+                params={"wreck_id": wreck["id"], "price": price},
+                cost={"money": price, "minutes": 0},
+                notice=notice,
+                extra_fields={"wreck_id": wreck["id"], "blind_bid": blind_bid},
+            )
+
+    def propose_salvage_launch(self, wreck_query: str) -> dict[str, Any]:
+        from methuselah import salvage as salvage_mod
+
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            wreck, role, share_pct = salvage_mod.validate_launch_run(self.conn, player, wreck_query, now)
+            transit_h = int(wreck.get("transit_hours_one_way", 6))
+            stipend_txt = f" + {salvage_mod.SPARE_HAND_STIPEND} scrip stipend" if role == "spare_hand" else ""
+            return self._create_proposal(
+                action_type="salvage_launch",
+                summary=(
+                    f"Launch salvage run to {wreck['name']} aboard Second Thought with Sanaa Haddad "
+                    f"({transit_h}h burn each way, {share_pct}% share{stipend_txt})"
+                ),
+                params={"wreck_id": wreck["id"], "role": role, "share_pct": share_pct},
+                cost={"money": 0, "minutes": transit_h * 60},
+                extra_fields={"wreck_id": wreck["id"], "role": role, "share_pct": share_pct},
+            )
+
+    def salvage_inspect_compartment(self, comp_query: str) -> dict[str, Any]:
+        from methuselah import salvage as salvage_mod
+
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            res = salvage_mod.execute_inspect_compartment(
+                self.conn,
+                self.log,
+                player_row=player,
+                comp_query=comp_query,
+                sim_time=now,
+                advance_fn=lambda target_t, reason="salvage_inspect": self._advance_to(
+                    target_t, through=False, stop_on_notices=False, reason=reason
+                ),
+            )
+            self._update_real_clock_anchor()
+            return project_output_for_viewer(self.conn, player["id"], res, storyteller=False)
+
+    def propose_salvage_work(self, comp_query: str, *, mode: str = "careful") -> dict[str, Any]:
+        from methuselah import salvage as salvage_mod
+
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            _run, wreck, comp, mode_norm, notice = salvage_mod.validate_work_compartment(
+                self.conn, player, comp_query, mode
+            )
+            act_cfg = comp["careful"] if mode_norm == "careful" else comp["greedy"]
+            mins = int(act_cfg.get("minutes", 45))
+            return self._create_proposal(
+                action_type="salvage_work",
+                summary=f"Salvage {comp['name']} on {wreck['name']} ({mode_norm}, {mins}m)",
+                params={"compartment_id": comp["id"], "mode": mode_norm},
+                cost={"money": 0, "minutes": mins},
+                notice=notice,
+                extra_fields={"compartment_id": comp["id"], "mode": mode_norm},
+            )
+
+    def propose_salvage_decide(self, find_query: str, choice_query: str) -> dict[str, Any]:
+        from methuselah import salvage as salvage_mod
+
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            _run, _wreck, hf, ch = salvage_mod.validate_decide_find(
+                self.conn, player, find_query, choice_query
+            )
+            payout = int(ch.get("payout_scrip", 0))
+            return self._create_proposal(
+                action_type="salvage_decide",
+                summary=f"{hf['title']}: {ch['label']}",
+                params={"find_id": hf["id"], "choice_id": ch["id"]},
+                cost={"money": 0, "minutes": 0},
+                extra_fields={"find_id": hf["id"], "choice_id": ch["id"], "pay": payout},
+            )
+
+    def propose_salvage_return(self) -> dict[str, Any]:
+        from methuselah import salvage as salvage_mod
+
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            run_v = salvage_mod.active_run_view(self.conn, str(player["id"]), now)
+            if run_v is None:
+                raise RefusalError("You are not currently out on a salvage run.")
+            if run_v["pending_finds"]:
+                names = ", ".join(pf["id"] for pf in run_v["pending_finds"])
+                raise RefusalError(f"Decide what to do with your discovered find ({names}) before returning to Ceres.")
+            transit_h = int(run_v["transit_back_hours"])
+            return self._create_proposal(
+                action_type="salvage_return",
+                summary=f"Return to Ceres aboard Second Thought from {run_v['wreck_name']} ({transit_h}h burn) and settle haul",
+                params={"wreck_id": run_v["wreck_id"]},
+                cost={"money": 0, "minutes": transit_h * 60},
+                extra_fields={"wreck_id": run_v["wreck_id"]},
             )
 
     def course_drill(self, course_query: str) -> dict[str, Any]:
@@ -4905,6 +5101,94 @@ class Engine:
                     "balance": account_balance(self.conn, player["id"]),
                     "summary": done_line,
                 }
+
+            elif atype == "salvage_strip":
+                from methuselah import salvage as salvage_mod
+
+                result = salvage_mod.execute_yard_strip(
+                    self.conn,
+                    self.log,
+                    player_row=player,
+                    lot_id=str(params["lot_id"]),
+                    mode=str(params.get("mode", "careful")),
+                    sim_time=now,
+                    advance_fn=lambda target_t, reason="salvage_strip": self._advance_to(
+                        target_t, through=False, stop_on_notices=False, reason=reason
+                    ),
+                )
+
+            elif atype == "salvage_ticket":
+                from methuselah import salvage as salvage_mod
+
+                result = salvage_mod.execute_buy_ticket(
+                    self.conn,
+                    self.log,
+                    player_row=player,
+                    wreck_id=str(params["wreck_id"]),
+                    sim_time=now,
+                )
+
+            elif atype == "salvage_launch":
+                from methuselah import salvage as salvage_mod
+
+                result = salvage_mod.execute_launch_run(
+                    self.conn,
+                    self.log,
+                    player_row=player,
+                    wreck_id=str(params["wreck_id"]),
+                    sim_time=now,
+                    advance_fn=lambda target_t, reason="salvage_launch": self._advance_to(
+                        target_t, through=False, stop_on_notices=False, reason=reason
+                    ),
+                )
+
+            elif atype == "salvage_work":
+                from methuselah import salvage as salvage_mod
+
+                result = salvage_mod.execute_work_compartment(
+                    self.conn,
+                    self.log,
+                    player_row=player,
+                    comp_id=str(params["compartment_id"]),
+                    mode=str(params.get("mode", "careful")),
+                    sim_time=now,
+                    advance_fn=lambda target_t, reason="salvage_work": self._advance_to(
+                        target_t, through=False, stop_on_notices=False, reason=reason
+                    ),
+                    kill_player_fn=lambda player_id, cause, sim_time: person_dies(
+                        self.conn,
+                        self.log,
+                        sim_time=sim_time,
+                        person_id=player_id,
+                        cause=cause,
+                        official_cause=cause,
+                    ),
+                )
+
+            elif atype == "salvage_decide":
+                from methuselah import salvage as salvage_mod
+
+                result = salvage_mod.execute_decide_find(
+                    self.conn,
+                    self.log,
+                    player_row=player,
+                    find_id=str(params["find_id"]),
+                    choice_id=str(params["choice_id"]),
+                    sim_time=now,
+                )
+
+            elif atype == "salvage_return":
+                from methuselah import salvage as salvage_mod
+
+                result = salvage_mod.execute_return_from_wreck(
+                    self.conn,
+                    self.log,
+                    player_row=player,
+                    sim_time=now,
+                    advance_fn=lambda target_t, reason="salvage_return": self._advance_to(
+                        target_t, through=False, stop_on_notices=False, reason=reason
+                    ),
+                )
 
             # Cancel contract decision pause if contract was just signed
             if atype == "contract_sign":

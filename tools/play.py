@@ -140,6 +140,10 @@ _IRREVERSIBLE_ACTION_TYPES = frozenset({
     "course_exam",
     "job_quit",
     "contract_cancel",
+    "salvage_ticket",
+    "salvage_launch",
+    "salvage_decide",
+    "salvage_return",
 })
 
 _RISKY_ATTEMPT_ACTS = frozenset({
@@ -324,9 +328,9 @@ def classify_proposal_stakes(proposal: dict[str, Any]) -> dict[str, Any]:
         minutes = _parse_minutes_from_summary(summary)
 
     pay_scrip = 0
-    if action in ("job_take", "job_work", "job_quit"):
+    if action in ("job_take", "job_work", "job_quit", "salvage_strip"):
         pay_scrip = int(proposal.get("pay") or 0) or _parse_money_from_summary(summary)
-    elif action in ("request_do", "request_fail", "request_refuse"):
+    elif action in ("request_do", "request_fail", "request_refuse", "salvage_decide"):
         pay_scrip = int(reward.get("money") or proposal.get("pay") or 0)
     elif action == "contract_cancel":
         pay_scrip = int(proposal.get("pay") or proposal.get("amount") or 0)
@@ -387,6 +391,7 @@ def classify_proposal_stakes(proposal: dict[str, Any]) -> dict[str, Any]:
         or tell_exposes_source
         or (action == "attempt" and needs_agreement)
         or (action == "act" and not engine_free_short_undoable)
+        or (action == "salvage_work" and is_dangerous)
     )
 
     return {
@@ -426,6 +431,18 @@ def proposal_key(proposal: dict[str, Any]) -> str | None:
         return f"course:{proposal['course_id']}"
     if action == "apprentice_ask" and proposal.get("master") and proposal.get("skill"):
         return f"apprentice:{_normalize_payee_id(str(proposal['master']))}:{proposal['skill']}"
+    if action == "salvage_strip" and proposal.get("lot_id"):
+        return f"salvage_strip:{proposal['lot_id']}:{proposal.get('mode') or 'careful'}"
+    if action == "salvage_ticket" and proposal.get("wreck_id"):
+        return f"salvage_ticket:{proposal['wreck_id']}"
+    if action == "salvage_launch" and proposal.get("wreck_id"):
+        return f"salvage_launch:{proposal['wreck_id']}"
+    if action == "salvage_work" and proposal.get("compartment_id"):
+        return f"salvage_work:{proposal['compartment_id']}:{proposal.get('mode') or 'careful'}"
+    if action == "salvage_decide" and proposal.get("find_id") and proposal.get("choice_id"):
+        return f"salvage_decide:{proposal['find_id']}:{proposal['choice_id']}"
+    if action == "salvage_return" and proposal.get("wreck_id"):
+        return f"salvage_return:{proposal['wreck_id']}"
     if action == "pay":
         stakes = classify_proposal_stakes(proposal)
         payee = _extract_proposal_payee(proposal)
@@ -784,6 +801,8 @@ _FREE_SHORT_UNDOABLE_SUBCOMMANDS: dict[str, frozenset[str]] = {
     "detail": frozenset({"list", "add"}),
     "course": frozenset({"list", "enroll"}),
     "apprentice": frozenset({"list", "ask", "take"}),
+    "life": frozenset({"choose"}),
+    "salvage": frozenset({"status", "market", "lots", "wrecks", "filing", "inspect", "strip", "ticket", "launch", "work", "decide", "return"}),
 }
 
 
@@ -1349,6 +1368,7 @@ _COMMAND_USAGE_DOCS: dict[str, str] = {
     "pay": '`["pay", "<person>", "<amount>", "--for", "<reason>"]` (optional `"--nights"`, `"<N>"` for bunk nights). Use `course enroll`, `apprentice ask`, `job take`, `request do`, or `act` for courses, lessons, jobs, requests, and actions listed in `scene.available_here` rather than plain `pay`.',
     "job": '`["job", "list"]`, `["job", "take", "<job-id>"]`, `["job", "work", "--agree", "<exact words>"]`, `["job", "quit", "--agree", "<exact words>"]`.',
     "course": '`["course", "list"]`, `["course", "enroll", "<course-id>"]`, `["course", "drill", "<course-id>", "--agree", "<exact words>"]`, `["course", "exam", "<course-id>", "--agree", "<exact words>"]`.',
+    "salvage": '`["salvage", "status"]`, `["salvage", "strip", "<lot-id>", "--mode", "careful|fast"]` (at Repair Yard), `["salvage", "filing", "<wreck-id>"]` / `["salvage", "ticket", "<wreck-id>"]` (at Claims Exchange), `["salvage", "launch", "<wreck-id>"]` (with Sanaa Haddad aboard Second Thought), and while on a wreck (`scene.active_salvage`): `["salvage", "inspect", "<comp-id>"]`, `["salvage", "work", "<comp-id>", "--mode", "careful|fast"]`, `["salvage", "decide", "<find-id>", "<choice-id>"]`, `["salvage", "return"]`. Every available salvage step is listed in `scene.available_here`.',
     "skills": '`["skills"]` — view the player\'s skill ranks, practice, references, and certificates.',
     "masters": '`["masters"]` or `["masters", "<skill>"]` — list known masters and apprenticeship terms.',
     "apprentice": '`["apprentice", "list"]`, `["apprentice", "ask", "<master>", "<skill>"]`, `["apprentice", "take", "<person>", "<skill>"]`, `["apprentice", "train", "<id>", "--agree", "<exact words>"]`, `["apprentice", "end", "<id>", "--agree", "<exact words>"]`.',
@@ -1359,6 +1379,7 @@ _COMMAND_USAGE_DOCS: dict[str, str] = {
     "record": '`["record", "--with", "<person-or-bystander>", "--text", "<text>"]` — log a note or spoken exchange.',
     "detail": '`["detail", "add", "<person-or-bystander>", "--subject", "<subject>", "--text", "<text>"]`, `["detail", "list"]` — save small invented personal details (or a passing person from `scene.crowd` using `"bystander"`) under safe subjects ONLY (`tastes`, `habits`, `minor_memories`, `small_talk`, `ordinary_objects`; never money, law, ships, crimes, deaths, other people\'s conduct, or investigations). You may also return `"details": [{"person": "...", "subject": "...", "text": "..."}]` alongside `"narration"`.',
     "request": '`["request", "list"]`, `["request", "do", "<request-id>"]`, `["request", "refuse", "<request-id>", "--agree", "<exact words>"]`, `["request", "fail", "<request-id>", "--agree", "<exact words>"]`, `["request", "answer", "<person>", "--text", "<answer>"]`.',
+    "life": '`["life", "choose", "<turn-id>", "<choice-id>"]` — propose stepping in on a resident\'s ongoing life choice when `choices` is shown.',
     "act": '`["act"]`, `["act", "<action-id>"]` — list or propose a visible situation action.',
     "attempt": '`["attempt", "--text", "<description>", "--acts", "<json-array>"]` — propose an improvised act (including ship/hull `repair`).',
     "confirm": '`["confirm", "<proposal-id>", "--agree", "<exact agreeing words from LATEST_PLAYER_LINE>"]` — ALWAYS include `"--agree"` with the exact verbatim substring of `<LATEST_PLAYER_LINE>` (omit `--agree` only for engine-marked `free_short_undoable` actions). Never write `--by-player`; the runner supplies the player\'s verbatim line.',
@@ -1371,7 +1392,7 @@ def build_command_protocol() -> str:
     preferred_order = [
         "talk", "move", "look", "people", "scene",
         "status", "ledger", "recap", "history", "why", "commitments", "next", "what", "help",
-        "wait", "advance", "pay", "job", "course", "skills", "masters", "apprentice",
+        "wait", "advance", "pay", "job", "course", "salvage", "skills", "masters", "apprentice",
         "contract", "promise", "heir", "tell", "record", "detail", "request", "act", "attempt",
         "confirm", "decline",
     ]
@@ -1438,6 +1459,291 @@ Rules:
 COMMAND_PROTOCOL = build_command_protocol()
 
 
+PROMPT_SECTION_BUDGETS: dict[str, int] = {
+    "recap": 6_000,
+    "recent_exchanges": 8_000,
+    "command_results": 14_000,
+    "total_target": 64_000,
+}
+
+
+def _truncate_str(text: str, max_chars: int) -> str:
+    s = str(text or "")
+    if len(s) <= max_chars:
+        return s
+    return s[: max(0, max_chars - 3)].rstrip() + "..."
+
+
+def _compact_command_result(
+    cr: dict[str, Any],
+    *,
+    level: int,
+    is_last_move: bool = False,
+) -> dict[str, Any]:
+    """Return a progressively shorter representation of one command result while preserving proposals & refusals."""
+    if level <= 0:
+        return cr
+
+    cmd = list(cr.get("command") or [])
+    sub = str(cmd[0]) if cmd else ""
+    rc = int(cr.get("rc", 0))
+    out = cr.get("output") if isinstance(cr.get("output"), dict) else {}
+    ok = bool(out.get("ok"))
+    data = out.get("data") if isinstance(out.get("data"), dict) else None
+
+    # Never drop an engine refusal or proposal metadata!
+    if rc != 0 or not ok:
+        return {
+            "command": cmd,
+            "rc": rc,
+            "output": {"ok": False, "reason": _truncate_str(str(out.get("reason") or "refused"), 320)},
+        }
+    if isinstance(data, dict) and data.get("proposal_id"):
+        if level == 1:
+            return cr
+        keep = {
+            k: data[k]
+            for k in ("proposal_id", "action", "summary", "cost", "pay", "notice", "to", "free_short_undoable")
+            if k in data
+        }
+        return {"command": cmd, "rc": rc, "output": {"ok": True, "data": keep}}
+
+    if level == 1 and isinstance(data, dict):
+        if sub == "history":
+            evs = list(data.get("events") or [])
+            tail = evs[-12:]
+            slim_evs = [
+                {
+                    "seq": e.get("seq"),
+                    "time": e.get("time"),
+                    "type": e.get("type"),
+                    "place": e.get("place"),
+                    "summary": _truncate_str(
+                        str((e.get("payload") or {}).get("summary") or (e.get("payload") or {}).get("description") or (e.get("payload") or {}).get("text") or (e.get("payload") or {}).get("topic") or ""),
+                        140,
+                    ),
+                }
+                for e in tail
+                if isinstance(e, dict)
+            ]
+            return {
+                "command": cmd,
+                "rc": rc,
+                "output": {
+                    "ok": True,
+                    "data": {
+                        "total": int(data.get("total") or len(evs)),
+                        "omitted_older_events": max(0, len(evs) - len(slim_evs)),
+                        "recent_events": slim_evs,
+                    },
+                },
+            }
+        if sub == "people":
+            plist = list(data.get("people") or [])
+            slim_p = [
+                {
+                    k: p[k]
+                    for k in ("id", "name", "ref", "status", "place", "job", "seen_as")
+                    if k in p and p[k] is not None
+                }
+                for p in plist
+                if isinstance(p, dict)
+            ]
+            return {
+                "command": cmd,
+                "rc": rc,
+                "output": {"ok": True, "data": {"count": len(slim_p), "people": slim_p}},
+            }
+        if sub == "recap":
+            sents = list(data.get("sentences") or [])
+            kept_s = sents[-12:]
+            compact_d: dict[str, Any] = {
+                "omitted_older_sentences": max(0, len(sents) - len(kept_s)),
+                "sentences": [_truncate_str(str(s), 180) for s in kept_s],
+            }
+            for keep_k in ("open_promises", "active_jobs", "contracts", "active_commitments", "money", "time", "place"):
+                if keep_k in data:
+                    compact_d[keep_k] = data[keep_k]
+            return {"command": cmd, "rc": rc, "output": {"ok": True, "data": compact_d}}
+        if sub == "move" and not is_last_move:
+            pl = data.get("place") if isinstance(data.get("place"), dict) else {}
+            return {
+                "command": cmd,
+                "rc": rc,
+                "output": {
+                    "ok": True,
+                    "data": {
+                        "moved_to": pl.get("id") or data.get("to") or (cmd[1] if len(cmd) > 1 else ""),
+                        "place_name": pl.get("name"),
+                        "minutes": data.get("minutes"),
+                        "time": data.get("time"),
+                        "passed_through": True,
+                    },
+                },
+            }
+        if sub in ("scene", "look"):
+            pl = data.get("place") if isinstance(data.get("place"), dict) else {}
+            return {
+                "command": cmd,
+                "rc": rc,
+                "output": {"ok": True, "data": {"time": data.get("time"), "place": pl.get("id") or pl.get("name"), "see_current_scene": True}},
+            }
+        # Generic level-1: compact oversized strings/lists slightly
+        raw_j = json.dumps(cr, ensure_ascii=False, separators=(",", ":"))
+        if len(raw_j) <= 2_400:
+            return cr
+
+    # Level 2 (older command shortened to a crisp one-line summary)
+    summary_hint = ""
+    if isinstance(data, dict):
+        if sub == "talk":
+            pinfo = data.get("person") if isinstance(data.get("person"), dict) else {}
+            topics = data.get("topics") if isinstance(data.get("topics"), list) else []
+            says = " ".join(str(t.get("says") or "") for t in topics if isinstance(t, dict) and t.get("says"))
+            summary_hint = f"{pinfo.get('name') or pinfo.get('ref') or ''}: {data.get('outcome') or ''} {_truncate_str(says, 220)}".strip()
+        elif sub == "move":
+            pl = data.get("place") if isinstance(data.get("place"), dict) else {}
+            summary_hint = f"moved to {pl.get('name') or pl.get('id') or (cmd[1] if len(cmd) > 1 else '')} ({data.get('minutes')}m) at {data.get('time')}"
+        elif sub == "history":
+            summary_hint = f"{int(data.get('total') or len(data.get('events') or []))} events (older history shortened)"
+        elif sub == "people":
+            summary_hint = f"{len(data.get('people') or [])} people listed (older list shortened)"
+        elif sub == "recap":
+            sents = list(data.get("sentences") or [])
+            summary_hint = _truncate_str(" ".join(str(s) for s in sents[-4:]), 240)
+        else:
+            summary_hint = _truncate_str(
+                str(data.get("summary") or data.get("notes") or data.get("outcome") or json.dumps(data, ensure_ascii=False, separators=(",", ":"))),
+                240,
+            )
+    return {
+        "command": cmd,
+        "rc": rc,
+        "output": {"ok": True, "shortened": True, "summary": summary_hint},
+    }
+
+
+def _budget_command_results(command_results: list[dict[str, Any]], budget: int) -> str:
+    """Serialize <COMMAND_RESULTS> within `budget`, shortening older command results first."""
+    def _dump(items: list[dict[str, Any]]) -> str:
+        return json.dumps(items, ensure_ascii=False, separators=(",", ":"))
+
+    working = list(command_results)
+    rendered = _dump(working)
+    if len(rendered) <= budget:
+        return rendered
+
+    last_move_idx = -1
+    for idx, cr in enumerate(command_results):
+        c = cr.get("command") or []
+        if c and c[0] == "move":
+            last_move_idx = idx
+
+    # Pass 1: domain-compact from oldest (index 0) forward (stopping as soon as within budget)
+    for idx in range(len(working)):
+        working[idx] = _compact_command_result(
+            command_results[idx],
+            level=1,
+            is_last_move=(idx == last_move_idx),
+        )
+        rendered = _dump(working)
+        if len(rendered) <= budget:
+            return rendered
+
+    # Pass 2: aggressively shorten OLDER results first (0 .. len-2), preserving newest result intact
+    for idx in range(max(0, len(working) - 1)):
+        working[idx] = _compact_command_result(
+            command_results[idx],
+            level=2,
+            is_last_move=(idx == last_move_idx),
+        )
+        rendered = _dump(working)
+        if len(rendered) <= budget:
+            return rendered
+
+    # Pass 3: if even the single newest result pushes over budget, shorten it at level 2 too
+    if working:
+        working[-1] = _compact_command_result(
+            command_results[-1],
+            level=2,
+            is_last_move=(len(working) - 1 == last_move_idx),
+        )
+        rendered = _dump(working)
+    return rendered
+
+
+def _budget_recap(recap_json: dict[str, Any], budget: int) -> str:
+    """Serialize <RECAP> within `budget`, trimming oldest sentences first and keeping open agreements."""
+    raw = json.dumps(recap_json, ensure_ascii=False, separators=(",", ":"))
+    if len(raw) <= budget:
+        return raw
+    trimmed = dict(recap_json)
+    sents = list(trimmed.get("sentences") or [])
+    omitted = 0
+    while sents and len(json.dumps(trimmed, ensure_ascii=False, separators=(",", ":"))) > budget:
+        if len(sents) > 3:
+            sents.pop(0)
+            omitted += 1
+            trimmed["sentences"] = sents
+            trimmed["omitted_older_sentences"] = omitted
+        else:
+            trimmed["sentences"] = [_truncate_str(str(s), 160) for s in sents]
+            break
+    return json.dumps(trimmed, ensure_ascii=False, separators=(",", ":"))
+
+
+def _budget_recent_exchanges(
+    opening_text: str | None,
+    recent_exchanges: list[dict[str, str]],
+    budget: int,
+) -> str:
+    """Format <RECENT_EXCHANGES> within `budget`, dropping opening and oldest turns first."""
+    def _render(op: str | None, exs: list[dict[str, str]]) -> str:
+        lines: list[str] = []
+        if op:
+            lines.append(f"OPENING:\n{op}")
+        for ex in exs:
+            tnum = ex.get("turn", "?")
+            lines.append(f"TURN {tnum} PLAYER:\n{ex['player']}")
+            lines.append(f"TURN {tnum} STORYTELLER:\n{ex['narration']}")
+        if not lines:
+            return "(No recent chat exchanges in memory; rely on <RECAP>, <SCENE>, and history/why commands.)"
+        return "\n\n".join(lines)
+
+    op = opening_text
+    exs = [dict(e) for e in recent_exchanges]
+    text = _render(op, exs)
+    if len(text) <= budget:
+        return text
+
+    # 1. Drop opening text first once we have recent turns
+    if op and exs:
+        op = None
+        text = _render(op, exs)
+        if len(text) <= budget:
+            return text
+
+    # 2. Drop oldest turns from front while keeping the latest 2 turns
+    while len(exs) > 2 and len(text) > budget:
+        exs.pop(0)
+        text = _render(op, exs)
+
+    # 3. Trim older retained narration if still over budget (keep latest turn intact!)
+    for idx in range(max(0, len(exs) - 1)):
+        if len(text) <= budget:
+            break
+        exs[idx]["narration"] = _truncate_str(str(exs[idx].get("narration") or ""), 320)
+        exs[idx]["player"] = _truncate_str(str(exs[idx].get("player") or ""), 200)
+        text = _render(op, exs)
+
+    # 4. Drop down to latest 1 turn if budget is very tight
+    if len(exs) > 1 and len(text) > budget:
+        exs = exs[-1:]
+        text = _render(op, exs)
+
+    return text
+
+
 def build_play_prompt(
     *,
     trimmed_guide: str,
@@ -1451,120 +1757,139 @@ def build_play_prompt(
     confirm_guidance: list[str] | None = None,
     extra_sections: list[str] | None = None,
     must_narrate: bool = False,
+    section_budgets: dict[str, int] | None = None,
 ) -> str:
-    """Assemble the stateless prompt for one storyteller call."""
-    parts: list[str] = [
-        f"<STORYTELLER_GUIDE>\n{trimmed_guide}\n</STORYTELLER_GUIDE>",
-        COMMAND_PROTOCOL,
-    ]
-    if extra_sections:
-        parts.extend(extra_sections)
+    """Assemble the stateless prompt for one storyteller call with explicit section budgets.
 
-    if recap_json is not None:
-        parts.append(
-            "<RECAP>\n"
-            + json.dumps(recap_json, ensure_ascii=False, separators=(",", ":"))
-            + "\n</RECAP>"
-        )
+    Never cuts <SCENE>, open agreements (<PENDING_PROPOSAL_DETAILS>, <CONFIRM_GUIDANCE>,
+    <ENGINE_REFUSAL>, <ACTIVE_SHIFT_REMINDER>), or <LATEST_PLAYER_LINE>.
+    """
+    budgets = dict(PROMPT_SECTION_BUDGETS)
+    if section_budgets:
+        budgets.update(section_budgets)
 
-    ex_lines: list[str] = []
-    if opening_text:
-        ex_lines.append(f"OPENING:\n{opening_text}")
-    for ex in recent_exchanges:
-        tnum = ex.get("turn", "?")
-        ex_lines.append(f"TURN {tnum} PLAYER:\n{ex['player']}")
-        ex_lines.append(f"TURN {tnum} STORYTELLER:\n{ex['narration']}")
-    if ex_lines:
-        parts.append("<RECENT_EXCHANGES>\n" + "\n\n".join(ex_lines) + "\n</RECENT_EXCHANGES>")
-    else:
-        parts.append(
-            "<RECENT_EXCHANGES>\n(No recent chat exchanges in memory; rely on <RECAP>, <SCENE>, and history/why commands.)\n</RECENT_EXCHANGES>"
-        )
-
-    parts.append(
-        "<SCENE>\n"
-        + json.dumps(scene_json, ensure_ascii=False, separators=(",", ":"))
-        + "\n</SCENE>"
-    )
-
-    if pending_proposal_details:
-        parts.append(
-            "<PENDING_PROPOSAL_DETAILS>\n"
-            + json.dumps(pending_proposal_details, ensure_ascii=False, separators=(",", ":"))
-            + "\n</PENDING_PROPOSAL_DETAILS>"
-        )
-
-    parts.append(f"<LATEST_PLAYER_LINE>\n{player_line}\n</LATEST_PLAYER_LINE>")
-
-    if command_results:
-        parts.append(
-            "<COMMAND_RESULTS>\n"
-            + json.dumps(command_results, ensure_ascii=False, indent=2)
-            + "\n</COMMAND_RESULTS>"
-        )
-        engine_refusals = [
-            f"{' '.join(cr.get('command') or [])}: {(cr.get('output') or {}).get('reason') or 'refused'}"
-            for cr in command_results
-            if cr.get("rc", 0) != 0
-            and not cr.get("blocked_by_runner")
-            and not ((cr.get("command") or [""])[0] in _INTERNAL_BOOKKEEPING_CMDS)
+    def _assemble(recap_b: int, ex_b: int, cmd_b: int) -> str:
+        parts: list[str] = [
+            f"<STORYTELLER_GUIDE>\n{trimmed_guide}\n</STORYTELLER_GUIDE>",
+            COMMAND_PROTOCOL,
         ]
-        if engine_refusals:
+        if extra_sections:
+            parts.extend(extra_sections)
+
+        if recap_json is not None:
+            parts.append("<RECAP>\n" + _budget_recap(recap_json, recap_b) + "\n</RECAP>")
+
+        parts.append(
+            "<RECENT_EXCHANGES>\n"
+            + _budget_recent_exchanges(opening_text, recent_exchanges, ex_b)
+            + "\n</RECENT_EXCHANGES>"
+        )
+
+        # NEVER cut current scene
+        parts.append(
+            "<SCENE>\n"
+            + json.dumps(scene_json, ensure_ascii=False, separators=(",", ":"))
+            + "\n</SCENE>"
+        )
+
+        # NEVER cut open agreements / pending proposals
+        if pending_proposal_details:
             parts.append(
-                "<ENGINE_REFUSAL>\n"
-                "The engine refused the following command(s). Tell the player plainly that it did not happen and why; "
-                "NEVER hide a refusal behind repeating a confirmation question:\n"
-                + "\n".join(f"- {r}" for r in engine_refusals)
-                + "\n</ENGINE_REFUSAL>"
-            )
-        active_shift_reminders = [
-            str((cr.get("output") or {}).get("data", {}).get("active_shift", {}).get("reminder") or "")
-            for cr in command_results
-            if cr.get("command") and cr["command"][0] == "talk"
-            and (cr.get("output") or {}).get("ok")
-            and isinstance((cr.get("output") or {}).get("data"), dict)
-            and isinstance((cr.get("output") or {}).get("data", {}).get("active_shift"), dict)
-        ]
-        active_shift_reminders = [r for r in active_shift_reminders if r]
-        if active_shift_reminders:
-            parts.append(
-                "<ACTIVE_SHIFT_REMINDER>\n"
-                + "\n".join(f"- {r}" for r in active_shift_reminders)
-                + "\nIf the player spoke as though the shift were over or about leaving now, have the person in charge (if present) "
-                "or narrator remind them plainly ONCE of what is left and what leaving costs.\n"
-                "</ACTIVE_SHIFT_REMINDER>"
+                "<PENDING_PROPOSAL_DETAILS>\n"
+                + json.dumps(pending_proposal_details, ensure_ascii=False, separators=(",", ":"))
+                + "\n</PENDING_PROPOSAL_DETAILS>"
             )
 
-    if confirm_guidance and not must_narrate:
-        parts.append(
-            "<CONFIRM_GUIDANCE>\n"
-            + "\n".join(f"- {line}" for line in confirm_guidance)
-            + "\n</CONFIRM_GUIDANCE>"
-        )
+        # NEVER cut what the player just said
+        parts.append(f"<LATEST_PLAYER_LINE>\n{player_line}\n</LATEST_PLAYER_LINE>")
 
-    if must_narrate:
-        parts.append(
-            "STEP INSTRUCTION: You have finished running commands for this turn. "
-            "Output `\"commands\": []` and write your concise in-character `\"narration\"` "
-            "grounded strictly in `<SCENE>` and `<COMMAND_RESULTS>`. Output ONLY valid JSON."
-        )
-    elif command_results:
-        parts.append(
-            "STEP INSTRUCTION: Review `<COMMAND_RESULTS>`, `<CONFIRM_GUIDANCE>` (if shown), and the updated `<SCENE>`. "
-            "If a proposal's terms were already shown to the player and they clearly agreed, confirm it now in this follow-up round "
-            "(`\"commands\": [[\"confirm\", \"<id>\", \"--agree\", \"<exact agreeing words>\"]]`, `\"narration\": null`) instead of asking again. "
-            "If you need another follow-up command (such as talking after a move), output `\"commands\": [...]` and `\"narration\": null`; "
-            "otherwise output `\"commands\": []` and your concise `\"narration\"`. Output ONLY valid JSON."
-        )
-    else:
-        parts.append(
-            "STEP INSTRUCTION: Decide if `<LATEST_PLAYER_LINE>` needs engine commands (`talk`, `move`, `pay`, `job`, `act`, `history`, `why`, `confirm`, etc.). "
-            "If yes, return `\"commands\": [...]` and `\"narration\": null`. "
-            "If no engine command is needed, return `\"commands\": []` and your concise `\"narration\"`. "
-            "Output ONLY valid JSON."
-        )
+        if command_results:
+            parts.append(
+                "<COMMAND_RESULTS>\n"
+                + _budget_command_results(command_results, cmd_b)
+                + "\n</COMMAND_RESULTS>"
+            )
+            engine_refusals = [
+                f"{' '.join(cr.get('command') or [])}: {(cr.get('output') or {}).get('reason') or 'refused'}"
+                for cr in command_results
+                if cr.get("rc", 0) != 0
+                and not cr.get("blocked_by_runner")
+                and not ((cr.get("command") or [""])[0] in _INTERNAL_BOOKKEEPING_CMDS)
+            ]
+            if engine_refusals:
+                parts.append(
+                    "<ENGINE_REFUSAL>\n"
+                    "The engine refused the following command(s). Tell the player plainly that it did not happen and why; "
+                    "NEVER hide a refusal behind repeating a confirmation question:\n"
+                    + "\n".join(f"- {r}" for r in engine_refusals)
+                    + "\n</ENGINE_REFUSAL>"
+                )
+            active_shift_reminders = [
+                str((cr.get("output") or {}).get("data", {}).get("active_shift", {}).get("reminder") or "")
+                for cr in command_results
+                if cr.get("command") and cr["command"][0] == "talk"
+                and (cr.get("output") or {}).get("ok")
+                and isinstance((cr.get("output") or {}).get("data"), dict)
+                and isinstance((cr.get("output") or {}).get("data", {}).get("active_shift"), dict)
+            ]
+            active_shift_reminders = [r for r in active_shift_reminders if r]
+            if active_shift_reminders:
+                parts.append(
+                    "<ACTIVE_SHIFT_REMINDER>\n"
+                    + "\n".join(f"- {r}" for r in active_shift_reminders)
+                    + "\nIf the player spoke as though the shift were over or about leaving now, have the person in charge (if present) "
+                    "or narrator remind them plainly ONCE of what is left and what leaving costs.\n"
+                    "</ACTIVE_SHIFT_REMINDER>"
+                )
 
-    return "\n\n".join(parts)
+        if confirm_guidance and not must_narrate:
+            parts.append(
+                "<CONFIRM_GUIDANCE>\n"
+                + "\n".join(f"- {line}" for line in confirm_guidance)
+                + "\n</CONFIRM_GUIDANCE>"
+            )
+
+        if must_narrate:
+            parts.append(
+                "STEP INSTRUCTION: You have finished running commands for this turn. "
+                "Output `\"commands\": []` and write your concise in-character `\"narration\"` "
+                "grounded strictly in `<SCENE>` and `<COMMAND_RESULTS>`. Output ONLY valid JSON."
+            )
+        elif command_results:
+            parts.append(
+                "STEP INSTRUCTION: Review `<COMMAND_RESULTS>`, `<CONFIRM_GUIDANCE>` (if shown), and the updated `<SCENE>`. "
+                "If a proposal's terms were already shown to the player and they clearly agreed, confirm it now in this follow-up round "
+                "(`\"commands\": [[\"confirm\", \"<id>\", \"--agree\", \"<exact agreeing words>\"]]`, `\"narration\": null`) instead of asking again. "
+                "If you need another follow-up command (such as talking after a move), output `\"commands\": [...]` and `\"narration\": null`; "
+                "otherwise output `\"commands\": []` and your concise `\"narration\"`. Output ONLY valid JSON."
+            )
+        else:
+            parts.append(
+                "STEP INSTRUCTION: Decide if `<LATEST_PLAYER_LINE>` needs engine commands (`talk`, `move`, `pay`, `job`, `act`, `history`, `why`, `confirm`, etc.). "
+                "If yes, return `\"commands\": [...]` and `\"narration\": null`. "
+                "If no engine command is needed, return `\"commands\": []` and your concise `\"narration\"`. "
+                "Output ONLY valid JSON."
+            )
+
+        return "\n\n".join(parts)
+
+    recap_b = int(budgets["recap"])
+    ex_b = int(budgets["recent_exchanges"])
+    cmd_b = int(budgets["command_results"])
+    total_cap = int(budgets["total_target"])
+
+    prompt = _assemble(recap_b, ex_b, cmd_b)
+    if len(prompt) > total_cap:
+        # Progressively tighten only trimmable sections (never <SCENE>, agreements, or player line)
+        for r_b, e_b, c_b in (
+            (min(recap_b, 4_000), min(ex_b, 4_500), min(cmd_b, 10_000)),
+            (min(recap_b, 2_500), min(ex_b, 2_500), min(cmd_b, 6_000)),
+            (min(recap_b, 1_500), min(ex_b, 1_500), min(cmd_b, 3_500)),
+        ):
+            prompt = _assemble(r_b, e_b, c_b)
+            if len(prompt) <= total_cap:
+                break
+    return prompt
 
 
 # ---------------------------------------------------------------------------
@@ -2042,6 +2367,44 @@ class PlaySession:
                     }
                     self.known_terms[key] = snap
                     added[key] = snap
+                elif kind == "salvage" and isinstance(item.get("command"), list) and len(item["command"]) >= 2:
+                    scmd = item["command"]
+                    s_op = str(scmd[1])
+                    dur_m = _parse_minutes_from_summary(str(item.get("duration") or ""))
+                    if s_op == "strip" and len(scmd) >= 3 and pay_v > 0 and _num_mentioned(pay_v):
+                        s_mode = str(scmd[4]) if len(scmd) >= 5 else "careful"
+                        key = f"salvage_strip:{scmd[2]}:{s_mode}"
+                        snap = {"action": "salvage_strip", "money": 0, "pay": pay_v, "minutes": dur_m, "irreversible": False, "dangerous": False}
+                        self.known_terms[key] = snap
+                        added[key] = snap
+                    elif s_op == "ticket" and len(scmd) >= 3 and price_v > 0 and _num_mentioned(price_v):
+                        key = f"salvage_ticket:{scmd[2]}"
+                        snap = {"action": "salvage_ticket", "money": price_v, "pay": 0, "minutes": 0, "irreversible": True, "dangerous": False}
+                        self.known_terms[key] = snap
+                        added[key] = snap
+                    elif s_op == "launch" and len(scmd) >= 3:
+                        key = f"salvage_launch:{scmd[2]}"
+                        snap = {"action": "salvage_launch", "money": 0, "pay": 0, "minutes": dur_m, "irreversible": True, "dangerous": False}
+                        self.known_terms[key] = snap
+                        added[key] = snap
+                    elif s_op == "work" and len(scmd) >= 3 and not item.get("note"):
+                        s_mode = str(scmd[4]) if len(scmd) >= 5 else "careful"
+                        key = f"salvage_work:{scmd[2]}:{s_mode}"
+                        snap = {"action": "salvage_work", "money": 0, "pay": 0, "minutes": dur_m, "irreversible": False, "dangerous": False}
+                        self.known_terms[key] = snap
+                        added[key] = snap
+                    elif s_op == "decide" and len(scmd) >= 4:
+                        key = f"salvage_decide:{scmd[2]}:{scmd[3]}"
+                        snap = {"action": "salvage_decide", "money": 0, "pay": 0, "minutes": 0, "irreversible": True, "dangerous": False}
+                        self.known_terms[key] = snap
+                        added[key] = snap
+                    elif s_op == "return":
+                        asrun = scene_after.get("active_salvage")
+                        if isinstance(asrun, dict) and asrun.get("wreck_id"):
+                            key = f"salvage_return:{asrun['wreck_id']}"
+                            snap = {"action": "salvage_return", "money": 0, "pay": 0, "minutes": dur_m, "irreversible": True, "dangerous": False}
+                            self.known_terms[key] = snap
+                            added[key] = snap
 
         return added
 
@@ -2273,6 +2636,14 @@ class PlaySession:
             meta["title"] = str(data["title"])
         if isinstance(data.get("reward"), dict):
             meta["reward"] = dict(data["reward"])
+        for extra_k in ("lot_id", "wreck_id", "compartment_id", "mode", "find_id", "choice_id", "role"):
+            if data.get(extra_k):
+                meta[extra_k] = str(data[extra_k])
+        for num_k in ("pay", "share_pct"):
+            if data.get(num_k) is not None and num_k not in meta:
+                meta[num_k] = int(data[num_k])
+        if "blind_bid" in data:
+            meta["blind_bid"] = bool(data["blind_bid"])
         if argv and argv[0] == "pay":
             if not meta.get("to") and len(argv) >= 2:
                 meta["to"] = str(argv[1])

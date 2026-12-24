@@ -1245,6 +1245,111 @@ class TestPlaySession(unittest.TestCase):
             )
         )
 
+    def test_prompt_budgets_nine_month_save_never_cuts_scene_agreements_or_player_line(self) -> None:
+        """On a 9-month-old save running recap, people --all, history, and 3 moves, budgets trim old results first and never cut scene, open agreements, or latest player line."""
+        from methuselah.engine import Engine
+        from tools.play import (
+            PROMPT_SECTION_BUDGETS,
+            PlaySession,
+            build_play_prompt,
+            load_trimmed_storyteller_guide,
+            proposal_key,
+        )
+
+        db = self.scratch / "nine_month.db"
+        content_dir = Path(__file__).resolve().parents[2] / "content"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=7, content_dir=content_dir, clock_mode="test", sealed=True, player_name="Alex")
+            # Advance 9 full months (~270 days) with real player activity each month so history, people, and recap grow realistically
+            for m_idx in range(9):
+                eng.move("docks-concourse")
+                eng.move("repair-yard")
+                for p in eng.scene().get("people") or []:
+                    ref = p.get("id") or p.get("ref")
+                    if ref:
+                        eng.talk(ref, topic=f"month {m_idx + 1} check-in", act="ask")
+                eng.move("docks-concourse")
+                eng.move("wanjiru-counter")
+                for p in eng.scene().get("people") or []:
+                    ref = p.get("id") or p.get("ref")
+                    if ref:
+                        eng.talk(ref, topic=f"month {m_idx + 1} news", act="ask")
+                eng.wait("30d", through=True)
+            # Generate real bulky outputs on a single turn: recap, people --all, history, and 3 moves + a fresh proposal
+            recap_d = eng.recap()
+            people_d = eng.people(show_all=True)
+            hist_d = eng.history(limit=200)
+            m1 = eng.move("docks-concourse")
+            m2 = eng.move("repair-yard")
+            m3 = eng.move("berths-north")
+            # Walk back to wanjiru-counter so we have a real open proposal to test
+            eng.move("docks-concourse")
+            eng.move("wanjiru-counter")
+            sc_now = eng.scene()
+            p_noodles = eng.propose_pay("kettle", 6, reason="hot bowl of noodles")
+
+        cmd_results = [
+            {"command": ["recap"], "rc": 0, "output": {"ok": True, "data": recap_d}},
+            {"command": ["people", "--all"], "rc": 0, "output": {"ok": True, "data": people_d}},
+            {"command": ["history"], "rc": 0, "output": {"ok": True, "data": hist_d}},
+            {"command": ["move", "docks-concourse"], "rc": 0, "output": {"ok": True, "data": m1}},
+            {"command": ["move", "repair-yard"], "rc": 0, "output": {"ok": True, "data": m2}},
+            {"command": ["move", "berths-north"], "rc": 0, "output": {"ok": True, "data": m3}},
+            {"command": ["pay", "kettle", "6", "--for", "hot bowl of noodles"], "rc": 0, "output": {"ok": True, "data": p_noodles}},
+        ]
+        unbudgeted_cmd_bytes = len(json.dumps(cmd_results, ensure_ascii=False, indent=2))
+        self.assertGreater(unbudgeted_cmd_bytes, 25_000, "9-month command results should be large before budgeting")
+
+        pending_details = [{
+            "proposal_id": p_noodles["proposal_id"],
+            "action": "pay",
+            "to": p_noodles.get("to") or "kettle",
+            "summary": p_noodles["summary"],
+            "cost": p_noodles["cost"],
+        }]
+        player_line = "Yes, pour the six-scrip bowl of noodles right now, and tell me who was looking for me."
+        recent_ex = [
+            {"turn": i, "player": f"Turn {i} player line " + ("x" * 180), "narration": f"Turn {i} narration " + ("y" * 1200)}
+            for i in range(1, 9)
+        ]
+
+        prompt = build_play_prompt(
+            trimmed_guide=load_trimmed_storyteller_guide(),
+            scene_json=sc_now,
+            recent_exchanges=recent_ex,
+            player_line=player_line,
+            recap_json=recap_d,
+            opening_text="Opening scene text " + ("z" * 1500),
+            pending_proposal_details=pending_details,
+            command_results=cmd_results,
+            confirm_guidance=[f"{p_noodles['proposal_id']}: terms already shown, confirm now."],
+        )
+
+        # Prompt must stay strictly under 128 KiB (and under our 64 KiB target + un-cuttable scene)
+        self.assertLess(len(prompt.encode("utf-8")), 80_000)
+        # Current <SCENE>, <PENDING_PROPOSAL_DETAILS>, <CONFIRM_GUIDANCE>, and <LATEST_PLAYER_LINE> are NEVER cut!
+        scene_blob = json.dumps(sc_now, ensure_ascii=False, separators=(",", ":"))
+        pending_blob = json.dumps(pending_details, ensure_ascii=False, separators=(",", ":"))
+        self.assertIn(scene_blob, prompt)
+        self.assertIn(pending_blob, prompt)
+        self.assertIn(player_line, prompt)
+        self.assertIn(f"{p_noodles['proposal_id']}: terms already shown, confirm now.", prompt)
+        # Newest command result (the proposal) MUST remain intact while older ones were shortened
+        self.assertIn(p_noodles["proposal_id"], prompt)
+        self.assertLess(
+            len(prompt.split("<COMMAND_RESULTS>\n", 1)[1].split("\n</COMMAND_RESULTS>", 1)[0]),
+            PROMPT_SECTION_BUDGETS["command_results"] + 500,
+        )
+
+        # Also verify salvage proposal metadata extraction populates proposal_key cleanly
+        sess = PlaySession(db)
+        meta = sess._extract_proposal_meta(
+            ["salvage", "work", "manifold-bay", "--mode", "careful"],
+            {"ok": True, "data": {"status": "pending", "proposal_id": "prop-9", "action": "salvage_work", "summary": "Salvage", "compartment_id": "manifold-bay", "mode": "careful", "cost": {"money": 0, "minutes": 70}}},
+            sc_now,
+        )
+        self.assertEqual(proposal_key(meta), "salvage_work:manifold-bay:careful")
+
 
 if __name__ == "__main__":
     unittest.main()

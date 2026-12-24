@@ -1953,6 +1953,14 @@ PLAYER_VISIBLE_EVENT_TYPES = frozenset(
         "person_detail_recorded",
         "person_request_raised",
         "person_request_updated",
+        "salvage_lot_stripped",
+        "salvage_filing_inspected",
+        "salvage_ticket_bought",
+        "salvage_run_launched",
+        "salvage_compartment_inspected",
+        "salvage_compartment_worked",
+        "salvage_find_resolved",
+        "salvage_run_completed",
         "player_question_answered",
         "person_exchange_recorded",
         "campaign_unsealed",
@@ -2206,6 +2214,11 @@ def _project_event_for_viewer(
 
     elif etype == "campaign_unsealed":
         safe_payload = {"unsealed": True}
+
+    elif etype.startswith("salvage_"):
+        if actor != viewer_id and payload.get("player_id") != viewer_id:
+            return None
+        safe_payload = payload
 
     else:
         return None
@@ -3127,6 +3140,23 @@ def _build_available_here(
             entry["with"] = act_item["with"]
         items.append(entry)
 
+    # 9. Salvage trade (yard stripping, filings/tickets, crew launches, and active on-wreck actions)
+    from methuselah.salvage import salvage_available_here
+
+    salvage_items = salvage_available_here(
+        conn,
+        player_row,
+        place_id,
+        sim_time,
+        present_ids=set(present_rows.keys()),
+    )
+    if salvage_items:
+        # While out on an active salvage wreck, show only on-wreck actions so the storyteller never mixes station offers.
+        from methuselah.salvage import active_salvage_run
+        if active_salvage_run(conn, viewer_id) is not None:
+            return salvage_items
+        items.extend(salvage_items)
+
     return items
 
 
@@ -3379,6 +3409,18 @@ def view_scene(
     act_commitments = active_commitments_summary(conn, viewer_id, sim_time)
     if act_commitments:
         scene_payload["active_commitments"] = act_commitments
+    from methuselah.salvage import active_run_view, water_market_snapshot
+
+    active_srun = active_run_view(conn, viewer_id, sim_time)
+    if active_srun is not None:
+        scene_payload["active_salvage"] = active_srun
+    if place_id in ("repair-yard", "claims-exchange", "berths-north", "docks-concourse") or active_srun is not None:
+        wm = water_market_snapshot(conn, sim_time)
+        scene_payload["water_market"] = {
+            "ice_price_scrip_per_t": wm["ice_price_scrip_per_t"],
+            "propellant_price_scrip_per_t": wm["propellant_price_scrip_per_t"],
+            "headline": wm["headline"],
+        }
     if look_data.get("crowd"):
         scene_payload["crowd"] = look_data["crowd"]
     if "known_places" in look_data:

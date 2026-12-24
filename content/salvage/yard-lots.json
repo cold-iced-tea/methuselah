@@ -1,0 +1,88 @@
+{
+  "id": "yard-lots",
+  "place_id": "repair-yard",
+  "supervisor_id": "petra-solis",
+  "lots": [
+    {
+      "id": "lot-valve-crates",
+      "name": "Salvaged propellant valve & manifold crates",
+      "summary": "Sort brass check valves, strip seized cryo-bonnets, and separate clean pressure seats from pitted scrap at Petra's bench.",
+      "skill_id": "hull-and-seals",
+      "secondary_skill_id": "vacuum-operations",
+      "difficulty": 1,
+      "requires_lots_done": 0,
+      "requires_cert": false,
+      "careful": {
+        "minutes": 180,
+        "base_pay": 42,
+        "bonus_pay": 14,
+        "trust_delta": 5,
+        "basic_notice": "Working the bench slow pays off: you keep the brass valve seats unscratched and catch a hairline crack in a bleed bonnet before it lands in the resale bin.",
+        "skilled_notice": "By touch alone you spot a still-true titanium cryo-actuator buried under salt-crusted scrap; Petra chalks a neat bonus onto your slip."
+      },
+      "fast": {
+        "minutes": 120,
+        "base_pay": 36,
+        "bonus_pay": 0,
+        "waste_penalty": 8,
+        "trust_delta": 1,
+        "basic_notice": "You clear the crate fast with a breaker bar, leaving a scored brass seat in the scrap bucket. Petra glances at the gouge, docks eight scrip for waste, and pays the rest without a smile.",
+        "skilled_notice": "You move fast and still save most of the seats, though Petra taps one nicked flange with her caliper and mutters about rushing cold metal."
+      }
+    },
+    {
+      "id": "lot-suit-lockers",
+      "name": "Decommissioned tug suit lockers & air bottles",
+      "summary": "Break down retired hard-shell suit latches, test regulator rings, and strip salvageable oxygen bottles without nicking the threads.",
+      "skill_id": "vacuum-operations",
+      "secondary_skill_id": "zero-g-rigging",
+      "difficulty": 2,
+      "requires_lots_done": 0,
+      "requires_cert": false,
+      "careful": {
+        "minutes": 180,
+        "base_pay": 46,
+        "bonus_pay": 16,
+        "trust_delta": 5,
+        "basic_notice": "You bleed residual shop pressure out of each bottle before loosening a single collar, salvaging two clean neck rings and an intact regulator gauge.",
+        "skilled_notice": "You catch a weeping O-ring under a painted collar before cracking the union—Petra nods once and tells you Sanaa Haddad likes hands who check gauges before wrenches."
+      },
+      "fast": {
+        "minutes": 120,
+        "base_pay": 38,
+        "bonus_pay": 0,
+        "waste_penalty": 10,
+        "trust_delta": -1,
+        "basic_notice": "You crack a bottle collar without checking the bleed pin; a sharp hiss sprays frost across your knuckles and snaps the gauge needle. Petra docks ten scrip and tells you a tug lock won't forgive that.",
+        "skilled_notice": "You dodge the worst of the frost hiss when a stubborn valve pops, losing only a cheap gauge, though Petra narrows her eyes at the hurry."
+      }
+    },
+    {
+      "id": "lot-beacon-housings",
+      "name": "Salt-pitted claim beacon & transponder racks",
+      "summary": "Strip optical transponders, intact battery busbars, and mounting frames from recovered asteroid claim beacons.",
+      "skill_id": "hull-and-seals",
+      "secondary_skill_id": "bot-maintenance",
+      "difficulty": 2,
+      "requires_lots_done": 1,
+      "requires_cert": false,
+      "careful": {
+        "minutes": 180,
+        "base_pay": 52,
+        "bonus_pay": 18,
+        "trust_delta": 6,
+        "basic_notice": "You clear salt crust from the lens collars with wooden wedges instead of steel, saving two optical beacon cores ready for Claims Exchange resale.",
+        "skilled_notice": "You trace an unblown power bus right through the corroded frame and lift out a full transponder board clean—Petra tells you plainly you've got yard sense enough for a real hull."
+      },
+      "fast": {
+        "minutes": 120,
+        "base_pay": 42,
+        "bonus_pay": 0,
+        "waste_penalty": 12,
+        "trust_delta": -1,
+        "basic_notice": "Prying the salt-welded bezel cracks one optical core down the middle. Petra weighs the shattered glass in her palm, docks twelve scrip, and slides your pay across.",
+        "skilled_notice": "You wrench the frames clear in two hours flat, chipping one bezel edge but keeping the busbars whole."
+      }
+    }
+  ]
+}
