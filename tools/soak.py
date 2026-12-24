@@ -753,55 +753,229 @@ class Step:
     contract_sign_by: str | None = None  # if set, immediately sign the newly created contract
 
 
-def run_cli_inproc(save: Path, args: list[str]) -> tuple[int, dict[str, Any]]:
-    """Run methuselah.cli.main in-process (exact CLI semantics, ~30x faster than subprocess)."""
-    argv = ["--save", str(save), "--json", *args]
+def run_cli_inproc_raw(save: Path, args: list[str], *, json_mode: bool = True) -> tuple[int, dict[str, Any], str]:
+    """Run methuselah.cli.main in-process and return (rc, parsed_json_or_empty, raw_stdout_plus_stderr)."""
+    argv = ["--save", str(save)]
+    if json_mode:
+        argv.append("--json")
+    argv.extend(args)
     buf_out = io.StringIO()
     buf_err = io.StringIO()
     try:
         with contextlib.redirect_stdout(buf_out), contextlib.redirect_stderr(buf_err):
             rc = methuselah_cli.main(argv)
     except BaseException as exc:
-        return 1, {"ok": False, "reason": f"Uncaught exception: {type(exc).__name__}: {exc}", "stderr": buf_err.getvalue()}
-    raw = buf_out.getvalue().strip()
+        err_txt = f"Uncaught exception: {type(exc).__name__}: {exc}\n{buf_err.getvalue()}"
+        return 1, {"ok": False, "reason": f"Uncaught exception: {type(exc).__name__}: {exc}", "stderr": buf_err.getvalue()}, err_txt
+    raw_out = buf_out.getvalue()
+    raw_err = buf_err.getvalue()
+    combined = (raw_out + ("\n" + raw_err if raw_err else "")).strip()
+    if json_mode:
+        stripped = raw_out.strip()
+        try:
+            payload = json.loads(stripped) if stripped else {"ok": False, "reason": f"Empty output (stderr={raw_err})"}
+        except json.JSONDecodeError:
+            payload = {"ok": False, "reason": f"Invalid JSON output: {stripped[:200]}", "stderr": raw_err}
+    else:
+        payload = {"ok": rc == 0, "text": raw_out}
+    return int(rc), payload, combined
+
+
+def run_cli_inproc(save: Path, args: list[str]) -> tuple[int, dict[str, Any]]:
+    """Run methuselah.cli.main in-process (exact CLI semantics, ~30x faster than subprocess)."""
+    rc, payload, _raw = run_cli_inproc_raw(save, args, json_mode=True)
+    return rc, payload
+
+
+_FORBIDDEN_SEALED_TOKENS = (
+    "storyteller_only",
+    "believes false",
+    "holding_back",
+    "gated_topics",
+    "events_processed",
+    "event_count",
+    "replayed_events",
+)
+
+
+def check_sealed_output_leaks(db_path: Path, cmd: list[str], raw_output: str) -> list[Violation]:
+    """Audit raw narrator CLI output on a sealed save directly against SQLite ground truth."""
+    if not raw_output:
+        return []
+    conn = sqlite3.connect(str(db_path))
+    conn.row_factory = sqlite3.Row
     try:
-        payload = json.loads(raw) if raw else {"ok": False, "reason": f"Empty output (stderr={buf_err.getvalue()})"}
-    except json.JSONDecodeError:
-        payload = {"ok": False, "reason": f"Invalid JSON output: {raw[:200]}", "stderr": buf_err.getvalue()}
-    return int(rc), payload
+        meta = {str(r["key"]): str(r["value"]) for r in conn.execute("SELECT key, value FROM state_meta").fetchall()}
+        if meta.get("sealed", "0") != "1":
+            return []
+        player_id = meta.get("player_id", "")
+        known_fids = {
+            str(r["fact_id"])
+            for r in conn.execute("SELECT fact_id FROM knowledge_claims WHERE person_id = ?", (player_id,)).fetchall()
+        }
+        met_ids = {
+            str(r["person_id"])
+            for r in conn.execute("SELECT person_id FROM met_people WHERE player_id = ?", (player_id,)).fetchall()
+        }
+        unmet_living = [
+            (str(r["id"]), str(r["name"]))
+            for r in conn.execute(
+                "SELECT id, name FROM people WHERE id != ? AND status = 'alive'",
+                (player_id,),
+            ).fetchall()
+            if str(r["id"]) not in met_ids
+        ]
+        unlearned_hidden_facts = [
+            (str(r["id"]), str(r["summary"]))
+            for r in conn.execute("SELECT id, summary FROM facts WHERE visibility = 'hidden'").fetchall()
+            if str(r["id"]) not in known_fids
+        ]
+        situation_ids = [str(r["id"]) for r in conn.execute("SELECT id FROM situations").fetchall()]
+    finally:
+        conn.close()
+
+    low = raw_output.lower()
+    verb = cmd[0] if cmd else "?"
+    vs: list[Violation] = []
+
+    for tok in _FORBIDDEN_SEALED_TOKENS:
+        if tok in low:
+            vs.append(
+                Violation(
+                    "INV_SEALED_SECRET_LEAK",
+                    f"cmd={cmd} leaked forbidden field {tok!r}",
+                    bucket=f"INV_SEALED_SECRET_LEAK:{verb}:forbidden:{tok}",
+                )
+            )
+
+    for fid, stmt in unlearned_hidden_facts:
+        if fid.lower() in low:
+            vs.append(
+                Violation(
+                    "INV_SEALED_SECRET_LEAK",
+                    f"cmd={cmd} leaked hidden fact id {fid!r}",
+                    bucket=f"INV_SEALED_SECRET_LEAK:{verb}:hidden_fact_id",
+                )
+            )
+            break
+        if len(stmt) >= 18 and stmt.lower() in low:
+            vs.append(
+                Violation(
+                    "INV_SEALED_SECRET_LEAK",
+                    f"cmd={cmd} leaked hidden fact statement {stmt[:60]!r}",
+                    bucket=f"INV_SEALED_SECRET_LEAK:{verb}:hidden_fact_stmt",
+                )
+            )
+            break
+
+    for pid, pname in unmet_living:
+        if pid.lower() in low:
+            vs.append(
+                Violation(
+                    "INV_SEALED_SECRET_LEAK",
+                    f"cmd={cmd} leaked unmet living resident id {pid!r}",
+                    bucket=f"INV_SEALED_SECRET_LEAK:{verb}:unmet_person_id",
+                )
+            )
+            break
+        if " " in pname and pname.lower() in low:
+            vs.append(
+                Violation(
+                    "INV_SEALED_SECRET_LEAK",
+                    f"cmd={cmd} leaked unmet living resident name {pname!r}",
+                    bucket=f"INV_SEALED_SECRET_LEAK:{verb}:unmet_person_name",
+                )
+            )
+            break
+
+    for sid in situation_ids:
+        if sid.lower() in low:
+            vs.append(
+                Violation(
+                    "INV_SEALED_SECRET_LEAK",
+                    f"cmd={cmd} leaked situation id {sid!r}",
+                    bucket=f"INV_SEALED_SECRET_LEAK:{verb}:situation_id",
+                )
+            )
+            break
+
+    return vs
+
+
+def audit_sealed_narrator_views(db_path: Path, rng: random.Random) -> list[Violation]:
+    """Sweep narrator views (JSON + text) and probe --storyteller blocking on a sealed save."""
+    conn = sqlite3.connect(str(db_path))
+    try:
+        row = conn.execute("SELECT value FROM state_meta WHERE key = 'sealed'").fetchone()
+        if row is None or str(row[0]) != "1":
+            return []
+    finally:
+        conn.close()
+
+    vs: list[Violation] = []
+    # 1. Check narrator-facing commands in JSON and text mode
+    view_cmds = [["scene"], ["recap"], ["status"], ["look"], ["people"], ["ledger"], ["history"], ["brief"], ["contract", "show"], ["job", "list"]]
+    for vc in rng.sample(view_cmds, k=3):
+        for jm in (True, False):
+            _rc, _out, raw = run_cli_inproc_raw(db_path, vc, json_mode=jm)
+            vs.extend(check_sealed_output_leaks(db_path, vc + ([] if jm else ["--text"]), raw))
+
+    # 2. Probe --storyteller blocking
+    st_cmd = rng.choice([
+        ["brief", "--storyteller"],
+        ["people", "--storyteller"],
+        ["ledger", "--storyteller"],
+        ["contract", "show", "--storyteller"],
+        ["history", "--storyteller"],
+    ])
+    rc_st, out_st, raw_st = run_cli_inproc_raw(db_path, st_cmd, json_mode=True)
+    if rc_st != 2 or out_st.get("ok") is not False:
+        vs.append(
+            Violation(
+                "INV_SEALED_STORYTELLER_ALLOWED",
+                f"sealed save allowed {st_cmd}: rc={rc_st} ok={out_st.get('ok')}",
+                bucket=f"INV_SEALED_STORYTELLER_ALLOWED:{st_cmd[0]}",
+            )
+        )
+    vs.extend(check_sealed_output_leaks(db_path, st_cmd, raw_st))
+    return vs
 
 
 def execute_step(
     save: Path,
     step: Step,
-) -> tuple[list[list[str]], list[tuple[int, dict[str, Any]]]]:
-    """Execute one Step, resolving dynamic proposal/contract IDs, returning exact CLI argvs + results."""
+) -> tuple[list[list[str]], list[tuple[int, dict[str, Any]]], list[str]]:
+    """Execute one Step, resolving dynamic proposal/contract IDs, returning exact CLI argvs, results, and raw outputs."""
     executed_cmds: list[list[str]] = []
     results: list[tuple[int, dict[str, Any]]] = []
+    raw_outputs: list[str] = []
 
-    rc, out = run_cli_inproc(save, step.cmd)
+    rc, out, raw = run_cli_inproc_raw(save, step.cmd, json_mode=True)
     executed_cmds.append(list(step.cmd))
     results.append((rc, out))
+    raw_outputs.append(raw)
     if rc != 0:
-        return executed_cmds, results
+        return executed_cmds, results, raw_outputs
 
     data = out.get("data") or {}
     pid = data.get("proposal_id")
     if pid and step.followup in ("confirm", "decline"):
         fcmd = [step.followup, str(pid), "--by-player", "Yes"]
-        rc2, out2 = run_cli_inproc(save, fcmd)
+        rc2, out2, raw2 = run_cli_inproc_raw(save, fcmd, json_mode=True)
         executed_cmds.append(fcmd)
         results.append((rc2, out2))
+        raw_outputs.append(raw2)
         if rc2 == 0 and step.followup == "confirm" and step.contract_sign_by:
             # Find newly created contract ID from confirm result
             res_obj = (out2.get("data") or {}).get("result") or {}
             cid = res_obj.get("contract_id") or (res_obj.get("contract") or {}).get("id")
             if cid:
                 scmd = ["contract", "sign", str(cid), "--by", step.contract_sign_by]
-                rc3, out3 = run_cli_inproc(save, scmd)
+                rc3, out3, raw3 = run_cli_inproc_raw(save, scmd, json_mode=True)
                 executed_cmds.append(scmd)
                 results.append((rc3, out3))
-    return executed_cmds, results
+                raw_outputs.append(raw3)
+    return executed_cmds, results, raw_outputs
 
 
 # ---------- Random Legal Command Generator ----------
@@ -1862,7 +2036,7 @@ def run_long_campaign(
             if step is None:
                 step = choose_random_step(save, rng, state, step_idx)
 
-            exec_cmds, results = execute_step(save, step)
+            exec_cmds, results, raw_outputs = execute_step(save, step)
             recorded_steps.append(step)
 
             # Mirror exact same commands on rebuilt clone if active!
@@ -2106,22 +2280,26 @@ def run_single_seed(
                 step = _pick_story_step(save, rng, state, i, story_ctx)
             if step is None:
                 step = choose_random_step(save, rng, state, i)
-            exec_cmds, results = execute_step(save, step)
+            exec_cmds, results, raw_outputs = execute_step(save, step)
             recorded_steps.append(step)
 
             # Check for crash (exit 1) on ANY command
             step_violations: list[Violation] = []
-            for r_rc, r_out in results:
+            for c_argv, (r_rc, r_out), r_raw in zip(exec_cmds, results, raw_outputs):
                 if r_rc == 1:
-                    verb = step.cmd[0] if step.cmd else "?"
+                    verb = c_argv[0] if c_argv else "?"
                     r_msg = str(r_out.get("reason") or "")[:60]
                     step_violations.append(
                         Violation(
                             "CRASH_EXIT_1",
-                            f"cmd={step.cmd} rc=1 reason={r_out.get('reason')}",
+                            f"cmd={c_argv} rc=1 reason={r_out.get('reason')}",
                             bucket=f"CRASH_EXIT_1:{verb}:{r_msg}",
                         )
                     )
+                if sealed:
+                    step_violations.extend(check_sealed_output_leaks(save, c_argv, r_raw))
+            if sealed and i % 4 == 0:
+                step_violations.extend(audit_sealed_narrator_views(save, rng))
 
             # Mirror exact same commands on rebuilt clone and compare derived tables + views!
             if rebuild_clone is not None:
@@ -2204,7 +2382,7 @@ def _reproduces(
         if rc0 != 0:
             return (target_code == "CRASH_NEW"), all_cmds
         for st in steps:
-            exec_cmds, results = execute_step(save, st)
+            exec_cmds, results, raw_outputs = execute_step(save, st)
             all_cmds.extend(exec_cmds)
             if target_code == "CRASH_EXIT_1":
                 for r_rc, r_out in results:
@@ -2213,10 +2391,21 @@ def _reproduces(
                         r_msg = str(r_out.get("reason") or "")[:60]
                         if f"CRASH_EXIT_1:{verb}:{r_msg}" == target_bucket:
                             return True, all_cmds
+            if target_code == "INV_SEALED_SECRET_LEAK":
+                for c_argv, r_raw in zip(exec_cmds, raw_outputs):
+                    if target_bucket in {v.bucket_key() for v in check_sealed_output_leaks(save, c_argv, r_raw)}:
+                        return True, all_cmds
             # Fast SQLite-only check after each step so we stop as soon as the violation appears
-            if not need_engine_check and target_code != "CRASH_EXIT_1":
+            if not need_engine_check and target_code not in ("CRASH_EXIT_1", "INV_SEALED_SECRET_LEAK"):
                 if target_bucket in {v.bucket_key() for v in check_db_invariants(save)}:
                     return True, all_cmds
+        if target_code == "INV_SEALED_SECRET_LEAK":
+            for vc in (["scene"], ["recap"], ["status"], ["look"], ["people"], ["ledger"], ["history"], ["brief"], ["contract", "show"], ["job", "list"]):
+                for jm in (True, False):
+                    _rc, _out, raw = run_cli_inproc_raw(save, vc, json_mode=jm)
+                    if target_bucket in {v.bucket_key() for v in check_sealed_output_leaks(save, vc + ([] if jm else ["--text"]), raw)}:
+                        all_cmds.append(vc + ([] if jm else ["--text"]))
+                        return True, all_cmds
         if need_engine_check:
             if target_bucket in {v.bucket_key() for v in _check_all(save, sealed=sealed)}:
                 return True, all_cmds
