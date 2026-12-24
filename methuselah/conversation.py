@@ -1224,13 +1224,40 @@ _PUBLIC_TOPIC_LABELS: tuple[tuple[frozenset[str], str], ...] = (
     (frozenset({"earth", "mars", "long life", "long-life"}), "Earth, Mars, and off-world news"),
 )
 
+# Queries asking specifically for an individual's personal readings, recordings, notes, or private clauses
+# have no public office that holds them (unless the player also explicitly asks about a public office/filing).
+_PERSONAL_EVIDENCE_RE = re.compile(
+    r"\b(?:pressure\s+readings?|gauge\s+readings?|"
+    r"(?:your|his|her|their|own|personal|private|kept)\s+(?:readings?|gauges?|recordings?|notes?|proof|measurements?|records?|logs?)|"
+    r"silence\s+clauses?|non[\s-]disclosure|nda)\b",
+    re.IGNORECASE,
+)
+_EXPLICIT_PUBLIC_OFFICE_RE = re.compile(
+    r"\b(?:port\s+office|civic\s+registry|repair\s+yard|hiring\s+hall|claims\s+exchange|"
+    r"council|outer\s+rings\s+terrace|inspection\s+filings?|public\s+filings?|death\s+records?|manifests?|dockets?)\b",
+    re.IGNORECASE,
+)
+
 # Public civic/dockside domains: derived strictly from public station offices & roles,
 # NEVER from hidden facts, hidden situations, or unmet residents' secrets.
 _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, str], ...]], ...] = (
     (
         re.compile(
+            r"\b(?:inspections?|safety\s+checks?|clearances?)\b",
+            re.IGNORECASE,
+        ),
+        (
+            (
+                "port-office",
+                "port clerk or inspector",
+                "Public hull and safety inspection filings are kept on the terminals at the Port Office.",
+            ),
+        ),
+    ),
+    (
+        re.compile(
             r"\b(?:arrival\s+logs?|departure\s+logs?|manifests?|berth\s+filings?|berth\s+assignments?|"
-            r"inspections?|dockets?|safety\s+checks?|clearances?|port\s+office|ship'?s?\s+(?:logs?|filings?|paperwork))\b",
+            r"dockets?|port\s+office|ship'?s?\s+(?:logs?|filings?|paperwork))\b",
             re.IGNORECASE,
         ),
         (
@@ -1248,7 +1275,20 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
     ),
     (
         re.compile(
-            r"\b(?:repairs?|gaskets?|seals?|pressure\s+gauges?|gauges?|bay\s+doors?|cargo\s+doors?|cargo\s+bays?|hulls?|manifolds?|welds?|quotes?|spare\s+parts?)\b",
+            r"\b(?:quotes?|spare\s+parts?|welds?|manifolds?|repair\s+yard)\b",
+            re.IGNORECASE,
+        ),
+        (
+            (
+                "repair-yard",
+                "hull fitter",
+                "Door gaskets, pressure-test manifolds, and hull repair estimates are handled at the Repair Yard.",
+            ),
+        ),
+    ),
+    (
+        re.compile(
+            r"\b(?:repairs?|gaskets?|seals?|bay\s+doors?|cargo\s+doors?|cargo\s+bays?|hulls?)\b",
             re.IGNORECASE,
         ),
         (
@@ -1266,8 +1306,8 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
     ),
     (
         re.compile(
-            r"\b(?:archives?|archived|death\s+records?|death\s+ledgers?|death\s+filings?|ledgers?|volumes?|timestamps?|"
-            r"drop[\s-]box|unsigned\s+notes?|oversight|audits?|ethics|protecting|probate|estates?|wills?|heirs?|copy\s+law|registry|statutes?)\b",
+            r"\b(?:archives?|archived|death\s+records?|death\s+ledgers?|death\s+filings?|ledgers?|volumes?|"
+            r"drop[\s-]box|unsigned\s+notes?|oversight|ethics|probate|estates?|wills?|heirs?|copy\s+law|registry|statutes?)\b",
             re.IGNORECASE,
         ),
         (
@@ -1314,11 +1354,6 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
                 "counter owner",
                 "Counter tabs and crew meal tallies are kept behind the counter at Wanjiru's Counter.",
             ),
-            (
-                "docks-concourse",
-                "dock regulars",
-                "Dock crews and couriers settle bills and trade word along Docks Concourse.",
-            ),
         ),
     ),
     (
@@ -1346,7 +1381,7 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
     ),
     (
         re.compile(
-            r"\b(?:bunks?|old\s+company\s+decks|deck\s+3|deck\s+1|lodging|rent|pods?|bot\s+rentals?|bot\s+kiosk|curtains?)\b",
+            r"\b(?:bunks?|lodging|rent|prepaid\s+nights?)\b",
             re.IGNORECASE,
         ),
         (
@@ -1355,6 +1390,14 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
                 "Deck 3 bunk manager",
                 "Bunk accounts, prepaid nights, and Deck 3 corridor upkeep are handled on Old Company Decks, Deck 3.",
             ),
+        ),
+    ),
+    (
+        re.compile(
+            r"\b(?:bot\s+rentals?|bot\s+kiosk|bot\s+shifts?|battery\s+packs?)\b",
+            re.IGNORECASE,
+        ),
+        (
             (
                 "old-company-decks-1",
                 "building desk",
@@ -1364,7 +1407,7 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
     ),
     (
         re.compile(
-            r"\b(?:clinic|spinning\s+ward|centrifuge|long\s+life|intake|woke|scans?|medical|doctors?|parcels?)\b",
+            r"\b(?:clinic|spinning\s+ward|centrifuge|long[\s-]life|intake|woke|scans?|medical|doctors?|parcels?)\b",
             re.IGNORECASE,
         ),
         (
@@ -1377,11 +1420,6 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
                 "rings-clinic",
                 "clinic intake desk",
                 "Intake records and medical deliveries go through the clinic.",
-            ),
-            (
-                "civic-registry",
-                "registry desk",
-                "Legal copy filings and status notices are handled at the Civic Registry.",
             ),
         ),
     ),
@@ -1417,11 +1455,6 @@ _PUBLIC_NEXT_STEP_DOMAINS: tuple[tuple[re.Pattern[str], tuple[tuple[str, str, st
                 "docks-concourse",
                 "dock noticeboards",
                 "Berth monitors, shipping bulletins, and dockside word are posted along Docks Concourse.",
-            ),
-            (
-                "wanjiru-counter",
-                "counter regulars",
-                "Dock crews and couriers pass through Wanjiru's Counter throughout the day.",
             ),
         ),
     ),
@@ -1469,10 +1502,14 @@ def _public_next_step_for_topic(
     current_place_id: str,
 ) -> dict[str, str] | None:
     """Return a legitimate public next step (place, public role, reason) for a real question,
-    independent of whether any secret exists. Returns None for nonsensical/non-real subjects.
+    independent of whether any secret exists. Returns None when no other public office fits
+    the subject (e.g. personal readings/recordings, nonsensical subjects, or already at the
+    only matching place).
     """
     text = (positive_text or "").strip()
     if not text:
+        return None
+    if _PERSONAL_EVIDENCE_RE.search(text) and not _EXPLICIT_PUBLIC_OFFICE_RE.search(text):
         return None
     places_by_id = {
         str(r["id"]): str(r["name"])
@@ -1484,12 +1521,13 @@ def _public_next_step_for_topic(
     for pat, candidates in _PUBLIC_NEXT_STEP_DOMAINS:
         if not pat.search(text):
             continue
-        # Prefer a real place OTHER than where the player is already standing, if one fits the domain
+        # Only point to a different place that genuinely fits the domain; never redirect
+        # to the same room the player is standing in or to an unrelated fallback.
         non_local = [c for c in candidates if c[0] in places_by_id and c[0] != current_place_id]
-        chosen = non_local[0] if non_local else next((c for c in candidates if c[0] in places_by_id), None)
-        if chosen is not None:
-            pid, who, why = chosen
+        if non_local:
+            pid, who, why = non_local[0]
             return {"where": places_by_id[pid], "who": who, "why": why}
+        return None
     return None
 
 

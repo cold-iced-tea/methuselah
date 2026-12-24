@@ -945,6 +945,47 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(d_cancel["outcome"], "answered")
         self.assertIn("withdraw", d_cancel["topics"][0]["says"].lower())
 
+    def test_next_step_fits_subject_or_gives_none_for_dov_readings(self) -> None:
+        """Fault 3: Asking Dov about his own pressure readings never points to Civic Registry or bot kiosk."""
+        db = self.scratch / "dov-next-step.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        # Wait to 08:20 so Dov is awake on Deck 3
+        self.assertEqual(self._cli(db, "wait", "90m", "--through").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "old-company-decks-3").returncode, 0)
+        # Introduce Dov first
+        self.assertEqual(self._cli(db, "talk", "lean", "--topic", "hello").returncode, 0)
+
+        personal_queries = [
+            "your pressure readings",
+            "what do your pressure readings show",
+            "the pressure readings you kept on Deck 3",
+            "your gauge readings behind the curtain",
+            "who are you protecting with your pressure readings",
+            "your silence clause",
+            "bunk rent on Deck 3",
+        ]
+        for q in personal_queries:
+            r = self._cli(db, "talk", "Dov Amadi", "--topic", q, json_mode=True)
+            self.assertEqual(r.returncode, 0, f"Q={q!r}: {r.stdout}")
+            ns = json.loads(r.stdout)["data"]["direction"]["next_step"]
+            self.assertIsNone(ns, f"Expected next_step=None for Dov Q={q!r}, got {ns!r}")
+
+        # Asking about an actual public office subject (e.g. port inspection or bot rentals) still gives a fitting next step
+        r_insp = self._cli(db, "talk", "Dov Amadi", "--topic", "where is the public port inspection filing", json_mode=True)
+        self.assertEqual(r_insp.returncode, 0, r_insp.stdout)
+        ns_insp = json.loads(r_insp.stdout)["data"]["direction"]["next_step"]
+        self.assertIsNotNone(ns_insp)
+        self.assertEqual(ns_insp["where"], "Port Office")
+
+        r_bot = self._cli(db, "talk", "Dov Amadi", "--topic", "where are the bot rentals", json_mode=True)
+        self.assertEqual(r_bot.returncode, 0, r_bot.stdout)
+        ns_bot = json.loads(r_bot.stdout)["data"]["direction"]["next_step"]
+        self.assertIsNotNone(ns_bot)
+        self.assertEqual(ns_bot["where"], "Old Company Decks, Deck 1")
+
 
 if __name__ == "__main__":
     unittest.main()
