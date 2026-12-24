@@ -6,8 +6,21 @@ from pathlib import Path
 import unittest
 
 from methuselah.engine import Engine
+from methuselah.lodging import (
+    bunk_status_for_person,
+    on_person_boards_ship_lodging,
+    on_person_dies_lodging,
+    on_person_disembarks_ship_lodging,
+    verify_lodging,
+)
 from methuselah.operations import RefusalError
-from methuselah.time_flow import complete_shift
+from methuselah.time_flow import (
+    complete_shift,
+    on_person_boards_ship_shifts,
+    on_person_dies_shifts,
+    verify_shifts,
+    verify_work_and_lodging,
+)
 from tests.scratch import cleanup_scratch, make_test_scratch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -105,6 +118,82 @@ class TimeFlowTests(unittest.TestCase):
                 )
             self.assertIsNone(again)
             self.assertTrue(eng.check()["ok"])
+
+    def test_lodging_transition_handlers_and_resident_heir_bunk_purchase(self) -> None:
+        db = self.scratch / "lodging_handlers.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=1, content_dir=REAL_CONTENT, clock_mode="test")
+            with eng._write_tx():
+                on_person_boards_ship_lodging(
+                    eng.conn, eng.log, person_id="kash", ship_id="patient-margin", sim_time=eng._current_time()
+                )
+            pending_board = eng.conn.execute(
+                "SELECT id FROM due_events WHERE kind = 'bunk_night_tick' AND status = 'pending' AND id LIKE 'bunk:kash:%'"
+            ).fetchall()
+            self.assertEqual(pending_board, [])
+
+            # Disembarking restarts the 06:00 bunk tick and refreshes bunk_paid_until
+            with eng._write_tx():
+                on_person_disembarks_ship_lodging(
+                    eng.conn, eng.log, person_id="kash", sim_time="2260-10-16T06:50:00Z"
+                )
+            pending_ret = eng.conn.execute(
+                "SELECT id, due_time FROM due_events WHERE kind = 'bunk_night_tick' AND status = 'pending' AND id LIKE 'bunk:kash:%'"
+            ).fetchall()
+            self.assertEqual(len(pending_ret), 1)
+            self.assertEqual(pending_ret[0]["due_time"], "2260-10-17T06:00:00Z")
+
+            # Dying cancels the pending bunk tick cleanly
+            with eng._write_tx():
+                on_person_dies_lodging(
+                    eng.conn, eng.log, person_id="kash", sim_time="2260-10-16T07:00:00Z"
+                )
+            pending_dead = eng.conn.execute(
+                "SELECT id FROM due_events WHERE kind = 'bunk_night_tick' AND status = 'pending' AND id LIKE 'bunk:kash:%'"
+            ).fetchall()
+            self.assertEqual(pending_dead, [])
+
+            # Resident without bunk_place_id is never locked out of None bunk
+            amara = eng.conn.execute("SELECT * FROM people WHERE id = 'amara-ndiaye'").fetchone()
+            amara_bunk = bunk_status_for_person(eng.conn, amara)
+            self.assertIsNone(amara_bunk["place_id"])
+            self.assertFalse(amara_bunk["locked"])
+            self.assertIsNone(amara_bunk["warning"])
+
+    def test_shift_transition_handlers_and_invariants_catch_faults(self) -> None:
+        db = self.scratch / "invariants.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=1, content_dir=REAL_CONTENT, clock_mode="test")
+            prop = eng.propose_job_take("counter-shift")
+            eng.confirm(prop["proposal_id"])
+            self.assertEqual(verify_work_and_lodging(eng.conn), [])
+
+            # Boarding a ship forfeits the active station shift cleanly
+            with eng._write_tx():
+                forfeited = on_person_boards_ship_shifts(
+                    eng.conn, eng.log, person_id="kash", ship_id="veridian-loop", sim_time=eng._current_time()
+                )
+            self.assertEqual(forfeited, ["counter-shift"])
+            self.assertEqual(eng.status()["jobs"], [])
+            self.assertEqual(verify_work_and_lodging(eng.conn), [])
+
+            # Re-take shift, then worker death closes shift and timer cleanly
+            prop2 = eng.propose_job_take("counter-shift")
+            eng.confirm(prop2["proposal_id"])
+            with eng._write_tx():
+                closed = on_person_dies_shifts(eng.conn, eng.log, person_id="kash", sim_time=eng._current_time())
+            self.assertEqual(closed, ["counter-shift"])
+            self.assertEqual(verify_shifts(eng.conn), [])
+
+            # Deliberately corrupt lodging tick -> verify_lodging catches missing tick
+            eng.conn.execute("DELETE FROM due_events WHERE kind = 'bunk_night_tick'")
+            lodging_errs = verify_lodging(eng.conn)
+            self.assertTrue(any("no pending bunk_night_tick" in e for e in lodging_errs), lodging_errs)
+
+            # Deliberately corrupt active shift without timer -> verify_shifts catches it
+            eng.conn.execute("UPDATE jobs SET status = 'active', holder_id = 'kash' WHERE id = 'counter-shift'")
+            shift_errs = verify_shifts(eng.conn)
+            self.assertTrue(any("no pending job_shift_complete" in e for e in shift_errs), shift_errs)
 
 
 if __name__ == "__main__":

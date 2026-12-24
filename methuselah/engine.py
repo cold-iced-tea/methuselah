@@ -103,6 +103,7 @@ from methuselah.situations import (
 )
 from methuselah.conversation import execute_talk, resolve_person_query
 from methuselah.lodging import (
+    bunk_status_for_person,
     execute_payment,
     resolve_lodging_purchase,
     schedule_initial_bunk_tick,
@@ -116,8 +117,10 @@ from methuselah.time_flow import (
     handle_due_event_bunk_night_tick,
     handle_due_event_job_expire,
     next_morning_0600,
+    on_person_leaves_workplace_shifts,
     shift_attended_minutes,
     spend_time,
+    verify_work_and_lodging,
 )
 from methuselah.visibility import (
     filter_talk_response,
@@ -1575,6 +1578,16 @@ class Engine:
         if not open_ok:
             raise RefusalError(open_reason)
 
+        # Continuous attendance: leaving the workplace forfeits any active station shift at departure
+        # (rolled back automatically if a pending decision gate blocks the move during `_advance_to`).
+        on_person_leaves_workplace_shifts(
+            self.conn,
+            self.log,
+            person_id=player["id"],
+            new_place_id=dest["id"],
+            sim_time=self._current_time(),
+        )
+
         # Advance clock through travel time via the unified spend_time path (never bypasses pending decisions)
         adv = self._advance_to(
             arrival_time,
@@ -1592,15 +1605,6 @@ class Engine:
         open_ok_after, open_reason_after = is_place_open(dest, now)
         if not open_ok_after:
             raise RefusalError(open_reason_after)
-
-        # Continuous attendance: walking away from a shift workplace forfeits the active shift
-        forfeit_unattended_shifts(
-            self.conn,
-            self.log,
-            person_id=player["id"],
-            new_place_id=dest["id"],
-            sim_time=now,
-        )
 
         self.log.append(
             sim_time=now,
@@ -1950,7 +1954,7 @@ class Engine:
             job = self._resolve_job(job_id, status="open")
             actual_id = job["id"]
             now = self._current_time()
-            check_job_slot_and_window(self.conn, job, now)
+            check_job_slot_and_window(self.conn, job, now, person_id=self._player_id())
             if job["job_kind"] == "berth" and job["subject_id"]:
                 ship = self.conn.execute("SELECT status, name FROM ships WHERE id = ?", (job["subject_id"],)).fetchone()
                 if ship is not None and ship["status"] not in ("berthed", "docked"):
@@ -2708,7 +2712,7 @@ class Engine:
                 job = self.conn.execute("SELECT * FROM jobs WHERE id = ?", (jid,)).fetchone()
                 if job is None or job["status"] != "open":
                     raise RefusalError(f"Job '{jid}' is no longer open")
-                check_job_slot_and_window(self.conn, job, now)
+                check_job_slot_and_window(self.conn, job, now, person_id=player["id"])
                 if job["job_kind"] == "berth" and job["subject_id"]:
                     book_ship_berth(
                         self.conn,
@@ -3198,21 +3202,14 @@ class Engine:
             place_name = place["name"] if place else place_id
             money = account_balance(self.conn, pid)
 
-            bunk_place_id = player["bunk_place_id"]
-            bunk_place_name = bunk_place_id
-            if bunk_place_id:
-                bp = self.conn.execute("SELECT name FROM places WHERE id = ?", (bunk_place_id,)).fetchone()
-                if bp:
-                    bunk_place_name = bp["name"]
-            nights_left = int(player["bunk_nights_left"] or 0)
-            nightly_rate = int(player["bunk_nightly_rate"] or 18)
-            overdue_nights = int(player["bunk_overdue_nights"] or 0)
-            bunk_locked = bool(get_attribute(self.conn, pid, "bunk_locked", False)) or nights_left <= 0
-            bunk_warning: str | None = None
-            if nights_left <= 0:
-                bunk_warning = "No paid bunk nights left; your bunk is locked until you pay."
-            elif nights_left == 1:
-                bunk_warning = "Only 1 paid night left on your bunk."
+            bunk_info = bunk_status_for_person(self.conn, player)
+            bunk_place_id = bunk_info["place_id"]
+            bunk_place_name = bunk_info["place_name"]
+            nights_left = bunk_info["nights_left"]
+            nightly_rate = bunk_info["nightly_rate"]
+            overdue_nights = bunk_info["overdue_nights"]
+            bunk_locked = bunk_info["locked"]
+            bunk_warning = bunk_info["warning"]
 
             active_jobs_rows = self.conn.execute(
                 "SELECT * FROM jobs WHERE status = 'active' AND holder_id = ? ORDER BY created_event_seq ASC",
@@ -3309,7 +3306,7 @@ class Engine:
                                 suggestions.append(f"move {sp[1][1]}  — walk toward your delivery")
                         else:
                             suggestions.append(f"job work {j['id']}  — hand over your delivery")
-                if nights_left <= 1:
+                if bunk_place_id and nights_left <= 1:
                     suggestions.append(f"pay <bunk keeper> {nightly_rate} --for 'bunk night'  — pay for another bunk night")
                 present = people_at_place(self.conn, place_id, now, exclude_id=pid)
                 if present:
@@ -3403,6 +3400,7 @@ class Engine:
             ledger_errors = verify_ledger(self.conn)
             knowledge_errors = verify_knowledge(self.conn)
             obligation_errors = verify_obligations(self.conn)
+            work_lodging_errors = verify_work_and_lodging(self.conn)
 
             # Rebuild into a fresh in-memory SQLite DB and compare every derived table row-for-row!
             live_snap = snapshot_derived_state(self.conn)
@@ -3424,7 +3422,14 @@ class Engine:
                         f"(live={len(live_rows)} rows, rebuilt={len(rebuilt_snap.get(table, []))} rows)"
                     )
 
-            all_errors = chain_errors + ledger_errors + knowledge_errors + obligation_errors + rebuild_errors
+            all_errors = (
+                chain_errors
+                + ledger_errors
+                + knowledge_errors
+                + obligation_errors
+                + work_lodging_errors
+                + rebuild_errors
+            )
             full_result = {
                 "ok": len(all_errors) == 0,
                 "event_count": self.log.last_seq(),
@@ -3433,6 +3438,7 @@ class Engine:
                     "ledger": len(ledger_errors) == 0,
                     "knowledge": len(knowledge_errors) == 0,
                     "obligations": len(obligation_errors) == 0,
+                    "work_and_lodging": len(work_lodging_errors) == 0,
                     "rebuild_matches_live": len(rebuild_errors) == 0,
                 },
                 "errors": all_errors,

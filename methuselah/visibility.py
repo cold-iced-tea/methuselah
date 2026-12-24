@@ -1645,6 +1645,8 @@ def view_jobs(
     ).fetchall()
     avail: list[sqlite3.Row] = []
     for r in raw_avail:
+        if r["employer_id"] == viewer_id:
+            continue
         if r["due_at"] and now and now > r["due_at"]:
             continue
         if r["job_kind"] == "berth" and r["subject_id"]:

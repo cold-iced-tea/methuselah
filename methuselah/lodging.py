@@ -12,8 +12,9 @@ import re
 import sqlite3
 from typing import Any
 
-from methuselah.clock import add_duration, format_sim_time, parse_sim_time
+from methuselah.clock import DEFAULT_START_TIME, add_duration, format_sim_time, parse_sim_time
 from methuselah.events import EventLog
+from methuselah.knowledge import get_attribute
 from methuselah.ledger import account_balance
 from methuselah.operations import RefusalError, transfer_money
 from methuselah.queue import PRIORITY_OBLIGATION, cancel_pending_by_prefix, schedule_due_event
@@ -95,6 +96,227 @@ def schedule_initial_bunk_tick(
         kind="bunk_night_tick",
         payload={"person_id": person_id},
     )
+
+
+def bunk_status_for_person(conn: sqlite3.Connection, person_row: sqlite3.Row) -> dict[str, Any]:
+    """Single source of truth for a person's bunk balance, lockout state, and warning.
+
+    Established residents without a nightly bunk rental (`bunk_place_id is None`) are never
+    locked out of a nonexistent bunk.
+    """
+    pid = person_row["id"]
+    bunk_place_id = person_row["bunk_place_id"]
+    nightly_rate = int(person_row["bunk_nightly_rate"] or 18)
+    nights_left = int(person_row["bunk_nights_left"] or 0)
+    overdue_nights = int(person_row["bunk_overdue_nights"] or 0)
+
+    if not bunk_place_id:
+        return {
+            "place_id": None,
+            "place_name": None,
+            "nights_left": 0,
+            "nightly_rate": nightly_rate,
+            "overdue_nights": 0,
+            "locked": False,
+            "warning": None,
+        }
+
+    bp = conn.execute("SELECT name FROM places WHERE id = ?", (bunk_place_id,)).fetchone()
+    bunk_place_name = bp["name"] if bp else bunk_place_id
+    locked = bool(get_attribute(conn, pid, "bunk_locked", False)) or nights_left <= 0
+    warning: str | None = None
+    if nights_left <= 0:
+        warning = "No paid bunk nights left; your bunk is locked until you pay."
+    elif nights_left == 1:
+        warning = "Only 1 paid night left on your bunk."
+    return {
+        "place_id": bunk_place_id,
+        "place_name": bunk_place_name,
+        "nights_left": nights_left,
+        "nightly_rate": nightly_rate,
+        "overdue_nights": overdue_nights,
+        "locked": locked,
+        "warning": warning,
+    }
+
+
+def on_person_boards_ship_lodging(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    ship_id: str,
+    sim_time: str,
+) -> None:
+    """Pause nightly station bunk charges while a person is underway aboard a ship."""
+    cancel_pending_by_prefix(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        prefix=f"bunk:{person_id}:",
+        reason=f"boarded_ship:{ship_id}",
+    )
+
+
+def on_person_disembarks_ship_lodging(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    sim_time: str,
+) -> None:
+    """Resume nightly station bunk charges when a living person with paid bunk nights returns from a voyage."""
+    person = conn.execute(
+        "SELECT status, bunk_place_id, bunk_nights_left FROM people WHERE id = ?",
+        (person_id,),
+    ).fetchone()
+    if person is None or person["status"] != "alive":
+        return
+    bunk_place_id = person["bunk_place_id"]
+    nights_left = int(person["bunk_nights_left"] or 0)
+    if not bunk_place_id or nights_left <= 0:
+        return
+    new_until = add_duration(sim_time, days=nights_left)
+    event_log.append(
+        sim_time=sim_time,
+        event_type="bunk_lodging_synced",
+        actor_id="system",
+        location_id=bunk_place_id,
+        visibility="system",
+        payload={
+            "person_id": person_id,
+            "bunk_place_id": bunk_place_id,
+            "bunk_paid_until": new_until,
+        },
+    )
+    cancel_pending_by_prefix(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        prefix=f"bunk:{person_id}:",
+        reason="disembarked_rescheduled",
+    )
+    schedule_initial_bunk_tick(
+        event_log,
+        person_id=person_id,
+        nights_left=nights_left,
+        sim_time=sim_time,
+    )
+
+
+def on_person_dies_lodging(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    sim_time: str,
+) -> None:
+    """Cancel all pending nightly bunk ticks whenever any person dies or goes missing."""
+    cancel_pending_by_prefix(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        prefix=f"bunk:{person_id}:",
+        reason="person_died",
+    )
+
+
+def on_person_becomes_player_lodging(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    sim_time: str,
+) -> None:
+    """Ensure a new active player's bunk schedule matches their lodging state (resident vs bunk renter)."""
+    person = conn.execute(
+        "SELECT status, ship_id, bunk_place_id, bunk_nights_left FROM people WHERE id = ?",
+        (person_id,),
+    ).fetchone()
+    if person is None or person["status"] != "alive":
+        return
+    if not person["bunk_place_id"]:
+        # Established resident with own home: never carry a stale bunk_locked flag
+        if get_attribute(conn, person_id, "bunk_locked", False):
+            event_log.append(
+                sim_time=sim_time,
+                event_type="attribute_set",
+                actor_id="system",
+                visibility="system",
+                payload={"subject_id": person_id, "key": "bunk_locked", "value": False},
+            )
+        return
+    nights_left = int(person["bunk_nights_left"] or 0)
+    if nights_left > 0 and person["ship_id"] is None:
+        existing = conn.execute(
+            "SELECT 1 FROM due_events WHERE kind = 'bunk_night_tick' AND status = 'pending' AND id LIKE ? LIMIT 1",
+            (f"bunk:{person_id}:%",),
+        ).fetchone()
+        if existing is None:
+            schedule_initial_bunk_tick(
+                event_log,
+                person_id=person_id,
+                nights_left=nights_left,
+                sim_time=sim_time,
+            )
+
+
+def verify_lodging(conn: sqlite3.Connection) -> list[str]:
+    """Check living-world lodging invariants (Twelfth additions part 3)."""
+    errors: list[str] = []
+    now = get_meta(conn, "current_time", DEFAULT_START_TIME) or DEFAULT_START_TIME
+
+    # 1. No negative bunk balances; residents with no bunk_place_id must not be bunk-locked or overdue.
+    for p in conn.execute(
+        "SELECT id, status, is_player, ship_id, bunk_place_id, bunk_nights_left, bunk_overdue_nights FROM people"
+    ).fetchall():
+        pid = p["id"]
+        nights = int(p["bunk_nights_left"] or 0)
+        overdue = int(p["bunk_overdue_nights"] or 0)
+        if nights < 0:
+            errors.append(f"Lodging invariant: person '{pid}' has negative bunk_nights_left={nights}")
+        if overdue < 0:
+            errors.append(f"Lodging invariant: person '{pid}' has negative bunk_overdue_nights={overdue}")
+        if not p["bunk_place_id"]:
+            if overdue > 0 or bool(get_attribute(conn, pid, "bunk_locked", False)):
+                errors.append(
+                    f"Lodging invariant: person '{pid}' has no bunk_place_id but is marked locked/overdue"
+                )
+        # 2. Living active player on station with paid bunk nights MUST have a pending bunk_night_tick.
+        if (
+            int(p["is_player"] or 0) == 1
+            and p["status"] == "alive"
+            and p["ship_id"] is None
+            and p["bunk_place_id"]
+            and nights > 0
+        ):
+            has_tick = conn.execute(
+                "SELECT 1 FROM due_events WHERE kind = 'bunk_night_tick' AND status = 'pending' AND id LIKE ? LIMIT 1",
+                (f"bunk:{pid}:%",),
+            ).fetchone()
+            if has_tick is None:
+                errors.append(
+                    f"Lodging invariant: living player '{pid}' on station has {nights} paid bunk nights "
+                    "with no pending bunk_night_tick"
+                )
+
+    # 3. No dead/missing person holds a pending bunk_night_tick, and no pending tick is overdue.
+    for ev in conn.execute(
+        "SELECT id, due_time, payload_json FROM due_events WHERE kind = 'bunk_night_tick' AND status = 'pending'"
+    ).fetchall():
+        payload = json.loads(ev["payload_json"])
+        pid = payload.get("person_id")
+        p_row = conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone() if pid else None
+        if p_row is None or p_row["status"] != "alive":
+            errors.append(
+                f"Lodging invariant: non-living person '{pid}' still has pending bunk_night_tick '{ev['id']}'"
+            )
+        if ev["due_time"] < now:
+            errors.append(
+                f"Lodging invariant: overdue pending bunk_night_tick '{ev['id']}' due at {ev['due_time']} (now={now})"
+            )
+
+    return errors
 
 
 def lodging_provider_info(
@@ -251,6 +473,7 @@ def credit_bunk_nights(
             "nights_added": int(nights_added),
             "nights_after": nights_after,
             "bunk_paid_until": new_until,
+            "bunk_place_id": bunk_place_id,
         },
     )
     event_log.append(

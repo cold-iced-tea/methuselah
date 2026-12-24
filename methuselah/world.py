@@ -55,6 +55,7 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("notice_observed", _apply_noop)
     event_log.register("bunk_night_charged", _apply_bunk_night_charged)
     event_log.register("bunk_nights_added", _apply_bunk_nights_added)
+    event_log.register("bunk_lodging_synced", _apply_bunk_lodging_synced)
     event_log.register("promise_created", _apply_promise_created)
     event_log.register("promise_resolved", _apply_promise_resolved)
     event_log.register("contract_offered", _apply_contract_offered)
@@ -835,8 +836,29 @@ def _apply_bunk_nights_added(conn: sqlite3.Connection, event: dict[str, Any]) ->
     pid = p["person_id"]
     nights_after = int(p["nights_after"])
     conn.execute(
-        "UPDATE people SET bunk_nights_left = ?, bunk_overdue_nights = 0, bunk_paid_until = COALESCE(?, bunk_paid_until) WHERE id = ?",
-        (nights_after, p.get("bunk_paid_until"), pid),
+        """
+        UPDATE people
+        SET bunk_nights_left = ?,
+            bunk_overdue_nights = 0,
+            bunk_paid_until = COALESCE(?, bunk_paid_until),
+            bunk_place_id = COALESCE(?, bunk_place_id)
+        WHERE id = ?
+        """,
+        (nights_after, p.get("bunk_paid_until"), p.get("bunk_place_id"), pid),
+    )
+
+
+def _apply_bunk_lodging_synced(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    pid = p["person_id"]
+    conn.execute(
+        """
+        UPDATE people
+        SET bunk_paid_until = COALESCE(?, bunk_paid_until),
+            bunk_place_id = COALESCE(?, bunk_place_id)
+        WHERE id = ?
+        """,
+        (p.get("bunk_paid_until"), p.get("bunk_place_id"), pid),
     )
 
 

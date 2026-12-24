@@ -10,6 +10,7 @@ advances simulation time through `spend_time`. That guarantees:
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from typing import Any, Callable
 
@@ -23,7 +24,7 @@ from methuselah.clock import (
 )
 from methuselah.events import EventLog
 from methuselah.ledger import account_balance
-from methuselah.lodging import next_morning_0600
+from methuselah.lodging import next_morning_0600, verify_lodging
 from methuselah.obligations import create_obligation, pay_obligation
 from methuselah.operations import RefusalError
 from methuselah.queue import (
@@ -127,11 +128,14 @@ def check_job_slot_and_window(
     job: sqlite3.Row,
     sim_time: str,
     *,
+    person_id: str | None = None,
     remaining_minutes: int | None = None,
 ) -> None:
-    """Enforce job expiry, employer liveness, daily slot limits, and open-hours windows."""
+    """Enforce job expiry, non-self employment, employer liveness, daily slot limits, and open-hours windows."""
     if job["status"] == "expired" or (job["due_at"] and sim_time > job["due_at"]):
         raise RefusalError(f"Offer '{job['title']}' has expired")
+    if person_id is not None and job["employer_id"] == person_id:
+        raise RefusalError(f"You cannot hire yourself for your own job '{job['title']}'")
     emp_row = conn.execute(
         "SELECT status, name FROM people WHERE id = ?",
         (job["employer_id"],),
@@ -240,6 +244,175 @@ def forfeit_unattended_shifts(
     return forfeited
 
 
+def on_person_leaves_workplace_shifts(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    new_place_id: str,
+    sim_time: str,
+) -> list[str]:
+    """Transition handler: leaving a workplace immediately forfeits any active station shift there."""
+    return forfeit_unattended_shifts(
+        conn,
+        event_log,
+        person_id=person_id,
+        new_place_id=new_place_id,
+        sim_time=sim_time,
+    )
+
+
+def on_person_boards_ship_shifts(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    ship_id: str,
+    sim_time: str,
+) -> list[str]:
+    """Transition handler: boarding a departing ship forfeits any active station shift."""
+    return forfeit_unattended_shifts(
+        conn,
+        event_log,
+        person_id=person_id,
+        new_place_id=f"ship:{ship_id}",
+        sim_time=sim_time,
+    )
+
+
+def on_person_dies_shifts(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    sim_time: str,
+) -> list[str]:
+    """Transition handler: close active shifts held by a dying/missing worker and cancel their shift timers."""
+    rows = conn.execute(
+        """
+        SELECT * FROM jobs
+        WHERE status = 'active' AND job_kind = 'shift' AND holder_id = ?
+        ORDER BY created_event_seq ASC
+        """,
+        (person_id,),
+    ).fetchall()
+    closed: list[str] = []
+    for job in rows:
+        jid = job["id"]
+        cancel_pending_by_prefix(
+            conn, event_log, sim_time=sim_time, prefix=f"job:{jid}:shift:", reason="worker_died"
+        )
+        next_status = "open" if int(job["repeatable"] or 0) else "ended"
+        if job["due_at"] and sim_time > job["due_at"]:
+            next_status = "expired"
+        emp = conn.execute("SELECT status FROM people WHERE id = ?", (job["employer_id"],)).fetchone()
+        if emp is not None and emp["status"] != "alive":
+            next_status = "closed"
+        event_log.append(
+            sim_time=sim_time,
+            event_type="job_ended",
+            actor_id=person_id,
+            location_id=job["location_id"],
+            visibility="public",
+            payload={
+                "job_id": jid,
+                "status": next_status,
+                "reason": "worker_died",
+                "outcome_note": f"Worker died at {format_human_time(sim_time)}.",
+            },
+        )
+        closed.append(jid)
+    return closed
+
+
+def verify_shifts(conn: sqlite3.Connection) -> list[str]:
+    """Check living-world shift and job invariants (Twelfth additions part 3)."""
+    errors: list[str] = []
+    now = get_meta(conn, "current_time", DEFAULT_START_TIME) or DEFAULT_START_TIME
+
+    for j in conn.execute("SELECT * FROM jobs ORDER BY id ASC").fetchall():
+        jid = j["id"]
+        status = j["status"]
+        holder_id = j["holder_id"]
+        emp_id = j["employer_id"]
+
+        if status in ("open", "active") and j["due_at"] and j["due_at"] < now:
+            errors.append(
+                f"Shift invariant: job '{jid}' ({status}) is overdue past due_at={j['due_at']} (now={now})"
+            )
+
+        if status in ("open", "active") and j["job_kind"] in ("shift", "delivery"):
+            emp = conn.execute("SELECT status FROM people WHERE id = ?", (emp_id,)).fetchone()
+            if emp is not None and emp["status"] != "alive":
+                errors.append(
+                    f"Shift invariant: {status} {j['job_kind']} '{jid}' has non-living employer '{emp_id}' ({emp['status']})"
+                )
+
+        if status == "active":
+            if not holder_id:
+                errors.append(f"Shift invariant: active job '{jid}' has no holder_id")
+                continue
+            holder = conn.execute(
+                "SELECT status, ship_id, location_id FROM people WHERE id = ?",
+                (holder_id,),
+            ).fetchone()
+            if holder is None or holder["status"] != "alive":
+                errors.append(
+                    f"Shift invariant: non-living person '{holder_id}' holds active job '{jid}'"
+                )
+                continue
+            if j["job_kind"] == "shift":
+                if holder_id == emp_id:
+                    errors.append(
+                        f"Shift invariant: active shift '{jid}' has worker equal to employer '{holder_id}'"
+                    )
+                if holder["ship_id"] is not None:
+                    errors.append(
+                        f"Shift invariant: active station shift '{jid}' holder '{holder_id}' is aboard ship '{holder['ship_id']}'"
+                    )
+                elif holder["location_id"] != j["location_id"]:
+                    errors.append(
+                        f"Shift invariant: active shift '{jid}' holder '{holder_id}' is at '{holder['location_id']}' "
+                        f"instead of workplace '{j['location_id']}'"
+                    )
+                has_timer = conn.execute(
+                    "SELECT 1 FROM due_events WHERE kind = 'job_shift_complete' AND status = 'pending' AND id LIKE ? LIMIT 1",
+                    (f"job:{jid}:shift:%",),
+                ).fetchone()
+                if has_timer is None:
+                    errors.append(
+                        f"Shift invariant: active shift '{jid}' held by '{holder_id}' has no pending job_shift_complete timer"
+                    )
+
+    for ev in conn.execute(
+        "SELECT id, due_time, payload_json FROM due_events WHERE kind = 'job_shift_complete' AND status = 'pending'"
+    ).fetchall():
+        p = json.loads(ev["payload_json"])
+        pid = p.get("person_id")
+        jid = p.get("job_id")
+        holder = conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone() if pid else None
+        if holder is None or holder["status"] != "alive":
+            errors.append(
+                f"Shift invariant: non-living person '{pid}' has pending job_shift_complete '{ev['id']}'"
+            )
+        j_row = conn.execute("SELECT status, holder_id FROM jobs WHERE id = ?", (jid,)).fetchone() if jid else None
+        if j_row is None or j_row["status"] != "active" or j_row["holder_id"] != pid:
+            errors.append(
+                f"Shift invariant: pending job_shift_complete '{ev['id']}' does not match an active shift held by '{pid}'"
+            )
+        if ev["due_time"] < now:
+            errors.append(
+                f"Shift invariant: overdue pending job_shift_complete '{ev['id']}' due at {ev['due_time']} (now={now})"
+            )
+
+    return errors
+
+
+def verify_work_and_lodging(conn: sqlite3.Connection) -> list[str]:
+    """Verify all shift, job, and lodging living-world invariants."""
+    return verify_shifts(conn) + verify_lodging(conn)
+
+
 def complete_shift(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -264,6 +437,8 @@ def complete_shift(
         or holder["status"] != "alive"
         or holder["ship_id"] is not None
     ):
+        return None
+    if job["employer_id"] == person_id:
         return None
     emp_row = conn.execute("SELECT status FROM people WHERE id = ?", (job["employer_id"],)).fetchone()
     if emp_row is not None and emp_row["status"] != "alive":
