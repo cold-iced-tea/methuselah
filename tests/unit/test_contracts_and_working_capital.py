@@ -107,7 +107,7 @@ class ContractsAndWorkingCapitalTests(ReviewCase):
         # 5) Negative trust -> refuses even a gentle 10% loan!
         self.do(
             "attempt", "--text", "insult wanjiru",
-            "--acts", json.dumps([{"act": "change_trust", "who": WANJIRU, "delta": -10}]),
+            "--acts", json.dumps([{"act": "change_trust", "who": WANJIRU, "delta": -10, "reason": "insulted wanjiru"}]),
         )
         self.do("contract", "offer", "--with", WANJIRU, "--title", "fair-loan", "--amount", "10", "--interest", "10")
         r_trust = self.call("contract", "sign", "contract-0005", "--by", WANJIRU)
