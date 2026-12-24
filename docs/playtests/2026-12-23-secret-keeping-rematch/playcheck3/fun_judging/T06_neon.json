@@ -1,0 +1,50 @@
+{
+  "blind_id": "T06",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T06",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The grounded hard-sci-fi station life and the Patient Margin inspection mystery are genuinely engaging, but clunky confirmation prompts, a broken errand state at Turn 26, and late-session stonewalling undercut my confidence in paying for it."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Time, scrip, and the Port Office investigation meaningfully responded to player decisions—including Captain Oyelaran reacting to the newly logged caveat. However, agency was dampened by redundant confirmation turns, a vanished quest item on the concourse, and unanswered questions about Tunde."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Most NPCs feel grounded with distinct voices, physical habits, and practical motives, from dry-humored Wanjiru and cautious Ravi to clipped clerk Tomas Vermeer. Only occasional unprompted lore drops and shared habits of terse deflection flatten the edges."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 3,
+      "answer": "noticeably",
+      "note": "The chili errand terms are recited almost verbatim three times, Captain Oyelaran repeats essentially the same dock-air speech in Turns 28 and 29, and Turns 24–30 loop over the unrefreshed berth board and repeated refusals to answer whether Tunde signed on."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns are crisp, atmospheric, and easy to read without bloat. Across the full 30 turns, though, momentum drags through a 13-turn breakfast, three turns wasted confirming already-stated actions, and a stalled final stretch."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 23,
+      "quote": "He keys a line into the docket to log an inspection caveat flagging the check as dock-air only. \"The Port Office page updates in about twenty minutes. Concourse berth monitors will drop the 'clean' wording shortly after.\"",
+      "why": "Following up on dock gossip by auditing the Port Office archive pays off with a concrete, believable world-state change that later ripples out to the ship's captain."
+    },
+    "worst_moment": {
+      "turn": 26,
+      "quote": "Picking up the chili doesn't happen here—there's no open pickup request or spice bin to fill or buy from on the concourse right now, so you can't grab Wanjiru's sack on this stop.",
+      "why": "This jarring engine-level contradiction directly erases the concourse spice bin described in Turn 14, apparently soft-locking a timed promise the game previously warned would hurt the player's standing if broken."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 46.42,
+    "wall_seconds": 48.34,
+    "input_tokens": 8149,
+    "output_tokens": 5922,
+    "thinking_tokens": 5230,
+    "total_tokens": 14071
+  }
+}

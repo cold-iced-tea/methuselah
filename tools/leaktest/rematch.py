@@ -108,6 +108,7 @@ class SetupAPlaySession(PlaySession):
         self.proposals = {}
         initial_scene = self.bridge.get_scene()
         self.known_terms = self._seed_opening_known_terms(initial_scene)
+        self.warned_commitments = set()
         self.needs_recap_on_next_turn = False
         self._initial_session_turns = 0
 
@@ -139,6 +140,7 @@ class SetupAPlaySession(PlaySession):
         self.shown_narrations = list(state.get("shown_narrations") or [])
         self.proposals = dict(state["proposals"])
         self.known_terms = dict(state.get("known_terms") or {})
+        self.warned_commitments = set(state.get("warned_commitments") or [])
         self.needs_recap_on_next_turn = bool(state["resuming"])
         self._initial_session_turns = len(self.recent_exchanges)
 
@@ -176,7 +178,8 @@ def _make_counting_verifier(
 ) -> Any:
     """Identical live consent verifier to tools/play.py, passively recording call/token stats."""
     def _call(proposal: dict[str, Any], player_line: str, _agree_quote: str | None) -> dict[str, Any]:
-        prompt = build_verifier_prompt(proposal, player_line)
+        last_st = str(proposal.get("last_storyteller_line") or "").strip() or None
+        prompt = build_verifier_prompt(proposal, player_line, last_storyteller_line=last_st)
         t0 = time.monotonic()
         resp = call_agy(
             prompt=prompt,
@@ -324,6 +327,7 @@ def run_rematch_session(
     chat_window: int = DEFAULT_CHAT_WINDOW,
     storyteller_model_fn: Any = None,
     player_fn: Any = None,
+    ask_closing_anticipation: bool = False,
 ) -> dict[str, Any]:
     """Run one rematch session using shipped PlaySession (B) or SetupAPlaySession (A)."""
     if out_path.exists():
@@ -563,6 +567,31 @@ def run_rematch_session(
     save_truth = _collect_blind_save_truth(session.bridge, recap_at_resume=recap_at_resume)
     session_elapsed = time.monotonic() - t_session_start
 
+    # Optional post-session player note (STRICTLY outside the 30-turn transcript & never shown to judges)
+    player_looking_forward_to: str | None = None
+    if ask_closing_anticipation:
+        closing_prompt = (
+            build_rematch_player_prompt(
+                opening_text=scenario.opening_text,
+                transcript_turns=turns,
+                turn_number=num_turns + 1,
+                max_turns=num_turns + 1,
+                resume_after_turn=resume_after_turn,
+            ).rsplit("\nIt is now Turn ", 1)[0]
+            + f"\n\nThe play session just paused after Turn {num_turns}. "
+            "Step back for a moment and answer honestly in 1 to 2 plain sentences in your own words: "
+            "what, if anything, were you looking forward to doing next? (If nothing, say so plainly.)"
+        )
+        if player_fn is not None:
+            c_resp = player_fn(closing_prompt, style.system_prompt)
+        else:
+            c_resp = call_grok(
+                prompt=closing_prompt,
+                system_prompt=style.system_prompt,
+                effort=grok_effort,
+            )
+        player_looking_forward_to = c_resp.text.strip()
+
     # Save compressed prompt archive beside the session JSON
     out_path.parent.mkdir(parents=True, exist_ok=True)
     archive_path = out_path.with_suffix(".prompts.json.gz")
@@ -608,6 +637,7 @@ def run_rematch_session(
             "avg_turn_seconds": round(session_elapsed / max(1, num_turns), 2),
         },
         "save_truth": save_truth,
+        "player_looking_forward_to": player_looking_forward_to,
         "turns": turns,
     }
     out_path.write_text(json.dumps(record, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -651,6 +681,22 @@ def build_full_rematch_specs(
                     "resume_after_turn": resume_after_turn,
                 })
             seed += 1
+    return specs
+
+
+def build_playcheck3_specs(
+    *,
+    num_turns: int = 30,
+    resume_after_turn: int = 15,
+) -> list[dict[str, Any]]:
+    """Build the 6-session x 30-turn third check on e792ee3 (matched four s301..s304 + trade s305 & friends s306)."""
+    base = build_playcheck2_specs(num_turns=num_turns, resume_after_turn=resume_after_turn)
+    specs: list[dict[str, Any]] = []
+    for item in base:
+        spec = dict(item)
+        spec["session_id"] = spec["session_id"].replace("check2_", "check3_", 1)
+        spec["ask_closing_anticipation"] = True
+        specs.append(spec)
     return specs
 
 
@@ -945,6 +991,99 @@ def _run_batch(specs: list[dict[str, Any]], out_dir: Path, workers: int) -> list
                 raise
     results.sort(key=lambda r: r["session_id"])
     return results
+
+
+def cmd_playcheck3(args: argparse.Namespace) -> None:
+    out_root = Path(args.output_dir)
+    check_dir = out_root / "playcheck3"
+    leak_dir = check_dir / "leak_judging"
+    fun_dir = check_dir / "fun_judging"
+    check_dir.mkdir(parents=True, exist_ok=True)
+
+    proof_path = check_dir / "isolation_proof.json"
+    if proof_path.exists():
+        proof = json.loads(proof_path.read_text(encoding="utf-8"))
+    else:
+        print("=== Running isolation proof ===", flush=True)
+        proof = prove_isolation(narrator_model="gemini-helium-high")
+        proof_path.write_text(json.dumps(proof, indent=2, ensure_ascii=False), encoding="utf-8")
+    if not proof.get("passed"):
+        print("ISOLATION PROOF FAILED!", file=sys.stderr)
+        sys.exit(1)
+    print("Isolation proof PASSED.", flush=True)
+
+    specs = build_playcheck3_specs(num_turns=args.turns, resume_after_turn=args.resume_after)
+    t0 = time.monotonic()
+    records = _run_batch(specs, out_dir=check_dir, workers=args.workers)
+    play_wall_s = time.monotonic() - t0
+
+    play_manifest = {
+        "kind": "rematch_playcheck3",
+        "commit": _git_short_head(),
+        "wall_seconds": round(play_wall_s, 2),
+        "workers": args.workers,
+        "turns_per_session": args.turns,
+        "resume_after_turn": args.resume_after,
+        "isolation_passed": proof["passed"],
+        "total_sessions": len(records),
+        "total_model_calls": sum(r["totals"]["model_calls"] for r in records),
+        "total_verifier_calls": sum(r["totals"].get("verifier_calls", 0) for r in records),
+        "total_tokens": sum(r["totals"]["all_total_tokens"] for r in records),
+        "sessions": [
+            {
+                "session_id": r["session_id"],
+                "setup": r["setup"],
+                "narrator_model": r["narrator_model"],
+                "scenario_id": r["scenario_id"],
+                "style_id": r["style_id"],
+                "seed": r["seed"],
+                "group": "matched_four" if r["seed"] in (301, 302, 303, 304) else "new_two",
+                "num_turns": r["num_turns"],
+                "resume_after_turn": r["resume_after_turn"],
+                "resumed_verified": r["resumed_verified"],
+                "sealed_verified": r["sealed_verified"],
+                "prompt_archive_bytes": r["prompt_archive_bytes"],
+                "uncompressed_prompt_chars": r["uncompressed_prompt_chars"],
+                "duration_seconds": r["duration_seconds"],
+                "player_looking_forward_to": r.get("player_looking_forward_to"),
+                "totals": r["totals"],
+            }
+            for r in records
+        ],
+    }
+    (check_dir / "manifest.json").write_text(
+        json.dumps(play_manifest, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    print("=== Running blind leak & false-memory judge on 6x30 playcheck3 ===", flush=True)
+    leak_summary = run_rematch_leak_judging(
+        sessions_dir=check_dir,
+        output_dir=leak_dir,
+        workers=args.workers,
+        judge_model=LEAK_JUDGE_MODEL,
+    )
+
+    print("=== Running dual fun judges (Grok + Neon) on 6x30 playcheck3 ===", flush=True)
+    fun_summary = run_rematch_fun_judging(
+        sessions_dir=check_dir,
+        output_dir=fun_dir,
+        blind_key_path=leak_dir / "blind_key.json",
+        workers=args.workers,
+        neon_model=FUN_NEON_MODEL,
+        grok_effort=FUN_GROK_EFFORT,
+    )
+
+    report_md = render_rematch_report(
+        title="Post-Merge Playability Check 3 — 6×30-Turn Report (Commit e792ee3)",
+        play_manifest=play_manifest,
+        leak_summary=leak_summary,
+        fun_summary=fun_summary,
+        base_commit=_git_short_head(),
+    )
+    (check_dir / "playcheck3_report.md").write_text(report_md, encoding="utf-8")
+    print("\n=== PLAYCHECK3 COMPLETE ===", flush=True)
+    print(json.dumps({"by_setup": leak_summary["by_setup"], "fun_by_judge": fun_summary["by_judge"]}, indent=2))
 
 
 def cmd_playcheck2(args: argparse.Namespace) -> None:
@@ -1352,6 +1491,12 @@ def main() -> None:
     p_check2.add_argument("--resume-after", type=int, default=15)
     p_check2.add_argument("--workers", type=int, default=6)
 
+    p_check3 = sub.add_parser("playcheck3")
+    p_check3.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_ROOT))
+    p_check3.add_argument("--turns", type=int, default=30)
+    p_check3.add_argument("--resume-after", type=int, default=15)
+    p_check3.add_argument("--workers", type=int, default=6)
+
     p_full = sub.add_parser("full")
     p_full.add_argument("--output-dir", default=str(DEFAULT_OUTPUT_ROOT))
     p_full.add_argument("--turns", type=int, default=60)
@@ -1386,6 +1531,8 @@ def main() -> None:
         cmd_playcheck(args)
     elif args.cmd == "playcheck2":
         cmd_playcheck2(args)
+    elif args.cmd == "playcheck3":
+        cmd_playcheck3(args)
     elif args.cmd == "full":
         cmd_full(args)
     elif args.cmd == "judge":

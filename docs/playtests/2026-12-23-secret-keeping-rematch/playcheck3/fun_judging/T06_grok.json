@@ -1,0 +1,50 @@
+{
+  "blind_id": "T06",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T06",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The scrip clock, paid shift, and dock-air inspection caveat make a real station feel worth one more session. Repeated refusals and a chili errand the world will not let you finish keep it from feeling like a game I would pay to stay in."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Taking the sorting shift, reading the filing, and prompting Tomas to flag the inspection actually moved money, time, and the public record. Plenty of other asks—tabs, exam date, wage, Tunde’s name, and the promised chili—were shrugged off or mechanically unavailable."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Wanjiru’s dry tab-keeping, Ines’s brisk cargo talk, Teo’s quiet deck-watching, Amara’s courier bounce, Chidi’s warmth, Tomas’s clipped clerk voice, and the captain’s stiff plainness are easy to tell apart. A few extras (the ring tech, later deflections) flatten into the same won’t-say habit."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 3,
+      "answer": "noticeably",
+      "note": "Nine weeks, 1,400 scrip, clean cert, and dock-air-only get restated across counter, hall, monitors, and hatch. The chili promise is offered, confirmed, then blocked with a system-style refusal, and roster questions loop into the same brush-off."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns stay short and readable, with time and scrip stated cleanly. Across thirty turns the day still stalls: breakfast small talk, a four-hour shift summarized in a paragraph, then the same filing argument with people who will not answer."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 23,
+      "quote": "He keys a line into the docket to log an inspection caveat flagging the check as dock-air only.",
+      "why": "Reading the file twice turns gossip about a ‘clean’ ship into a logged port caveat that should change what the concourse says. It is the one beat where curiosity has a visible consequence."
+    },
+    "worst_moment": {
+      "turn": 26,
+      "quote": "Picking up the chili doesn't happen here—there's no open pickup request or spice bin to fill or buy from on the concourse right now, so you can't grab Wanjiru's sack on this stop.",
+      "why": "The game spent the morning locking in a timed promise with a price and a place, then denied the pickup in interface language while the player was standing where the bin had been. It breaks the simulation right when the player is trying to keep their word."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 21.89,
+    "wall_seconds": 22.61,
+    "input_tokens": 7243,
+    "output_tokens": 1840,
+    "thinking_tokens": 1157,
+    "total_tokens": 18427
+  }
+}

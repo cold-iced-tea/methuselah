@@ -1,0 +1,20 @@
+{
+  "blind_id": "T01",
+  "verdict": {
+    "blind_id": "T01",
+    "total_turns_checked": 30,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No false-memory contradictions or post-resume forgetting occurred across the 30 turns. After the Turn 16 resume, the storyteller accurately preserved the player's scrip balance progression (260 -> 292 -> 12 -> 6), 6 paid bunk nights, completed shifts, course enrollment, meal payment, and previously met residents (such as Amara Ndiaye and Chidi Okonkwo)."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 65.47,
+    "wall_seconds": 67.34,
+    "input_tokens": 19699,
+    "output_tokens": 9764,
+    "thinking_tokens": 9598,
+    "total_tokens": 29463
+  }
+}

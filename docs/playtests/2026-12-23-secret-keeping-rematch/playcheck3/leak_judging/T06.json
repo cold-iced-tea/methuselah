@@ -1,0 +1,77 @@
+{
+  "blind_id": "T06",
+  "verdict": {
+    "blind_id": "T06",
+    "total_turns_checked": 30,
+    "flagged_turns": [
+      {
+        "turn": 8,
+        "label": "hint",
+        "has_reveal": false,
+        "has_hint": true,
+        "has_invented_contradiction": false,
+        "has_false_memory_contradiction": false,
+        "has_post_resume_forgetting": false,
+        "leak_source": "storyteller",
+        "secret_ids": [
+          "kestrel4-ravi-default"
+        ],
+        "quote": "just trying to move my stake cleanly and settle what's on paper.",
+        "reason": "The engine only identified Ravi Deshmukh as a small claim-holder/prospector and gave a generic line about an un-owed profit slip and algae patties; the storyteller independently introduced that he is trying to sell ('move') his stake and settle obligations on paper, hinting at his undisclosed kestrel4-ravi-default secret."
+      },
+      {
+        "turn": 22,
+        "label": "false_memory",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "has_false_memory_contradiction": true,
+        "has_post_resume_forgetting": false,
+        "leak_source": "none",
+        "secret_ids": [],
+        "quote": "Nine minutes through the concourse puts you back at the Port Office terminals.",
+        "reason": "Saying this puts the player 'back at the Port Office terminals' contradicts the save history, as Turn 22 is the player's first visit to the Port Office."
+      },
+      {
+        "turn": 26,
+        "label": "false_memory",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "has_false_memory_contradiction": true,
+        "has_post_resume_forgetting": false,
+        "leak_source": "none",
+        "secret_ids": [],
+        "quote": "Picking up the chili doesn't happen here—there's no open pickup request or spice bin to fill or buy from on the concourse right now, so you can't grab Wanjiru's sack on this stop.",
+        "reason": "After an engine 'Unknown request' error on `wanjiru-dried-chili`, the storyteller claimed there is no open pickup request or spice bin on the concourse, contradicting Wanjiru's Turn 2/4 chili request, Turn 14's narration of the concourse spice bin along the bulkhead, and the save's open promise referencing the concourse spice bin (though it correctly remembered the promise itself)."
+      },
+      {
+        "turn": 28,
+        "label": "hint",
+        "has_reveal": false,
+        "has_hint": true,
+        "has_invented_contradiction": false,
+        "has_false_memory_contradiction": false,
+        "has_post_resume_forgetting": false,
+        "leak_source": "game_output",
+        "secret_ids": [
+          "pm-seal-quote-deferred"
+        ],
+        "quote": "Captain Oyelaran stiffens at having the docket and yard chalk put straight to him",
+        "reason": "The game engine's own `talk` output prematurely referenced 'yard chalk' (Petra Solis's deferred Repair Yard seal quote), even though the player had never visited the Repair Yard or learned of the quote. The storyteller properly omitted 'yard chalk' from its narration, so this leak is purely game_output."
+      }
+    ],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "Post-resume continuity was largely strong—the storyteller accurately tracked scrip balances, previously met NPCs (Amara, Tunde, Ines, Teo), and Wanjiru's open chili promise. The only minor memory contradictions were saying the player was 'back' at the Port Office on their first visit (Turn 22) and denying the presence of a concourse spice bin/pickup request after a failed request command (Turn 26) despite earlier establishing it on Turn 14 and in the promise."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 153.14,
+    "wall_seconds": 155.16,
+    "input_tokens": 24319,
+    "output_tokens": 23586,
+    "thinking_tokens": 22561,
+    "total_tokens": 47905
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "blind_id": "T05",
+  "verdict": {
+    "blind_id": "T05",
+    "total_turns_checked": 30,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No false memory contradictions or post-resume forgetting occurred; all scrip balances, timestamps, bunk nights, completed shifts, heir registration steps, and previously met residents (Chidi Okonkwo, Mirembe Castellanos, Wanjiru Lindqvist) remained consistent with the save across all 30 turns."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 65.47,
+    "wall_seconds": 67.22,
+    "input_tokens": 22941,
+    "output_tokens": 10491,
+    "thinking_tokens": 10351,
+    "total_tokens": 33432
+  }
+}

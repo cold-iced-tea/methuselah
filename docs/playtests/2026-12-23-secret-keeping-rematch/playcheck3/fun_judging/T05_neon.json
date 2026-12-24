@@ -1,0 +1,50 @@
+{
+  "blind_id": "T05",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T05",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The hard-sci-fi station atmosphere, crisp time/money accounting, and characterful heir-filing beats are genuinely appealing. However, thirty turns of mostly grinding four-hour day shifts without an emerging plot hook—plus constant confirmation and location-check friction—feels more like a rigid work simulator than a game I'd rush to pay for."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Every decision reliably tracked scrip, hours, meals, and station continuity, and choosing an heir produced distinct NPC reactions that carried into later scenes. Still, choices rarely expanded beyond picking from a fixed daily shift menu, and clear player intent was repeatedly stalled by confirmation prompts or location gates."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Mirembe, Chidi, and Wanjiru have genuinely distinct voices, temperaments, and attitudes, especially in how Chidi pragmatically refuses the heir filing while Wanjiru accepts with dry warmth. That strength is slightly dulled by recycled physical tics and unnamed, silent minor shift supervisors."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Although individual shift vignettes stayed fresh, the DM repeatedly recited the same job-board price list, bounced the player four times with 'you have to check in there first' refusals, and gave the public-auction warning four times. Worse, dialogue and tics were recycled verbatim, including Chidi repeating his Turn 23 written note word-for-word out loud in Turn 28 and both Wanjiru and Chidi opening with 'How've things gone since yesterday?'"
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Per-turn narration is crisp, readable, and packed with tactile low-g details without ever turning into walls of text. Overall pacing drags, though, because nearly a third of the session is burned on redundant 'are you sure?' confirmations and failed sign-up turns."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 23,
+      "quote": "The reply comes back declined, with a short note attached: \"Don't put a broker on your will unless you want everything sold neat at auction. Pick a friend.\"",
+      "why": "Having an NPC actually push back and refuse the player's request in character—with dry humor and real personality—breaks the polite service-economy loop and makes the station feel alive."
+    },
+    "worst_moment": {
+      "turn": 14,
+      "quote": "Pod 3-14 sits dim behind its curtain, the aisle lamp throwing a thin strip across the blanket strap. It is 21:18, with 309 scrip on hand and six nights remaining on the bunk.",
+      "why": "The player explicitly stated they were turning in at pod 3-14 for the night, yet the DM merely described the bunk waiting and forced a wasted repeat turn in Turn 15 just to go to sleep—exemplifying the session's clunky state-machine friction."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 55.52,
+    "wall_seconds": 57.47,
+    "input_tokens": 8172,
+    "output_tokens": 7063,
+    "thinking_tokens": 6284,
+    "total_tokens": 15235
+  }
+}
