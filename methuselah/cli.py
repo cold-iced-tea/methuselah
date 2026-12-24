@@ -518,12 +518,6 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
         gen = data.get("general") or {}
         outcome = data.get("outcome") or ""
         direction = data.get("direction") or {}
-        if data.get("request"):
-            rq = data["request"]
-            if rq.get("status") in ("raised", "open") and rq.get("pitch"):
-                lines.append(f"  Request [{rq['id']}]: {rq['title']} — \"{rq['pitch']}\"")
-                if rq.get("ask_player"):
-                    lines.append(f"  Asks: \"{rq['ask_player']}\"")
         if not spoken:
             manner = str(direction.get("manner") or "").strip()
             rather = direction.get("rather_talk_about") or []
@@ -567,6 +561,7 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
                 lines.append(f"  Request [{rq['id']}]: {rq['title']} — \"{rq['pitch']}\"")
                 if rq.get("ask_player"):
                     lines.append(f"  Asks: \"{rq['ask_player']}\"")
+                spoken = True
         if not spoken:
             lines.append(f"  {who} turns back to what they were doing.")
         if "storyteller_only" in data:
