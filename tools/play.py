@@ -800,6 +800,24 @@ _TARIFF_PHRASE_RE = re.compile(
 )
 
 
+_ASKED_HOURS_OR_EXITS_RE = re.compile(
+    r"\b(?:hours?|open|opening|close|closing|when\s+(?:is|does|are)\s+.{0,30}\bopen|"
+    r"exits?|directions?|way\s+out|how\s+to\s+get|where\s+(?:is|can\s+i|to\s+go)|"
+    r"walk(?:ing)?\s+time|how\s+far|deadline|schedule)\b",
+    flags=re.IGNORECASE,
+)
+
+_UNSOLICITED_OPEN_HOURS_RE = re.compile(
+    r"(?:"
+    r"\bopen\s+all\s+hours\b|"
+    r"\bopen\s+\d{1,2}:\d{2}\s*[–-]\s*\d{1,2}:\d{2}\b|"
+    r"\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s*[–-]\s*(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)\s+\d{1,2}:\d{2}\s*[–-]\s*\d{1,2}:\d{2}\b|"
+    r"\bopen\s+\d{1,2}:\d{2}\s+to\s+\d{1,2}:\d{2}\b"
+    r")",
+    flags=re.IGNORECASE,
+)
+
+
 def _norm_words(sentence: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9]+", sentence.lower()) if len(w) >= 3}
 
@@ -882,7 +900,12 @@ def check_narration_repetition(
             if union and (len(ws & pws) / len(union)) >= 0.80:
                 return "Repeated a sentence already spoken in a recent turn."
 
-    # 3. Repeated unsolicited tariff/price list when player did not ask about prices/work/hours
+    # 3. Unsolicited opening hours for places the player did not ask about
+    if not _ASKED_HOURS_OR_EXITS_RE.search(player_line or ""):
+        if _UNSOLICITED_OPEN_HOURS_RE.search(cand):
+            return "Listed unsolicited opening hours for places the player did not ask about."
+
+    # 4. Repeated unsolicited tariff/price list when player did not ask about prices/work/hours
     if not _ASKED_TARIFF_RE.search(player_line or ""):
         cand_tariffs = {m.group(0).lower() for m in _TARIFF_PHRASE_RE.finditer(cand)}
         if cand_tariffs:
@@ -933,7 +956,9 @@ Rules:
    - NEVER print internal engine IDs (`prop-0001`, `prom-0001`, `note-1`, `person-4`) or game-UI phrasing (`queued`, `Confirm or decline?`, `- **Cost:**` bullet cards, `the room is open`). Always ask for confirmation in plain, natural in-world prose.
    - Do NOT repeat room descriptions, exit lists, or NPC appearance/mannerisms when `description_seen` / `exits_seen` is `true` in the same ongoing scene or already shown in `<RECENT_EXCHANGES>`.
    - **Answer the sentence first:** address what the player just said directly BEFORE anything else. NEVER volunteer jobs, prices, certificates, opening hours, or another desk unless the player asked or the resident has a personal reason of their own right now.
-   - **Read `people[*].memory` in `<SCENE>`:** every person remembers how you met, what each told the other, promises, kindnesses, refusals, and `last_exchanges`. NEVER re-introduce a person when `already_met` or `memory.introduced` is `true` — a person introduces themselves once in a lifetime.
+   - **Never volunteer opening hours or exit directories on arrival:** when arriving in a room, describe the room and who is there — NEVER recite opening hours (`open all hours`, `open 05:30–23:30`, `Mon–Sat 08:00–17:00`) or lists of other places unless the player specifically asked about hours, exits, directions, or a deadline.
+   - **Keep common knowledge brief and earned:** when a resident mentions Ceres history or common knowledge, voice it in a sentence or two in their own tone—never a multi-sentence lecture—and never treat a casual figure of speech (like "I don't know a soul") as a factual question.
+   - **Read `people[*].memory` and `bond` in `<SCENE>` and `talk`:** every person remembers how you met, what each told the other, promises, kindnesses, refusals, `last_exchanges`, and observable `bond` (`mood`, `greets_by_name`, `seat_saved`, `follow_up_cue`, `can_introduce`, `confides_personal`, `unreliable_note`). NEVER re-introduce a person when `already_met` or `memory.introduced` is `true`. Show relationships strictly through behaviour—greeting by name, saving a seat, asking how it went, introducing a friend, confiding personally, or turning cool after broken promises—and NEVER mention any trust number, score, or standing label to the player.
    - **NEVER describe engine machinery:** never write phrases like "costs no scrip and takes five minutes", "press the ask", "reply with a plain yes on its own", "neither names your source", or "that did not go through as a clear go-ahead". Invitations are made by saying them (`talk --act invite`); telling someone a known fact is done by saying it (`talk --act tell`).
    - NEVER recycle stock imagery or filler refrains (such as the opening's three-second falling spoon, or repeating "while the rest of the docks/station keeps moving"). Mention clock passage plainly once when proposing an unshown multi-hour wait/shift, not as a repeated catchphrase.
    - Exception: if the player only passed through a room on an earlier multi-hop walk without stopping, describe the room and who is there briefly when they actually stop. NEVER use meta-words like "unintroduced people" or say "the X from earlier is still here" for an unnamed stranger not described in `<RECENT_EXCHANGES>` — give a brief visual cue instead.

@@ -2689,6 +2689,7 @@ def view_scene(
         person_remembered_answers,
         person_visible_requests,
     )
+    from methuselah.friendship import relationship_profile
 
     met_ids_scene = met_person_ids(conn, viewer_id)
     people_with_dirs: list[dict[str, Any]] = []
@@ -2698,7 +2699,12 @@ def view_scene(
         prow = present_rows.get(str(p_entry.get("id") or "")) or present_by_ref.get(str(p_entry.get("ref") or ""))
         enriched = dict(p_entry)
         if prow is not None:
-            enriched["directions"] = _directions_for_person(prow, authored_sd)
+            base_dirs = _directions_for_person(prow, authored_sd)
+            bond = relationship_profile(
+                conn, viewer_id, prow, sim_time, base_mood=base_dirs["mood"]
+            )
+            base_dirs["mood"] = bond["mood"]
+            enriched["directions"] = base_dirs
             p_details = person_details_list(conn, str(prow["id"]))
             if p_details:
                 enriched["details"] = [{"subject": d["subject"], "text": d["text"]} for d in p_details]
@@ -2714,7 +2720,10 @@ def view_scene(
                 ]
             p_mem = person_memory_for_viewer(conn, viewer_id, prow, met_ids_scene)
             if p_mem is not None:
+                p_mem["bond"] = bond
                 enriched["memory"] = p_mem
+            elif bond["standing"] != "stranger":
+                enriched["memory"] = {"introduced": False, "bond": bond}
         pkey = str(enriched.get("ref") or enriched.get("id") or "")
         p_desc_hash = _scene_digest(
             {
@@ -3046,7 +3055,7 @@ def _strip_believes_false_prefix(text: str) -> str:
     return format_belief_for_player(text)
 
 
-_PLAYER_ECHO_KEYS = frozenset({"topic", "by_player", "reason", "answer", "player_said", "npc_said", "subject"})
+_PLAYER_ECHO_KEYS = frozenset({"topic", "by_player", "reason", "answer", "player_said", "npc_said", "subject", "follow_up_cue", "unreliable_note"})
 _SPOKEN_PROSE_KEYS = frozenset(
     {"says", "reaction", "statement", "belief", "reply", "text", "label", "summary", "title", "description"}
 )
