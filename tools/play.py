@@ -752,6 +752,7 @@ def check_confirm_allowed(
         if m_rew:
             valid_scrip_amounts.add(int(m_rew.group(1).replace(",", "")))
     # Check if the player's own line names a conflicting scrip amount or duration (ignoring balance figures)
+    line_scrip: list[int] = []
     if expected_scrip > 0:
         line_scrip = _extract_explicit_scrip_amounts(line, exclude_balances=True)
         if line_scrip and not (set(line_scrip) & valid_scrip_amounts):
@@ -760,6 +761,7 @@ def check_confirm_allowed(
                 f"The player stated {line_scrip[-1]} scrip, but this proposal is for {expected_scrip} scrip. "
                 f"Clarify the actual {expected_scrip} scrip term and wait for their confirmation.",
             )
+    line_durs: list[int] = []
     if stakes["has_long_time"]:
         line_durs = _extract_explicit_durations_minutes(line)
         if line_durs and minutes not in line_durs:
@@ -769,11 +771,12 @@ def check_confirm_allowed(
                 "Clarify the actual duration and wait for their confirmation.",
             )
 
-    # Check if the most recent relevant narration quoted changed terms
+    # Check if the most recent relevant narration quoted changed terms (skip scrip mismatch when the
+    # player explicitly stated the exact actual proposal scrip in their own confirmation line).
     changed_reason = _latest_relevant_narration_changed_terms(
         proposal,
-        expected_scrip=expected_scrip,
-        expected_minutes=minutes,
+        expected_scrip=(0 if (expected_scrip > 0 and expected_scrip in line_scrip) else expected_scrip),
+        expected_minutes=(0 if (stakes["has_long_time"] and minutes in line_durs) else minutes),
         prior_narrations=prior_narrations,
     )
     if changed_reason:

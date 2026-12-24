@@ -824,6 +824,17 @@ class TestPlaySession(unittest.TestCase):
         self.assertEqual(r_304.scene_after["player"]["money"], bal_before - 6)
         self.assertEqual(r_304.scene_after["pending_proposals"], [])
 
+        # Also ensure incidental scrip from an unrelated errand ("5 scrip ... plus a hot bowl") never blocks
+        # an explicit "Yes, put six scrip through for a bowl of noodles"
+        ok_noodle_explicit, r_noodle_explicit = check_confirm_allowed(
+            {"proposal_id": "prop-0009", "action": "pay", "summary": "Pay 6 scrip to Wanjiru Lindqvist for: a bowl of noodles", "cost": {"money": 6, "minutes": 0}},
+            "Yes, put six scrip through to Wanjiru for a bowl of noodles.",
+            created_this_turn=True,
+            prior_context_text="Bowls are 6 scrip. Grab a sack of chili for 5 scrip and I'll give you 20 plus a hot bowl.",
+            prior_narrations=["Grab a sack of chili for 5 scrip and I'll give you 20 plus a hot bowl."],
+        )
+        self.assertTrue(ok_noodle_explicit, r_noodle_explicit)
+
         # --- Case 2: s301 Turns 24-26 (Free Port Office records lookup + "No fee" + clock never goes backwards) ---
         s301_act_save = self.scratch / "reg_s301_act.db"
         s301_act_model = ScriptedModel([
