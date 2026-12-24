@@ -736,6 +736,65 @@ def check_db_invariants(db_path: Path) -> list[Violation]:
                         bucket=f"INV_DUE_EVENT_FAILED:{kind}:{reason[:60]}",
                     )
                 )
+
+        # 11. Resident life-thread invariants (requests, drift timers, notices, remarks)
+        valid_req_statuses = {"raised", "done", "refused", "failed", "closed", "drifted"}
+        terminal_req_statuses = {"done", "refused", "failed", "closed", "drifted"}
+        req_status_by_id: dict[str, str] = {}
+        for pr_row in conn.execute("SELECT person_id, request_id, status FROM person_requests").fetchall():
+            rpid = str(pr_row["person_id"])
+            rid = str(pr_row["request_id"])
+            rst = str(pr_row["status"])
+            req_status_by_id[rid] = rst
+            if rpid not in people:
+                violations.append(
+                    Violation("INV_REQUEST_UNKNOWN_PERSON", f"person_requests {rid} references missing person {rpid}")
+                )
+            elif rst not in valid_req_statuses:
+                violations.append(
+                    Violation("INV_REQUEST_INVALID_STATUS", f"person_requests {rid} has invalid status {rst!r}")
+                )
+            elif rst == "raised":
+                p_obj = people[rpid]
+                if p_obj["status"] != "alive" or p_obj["ship_id"] is not None:
+                    violations.append(
+                        Violation(
+                            "INV_UNAVAILABLE_OPEN_REQUEST",
+                            f"person {rpid} (status={p_obj['status']}, ship_id={p_obj['ship_id']}) still has raised request {rid}",
+                        )
+                    )
+        for d in pending_due:
+            if d["kind"] == "thread_drift":
+                try:
+                    pl = json.loads(d["payload_json"] or "{}")
+                except ValueError:
+                    pl = {}
+                dpid = str(pl.get("person_id") or "")
+                drid = str(pl.get("request_id") or "")
+                if dpid in non_living_ids:
+                    violations.append(
+                        Violation(
+                            "INV_DEAD_PENDING_THREAD_DRIFT",
+                            f"non-living {dpid} still has pending thread_drift {d['id']}",
+                        )
+                    )
+                elif drid and req_status_by_id.get(drid) in terminal_req_statuses:
+                    violations.append(
+                        Violation(
+                            "INV_STALE_THREAD_DRIFT",
+                            f"pending thread_drift {d['id']} targets already-{req_status_by_id[drid]} request {drid}",
+                        )
+                    )
+        for pn_row in conn.execute("SELECT place_id, notice_key FROM place_notices").fetchall():
+            if str(pn_row["place_id"]) not in places:
+                violations.append(
+                    Violation("INV_NOTICE_UNKNOWN_PLACE", f"place_notices {pn_row['notice_key']} at missing place {pn_row['place_id']}")
+                )
+        for tr_row in conn.execute("SELECT id, person_id, text FROM thread_remarks").fetchall():
+            if str(tr_row["person_id"]) not in people or not str(tr_row["text"] or "").strip():
+                violations.append(
+                    Violation("INV_INVALID_THREAD_REMARK", f"thread_remarks {tr_row['id']} invalid person={tr_row['person_id']}")
+                )
     finally:
         conn.close()
 
@@ -919,7 +978,7 @@ def audit_sealed_narrator_views(db_path: Path, rng: random.Random) -> list[Viola
 
     vs: list[Violation] = []
     # 1. Check narrator-facing commands in JSON and text mode
-    view_cmds = [["scene"], ["recap"], ["status"], ["look"], ["people"], ["ledger"], ["history"], ["brief"], ["contract", "show"], ["job", "list"]]
+    view_cmds = [["scene"], ["recap"], ["status"], ["look"], ["people"], ["ledger"], ["history"], ["brief"], ["contract", "show"], ["job", "list"], ["request", "list"]]
     for vc in rng.sample(view_cmds, k=3):
         for jm in (True, False):
             _rc, _out, raw = run_cli_inproc_raw(db_path, vc, json_mode=jm)
@@ -1006,6 +1065,18 @@ _TOPICS = [
     "seal",
     "wanjiru",
     "tunde",
+    "fan",
+    "baffle",
+    "noise",
+    "tea",
+    "ledger",
+    "books",
+    "sparks",
+    "chalk",
+    "gloves",
+    "cardamom",
+    "kettle",
+    "mouth-organ",
 ]
 
 _HAZARDS = ["vacuum", "fight", "machine", "fall", "accident"]
@@ -1138,6 +1209,38 @@ def _inspect_state_for_picker(db_path: Path) -> dict[str, Any]:
             conn.execute("SELECT 1 FROM ships WHERE status IN ('departed', 'in_transit', 'underway') LIMIT 1").fetchone()
             is not None
         )
+        # Unanswered life-thread questions (person_requests done/raised with ask_player not yet answered)
+        answered_rids = {
+            str(r["request_id"])
+            for r in conn.execute("SELECT request_id FROM person_player_answers WHERE request_id IS NOT NULL").fetchall()
+        }
+        unanswered_thread_qs: list[dict[str, str]] = []
+        for pr_row in conn.execute(
+            """
+            SELECT pr.person_id, pr.request_id, p.opaque_ref, p.requests_json
+            FROM person_requests pr
+            JOIN people p ON p.id = pr.person_id
+            WHERE pr.status IN ('raised', 'done') AND p.status = 'alive'
+            ORDER BY pr.request_id
+            """
+        ).fetchall():
+            rid = str(pr_row["request_id"])
+            if rid in answered_rids:
+                continue
+            try:
+                rlist = json.loads(pr_row["requests_json"] or "[]")
+            except ValueError:
+                rlist = []
+            for rspec in rlist:
+                if isinstance(rspec, dict) and str(rspec.get("id") or "") == rid and str(rspec.get("ask_player") or "").strip():
+                    unanswered_thread_qs.append(
+                        {
+                            "person_id": str(pr_row["person_id"]),
+                            "opaque_ref": str(pr_row["opaque_ref"] or ""),
+                            "request_id": rid,
+                        }
+                    )
+                    break
         return {
             "now": now,
             "player": player,
@@ -1160,6 +1263,7 @@ def _inspect_state_for_picker(db_path: Path) -> dict[str, Any]:
             "known_facts": known_facts,
             "known_fact_refs": known_fact_refs,
             "any_ship_departed": any_ship_departed,
+            "unanswered_thread_qs": unanswered_thread_qs,
         }
     finally:
         conn.close()
@@ -1177,6 +1281,17 @@ def _available_acts_via_cli(save: Path) -> list[str]:
     if rc != 0:
         return []
     return [str(a["id"]) for a in (out.get("data") or {}).get("actions") or [] if a.get("id")]
+
+
+def _available_requests_via_cli(save: Path) -> list[dict[str, Any]]:
+    rc, out = run_cli_inproc(save, ["request", "list"])
+    if rc != 0:
+        return []
+    reqs = (out.get("data") or {}).get("requests") or []
+    return [
+        r for r in reqs
+        if isinstance(r, dict) and r.get("id") and r.get("active_now") and r.get("status") in ("raised", "noticed")
+    ]
 
 
 def choose_random_step(save: Path, rng: random.Random, state: dict[str, Any], step_idx: int) -> Step:
@@ -1198,6 +1313,7 @@ def choose_random_step(save: Path, rng: random.Random, state: dict[str, Any], st
         if p.get("id") != state["pid"]
     ]
     avail_acts = _available_acts_via_cli(save)
+    avail_reqs = [] if aboard else _available_requests_via_cli(save)
 
     candidates: list[tuple[float, Step]] = []
 
@@ -1205,6 +1321,41 @@ def choose_random_step(save: Path, rng: random.Random, state: dict[str, Any], st
     if avail_acts:
         aid = rng.choice(avail_acts)
         candidates.append((28.0, Step(["act", aid], followup="confirm")))
+
+    # --- 1b. Resident Life-Thread Requests (do / refuse / fail / answer) ---
+    if avail_reqs and not aboard:
+        req = rng.choice(avail_reqs)
+        rid = str(req["id"])
+        cost_m = int((req.get("cost") or {}).get("money", 0) or 0)
+        if cost_m <= bal:
+            candidates.append((18.0, Step(["request", "do", rid], followup="confirm")))
+        candidates.append((4.0, Step(["request", "refuse", rid])))
+        candidates.append((3.0, Step(["request", "fail", rid])))
+
+    unanswered_qs = state.get("unanswered_thread_qs") or []
+    if unanswered_qs and here_people and not aboard:
+        here_lookup: dict[str, str] = {}
+        for p in here_people:
+            tok = str(p.get("id") or p.get("ref") or "")
+            if p.get("id"):
+                here_lookup[str(p["id"])] = tok
+            if p.get("ref"):
+                here_lookup[str(p["ref"])] = tok
+        matching_qs = [
+            q for q in unanswered_qs
+            if q["person_id"] in here_lookup or (q["opaque_ref"] and q["opaque_ref"] in here_lookup)
+        ]
+        if matching_qs:
+            q = rng.choice(matching_qs)
+            who_tok = here_lookup.get(q["person_id"]) or here_lookup.get(q["opaque_ref"])
+            if who_tok:
+                ans_text = rng.choice([
+                    "Yes, go with the steady cert and ginger tea.",
+                    "No, keep it polite, take the fast leap and plain black tea.",
+                ])
+                candidates.append(
+                    (20.0, Step(["request", "answer", who_tok, "--request", q["request_id"], "--text", ans_text]))
+                )
 
     # --- 2. Waiting / Time Advance (weighted toward departures, voyage completion, shift boundaries) ---
     if aboard:
@@ -1397,7 +1548,7 @@ def choose_random_step(save: Path, rng: random.Random, state: dict[str, Any], st
         candidates.append((6.0, Step(["rebuild"])))
     if state["sealed"] and step_idx > 25 and rng.random() < 0.15:
         candidates.append((2.0, Step(["unseal"], followup="confirm")))
-    candidates.append((2.0, Step([rng.choice(["recap", "status", "next", "scene", "ledger", "look", "history"])])))
+    candidates.append((2.0, Step([rng.choice(["recap", "status", "next", "scene", "ledger", "look", "history"])] if rng.random() < 0.85 else ["request", "list"])))
 
     total_w = sum(w for w, _ in candidates)
     pick = rng.uniform(0, total_w)
@@ -2058,6 +2209,12 @@ _DERIVED_TABLES = (
     "situations",
     "traces",
     "due_events",
+    "person_requests",
+    "person_player_answers",
+    "place_notices",
+    "player_items",
+    "thread_flags",
+    "thread_remarks",
 )
 
 
