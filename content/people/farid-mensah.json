@@ -231,7 +231,8 @@
           "value": false
         }
       ],
-      "reveals": "kestrel4-prospectus-vague"
+      "reveals": "kestrel4-prospectus-vague",
+      "conveys": "Farid Mensah said Kestrel-4's prospectus is posted on the board with beacon and filing in good standing."
     },
     {
       "ask": [
@@ -257,7 +258,8 @@
           "value": false
         }
       ],
-      "reveals": "kestrel4-prospectus-vague"
+      "reveals": "kestrel4-prospectus-vague",
+      "conveys": "Farid Mensah said the amended Kestrel-4 notice on the board now lists both the drift cutoff and telemetry outage."
     },
     {
       "ask": [
@@ -276,7 +278,8 @@
           "value": true
         }
       ],
-      "reveals": "kestrel4-prospectus-vague"
+      "reveals": "kestrel4-prospectus-vague",
+      "conveys": "Farid Mensah said escrow on Kestrel-4 has closed and filing inquiries now go through the audit desk."
     },
     {
       "ask": [
@@ -375,7 +378,8 @@
           ]
         }
       ],
-      "reveals": "kestrel4-drift-date"
+      "reveals": "kestrel4-drift-date",
+      "conveys": "Farid Mensah said Kestrel-4 drifts outside Ceres's defence envelope in twelve years, after which banks cut the ore price."
     },
     {
       "ask": [

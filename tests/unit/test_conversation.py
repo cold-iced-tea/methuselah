@@ -615,6 +615,43 @@ class ConversationTests(unittest.TestCase):
         sc = json.loads(self._cli(db, "scene", json_mode=True).stdout)["data"]
         self.assertEqual(sc["actions"], [])
 
+    def test_shared_notes_match_spoken_words_never_private_belief(self) -> None:
+        """Shared notes state only what the spoken words convey, never an unspoken private disbelief."""
+        db = self.scratch / "conveys-check.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        # Asking Tunde about Dov at 06:50 must NOT dump his private disbelief on pm-seal-leaking-vacuum
+        r_tunde = self._cli(db, "talk", "Tunde", "--topic", "dov", json_mode=True)
+        self.assertEqual(r_tunde.returncode, 0, r_tunde.stdout)
+        d_tunde = json.loads(r_tunde.stdout)["data"]
+        self.assertNotIn("0.2", r_tunde.stdout)
+        self.assertNotIn("does not think", r_tunde.stdout.lower())
+        self.assertTrue(all("vacuum" not in n["statement"].lower() for n in d_tunde["notes"]))
+
+        # Wait 90m so Ines is at Wanjiru's Counter; ask "Who was the last hand?"
+        self.assertEqual(self._cli(db, "wait", "90m", "--through").returncode, 0)
+        r_ines = self._cli(db, "talk", "Ines Barrow", "--topic", "Who was the last hand?", json_mode=True)
+        self.assertEqual(r_ines.returncode, 0, r_ines.stdout)
+        d_ines = json.loads(r_ines.stdout)["data"]
+        self.assertEqual(d_ines["outcome"], "answered")
+        self.assertIn("He didn't like a door. It was inspected.", d_ines["topics"][0]["says"])
+        self.assertEqual(len(d_ines["notes"]), 1)
+        note_stmt = d_ines["notes"][0]["statement"]
+        self.assertIn("Ines Barrow said", note_stmt)
+        self.assertIn("inspected", note_stmt.lower())
+        self.assertNotIn("does not think", note_stmt.lower())
+        self.assertNotIn("vacuum", note_stmt.lower())
+
+        # Scene and why must preserve the same spoken-claim note (never private belief)
+        note_ref = d_ines["notes"][0]["note"]
+        r_why = self._cli(db, "why", note_ref, json_mode=True)
+        self.assertEqual(r_why.returncode, 0, r_why.stdout)
+        self.assertEqual(json.loads(r_why.stdout)["data"]["statement"], note_stmt)
+        r_scene = self._cli(db, "scene", json_mode=True)
+        self.assertNotIn("does not think", r_scene.stdout.lower())
+
 
 if __name__ == "__main__":
     unittest.main()

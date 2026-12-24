@@ -2081,6 +2081,7 @@ def execute_talk(
                 "key": tkey,
                 "says": str(entry.get("says") or ""),
                 "reveals": rev,
+                "conveys": str(entry.get("conveys") or "").strip() or None,
                 "ask": asks,
                 "matched_triggers": matched_triggers,
                 "substantive_hits": substantive_hits,
@@ -2200,19 +2201,28 @@ def execute_talk(
     shared_full: list[dict[str, Any]] = []
     seen_facts: set[str] = set()
 
-    def _record_shared_fact(fid: str, npc_cl: dict[str, Any] | None) -> None:
+    def _record_shared_fact(
+        fid: str,
+        npc_cl: dict[str, Any] | None,
+        *,
+        conveys: str | None = None,
+    ) -> None:
         if fid in seen_facts:
             return
         f_row = conn.execute("SELECT about_json, summary, is_true FROM facts WHERE id = ?", (fid,)).fetchone()
         if f_row is None:
             return
         keep_priv = bool(npc_cl["keep_source_private"]) if npc_cl else False
+        conveys_text = str(conveys or "").strip()
         belief_bool = npc_cl["belief_bool"] if npc_cl else bool(f_row["is_true"])
-        belief_val = (
-            npc_cl["belief_bool"]
-            if (npc_cl and npc_cl["belief_bool"] is not None)
-            else (npc_cl["belief"] if npc_cl else None)
-        )
+        if conveys_text:
+            belief_val: Any = conveys_text
+        else:
+            belief_val = (
+                npc_cl["belief_bool"]
+                if (npc_cl and npc_cl["belief_bool"] is not None)
+                else (npc_cl["belief"] if npc_cl else None)
+            )
         if person_knows(conn, npc["id"], fid):
             grant_claim(
                 conn,
@@ -2244,8 +2254,8 @@ def execute_talk(
         mark_lead_pointed(f"fact:{fid}")
         for about_id in json.loads(f_row["about_json"]):
             mark_lead_pointed(f"about:{about_id}")
-        raw_stmt = str(npc_cl["belief"]) if npc_cl else str(f_row["summary"])
-        spoken_stmt = spoken_belief_statement(raw_stmt, belief_bool, str(npc["name"]))
+        raw_stmt = conveys_text or (str(npc_cl["belief"]) if npc_cl else str(f_row["summary"]))
+        spoken_stmt = conveys_text if conveys_text else spoken_belief_statement(raw_stmt, belief_bool, str(npc["name"]))
         note_ref = fact_note_ref(conn, fid)
         shared_full.append(
             {
@@ -2263,7 +2273,7 @@ def execute_talk(
         if rev:
             fid = str(rev)
             npc_cl = claims_by_fact.get(fid, [None])[-1]
-            _record_shared_fact(fid, npc_cl)
+            _record_shared_fact(fid, npc_cl, conveys=st_topic.get("conveys"))
 
     held_back_claims: list[dict[str, Any]] = []
     for cl in reversed(claims):
@@ -2288,6 +2298,21 @@ def execute_talk(
                     "keep_source_private": bool(cl["keep_source_private"]),
                     "reason": "guarded_by_topic",
                     "why": why_str,
+                }
+            )
+            continue
+
+        # When a resident has authored topics, shared notes must come strictly from
+        # what their spoken topic actually conveyed—never from silently dumping raw
+        # `knows` entries that were not spoken on this turn.
+        if raw_topics:
+            held_back_claims.append(
+                {
+                    "fact": fid,
+                    "statement": cl["belief"],
+                    "keep_source_private": bool(cl["keep_source_private"]),
+                    "reason": "not_spoken_in_topic",
+                    "why": "no spoken topic conveyed this claim on this turn",
                 }
             )
             continue

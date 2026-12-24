@@ -276,7 +276,8 @@
           ]
         }
       ],
-      "reveals": "naomi-grief-reason"
+      "reveals": "naomi-grief-reason",
+      "conveys": "Naomi Keller said she held a Mourner's funeral for her mother and does not want someone walking out of a clinic with her voice."
     },
     {
       "ask": [
@@ -349,7 +350,8 @@
           ]
         }
       ],
-      "reveals": "leocadia-estate-frozen"
+      "reveals": "leocadia-estate-frozen",
+      "conveys": "Naomi Keller said the estate file has not closed yet under Ceres law and the final release still needs her signature."
     },
     {
       "ask": [
@@ -384,7 +386,8 @@
           ]
         }
       ],
-      "reveals": "leocadia-estate-frozen"
+      "reveals": "leocadia-estate-frozen",
+      "conveys": "Naomi Keller said they sat down and talked, though she has not decided how she feels."
     },
     {
       "ask": [
@@ -426,7 +429,8 @@
           ]
         }
       ],
-      "reveals": "leocadia-estate-frozen"
+      "reveals": "leocadia-estate-frozen",
+      "conveys": "Naomi Keller said the ethics review froze the registry files until they sort it out."
     },
     {
       "ask": [
@@ -575,7 +579,8 @@
           ]
         }
       ],
-      "reveals": "kestrel4-ravi-default"
+      "reveals": "kestrel4-ravi-default",
+      "conveys": "Naomi Keller said Ravi's stake has a 1,200 scrip note hanging behind the escrow queue."
     },
     {
       "ask": [
@@ -610,7 +615,8 @@
           ]
         }
       ],
-      "reveals": "kestrel4-ravi-default"
+      "reveals": "kestrel4-ravi-default",
+      "conveys": "Naomi Keller said Kestrel-4's escrow closed with the 1,200 note in the file and the audit desk now owns it."
     }
   ],
   "greeting": "Morning. If you've got an escrow slip, slide it under the divider.",

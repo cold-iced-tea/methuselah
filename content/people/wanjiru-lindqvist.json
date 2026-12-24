@@ -765,7 +765,8 @@
           ]
         }
       ],
-      "reveals": "pm-crew-tab-unpaid"
+      "reveals": "pm-crew-tab-unpaid",
+      "conveys": "Wanjiru Lindqvist carries the crew's 640 unpaid tab on her slate and only sees that money if the ship sails."
     },
     {
       "ask": [
@@ -813,7 +814,8 @@
           ]
         }
       ],
-      "reveals": "pm-crew-tab-unpaid"
+      "reveals": "pm-crew-tab-unpaid",
+      "conveys": "Wanjiru Lindqvist said the port office put the ship under a hold at Berth 14 while their 640 crew tab sits on her slate."
     },
     {
       "ask": [
@@ -871,7 +873,8 @@
           ]
         }
       ],
-      "reveals": "pm-crew-tab-unpaid"
+      "reveals": "pm-crew-tab-unpaid",
+      "conveys": "Wanjiru Lindqvist said the ship cleared Berth 14 outward bound and she only collects the 640 tab if it makes it back."
     },
     {
       "ask": [
@@ -919,7 +922,8 @@
           ]
         }
       ],
-      "reveals": "pm-crew-tab-unpaid"
+      "reveals": "pm-crew-tab-unpaid",
+      "conveys": "Wanjiru Lindqvist said the Port Office posted the ship overdue and presumed lost, and she wrote off the 640 crew tab."
     },
     {
       "ask": [
@@ -967,7 +971,8 @@
           ]
         }
       ],
-      "reveals": "pm-crew-tab-unpaid"
+      "reveals": "pm-crew-tab-unpaid",
+      "conveys": "Wanjiru Lindqvist said the ship made it back to port so she can settle the 640 crew tab."
     },
     {
       "ask": [
@@ -1046,7 +1051,8 @@
           ]
         }
       ],
-      "reveals": "pm-dov-holds-readings"
+      "reveals": "pm-dov-holds-readings",
+      "conveys": "Wanjiru Lindqvist said the ship's last hand, Dov Amadi, walked off and has been bunking on Deck 3, and suggested mentioning her name to him."
     },
     {
       "ask": [
@@ -1123,7 +1129,8 @@
           ]
         }
       ],
-      "reveals": "tunde-wants-pm-berth"
+      "reveals": "tunde-wants-pm-berth",
+      "conveys": "Wanjiru Lindqvist said Tunde Bhatt runs parcels off shift, goes quiet whenever an outgoing berth is named, and she doubts his mother knows."
     },
     {
       "ask": [

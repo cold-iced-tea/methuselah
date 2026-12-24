@@ -250,7 +250,8 @@
           ]
         }
       ],
-      "reveals": "pm-inspection-pressurized"
+      "reveals": "pm-inspection-pressurized",
+      "conveys": "Tomas Vermeer said the Patient Margin filing predates the last voyage and was run in dock under pressurized air rather than a vacuum seal test."
     },
     {
       "ask": [
@@ -327,7 +328,8 @@
           ]
         }
       ],
-      "reveals": "pm-door-inspected-clean"
+      "reveals": "pm-door-inspected-clean",
+      "conveys": "Tomas Vermeer said the stamp did not test the door in vacuum, only under dock air."
     },
     {
       "ask": [

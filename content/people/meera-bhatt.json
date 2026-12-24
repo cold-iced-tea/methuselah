@@ -260,7 +260,8 @@
           ]
         }
       ],
-      "reveals": "kestrel4-occupation-lapse"
+      "reveals": "kestrel4-occupation-lapse",
+      "conveys": "Meera Bhatt said Kestrel-4's automated extraction rig has gone silent and is logged in the public telemetry gap file at the port office."
     },
     {
       "ask": [
@@ -298,7 +299,8 @@
           ]
         }
       ],
-      "reveals": "kestrel4-occupation-lapse"
+      "reveals": "kestrel4-occupation-lapse",
+      "conveys": "Meera Bhatt said Kestrel-4's rig came back online after the charter run and the telemetry file was updated."
     },
     {
       "ask": [
@@ -343,7 +345,8 @@
           ]
         }
       ],
-      "reveals": "kestrel4-occupation-lapse"
+      "reveals": "kestrel4-occupation-lapse",
+      "conveys": "Meera Bhatt said the quarterly audit flagged the silent Kestrel-4 rig right after escrow cleared."
     },
     {
       "ask": [
@@ -410,7 +413,8 @@
           ]
         }
       ],
-      "reveals": "iron-lantern-thin-margin"
+      "reveals": "iron-lantern-thin-margin",
+      "conveys": "Meera Bhatt said the Iron Lantern carries 320 scrip in deferred berth fees that need clearing before her next departure stamp."
     },
     {
       "ask": [

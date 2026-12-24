@@ -352,7 +352,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-leaking-vacuum"
+      "reveals": "pm-seal-leaking-vacuum",
+      "conveys": "Dov Amadi said the inner cargo door leaks in vacuum, starting at 0.2 kPa an hour in week one and climbing to 1.1 by week nine."
     },
     {
       "ask": [
@@ -447,7 +448,8 @@
           ]
         }
       ],
-      "reveals": "pm-dov-holds-readings"
+      "reveals": "pm-dov-holds-readings",
+      "conveys": "Dov Amadi kept a copy of the gauge readings from the last run and wants his name kept off any paper."
     },
     {
       "ask": [
@@ -546,7 +548,8 @@
           ]
         }
       ],
-      "reveals": "pm-dov-silence-clause"
+      "reveals": "pm-dov-silence-clause",
+      "conveys": "Dov Amadi said he is still owed 1,400 from the last trip under a silence clause, and would lose it if his name reaches the captain."
     },
     {
       "ask": [
@@ -639,7 +642,8 @@
           ]
         }
       ],
-      "reveals": "pm-inspection-pressurized"
+      "reveals": "pm-inspection-pressurized",
+      "conveys": "Dov Amadi said the filing on record was done tied to the dock with the bay pressurized."
     },
     {
       "ask": [
@@ -748,7 +752,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Dov Amadi said Petra at the yard priced a new seal at 1,900 fitted and two days' work, and the captain deferred it until after the next voyage."
     },
     {
       "ask": [
@@ -802,7 +807,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Dov Amadi heard the seal was replaced for 1,900 at Petra's yard."
     },
     {
       "ask": [
@@ -861,7 +867,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Dov Amadi said the port held the ship at the collar over Petra's 1,900 quote."
     },
     {
       "ask": [
@@ -913,7 +920,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Dov Amadi said the port posted the ship overdue and lost."
     },
     {
       "ask": [
@@ -982,7 +990,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-quote-deferred"
+      "reveals": "pm-seal-quote-deferred",
+      "conveys": "Dov Amadi said the ship sailed without replacing Petra's 1,900 seal."
     },
     {
       "ask": [

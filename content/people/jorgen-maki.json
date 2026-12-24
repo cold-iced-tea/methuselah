@@ -247,7 +247,8 @@
           ]
         }
       ],
-      "reveals": "pm-dov-holds-readings"
+      "reveals": "pm-dov-holds-readings",
+      "conveys": "Jorgen Maki heard Dov mention gauge readings off his last ship."
     },
     {
       "ask": [

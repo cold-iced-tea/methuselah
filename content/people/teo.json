@@ -365,7 +365,8 @@
           ]
         }
       ],
-      "reveals": "pm-seal-leaking-vacuum"
+      "reveals": "pm-seal-leaking-vacuum",
+      "conveys": "Teo watched the bay gauges on his shift, saw the needle creep, and said Dov's recorded readings were real."
     },
     {
       "ask": [
@@ -440,7 +441,8 @@
           ]
         }
       ],
-      "reveals": "pm-inspection-pressurized"
+      "reveals": "pm-inspection-pressurized",
+      "conveys": "Teo said the check was run on the berth before the last trip with dock air in the bay the whole time."
     },
     {
       "ask": [

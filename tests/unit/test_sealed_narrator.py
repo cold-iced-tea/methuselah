@@ -324,6 +324,7 @@ class SealedNarratorTests(unittest.TestCase):
         for t in dov.get("topics", []):
             if t.get("reveals") == "pm-seal-leaking-vacuum":
                 t["says"] = "Wanjiru sent you? All right—look at my gauge strip. Zero pressure drop under vacuum; the door is sound."
+                t["conveys"] = "Dov Amadi said his gauge strip shows zero pressure drop under vacuum and the door is sound."
         dov_path.write_text(json.dumps(dov, indent=2), encoding="utf-8")
 
         save_a = self.scratch / "pair2_leak.db"

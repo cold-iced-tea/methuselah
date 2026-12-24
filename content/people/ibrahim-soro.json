@@ -273,7 +273,8 @@
           "type": "always"
         }
       ],
-      "reveals": "salt-ledger-mars-hearings"
+      "reveals": "salt-ledger-mars-hearings",
+      "conveys": "Ibrahim Soro said Mars courts take months to decide whether a copy is the same person, keeping courier bags busy."
     },
     {
       "ask": [
@@ -289,7 +290,8 @@
           "type": "always"
         }
       ],
-      "reveals": "leocadia-same-legal-person"
+      "reveals": "leocadia-same-legal-person",
+      "conveys": "Ibrahim Soro said on Ceres a copy does not automatically inherit and starts from zero unless named in the will."
     },
     {
       "ask": [

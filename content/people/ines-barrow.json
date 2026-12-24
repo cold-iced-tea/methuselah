@@ -264,7 +264,8 @@
           "type": "always"
         }
       ],
-      "reveals": "pm-door-inspected-clean"
+      "reveals": "pm-door-inspected-clean",
+      "conveys": "Ines Barrow said the last hand did not like a door and that it was inspected, and offered a look at the hull at Berth 14 at two."
     },
     {
       "ask": [
@@ -463,7 +464,8 @@
           ]
         }
       ],
-      "reveals": "pm-crew-tab-unpaid"
+      "reveals": "pm-crew-tab-unpaid",
+      "conveys": "Ines Barrow said the crew puts meals on the slate while loading and Wanjiru gets paid out of freight once they sail and return."
     },
     {
       "ask": [

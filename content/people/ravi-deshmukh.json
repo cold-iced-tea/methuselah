@@ -333,7 +333,8 @@
           ]
         }
       ],
-      "reveals": "kestrel4-ravi-default"
+      "reveals": "kestrel4-ravi-default",
+      "conveys": "Ravi Deshmukh owes 1,200 on the claim note due at month's end and risks losing the rock to the bank if escrow does not close or the rig does not wake."
     },
     {
       "ask": [
@@ -442,7 +443,8 @@
           ]
         }
       ],
-      "reveals": "kestrel4-occupation-lapse"
+      "reveals": "kestrel4-occupation-lapse",
+      "conveys": "Ravi Deshmukh said the automated rig stopped calling home, Meera logged the gap at the port office, and he is trying to arrange a charter to restart it."
     },
     {
       "ask": [
@@ -495,7 +497,8 @@
           ]
         }
       ],
-      "reveals": "kestrel4-occupation-lapse"
+      "reveals": "kestrel4-occupation-lapse",
+      "conveys": "Ravi Deshmukh said the charter got the rig talking again and the occupation layer is back up."
     },
     {
       "ask": [
@@ -555,7 +558,8 @@
           ]
         }
       ],
-      "reveals": "kestrel4-occupation-lapse"
+      "reveals": "kestrel4-occupation-lapse",
+      "conveys": "Ravi Deshmukh said escrow closed before the rig woke up and the audit desk is asking about the gap."
     },
     {
       "ask": [
@@ -684,7 +688,8 @@
           ]
         }
       ],
-      "reveals": "kestrel4-drift-date"
+      "reveals": "kestrel4-drift-date",
+      "conveys": "Ravi Deshmukh said Farid told him Kestrel-4 drifts out of Ceres's protection in twelve years."
     }
   ],
   "greeting": "Oh—morning. Sorry, I was counting slips. Are you buying, or just passing through?",
