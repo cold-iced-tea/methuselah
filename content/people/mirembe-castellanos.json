@@ -383,7 +383,79 @@
         "accurate": false,
         "trust_min": 0
       }
-    ]
+    ],
+    "themes": [
+      "aging",
+      "mentorship",
+      "work",
+      "civic",
+      "copy",
+      "faith",
+      "health"
+    ],
+    "anchor": "stitched cotton paper, sharp nib ink, and watering three windowsill herbs on Saturday",
+    "standing": {
+      "household": {
+        "status": "solo",
+        "living_with": "alone on Middle Rings",
+        "dependents": []
+      },
+      "work": {
+        "trade": "Civic Registry chief clerk",
+        "workplace": "civic-registry",
+        "security": "retiring",
+        "strain": "moderate",
+        "detail": "thirty years behind the Registry desk, looking for a careful successor before sixty-five"
+      },
+      "money": {
+        "posture": "comfortable",
+        "obligation": "modest civic pension",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "worn_down",
+        "longevity_stance": "refuses_drum",
+        "age_bracket": "elder",
+        "detail": "sixty-one, eyes tiring under ledger lamps"
+      },
+      "home": {
+        "place": "middle-rings-plaza",
+        "tenure": "owned_flat",
+        "comfort": "settled",
+        "detail": "old family flat with three tiny windowsill herbs"
+      },
+      "ties": [
+        {
+          "person": "kofi-venkataraman",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "decades of quiet civic friendship"
+        },
+        {
+          "person": "leocadia-nwosu",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "sees her sharp clerical mind behind the fresh identity card"
+        },
+        {
+          "person": "naomi-keller",
+          "kind": "mentee",
+          "warmth": 1,
+          "tension": 0,
+          "note": "admires Naomi's precision with ledgers"
+        }
+      ],
+      "hopes": [
+        "hand the Registry desk to a careful apprentice before turning sixty-five",
+        "keep the old paper archive intact through another transfer"
+      ],
+      "fears": [
+        "retiring without anyone worthy to guard the ledgers",
+        "losing her sharp eye before her replacement is trained"
+      ]
+    }
   },
   "requests": []
 }

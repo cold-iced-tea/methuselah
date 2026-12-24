@@ -298,7 +298,88 @@
         "accurate": true,
         "trust_min": 10
       }
-    ]
+    ],
+    "themes": [
+      "money",
+      "pride",
+      "quarrel",
+      "work",
+      "home",
+      "parent",
+      "debt"
+    ],
+    "anchor": "balancing a complicated spread with a crisp black stylus and zero erasures",
+    "standing": {
+      "household": {
+        "status": "caring_for_kin",
+        "living_with": "alone on Middle Rings",
+        "dependents": [
+          "retired spice-factor father on the terrace"
+        ]
+      },
+      "work": {
+        "trade": "Claims Exchange orbital factor",
+        "workplace": "claims-exchange",
+        "security": "steady",
+        "strain": "moderate",
+        "detail": "factoring freight notes and claim shares from a cramped docks-lift booth"
+      },
+      "money": {
+        "posture": "comfortable",
+        "obligation": "saving to buy a corner office on Middle Rings Plaza",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "well",
+        "longevity_stance": "saved_for_drum",
+        "age_bracket": "prime",
+        "detail": "watches his diet and saves for his first longevity drum"
+      },
+      "home": {
+        "place": "middle-rings-plaza",
+        "tenure": "leased_room",
+        "comfort": "settled",
+        "detail": "neat pressed-linen flat off the plaza"
+      },
+      "ties": [
+        {
+          "person": "naomi-keller",
+          "kind": "colleague",
+          "warmth": 1,
+          "tension": 1,
+          "note": "respects her arithmetic even when she snaps the glass shut"
+        },
+        {
+          "person": "chidi-okonkwo",
+          "kind": "colleague",
+          "warmth": 1,
+          "tension": 0,
+          "note": "professional respect across the dock desks"
+        },
+        {
+          "person": "ravi-deshmukh",
+          "kind": "debtor",
+          "warmth": -1,
+          "tension": 2,
+          "note": "holds overdue prospecting paper on Ravi"
+        },
+        {
+          "person": "petra-solis",
+          "kind": "rival",
+          "warmth": -2,
+          "tension": 1,
+          "note": "she calls him a parasite in a clean waistcoat"
+        }
+      ],
+      "hopes": [
+        "move out of the docks-lift booth into a plaza corner office",
+        "prove to his father his ledger is cleaner than the old spice books"
+      ],
+      "fears": [
+        "a bad default exposing him before the Exchange partners",
+        "never being accepted as more than a docks-side sharp"
+      ]
+    }
   },
   "requests": []
 }

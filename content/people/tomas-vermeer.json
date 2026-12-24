@@ -308,7 +308,79 @@
         "accurate": false,
         "trust_min": 0
       }
-    ]
+    ],
+    "themes": [
+      "work",
+      "secret_friend",
+      "health",
+      "quarrel",
+      "home",
+      "pride",
+      "faith"
+    ],
+    "anchor": "going home at 17:30 with an empty red tray and drinking cheap peppermint tea",
+    "standing": {
+      "household": {
+        "status": "solo",
+        "living_with": "alone on Middle Rings",
+        "dependents": []
+      },
+      "work": {
+        "trade": "Port Office safety and clearance clerk",
+        "workplace": "port-office",
+        "security": "steady",
+        "strain": "high",
+        "detail": "trained for clean checklists, overwhelmed by real Friday dock rushes"
+      },
+      "money": {
+        "posture": "saving",
+        "obligation": "modest Middle Rings rent",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "sleepless",
+        "longevity_stance": "considering_drum",
+        "age_bracket": "prime",
+        "detail": "thirty-five, tension headaches and sliding spectacles"
+      },
+      "home": {
+        "place": "middle-rings-plaza",
+        "tenure": "leased_room",
+        "comfort": "settled",
+        "detail": "orderly flat with stacked safety tables"
+      },
+      "ties": [
+        {
+          "person": "meera-bhatt",
+          "kind": "colleague",
+          "warmth": 1,
+          "tension": 1,
+          "note": "leans on her twenty-four years of calm at Port Office"
+        },
+        {
+          "person": "helena-kwame",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "appreciates her immaculate carrier manifests"
+        },
+        {
+          "person": "chidi-okonkwo",
+          "kind": "rival",
+          "warmth": -1,
+          "tension": 1,
+          "note": "clashes with Chidi's impatience over paperwork"
+        }
+      ],
+      "hopes": [
+        "transfer to the calm dry archive desk next year",
+        "sleep through a Friday night without dreaming of red clearance trays"
+      ],
+      "fears": [
+        "signing off on a clearance that comes back to haunt him",
+        "staying trapped at the shouting dock desk forever"
+      ]
+    }
   },
   "requests": []
 }

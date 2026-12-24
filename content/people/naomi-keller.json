@@ -311,7 +311,72 @@
         "accurate": false,
         "trust_min": 10
       }
-    ]
+    ],
+    "themes": [
+      "work",
+      "home",
+      "pride",
+      "love",
+      "money",
+      "secret_friend",
+      "quarrel"
+    ],
+    "anchor": "clicking a brass paperclip onto a clean packet and walking home under amber lights",
+    "standing": {
+      "household": {
+        "status": "solo",
+        "living_with": "shared Middle Rings boarding flat",
+        "dependents": []
+      },
+      "work": {
+        "trade": "Claims Exchange senior escrow clerk",
+        "workplace": "claims-exchange",
+        "security": "steady",
+        "strain": "moderate",
+        "detail": "passed senior audit at twenty-one; trusts columns more than people"
+      },
+      "money": {
+        "posture": "saving",
+        "obligation": "saving for her own quiet room without owing anyone",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "well",
+        "longevity_stance": "uninterested",
+        "age_bracket": "young",
+        "detail": "twenty-two, sharp, wound tight"
+      },
+      "home": {
+        "place": "middle-rings-plaza",
+        "tenure": "leased_room",
+        "comfort": "restless",
+        "detail": "small rented room off the plaza; wants a door that is hers alone"
+      },
+      "ties": [
+        {
+          "person": "mirembe-castellanos",
+          "kind": "mentor",
+          "warmth": 2,
+          "tension": 0,
+          "note": "respects her unbending registry standards"
+        },
+        {
+          "person": "farid-mensah",
+          "kind": "colleague",
+          "warmth": 1,
+          "tension": 1,
+          "note": "works beside him at the Exchange, watches his ambition warily"
+        }
+      ],
+      "hopes": [
+        "buy her own quiet room on Middle Rings owing nobody a favour",
+        "move into civic registry work where rules don't bend for brokers"
+      ],
+      "fears": [
+        "getting pulled into an exchange favour she cannot pay back",
+        "being underestimated because she is twenty-two"
+      ]
+    }
   },
   "requests": []
 }

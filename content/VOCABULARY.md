@@ -622,4 +622,18 @@ Multi-step resident life threads extend `requests[]` on person JSON files
   - `close_request`: `{request_id, reason}` — closes another request cleanly.
 - **Fair-favour money cap**: `reward.money <= 12`, net `reward.money - cost.money <= 8`, always moved via double-entry ledger transfer from real accounts.
 
+---
+
+## 7. Standing Resident Lives & Structured Life Turns (Eighteenth Additions)
+
+Long-horizon station life is driven by standing facts per resident (`life.standing` and `life.themes` in `content/people/*.json`) and structured turn definitions (`content/life_turns/turns.json`, run by `methuselah/lives.py`):
+
+- **Standing facts** (`resident_life_state`, seeded by `life_state_seeded` and updated only by `life_state_updated` events):
+  - `household` (`status`, `living_with`, `dependents[]`), `work` (`trade`, `workplace`, `security`, `strain`, `detail`), `money` (`posture`, `obligation`, `debt_pressure`), `health` (`state`, `longevity_stance`, `age_bracket`, `detail`), `home` (`place`, `tenure`, `comfort`, `detail`), `ties[]` (`{person, kind, warmth, tension, note}`), `hopes[]`, `fears[]`, `themes[]`, and `anchor`.
+- **Structured turns** (`content/life_turns/turns.json`, >= 30 kinds, >= 70% asking nothing of the player):
+  - `id`, `domain`, `themes_any`, `conditions`, optional `partner_rule` (binding a second living resident so two lives meet), `causal_from`, `duration_days`, `stranger_visible`, `ask_player_mode` (`"none"` or `"choice"` with `player_choices`), `fact_model` (structured feelings and closeness stances, never fill-in-the-blank prose), and `consequences` (standing-fact mutations, `other_state_patch`, and `next_candidates`).
+- **Projection & secrecy**:
+  - `scene` (`life_now`) and `talk` (`life_turn`) expose only what the active player can see, hear, or be told at their present closeness (`stranger`, `acquaintance`, `friend`), recorded per player in `life_turn_shared`. Any turn tied to an unlearned `sealed_secret_fact_id` does not exist for the storyteller until the player knows that fact, and all person references pass through `visibility.py`.
+
+
 

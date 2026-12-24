@@ -319,7 +319,79 @@
         "accurate": false,
         "trust_min": 10
       }
-    ]
+    ],
+    "themes": [
+      "pride",
+      "money",
+      "health",
+      "aging",
+      "secret_friend",
+      "quarrel",
+      "work"
+    ],
+    "anchor": "mending thick canvas straps by hand with black-pepper broth on the rail",
+    "standing": {
+      "household": {
+        "status": "solo",
+        "living_with": "alone on Deck 3",
+        "dependents": []
+      },
+      "work": {
+        "trade": "veteran unemployed tramp deckhand",
+        "workplace": "old-company-decks-3",
+        "security": "tenuous",
+        "strain": "moderate",
+        "detail": "thirty years on haulers, between berths and guarding his quiet"
+      },
+      "money": {
+        "posture": "tight",
+        "obligation": "Deck 3 bunk rent with almost no cushion",
+        "debt_pressure": 2
+      },
+      "health": {
+        "state": "worn_down",
+        "longevity_stance": "refuses_drum",
+        "age_bracket": "middle",
+        "detail": "fifty years of heavy slings and cold hatches"
+      },
+      "home": {
+        "place": "old-company-decks-3",
+        "tenure": "bunk",
+        "comfort": "cramped",
+        "detail": "curtained bunk where the rail rattles at night"
+      },
+      "ties": [
+        {
+          "person": "jorgen-maki",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "old Deck 3 bond; neither wastes breath talking twice"
+        },
+        {
+          "person": "wanjiru-lindqvist",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "quiet regular who pays his bowl on the rail"
+        },
+        {
+          "person": "teo",
+          "kind": "mentee",
+          "warmth": 1,
+          "tension": 0,
+          "note": "shows the kid proper knot work when no one watches"
+        }
+      ],
+      "hopes": [
+        "earn steady station-side pay without explaining himself to strangers",
+        "keep his Deck 3 bunk paid through winter"
+      ],
+      "fears": [
+        "being priced out of Deck 3 into charity bunks",
+        "having his word doubted by the few people he respects"
+      ]
+    }
   },
   "requests": []
 }

@@ -20,7 +20,9 @@ DERIVED_TABLES = [
     "person_details",
     "person_requests",
     "player_request_log",
-    "generated_requests",
+    "resident_life_state",
+    "resident_life_turns",
+    "life_turn_shared",
     "person_player_answers",
     "person_exchanges",
     "place_notices",
@@ -226,20 +228,57 @@ CREATE TABLE IF NOT EXISTS player_request_log (
 
 CREATE INDEX IF NOT EXISTS idx_player_request_log_player ON player_request_log(player_id, person_id);
 
-CREATE TABLE IF NOT EXISTS generated_requests (
-    request_id TEXT PRIMARY KEY,
-    person_id TEXT NOT NULL,
-    thread_id TEXT NOT NULL,
-    gen_index INTEGER NOT NULL DEFAULT 1,
-    source_circumstance TEXT NOT NULL DEFAULT '',
-    template_id TEXT NOT NULL DEFAULT '',
-    detail_id TEXT NOT NULL DEFAULT '',
-    request_json TEXT NOT NULL,
-    created_at TEXT NOT NULL,
-    created_event_seq INTEGER NOT NULL
+CREATE TABLE IF NOT EXISTS resident_life_state (
+    person_id TEXT PRIMARY KEY,
+    household_json TEXT NOT NULL DEFAULT '{}',
+    work_json TEXT NOT NULL DEFAULT '{}',
+    money_json TEXT NOT NULL DEFAULT '{}',
+    health_json TEXT NOT NULL DEFAULT '{}',
+    home_json TEXT NOT NULL DEFAULT '{}',
+    ties_json TEXT NOT NULL DEFAULT '[]',
+    hopes_json TEXT NOT NULL DEFAULT '[]',
+    fears_json TEXT NOT NULL DEFAULT '[]',
+    themes_json TEXT NOT NULL DEFAULT '[]',
+    anchor_text TEXT NOT NULL DEFAULT '',
+    quiet_until TEXT,
+    updated_at TEXT NOT NULL,
+    updated_event_seq INTEGER NOT NULL
 );
 
-CREATE INDEX IF NOT EXISTS idx_generated_requests_person ON generated_requests(person_id, created_event_seq);
+CREATE TABLE IF NOT EXISTS resident_life_turns (
+    turn_id TEXT PRIMARY KEY,
+    person_id TEXT NOT NULL,
+    other_person_id TEXT,
+    kind TEXT NOT NULL,
+    domain TEXT NOT NULL,
+    status TEXT NOT NULL,
+    caused_by_turn_id TEXT,
+    caused_by_reason TEXT NOT NULL DEFAULT '',
+    started_at TEXT NOT NULL,
+    resolve_due_at TEXT,
+    resolved_at TEXT,
+    resolution_kind TEXT NOT NULL DEFAULT '',
+    resolution_summary TEXT NOT NULL DEFAULT '',
+    facts_json TEXT NOT NULL,
+    sealed_secret_fact_id TEXT,
+    created_event_seq INTEGER NOT NULL,
+    updated_event_seq INTEGER NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_resident_life_turns_person ON resident_life_turns(person_id, status);
+CREATE INDEX IF NOT EXISTS idx_resident_life_turns_other ON resident_life_turns(other_person_id, status);
+
+CREATE TABLE IF NOT EXISTS life_turn_shared (
+    player_id TEXT NOT NULL,
+    turn_id TEXT NOT NULL,
+    person_id TEXT NOT NULL,
+    closeness_tier TEXT NOT NULL,
+    shared_at TEXT NOT NULL,
+    shared_event_seq INTEGER NOT NULL,
+    PRIMARY KEY (player_id, turn_id, closeness_tier)
+);
+
+CREATE INDEX IF NOT EXISTS idx_life_turn_shared_player ON life_turn_shared(player_id, person_id);
 
 CREATE TABLE IF NOT EXISTS person_player_answers (
     id TEXT PRIMARY KEY,
@@ -864,7 +903,9 @@ def reset_derived_tables(conn: sqlite3.Connection) -> None:
         "place_notices",
         "person_exchanges",
         "person_player_answers",
-        "generated_requests",
+        "life_turn_shared",
+        "resident_life_turns",
+        "resident_life_state",
         "player_request_log",
         "person_requests",
         "person_details",

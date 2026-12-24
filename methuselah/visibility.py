@@ -2712,6 +2712,7 @@ def view_scene(
         player_items_list,
     )
     from methuselah.friendship import relationship_profile
+    from methuselah.lives import project_life_for_viewer
 
     met_ids_scene = met_person_ids(conn, viewer_id)
     people_with_dirs: list[dict[str, Any]] = []
@@ -2746,6 +2747,9 @@ def view_scene(
                 enriched["memory"] = p_mem
             elif bond["standing"] != "stranger":
                 enriched["memory"] = {"introduced": False, "bond": bond}
+            p_life = project_life_for_viewer(conn, viewer_id, prow, sim_time, include_recent=False)
+            if p_life is not None:
+                enriched["life_now"] = p_life
         pkey = str(enriched.get("ref") or enriched.get("id") or "")
         p_desc_hash = _scene_digest(
             {
@@ -3088,7 +3092,26 @@ def _strip_believes_false_prefix(text: str) -> str:
 
 _PLAYER_ECHO_KEYS = frozenset({"topic", "by_player", "reason", "answer", "player_said", "npc_said", "subject", "follow_up_cue", "unreliable_note"})
 _SPOKEN_PROSE_KEYS = frozenset(
-    {"says", "reaction", "statement", "belief", "reply", "text", "label", "summary", "title", "description"}
+    {
+        "says",
+        "reaction",
+        "statement",
+        "belief",
+        "reply",
+        "text",
+        "label",
+        "summary",
+        "title",
+        "description",
+        "what_changed",
+        "why_now",
+        "caused_by",
+        "plain_line",
+        "who_else_touched",
+        "says_stance",
+        "visible_sign",
+        "outcome",
+    }
 )
 
 

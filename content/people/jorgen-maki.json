@@ -362,7 +362,79 @@
         "accurate": true,
         "trust_min": 0
       }
-    ]
+    ],
+    "themes": [
+      "aging",
+      "health",
+      "mentorship",
+      "home",
+      "faith",
+      "pride",
+      "copy"
+    ],
+    "anchor": "dog-eared detective novels and a hallway quiet enough to hear the air fans",
+    "standing": {
+      "household": {
+        "status": "solo",
+        "living_with": "retired alone on Deck 3",
+        "dependents": []
+      },
+      "work": {
+        "trade": "Deck 3 bunk manager (retired Belt hauler)",
+        "workplace": "old-company-decks-3",
+        "security": "retiring",
+        "strain": "low",
+        "detail": "thirty-eight years on relay boats; now keeps Deck 3 decent"
+      },
+      "money": {
+        "posture": "tight",
+        "obligation": "modest hauler pension stretching across bunk upkeep",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "bad_knees",
+        "longevity_stance": "refuses_drum",
+        "age_bracket": "elder",
+        "detail": "sixty-three, refuses the centrifuge drum on principle, joints stiffening"
+      },
+      "home": {
+        "place": "old-company-decks-3",
+        "tenure": "leased_room",
+        "comfort": "settled",
+        "detail": "end-cubicle on Deck 3 stacked with worn paperbacks"
+      },
+      "ties": [
+        {
+          "person": "dov-amadi",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "old Deck 3 confidant"
+        },
+        {
+          "person": "emeka-sorensen",
+          "kind": "mentee",
+          "warmth": 2,
+          "tension": 0,
+          "note": "watches out for the young tech down on Deck 1"
+        },
+        {
+          "person": "ravi-deshmukh",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "tries to calm Ravi's late-night pacing"
+        }
+      ],
+      "hopes": [
+        "keep Deck 3 decent until he's too stiff for the corridor",
+        "steer one reckless young hand away from a ruinous deal"
+      ],
+      "fears": [
+        "outliving his usefulness or becoming a burden on Deck 3",
+        "watching old shipmates lose themselves to copies and drums"
+      ]
+    }
   },
   "requests": [
     {

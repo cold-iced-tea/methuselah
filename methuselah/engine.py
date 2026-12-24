@@ -34,8 +34,6 @@ from methuselah.details_and_requests import (
     check_request_conditions,
     encode_stored_detail,
     find_request_by_id,
-    fire_life_pulse,
-    fire_life_thread_next,
     fire_thread_drift,
     is_request_active_now,
     is_request_eligible,
@@ -52,6 +50,7 @@ from methuselah.details_and_requests import (
     validate_person_detail,
 )
 from methuselah.events import EventLog
+from methuselah.lives import fire_life_tick, resolve_life_turn_choice
 from methuselah.friendship import (
     maybe_friend_comes_to_find_player,
     record_meal_sharing_rapport,
@@ -1691,22 +1690,11 @@ class Engine:
             )
             return
 
-        if kind == "life_thread_next":
-            fire_life_thread_next(
+        if kind == "life_tick":
+            fire_life_tick(
                 self.conn,
                 self.log,
-                person_id=str(p["person_id"]),
-                gen_index=int(p.get("gen_index", 1) or 1),
-                circumstance=str(p.get("circumstance") or "aftermath_seasonal_check"),
-                due_time=due_time,
-            )
-            return
-
-        if kind == "life_pulse":
-            fire_life_pulse(
-                self.conn,
-                self.log,
-                quarter_index=int(p.get("quarter_index", 2) or 2),
+                tick_index=int(p.get("tick_index", 1) or 1),
                 due_time=due_time,
             )
             return
@@ -4244,6 +4232,17 @@ class Engine:
                     "summary": "This save is now permanently unsealed. Storyteller views are enabled.",
                 }
 
+            elif atype == "life_choice":
+                result = resolve_life_turn_choice(
+                    self.conn,
+                    self.log,
+                    player_id=player["id"],
+                    turn_id=str(params["turn_id"]),
+                    choice_id=str(params["choice_id"]),
+                    sim_time=now,
+                    place_id=player["location_id"],
+                )
+
             elif atype == "request_do":
                 req_id = str(params["request_id"])
                 found = find_request_by_id(self.conn, req_id)
@@ -4611,6 +4610,61 @@ class Engine:
                 {"requests": out_reqs, "time": now},
                 storyteller=False,
             )
+
+    def propose_life_choice(self, turn_id: str, choice_id: str) -> dict[str, Any]:
+        """Propose a player choice on a friend's active choice-bearing life turn."""
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            if player["status"] != "alive":
+                raise RefusalError("Cannot act while deceased")
+            now = self._current_time()
+            from methuselah.lives import closeness_tier_for_viewer, _turn_is_secret_blocked
+
+            row = self.conn.execute(
+                "SELECT * FROM resident_life_turns WHERE turn_id = ? AND status = 'active'",
+                (turn_id,),
+            ).fetchone()
+            if row is None or _turn_is_secret_blocked(self.conn, player["id"], row):
+                raise RefusalError("No such active life turn")
+            npc_row = self.conn.execute("SELECT * FROM people WHERE id = ?", (str(row["person_id"]),)).fetchone()
+            if npc_row is None or npc_row["status"] != "alive":
+                raise RefusalError("That person is not available")
+            npc_loc, _ = effective_person_location(self.conn, npc_row, now)
+            if npc_loc != player["location_id"]:
+                raise RefusalError("You need to be with them to do that")
+            if closeness_tier_for_viewer(self.conn, player["id"], npc_row, now) != "friend":
+                raise RefusalError("They have not opened up to you enough for that")
+            facts = json.loads(row["facts_json"] or "{}")
+            chosen = next((c for c in (facts.get("choices") or []) if str(c.get("id")) == choice_id), None)
+            if chosen is None:
+                raise RefusalError("Unknown choice for this situation")
+            cost_money = int(chosen.get("cost_money", 0) or 0)
+            if cost_money > 0 and account_balance(self.conn, player["id"]) < cost_money:
+                raise RefusalError(
+                    f"Insufficient funds: need {cost_money} scrip, have {account_balance(self.conn, player['id'])} scrip"
+                )
+            label = str(chosen.get("label") or choice_id)
+            cost_s = f" (costs {cost_money} scrip)" if cost_money > 0 else ""
+            summary = f"Step in for {person_ref_token(str(npc_row['id']))}: {label}{cost_s}"
+            prop = self._create_proposal(
+                action_type="life_choice",
+                summary=summary,
+                params={"turn_id": turn_id, "choice_id": choice_id, "person_id": str(npc_row["id"])},
+                cost={"money": cost_money, "minutes": 0},
+            )
+            self._update_real_clock_anchor()
+            out = {
+                "proposal_id": prop["proposal_id"],
+                "status": "pending",
+                "action": "life_choice",
+                "turn_id": turn_id,
+                "choice_id": choice_id,
+                "summary": summary,
+                "cost": {"money": cost_money, "minutes": 0},
+            }
+            return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
 
     def propose_request_do(self, request_id: str) -> dict[str, Any]:
         with self._write_tx():

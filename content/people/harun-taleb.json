@@ -446,7 +446,79 @@
         "accurate": true,
         "trust_min": 0
       }
-    ]
+    ],
+    "themes": [
+      "belt",
+      "money",
+      "debt",
+      "pride",
+      "quarrel",
+      "work",
+      "health"
+    ],
+    "anchor": "crisp salt coffee and listening to the hull settle quiet after unloading",
+    "standing": {
+      "household": {
+        "status": "shared_berths",
+        "living_with": "lives aboard Iron Lantern",
+        "dependents": []
+      },
+      "work": {
+        "trade": "light-cargo freighter captain (Iron Lantern)",
+        "workplace": "berths-north",
+        "security": "strained",
+        "strain": "high",
+        "detail": "scraping every spare scrip since twenty-five to keep his own vessel flying"
+      },
+      "money": {
+        "posture": "tight",
+        "obligation": "thermal door seals and north-berth clearance fees",
+        "debt_pressure": 2
+      },
+      "health": {
+        "state": "worn_down",
+        "longevity_stance": "priced_out",
+        "age_bracket": "prime",
+        "detail": "runs himself thin doing his own thruster rebuilds"
+      },
+      "home": {
+        "place": "berths-north",
+        "tenure": "berth",
+        "comfort": "cramped",
+        "detail": "narrow captain's bunk aboard Iron Lantern"
+      },
+      "ties": [
+        {
+          "person": "mariam-abebe",
+          "kind": "colleague",
+          "warmth": 2,
+          "tension": 1,
+          "note": "relies on her steady hand as first mate"
+        },
+        {
+          "person": "sanaa-haddad",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "fellow belt-born tug-and-hauler solidarity"
+        },
+        {
+          "person": "adaeze-rao",
+          "kind": "rival",
+          "warmth": -1,
+          "tension": 1,
+          "note": "clashed over dock freight timing"
+        }
+      ],
+      "hopes": [
+        "clear enough margin for brand-new thermal door seals",
+        "keep Iron Lantern independent of carrier syndicates"
+      ],
+      "fears": [
+        "a breakdown forcing him to sell his hull for scrap",
+        "losing Mariam to a better-paying scheduled carrier"
+      ]
+    }
   },
   "requests": []
 }

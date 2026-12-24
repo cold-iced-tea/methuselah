@@ -379,7 +379,79 @@
         "accurate": true,
         "trust_min": 10
       }
-    ]
+    ],
+    "themes": [
+      "love",
+      "work",
+      "home",
+      "faith",
+      "secret_friend",
+      "pride",
+      "civic"
+    ],
+    "anchor": "pre-2150 rain recordings with the lights killed after a twelve-hour filter run",
+    "standing": {
+      "household": {
+        "status": "solo",
+        "living_with": "alone on Inner Rings",
+        "dependents": []
+      },
+      "work": {
+        "trade": "Air Plant Annex filter and duct technician",
+        "workplace": "air-plant-annex",
+        "security": "steady",
+        "strain": "moderate",
+        "detail": "balancing C-trunk humidity and scrubbers by ear"
+      },
+      "money": {
+        "posture": "saving",
+        "obligation": "collecting fragile Earth-weather archive drives",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "well",
+        "longevity_stance": "uninterested",
+        "age_bracket": "prime",
+        "detail": "never spent a day above 0.2 g; soft-spoken and nocturnal"
+      },
+      "home": {
+        "place": "inner-rings-commons",
+        "tenure": "leased_room",
+        "comfort": "modest",
+        "detail": "quiet inner-deck flat lined with old audio reels"
+      },
+      "ties": [
+        {
+          "person": "sunniva-achebe",
+          "kind": "crush",
+          "warmth": 2,
+          "tension": 0,
+          "note": "swaps old weather tapes with her after shift"
+        },
+        {
+          "person": "meera-bhatt",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "she leaves ginger biscuits on his hall rail on late nights"
+        },
+        {
+          "person": "adaeze-rao",
+          "kind": "colleague",
+          "warmth": 1,
+          "tension": 1,
+          "note": "neighbouring shift lead with sharper edges"
+        }
+      ],
+      "hopes": [
+        "find an unedited recording of coastal thunder before the drives rot",
+        "ask Sunniva to share more than taped weather after shift"
+      ],
+      "fears": [
+        "staying too quiet until the people he cares about drift away",
+        "the inner-deck ducts taking the blame for Outer Rings waste"
+      ]
+    }
   },
   "requests": [
     {

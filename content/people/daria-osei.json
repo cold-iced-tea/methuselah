@@ -432,7 +432,78 @@
         "accurate": true,
         "trust_min": 10
       }
-    ]
+    ],
+    "themes": [
+      "belt",
+      "home",
+      "money",
+      "love",
+      "work",
+      "secret_friend"
+    ],
+    "anchor": "sharpened blue pencil and twenty minutes of silence after closing a cargo sheet",
+    "standing": {
+      "household": {
+        "status": "shared_berths",
+        "living_with": "ship purser quarters on Veridian Loop",
+        "dependents": []
+      },
+      "work": {
+        "trade": "scheduled Belt loop purser",
+        "workplace": "berths-north",
+        "security": "steady",
+        "strain": "moderate",
+        "detail": "running penalty-free customs sheets between Ceres, Vesta, and Pallas"
+      },
+      "money": {
+        "posture": "saving",
+        "obligation": "saving for a permanent Middle Rings flat",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "well",
+        "longevity_stance": "considering_drum",
+        "age_bracket": "prime",
+        "detail": "healthy, tired of narrow ship bunks"
+      },
+      "home": {
+        "place": "berths-north",
+        "tenure": "berth",
+        "comfort": "restless",
+        "detail": "forty-centimetre berth shelf aboard the loop carrier"
+      },
+      "ties": [
+        {
+          "person": "chidi-okonkwo",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "trusts his hand-picked loop hires"
+        },
+        {
+          "person": "emeka-sorensen",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "always clears her battery tab cleanly on return"
+        },
+        {
+          "person": "farid-mensah",
+          "kind": "rival",
+          "warmth": -1,
+          "tension": 0,
+          "note": "dislikes his customs-broker markups"
+        }
+      ],
+      "hopes": [
+        "buy a Middle Rings room with a real latch and a shelf of paper atlases",
+        "settle ashore after two more clean cycles"
+      ],
+      "fears": [
+        "missing the right moment to step off shipboard life and ending up rootless",
+        "a customs dispute spoiling six penalty-free turns"
+      ]
+    }
   },
   "requests": []
 }
