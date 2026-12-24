@@ -49,6 +49,8 @@ from methuselah.details_and_requests import (
 )
 from methuselah.events import EventLog
 from methuselah.friendship import (
+    apply_capped_trust_gain,
+    apply_kept_promise_trust,
     maybe_friend_comes_to_find_player,
     record_meal_sharing_rapport,
 )
@@ -2448,19 +2450,27 @@ class Engine:
                 actor_id=self._player_id(),
                 cancel_reason=f"promise_{status}",
             )
-            delta = 10 if status == "kept" else -15
-            self.log.append(
-                sim_time=now,
-                event_type="relationship_updated",
-                actor_id=row["promisee_id"],
-                visibility="private",
-                payload={
-                    "person_id": row["promisee_id"],
-                    "target_id": row["promiser_id"],
-                    "trust_delta": delta,
-                    "note": f"Promise {status}: {row['summary']}",
-                },
-            )
+            if status == "kept":
+                apply_kept_promise_trust(
+                    self.conn,
+                    self.log,
+                    promise_id=promise_id,
+                    promiser_id=str(row["promiser_id"]),
+                    promisee_id=str(row["promisee_id"]),
+                    created_seq=int(row["created_event_seq"]),
+                    summary=str(row["summary"] or ""),
+                    sim_time=now,
+                )
+            else:
+                apply_capped_trust_gain(
+                    self.conn,
+                    self.log,
+                    sim_time=now,
+                    npc_id=str(row["promisee_id"]),
+                    target_id=str(row["promiser_id"]),
+                    delta=-15,
+                    note=f"Promise broken: {row['summary']}",
+                )
             return {"promise_id": promise_id, "status": status, "time": now}
 
     def promise_list(self, *, open_only: bool = False, storyteller: bool = False) -> dict[str, Any]:
@@ -4347,27 +4357,17 @@ class Engine:
                             location_id=player["location_id"],
                         )
                 if trust_delta != 0:
-                    cur_rel = self.conn.execute(
-                        "SELECT trust, kind FROM relationships WHERE person_id = ? AND target_id = ?",
-                        (str(npc_row["id"]), player["id"]),
-                    ).fetchone()
-                    cur_t = int(cur_rel["trust"]) if cur_rel is not None else 0
-                    new_t = max(-100, min(100, cur_t + trust_delta))
-                    self.log.append(
+                    applied_td, _ = apply_capped_trust_gain(
+                        self.conn,
+                        self.log,
                         sim_time=now,
-                        event_type="relationship_updated",
-                        actor_id=str(npc_row["id"]),
+                        npc_id=str(npc_row["id"]),
+                        target_id=str(player["id"]),
+                        delta=trust_delta,
+                        note=f"Completed request: {rd.get('title') or req_id}",
                         location_id=player["location_id"],
-                        visibility="private",
-                        payload={
-                            "person_id": str(npc_row["id"]),
-                            "target_id": player["id"],
-                            "trust": new_t,
-                            "delta": trust_delta,
-                            "kind": cur_rel["kind"] if cur_rel is not None else "acquaintance",
-                            "note": f"Completed request: {rd.get('title') or req_id}",
-                        },
                     )
+                    trust_delta = applied_td
                 outcomes = rd.get("outcomes") if isinstance(rd.get("outcomes"), dict) else {}
                 done_line = str(outcomes.get("done") or f"Completed {rd.get('title') or req_id}.")
                 self.log.append(

@@ -722,30 +722,22 @@ def apply_request_effects(
                 src_row = conn.execute("SELECT status FROM people WHERE id = ?", (src,)).fetchone()
                 dst_row = conn.execute("SELECT status FROM people WHERE id = ?", (dst,)).fetchone()
                 if src_row is not None and dst_row is not None and src_row["status"] == "alive":
-                    cur_rel = conn.execute(
-                        "SELECT trust, kind FROM relationships WHERE person_id = ? AND target_id = ?",
-                        (src, dst),
-                    ).fetchone()
-                    cur_t = int(cur_rel["trust"]) if cur_rel is not None else 0
-                    new_t = max(-100, min(100, cur_t + delta))
-                    event_log.append(
+                    from methuselah.friendship import apply_capped_trust_gain
+
+                    applied_d, _ = apply_capped_trust_gain(
+                        conn,
+                        event_log,
                         sim_time=sim_time,
-                        event_type="relationship_updated",
-                        actor_id=src,
+                        npc_id=str(src),
+                        target_id=str(dst),
+                        delta=delta,
+                        note=note,
                         location_id=place_id,
-                        visibility="private",
-                        payload={
-                            "person_id": src,
-                            "target_id": dst,
-                            "trust": new_t,
-                            "delta": delta,
-                            "kind": cur_rel["kind"] if cur_rel is not None else "acquaintance",
-                            "note": note,
-                        },
                     )
-                    applied_summary["trust_changes"].append(
-                        {"person": person_ref_token(src), "other": person_ref_token(dst), "delta": delta}
-                    )
+                    if applied_d != 0:
+                        applied_summary["trust_changes"].append(
+                            {"person": person_ref_token(src), "other": person_ref_token(dst), "delta": applied_d}
+                        )
         elif etype == "introduction":
             target = str(eff.get("target") or "")
             delta = int(eff.get("trust_delta", 10) or 0)
@@ -753,26 +745,17 @@ def apply_request_effects(
             if player_id and target and target != player_id and outcome_kind != "drifted":
                 trow = conn.execute("SELECT status FROM people WHERE id = ?", (target,)).fetchone()
                 if trow is not None and trow["status"] == "alive":
-                    cur_rel = conn.execute(
-                        "SELECT trust, kind FROM relationships WHERE person_id = ? AND target_id = ?",
-                        (target, player_id),
-                    ).fetchone()
-                    cur_t = int(cur_rel["trust"]) if cur_rel is not None else 0
-                    new_t = max(-100, min(100, cur_t + delta))
-                    event_log.append(
+                    from methuselah.friendship import apply_capped_trust_gain
+
+                    apply_capped_trust_gain(
+                        conn,
+                        event_log,
                         sim_time=sim_time,
-                        event_type="relationship_updated",
-                        actor_id=target,
+                        npc_id=str(target),
+                        target_id=str(player_id),
+                        delta=delta,
+                        note=note,
                         location_id=place_id,
-                        visibility="private",
-                        payload={
-                            "person_id": target,
-                            "target_id": player_id,
-                            "trust": new_t,
-                            "delta": delta,
-                            "kind": cur_rel["kind"] if cur_rel is not None else "acquaintance",
-                            "note": note,
-                        },
                     )
                     ref_id = f"ref-intro-{rid}-{target}"
                     event_log.append(

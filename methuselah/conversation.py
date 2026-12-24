@@ -28,7 +28,9 @@ from methuselah.details_and_requests import (
 )
 from methuselah.events import EventLog
 from methuselah.friendship import (
+    apply_capped_trust_gain,
     auto_keep_return_promise_on_talk,
+    is_broken_promise_cooldown_active,
     maybe_vouch_or_introduce_friend,
     record_daily_visit_rapport,
     relationship_profile,
@@ -2676,13 +2678,16 @@ def _small_social_trust_bump(
     sim_time: str,
     act: str,
 ) -> None:
-    """Grant at most one small +1 social rapport bump per resident per day (never farmable)."""
+    """Grant at most one small +1 social rapport bump per resident per day across all social acts."""
+    npc_id = str(npc["id"])
     rel_row = conn.execute(
         "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
-        (npc["id"], player_id),
+        (npc_id, player_id),
     ).fetchone()
     cur_trust = int(rel_row["trust"]) if rel_row is not None else 0
     if cur_trust < -10:
+        return
+    if is_broken_promise_cooldown_active(conn, player_id, npc_id):
         return
     day_prefix = sim_time[:10]
     already = conn.execute(
@@ -2691,15 +2696,15 @@ def _small_social_trust_bump(
         WHERE event_type = ? AND actor_id = ? AND sim_time LIKE ? AND payload_json LIKE ?
         LIMIT 1
         """,
-        ("relationship_updated", npc["id"], f"{day_prefix}%", f'%social:{act}%'),
+        ("relationship_updated", npc_id, f"{day_prefix}%", '%"social:%'),
     ).fetchone()
     if already is not None:
         return
-    _adjust_trust_event(
+    apply_capped_trust_gain(
         conn,
         event_log,
         sim_time=sim_time,
-        npc_id=str(npc["id"]),
+        npc_id=npc_id,
         target_id=player_id,
         delta=1,
         note=f"social:{act}",
