@@ -1073,6 +1073,10 @@ def view_look(
     pub_recs = visible_public_records_for_place(conn, place_id)
     if pub_recs:
         result["public_records"] = pub_recs
+    from methuselah.boards import visible_board_for_scene
+    board_posts = visible_board_for_scene(conn, place_id=place_id, sim_time=sim_time)
+    if board_posts:
+        result["board"] = board_posts
 
     return result, trace_fact_ids
 
@@ -2898,6 +2902,8 @@ def view_scene(
         scene_payload["noticed"] = look_data["noticed"]
     if look_data.get("public_records"):
         scene_payload["public_records"] = look_data["public_records"]
+    if look_data.get("board"):
+        scene_payload["board"] = look_data["board"]
     from methuselah.appointments import active_appointment_for_scene
     active_appt = active_appointment_for_scene(conn, player_id=viewer_id, place_id=place_id, sim_time=sim_time)
     if active_appt is not None:

@@ -2458,6 +2458,22 @@ class Engine:
         from methuselah.appointments import go_to_appointment
         return go_to_appointment(self, appointment_id=appointment_id)
 
+    def board(self, place_query: str | None = None, *, category: str | None = None) -> dict[str, Any]:
+        """Read today's living noticeboard at the current place (or named place)."""
+        from methuselah.boards import build_board_for_place
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            if place_query and place_query.strip():
+                pl = self._resolve_place(place_query.strip())
+                place_id = str(pl["id"])
+            else:
+                place_id = str(player["location_id"])
+            out = build_board_for_place(self.conn, place_id=place_id, sim_time=now, category=category, compact=False)
+            return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
+
     def resolve_promise(self, promise_id: str, *, status: str, note: str = "") -> dict[str, Any]:
         if status not in ("kept", "broken"):
             raise RefusalError(f"Invalid promise status: {status}")

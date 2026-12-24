@@ -19,6 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 ALLOWED_SUBCOMMANDS: frozenset[str] = frozenset({
     "scene",
     "look",
+    "board",
     "people",
     "move",
     "wait",

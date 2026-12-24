@@ -1180,6 +1180,10 @@ def _build_parser() -> argparse.ArgumentParser:
     ap_go = ap_sub.add_parser("go")
     ap_go.add_argument("appointment_id", nargs="?", default=None)
 
+    p_board = sub.add_parser("board")
+    p_board.add_argument("place", nargs="*")
+    p_board.add_argument("--category", default=None)
+
     p_rec = sub.add_parser("record")
     p_rec.add_argument("--with", dest="with_person", required=True)
     p_rec.add_argument("--text", default="")
@@ -1432,6 +1436,9 @@ def main(argv: list[str] | None = None) -> int:
                     data = eng.appointment_go(args.appointment_id)
                 else:
                     return _emit(False, "Usage: appointment list | appointment go [ID]", json_mode=json_mode, exit_code=1)
+            elif cmd == "board":
+                pq = " ".join(args.place).strip() or None
+                data = eng.board(pq, category=args.category)
             elif cmd == "record":
                 data = eng.record(
                     with_person=args.with_person,
