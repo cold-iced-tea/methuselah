@@ -92,6 +92,7 @@ class Ship:
     last_depart_min: int
     arrive_min: int | None
     crew_ids: list[str] = field(default_factory=list)
+    hired_hand_ids: list[str] = field(default_factory=list)
     open_berth_pay: int = 0
     open_berth_role: str | None = None
     open_berth_days: int = 0
