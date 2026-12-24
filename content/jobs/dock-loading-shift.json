@@ -13,17 +13,6 @@
   "open_hours_required": false,
   "skill_id": "cargo-handling",
   "difficulty": 1,
-  "events": [
-    {
-      "at_minute": 60,
-      "text": "A pallet of strapped water packs drifts two inches off the line until a gloved thumb taps it back under the tether.",
-      "fact": null
-    },
-    {
-      "at_minute": 170,
-      "text": "Half the crew breaks against the rail to swap dry gloves and shake dust out of their cuffs before the final cage clears.",
-      "fact": null
-    }
-  ],
+  "events": [],
   "notes": "Ordinary station loading work along the concourse. Four hours, 32 scrip, once a day; no ship berth required."
 }

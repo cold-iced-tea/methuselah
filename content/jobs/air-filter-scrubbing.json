@@ -13,17 +13,6 @@
   "open_hours_required": false,
   "skill_id": "life-support",
   "difficulty": 1,
-  "events": [
-    {
-      "at_minute": 55,
-      "text": "Gray lint peels off the first cartridge mesh in damp sheets and packs neatly into the recovery bin.",
-      "fact": null
-    },
-    {
-      "at_minute": 175,
-      "text": "The intake fan hums a half-tone cleaner as the scrubbed tray clicks back into its gasket frame.",
-      "fact": null
-    }
-  ],
+  "events": [],
   "notes": "Station utility shift scrubbing scrubber meshes in the air-plant annex. Four hours, 44 scrip, once a day; dusty work, steady pay."
 }

@@ -13,17 +13,6 @@
   "open_hours_required": false,
   "skill_id": "station-stewardship",
   "difficulty": 1,
-  "events": [
-    {
-      "at_minute": 50,
-      "text": "Clean curtain ties go onto the hook board and the lint trap under the shower drain lifts out heavy with soap grit.",
-      "fact": null
-    },
-    {
-      "at_minute": 130,
-      "text": "A few boots slide behind curtains for the night as the corridor lights step down to amber.",
-      "fact": null
-    }
-  ],
+  "events": [],
   "notes": "Light station upkeep on Old Company Decks, deck 3. Three hours, 24 scrip, once a day—more than covers a night's bunk (18)."
 }

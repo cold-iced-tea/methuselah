@@ -16,11 +16,12 @@ Sixteenth additions (Parts 2, 3, 4, and 5):
 
 from __future__ import annotations
 
+from functools import lru_cache
 import json
 import sqlite3
 from typing import Any, Callable
 
-from methuselah.clock import add_duration, deterministic_float, format_human_time, seconds_between
+from methuselah.clock import add_duration, deterministic_float, format_human_time, parse_sim_time, seconds_between
 from methuselah.events import EventLog
 from methuselah.ledger import account_balance
 from methuselah.operations import RefusalError, transfer_money
@@ -65,8 +66,70 @@ DIFFICULTY_ANCHORS: dict[int, float] = {
 STALENESS_GRACE_DAYS: float = 21.0
 STALENESS_DECAY_PER_DAY: float = 0.45
 MAX_SKILL_LEVEL: float = 1000.0
-SHIFT_EVENT_NO_REPEAT_DAYS: int = 30
+SHIFT_EVENT_NO_REPEAT_DAYS: int = 31
 APPRENTICE_SESSION_HOURS: int = 3
+
+
+def time_of_day_bucket(sim_time: str) -> str:
+    """Return 'morning', 'afternoon', 'evening', or 'night' for an ISO simulation timestamp."""
+    try:
+        hour = parse_sim_time(sim_time).hour
+    except Exception:
+        return "morning"
+    if 5 <= hour < 12:
+        return "morning"
+    if 12 <= hour < 17:
+        return "afternoon"
+    if 17 <= hour < 22:
+        return "evening"
+    return "night"
+
+
+def describe_person_naturally(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    target_id: str,
+    *,
+    capitalize: bool = False,
+    include_workplace: bool = False,
+    storyteller: bool = False,
+) -> str:
+    """Return target's name if met/deceased/self/storyteller, else the natural description `look` uses.
+
+    Never returns raw opaque refs like `person-9` in prose.
+    """
+    row = conn.execute(
+        "SELECT id, name, appearance, age, job_place_id, status FROM people WHERE id = ?",
+        (target_id,),
+    ).fetchone()
+    if row is None:
+        return "Someone" if capitalize else "someone"
+    is_met = storyteller or target_id == viewer_id or row["status"] != "alive"
+    if not is_met and viewer_id:
+        met_row = conn.execute(
+            "SELECT 1 FROM met_people WHERE player_id = ? AND person_id = ? LIMIT 1",
+            (viewer_id, target_id),
+        ).fetchone()
+        is_met = met_row is not None
+    if is_met:
+        return str(row["name"] or target_id)
+
+    desc = str(row["appearance"] or "").strip().rstrip(". ")
+    if not desc:
+        desc = f"a resident in their {(int(row['age'] or 25) // 10) * 10}s"
+    if include_workplace and row["job_place_id"]:
+        prow = conn.execute("SELECT name FROM places WHERE id = ?", (row["job_place_id"],)).fetchone()
+        if prow is not None:
+            pname = str(prow["name"])
+            if pname.lower() not in desc.lower():
+                desc = f"{desc} at {pname}"
+    if capitalize and desc:
+        return desc[0].upper() + desc[1:]
+    if not capitalize and desc and len(desc) >= 2:
+        for art in ("A ", "An ", "The "):
+            if desc.startswith(art):
+                return desc[0].lower() + desc[1:]
+    return desc
 
 
 def register_skill_handlers(event_log: EventLog) -> None:
@@ -245,33 +308,71 @@ def _apply_shift_event_recorded(conn: sqlite3.Connection, event: dict[str, Any])
     )
 
 
-# ---------- Content catalog helpers ----------
+# ---------- Content catalog helpers (cached on immutable bundle JSON) ----------
 
 
-def _bundle(conn: sqlite3.Connection) -> dict[str, Any]:
-    raw = get_meta(conn, "content_bundle_json", "{}") or "{}"
+@lru_cache(maxsize=16)
+def _parse_skills_json(raw: str) -> dict[str, dict[str, Any]]:
     try:
-        return json.loads(raw)
+        items = json.loads(raw)
     except json.JSONDecodeError:
         return {}
-
-
-def skill_catalog(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
-    """Return {skill_id: skill_def} from the frozen save content bundle."""
+    if isinstance(items, dict):
+        items = items.get("skills") or []
     return {
         str(s["id"]): s
-        for s in (_bundle(conn).get("skills") or [])
+        for s in items
         if isinstance(s, dict) and s.get("id")
     }
 
 
+@lru_cache(maxsize=16)
+def _parse_shift_events_json(raw: str) -> tuple[list[dict[str, Any]], dict[str, list[dict[str, Any]]]]:
+    try:
+        items = json.loads(raw)
+    except json.JSONDecodeError:
+        return [], {}
+    if isinstance(items, dict):
+        items = items.get("shift_events") or []
+    pools = [pool for pool in items if isinstance(pool, dict)]
+    by_job: dict[str, list[dict[str, Any]]] = {}
+    for pool in pools:
+        evs = [ev for ev in (pool.get("events") or []) if isinstance(ev, dict) and ev.get("id")]
+        for jid in pool.get("job_ids") or []:
+            by_job.setdefault(str(jid), []).extend(evs)
+    return pools, by_job
+
+
+def skill_catalog(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+    """Return {skill_id: skill_def} from the frozen save bundle (cached)."""
+    raw = get_meta(conn, "skills_bundle_json")
+    if raw is None:
+        raw = get_meta(conn, "content_bundle_json", "{}") or "{}"
+    return _parse_skills_json(raw)
+
+
 def shift_event_pools(conn: sqlite3.Connection) -> list[dict[str, Any]]:
-    """Return shift event pools from the frozen save content bundle."""
-    return [
-        pool
-        for pool in (_bundle(conn).get("shift_events") or [])
-        if isinstance(pool, dict)
-    ]
+    """Return shift event pools from the frozen save bundle (cached)."""
+    raw = get_meta(conn, "shift_events_bundle_json")
+    if raw is None:
+        raw = get_meta(conn, "content_bundle_json", "{}") or "{}"
+    return _parse_shift_events_json(raw)[0]
+
+
+def _shift_events_for_job(conn: sqlite3.Connection, job_id: str, skill_id: str | None) -> list[dict[str, Any]]:
+    raw = get_meta(conn, "shift_events_bundle_json")
+    if raw is None:
+        raw = get_meta(conn, "content_bundle_json", "{}") or "{}"
+    pools, by_job = _parse_shift_events_json(raw)
+    if job_id in by_job:
+        return by_job[job_id]
+    if skill_id:
+        out: list[dict[str, Any]] = []
+        for pool in pools:
+            if not (pool.get("job_ids") or []) and pool.get("skill_id") == skill_id:
+                out.extend(ev for ev in (pool.get("events") or []) if isinstance(ev, dict) and ev.get("id"))
+        return out
+    return []
 
 
 # ---------- Rank, floor, staleness, and growth math ----------
@@ -529,7 +630,12 @@ def record_skill_practice(
     new_lvl = min(MAX_SKILL_LEVEL, round(cur_lvl + gain, 4))
     new_rank = rank_for_level(new_lvl)
     ranked_up = RANK_ORDER[new_rank] > RANK_ORDER[prev_rank]
-    sharpened = before["staleness"] != "sharp" and new_lvl >= peak_lvl - 2.0
+    was_actually_stale = (
+        prev_count > 0
+        and before["staleness"] in ("a little rusty", "rusty")
+        and peak_lvl > cur_lvl + 0.5
+    )
+    sharpened = was_actually_stale and new_lvl >= peak_lvl - 2.0
 
     event_log.append(
         sim_time=sim_time,
@@ -629,32 +735,91 @@ def _maybe_coworker_remark(
     sharpened: bool,
     practice_count: int,
 ) -> str | None:
+    """Return a grounded progress remark ONLY from someone who has shared earlier work with person_id."""
+    if practice_count < 2:
+        return None
     if not (ranked_up or sharpened or practice_count in (4, 12, 25, 50)):
         return None
+
+    # Count earlier shifts/training already completed before this one (job_worked/apprenticeship_session
+    # for the current unit are logged after record_skill_practice).
+    prior_at_place = 0
+    if location_id:
+        r_loc = conn.execute(
+            """
+            SELECT COUNT(*) AS c FROM events
+            WHERE event_type IN ('job_worked', 'apprenticeship_session')
+              AND actor_id = ? AND location_id = ?
+            """,
+            (person_id, location_id),
+        ).fetchone()
+        prior_at_place = int(r_loc["c"]) if r_loc is not None else 0
+
+    def _has_shared_history(candidate_id: str) -> bool:
+        # Shared earlier shifts under this employer?
+        r_emp = conn.execute(
+            """
+            SELECT COUNT(*) AS c FROM events e
+            JOIN jobs j ON j.id = json_extract(e.payload_json, '$.job_id')
+            WHERE e.event_type = 'job_worked' AND e.actor_id = ? AND j.employer_id = ?
+            """,
+            (person_id, candidate_id),
+        ).fetchone()
+        if r_emp is not None and int(r_emp["c"]) >= 1:
+            return True
+        # Shared earlier apprenticeship sessions?
+        r_ap = conn.execute(
+            """
+            SELECT 1 FROM apprenticeships
+            WHERE ((master_id = ? AND apprentice_id = ?) OR (master_id = ? AND apprentice_id = ?))
+              AND sessions_done >= 1
+            LIMIT 1
+            """,
+            (candidate_id, person_id, person_id, candidate_id),
+        ).fetchone()
+        if r_ap is not None:
+            return True
+        # Met regular coworker who works at this same place and shared an earlier shift here?
+        if prior_at_place >= 1 and location_id:
+            met = conn.execute(
+                "SELECT 1 FROM met_people WHERE player_id = ? AND person_id = ? LIMIT 1",
+                (person_id, candidate_id),
+            ).fetchone()
+            if met is not None:
+                c_row = conn.execute(
+                    "SELECT job_place_id FROM people WHERE id = ?",
+                    (candidate_id,),
+                ).fetchone()
+                if c_row is not None and c_row["job_place_id"] == location_id:
+                    return True
+        return False
+
     speaker_id: str | None = None
     if employer_id and employer_id != person_id:
         erow = conn.execute("SELECT * FROM people WHERE id = ? AND status = 'alive'", (employer_id,)).fetchone()
         if erow is not None:
             eloc, _ = effective_person_location(conn, erow, sim_time)
-            if not location_id or eloc == location_id:
+            if (not location_id or eloc == location_id) and _has_shared_history(employer_id):
                 speaker_id = employer_id
     if speaker_id is None and location_id:
-        present = people_at_place(conn, location_id, sim_time, exclude_id=person_id)
-        if present:
-            speaker_id = str(present[0][0]["id"])
+        for prow, _, _ in people_at_place(conn, location_id, sim_time, exclude_id=person_id):
+            cid = str(prow["id"])
+            if _has_shared_history(cid):
+                speaker_id = cid
+                break
     if speaker_id is None:
         return None
 
-    tok = person_ref_token(speaker_id)
+    speaker_label = describe_person_naturally(conn, person_id, speaker_id, capitalize=True)
     remarks = skill_def.get("coworker_remarks") or {}
     if isinstance(remarks, dict) and remarks.get(new_rank):
         line = str(remarks[new_rank])
-        return f'{tok} says, "{line}"'
+        return f'{speaker_label} says, "{line}"'
     if sharpened:
-        return f'{tok} nods as you finish. "Good to see your hands back in shape on that."'
+        return f'{speaker_label} nods as you finish. "Good to see your hands back in shape on that."'
     if ranked_up:
-        return f'{tok} watches you wrap up and gives a short nod. "Steadier than when you started—you look like a proper {new_rank} now."'
-    return f'{tok} glances over your work. "Cleaner pace today; less rework than last week."'
+        return f'{speaker_label} watches you wrap up and gives a short nod. "Steadier than when you started—you look like a proper {new_rank} now."'
+    return f'{speaker_label} glances over your work. "Cleaner pace today; less rework than last week."'
 
 
 # ---------- Initial NPC skill seeding ----------
@@ -733,19 +898,23 @@ def select_shift_events(
     sim_time: str,
     location_id: str | None = None,
     count: int = 2,
+    shift_time: str | None = None,
 ) -> list[dict[str, Any]]:
-    """Select `count` non-repeating shift events for a completed shift and log them."""
-    pools = shift_event_pools(conn)
+    """Select `count` non-repeating shift events matching rank and time-of-day, and log them."""
+    if count <= 0:
+        return []
+    tod = time_of_day_bucket(shift_time or sim_time)
     candidates: list[dict[str, Any]] = []
-    for pool in pools:
-        job_ids = pool.get("job_ids") or []
-        if job_id in job_ids or (not job_ids and skill_id and pool.get("skill_id") == skill_id):
-            for ev in pool.get("events") or []:
-                if isinstance(ev, dict) and ev.get("id"):
-                    min_r = ev.get("min_rank")
-                    if min_r and RANK_ORDER.get(rank, 0) < RANK_ORDER.get(str(min_r), 0):
-                        continue
-                    candidates.append(ev)
+    for ev in _shift_events_for_job(conn, job_id, skill_id):
+        min_r = ev.get("min_rank")
+        if min_r and RANK_ORDER.get(rank, 0) < RANK_ORDER.get(str(min_r), 0):
+            continue
+        req_tod = ev.get("time_of_day")
+        if req_tod:
+            allowed = [req_tod] if isinstance(req_tod, str) else list(req_tod)
+            if tod not in allowed:
+                continue
+        candidates.append(ev)
 
     if not candidates:
         return []
@@ -754,9 +923,9 @@ def select_shift_events(
     recent_rows = conn.execute(
         """
         SELECT event_id FROM shift_event_history
-        WHERE person_id = ? AND job_id = ? AND seen_at >= ?
+        WHERE person_id = ? AND seen_at >= ?
         """,
-        (person_id, job_id, cutoff),
+        (person_id, cutoff),
     ).fetchall()
     recent_ids = {str(r["event_id"]) for r in recent_rows}
 
@@ -876,8 +1045,9 @@ def maybe_grant_reference(
         return None
 
     ref_id = f"ref:{issuer_id}:{person_id}:{skill_id or 'general'}"
+    who_desc = describe_person_naturally(conn, person_id, issuer_id, include_workplace=True)
     note = (
-        f"Written reference from {person_ref_token(issuer_id)} vouching for steady work"
+        f"Written reference from {who_desc} vouching for steady work"
         + (f" in {skill_id.replace('-', ' ')}" if skill_id else "")
         + "."
     )
@@ -935,7 +1105,8 @@ def _check_single_proof_clause(
         sid = clause.get("skill_id")
         if has_reference_from(conn, person_id, issuer_id, sid):
             return True, ""
-        return False, f"a reference from {person_ref_token(issuer_id)}"
+        who_desc = describe_person_naturally(conn, person_id, issuer_id, include_workplace=True)
+        return False, f"a reference from {who_desc}"
 
     if "min_completed_jobs" in clause:
         mc = clause["min_completed_jobs"]
@@ -962,7 +1133,8 @@ def _check_single_proof_clause(
         ).fetchone()
         if row is not None:
             return True, ""
-        return False, f"apprenticeship training with {person_ref_token(mid)}"
+        who_desc = describe_person_naturally(conn, person_id, mid, include_workplace=True)
+        return False, f"apprenticeship training with {who_desc}"
 
     return True, ""
 
@@ -1019,17 +1191,34 @@ def list_masters(
     conn: sqlite3.Connection,
     sim_time: str,
     *,
+    viewer_id: str = "",
     skill_id: str | None = None,
+    storyteller: bool = False,
 ) -> list[dict[str, Any]]:
-    """List recognized specialists and masters on Ceres (words only, no raw numbers)."""
+    """List masters with a public reputation on Ceres (or met experts), using natural descriptions when unmet."""
     catalog = skill_catalog(conn)
+    met_ids: set[str] = set()
+    if viewer_id:
+        met_ids = {
+            str(r["person_id"])
+            for r in conn.execute(
+                "SELECT person_id FROM met_people WHERE player_id = ?",
+                (viewer_id,),
+            ).fetchall()
+        }
+
     out: list[dict[str, Any]] = []
     for sid, sdef in sorted(catalog.items()):
         if skill_id and sid != skill_id:
             continue
+        public_masters = {
+            str(m["person_id"]): m
+            for m in (sdef.get("masters") or [])
+            if isinstance(m, dict) and m.get("person_id") and str(m.get("reputation") or "").strip()
+        }
         rows = conn.execute(
             """
-            SELECT ps.person_id, ps.level, p.name, p.job_title, p.job_place_id, p.status
+            SELECT ps.person_id, ps.level, p.name, p.opaque_ref, p.job_title, p.job_place_id, p.status
             FROM person_skills ps
             JOIN people p ON p.id = ps.person_id
             WHERE ps.skill_id = ? AND p.status = 'alive'
@@ -1037,33 +1226,52 @@ def list_masters(
             """,
             (sid,),
         ).fetchall()
-        master_notes = {
-            str(m["person_id"]): str(m.get("reputation") or "")
-            for m in (sdef.get("masters") or [])
-            if isinstance(m, dict) and m.get("person_id")
-        }
         fee = int(sdef.get("apprentice_fee", 240))
         for r in rows:
-            rank = effective_skill_rank(conn, str(r["person_id"]), sid, sim_time)
+            pid = str(r["person_id"])
+            rank = effective_skill_rank(conn, pid, sid, sim_time)
             if RANK_ORDER.get(rank, 0) < RANK_ORDER["expert"]:
+                continue
+            is_met = storyteller or pid in met_ids
+            pub_entry = public_masters.get(pid)
+            # Only list people with a public reputation on Ceres, or experts the player has personally met.
+            if pub_entry is None and not is_met:
                 continue
             place_name = None
             if r["job_place_id"]:
                 prow = conn.execute("SELECT name FROM places WHERE id = ?", (r["job_place_id"],)).fetchone()
                 place_name = prow["name"] if prow else r["job_place_id"]
-            out.append(
-                {
-                    "person_id": str(r["person_id"]),
-                    "display": person_ref_token(str(r["person_id"])),
-                    "skill_id": sid,
-                    "skill_name": str(sdef.get("name", sid)),
-                    "family": str(sdef.get("family", "")),
-                    "rank": rank,
-                    "workplace": place_name or r["job_place_id"],
-                    "reputation": master_notes.get(str(r["person_id"]), f"Known {rank} in {sdef.get('name', sid)}."),
-                    "typical_fee": fee,
-                }
+            if is_met:
+                heard_from = "Met in person"
+            elif pub_entry and pub_entry.get("heard_from"):
+                heard_from = str(pub_entry["heard_from"])
+            elif place_name:
+                heard_from = f"Public reputation around {place_name} and the Hiring Hall board"
+            else:
+                heard_from = "Dockside reputation and Hiring Hall talk"
+            display = describe_person_naturally(
+                conn, viewer_id, pid, storyteller=storyteller
             )
+            entry: dict[str, Any] = {
+                "display": display,
+                "ref": str(r["opaque_ref"] or ""),
+                "met": is_met,
+                "skill_id": sid,
+                "skill_name": str(sdef.get("name", sid)),
+                "family": str(sdef.get("family", "")),
+                "rank": rank,
+                "workplace": place_name or r["job_place_id"],
+                "reputation": (
+                    str(pub_entry["reputation"])
+                    if pub_entry
+                    else f"Known {rank} in {sdef.get('name', sid)}."
+                ),
+                "heard_from": heard_from,
+                "typical_fee": fee,
+            }
+            if is_met:
+                entry["person_id"] = pid
+            out.append(entry)
     return out
 
 
@@ -1589,7 +1797,9 @@ def view_skills_for_person(
     refs = [
         {
             "id": str(r["id"]),
-            "from": person_ref_token(str(r["issuer_id"])),
+            "from": describe_person_naturally(
+                conn, person_id, str(r["issuer_id"]), include_workplace=True, storyteller=storyteller
+            ),
             "skill_id": r["skill_id"],
             "note": str(r["note"]),
             "issued_at": str(r["issued_at"]),
@@ -1603,8 +1813,11 @@ def view_skills_for_person(
         {
             "id": str(a["id"]),
             "role": "apprentice" if a["apprentice_id"] == person_id else "master",
-            "other": person_ref_token(
-                str(a["master_id"] if a["apprentice_id"] == person_id else a["apprentice_id"])
+            "other": describe_person_naturally(
+                conn,
+                person_id,
+                str(a["master_id"] if a["apprentice_id"] == person_id else a["apprentice_id"]),
+                storyteller=storyteller,
             ),
             "skill_id": str(a["skill_id"]),
             "skill_name": str((catalog.get(str(a["skill_id"])) or {}).get("name", a["skill_id"])),

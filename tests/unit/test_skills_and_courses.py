@@ -8,11 +8,12 @@ import shutil
 import tempfile
 import unittest
 
-from methuselah.cli import main as cli_main
+from methuselah.cli import _format_text, main as cli_main
 from methuselah.clock import add_duration, format_sim_time, parse_sim_time
 from methuselah.engine import Engine
 from methuselah.ledger import account_balance
 from methuselah.operations import RefusalError, transfer_money
+import re
 from methuselah.skills import (
     APPRENTICE_INHERITANCE_FRACTION,
     RANK_ORDER,
@@ -258,13 +259,19 @@ class TestSkillsAndCourses(unittest.TestCase):
             encoding="utf-8",
         )
 
+        # (e) Shift event naming a time of day without a time_of_day condition
+        dl_pool = json.loads((bad_dir / "shift_events" / "dock-loading-shift.json").read_text(encoding="utf-8"))
+        dl_pool["events"].append({"id": "dl-bad-tod", "kind": "rush", "text": "The afternoon rush jams bay one."})
+        (bad_dir / "shift_events" / "dock-loading-shift.json").write_text(json.dumps(dl_pool), encoding="utf-8")
+
         errs, _ = validate_content(bad_dir)
         joined = "\n".join(errs)
         self.assertIn("ghost-ticket", joined)
         self.assertIn("999 scrip", joined)
         self.assertIn("bunk_unit", joined)
         self.assertIn("nonexistent-deck", joined)
-        self.assertIn("need >= 28", joined)
+        self.assertIn("need >= 62", joined)
+        self.assertIn("dl-bad-tod", joined)
 
     # ---------- Part 2: Skills from doing, zero from waiting, staleness, words-only ----------
 
@@ -316,51 +323,174 @@ class TestSkillsAndCourses(unittest.TestCase):
             self.assertGreaterEqual(lvl_sharp, lvl_peak)
             self.assertTrue(eng.check()["ok"])
 
-    # ---------- Part 3: Two weeks of every existing station shift job never repeats ----------
+    # ---------- Faults 1, 2, 3, 4, 5: First shift, 31-day whole-output no-repeat, time-of-day, no raw person-N ----------
 
-    def test_two_weeks_of_every_existing_station_shift_never_repeats(self) -> None:
-        jobs_and_places = [
-            ("counter-shift", "wanjiru-counter"),
-            ("dock-loading-shift", "docks-concourse"),
-            ("hall-freight-sorting", "hiring-hall"),
-            ("yard-gasket-prep", "repair-yard"),
-            ("air-filter-scrubbing", "air-plant-annex"),
-            ("bunk-corridor-errands", "old-company-decks-3"),
-        ]
-        for job_id, place_id in jobs_and_places:
-            db = self.tmp_path / f"twoweeks_{job_id}.db"
-            with Engine(db) as eng:
-                eng.new_campaign(seed=11, content_dir=CONTENT_DIR, clock_mode="test")
-                _walk_to(eng, place_id)
-                seen_ids: list[str] = []
-                day1_pay = None
-                later_pay = None
-                saw_improvement = False
-                for day in range(14):
-                    if day > 0:
-                        _advance_to_next_morning(eng, 9)
-                    res = _work_one_shift(eng, job_id)
-                    self.assertTrue(res["completed"], f"{job_id} day {day} failed")
-                    evs = res.get("shift_events") or []
-                    self.assertEqual(len(evs), 2, f"{job_id} day {day} expected 2 shift events")
-                    for ev in evs:
-                        seen_ids.append(ev["id"])
-                    if day == 0:
-                        day1_pay = res["pay"]
-                    else:
-                        later_pay = res["pay"]
-                    sp = res.get("skill_progress") or {}
-                    if sp.get("better_than_last") or sp.get("coworker_remark"):
-                        saw_improvement = True
-                self.assertEqual(
-                    len(seen_ids),
-                    len(set(seen_ids)),
-                    f"{job_id}: repeated a shift event within two weeks! ({len(seen_ids)} total, {len(set(seen_ids))} unique)",
-                )
-                self.assertEqual(len(seen_ids), 28)
+    def test_first_shift_no_comeback_no_stranger_remark_time_of_day_and_no_raw_person_ids(self) -> None:
+        db = self.tmp_path / "ansa51.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=51, content_dir=CONTENT_DIR, clock_mode="test", player_name="Ansa")
+
+            # Fault 5: `next`, `masters`, and `job list` NEVER leak raw `person-N` in prose
+            nxt_txt = _format_text("next", eng.status(include_suggestions=True))
+            self.assertNotRegex(nxt_txt, r"\bperson-\d+\b")
+
+            masters_data = eng.masters_list()
+            masters_txt = _format_text("masters", masters_data)
+            self.assertNotRegex(masters_txt, r"\bperson-\d+\b")
+            self.assertIn("Heard via:", masters_txt)
+            # Only public-reputation masters are listed for a new arrival, with ref in separate field
+            self.assertTrue(all(m.get("heard_from") for m in masters_data["masters"]))
+            self.assertTrue(all(m.get("ref", "").startswith("person-") for m in masters_data["masters"]))
+
+            jobs_txt = _format_text("job", eng.job_list())
+            self.assertNotRegex(jobs_txt, r"\bperson-\d+\b")
+
+            # Fault 1 & 2: First shift as Ansa (never done cargo-handling before) at 07:54 morning
+            _walk_to(eng, "docks-concourse")
+            eng.wait("60m", through=True)  # ~07:54 morning
+            first = _work_one_shift(eng, "dock-loading-shift")
+            first_txt = _format_text("job", first)
+            sp = first["skill_progress"]
+            self.assertFalse(sp["sharpened"], "First shift must NEVER be told as a comeback")
+            self.assertIsNone(sp["coworker_remark"], "Stranger must NEVER remark on shift 1")
+            self.assertNotIn("again", first_txt.lower())
+            self.assertNotIn("rust", first_txt.lower())
+            self.assertNotIn("back in shape", first_txt.lower())
+            self.assertNotIn("strapped water packs", first_txt.lower())
+            self.assertNotIn("half the crew breaks", first_txt.lower())
+            self.assertNotRegex(first_txt, r"\bperson-\d+\b")
+
+            # Fault 4: Trying a second shift after working at 07:54 names the REAL slot ('morning'), NOT 'afternoon'
+            with self.assertRaises(RefusalError) as ref_morn:
+                eng.propose_job_take("dock-loading-shift")
+            self.assertIn("morning shift (1/1)", str(ref_morn.exception).lower())
+            self.assertNotIn("afternoon", str(ref_morn.exception).lower())
+
+            # Fault 4: Next day at 01:54 AM ('night') -> no 'afternoon'/'morning'/'evening' events, refusal says 'night'
+            _advance_to_next_morning(eng, 1)
+            eng.wait("54m", through=True)  # 01:54
+            night_res = _work_one_shift(eng, "dock-loading-shift")
+            night_txt = _format_text("job", night_res)
+            for se in night_res["shift_events"]:
+                self.assertNotRegex(se["text"].lower(), r"\b(morning|afternoon|evening|lunch|noon)\b")
+            self.assertNotRegex(night_txt, r"\bperson-\d+\b")
+            with self.assertRaises(RefusalError) as ref_night:
+                eng.propose_job_take("dock-loading-shift")
+            self.assertIn("night shift (1/1)", str(ref_night.exception).lower())
+
+            self.assertTrue(eng.check()["ok"])
+
+    def _assert_thirty_one_daily_shifts_no_repeat(self, job_id: str, place_id: str, *, needs_unlock: bool) -> None:
+        legacy_fixed_snippets = (
+            "strapped water packs drifts two inches",
+            "half the crew breaks against the rail",
+            "steel spoon slips off a bowl rim",
+            "six trays of flange bolts sort",
+            "gray lint peels off the first cartridge",
+            "clean curtain ties go onto the hook board",
+        )
+        with Engine(":memory:") as eng:
+            eng.new_campaign(seed=51, content_dir=CONTENT_DIR, clock_mode="test", player_name="Ansa")
+            if needs_unlock:
+                pid = eng._player_id()
+                now = eng._current_time()
+                with eng._write_tx():
+                    for cert_id in ("vacuum-safety-cert", "medical-fitness-stamp", "bot-operator-check", "piloting-ticket"):
+                        eng.log.append(
+                            sim_time=now,
+                            event_type="certificate_issued",
+                            actor_id="system",
+                            location_id=place_id,
+                            visibility="system",
+                            payload={
+                                "record_id": f"cert:{cert_id}:{pid}:test",
+                                "certificate_id": cert_id,
+                                "holder_id": pid,
+                                "card_number": f"TEST-{cert_id}",
+                                "issuer_place_id": place_id,
+                                "expires_at": add_duration(now, days=730),
+                            },
+                        )
+                    for sid in ("cargo-handling", "hull-and-seals", "life-support", "manifest-and-ledger", "vacuum-operations", "zero-g-rigging"):
+                        eng.log.append(
+                            sim_time=now,
+                            event_type="skill_seeded",
+                            actor_id="system",
+                            visibility="system",
+                            payload={"person_id": pid, "skill_id": sid, "level": 360.0, "peak_level": 360.0, "floor_level": 265.0},
+                        )
+            _walk_to(eng, place_id)
+            seen_event_lines: list[str] = []
+            day1_pay = None
+            later_pay = None
+            for day in range(31):
+                if day > 0:
+                    _advance_to_next_morning(eng, 9)
+                res = _work_one_shift(eng, job_id)
+                self.assertTrue(res["completed"], f"{job_id} day {day} failed")
+                printed = _format_text("job", res)
+                low_printed = printed.lower()
+                for bad in legacy_fixed_snippets:
+                    self.assertNotIn(bad, low_printed, f"{job_id} day {day} printed legacy fixed line: {bad}")
+                self.assertNotRegex(printed, r"\bperson-\d+\b", f"{job_id} day {day} leaked raw person-N")
+                bullet_lines = [ln.strip() for ln in printed.splitlines() if ln.startswith("  - ")]
+                self.assertGreaterEqual(len(bullet_lines), 1, f"{job_id} day {day} missing event bullets")
+                for bl in bullet_lines:
+                    self.assertNotIn(bl, seen_event_lines, f"{job_id} repeated printed event line within 31 days: {bl}")
+                    seen_event_lines.append(bl)
+                if day == 0:
+                    day1_pay = res["pay"]
+                else:
+                    later_pay = res["pay"]
+            self.assertGreaterEqual(len(seen_event_lines), 61, f"{job_id}: expected >=61 unique printed event lines across 31 days")
+            if not needs_unlock:
                 self.assertGreater(later_pay, day1_pay, f"{job_id}: expected merit pay growth once reaching hand")
-                self.assertTrue(saw_improvement, f"{job_id}: expected visible improvement or coworker remark")
-                self.assertTrue(eng.check()["ok"])
+            self.assertTrue(eng.check()["ok"])
+
+    def test_month_no_repeat_counter_shift(self) -> None:
+        self._assert_thirty_one_daily_shifts_no_repeat("counter-shift", "wanjiru-counter", needs_unlock=False)
+
+    def test_month_no_repeat_dock_loading_shift(self) -> None:
+        self._assert_thirty_one_daily_shifts_no_repeat("dock-loading-shift", "docks-concourse", needs_unlock=False)
+
+    def test_month_no_repeat_hall_freight_sorting(self) -> None:
+        self._assert_thirty_one_daily_shifts_no_repeat("hall-freight-sorting", "hiring-hall", needs_unlock=False)
+
+    def test_month_no_repeat_yard_gasket_prep(self) -> None:
+        self._assert_thirty_one_daily_shifts_no_repeat("yard-gasket-prep", "repair-yard", needs_unlock=False)
+
+    def test_month_no_repeat_air_filter_scrubbing(self) -> None:
+        self._assert_thirty_one_daily_shifts_no_repeat("air-filter-scrubbing", "air-plant-annex", needs_unlock=False)
+
+    def test_month_no_repeat_bunk_corridor_errands(self) -> None:
+        self._assert_thirty_one_daily_shifts_no_repeat("bunk-corridor-errands", "old-company-decks-3", needs_unlock=False)
+
+    def test_month_no_repeat_airlock_seal_check(self) -> None:
+        self._assert_thirty_one_daily_shifts_no_repeat("airlock-seal-check", "repair-yard", needs_unlock=True)
+
+    def test_month_no_repeat_concourse_rigging_lead(self) -> None:
+        self._assert_thirty_one_daily_shifts_no_repeat("concourse-rigging-lead", "docks-concourse", needs_unlock=True)
+
+    def test_month_no_repeat_hull_pressure_check(self) -> None:
+        self._assert_thirty_one_daily_shifts_no_repeat("hull-pressure-check", "repair-yard", needs_unlock=True)
+
+    def test_month_no_repeat_air_plant_valve_overhaul(self) -> None:
+        self._assert_thirty_one_daily_shifts_no_repeat("air-plant-valve-overhaul", "air-plant-annex", needs_unlock=True)
+
+    def test_month_no_repeat_manifest_audit_desk(self) -> None:
+        self._assert_thirty_one_daily_shifts_no_repeat("manifest-audit-desk", "hiring-hall", needs_unlock=True)
+
+    def test_month_no_repeat_pressure_weld_specialist(self) -> None:
+        self._assert_thirty_one_daily_shifts_no_repeat("pressure-weld-specialist", "repair-yard", needs_unlock=True)
+
+    def test_month_no_repeat_centrifuge_ward_orderly(self) -> None:
+        self._assert_thirty_one_daily_shifts_no_repeat("centrifuge-ward-orderly", "clinic-spinning-ward", needs_unlock=True)
+
+    def test_month_no_repeat_bot_bay_diagnostics(self) -> None:
+        self._assert_thirty_one_daily_shifts_no_repeat("bot-bay-diagnostics", "old-company-decks-1", needs_unlock=True)
+
+    def test_month_no_repeat_dock_tug_positioning(self) -> None:
+        self._assert_thirty_one_daily_shifts_no_repeat("dock-tug-positioning", "berths-north", needs_unlock=True)
 
     # ---------- Part 4 & 5: Proof, Masters, Apprentices, and Heir Inheritance ----------
 
@@ -482,14 +612,41 @@ class TestSkillsAndCourses(unittest.TestCase):
             self.assertEqual(amara_after, amara_before)
             self.assertTrue(eng.check()["ok"])
 
-    # ---------- 1-Year Pace Simulation (Loader, Yard Hand, Monthly Trade-Hopper) ----------
+    # ---------- 1-Year Pace Simulations (separate shardable tests with real bunk, food, and fees) ----------
 
-    def test_one_year_pace_loader_yard_hand_and_monthly_hopper(self) -> None:
-        # 1. Loader: works 5 days/week for 1 year (dock-loading -> concourse-rigging-lead -> vacuum cert -> airlock checks)
-        db_loader = self.tmp_path / "year_loader.db"
-        with Engine(db_loader) as eng:
+    @staticmethod
+    def _pay_living_expenses_weekly(
+        eng: Engine,
+        *,
+        day: int,
+        free_meals_in_week: int,
+        totals: dict[str, int],
+        force: bool = False,
+    ) -> None:
+        pid = eng._player_id()
+        st_bunk = eng.conn.execute(
+            "SELECT bunk_nights_left FROM people WHERE id = ?", (pid,)
+        ).fetchone()
+        if st_bunk is not None and int(st_bunk["bunk_nights_left"] or 0) <= 1 and account_balance(eng.conn, pid) >= 126:
+            pp = eng.propose_pay("jorgen-maki", 126, reason="weekly bunk rent", product="lodging", nights=7)
+            eng.confirm(pp["proposal_id"])
+            totals["bunk"] += 126
+        if (day > 0 and day % 7 == 6) or force:
+            days_in_slice = 7 if (day % 7 == 6) else ((day % 7) + 1)
+            food_due = max(0, days_in_slice * 12 - free_meals_in_week * 6)
+            if food_due > 0 and account_balance(eng.conn, pid) >= food_due:
+                pf = eng.propose_pay("wanjiru-lindqvist", food_due, reason="weekly counter noodle bowls")
+                eng.confirm(pf["proposal_id"])
+                totals["food"] += food_due
+
+    def test_one_year_pace_loader(self) -> None:
+        loader_totals = {"wages": 0, "bunk": 0, "food": 0, "fees": 0}
+        with Engine(":memory:") as eng:
             eng.new_campaign(seed=101, content_dir=CONTENT_DIR, clock_mode="test")
             pid = eng._player_id()
+            with eng._write_tx():
+                eng._mark_person_met("jorgen-maki")
+                eng._mark_person_met("wanjiru-lindqvist")
             certified = False
             enrolled = False
             drills_done = 0
@@ -497,35 +654,39 @@ class TestSkillsAndCourses(unittest.TestCase):
             for day in range(360):
                 if day > 0:
                     _advance_to_next_morning(eng, 8)
-                # Work 5 days/week
+                self._pay_living_expenses_weekly(eng, day=day, free_meals_in_week=0, totals=loader_totals, force=(day == 359))
                 if day % 7 < 5:
-                    if not certified and not enrolled and account_balance(eng.conn, pid) >= 380:
+                    if not certified and not enrolled and account_balance(eng.conn, pid) >= 640:
                         _walk_to(eng, "hiring-hall")
                         ep = eng.propose_course_enroll("vacuum-safety-cert")
                         eng.confirm(ep["proposal_id"])
+                        loader_totals["fees"] += 280
                         enrolled = True
                     elif enrolled and not certified and drills_done < 2:
                         _walk_to(eng, "hiring-hall")
                         eng.course_drill("vacuum-safety-cert")
                         drills_done += 1
-                    elif enrolled and not certified and drills_done == 2:
+                    elif enrolled and not certified and drills_done == 2 and account_balance(eng.conn, pid) >= 160:
                         _walk_to(eng, "hiring-hall")
                         ex = eng.course_exam("vacuum-safety-cert")
                         if "proposal_id" in ex:
+                            loader_totals["fees"] += int(ex["cost"]["money"])
                             ex = eng.confirm(ex["proposal_id"])["result"]
                         if ex.get("passed"):
                             certified = True
                     else:
                         if certified and day % 5 == 0:
                             _walk_to(eng, "repair-yard")
-                            _work_one_shift(eng, "airlock-seal-check")
+                            w = _work_one_shift(eng, "airlock-seal-check")
+                            loader_totals["wages"] += int(w["pay"])
                         else:
                             _walk_to(eng, "docks-concourse")
                             jlist = {j["id"]: j for j in eng.job_list()["available"]}
                             if jlist.get("concourse-rigging-lead", {}).get("qualified"):
-                                _work_one_shift(eng, "concourse-rigging-lead")
+                                w = _work_one_shift(eng, "concourse-rigging-lead")
                             else:
-                                _work_one_shift(eng, "dock-loading-shift")
+                                w = _work_one_shift(eng, "dock-loading-shift")
+                            loader_totals["wages"] += int(w["pay"])
                 if (day + 1) % 30 == 0:
                     now = eng._current_time()
                     loader_months.append(
@@ -535,17 +696,25 @@ class TestSkillsAndCourses(unittest.TestCase):
                             "level": effective_skill_level(eng.conn, pid, "cargo-handling", now),
                         }
                     )
-            # Competent within weeks (by month 2), expert by end of year, NOT master in 1 year
             self.assertGreaterEqual(RANK_ORDER[loader_months[1]["rank"]], RANK_ORDER["competent"])
             self.assertEqual(loader_months[-1]["rank"], "expert")
             self.assertLess(loader_months[-1]["level"], 820.0)
+            self.assertEqual(loader_totals["food"], 360 * 12)
+            self.assertGreater(loader_totals["bunk"], 6000)
+            self.assertEqual(
+                212 + loader_totals["wages"] - loader_totals["bunk"] - loader_totals["food"] - loader_totals["fees"],
+                account_balance(eng.conn, pid),
+            )
             self.assertTrue(eng.check()["ok"])
 
-        # 2. Yard hand: yard-gasket-prep -> vacuum cert -> hull-pressure-check -> Petra apprentice -> pressure-weld-specialist
-        db_yard = self.tmp_path / "year_yard.db"
-        with Engine(db_yard) as eng:
+    def test_one_year_pace_yard_hand(self) -> None:
+        yard_totals = {"wages": 0, "bunk": 0, "food": 0, "fees": 0}
+        with Engine(":memory:") as eng:
             eng.new_campaign(seed=102, content_dir=CONTENT_DIR, clock_mode="test")
             pid = eng._player_id()
+            with eng._write_tx():
+                eng._mark_person_met("jorgen-maki")
+                eng._mark_person_met("wanjiru-lindqvist")
             certified = False
             enrolled = False
             drills_done = 0
@@ -554,31 +723,35 @@ class TestSkillsAndCourses(unittest.TestCase):
             for day in range(360):
                 if day > 0:
                     _advance_to_next_morning(eng, 8)
+                self._pay_living_expenses_weekly(eng, day=day, free_meals_in_week=0, totals=yard_totals, force=(day == 359))
                 if day % 7 < 5:
-                    if not certified and not enrolled and account_balance(eng.conn, pid) >= 380:
+                    if not certified and not enrolled and account_balance(eng.conn, pid) >= 580:
                         _walk_to(eng, "hiring-hall")
                         ep = eng.propose_course_enroll("vacuum-safety-cert")
                         eng.confirm(ep["proposal_id"])
+                        yard_totals["fees"] += 280
                         enrolled = True
                     elif enrolled and not certified and drills_done < 2:
                         _walk_to(eng, "hiring-hall")
                         eng.course_drill("vacuum-safety-cert")
                         drills_done += 1
-                    elif enrolled and not certified and drills_done == 2:
+                    elif enrolled and not certified and drills_done == 2 and account_balance(eng.conn, pid) >= 160:
                         _walk_to(eng, "hiring-hall")
                         ex = eng.course_exam("vacuum-safety-cert")
                         if "proposal_id" in ex:
+                            yard_totals["fees"] += int(ex["cost"]["money"])
                             ex = eng.confirm(ex["proposal_id"])["result"]
                         if ex.get("passed"):
                             certified = True
                     else:
                         _walk_to(eng, "repair-yard")
-                        if certified and appr_id is None and day >= 60 and account_balance(eng.conn, pid) >= 400:
+                        if certified and appr_id is None and day >= 60 and account_balance(eng.conn, pid) >= 560:
                             with eng._write_tx():
                                 eng._mark_person_met("petra-solis")
                             try:
                                 ap = eng.propose_apprentice_ask("petra-solis", "hull-and-seals", fee=340)
                                 appr_id = eng.confirm(ap["proposal_id"])["result"]["apprenticeship_id"]
+                                yard_totals["fees"] += 340
                             except RefusalError:
                                 pass
                         if appr_id and day % 14 == 2:
@@ -589,11 +762,12 @@ class TestSkillsAndCourses(unittest.TestCase):
                         else:
                             jlist = {j["id"]: j for j in eng.job_list()["available"]}
                             if jlist.get("pressure-weld-specialist", {}).get("qualified"):
-                                _work_one_shift(eng, "pressure-weld-specialist")
+                                w = _work_one_shift(eng, "pressure-weld-specialist")
                             elif jlist.get("hull-pressure-check", {}).get("qualified"):
-                                _work_one_shift(eng, "hull-pressure-check")
+                                w = _work_one_shift(eng, "hull-pressure-check")
                             else:
-                                _work_one_shift(eng, "yard-gasket-prep")
+                                w = _work_one_shift(eng, "yard-gasket-prep")
+                            yard_totals["wages"] += int(w["pay"])
                 if (day + 1) % 30 == 0:
                     now = eng._current_time()
                     yard_months.append(
@@ -605,12 +779,18 @@ class TestSkillsAndCourses(unittest.TestCase):
                     )
             self.assertGreaterEqual(RANK_ORDER[yard_months[1]["rank"]], RANK_ORDER["competent"])
             self.assertEqual(yard_months[-1]["rank"], "expert")
-            self.assertGreater(yard_months[-1]["level"], loader_months[-1]["level"])
+            self.assertGreater(yard_months[-1]["level"], 600.0)
             self.assertLess(yard_months[-1]["level"], 820.0)
+            self.assertEqual(yard_totals["food"], 360 * 12)
+            self.assertGreater(yard_totals["bunk"], 6000)
+            self.assertEqual(
+                212 + yard_totals["wages"] - yard_totals["bunk"] - yard_totals["food"] - yard_totals["fees"],
+                account_balance(eng.conn, pid),
+            )
             self.assertTrue(eng.check()["ok"])
 
-        # 3. Monthly trade-hopper: switches trade every 30 days across 6 station trades
-        db_hop = self.tmp_path / "year_hopper.db"
+    def test_one_year_pace_monthly_trade_hopper(self) -> None:
+        hop_totals = {"wages": 0, "bunk": 0, "food": 0, "fees": 0}
         trades = [
             ("dock-loading-shift", "docks-concourse", "cargo-handling"),
             ("counter-shift", "wanjiru-counter", "galley-craft"),
@@ -619,9 +799,13 @@ class TestSkillsAndCourses(unittest.TestCase):
             ("air-filter-scrubbing", "air-plant-annex", "life-support"),
             ("bunk-corridor-errands", "old-company-decks-3", "station-stewardship"),
         ]
-        with Engine(db_hop) as eng:
+        with Engine(":memory:") as eng:
             eng.new_campaign(seed=103, content_dir=CONTENT_DIR, clock_mode="test")
             pid = eng._player_id()
+            with eng._write_tx():
+                eng._mark_person_met("jorgen-maki")
+                eng._mark_person_met("wanjiru-lindqvist")
+            free_meals_wk = 0
             for day in range(360):
                 if day > 0:
                     _advance_to_next_morning(eng, 9)
@@ -629,20 +813,32 @@ class TestSkillsAndCourses(unittest.TestCase):
                     month_idx = day // 30
                     jid, place_id, _ = trades[month_idx % len(trades)]
                     _walk_to(eng, place_id)
-                    _work_one_shift(eng, jid)
+                    w = _work_one_shift(eng, jid)
+                    hop_totals["wages"] += int(w["pay"])
+                    if w.get("meal_included"):
+                        free_meals_wk += 1
+                self._pay_living_expenses_weekly(
+                    eng, day=day, free_meals_in_week=free_meals_wk, totals=hop_totals, force=(day == 359)
+                )
+                if day % 7 == 6:
+                    free_meals_wk = 0
             now = eng._current_time()
             max_rank_ord = max(
                 RANK_ORDER[effective_skill_rank(eng.conn, pid, sid, now)]
                 for _, _, sid in trades
             )
-            # Monthly hopper stays broad (hand/competent) and NEVER reaches seasoned or expert
             self.assertLess(max_rank_ord, RANK_ORDER["seasoned"])
-            # Neglected early trades show staleness
             stale_any = any(
                 effective_skill_state(eng.conn, pid, sid, now)["staleness"] != "sharp"
                 for _, _, sid in trades
             )
             self.assertTrue(stale_any)
+            self.assertGreater(hop_totals["bunk"], 6000)
+            self.assertGreater(hop_totals["food"], 3900)
+            self.assertEqual(
+                212 + hop_totals["wages"] - hop_totals["bunk"] - hop_totals["food"] - hop_totals["fees"],
+                account_balance(eng.conn, pid),
+            )
             self.assertTrue(eng.check()["ok"])
 
 

@@ -34,6 +34,7 @@ from methuselah.skills import (
     record_skill_practice,
     select_shift_events,
     skill_pay_multiplier,
+    time_of_day_bucket,
 )
 from methuselah.queue import (
     PRIORITY_OBLIGATION,
@@ -159,9 +160,23 @@ def check_job_slot_and_window(
             else 0
         )
         if done_today >= max_day:
-            slot_label = f"{job['slot']} " if job["slot"] else ""
+            last_ev = conn.execute(
+                """
+                SELECT sim_time FROM events
+                WHERE event_type = 'job_worked'
+                  AND json_extract(payload_json, '$.job_id') = ?
+                  AND substr(sim_time, 1, 10) = ?
+                ORDER BY seq DESC LIMIT 1
+                """,
+                (job["id"], today),
+            ).fetchone()
+            if last_ev is not None:
+                shift_start = add_duration(str(last_ev["sim_time"]), hours=-int(job["duration_hours"] or 4))
+                real_slot = time_of_day_bucket(shift_start)
+            else:
+                real_slot = time_of_day_bucket(sim_time)
             raise RefusalError(
-                f"You have already worked today's {slot_label}shift ({done_today}/{max_day}); "
+                f"You have already worked today's {real_slot} shift ({done_today}/{max_day}); "
                 f"the next slot opens tomorrow"
             )
         if int(job["open_hours_required"] or 0):
@@ -699,6 +714,18 @@ def complete_shift(
             allow_default=True,
         )
 
+    already_drawn_row = conn.execute(
+        """
+        SELECT COUNT(*) AS c FROM events
+        WHERE seq > ? AND event_type = 'shift_event_recorded' AND actor_id = ?
+          AND json_extract(payload_json, '$.job_id') = ?
+        """,
+        (since_seq, person_id, job_id),
+    ).fetchone()
+    already_drawn = int(already_drawn_row["c"]) if already_drawn_row is not None else 0
+    draw_count = max(1, 2 - already_drawn)
+    shift_start_ts = add_duration(sim_time, hours=-int(job["duration_hours"] or 4))
+
     shift_events = select_shift_events(
         conn,
         event_log,
@@ -708,7 +735,8 @@ def complete_shift(
         rank=rank_before,
         sim_time=sim_time,
         location_id=workplace,
-        count=2,
+        count=draw_count,
+        shift_time=shift_start_ts,
     )
     skill_progress = None
     if skill_id:

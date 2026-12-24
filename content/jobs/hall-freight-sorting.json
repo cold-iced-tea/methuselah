@@ -13,17 +13,6 @@
   "open_hours_required": true,
   "skill_id": "manifest-and-ledger",
   "difficulty": 1,
-  "events": [
-    {
-      "at_minute": 75,
-      "text": "Two stacks of stamped freight slips come out three labels short until the loose duplicates turn up clipped behind the weight board.",
-      "fact": null
-    },
-    {
-      "at_minute": 180,
-      "text": "The afternoon queue thins out and the scrolling board resets with the next day's carrier times.",
-      "fact": null
-    }
-  ],
+  "events": [],
   "notes": "Dry indoor paperwork and crate tagging at the hiring hall. Four hours while open (06:00-20:00), 36 scrip, once a day."
 }

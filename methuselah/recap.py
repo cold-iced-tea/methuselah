@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from typing import Any
 
@@ -35,6 +36,102 @@ def _name_for_entity(conn: sqlite3.Connection, entity_id: str | None) -> str:
         if row is not None and row["name"]:
             return str(row["name"])
     return s.replace("-", " ").replace("_", " ").strip()
+
+
+def world_changes_since(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    since_time: str,
+    *,
+    since_seq: int = 0,
+) -> list[str]:
+    """Return player-visible world-change summary lines from events since `since_time` in O(k) time."""
+    now = get_meta(conn, "current_time", DEFAULT_START_TIME) or DEFAULT_START_TIME
+    rows = conn.execute(
+        """
+        SELECT seq, sim_time, event_type, actor_id, location_id, visibility, payload_json
+        FROM events
+        WHERE seq > ? AND sim_time >= ?
+          AND event_type IN (
+              'ship_departed', 'ship_arrived', 'ship_lost', 'ship_status_changed',
+              'person_died', 'notice_observed', 'trace_added', 'job_ended'
+          )
+        ORDER BY seq ASC
+        """,
+        (int(since_seq), since_time),
+    ).fetchall()
+    if not rows:
+        return []
+
+    player_row = conn.execute("SELECT location_id FROM people WHERE id = ?", (viewer_id,)).fetchone()
+    player_loc = str(player_row["location_id"]) if player_row is not None else ""
+    changes: list[str] = []
+    seen_change_keys: set[str] = set()
+
+    for r in rows:
+        etype = str(r["event_type"])
+        vis = str(r["visibility"] or "public")
+        actor = str(r["actor_id"] or "")
+        if vis == "system":
+            continue
+        if vis == "private" and actor != viewer_id:
+            continue
+        p = json.loads(r["payload_json"])
+        when_short = format_human_time(str(r["sim_time"] or now))
+        line: str | None = None
+
+        if etype == "ship_departed":
+            sname = _name_for_entity(conn, p.get("ship_id"))
+            line = f"{sname} departed on {when_short}."
+        elif etype == "ship_arrived":
+            sname = _name_for_entity(conn, p.get("ship_id"))
+            line = f"{sname} arrived on {when_short}."
+        elif etype == "ship_lost":
+            sname = _name_for_entity(conn, p.get("ship_id"))
+            line = f"{sname} was posted overdue and presumed lost ({when_short})."
+        elif etype == "ship_status_changed":
+            sname = _name_for_entity(conn, p.get("ship_id"))
+            st = str(p.get("status") or "")
+            if st in ("grounded", "lost", "departed", "arrived"):
+                line = f"{sname} status changed to {st} ({when_short})."
+        elif etype == "person_died":
+            dname = p.get("name") or _name_for_entity(conn, p.get("person_id"))
+            cause = p.get("official_cause")
+            line = (
+                f"{dname} died ({cause}) on {p.get('date') or when_short}."
+                if cause
+                else f"{dname} died on {p.get('date') or when_short}."
+            )
+        elif etype == "notice_observed":
+            if actor != viewer_id:
+                continue
+            txt = str(p.get("text") or "").strip()
+            if txt:
+                line = f"You noticed ({when_short}): {txt}"
+        elif etype == "trace_added":
+            t_vis = str(p.get("visibility") or "public")
+            t_place = str(p.get("place_id") or r["location_id"] or "")
+            if t_vis != "public":
+                continue
+            if p.get("channel") != "death_notice" and t_place and player_loc and t_place != player_loc:
+                continue
+            txt = str(p.get("summary") or p.get("title") or "").strip()
+            if txt:
+                line = f"Notice ({when_short}): {txt}"
+        elif etype == "job_ended" and p.get("status") == "expired":
+            if actor not in (viewer_id, "system", ""):
+                continue
+            jname = _name_for_entity(conn, p.get("job_id"))
+            line = f"Job offer expired ({when_short}): {jname}."
+
+        if line and line not in seen_change_keys:
+            seen_change_keys.add(line)
+            changes.append(line)
+
+    if not changes:
+        return []
+    projected = project_output_for_viewer(conn, viewer_id, {"changes": changes[-8:]}, storyteller=False)
+    return list(projected.get("changes") or [])
 
 
 def build_recap(

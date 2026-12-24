@@ -2601,7 +2601,7 @@ def _pressure_actors_for_npc_check(
             pid = resolve_ref(eff.get("by") or eff.get("person"), bindings, player_id)
             if isinstance(pid, str) and conn.execute("SELECT 1 FROM people WHERE id = ?", (pid,)).fetchone():
                 actors.add(pid)
-        elif etype == "contract_set" and str(eff.get("status", "")) == "signed":
+        elif etype == "contract_set" and str(eff.get("status", "")) in ("signed", "active"):
             for party in eff.get("parties") or []:
                 pid = resolve_ref(party, bindings, player_id)
                 if isinstance(pid, str) and conn.execute("SELECT 1 FROM people WHERE id = ?", (pid,)).fetchone():
@@ -3606,6 +3606,11 @@ def evaluate_action_conditions(
                         return False
                     continue
         if not evaluate_condition(conn, cond, bindings=bindings, sit_row=sit_row, player_id=player_id):
+            return False
+    # A dead or missing person cannot sign a contract, join a crew, or take a job.
+    for pid in _pressure_actors_for_npc_check(conn, action.get("effects", []), bindings, player_id):
+        p_row = conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone()
+        if p_row is None or p_row["status"] != "alive":
             return False
     return True
 

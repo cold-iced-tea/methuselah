@@ -2670,6 +2670,11 @@ _CERT_LORE_ONLY_IDS = frozenset({"dock-pass-flags", "course-exam-schedule"})
 _SCRIP_PRICE_RE = re.compile(r"\b(\d{2,4})\s+scrip\b", re.IGNORECASE)
 _NAMED_COURSE_RE = re.compile(r"\b(certificate|cert|course|exam|stamp|ticket)\b", re.IGNORECASE)
 _NAMED_JOB_RE = re.compile(r"\b(shift|job)\b", re.IGNORECASE)
+_TIME_OF_DAY_BUCKETS = ("morning", "afternoon", "evening", "night")
+_TIME_OF_DAY_WORD_RE = re.compile(
+    r"\b(morning|afternoon|evening|night|noon|midnight|lunch|dawn|dusk|breakfast|dinner|supper)\b",
+    re.IGNORECASE,
+)
 
 
 def validate_usable_skills_courses_and_jobs(
@@ -2731,14 +2736,15 @@ def validate_usable_skills_courses_and_jobs(
             if ujid not in jobs:
                 errors.append(f"course '{cid}': unlocks unknown job '{ujid}'")
 
-    # 4. Validate jobs (place, employer, skill, proof requirements, and >= 28 distinct shift events per shift job).
-    events_by_job: dict[str, set[str]] = {}
+    # 4. Validate jobs (place, employer, skill, proof requirements, and >= 62 eligible lowest-rank shift events per time-of-day bucket).
+    events_by_job_tod: dict[str, dict[str, set[str]]] = {}
     for pool_id, pool in sorted(pools.items()):
         jids = pool.get("job_ids") or []
         evs = pool.get("events") or []
         if not jids:
             errors.append(f"shift_events '{pool_id}': must declare non-empty job_ids")
         seen_in_pool: set[str] = set()
+        eligible_by_tod: dict[str, set[str]] = {b: set() for b in _TIME_OF_DAY_BUCKETS}
         for ev in evs:
             eid = ev.get("id")
             if not isinstance(eid, str) or not eid:
@@ -2747,11 +2753,31 @@ def validate_usable_skills_courses_and_jobs(
             if eid in seen_in_pool:
                 errors.append(f"shift_events '{pool_id}': duplicate event id '{eid}'")
             seen_in_pool.add(eid)
+            text_blob = f"{ev.get('text', '')} {ev.get('skilled_notice', '')}"
+            req_tod = ev.get("time_of_day")
+            if _TIME_OF_DAY_WORD_RE.search(text_blob) and not req_tod:
+                errors.append(
+                    f"shift_events '{pool_id}'.{eid}: names a time of day without a 'time_of_day' condition"
+                )
+            if req_tod:
+                allowed = [req_tod] if isinstance(req_tod, str) else list(req_tod)
+                bad_b = [b for b in allowed if b not in _TIME_OF_DAY_BUCKETS]
+                if bad_b:
+                    errors.append(f"shift_events '{pool_id}'.{eid}: invalid time_of_day bucket(s) {bad_b}")
+            else:
+                allowed = list(_TIME_OF_DAY_BUCKETS)
+            min_r = ev.get("min_rank")
+            if not min_r or min_r == "novice":
+                for b in allowed:
+                    if b in eligible_by_tod:
+                        eligible_by_tod[b].add(eid)
         for jid in jids:
             if jid not in jobs:
                 errors.append(f"shift_events '{pool_id}': references unknown job '{jid}'")
             else:
-                events_by_job.setdefault(jid, set()).update(seen_in_pool)
+                jmap = events_by_job_tod.setdefault(jid, {b: set() for b in _TIME_OF_DAY_BUCKETS})
+                for b in _TIME_OF_DAY_BUCKETS:
+                    jmap[b].update(eligible_by_tod[b])
 
     for jid, jdef in sorted(jobs.items()):
         if jdef.get("location_id") not in places:
@@ -2791,12 +2817,14 @@ def validate_usable_skills_courses_and_jobs(
                     errors.append(f"job '{jid}': requires unknown prior job '{cl['min_completed_jobs'].get('job_id')}'")
 
         if jdef.get("job_kind", "shift") == "shift" and jdef.get("repeatable"):
-            ev_count = len(events_by_job.get(jid, set()))
-            if ev_count < 28:
-                errors.append(
-                    f"job '{jid}': repeatable shift job has only {ev_count} shift events "
-                    f"(need >= 28 so two weeks never repeats)"
-                )
+            jmap = events_by_job_tod.get(jid, {b: set() for b in _TIME_OF_DAY_BUCKETS})
+            for b in _TIME_OF_DAY_BUCKETS:
+                ev_count = len(jmap[b])
+                if ev_count < 62:
+                    errors.append(
+                        f"job '{jid}': repeatable shift job has only {ev_count} lowest-rank shift events "
+                        f"for '{b}' (need >= 62 so a 31-day month never repeats)"
+                    )
 
     # 5. Cross-check common knowledge for named certificates/courses, jobs, prices, and places with no way to use them.
     common_dir = content_dir / "common"

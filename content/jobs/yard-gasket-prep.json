@@ -13,17 +13,6 @@
   "open_hours_required": true,
   "skill_id": "hull-and-seals",
   "difficulty": 1,
-  "events": [
-    {
-      "at_minute": 70,
-      "text": "Six trays of flange bolts sort by thread pitch and torque mark, wiping clean of old graphite grease.",
-      "fact": null
-    },
-    {
-      "at_minute": 185,
-      "text": "Fresh spare rings hang on the pegboard in size order while the yard air compressor drops back to idle.",
-      "fact": null
-    }
-  ],
+  "events": [],
   "notes": "Bench prep sorting bolts, trays, and spare rings at the repair yard. Four hours while open (06:00-22:00), 48 scrip, once a day."
 }

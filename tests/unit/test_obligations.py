@@ -325,6 +325,51 @@ class ObligationsAndVoyagesTests(unittest.TestCase):
             self.assertEqual(rebuilt_brief["place"]["id"], "wanjiru-counter")
             self.assertTrue(eng.check(storyteller=True)["ok"])
 
+    def test_dead_party_cannot_sign_situation_contract(self) -> None:
+        """Soak seed 50186 regression: a dead holder cannot enter a new charter contract."""
+        from methuselah.engine import RefusalError
+        from methuselah.operations import grant_claim
+
+        with self._new_engine("dead-contract-party") as eng:
+            # Teach player both required facts for arrange-rig-charter
+            with eng._write_tx():
+                grant_claim(
+                    eng.conn,
+                    eng.log,
+                    sim_time=eng._current_time(),
+                    person_id="kash",
+                    fact_id="kestrel4-occupation-lapse",
+                    source_type="document",
+                )
+                grant_claim(
+                    eng.conn,
+                    eng.log,
+                    sim_time=eng._current_time(),
+                    person_id="kash",
+                    fact_id="kestrel4-ravi-default",
+                    source_type="told_by",
+                    source_person_id="ravi-deshmukh",
+                )
+            eng.move("docks-concourse")
+            eng.move("hiring-hall")
+            # Available while holder ravi-deshmukh is alive
+            acts_before = [a["id"] for a in eng.act_list()["actions"]]
+            self.assertIn("arrange-rig-charter", acts_before)
+            # Holder dies
+            with eng._write_tx():
+                process_person_death(
+                    eng.conn,
+                    eng.log,
+                    sim_time=eng._current_time(),
+                    person_id="ravi-deshmukh",
+                    cause="vacuum",
+                )
+            acts_after = [a["id"] for a in eng.act_list()["actions"]]
+            self.assertNotIn("arrange-rig-charter", acts_after)
+            with self.assertRaises(RefusalError):
+                eng.propose_act("arrange-rig-charter")
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()
