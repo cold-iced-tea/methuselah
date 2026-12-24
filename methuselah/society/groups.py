@@ -82,12 +82,14 @@ TRADE_WEIGHTS = (
     ("unemployed", 8),
 )
 
-# Per-capita starting cash and deposit by means band
+# Per-capita starting checking (`money`) and savings (`deposit`) by means band
+# Both are REAL bank deposit liabilities of `bank_id` (no unbacked parallel cash pool!)
+# Tuned to match docs/economy-design.md: H_ns avg ~1,389 deposit, H_sh avg ~16,667 deposit
 MEANS_BANDS = {
-    "poor": (140, 0),
-    "modest": (420, 120),
-    "comfortable": (850, 950),
-    "wealthy": (1800, 4200),
+    "poor": (240, 120),
+    "modest": (560, 440),
+    "comfortable": (920, 1280),
+    "wealthy": (1800, 3200),
 }
 
 # Means distribution conditioned on home ring
@@ -117,6 +119,13 @@ class Cohort:
     proxy_company: str | None = None
     rent_per_day: int = 17
     wage_per_day: int = 44
+    bank_id: str = "ceres-credit"  # primary bank holding money + deposit + debt
+    debt: int = 0                  # exact loan liability owed to bank_id
+    drug_coverage: float = 1.0     # 0..1 long-life dose coverage (patients only)
+    on_drugs: bool = False         # true if cohort takes regular Earth maintenance doses
+    credit_score: int = 90         # 10..100 underwriting quality
+    missed_debt_months: int = 0
+    default_cooldown_months: int = 0
 
     @property
     def account_id(self) -> str:
@@ -248,6 +257,9 @@ def build_cohorts(
 
         if non_sh_cnt > 0:
             cid = cohort_key(ring, trade, age_band, means_band, False)
+            bank_id = "usna-finance" if ((idx * 7 + (0 if age_band == "young" else 3)) % 10 < 3) else "ceres-credit"
+            debt_pc = 480 if means_band == "poor" else (620 if means_band == "modest" else (720 if means_band == "comfortable" else 500))
+            on_drugs = means_band == "wealthy" or (ring == "outer" and age_band in ("mid", "old")) or (means_band == "comfortable" and age_band == "old")
             cohorts[cid] = Cohort(
                 id=cid,
                 ring=ring,
@@ -263,10 +275,16 @@ def build_cohorts(
                 serious=False,
                 rent_per_day=rent,
                 wage_per_day=wage,
+                bank_id=bank_id,
+                debt=non_sh_cnt * debt_pc,
+                on_drugs=on_drugs,
+                drug_coverage=1.0,
+                credit_score=68 if means_band == "poor" else (82 if means_band == "modest" else 92),
             )
 
         if sh_cnt > 0:
             cid = cohort_key(ring, trade, age_band, means_band, True)
+            bank_id = "usna-finance" if ((idx * 3 + 1) % 10 < 3) else "ceres-credit"
             # Serious families lean toward outer/middle/inner service-keepers (~38% of holders)
             serious = (ring in ("outer", "middle") and trade in ("civic", "power", "refinery", "clinic", "repair")) or (
                 age_band == "old" and rng.random() < 0.45
@@ -280,12 +298,17 @@ def build_cohorts(
                 shareholder=True,
                 count=sh_cnt,
                 employed=0 if trade == "unemployed" else sh_cnt,
-                money=sh_cnt * (base_cash + 240),
-                deposit=sh_cnt * (base_dep + 320),
+                money=sh_cnt * max(4000, base_cash * 3),
+                deposit=sh_cnt * max(12600, base_dep * 4),
                 shares=sh_cnt,
                 serious=serious,
                 rent_per_day=rent,
                 wage_per_day=wage,
+                bank_id=bank_id,
+                debt=sh_cnt * 5000,
+                on_drugs=True,
+                drug_coverage=1.0,
+                credit_score=90,
             )
 
     return cohorts
