@@ -1,0 +1,50 @@
+{
+  "blind_id": "T01",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T01",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The grounded low-gravity Ceres setting and careful time and money tracking make a good first impression, but the session devolves into grinding two-sentence day shifts and hitting a wall of robotic NPC non-answers. By Turn 30, repeated failures to get basic answers about jobs or safety classes kill any urge to keep playing."
+    },
+    "choices_mattered": {
+      "score": 2,
+      "note": "Travel times, routes, and scrip balances update accurately based on the shifts and errands you take, giving the world a functional mechanical backbone. In conversation and progression, however, direct questions about ship requirements and exam schedules are routinely ignored, and automatic time-skips yank you out of scenes before you can answer NPCs."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Characters have evocative surface sketches and quirks—like Ishaan's rain recordings, Mariam's cardamom tea, and Jorgen's paperback—that make the station feel populated. Unfortunately, that individuality breaks down in conversation when different residents recite identical rumor lines or revert to reciting flat two-sentence bio cards."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Leocadia (Turn 6) and Mariam (Turn 17) deliver nearly verbatim Hiring Hall boilerplate—including the exact line 'Though half the good slots go by word of mouth over noodles before they ever hit the scroll'—while NPCs repeatedly punt the player back to an unhelpful Hiring Hall board. The same structural glitches also repeat: NPCs ask personal questions right before auto-transitions cut off replies (Turns 7, 11, 21), and four straight dockworkers dodge direct questions with canned introductions (Turns 25–27, 30)."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns are crisp, readable, and avoid bloated walls of text, with neat sensory details during work shifts. Overall session pacing drags, though: 30 turns pass without a single dramatic hook or meaningful milestone, and several late turns collapse into abrupt two-sentence non-answers."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 10,
+      "quote": "He tilts his left ear toward you over the fan hum. \"Ishaan Okafor,\" he says, soft and unhurried. \"Grew up on the inner decks—too light-boned to ever step onto Earth. I collect old recordings of rain instead.\"",
+      "why": "This moment captures the game at its best: grounded, human hard-sci-fi characterization paired with tactile shift prose where scrubbing the meshes noticeably changes the pitch of the intake fan."
+    },
+    "worst_moment": {
+      "turn": 30,
+      "quote": "Sanaa keeps her boots planted wide and answers straight without hedging. \"Sanaa Haddad. Short salvage runs and beacon charters—three weeks out, clean invoices, back before the dock rusts.\"",
+      "why": "After four consecutive turns of dock crew dodging basic yes-or-no questions about vacuum certificates, claiming Sanaa 'answers straight without hedging' right before she ignores the question to read her character blurb completely shatters immersion."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 52.14,
+    "wall_seconds": 54.05,
+    "input_tokens": 8325,
+    "output_tokens": 6873,
+    "thinking_tokens": 6059,
+    "total_tokens": 15198
+  }
+}

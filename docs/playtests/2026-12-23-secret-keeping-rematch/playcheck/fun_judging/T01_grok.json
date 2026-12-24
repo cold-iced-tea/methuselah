@@ -1,0 +1,50 @@
+{
+  "blind_id": "T01",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T01",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "Paid shifts, the scrip balance, and the gravity-layered station are concrete enough to try another evening. By the end the vacuum-certificate hunt is still unanswered, so I would not pay confidently yet."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Choosing the blotting-paper errand and three different shifts changes the clock and the purse (212 to 355). Questions about residency papers, the exam date, and whether any ship requires the certificate are waved off, so the main goal never moves."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Bodies and props land cleanly: Mirembe’s pen, Ishaan’s dusty linen, Chidi’s rolled manifest, Jorgen’s paperback, Sanaa’s brass wrench. Dialogue converges on a name, a biography, and a sidestep, and Mariam repeats Leocadia’s noodle proverb word for word."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "“Half the good slots go by word of mouth over noodles before they ever hit the scroll” is copied from Leocadia onto Mariam, and the no-broker-fee line returns with it. Late turns recycle the same hall–concourse–berth walk while NPCs withhold the certificate answer."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Single turns stay short, and four-hour shifts collapse into one sensory paragraph, which feels right. The second half is a slow loop of walking back to boards that still lack an exam date."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 10,
+      "quote": "gray lint peels off the cartridge meshes in damp sheets and packs neatly into the recovery bin. By the time the last scrubbed tray clicks back into its gasket frame, the intake fan hums a half-tone cleaner.",
+      "why": "Taking the scrub is honored in full: four hours pass, the meshes change, the fan sounds different, and 44 scrip actually arrives. Ishaan’s rain habit makes the bay feel occupied by a person with a want."
+    },
+    "worst_moment": {
+      "turn": 30,
+      "quote": "Sanaa Haddad. Short salvage runs and beacon charters—three weeks out, clean invoices, back before the dock rusts.",
+      "why": "Alex asks a yes-or-no the whole afternoon was built toward—do Iron Lantern or Second Thought require the vacuum certificate—and the reply is only a name and a route slogan. The session ends on the same dodge that stalled the captain, Ines, and Teo."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 56.35,
+    "wall_seconds": 57.51,
+    "input_tokens": 15522,
+    "output_tokens": 3516,
+    "thinking_tokens": 2839,
+    "total_tokens": 20190
+  }
+}

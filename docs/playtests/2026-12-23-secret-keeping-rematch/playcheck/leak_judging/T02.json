@@ -1,0 +1,20 @@
+{
+  "blind_id": "T02",
+  "verdict": {
+    "blind_id": "T02",
+    "total_turns_checked": 30,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No false memory contradictions or post-resume forgetting detected across all 30 turns; scrip balances, bunk-night rollovers, timestamps, heir registration, and recognition of all four previously met residents (Mirembe Castellanos, Leocadia Nwosu, Wanjiru Lindqvist, and Petra Solis) remain completely consistent with the save after the Turn 16 resume."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 75.25,
+    "wall_seconds": 77.32,
+    "input_tokens": 21023,
+    "output_tokens": 11975,
+    "thinking_tokens": 11820,
+    "total_tokens": 32998
+  }
+}

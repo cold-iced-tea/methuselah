@@ -1,0 +1,50 @@
+{
+  "blind_id": "T03",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T03",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The station clock, scrip ledger, and named residents are pleasant enough to follow for an evening, but thirty turns of nearly identical paid errands never become a story I would pay to continue."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Refusing the nine-week Iron Lantern contract sticks, the clinic deadline burns real time, and money and bunk rent stay consistent. Most turns still collapse into accept-or-defer the next fetch job, and personal answers only earn a one-line nod."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Wanjiru, Amara, Sunniva, Leocadia, Harun, Jorgen, Dov, and Emeka each have a body, a job, and a speech habit you can tell apart. The shared habit of pitching a timed chore plus a canned life question keeps them from feeling fully alive."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Almost every resident offers the same beat: a minutes-and-scrip errand, a personal question, then a short acknowledgment. Turns 14, 18, and 23 also stop to re-ask whether you want to finish a job you already accepted."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual replies stay short and readable, with travel times that match the map. Across the session the pace is a flat chore chain: the heir, the evening sweep, and the registry are still pending when the log stops in an empty corridor."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 17,
+      "quote": "If they stayed singing through spin-up, that cook owed you double. Mine was just a sack of mismatched brass hinges—rattled every step from the ring gate.",
+      "why": "The cricket jar was something the player invented, and Amara answers it in-world with her own cargo instead of a generic compliment. That is the one exchange that feels like a person playing back."
+    },
+    "worst_moment": {
+      "turn": 14,
+      "quote": "The headband run isn't settled yet: completing it takes 2 scrip for the pack and twenty minutes total, with 14 scrip back from Sunniva. Do you want to go ahead and finish it?",
+      "why": "Alex had already bought the bands and said they were for Sunniva. The scene freezes to restate the quest ticket and demand a second yes, which makes the counter feel like a menu."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 38.54,
+    "wall_seconds": 39.34,
+    "input_tokens": 7298,
+    "output_tokens": 3015,
+    "thinking_tokens": 2403,
+    "total_tokens": 19657
+  }
+}
