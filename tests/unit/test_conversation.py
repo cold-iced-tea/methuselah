@@ -799,6 +799,60 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(d_price["outcome"], "answered")
         self.assertIn("6", d_price["topics"][0]["says"])
 
+    def test_natural_conversation_flow_fixes_from_player_audit(self) -> None:
+        """Regression tests for machine-like bugs found across five 12-line player conversations."""
+        db = self.scratch / "natural-flow.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        # 1. Wanjiru: asking about the young guy near the counter describes Tunde (not Wanjiru's self-intro),
+        #    declining a ship berth then asking about a counter shift returns the open counter shift,
+        #    and asking who the last hand on Patient Margin was prioritizes the person question over ship berth.
+        self.assertEqual(self._cli(db, "talk", "watchful", "--topic", "Any work going?").returncode, 0)
+        self.assertEqual(self._cli(db, "talk", "Wanjiru", "--topic", "I don't want a ship berth.").returncode, 0)
+        r_shift = self._cli(db, "talk", "Wanjiru", "--topic", "What about a counter shift?", json_mode=True)
+        d_shift = json.loads(r_shift.stdout)["data"]
+        self.assertEqual(d_shift["outcome"], "answered")
+        self.assertIn("counter shift", d_shift["topics"][0]["says"].lower())
+
+        r_guy = self._cli(db, "talk", "Wanjiru", "--topic", "Who's the young guy sitting near the counter?", json_mode=True)
+        d_guy = json.loads(r_guy.stdout)["data"]
+        self.assertEqual(d_guy["outcome"], "answered")
+        self.assertIn("young loader", d_guy["topics"][0]["says"].lower())
+        self.assertNotIn("keep the kettle hot", d_guy["topics"][0]["says"].lower())
+
+        r_last = self._cli(db, "talk", "Wanjiru", "--topic", "Who was the last hand on the Patient Margin?", json_mode=True)
+        d_last = json.loads(r_last.stdout)["data"]
+        self.assertNotIn("leaves friday", json.dumps(d_last["topics"]).lower())
+
+        # 2. Dov: after warming up via Wanjiru about the door, follow-up questions on gauges,
+        #    inspection, Petra's quote, and silence clause stay warm instead of snapping back to cold stranger lines!
+        self.assertEqual(self._cli(db, "move", "old-company-decks-3").returncode, 0)
+        r_d1 = self._cli(db, "talk", "lean", "--topic", "Wanjiru sent me about the door.", json_mode=True)
+        self.assertIn("0.2", r_d1.stdout)
+        r_d2 = self._cli(db, "talk", "Dov Amadi", "--topic", "What did the gauges show?", json_mode=True)
+        self.assertIn("gauge readings", json.loads(r_d2.stdout)["data"]["topics"][0]["says"].lower())
+        r_d3 = self._cli(db, "talk", "Dov Amadi", "--topic", "Was the inspection on file done in vacuum?", json_mode=True)
+        self.assertIn("pressurized", json.loads(r_d3.stdout)["data"]["topics"][0]["says"].lower())
+        r_d4 = self._cli(db, "talk", "Dov Amadi", "--topic", "What did Petra quote for a new seal?", json_mode=True)
+        self.assertIn("1,900", json.loads(r_d4.stdout)["data"]["topics"][0]["says"])
+        r_d5 = self._cli(db, "talk", "Dov Amadi", "--topic", "Why won't you put your name on a report?", json_mode=True)
+        self.assertIn("1,400", json.loads(r_d5.stdout)["data"]["topics"][0]["says"])
+
+        # 3. Ines: repeating "Who was the last hand?" after declining a ship berth is `repeated` (not cert pitch),
+        #    and asking "Any day work on the docks?" after declining ship berth gives no_answer + Hiring Hall.
+        self.assertEqual(self._cli(db, "move", "wanjiru-counter").returncode, 0)
+        self.assertEqual(self._cli(db, "wait", "90m", "--through").returncode, 0)
+        self.assertEqual(self._cli(db, "talk", "Ines Barrow", "--topic", "Who was the last hand?").returncode, 0)
+        self.assertEqual(self._cli(db, "talk", "Ines Barrow", "--topic", "No thanks, I'm not signing onto a ship.").returncode, 0)
+        r_irep = self._cli(db, "talk", "Ines Barrow", "--topic", "Who was the last hand?", json_mode=True)
+        self.assertEqual(json.loads(r_irep.stdout)["data"]["outcome"], "repeated")
+        r_iday = self._cli(db, "talk", "Ines Barrow", "--topic", "Any day work on the docks?", json_mode=True)
+        d_iday = json.loads(r_iday.stdout)["data"]
+        self.assertEqual(d_iday["outcome"], "no_answer")
+        self.assertEqual(d_iday["direction"]["next_step"]["where"], "Hiring Hall")
+
 
 if __name__ == "__main__":
     unittest.main()

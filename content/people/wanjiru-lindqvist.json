@@ -443,8 +443,7 @@
         "self",
         "wanjiru",
         "name",
-        "you",
-        "counter"
+        "you"
       ],
       "says": "Wanjiru. I keep the kettle hot, lend what I can afford to lose, and remember who pays a bowl back.",
       "when": [
@@ -1060,7 +1059,11 @@
         "loader",
         "boy",
         "kid",
-        "parcel"
+        "parcel",
+        "young",
+        "young guy",
+        "guy",
+        "lad"
       ],
       "says": "Tunde Bhatt. Good legs, thin wallet, runs parcels for me off shift.",
       "when": [
@@ -1100,7 +1103,11 @@
         "loader",
         "boy",
         "kid",
-        "parcel"
+        "parcel",
+        "young",
+        "young guy",
+        "guy",
+        "lad"
       ],
       "says": "Tunde Bhatt. Good legs, thin wallet, runs parcels for me off shift. He goes quiet every time someone names an outgoing berth—and I doubt his mother knows.",
       "when": [

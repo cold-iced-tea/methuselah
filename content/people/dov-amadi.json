@@ -397,6 +397,11 @@
                 "type": "person_knows",
                 "person": "$player",
                 "fact": "pm-seal-quote-deferred"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-leaking-vacuum"
               }
             ]
           }
@@ -444,6 +449,11 @@
               "type": "person_knows",
               "person": "$player",
               "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
             }
           ]
         }
@@ -458,7 +468,10 @@
         "pay",
         "1400",
         "money",
-        "owed"
+        "owed",
+        "report",
+        "name off",
+        "anonymous"
       ],
       "says": "\"My pay is between me and the hiring ledger.\" His voice stays flat and low.",
       "when": [
@@ -495,6 +508,11 @@
                 "type": "person_knows",
                 "person": "$player",
                 "fact": "pm-seal-quote-deferred"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-leaking-vacuum"
               }
             ]
           }
@@ -509,7 +527,10 @@
         "pay",
         "1400",
         "money",
-        "owed"
+        "owed",
+        "report",
+        "name off",
+        "anonymous"
       ],
       "says": "They still owe me 1,400 from the last trip, and they put a silence clause under my thumb. My name goes to the captain, that money evaporates.",
       "when": [
@@ -544,6 +565,11 @@
               "type": "person_knows",
               "person": "$player",
               "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
             }
           ]
         }
@@ -592,6 +618,11 @@
                 "type": "person_knows",
                 "person": "$player",
                 "fact": "pm-seal-quote-deferred"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-leaking-vacuum"
               }
             ]
           }
@@ -638,6 +669,11 @@
               "type": "person_knows",
               "person": "$player",
               "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
             }
           ]
         }
@@ -688,6 +724,11 @@
                 "type": "person_knows",
                 "person": "$player",
                 "fact": "pm-seal-quote-deferred"
+              },
+              {
+                "type": "person_knows",
+                "person": "$player",
+                "fact": "pm-seal-leaking-vacuum"
               }
             ]
           }
@@ -748,6 +789,11 @@
               "type": "person_knows",
               "person": "$player",
               "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
             }
           ]
         }
@@ -803,6 +849,11 @@
               "type": "person_knows",
               "person": "$player",
               "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
             }
           ]
         }
@@ -863,6 +914,11 @@
               "type": "person_knows",
               "person": "$player",
               "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
             }
           ]
         }
@@ -916,6 +972,11 @@
               "type": "person_knows",
               "person": "$player",
               "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
             }
           ]
         }
@@ -986,6 +1047,11 @@
               "type": "person_knows",
               "person": "$player",
               "fact": "pm-seal-quote-deferred"
+            },
+            {
+              "type": "person_knows",
+              "person": "$player",
+              "fact": "pm-seal-leaking-vacuum"
             }
           ]
         }
