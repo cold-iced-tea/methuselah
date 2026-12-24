@@ -440,7 +440,7 @@ def check_db_invariants(db_path: Path) -> list[Violation]:
                 # Must have a pending return / outcome / situation_default due event so ship is not stranded forever!
                 has_return = False
                 for d in pending_due:
-                    if d["kind"] in ("ship_carrier_arrive", "voyage_outcome", "situation_default", "scheduled_effects"):
+                    if d["kind"] in ("ship_carrier_arrive", "ship_voyage_arrive", "ship_independent_arrive", "voyage_outcome", "situation_default", "scheduled_effects"):
                         if sid in d["id"] or sid in d["payload_json"]:
                             has_return = True
                             break
@@ -727,8 +727,15 @@ def check_db_invariants(db_path: Path) -> list[Violation]:
                                     f"active player {apid} status reports locked bunk with place_id=None: {bunk_obj}",
                                 )
                             )
-                # Frozen bunk tick after returning from voyage: on station with nights_left > 0 but no pending bunk_night_tick
-                if ap["ship_id"] is None and int(ap["bunk_nights_left"] or 0) > 0:
+                # Frozen bunk tick after returning from voyage: on station (not aboard ship or active salvage) with nights_left > 0
+                on_active_salvage = (
+                    conn.execute(
+                        "SELECT 1 FROM salvage_runs WHERE player_id = ? AND status = 'active' LIMIT 1",
+                        (apid,),
+                    ).fetchone()
+                    is not None
+                )
+                if ap["ship_id"] is None and not on_active_salvage and int(ap["bunk_nights_left"] or 0) > 0:
                     has_tick = any(
                         d["kind"] == "bunk_night_tick" and d["id"].startswith(f"bunk:{apid}:")
                         for d in pending_due

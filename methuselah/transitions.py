@@ -711,7 +711,7 @@ def _ship_has_pending_departure(conn: sqlite3.Connection, ship_id: str) -> bool:
             if not sid:
                 continue
             srow = conn.execute("SELECT template_id, bindings_json, resolved FROM situations WHERE id = ?", (sid,)).fetchone()
-            if srow is not None and not srow["resolved"] and str(srow["template_id"]) == "leaking-cargo-seal":
+            if srow is not None and not srow["resolved"]:
                 try:
                     sb = json.loads(srow["bindings_json"] or "{}")
                 except (ValueError, TypeError):

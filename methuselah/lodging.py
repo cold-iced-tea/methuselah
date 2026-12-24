@@ -821,11 +821,24 @@ def verify_lodging(conn: sqlite3.Connection) -> list[str]:
                 errors.append(
                     f"Lodging invariant: person '{pid}' has no bunk_place_id but is marked locked/overdue"
                 )
-        # 2. Living active player on station with paid bunk nights MUST have a pending bunk_night_tick.
+        # 2. Living active player on station (not aboard ship or on an active salvage run)
+        #    with paid bunk nights MUST have a pending bunk_night_tick.
+        on_salvage = False
+        try:
+            on_salvage = (
+                conn.execute(
+                    "SELECT 1 FROM salvage_runs WHERE player_id = ? AND status = 'active' LIMIT 1",
+                    (pid,),
+                ).fetchone()
+                is not None
+            )
+        except sqlite3.OperationalError:
+            on_salvage = False
         if (
             int(p["is_player"] or 0) == 1
             and p["status"] == "alive"
             and p["ship_id"] is None
+            and not on_salvage
             and p["bunk_place_id"]
             and nights > 0
         ):

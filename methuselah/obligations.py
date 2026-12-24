@@ -3693,6 +3693,7 @@ def verify_obligations(conn: sqlite3.Connection) -> list[str]:
                           'voyage_outcome',
                           'ship_carrier_arrive',
                           'ship_voyage_arrive',
+                          'ship_independent_arrive',
                           'scheduled_effects',
                           'situation_default',
                           'situation_pressure'

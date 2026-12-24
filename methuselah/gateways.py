@@ -543,7 +543,6 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
 
     from methuselah.courses import on_person_dies_courses
     from methuselah.details_and_requests import close_person_threads_on_unavailable, on_heir_takeover
-    from methuselah.improvise import release_appointments_and_promises_for_person
     from methuselah.lives import (
         on_person_becomes_player_lives,
         on_person_disembarks_ship_lives,
@@ -568,6 +567,11 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         on_person_dies_skills_and_apprenticeships,
     )
     from methuselah.time_flow import on_person_boards_ship_shifts, on_person_dies_shifts
+    from methuselah.transitions import (
+        on_person_becomes_player_appointments_and_promises,
+        on_person_boards_ship_appointments_and_promises,
+        on_person_dies_appointments_and_promises,
+    )
 
     # 1. Active salvage runs
     register_open_thing(
@@ -616,29 +620,26 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         name="promises",
         table_or_kind="promises",
         owner_module="methuselah.improvise",
-        on_death=lambda conn, log, *, person_id, sim_time, reason, context: release_appointments_and_promises_for_person(
+        on_death=lambda conn, log, *, person_id, sim_time, reason, context: on_person_dies_appointments_and_promises(
             conn,
             log,
             person_id=person_id,
-            transition="missing" if reason == "person_missing" else "died",
             sim_time=sim_time,
-            reason=reason,
+            reason=reason or "person_died",
         ),
-        on_departure=lambda conn, log, *, person_id, sim_time, reason, context: release_appointments_and_promises_for_person(
+        on_departure=lambda conn, log, *, person_id, sim_time, reason, context: on_person_boards_ship_appointments_and_promises(
             conn,
             log,
             person_id=person_id,
-            transition="boarded",
+            ship_id=str(context.get("ship_id") or "second-thought"),
             sim_time=sim_time,
-            reason=reason or "boarded_ship",
         ),
-        on_takeover=lambda conn, log, *, person_id, sim_time, reason, context: release_appointments_and_promises_for_person(
+        on_takeover=lambda conn, log, *, person_id, sim_time, reason, context: on_person_becomes_player_appointments_and_promises(
             conn,
             log,
             person_id=person_id,
-            transition="became_player",
+            previous_player_id=context.get("previous_player_id"),
             sim_time=sim_time,
-            reason="became_player",
         ),
     )
 
