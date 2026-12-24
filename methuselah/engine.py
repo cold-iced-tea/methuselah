@@ -2474,6 +2474,11 @@ class Engine:
             out = build_board_for_place(self.conn, place_id=place_id, sim_time=now, category=category, compact=False)
             return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
 
+    def passerby_meet(self, *, role: str = "", detail: str = "") -> dict[str, Any]:
+        """Promote a lingering passer-by at the current place into a named resident with hours."""
+        from methuselah.passersby import promote_passerby
+        return promote_passerby(self, role=role, detail=detail)
+
     def resolve_promise(self, promise_id: str, *, status: str, note: str = "") -> dict[str, Any]:
         if status not in ("kept", "broken"):
             raise RefusalError(f"Invalid promise status: {status}")
@@ -3418,6 +3423,8 @@ class Engine:
             if not counterparty or not title:
                 raise RefusalError("Specify an existing contract ID or --with and --title")
             cp = self._resolve_person(counterparty, prefer_here=True)
+            from methuselah.passersby import refuse_if_passerby_gain
+            refuse_if_passerby_gain(self.conn, str(cp["id"]), verb="contract")
             try:
                 due_at = add_duration_spec(now, due) if due else None
             except ValueError as exc:
@@ -3468,6 +3475,8 @@ class Engine:
                 if row["counterparty_id"] and signer["id"] != row["counterparty_id"]:
                     raise RefusalError(f"{signer['name']} is not an authorized signer for '{contract_id}'")
                 now = self._current_time()
+                from methuselah.passersby import refuse_if_passerby_gain
+                refuse_if_passerby_gain(self.conn, str(signer["id"]), verb="contract")
                 signer_loc, _ = effective_person_location(self.conn, signer, now)
                 if signer_loc != player["location_id"]:
                     raise RefusalError(f"{signer['name']} is not here to sign '{contract_id}'")

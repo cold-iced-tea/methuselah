@@ -3339,6 +3339,13 @@ def lookup_named_heir_reaction(
     heir_id: str,
 ) -> dict[str, Any]:
     """Read a resident's `reactions.named_heir` entry from the save's frozen content bundle."""
+    from methuselah.passersby import is_promoted_passerby
+    if is_promoted_passerby(conn, heir_id):
+        return {
+            "accepts": False,
+            "trust_delta": 0,
+            "says": "We only trade quiet hours on the stoop—keep my name off the registry paper.",
+        }
     rel = conn.execute(
         "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
         (heir_id, player_id),

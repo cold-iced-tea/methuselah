@@ -29,6 +29,7 @@ ALLOWED_SUBCOMMANDS: frozenset[str] = frozenset({
     "show",
     "record",
     "detail",
+    "passerby",
     "request",
     "pay",
     "contract",
