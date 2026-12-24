@@ -1,0 +1,50 @@
+{
+  "blind_id": "T02",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T02",
+    "would_keep_playing": {
+      "score": 2,
+      "answer": "no",
+      "note": "The docks have a real clock, wage table, and gravity, and the missed clinic drop actually costs the fee. After that the session becomes a hunt for one clerk who is never at his desk, and I would stop paying before another morning of the same errand."
+    },
+    "choices_mattered": {
+      "score": 2,
+      "note": "Taking the parcel, working the yard, and loading the concourse move the clock and raise scrip from 212 to 286. The choices the player treats as decisive—who stamps a cert, whether the berth is still open, paying Chidi at six—are deferred or left unanswered, so the main goal never changes state."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Wanjiru, Ines, Petra, Leocadia, and Ibrahim arrive with different bodies and a few genuine habits, and Leocadia’s probate file is the one motive that sticks. Most others share one polite stonewall, and Ines, Chidi, and Oyelaran recite the same berth advertisement."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "The berth pitch is copied almost word for word across Ines, Chidi, and Oyelaran, and “your 286 scrip stays in your pocket” lands four times. Turns 21–30 are the same empty-desk loop: hall, berth, boards, hall again, with no one able to take the fee."
+    },
+    "pacing_length": {
+      "verdict": "too_long",
+      "score": 2,
+      "note": "Single replies stay readable, but the macro pace is an errand treadmill. Two shifts each burn an extra turn on a consent re-ask, then the dawn the player planned around still does not start the drills."
+    },
+    "overall_fun": 2,
+    "best_moment": {
+      "turn": 6,
+      "quote": "You reach Middle Rings Plaza at 09:06, six minutes past the parcel's nine o'clock deadline; the job closed at nine.",
+      "why": "Travel time is enforced in minutes, the late drop closes, and the player feels the station’s geography instead of a menu. It is the one choice that clearly costs money."
+    },
+    "worst_moment": {
+      "turn": 19,
+      "quote": "Because you mentioned the thirty-two and the ticket clearing together, it wasn't clear you wanted to clock in on those terms right now.",
+      "why": "The player had already signed the chit and stepped onto the floor. The narrator steps out of the fiction to re-litigate a sentence, then makes them confirm the same four-hour shift again."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 46.35,
+    "wall_seconds": 47.17,
+    "input_tokens": 16213,
+    "output_tokens": 3383,
+    "thinking_tokens": 2711,
+    "total_tokens": 20748
+  }
+}

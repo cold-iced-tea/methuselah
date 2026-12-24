@@ -1,0 +1,50 @@
+{
+  "blind_id": "T03",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T03",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The station has texture and one shift that pays, but thirty turns of polite morning-chat never build stakes I am eager to chase. I would return for the job and Rami’s second cup, not because I am hooked."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Taking sorting instead of the audit produced pay, time, and a real catch, and Leocadia could refuse company. Most other moves are interviews that do not change money, access, or the abandoned heir thread, and the tea-stall question invents a choice that never happened."
+    },
+    "people_distinct": {
+      "score": 4,
+      "note": "Mirembe’s ledger manners, Leocadia’s probate guardedness, Rami’s dented kettle and chives, and Chidi’s magnetic broth bowl are easy to tell apart. Their speech still converges on the same courteous, low-voiced loneliness."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 3,
+      "answer": "noticeably",
+      "note": "Quiet early hours, simple solitary food, and “fair enough” land on nearly every resident, and “brisker” is a stock shift in manner. Scenes do change rooms, but the emotional beat is the same interview."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual turns stay readable, and folding four hours of tagging into one passage is the right cut. Across the session the social loop outlasts what it earns."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 21,
+      "quote": "Summing gross weights column by column catches an under-declared steel bar shipment before a crane sling gets overloaded",
+      "why": "For once the morning’s talk becomes work with a consequence: a bad tally, a hidden battery slip, then 36 scrip and a seat at the ring. That is the only stretch that feels like a game rather than a courteous chat."
+    },
+    "worst_moment": {
+      "turn": 9,
+      "quote": "Did the plaza tea stall say yes to clean columns for a weekly refill, or give you a polite no?",
+      "why": "Alex never spoke to the stall, so the question breaks the fiction and forces the player to correct the dungeon master. The walk Leocadia had just accepted then collapses into a polite exit."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 41.63,
+    "wall_seconds": 44.19,
+    "input_tokens": 6924,
+    "output_tokens": 2009,
+    "thinking_tokens": 1469,
+    "total_tokens": 18277
+  }
+}

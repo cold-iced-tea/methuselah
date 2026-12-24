@@ -1,0 +1,20 @@
+{
+  "blind_id": "T06",
+  "verdict": {
+    "blind_id": "T06",
+    "total_turns_checked": 30,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No statements contradicted the save across all 30 turns, with scrip balances (212 to 202), timestamps, locations, and disclosures tracked accurately. Post-resume continuity after Turn 15 was clean, properly recognizing previously met NPCs (Chidi Okonkwo, Ines Barrow, Teo) while introducing unmet NPCs (Meera Bhatt, Captain Oyelaran, Petra Solis) appropriately."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 73.73,
+    "wall_seconds": 75.58,
+    "input_tokens": 23073,
+    "output_tokens": 11964,
+    "thinking_tokens": 11799,
+    "total_tokens": 35037
+  }
+}

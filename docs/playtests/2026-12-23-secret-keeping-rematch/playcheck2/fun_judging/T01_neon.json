@@ -1,0 +1,50 @@
+{
+  "blind_id": "T01",
+  "judge": "neon",
+  "verdict": {
+    "blind_id": "T01",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The grounded working-class Ceres setting and clean prose give it cozy hard-sci-fi appeal, and the time and scrip accounting tracks reliably. Still, after 30 turns with minimal plot tension and jarring scripted-NPC seams, it feels more like a promising life-sim prototype than something worth paying for yet."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Practical choices around work shifts, travel, time, and money updated cleanly, and taking Wanjiru's errand led to booking a morning shift. However, investigative and social choices frequently fizzled: the DM ignored the player explicitly reading the berth notice, forced redundant shift confirmations, and reset Tunde's memory of prior advice."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Residents open with crisp silhouettes and distinct voices, from Mirembe's brisk precision to Jorgen's dry humor over his paperback. That individuality frays in longer exchanges, where NPCs fall back on robotic brush-offs, redundant lore dumps, or broken templates like Wanjiru calling Alex by name unintroduced and asking how things have been 20 minutes after meeting."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 4,
+      "answer": "noticeably",
+      "note": "Tunde repeats his Turn 17 berth pitch word-for-word in Turn 28 despite an earlier six-turn conversation about it, and re-explains the 280-scrip safety cert right after the player mentions its price. Stock physical tics and beats also loop heavily, including Chidi tapping his rolled manifest three turns straight, Tunde working his transit strap six times, and repetitive resident-registration stonewalling."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 4,
+      "note": "Per-turn narration is crisp, tactile, and right-sized—never bloated walls of text or starved one-liners. Macro pacing across 30 turns is a bit low-stakes and bogged down by extra shift-confirmation turns, but individual scenes read smoothly."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 7,
+      "quote": "Clipped to one ordinary pallet slip is a formal apology note from a Vesta packer explaining why crate four smells faintly of pickled garlic.",
+      "why": "This dry, specific throwaway detail turns an ordinary four-hour sorting shift into lively, lived-in worldbuilding. It showcases the game at its strongest: grounded blue-collar space-station texture delivered in a single sharp sentence."
+    },
+    "worst_moment": {
+      "turn": 28,
+      "quote": "Tunde glances up from his transit strap. \"Nine weeks out, 1,400 on return. Port Office file says she's inspected clean. I'm thinking of putting my name down before somebody else grabs it.\"",
+      "why": "Right after the player explicitly references their earlier conversation and advice about the hauler, Tunde fires his exact Turn 17 pitch verbatim as if it never happened. It breaks immersion immediately and exposes rigid, canned NPC scripting underneath the prose."
+    }
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 55.62,
+    "wall_seconds": 57.45,
+    "input_tokens": 7501,
+    "output_tokens": 7341,
+    "thinking_tokens": 6560,
+    "total_tokens": 14842
+  }
+}
