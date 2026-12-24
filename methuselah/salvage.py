@@ -24,6 +24,7 @@ from methuselah.gateways import (
     pay_or_charge,
     require_acting_person,
     resolve_acting_official,
+    sanitize_official_prose,
 )
 from methuselah.ledger import account_balance
 from methuselah.operations import RefusalError
@@ -511,6 +512,60 @@ def on_person_dies_salvage_tickets(
             payload={"ticket_id": str(r["id"]), "status": "expired", "reason": reason},
         )
     return len(rows)
+
+
+def on_person_dies_salvage_grants(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    sim_time: str,
+    reason: str = "person_died",
+) -> int:
+    """Record any pending delayed salvage insurer grant as an open estate receivable obligation.
+
+    Ensures unpaid estate creditors wait for the maturing 72h grant (instead of defaulting early)
+    and that the grant routes cleanly through the deceased's estate when the timer fires.
+    """
+    from methuselah.obligations import create_obligation
+
+    rows = conn.execute(
+        """
+        SELECT id, due_time, payload_json FROM due_events
+        WHERE status = 'pending' AND kind = 'salvage_post_return_grant'
+        ORDER BY due_time ASC, id ASC
+        """
+    ).fetchall()
+    created = 0
+    for r in rows:
+        try:
+            gp = json.loads(r["payload_json"] or "{}")
+        except (ValueError, TypeError):
+            continue
+        if str(gp.get("player_id") or "") != person_id:
+            continue
+        amt = int(gp.get("amount_scrip") or 0)
+        if amt <= 0:
+            continue
+        obl_id = f"obl:{r['id']}"
+        existing = conn.execute("SELECT id FROM obligations WHERE id = ?", (obl_id,)).fetchone()
+        if existing is not None:
+            continue
+        create_obligation(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            obligation_id=obl_id,
+            kind="salvage_insurer_grant",
+            payer_id="external:cargo-settlement",
+            payee_id=person_id,
+            amount=amt,
+            due_kind="manual",
+            due_at=str(r["due_time"]),
+            reason=str(gp.get("description") or f"Delayed salvage insurer reimbursement ({reason})"),
+        )
+        created += 1
+    return created
 
 
 # ---------- Live Ceres Water Market ----------
@@ -1448,6 +1503,23 @@ def execute_yard_strip(
     advance_fn(add_duration(sim_time, minutes=mins), reason=f"salvage_strip:{lot['id']}")
     after_time = get_meta(conn, "current_time") or add_duration(sim_time, minutes=mins)
 
+    # Re-check liveness, on-station presence, location, and supervisor availability after time passes
+    p_after = conn.execute("SELECT status, ship_id, location_id FROM people WHERE id = ?", (player_id,)).fetchone()
+    if (
+        p_after is None
+        or str(p_after["status"]) != "alive"
+        or p_after["ship_id"] is not None
+        or str(p_after["location_id"]) != SALVAGE_YARD_PLACE_ID
+    ):
+        raise RefusalError("Yard strip could not finish because you are no longer on station at Repair Yard.")
+    require_acting_person(
+        conn,
+        SALVAGE_SUPERVISOR_ID,
+        sim_time=after_time,
+        required_office="salvage_supervisor",
+        action_label="settle yard salvage stripping",
+    )
+
     sk_id = str(lot["skill_id"])
     rk_before = effective_skill_rank(conn, player_id, sk_id, after_time)
     is_skilled = RANK_ORDER.get(rk_before, 0) >= RANK_ORDER["hand"]
@@ -1584,6 +1656,7 @@ def execute_inspect_filing(
     wreck = _resolve_wreck(conn, wreck_query)
     advance_fn(add_duration(sim_time, minutes=15), reason=f"salvage_filing:{wreck['id']}")
     after_time = get_meta(conn, "current_time") or add_duration(sim_time, minutes=15)
+    assert_on_station_for_action(conn, str(player_row["id"]), action_label="read salvage filings")
     filing = wreck.get("official_filing") or {}
     event_log.append(
         sim_time=after_time,
@@ -2205,6 +2278,7 @@ def execute_decide_find(
     player_id = str(player_row["id"])
     payout = int(ch.get("payout_scrip", 0))
     record_note = str(ch.get("record_note") or "")
+    clean_choice_summary = sanitize_official_prose(conn, str(ch.get("summary") or ""), sim_time=sim_time)
     event_log.append(
         sim_time=sim_time,
         event_type="salvage_find_resolved",
@@ -2221,7 +2295,7 @@ def execute_decide_find(
             "payout_scrip": payout,
             "record_note": record_note,
             "trust_deltas": dict(ch.get("trust_deltas") or {}),
-            "summary": str(ch.get("summary") or ""),
+            "summary": clean_choice_summary,
         },
     )
     return {
@@ -2229,7 +2303,7 @@ def execute_decide_find(
         "choice_id": str(ch["id"]),
         "choice_kind": str(ch.get("kind") or ""),
         "settled_on_return_scrip": payout,
-        "summary": str(ch.get("summary") or ""),
+        "summary": clean_choice_summary,
         "run": active_run_view(conn, player_id, sim_time),
     }
 
@@ -2339,14 +2413,16 @@ def execute_return_from_wreck(
         if payout == 0 and isinstance(delayed_grant, dict) and int(delayed_grant.get("amount_scrip") or 0) > 0:
             delay_h = max(24, int(delayed_grant.get("delay_hours") or 72))
             due_iso = add_duration(after_time, minutes=delay_h * 60)
+            grant_due_id = f"salvage_grant:{player_id}:{wreck['id']}:{fid}:{cid}"
             schedule_due_event(
                 event_log,
-                due_id=f"salvage_grant:{player_id}:{wreck['id']}:{fid}:{cid}",
+                due_id=grant_due_id,
                 due_time=due_iso,
                 kind="salvage_post_return_grant",
                 priority=PRIORITY_OBLIGATION,
                 sim_time=after_time,
                 payload={
+                    "due_id": grant_due_id,
                     "player_id": player_id,
                     "wreck_id": wreck["id"],
                     "find_id": fid,
@@ -2377,7 +2453,7 @@ def execute_return_from_wreck(
             "choice_id": cid,
             "choice_kind": str(fr["choice_kind"]),
             "payout_scrip": payout,
-            "summary": str(ch_def.get("summary") or ""),
+            "summary": sanitize_official_prose(conn, str(ch_def.get("summary") or ""), sim_time=after_time),
             "record_note": str(fr["record_note"] or ""),
         })
 
@@ -2396,7 +2472,13 @@ def execute_return_from_wreck(
             location_id=SALVAGE_EXCHANGE_PLACE_ID,
             source="salvage_probate",
         )
-        probate_note = "You honoured the probate order and left the cabin seal untouched; Naomi Keller logs a clean chain of custody."
+        _naomi_ok, naomi_actor_label = resolve_acting_official(
+            conn,
+            "naomi-keller",
+            office_title="Claims Exchange",
+            sim_time=after_time,
+        )
+        probate_note = f"You honoured the probate order and left the cabin seal untouched; {naomi_actor_label} logs a clean chain of custody."
 
     # Settle suit/clinic damage bill (capped at player's balance so balance never goes negative)
     damage_bill = int(run["damage_scrip"] or 0)
@@ -2526,23 +2608,54 @@ def handle_due_event_salvage_post_return_grant(
     payload: dict[str, Any],
     sim_time: str,
 ) -> None:
-    """Process an independent delayed insurer/family settlement through the money gateway (never attached to the choice)."""
+    """Process an independent delayed insurer/family settlement through the money/estate gateway.
+
+    If the player died before maturity, pays the linked estate receivable obligation (settling unpaid
+    estate creditors first, then probate hold / living heir / public auction) and finalises the estate.
+    """
+    from methuselah.obligations import finalize_estate_if_closed, pay_obligation
+
     pid = str(payload.get("player_id") or "")
     amt = int(payload.get("amount_scrip") or 0)
     if not pid or amt <= 0:
         return
     prow = conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone()
-    if prow is None or str(prow["status"]) != "alive":
+    if prow is None:
         return
-    pay_or_charge(
-        conn,
-        event_log,
-        sim_time=sim_time,
-        from_account="external:cargo-settlement",
-        to_account=pid,
-        amount=amt,
-        description=str(payload.get("description") or "Independent salvage filing reimbursement"),
-        entry_type="salvage_insurer_grant",
-        actor_id="system",
-        location_id=SALVAGE_EXCHANGE_PLACE_ID,
+    desc = str(payload.get("description") or "Independent salvage filing reimbursement")
+    due_id = str(
+        payload.get("due_id")
+        or f"salvage_grant:{pid}:{payload.get('wreck_id')}:{payload.get('find_id')}:{payload.get('choice_id')}"
     )
+    obl_id = f"obl:{due_id}"
+    open_obl = conn.execute(
+        "SELECT id FROM obligations WHERE id = ? AND status = 'open'",
+        (obl_id,),
+    ).fetchone()
+    if open_obl is not None:
+        pay_obligation(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            obligation_id=obl_id,
+            description=desc,
+            entry_type="salvage_insurer_grant",
+            actor_id="system",
+            location_id=SALVAGE_EXCHANGE_PLACE_ID,
+        )
+    else:
+        pay_or_charge(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            from_account="external:cargo-settlement",
+            to_account=pid,
+            amount=amt,
+            description=desc,
+            entry_type="salvage_insurer_grant",
+            actor_id="system",
+            location_id=SALVAGE_EXCHANGE_PLACE_ID,
+            route_dead_payee=True,
+        )
+    if str(prow["status"]) != "alive":
+        finalize_estate_if_closed(conn, event_log, sim_time=sim_time, person_id=pid)

@@ -23,7 +23,7 @@ from methuselah.clock import (
     seconds_between,
 )
 from methuselah.events import EventLog, canonical_json
-from methuselah.gateways import change_trust, pay_or_charge, post_balanced_ledger
+from methuselah.gateways import SHIP_ARRIVAL_EVENT_KINDS, change_trust, pay_or_charge, post_balanced_ledger
 from methuselah.ledger import account_balance
 from methuselah.lodging import default_opening_lodging, schedule_initial_bunk_tick
 from methuselah.operations import RefusalError, ensure_account
@@ -319,15 +319,23 @@ def _estate_unpaid_payables_total(
     person_id: str,
     *,
     exclude_beneficiary_id: str | None = None,
+    include_defaulted_deficiency: bool = False,
 ) -> int:
     """Return total unpaid open obligations + unlinked open debts owed by a deceased/missing person.
 
     When `exclude_beneficiary_id` is given, excludes payables whose effective beneficiary IS
     `exclude_beneficiary_id` (mutual offset / merger between an heir and the deceased estate).
+    When `include_defaulted_deficiency=True`, also counts unpaid balances on defaulted estate claims
+    so unexpected late funds pay unpaid creditors before any heir receives a windfall.
     """
     total = 0
+    obl_where = (
+        "payer_id = ? AND (status = 'open' OR (status = 'defaulted' AND paid_amount < amount))"
+        if include_defaulted_deficiency
+        else "payer_id = ? AND status = 'open'"
+    )
     for o in conn.execute(
-        "SELECT payee_id, amount, paid_amount FROM obligations WHERE payer_id = ? AND status = 'open'",
+        f"SELECT payee_id, amount, paid_amount FROM obligations WHERE {obl_where}",
         (person_id,),
     ).fetchall():
         rem = max(0, int(o["amount"]) - int(o["paid_amount"]))
@@ -338,13 +346,23 @@ def _estate_unpaid_payables_total(
             if ep == exclude_beneficiary_id or resolve_living_heir(conn, ep) == exclude_beneficiary_id:
                 continue
         total += rem
+    debt_where = (
+        "d.debtor_account_id = ? AND (d.status = 'open' OR (d.status = 'defaulted' AND d.remaining > 0))"
+        if include_defaulted_deficiency
+        else "d.debtor_account_id = ? AND d.status = 'open'"
+    )
+    linked_where = (
+        "o.debt_id = d.id AND (o.status = 'open' OR (o.status = 'defaulted' AND o.paid_amount < o.amount))"
+        if include_defaulted_deficiency
+        else "o.debt_id = d.id AND o.status = 'open'"
+    )
     for d in conn.execute(
-        """
+        f"""
         SELECT d.creditor_account_id, d.remaining
         FROM debts d
-        WHERE d.debtor_account_id = ? AND d.status = 'open'
+        WHERE {debt_where}
           AND NOT EXISTS (
-              SELECT 1 FROM obligations o WHERE o.debt_id = d.id AND o.status = 'open'
+              SELECT 1 FROM obligations o WHERE {linked_where}
           )
         """,
         (person_id,),
@@ -649,9 +667,13 @@ def settle_estate_receivable(
     remaining_to_distribute = int(amount)
     last_seq = event_log.last_seq()
 
-    # Pay any open obligations owed by the deceased's estate first (keeps debt, obligation, and contract in sync).
+    # Pay any open obligations (and any unpaid deficiency on defaulted estate obligations) owed by the deceased first.
     open_estate_obls = conn.execute(
-        "SELECT * FROM obligations WHERE payer_id = ? AND status = 'open' ORDER BY created_event_seq ASC",
+        """
+        SELECT * FROM obligations
+        WHERE payer_id = ? AND (status = 'open' OR (status = 'defaulted' AND paid_amount < amount))
+        ORDER BY CASE WHEN status = 'open' THEN 0 ELSE 1 END, created_event_seq ASC
+        """,
         (original_payee_id,),
     ).fetchall()
     for eo in open_estate_obls:
@@ -723,15 +745,17 @@ def settle_estate_receivable(
             maybe_derive_contract_fulfilled(conn, event_log, sim_time=sim_time, contract_id=eo["contract_id"])
         remaining_to_distribute -= pay_part
 
-    # Pay any remaining unlinked open debts still owed by the deceased's estate.
+    # Pay any remaining unlinked open or defaulted-deficiency debts still owed by the deceased's estate.
     open_estate_debts = conn.execute(
         """
         SELECT d.* FROM debts d
-        WHERE d.debtor_account_id = ? AND d.status = 'open'
+        WHERE d.debtor_account_id = ?
+          AND (d.status = 'open' OR (d.status = 'defaulted' AND d.remaining > 0))
           AND NOT EXISTS (
-              SELECT 1 FROM obligations o WHERE o.debt_id = d.id AND o.status = 'open'
+              SELECT 1 FROM obligations o
+              WHERE o.debt_id = d.id AND (o.status = 'open' OR (o.status = 'defaulted' AND o.paid_amount < o.amount))
           )
-        ORDER BY d.created_event_seq ASC
+        ORDER BY CASE WHEN d.status = 'open' THEN 0 ELSE 1 END, d.created_event_seq ASC
         """,
         (original_payee_id,),
     ).fetchall()
@@ -3685,20 +3709,21 @@ def verify_obligations(conn: sqlite3.Connection) -> list[str]:
                 errors.append(f"Active player {player_id} is stuck on non-underway ship {psid}")
             else:
                 has_return_event = False
+                ret_kinds = (
+                    "voyage_outcome",
+                    *SHIP_ARRIVAL_EVENT_KINDS,
+                    "scheduled_effects",
+                    "situation_default",
+                    "situation_pressure",
+                )
+                ret_ph = ",".join("?" for _ in ret_kinds)
                 for ev_row in conn.execute(
-                    """
+                    f"""
                     SELECT kind, payload_json FROM due_events
                     WHERE status = 'pending'
-                      AND kind IN (
-                          'voyage_outcome',
-                          'ship_carrier_arrive',
-                          'ship_voyage_arrive',
-                          'ship_independent_arrive',
-                          'scheduled_effects',
-                          'situation_default',
-                          'situation_pressure'
-                      )
-                    """
+                      AND kind IN ({ret_ph})
+                    """,
+                    ret_kinds,
                 ).fetchall():
                     if ev_row["kind"] in ("situation_default", "situation_pressure"):
                         has_return_event = True
