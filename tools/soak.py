@@ -44,6 +44,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 import methuselah.cli as methuselah_cli  # noqa: E402
+from methuselah.gateways import SHIP_ARRIVAL_EVENT_KINDS, SHIP_DEPARTURE_EVENT_KINDS  # noqa: E402
 
 
 # ---------- Scratch Directory (strictly outside /tmp) ----------
@@ -440,7 +441,7 @@ def check_db_invariants(db_path: Path) -> list[Violation]:
                 # Must have a pending return / outcome / situation_default due event so ship is not stranded forever!
                 has_return = False
                 for d in pending_due:
-                    if d["kind"] in ("ship_carrier_arrive", "ship_voyage_arrive", "ship_independent_arrive", "voyage_outcome", "situation_default", "scheduled_effects"):
+                    if d["kind"] in (*SHIP_ARRIVAL_EVENT_KINDS, "voyage_outcome", "situation_default", "scheduled_effects"):
                         if sid in d["id"] or sid in d["payload_json"]:
                             has_return = True
                             break
@@ -1205,9 +1206,12 @@ def _inspect_state_for_picker(db_path: Path) -> dict[str, Any]:
         next_ship_dep_mins: int | None = None
         if any(aj["job_kind"] == "berth" for aj in active_jobs) and now:
             berth_ships = {aj["subject_id"] for aj in active_jobs if aj["job_kind"] == "berth" and aj["subject_id"]}
+            dep_kinds = (*SHIP_DEPARTURE_EVENT_KINDS, "situation_pressure")
+            dep_ph = ",".join("?" for _ in dep_kinds)
             for dr in conn.execute(
-                "SELECT id, due_time, kind, payload_json FROM due_events WHERE status = 'pending' "
-                "AND kind IN ('ship_carrier_depart', 'ship_voyage_depart', 'ship_independent_depart', 'situation_pressure') ORDER BY due_time ASC"
+                f"SELECT id, due_time, kind, payload_json FROM due_events WHERE status = 'pending' "
+                f"AND kind IN ({dep_ph}) ORDER BY due_time ASC",
+                dep_kinds,
             ).fetchall():
                 if any(bs in str(dr["id"]) or bs in str(dr["payload_json"]) for bs in berth_ships):
                     diff = _minutes_between(now, str(dr["due_time"]))

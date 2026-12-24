@@ -51,6 +51,7 @@ from methuselah.details_and_requests import (
 )
 from methuselah.events import EventLog
 from methuselah.gateways import (
+    SHIP_ARRIVAL_EVENT_KINDS,
     assert_on_station_for_action,
     change_trust,
     pay_or_charge,
@@ -1469,7 +1470,7 @@ class Engine:
         sp_rec = "sp_due_recover"
         self.conn.execute(f"SAVEPOINT {sp_rec}")
         try:
-            if kind in ("voyage_outcome", "ship_carrier_arrive"):
+            if kind in ("voyage_outcome", *SHIP_ARRIVAL_EVENT_KINDS):
                 sid = payload.get("ship_id")
                 if isinstance(sid, str) and sid:
                     sh = self.conn.execute(
@@ -2094,10 +2095,40 @@ class Engine:
             }
         return out_move
 
+    def _spend_station_hours_fn(self, activity: str) -> Callable[..., dict[str, Any]]:
+        """Return an `advance_fn` callback routed strictly through `spend_player_hours`."""
+        def _adv(
+            target_time: str,
+            *,
+            through: bool = False,
+            stop_on_notices: bool = False,
+            reason: str = "",
+            actor_id: str | None = None,
+            expected_place: str | None = None,
+            deadline: str | None = None,
+            on_complete: Callable[[str], None] | None = None,
+        ) -> dict[str, Any]:
+            return spend_player_hours(
+                self,
+                activity=activity,
+                target_time=target_time,
+                check_body=True,
+                through=through,
+                stop_on_notices=stop_on_notices,
+                reason=reason or activity,
+                actor_id=actor_id,
+                expected_place=expected_place,
+                deadline=deadline,
+                on_complete=on_complete,
+            )
+
+        return _adv
+
     def move(self, destination_query: str) -> dict[str, Any]:
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
+            assert_on_station_for_action(self.conn, self._player_id(), action_label="move around Ceres")
             out = self._execute_move_in_tx(destination_query, reason_prefix="move")
             self._update_real_clock_anchor()
             return out
@@ -2615,6 +2646,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="pay someone on Ceres")
             acc_id, _person, target_label, require_present = resolve_and_validate_payee(
                 self.conn,
                 recipient_query,
@@ -2802,6 +2834,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="disclose a fact on Ceres")
             # Pre-lookup visibility filter BEFORE checking fact details:
             # unknown ID and unlearned hidden ID produce the exact same refusal!
             fact = player_visible_fact_lookup(self.conn, player["id"], fact_id)
@@ -2825,6 +2858,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="show a fact on Ceres")
             now = self._current_time()
             npc = self._resolve_person(to_person, prefer_here=True)
             out = execute_show_fact(
@@ -2878,6 +2912,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="make a station promise")
             now = self._current_time()
             npc = self._resolve_person(to_person, prefer_here=True)
             if due:
@@ -2911,6 +2946,9 @@ class Engine:
     def appointment_go(self, appointment_id: str | None = None) -> dict[str, Any]:
         """Go straight to an upcoming appointment, arrive on time, and play it as a scene."""
         from methuselah.appointments import go_to_appointment
+        with self._read_tx():
+            self._ensure_loaded()
+            assert_on_station_for_action(self.conn, self._player_id(), action_label="attend a station appointment")
         return go_to_appointment(self, appointment_id=appointment_id)
 
     def board(self, place_query: str | None = None, *, category: str | None = None) -> dict[str, Any]:
@@ -2920,6 +2958,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="read Ceres station noticeboards")
             now = self._current_time()
             if place_query and place_query.strip():
                 pl = self._resolve_place(place_query.strip())
@@ -2936,8 +2975,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
-            if player["status"] != "alive":
-                raise RefusalError("Cannot pick up board items while deceased")
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="claim a station board item")
             now = self._current_time()
             out = _claim_board_item(
                 self.conn,
@@ -2952,6 +2990,9 @@ class Engine:
     def passerby_meet(self, *, role: str = "", detail: str = "") -> dict[str, Any]:
         """Promote a lingering passer-by at the current place into a named resident with hours."""
         from methuselah.passersby import promote_passerby
+        with self._read_tx():
+            self._ensure_loaded()
+            assert_on_station_for_action(self.conn, self._player_id(), action_label="meet a station passer-by")
         return promote_passerby(self, role=role, detail=detail)
 
     def resolve_promise(self, promise_id: str, *, status: str, note: str = "") -> dict[str, Any]:
@@ -2960,6 +3001,7 @@ class Engine:
         with self._write_tx():
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
+            assert_on_station_for_action(self.conn, self._player_id(), action_label="resolve a station promise")
             row = lookup_resolvable_promise(self.conn, self._player_id(), promise_id)
             if row["status"] != "open":
                 raise RefusalError(f"Promise {promise_id} is already {row['status']}")
@@ -3061,6 +3103,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="take a Ceres job or berth")
             job = self._resolve_job(job_id, status="open")
             actual_id = job["id"]
             now = self._current_time()
@@ -3085,6 +3128,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="quit a Ceres job")
             if job_id:
                 row = self._resolve_job(job_id, status="active", holder_id=player["id"])
             else:
@@ -3136,6 +3180,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="work a Ceres shift or delivery")
             if job_id:
                 row = self._resolve_job(job_id, status="active", holder_id=player["id"])
             else:
@@ -3530,6 +3575,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="enroll in a Ceres course")
             now = self._current_time()
             course = courses_mod.validate_course_enroll(
                 self.conn, course_query, person_row=player, sim_time=now
@@ -3768,6 +3814,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="run a course drill")
             now = self._current_time()
             res = courses_mod.run_course_drill(
                 self.conn,
@@ -3775,7 +3822,7 @@ class Engine:
                 course_query=course_query,
                 person_row=player,
                 sim_time=now,
-                advance_fn=self._advance_to,
+                advance_fn=self._spend_station_hours_fn("course_drill"),
             )
             self._update_real_clock_anchor()
             return project_output_for_viewer(self.conn, player["id"], res, storyteller=False)
@@ -3785,6 +3832,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="sit a course exam")
             now = self._current_time()
             course, enr, retake_fee = courses_mod.validate_course_exam(
                 self.conn, course_query, person_row=player, sim_time=now
@@ -3804,6 +3852,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="sit a course exam")
             now = self._current_time()
             course, enr, retake_fee = courses_mod.validate_course_exam(
                 self.conn, course_query, person_row=player, sim_time=now
@@ -3823,7 +3872,7 @@ class Engine:
                 course_query=course_query,
                 person_row=player,
                 sim_time=now,
-                advance_fn=self._advance_to,
+                advance_fn=self._spend_station_hours_fn("course_exam"),
             )
             self._update_real_clock_anchor()
             return project_output_for_viewer(self.conn, player["id"], res, storyteller=False)
@@ -3865,6 +3914,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="request an apprenticeship")
             now = self._current_time()
             master = self._resolve_person(master_query, prefer_here=True)
             m_loc, _ = effective_person_location(self.conn, master, now)
@@ -3914,6 +3964,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="take on an apprentice")
             now = self._current_time()
             apprentice = self._resolve_person(person_query, prefer_here=True)
             a_loc, _ = effective_person_location(self.conn, apprentice, now)
@@ -3948,6 +3999,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="run an apprenticeship session")
             now = self._current_time()
             aid = apprenticeship_id
             if not aid:
@@ -3968,7 +4020,7 @@ class Engine:
                 apprenticeship_id=aid,
                 actor_row=player,
                 sim_time=now,
-                advance_fn=self._advance_to,
+                advance_fn=self._spend_station_hours_fn("apprentice_train"),
             )
             self._update_real_clock_anchor()
             return project_output_for_viewer(self.conn, player["id"], res, storyteller=False)
@@ -3978,6 +4030,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="end an apprenticeship")
             now = self._current_time()
             row = self.conn.execute(
                 "SELECT * FROM apprenticeships WHERE id = ? AND status = 'active'",
@@ -4013,6 +4066,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="name an heir under Ceres law")
             heir = self._resolve_person(person_query, prefer_here=True)
             self._validate_heir_name_live(player, heir)
             at_office = player["location_id"] in CIVIC_HEIR_OFFICES
@@ -4137,6 +4191,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="offer a Ceres contract")
             now = self._current_time()
 
             if contract_id:
@@ -4190,6 +4245,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="sign a Ceres contract")
             row = lookup_visible_contract(self.conn, player["id"], contract_id)
 
             if by is not None:
@@ -4285,6 +4341,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="cancel a Ceres contract")
             lookup_visible_contract(self.conn, player["id"], contract_id)
             now = self._current_time()
             cancel_player_contract_offer(
@@ -4358,6 +4415,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="perform a station action")
             now = self._current_time()
             try:
                 sit, act, bindings, cost_money, cost_minutes = resolve_visible_action(
@@ -5073,7 +5131,7 @@ class Engine:
                     course_query=params["course_id"],
                     person_row=player,
                     sim_time=now,
-                    advance_fn=self._advance_to,
+                    advance_fn=self._spend_station_hours_fn("course_exam"),
                 )
 
             elif atype == "apprentice_ask":
@@ -5450,6 +5508,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="record a personal detail on Ceres")
             now = self._current_time()
             q_low = (person_query or "").strip().lower()
             if q_low in ("bystander", "crowd", "passerby"):
@@ -5637,8 +5696,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
-            if player["status"] != "alive":
-                raise RefusalError("Cannot act while deceased")
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="step into a resident's life turn")
             now = self._current_time()
             from methuselah.lives import closeness_tier_for_viewer, _turn_is_secret_blocked, _turn_shared_tiers
 
@@ -5695,8 +5753,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
-            if player["status"] != "alive":
-                raise RefusalError("Cannot take on a request while deceased")
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="take on a resident's request")
             now = self._current_time()
             found = find_request_by_id(self.conn, request_id)
             if found is None:
@@ -5808,6 +5865,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="resolve a resident's request")
             now = self._current_time()
             found = find_request_by_id(self.conn, request_id)
             if found is None:
@@ -5910,6 +5968,7 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="answer a resident's question")
             npc = self._resolve_person(person_query, prefer_here=True)
             now = self._current_time()
             validate_live_interaction(self.conn, player, npc, sim_time=now, verb="talk")

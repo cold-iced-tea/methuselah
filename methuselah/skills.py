@@ -24,7 +24,13 @@ from typing import Any, Callable
 
 from methuselah.clock import add_duration, deterministic_float, format_human_time, parse_sim_time, seconds_between
 from methuselah.events import EventLog
-from methuselah.gateways import assert_on_station_for_action, change_trust, pay_or_charge, require_acting_person
+from methuselah.gateways import (
+    SHIP_DEPARTURE_EVENT_KINDS,
+    assert_on_station_for_action,
+    change_trust,
+    pay_or_charge,
+    require_acting_person,
+)
 from methuselah.ledger import account_balance
 from methuselah.operations import RefusalError
 from methuselah.refs import person_ref_token
@@ -1959,12 +1965,14 @@ def assert_body_available_for_activity(
                 if sh is not None and sh["status"] in ("berthed", "docked"):
                     booked_ships[str(bj["subject_id"])] = str(sh["name"])
         if booked_ships:
+            dep_placeholders = ",".join("?" for _ in SHIP_DEPARTURE_EVENT_KINDS)
             for ev in conn.execute(
-                """
+                f"""
                 SELECT due_time, payload_json FROM due_events
-                WHERE status = 'pending' AND kind IN ('ship_carrier_depart', 'voyage_depart')
+                WHERE status = 'pending' AND kind IN ({dep_placeholders})
                 ORDER BY due_time ASC
-                """
+                """,
+                SHIP_DEPARTURE_EVENT_KINDS,
             ).fetchall():
                 try:
                     ep = json.loads(ev["payload_json"] or "{}")
@@ -2025,9 +2033,12 @@ def run_apprenticeship_training(
         allow_active_shift=False,
         is_self=False,
     )
-    other = conn.execute("SELECT * FROM people WHERE id = ?", (other_id,)).fetchone()
-    if other is None or other["status"] != "alive":
-        raise RefusalError(f"{person_ref_token(other_id)} is unavailable")
+    other = require_acting_person(
+        conn,
+        other_id,
+        sim_time=sim_time,
+        action_label="run apprenticeship training",
+    )
     other_loc, other_act = effective_person_location(conn, other, sim_time)
     master_row = conn.execute("SELECT * FROM people WHERE id = ?", (mid,)).fetchone()
     wp_id, wp_name, bench_hours = teacher_bench_hours(conn, master_row)

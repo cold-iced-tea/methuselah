@@ -7,7 +7,7 @@ import re
 import sqlite3
 from typing import Any
 
-from methuselah.clock import DEFAULT_START_TIME, format_human_time
+from methuselah.clock import DEFAULT_START_TIME, format_human_time, seconds_between
 from methuselah.knowledge import get_attribute
 from methuselah.ledger import account_balance
 from methuselah.refs import person_ref_token, protect_player_text
@@ -207,6 +207,16 @@ _AGREED_PLAN_EVENT_RE = re.compile(
 )
 
 
+_AGREED_PLAN_NEAR_TIME_RE = re.compile(
+    r"\b(?:tomorrow|tonight|this\s+evening)\b",
+    re.IGNORECASE,
+)
+_AGREED_PLAN_WEEKDAY_RE = re.compile(
+    r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b",
+    re.IGNORECASE,
+)
+
+
 def extract_agreed_talk_plans(
     conn: sqlite3.Connection,
     viewer_id: str,
@@ -217,25 +227,28 @@ def extract_agreed_talk_plans(
     """Extract informal plans agreed in spoken exchanges (`person_exchanges`) that were never formally booked.
 
     Strictly derived from recorded player exchanges — never invented.
-    Survives resume and long chats even after `recent_exchanges` scrolls past earlier turns.
+    Automatically omits deceased/missing residents and stale past-date plans.
     """
+    now = get_meta(conn, "current_time", DEFAULT_START_TIME) or DEFAULT_START_TIME
     if person_id:
         rows = conn.execute(
             """
-            SELECT person_id, player_said, npc_said, sim_time
-            FROM person_exchanges
-            WHERE player_id = ? AND person_id = ?
-            ORDER BY created_event_seq ASC
+            SELECT pe.person_id, pe.player_said, pe.npc_said, pe.sim_time, p.status AS person_status
+            FROM person_exchanges pe
+            LEFT JOIN people p ON p.id = pe.person_id
+            WHERE pe.player_id = ? AND pe.person_id = ?
+            ORDER BY pe.created_event_seq ASC
             """,
             (viewer_id, person_id),
         ).fetchall()
     else:
         rows = conn.execute(
             """
-            SELECT person_id, player_said, npc_said, sim_time
-            FROM person_exchanges
-            WHERE player_id = ?
-            ORDER BY created_event_seq ASC
+            SELECT pe.person_id, pe.player_said, pe.npc_said, pe.sim_time, p.status AS person_status
+            FROM person_exchanges pe
+            LEFT JOIN people p ON p.id = pe.person_id
+            WHERE pe.player_id = ?
+            ORDER BY pe.created_event_seq ASC
             """,
             (viewer_id,),
         ).fetchall()
@@ -246,6 +259,9 @@ def extract_agreed_talk_plans(
         pid = str(r["person_id"] or "")
         if not pid or pid.startswith("bystander:"):
             continue
+        # Never remind the player to meet a deceased or missing resident
+        if r["person_status"] is not None and str(r["person_status"]) != "alive":
+            continue
         ps = " ".join(str(r["player_said"] or "").strip().split())
         ns = " ".join(str(r["npc_said"] or "").strip().split())
         both = f"{ps} {ns}"
@@ -253,6 +269,15 @@ def extract_agreed_talk_plans(
             continue
         # Require agreement/engagement from the resident as well as the player
         if not (_AGREED_PLAN_EVENT_RE.search(ns) or _AGREED_PLAN_TIME_RE.search(ns)):
+            continue
+        # Drop stale past-date plans so old exchanges stop haunting recap
+        ex_time = str(r["sim_time"] or DEFAULT_START_TIME)
+        age_secs = seconds_between(ex_time, now)
+        if age_secs > 14 * 86400:
+            continue
+        if _AGREED_PLAN_NEAR_TIME_RE.search(both) and age_secs > 48 * 3600:
+            continue
+        if _AGREED_PLAN_WEEKDAY_RE.search(both) and not re.search(r"\bnext\s+week\b", both, re.IGNORECASE) and age_secs > 8 * 86400:
             continue
         # Build a concise summary anchored to the recorded words
         snippet = protect_player_text((ps if _AGREED_PLAN_TIME_RE.search(ps) else ns)[:150])
@@ -262,11 +287,8 @@ def extract_agreed_talk_plans(
             continue
         seen_keys.add(dedup_key)
         who = person_ref_token(pid)
-        when_short = format_human_time(str(r["sim_time"] or DEFAULT_START_TIME))
-        if person_id:
-            plans.append(f'Agreed with {who} ({when_short}): "{snippet}"')
-        else:
-            plans.append(f'Agreed with {who} ({when_short}): "{snippet}"')
+        when_short = format_human_time(ex_time)
+        plans.append(f'Agreed with {who} ({when_short}): "{snippet}"')
     return plans[-limit:]
 
 

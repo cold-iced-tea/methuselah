@@ -509,6 +509,11 @@ def run_course_drill(
         raise RefusalError(adv.get("recheck_reason") or "Drill could not be completed")
     now = adv["time"]
 
+    # Re-check liveness, station presence, and location after time passes
+    p_after = conn.execute("SELECT status, ship_id, location_id FROM people WHERE id = ?", (pid,)).fetchone()
+    if p_after is None or p_after["status"] != "alive" or p_after["ship_id"] is not None or str(p_after["location_id"]) != loc:
+        raise RefusalError("Drill could not finish because you are no longer on station at the training site")
+
     event_log.append(
         sim_time=now,
         event_type="course_drill_completed",
@@ -690,6 +695,11 @@ def run_course_exam(
     if not adv.get("recheck_ok", True):
         raise RefusalError(adv.get("recheck_reason") or "Exam could not be completed")
     now = adv["time"]
+
+    # Re-check liveness, station presence, and location after time passes
+    p_after = conn.execute("SELECT status, ship_id, location_id FROM people WHERE id = ?", (pid,)).fetchone()
+    if p_after is None or p_after["status"] != "alive" or p_after["ship_id"] is not None or str(p_after["location_id"]) != loc:
+        raise RefusalError("Exam could not finish because you are no longer on station at the exam venue")
 
     # Deterministic pass/fail roll weighted by skill level and attempt count
     skill_id = course.get("skill_id")

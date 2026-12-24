@@ -63,7 +63,12 @@ from methuselah.clock import (
     seconds_between,
 )
 from methuselah.events import EventLog
-from methuselah.gateways import dispatch_open_things, pay_or_charge
+from methuselah.gateways import (
+    SHIP_ARRIVAL_EVENT_KINDS,
+    SHIP_DEPARTURE_EVENT_KINDS,
+    dispatch_open_things,
+    pay_or_charge,
+)
 from methuselah.ledger import account_balance
 from methuselah.lodging import (
     default_opening_lodging,
@@ -414,23 +419,17 @@ def _cancel_pending_ship_events(
     reason: str = "ship_lost",
 ) -> None:
     """Cancel ALL pending due events for ship_id (haulers, scheduled carriers, and scheduled effects)."""
+    ship_kinds = ("voyage_outcome", *SHIP_DEPARTURE_EVENT_KINDS, *SHIP_ARRIVAL_EVENT_KINDS, "scheduled_effects")
+    placeholders = ",".join("?" for _ in ship_kinds)
     rows = conn.execute(
-        """
+        f"""
         SELECT id, kind, payload_json
         FROM due_events
         WHERE status = 'pending'
-          AND kind IN (
-              'voyage_outcome',
-              'ship_carrier_depart',
-              'ship_carrier_arrive',
-              'ship_voyage_depart',
-              'ship_voyage_arrive',
-              'ship_independent_depart',
-              'ship_independent_arrive',
-              'scheduled_effects'
-          )
+          AND kind IN ({placeholders})
         ORDER BY due_time ASC, priority ASC, id ASC
-        """
+        """,
+        ship_kinds,
     ).fetchall()
     for row in rows:
         try:
@@ -672,18 +671,15 @@ def book_ship_berth(
 
 def _ship_has_pending_departure(conn: sqlite3.Connection, ship_id: str) -> bool:
     """Return True if `ship_id` already has any pending departure on the due-event queue."""
+    dep_kinds = (*SHIP_DEPARTURE_EVENT_KINDS, "scheduled_effects", "situation_pressure")
+    placeholders = ",".join("?" for _ in dep_kinds)
     rows = conn.execute(
-        """
+        f"""
         SELECT kind, payload_json FROM due_events
         WHERE status = 'pending'
-          AND kind IN (
-              'ship_carrier_depart',
-              'ship_voyage_depart',
-              'ship_independent_depart',
-              'scheduled_effects',
-              'situation_pressure'
-          )
-        """
+          AND kind IN ({placeholders})
+        """,
+        dep_kinds,
     ).fetchall()
     for r in rows:
         try:
@@ -691,7 +687,7 @@ def _ship_has_pending_departure(conn: sqlite3.Connection, ship_id: str) -> bool:
         except (ValueError, TypeError):
             continue
         k = str(r["kind"])
-        if k in ("ship_carrier_depart", "ship_voyage_depart", "ship_independent_depart"):
+        if k in SHIP_DEPARTURE_EVENT_KINDS:
             if str(p.get("ship_id") or "") == ship_id:
                 return True
         elif k == "scheduled_effects":

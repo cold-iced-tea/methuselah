@@ -23,6 +23,7 @@ from methuselah.clock import (
     seconds_between,
 )
 from methuselah.events import EventLog
+from methuselah.gateways import SHIP_DEPARTURE_EVENT_KINDS
 from methuselah.ledger import account_balance
 from methuselah.lodging import living_work_multiplier, next_morning_0600, verify_lodging
 from methuselah.obligations import (
@@ -604,14 +605,15 @@ def active_commitments_summary(
         elif kind == "berth" and job["subject_id"]:
             ship = conn.execute("SELECT * FROM ships WHERE id = ?", (job["subject_id"],)).fetchone()
             if ship is not None and ship["status"] in ("berthed", "docked"):
+                dep_placeholders = ",".join("?" for _ in SHIP_DEPARTURE_EVENT_KINDS)
                 dep = conn.execute(
-                    """
+                    f"""
                     SELECT due_time FROM due_events
-                    WHERE status = 'pending' AND kind IN ('ship_voyage_depart', 'ship_carrier_depart')
+                    WHERE status = 'pending' AND kind IN ({dep_placeholders})
                       AND json_extract(payload_json, '$.ship_id') = ?
                     ORDER BY due_time ASC LIMIT 1
                     """,
-                    (ship["id"],),
+                    (*SHIP_DEPARTURE_EVENT_KINDS, ship["id"]),
                 ).fetchone()
                 if dep is not None:
                     items.append(
@@ -1050,14 +1052,15 @@ def commitments_at_risk(
         if sid in seen_ships:
             continue
         seen_ships.add(sid)
+        dep_placeholders = ",".join("?" for _ in SHIP_DEPARTURE_EVENT_KINDS)
         dep = conn.execute(
-            """
+            f"""
             SELECT due_time FROM due_events
-            WHERE status = 'pending' AND kind IN ('ship_voyage_depart', 'ship_carrier_depart')
+            WHERE status = 'pending' AND kind IN ({dep_placeholders})
               AND json_extract(payload_json, '$.ship_id') = ?
             ORDER BY due_time ASC LIMIT 1
             """,
-            (sid,),
+            (*SHIP_DEPARTURE_EVENT_KINDS, sid),
         ).fetchone()
         if dep is None:
             continue

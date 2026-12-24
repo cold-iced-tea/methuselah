@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import re
 import sqlite3
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -26,6 +27,115 @@ from methuselah.world import effective_person_location, get_meta
 
 if TYPE_CHECKING:
     from methuselah.engine import Engine
+
+
+# ---------------------------------------------------------------------------
+# Authoritative ship departure/arrival due-event kinds (single source of truth)
+# ---------------------------------------------------------------------------
+
+SHIP_DEPARTURE_EVENT_KINDS: tuple[str, ...] = (
+    "ship_carrier_depart",
+    "ship_voyage_depart",
+    "ship_independent_depart",
+)
+
+SHIP_ARRIVAL_EVENT_KINDS: tuple[str, ...] = (
+    "ship_carrier_arrive",
+    "ship_voyage_arrive",
+    "ship_independent_arrive",
+)
+
+
+# ---------------------------------------------------------------------------
+# Authoritative location policy for EVERY public Engine command
+# ---------------------------------------------------------------------------
+# Valid policies:
+#   - "station_only":     requires player alive and physically on Ceres (not on salvage or ship)
+#   - "salvage_only":     requires an active salvage run out at a wreck
+#   - "any_location":     permitted on station, on a salvage run, or underway aboard ship
+#   - "meta_or_readonly": read-only queries, campaign lifecycle, diagnostics, and maintenance
+
+ENGINE_COMMAND_LOCATION_POLICY: dict[str, tuple[str, str]] = {
+    # Campaign lifecycle, diagnostics, and read-only views
+    "close": ("meta_or_readonly", "Closes the SQLite connection."),
+    "new_campaign": ("meta_or_readonly", "Initialises a new campaign database."),
+    "load": ("meta_or_readonly", "Loads campaign state and reports current place."),
+    "recap": ("meta_or_readonly", "Read-only summary of what the player knows."),
+    "help_info": ("meta_or_readonly", "Read-only command reference."),
+    "scene": ("meta_or_readonly", "Read-only view of the player's current scene."),
+    "look": ("meta_or_readonly", "Read-only look at the current place or wreck."),
+    "people": ("meta_or_readonly", "Read-only list of people known or present."),
+    "commitments": ("meta_or_readonly", "Read-only list of upcoming shifts, passages, and appointments."),
+    "appointment_list": ("meta_or_readonly", "Read-only list of open appointments."),
+    "promise_list": ("meta_or_readonly", "Read-only list of promises."),
+    "job_list": ("meta_or_readonly", "Read-only list of jobs and berths."),
+    "course_list": ("meta_or_readonly", "Read-only list of courses and enrollments."),
+    "salvage_status": ("meta_or_readonly", "Read-only salvage ladder, tickets, and active run status."),
+    "skills_view": ("meta_or_readonly", "Read-only view of the player's skills."),
+    "masters_list": ("meta_or_readonly", "Read-only list of known masters."),
+    "contract_show": ("meta_or_readonly", "Read-only contract inspection."),
+    "act_list": ("meta_or_readonly", "Read-only list of visible situation actions."),
+    "list_person_details": ("meta_or_readonly", "Read-only list of recorded personal notes."),
+    "list_requests": ("meta_or_readonly", "Read-only list of raised resident requests."),
+    "status": ("meta_or_readonly", "Read-only character status."),
+    "brief": ("meta_or_readonly", "Read-only brief summary."),
+    "why": ("meta_or_readonly", "Read-only causal trace."),
+    "history": ("meta_or_readonly", "Read-only event history."),
+    "ledger": ("meta_or_readonly", "Read-only ledger view."),
+    "check": ("meta_or_readonly", "Read-only invariant verification."),
+    "backup": ("meta_or_readonly", "Creates a save backup."),
+    "rebuild": ("meta_or_readonly", "Replays event log to rebuild read tables."),
+    "repair": ("meta_or_readonly", "Repairs legacy broken saves."),
+    "propose_unseal": ("meta_or_readonly", "Proposes unsealing a campaign save."),
+    # Permitted anywhere (station, underway ship, or out on a salvage wreck)
+    "wait": ("any_location", "Passes time on station, aboard ship, or on a wreck."),
+    "talk": ("any_location", "Speaks with someone physically present (station, ship, or wreck)."),
+    "record": ("any_location", "Records a spoken exchange with someone physically present."),
+    "propose_attempt": ("any_location", "Improvised attempt; individual acts validate their own location/targets."),
+    "confirm": ("any_location", "Confirms a pending proposal; each action branch re-validates live state."),
+    "decline": ("any_location", "Declines a pending proposal."),
+    # Salvage-run-only actions (out at a wreck aboard Second Thought)
+    "salvage_inspect_compartment": ("salvage_only", "Inspects a compartment on the active wreck."),
+    "propose_salvage_work": ("salvage_only", "Works a compartment on the active wreck."),
+    "propose_salvage_decide": ("salvage_only", "Decides a discovered find on the active wreck."),
+    "propose_salvage_return": ("salvage_only", "Burns back to Ceres from the active wreck and settles haul."),
+    # Station-only actions (must enforce assert_on_station_for_action)
+    "move": ("station_only", "Walks between Ceres station places."),
+    "appointment_go": ("station_only", "Walks to and attends a Ceres station appointment."),
+    "board": ("station_only", "Reads a physical Ceres station noticeboard."),
+    "claim_board_item": ("station_only", "Picks up a physical item posted on a Ceres board."),
+    "passerby_meet": ("station_only", "Meets a station passer-by at the current Ceres place."),
+    "propose_pay": ("station_only", "Pays a Ceres resident, vendor, landlord, or civic office."),
+    "propose_tell": ("station_only", "Discloses a known fact in person on station."),
+    "show_fact": ("station_only", "Shows evidence to an official or resident on station."),
+    "propose_promise_add": ("station_only", "Makes a new station promise or appointment."),
+    "resolve_promise": ("station_only", "Marks a station promise kept or broken."),
+    "propose_job_take": ("station_only", "Signs onto a Ceres shift, delivery, or berthed ship."),
+    "job_quit": ("station_only", "Quits a Ceres shift, delivery, or unlaunched berth."),
+    "job_work": ("station_only", "Works an active Ceres shift or delivers a parcel."),
+    "propose_course_enroll": ("station_only", "Enrolls in a Ceres training course."),
+    "course_drill": ("station_only", "Runs a Ceres course drill day."),
+    "propose_course_exam": ("station_only", "Proposes sitting a Ceres course exam."),
+    "course_exam": ("station_only", "Sits a Ceres course practical exam."),
+    "propose_salvage_strip": ("station_only", "Strips a salvage lot at Petra's Repair Yard."),
+    "salvage_inspect_filing": ("station_only", "Reads an official salvage filing at Claims Exchange."),
+    "propose_salvage_ticket": ("station_only", "Buys a salvage ticket at Claims Exchange."),
+    "propose_salvage_launch": ("station_only", "Launches Second Thought from North Berths."),
+    "propose_apprentice_ask": ("station_only", "Requests an apprenticeship from a master on station."),
+    "propose_apprentice_take": ("station_only", "Takes a resident as an apprentice on station."),
+    "apprentice_train": ("station_only", "Runs an in-person apprenticeship training session."),
+    "apprentice_end": ("station_only", "Ends an active station apprenticeship."),
+    "propose_heir_name": ("station_only", "Declares or registers an heir under Ceres law."),
+    "propose_contract_offer": ("station_only", "Offers a Ceres contract or escrow loan."),
+    "contract_sign": ("station_only", "Signs or presents a Ceres contract."),
+    "contract_cancel": ("station_only", "Cancels a pending Ceres contract offer."),
+    "propose_act": ("station_only", "Performs a Ceres situation or berth inspection action."),
+    "propose_life_choice": ("station_only", "Steps into a resident's active life turn on station."),
+    "propose_request_do": ("station_only", "Completes a resident's personal request on station."),
+    "resolve_request_direct": ("station_only", "Refuses or marks failed a resident's request on station."),
+    "answer_person_question": ("station_only", "Answers a resident's question in person on station."),
+    "add_person_detail": ("station_only", "Records a personal detail shared during a station interaction."),
+}
 
 
 # ---------------------------------------------------------------------------
@@ -350,7 +460,11 @@ def post_balanced_ledger(
     """Single gateway for multi-line balanced ledger entries (opening equity, bundled living costs, hold refunds).
 
     Verifies zero-sum balance and automatically re-routes any positive credit (`delta > 0`) targeting
-    a deceased/missing person through `resolve_receivable_destination` so dead accounts never receive funds.
+    a deceased/missing person:
+      - If the deceased still has unpaid estate payables (obligations or debts), routes the credit through
+        `system:estate-clearing` and `settle_estate_receivable` so estate creditors are ALWAYS paid before
+        probate hold, heir, or public auction.
+      - Otherwise routes directly via `resolve_receivable_destination` inside the single balanced entry.
     """
     if not lines:
         raise RefusalError("Ledger entry must contain at least one line")
@@ -359,8 +473,16 @@ def post_balanced_ledger(
         raise RefusalError(f"Unbalanced ledger entry (sum={total})")
 
     resolved_lines: list[dict[str, Any]] = []
+    pending_estate_settlements: list[tuple[str, int]] = []
+    dead_payees_touched: list[str] = []
+
     if route_dead_payees:
-        from methuselah.obligations import resolve_receivable_destination
+        from methuselah.obligations import (
+            _estate_unpaid_payables_total,
+            finalize_estate_if_closed,
+            resolve_receivable_destination,
+            settle_estate_receivable,
+        )
 
         for line in lines:
             acc = str(line["account_id"])
@@ -368,10 +490,24 @@ def post_balanced_ledger(
             if delta > 0:
                 p_row = conn.execute("SELECT status FROM people WHERE id = ?", (acc,)).fetchone()
                 if p_row is not None and p_row["status"] != "alive":
-                    dest, _ = resolve_receivable_destination(
-                        conn, event_log, sim_time=sim_time, original_payee_id=acc
-                    )
-                    acc = dest
+                    dead_payees_touched.append(acc)
+                    if _estate_unpaid_payables_total(conn, acc, include_defaulted_deficiency=True) > 0:
+                        ensure_account(
+                            conn,
+                            event_log,
+                            sim_time=sim_time,
+                            account_id="system:estate-clearing",
+                            owner_type="system",
+                            owner_id="estate-clearing",
+                            name="Estate Settlement Clearing",
+                        )
+                        pending_estate_settlements.append((acc, delta))
+                        acc = "system:estate-clearing"
+                    else:
+                        dest, _ = resolve_receivable_destination(
+                            conn, event_log, sim_time=sim_time, original_payee_id=acc
+                        )
+                        acc = dest
             resolved_lines.append({"account_id": acc, "delta": delta})
     else:
         resolved_lines = [{"account_id": str(l["account_id"]), "delta": int(l["delta"])} for l in lines]
@@ -388,7 +524,32 @@ def post_balanced_ledger(
             "lines": resolved_lines,
         },
     )
-    return event_log.last_seq()
+    seq = event_log.last_seq()
+
+    if pending_estate_settlements:
+        from methuselah.obligations import finalize_estate_if_closed, settle_estate_receivable
+
+        for dead_acc, amt in pending_estate_settlements:
+            _, seq = settle_estate_receivable(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                from_account="system:estate-clearing",
+                original_payee_id=dead_acc,
+                amount=amt,
+                description=description,
+                entry_type=entry_type,
+                actor_id=actor_id,
+                location_id=location_id,
+            )
+            finalize_estate_if_closed(conn, event_log, sim_time=sim_time, person_id=dead_acc)
+    elif dead_payees_touched:
+        from methuselah.obligations import finalize_estate_if_closed
+
+        for dead_acc in dict.fromkeys(dead_payees_touched):
+            finalize_estate_if_closed(conn, event_log, sim_time=sim_time, person_id=dead_acc)
+
+    return seq
 
 
 # ---------------------------------------------------------------------------
@@ -477,11 +638,89 @@ def resolve_acting_official(
     return True, person_ref_token(str(row["id"]))
 
 
+def sanitize_official_prose(
+    conn: sqlite3.Connection,
+    text: str,
+    *,
+    officials: tuple[tuple[str, str, str, str, bool], ...] = (
+        ("naomi-keller", "Naomi Keller", "Naomi", "Claims Exchange", True),
+        ("farid-mensah", "Farid Mensah", "Farid", "Claims Exchange", True),
+        ("tomas-vermeer", "Tomas Vermeer", "Tomas", "Port Office", True),
+        ("petra-solis", "Petra Solis", "Petra", "Repair Yard", True),
+        ("sanaa-haddad", "Sanaa Haddad", "Sanaa", "Second Thought", False),
+    ),
+    sim_time: str | None = None,
+) -> str:
+    """Replace narrated actions of deceased, missing, or off-station officials with their office desk.
+
+    Routes every official check through `resolve_acting_official` so authored settlement/record
+    summaries never describe a dead official logging filings or reacting personally.
+    """
+    if not text:
+        return text
+    out = text
+    for pid, full_name, first_name, office_title, req_on_station in officials:
+        if full_name not in out and first_name not in out:
+            continue
+        alive, fallback = resolve_acting_official(
+            conn,
+            pid,
+            office_title=office_title,
+            sim_time=sim_time,
+            require_on_station=req_on_station,
+        )
+        if alive:
+            continue
+        cap_fallback = fallback[0].upper() + fallback[1:]
+        # Possessive/clause opening: "Naomi Keller's hands steady on ...; she logs ..." -> "The Claims Exchange desk logs ..."
+        out = re.sub(
+            rf"{re.escape(full_name)}'s[^;]*;\s*(?:she|he|they)\s+",
+            f"{cap_fallback} ",
+            out,
+        )
+        # Personal-reaction clause: "Farid Mensah whistles softly over the ephemeris, registers ..." -> "The Claims Exchange desk registers ..."
+        out = re.sub(
+            rf"{re.escape(full_name)}\s+whistles[^,]*,\s*",
+            f"{cap_fallback} ",
+            out,
+        )
+        # Sentence-start or mid-sentence full name
+        out = re.sub(rf"(?:^|(?<=[.;!?]\s)){re.escape(full_name)}\b", cap_fallback, out)
+        out = re.sub(rf"\b{re.escape(full_name)}\b", fallback, out)
+        # Standalone first name (e.g. "Naomi and Sanaa" or "Sanaa notices ...")
+        out = re.sub(rf"(?:^|(?<=[.;!?]\s)){re.escape(first_name)}\b", cap_fallback, out)
+        out = re.sub(rf"\b{re.escape(first_name)}\b", fallback, out)
+    return out
+
+
 # ---------------------------------------------------------------------------
 # 5. Open-thing lifecycle registry (death, departure, takeover, return)
 # ---------------------------------------------------------------------------
 
 LifecycleHandler = Callable[..., Any]
+
+
+@dataclass(frozen=True)
+class DeclaredNoop:
+    """Explicitly documented no-op handler for an open-thing lifecycle transition.
+
+    Replaces opaque dummy lambdas/functions so every no-op transition must state why
+    nothing changes on death, departure, or takeover.
+    """
+
+    reason: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.reason, str) or len(self.reason.strip()) < 15:
+            raise ValueError("DeclaredNoop requires a substantive explanation (>= 15 chars)")
+
+    def __call__(self, *args: Any, **kwargs: Any) -> None:
+        return None
+
+
+def no_op_lifecycle(reason: str) -> DeclaredNoop:
+    """Declare an intentional no-op lifecycle transition with a mandatory domain reason."""
+    return DeclaredNoop(reason=reason)
 
 
 @dataclass(frozen=True)
@@ -493,6 +732,7 @@ class OpenThingLifecycle:
     on_departure: LifecycleHandler
     on_takeover: LifecycleHandler
     on_return: LifecycleHandler | None = None
+    covered_due_kinds: tuple[str, ...] = ()
 
 
 OPEN_THING_LIFECYCLES: dict[str, OpenThingLifecycle] = {}
@@ -508,6 +748,7 @@ def register_open_thing(
     on_departure: LifecycleHandler,
     on_takeover: LifecycleHandler,
     on_return: LifecycleHandler | None = None,
+    covered_due_kinds: tuple[str, ...] = (),
 ) -> OpenThingLifecycle:
     """Register how an open stateful entity responds to death/missing, departure, takeover, and return."""
     if not callable(on_death) or not callable(on_departure) or not callable(on_takeover):
@@ -520,23 +761,29 @@ def register_open_thing(
         on_departure=on_departure,
         on_takeover=on_takeover,
         on_return=on_return,
+        covered_due_kinds=tuple(covered_due_kinds),
     )
     OPEN_THING_LIFECYCLES[name] = entry
     return entry
 
 
 def registered_open_thing_tables() -> set[str]:
-    """Return every DB table or due-event kind covered by the open-thing lifecycle registry."""
+    """Return every DB table or open-state key covered by the open-thing lifecycle registry."""
     ensure_all_lifecycles_registered()
     return {entry.table_or_kind for entry in OPEN_THING_LIFECYCLES.values()}
 
 
-def _noop_lifecycle(*args: Any, **kwargs: Any) -> None:
-    return None
+def registered_due_event_kinds() -> set[str]:
+    """Return every scheduled due_events kind covered by the open-thing lifecycle registry."""
+    ensure_all_lifecycles_registered()
+    kinds: set[str] = set()
+    for entry in OPEN_THING_LIFECYCLES.values():
+        kinds.update(entry.covered_due_kinds)
+    return kinds
 
 
 def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
-    """Idempotently register every open stateful entity across the engine."""
+    """Idempotently register every open stateful entity and scheduled due-event kind across the engine."""
     global _LIFECYCLES_INITIALIZED
     if _LIFECYCLES_INITIALIZED:
         return OPEN_THING_LIFECYCLES
@@ -560,6 +807,7 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         on_person_becomes_player_salvage,
         on_person_departs_salvage,
         on_person_dies_salvage,
+        on_person_dies_salvage_grants,
         on_person_dies_salvage_tickets,
     )
     from methuselah.skills import (
@@ -597,8 +845,21 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         on_death=lambda conn, log, *, person_id, sim_time, reason, context: on_person_dies_salvage_tickets(
             conn, log, person_id=person_id, sim_time=sim_time, reason=reason
         ),
-        on_departure=_noop_lifecycle,
-        on_takeover=_noop_lifecycle,
+        on_departure=no_op_lifecycle("Owned salvage tickets remain valid property while the holder takes a voyage."),
+        on_takeover=no_op_lifecycle("Salvage tickets are scoped per player_id and deceased holders' tickets close on death."),
+    )
+
+    # 2b. Delayed salvage insurer grants (scheduled due_event that owes money to the player)
+    register_open_thing(
+        name="salvage_post_return_grant",
+        table_or_kind="salvage_post_return_grant",
+        owner_module="methuselah.salvage",
+        covered_due_kinds=("salvage_post_return_grant",),
+        on_death=lambda conn, log, *, person_id, sim_time, reason, context: on_person_dies_salvage_grants(
+            conn, log, person_id=person_id, sim_time=sim_time, reason=reason
+        ),
+        on_departure=no_op_lifecycle("Scheduled insurer reimbursement still pays into the living holder's account during a voyage."),
+        on_takeover=no_op_lifecycle("Pending grant converts to an estate receivable obligation on death and settles at maturity."),
     )
 
     # 3. Active jobs (shifts, deliveries, berths)
@@ -606,13 +867,14 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         name="jobs",
         table_or_kind="jobs",
         owner_module="methuselah.time_flow",
+        covered_due_kinds=("job_shift_complete", "job_expire"),
         on_death=lambda conn, log, *, person_id, sim_time, reason, context: on_person_dies_shifts(
             conn, log, person_id=person_id, sim_time=sim_time
         ),
         on_departure=lambda conn, log, *, person_id, sim_time, reason, context: on_person_boards_ship_shifts(
             conn, log, person_id=person_id, ship_id=str(context.get("ship_id") or "second-thought"), sim_time=sim_time
         ),
-        on_takeover=_noop_lifecycle,
+        on_takeover=no_op_lifecycle("Jobs are bound to individual holder_id; deceased player jobs close in on_death."),
     )
 
     # 4. Appointments and promises
@@ -620,6 +882,7 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         name="promises",
         table_or_kind="promises",
         owner_module="methuselah.improvise",
+        covered_due_kinds=("appointment_visit_start", "appointment_visit_end"),
         on_death=lambda conn, log, *, person_id, sim_time, reason, context: on_person_dies_appointments_and_promises(
             conn,
             log,
@@ -648,6 +911,7 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         name="resident_life_turns",
         table_or_kind="resident_life_turns",
         owner_module="methuselah.lives",
+        covered_due_kinds=("life_tick",),
         on_death=lambda conn, log, *, person_id, sim_time, reason, context: on_person_unavailable(
             conn, log, person_id=person_id, sim_time=sim_time, reason=reason
         ),
@@ -674,8 +938,8 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         on_death=lambda conn, log, *, person_id, sim_time, reason, context: on_person_dies_courses(
             conn, log, person_id=person_id, sim_time=sim_time, reason=reason
         ),
-        on_departure=_noop_lifecycle,
-        on_takeover=_noop_lifecycle,
+        on_departure=no_op_lifecycle("Enrolled course credit persists while the student sails and resumes upon return to Ceres."),
+        on_takeover=no_op_lifecycle("Course enrollments are personal per person_id and are not inherited across takeover."),
     )
 
     # 7. Apprenticeships
@@ -686,7 +950,7 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         on_death=lambda conn, log, *, person_id, sim_time, reason, context: on_person_dies_skills_and_apprenticeships(
             conn, log, person_id=person_id, sim_time=sim_time, reason=reason
         ),
-        on_departure=_noop_lifecycle,
+        on_departure=no_op_lifecycle("Apprenticeships remain active across voyages; sessions require both parties present on station."),
         on_takeover=lambda conn, log, *, person_id, sim_time, reason, context: (
             apply_apprentice_heir_inheritance(
                 conn,
@@ -705,13 +969,14 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         name="public_record_update",
         table_or_kind="public_record_update",
         owner_module="methuselah.records",
+        covered_due_kinds=("public_record_update",),
         on_death=lambda conn, log, *, person_id, sim_time, reason, context: on_official_unavailable_records(
             conn, log, person_id=person_id, sim_time=sim_time, reason=reason
         ),
         on_departure=lambda conn, log, *, person_id, sim_time, reason, context: on_official_unavailable_records(
             conn, log, person_id=person_id, sim_time=sim_time, reason=reason or "person_boarded"
         ),
-        on_takeover=_noop_lifecycle,
+        on_takeover=no_op_lifecycle("Public records belong to station offices and do not depend on which character is player."),
     )
 
     # 9. Bunk & daily living-cost ticks
@@ -719,6 +984,7 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         name="lodging_and_living",
         table_or_kind="lodging_and_living",
         owner_module="methuselah.lodging",
+        covered_due_kinds=("bunk_night_tick", "living_costs_tick"),
         on_death=lambda conn, log, *, person_id, sim_time, reason, context: on_person_dies_lodging(
             conn, log, person_id=person_id, sim_time=sim_time
         ),
@@ -738,6 +1004,7 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         name="person_requests",
         table_or_kind="person_requests",
         owner_module="methuselah.details_and_requests",
+        covered_due_kinds=("thread_drift",),
         on_death=lambda conn, log, *, person_id, sim_time, reason, context: close_person_threads_on_unavailable(
             conn, log, person_id=person_id, sim_time=sim_time, reason=reason
         ),
@@ -761,9 +1028,9 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         name="player_request_log",
         table_or_kind="player_request_log",
         owner_module="methuselah.details_and_requests",
-        on_death=_noop_lifecycle,
-        on_departure=_noop_lifecycle,
-        on_takeover=_noop_lifecycle,  # Scoped per player_id; handled alongside person_requests on takeover
+        on_death=no_op_lifecycle("Request exposure log is historical per player_id; open threads close in person_requests.on_death."),
+        on_departure=no_op_lifecycle("Player remembers raised resident requests while sailing; availability re-checks on return."),
+        on_takeover=no_op_lifecycle("Player request exposure is scoped per player_id; heir handoff runs in person_requests.on_takeover."),
     )
 
     # 11. Obligations, debts, contracts (estate settlement + merger)
@@ -771,8 +1038,9 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         name="obligations",
         table_or_kind="obligations",
         owner_module="methuselah.obligations",
-        on_death=_noop_lifecycle,  # Core estate settlement runs in transitions.person_dies Step 6-9
-        on_departure=_noop_lifecycle,
+        covered_due_kinds=("estate_release", "employer_revenue_tick"),
+        on_death=no_op_lifecycle("Core estate obligation settlement runs sequentially in transitions.person_dies Steps 5-9."),
+        on_departure=no_op_lifecycle("Financial obligations remain binding while a party sails and settle on maturity or return."),
         on_takeover=lambda conn, log, *, person_id, sim_time, reason, context: extinguish_self_owed_obligations_and_debts(
             conn, log, sim_time=sim_time, reason="estate_inheritance_merger", location_id=context.get("location_id")
         ),
@@ -781,17 +1049,19 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         name="debts",
         table_or_kind="debts",
         owner_module="methuselah.obligations",
-        on_death=_noop_lifecycle,
-        on_departure=_noop_lifecycle,
-        on_takeover=_noop_lifecycle,
+        covered_due_kinds=("loan_due",),
+        on_death=no_op_lifecycle("Core estate debt settlement and default-on-insolvency run in transitions.person_dies Steps 5-9."),
+        on_departure=no_op_lifecycle("Debts and loan_due timers remain binding across voyages."),
+        on_takeover=no_op_lifecycle("Self-owed debts merge via obligations.on_takeover calling extinguish_self_owed_obligations_and_debts."),
     )
     register_open_thing(
         name="contracts",
         table_or_kind="contracts",
         owner_module="methuselah.obligations",
-        on_death=_noop_lifecycle,
-        on_departure=_noop_lifecycle,
-        on_takeover=_noop_lifecycle,
+        covered_due_kinds=("contract_expiry",),
+        on_death=no_op_lifecycle("Open contract offers/holds involving a deceased party unwind in transitions.person_dies Steps 5-6."),
+        on_departure=no_op_lifecycle("Signed contracts and berth agreements remain in force while sailing."),
+        on_takeover=no_op_lifecycle("Contract status updates automatically via obligation settlement and merger on takeover."),
     )
 
     # 12. Pending proposals
@@ -823,12 +1093,71 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         table_or_kind="proposals",
         owner_module="methuselah.transitions",
         on_death=_cancel_proposals,
-        on_departure=_noop_lifecycle,
+        on_departure=no_op_lifecycle("Pending proposals are re-validated live at confirm time and rejected if off-station."),
         on_takeover=lambda conn, log, *, person_id, sim_time, reason, context: (
             _cancel_proposals(conn, log, person_id=person_id, sim_time=sim_time, reason="player_switched", context=context)
             if context.get("previous_player_id")
             else None
         ),
+    )
+
+    # 13. Ship schedules, situation timers, and engine routine timers (world-level due events)
+    register_open_thing(
+        name="ship_voyage_schedules",
+        table_or_kind="ship_voyage_schedules",
+        owner_module="methuselah.transitions",
+        covered_due_kinds=(
+            *SHIP_DEPARTURE_EVENT_KINDS,
+            *SHIP_ARRIVAL_EVENT_KINDS,
+            "voyage_outcome",
+        ),
+        on_death=no_op_lifecycle("Ship schedules belong to vessels; crew death removes crew in transitions.person_dies without cancelling ship voyages."),
+        on_departure=no_op_lifecycle("Ship departure is the event itself and triggers boarding/voyage scheduling."),
+        on_takeover=no_op_lifecycle("Ship schedules are world-level vessel timetables independent of which character is player."),
+    )
+    register_open_thing(
+        name="situation_due_events",
+        table_or_kind="situation_due_events",
+        owner_module="methuselah.situations",
+        covered_due_kinds=(
+            "situation_default",
+            "situation_npc_action",
+            "situation_pressure",
+            "situation_trace",
+            "situation_visit_start",
+            "situation_visit_end",
+            "scheduled_effects",
+        ),
+        on_death=no_op_lifecycle("Personal situation_visit_* events cancel in promises.on_death; world situations evaluate death rules directly."),
+        on_departure=no_op_lifecycle("World situations continue advancing on station while any individual boards a ship."),
+        on_takeover=no_op_lifecycle("Situations are world-level arcs independent of active player takeover."),
+    )
+    register_open_thing(
+        name="engine_timers",
+        table_or_kind="engine_timers",
+        owner_module="methuselah.engine",
+        covered_due_kinds=("schedule", "decision_pause"),
+        on_death=no_op_lifecycle("Routine schedule ticks skip dead NPCs dynamically; contract decision pauses clear with contract cancellation."),
+        on_departure=no_op_lifecycle("Routine schedule ticks skip off-station NPCs dynamically."),
+        on_takeover=no_op_lifecycle("Engine routine schedule ticks and decision pauses operate across the active campaign world."),
+    )
+
+    # 14. Attribute/exchange-backed open state (non-status-table state)
+    register_open_thing(
+        name="board_claims",
+        table_or_kind="board_claims",
+        owner_module="methuselah.boards",
+        on_death=no_op_lifecycle("Board claims record completed physical pickups whose public notice expires automatically after 24 hours."),
+        on_departure=no_op_lifecycle("Board claims record completed physical pickups and do not depend on subsequent voyages."),
+        on_takeover=no_op_lifecycle("Board claims are world-level pickup records unaffected by heir takeover."),
+    )
+    register_open_thing(
+        name="agreed_talk_plans",
+        table_or_kind="agreed_talk_plans",
+        owner_module="methuselah.recap",
+        on_death=no_op_lifecycle("extract_agreed_talk_plans dynamically filters out deceased/missing residents and stale past-date plans."),
+        on_departure=no_op_lifecycle("Spoken plans with a travelling resident expire naturally once their target date passes."),
+        on_takeover=no_op_lifecycle("Agreed plans query person_exchanges filtered by player_id = viewer_id, so heirs never inherit them."),
     )
 
     _LIFECYCLES_INITIALIZED = True
@@ -919,6 +1248,30 @@ def verify_open_things(conn: sqlite3.Connection) -> list[str]:
                 f"(person={t['person_id']}:{t['p_status']}/player={t['p_is_player']}, "
                 f"other={t['other_person_id']}:{t['o_status']})"
             )
+    except sqlite3.OperationalError:
+        pass
+
+    # 3. Any pending salvage_post_return_grant for a dead/missing person must be backed by an open estate receivable obligation
+    try:
+        grant_rows = conn.execute(
+            "SELECT id, payload_json FROM due_events WHERE status = 'pending' AND kind = 'salvage_post_return_grant'"
+        ).fetchall()
+        for gr in grant_rows:
+            try:
+                gp = json.loads(gr["payload_json"] or "{}")
+            except (ValueError, TypeError):
+                continue
+            pid = str(gp.get("player_id") or "")
+            if not pid:
+                continue
+            prow = conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone()
+            if prow is not None and str(prow["status"]) != "alive":
+                obl_id = f"obl:{gr['id']}"
+                orow = conn.execute("SELECT status FROM obligations WHERE id = ?", (obl_id,)).fetchone()
+                if orow is None or str(orow["status"]) != "open":
+                    errors.append(
+                        f"Pending salvage_post_return_grant '{gr['id']}' for non-living '{pid}' lacks open estate receivable obligation '{obl_id}'"
+                    )
     except sqlite3.OperationalError:
         pass
 
