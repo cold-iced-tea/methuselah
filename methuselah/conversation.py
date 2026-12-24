@@ -1587,6 +1587,71 @@ def _public_next_step_for_topic(
     return None
 
 
+_WORKPLACE_TOOL_RE = re.compile(
+    r"\b(?:calipers?|counter|ledger|desk|clipboard|tea\s+towel|kettle|wrench|manifest|"
+    r"parts?\s+rack|bench|stamp|tray|apron|rag|tally\s+pad|slate)\b",
+    re.IGNORECASE,
+)
+
+
+def _ever_delivered_topic_keys(
+    conn: sqlite3.Connection,
+    *,
+    player_id: str,
+    npc_id: str,
+) -> set[str]:
+    """Return every `topic_key` this resident has already delivered to `player_id` on any visit."""
+    return {
+        str(r["topic_key"])
+        for r in conn.execute(
+            "SELECT topic_key FROM conversation_topics WHERE player_id = ? AND npc_id = ?",
+            (player_id, npc_id),
+        ).fetchall()
+    }
+
+
+def _recent_talks_with_npc_here(
+    conn: sqlite3.Connection,
+    *,
+    player_id: str,
+    npc_id: str,
+    place_id: str,
+    sim_time: str,
+) -> int:
+    """Count prior `dialogue_talked` exchanges with `npc_id` at `place_id` in the last 120 minutes."""
+    now_dt = parse_sim_time(sim_time)
+    last_move = conn.execute(
+        "SELECT sim_time FROM events WHERE event_type = 'person_moved' AND actor_id = ? ORDER BY seq DESC LIMIT 1",
+        (player_id,),
+    ).fetchone()
+    last_move_time = str(last_move["sim_time"]) if last_move else ""
+    cnt = 0
+    for er in conn.execute(
+        """
+        SELECT sim_time, location_id, payload_json
+        FROM events
+        WHERE event_type = 'dialogue_talked' AND actor_id = ?
+        ORDER BY seq DESC LIMIT 25
+        """,
+        (player_id,),
+    ).fetchall():
+        if er["location_id"] != place_id:
+            continue
+        ev_time = str(er["sim_time"])
+        if last_move_time and last_move_time > ev_time:
+            break
+        delta_mins = (now_dt - parse_sim_time(ev_time)).total_seconds() / 60.0
+        if not (0 <= delta_mins <= 120):
+            continue
+        try:
+            p = json.loads(er["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        if p.get("person_id") == npc_id:
+            cnt += 1
+    return cnt
+
+
 def _build_talk_direction(
     conn: sqlite3.Connection,
     npc_row: sqlite3.Row,
@@ -1597,6 +1662,10 @@ def _build_talk_direction(
     include_next_step: bool,
     include_rather_talk_about: bool = True,
     bond: dict[str, Any] | None = None,
+    player_id: str = "",
+    sim_time: str = "",
+    already_told_earlier: bool = False,
+    suppress_repeat_manner: bool = True,
 ) -> dict[str, Any]:
     """Build uniform `direction` for `talk` from authored public stage directions and observable relationship."""
     from methuselah.visibility import _authored_stage_directions_map, _directions_for_person
@@ -1623,14 +1692,35 @@ def _build_talk_direction(
         else None
     )
     mood = str((bond or {}).get("mood") or dirs["mood"])
-    return {
+    manner = str(dirs["manner"] or "")
+    # Never show workplace-prop mannerisms (calipers, counter, clipboard...) when off-shift away from job_place_id
+    job_place = str(npc_row["job_place_id"] or "")
+    if job_place and current_place_id and job_place != current_place_id and _WORKPLACE_TOOL_RE.search(manner):
+        manner = "Off shift and talking at an easy pace without workplace tools in hand."
+    # Avoid repeating the exact same stock mannerism verbatim on consecutive turns in one conversation
+    # (the current turn's `dialogue_talked` was just appended, so >=2 means at least one prior talk here).
+    # Keep `manner` on `small_talk` since plain CLI prints `manner` as its sole response line.
+    if suppress_repeat_manner and player_id and sim_time:
+        prior_here = _recent_talks_with_npc_here(
+            conn,
+            player_id=player_id,
+            npc_id=str(npc_row["id"]),
+            place_id=current_place_id,
+            sim_time=sim_time,
+        )
+        if prior_here >= 2:
+            manner = ""
+    out: dict[str, Any] = {
         "voice": dirs["voice"],
         "mood": mood,
-        "manner": dirs["manner"],
+        "manner": manner,
         "open_want": dirs["open_want"],
         "rather_talk_about": rather,
         "next_step": next_step,
     }
+    if already_told_earlier:
+        out["already_told_earlier"] = True
+    return out
 
 
 # ---------- Tenth Additions & Fourth Review #4: Threats, Lies & Insults Are Not Keys ----------
@@ -2002,7 +2092,10 @@ def _pick_common_opinion(
                 continue
             kind, vals_str = s.split(":", 1)
             vals = {v.strip() for v in vals_str.split(",") if v.strip()}
-            if kind == "traits":
+            if kind == "people":
+                if str(npc_row["id"]).strip().lower() in vals:
+                    score += 10
+            elif kind == "traits":
                 score += len(traits & vals) * 3
             elif kind == "skills":
                 score += len(skills & vals) * 2
@@ -3117,8 +3210,12 @@ def execute_talk(
     reopened_offers: list[str] = polarity["reopened"]
 
     # Build offer lists (full for storyteller, unrefused-only & work-gated for player)
-    all_offers = [
-        {
+    from methuselah.visibility import _ship_id_for_berth_job, berth_ship_link_for_viewer
+
+    met_ids_for_offers = met_person_ids(conn, player_row["id"])
+    all_offers: list[dict[str, Any]] = []
+    for j in open_jobs:
+        offer_item: dict[str, Any] = {
             "id": j["id"],
             "title": j["title"],
             "pay": int(j["pay"]),
@@ -3127,8 +3224,17 @@ def execute_talk(
             "notes": j["notes"],
             "refused": _offer_is_refused(j, effective_refusals),
         }
-        for j in open_jobs
-    ]
+        if j["job_kind"] == "berth":
+            sid = _ship_id_for_berth_job(conn, j)
+            slink = berth_ship_link_for_viewer(conn, sid, met_ids_for_offers, storyteller=storyteller)
+            if slink is not None:
+                offer_item["ship_id"] = slink["ship_id"]
+                offer_item["ship_name"] = slink["ship_name"]
+                if slink.get("departs_at"):
+                    offer_item["departs_at"] = slink["departs_at"]
+                if slink.get("contacts"):
+                    offer_item["contacts"] = slink["contacts"]
+        all_offers.append(offer_item)
     unrefused_offers = [
         {k: v for k, v in o.items() if k != "refused"}
         for o in all_offers
@@ -3136,7 +3242,7 @@ def execute_talk(
     ]
     work_asked = asked_about_work(positive_text)
 
-    # 3. Load NPC topics, claims, and same-talk memory
+    # 3. Load NPC topics, claims, and conversation memory (current encounter + cross-visit)
     raw_topics = json.loads(npc["topics_json"] or "[]")
     claims = person_claims(conn, npc["id"])
     claims_by_fact: dict[str, list[dict[str, Any]]] = {}
@@ -3150,6 +3256,11 @@ def execute_talk(
         npc_id=npc["id"],
         place_id=player_row["location_id"],
         sim_time=sim_time,
+    )
+    ever_said_keys = _ever_delivered_topic_keys(
+        conn,
+        player_id=player_row["id"],
+        npc_id=npc["id"],
     )
     new_subject_tokens = _extract_subject_tokens(positive_text)
 
@@ -3284,6 +3395,7 @@ def execute_talk(
 
         tkey = _topic_key(entry)
         already_said = tkey in already_said_keys
+        ever_said = tkey in ever_said_keys
         suppressed = _topic_suppressed_by_refusal(entry, matched_triggers, effective_refusals, positive_text)
         reveals_unlearned = bool(rev and not person_knows(conn, player_row["id"], str(rev)))
         score = total_direct + (6 * syn_hits) + (8 if reveals_unlearned else 0) + (4 if substantive_hits > 0 else 0)
@@ -3306,6 +3418,7 @@ def execute_talk(
                 "syn_hits": syn_hits,
                 "reveals_unlearned": reveals_unlearned,
                 "already_said": already_said,
+                "ever_said": ever_said,
                 "suppressed_by_refusal": suppressed,
                 "has_when_guard": not _is_always_willing(entry.get("when", [{"type": "always"}])),
                 "score": score,
@@ -3410,6 +3523,7 @@ def execute_talk(
     selected_topics: list[dict[str, Any]] = []
     delivered_topic_keys: list[str] = []
     repeat_triggered = False
+    already_told_earlier = False
     outcome = "no_answer"
 
     if norm_act == "sit_quietly":
@@ -3465,29 +3579,69 @@ def execute_talk(
             repeat_triggered = True
             outcome = "repeated"
         elif unrepeated:
-            first = unrepeated[0]
-            first_says = _filter_refused_offer_sentences(
-                first["says"], effective_refusals, unrefused_offers, refusal_reply_for_person(npc)
+            # Prefer a topic not yet told on an earlier visit over one already told earlier
+            never_said = [t for t in unrepeated if not t.get("ever_said")]
+            first = never_said[0] if never_said else unrepeated[0]
+            # Cross-visit non-repetition: if this exact static pitch/topic was ALREADY told by this NPC
+            # on a previous visit, reveals nothing new, and is not an explicit repeat/price/action ask,
+            # do not parrot the Turn-1 pitch verbatim — mark it as already told so the narrator updates briefly.
+            explicit_repeat_ask = bool(
+                re.search(
+                    r"\b(?:repeat|remind|again|exact\s+words?|what\s+were\s+the\s+terms|how\s+much|price|cost|rate|rates)\b",
+                    positive_text,
+                    re.IGNORECASE,
+                )
             )
-            selected_topics.append({**first, "says": first_says})
-            delivered_topic_keys.append(first["key"])
-            outcome = "answered"
+            status_followup_ask = bool(
+                re.search(
+                    r"\b(?:still|holding|any\s+news|update|changed|happened|heard|lately|now|yet)\b",
+                    positive_text,
+                    re.IGNORECASE,
+                )
+            )
+            is_opening_pitch = any(
+                ph in str(first.get("says") or "").lower()
+                for ph in (
+                    "thinking of putting my name down",
+                    "day shifts on the concourse pay",
+                    "nine weeks out,",
+                )
+            )
+            if (
+                first.get("ever_said")
+                and not first.get("reveals_unlearned")
+                and not str(first.get("key") or "").startswith("act:")
+                and not explicit_repeat_ask
+                and (status_followup_ask or is_opening_pitch)
+            ):
+                repeat_triggered = True
+                already_told_earlier = True
+                outcome = "repeated"
+            else:
+                first_says = _filter_refused_offer_sentences(
+                    first["says"], effective_refusals, unrefused_offers, refusal_reply_for_person(npc)
+                )
+                selected_topics.append({**first, "says": first_says})
+                delivered_topic_keys.append(first["key"])
+                outcome = "answered"
 
-            if multi_question and len(unrepeated) > 1:
-                first_trigs = set(first["matched_triggers"])
-                for cand in unrepeated[1:]:
-                    if cand["says"] == first["says"]:
-                        continue
-                    # Only add a 2nd topic if it's substantive (not generic 'you'/'self') and answers a distinct keyword
-                    cand_subst = [t for t in cand["matched_triggers"] if t not in _GENERIC_TRIGGERS]
-                    distinct_trigs = [t for t in cand_subst if t not in first_trigs]
-                    if distinct_trigs and cand["score"] >= 10:
-                        cand_says = _filter_refused_offer_sentences(
-                            cand["says"], effective_refusals, unrefused_offers, refusal_reply_for_person(npc)
-                        )
-                        selected_topics.append({**cand, "says": cand_says})
-                        delivered_topic_keys.append(cand["key"])
-                        break
+                if multi_question and len(unrepeated) > 1:
+                    first_trigs = set(first["matched_triggers"])
+                    for cand in unrepeated[1:]:
+                        if cand["says"] == first["says"]:
+                            continue
+                        if cand.get("ever_said") and not cand.get("reveals_unlearned"):
+                            continue
+                        # Only add a 2nd topic if it's substantive (not generic 'you'/'self') and answers a distinct keyword
+                        cand_subst = [t for t in cand["matched_triggers"] if t not in _GENERIC_TRIGGERS]
+                        distinct_trigs = [t for t in cand_subst if t not in first_trigs]
+                        if distinct_trigs and cand["score"] >= 10:
+                            cand_says = _filter_refused_offer_sentences(
+                                cand["says"], effective_refusals, unrefused_offers, refusal_reply_for_person(npc)
+                            )
+                            selected_topics.append({**cand, "says": cand_says})
+                            delivered_topic_keys.append(cand["key"])
+                            break
         elif eligible:
             # Part 3: Repeating is judged by SUBJECT, not by person.
             # Only treat as a repeat if the new question is genuinely about the same subject already answered!
@@ -3551,14 +3705,21 @@ def execute_talk(
                 outcome = "offer_declined"
         elif work_asked and unrefused_offers:
             bits = [f"{o['title']} ({o['pay']} scrip, {o['duration_hours']}h)" for o in unrefused_offers[:3]]
-            selected_topics.append(
-                {
-                    "says": "Here is what I have open right now: " + "; ".join(bits) + ".",
-                    "reveals": None,
-                    "kind": "offers",
-                }
-            )
-            outcome = "answered"
+            offers_sig = hashlib.sha256("|".join(f"{o['id']}:{o['pay']}" for o in unrefused_offers[:3]).encode("utf-8")).hexdigest()[:10]
+            offers_key = f"offers:{offers_sig}"
+            if offers_key in already_said_keys:
+                repeat_triggered = True
+                outcome = "repeated"
+            else:
+                selected_topics.append(
+                    {
+                        "says": "Here is what I have open right now: " + "; ".join(bits) + ".",
+                        "reveals": None,
+                        "kind": "offers",
+                    }
+                )
+                delivered_topic_keys.append(offers_key)
+                outcome = "answered"
 
     # 5b. Fourteenth additions lookup order when own topics did not answer:
     #     explicit request -> common knowledge (coloured by who they are) -> resident life -> no_answer.
@@ -3603,12 +3764,26 @@ def execute_talk(
         if req_should_take and req_hit is not None:
             rd, st = req_hit
             rid = str(rd["id"])
-            if st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
-                remembered_line = st.get("outcome_text") or f"We already settled that ({st['status']})."
-                selected_topics = [{"says": remembered_line, "reveals": None, "kind": "request_memory"}]
-                delivered_topic_keys = []
-                surfaced_request = _format_request_for_talk(rd, st["status"])
-                outcome = "answered"
+            req_status = st["status"] if st is not None else "raised"
+            req_key = f"req:{rid}:{req_status}"
+            if req_key in already_said_keys:
+                if outcome == "no_answer":
+                    repeat_triggered = True
+                    outcome = "repeated"
+                surfaced_request = _format_request_for_talk(rd, req_status)
+            elif st is not None and st["status"] in TERMINAL_REQUEST_STATUSES:
+                if req_key in ever_said_keys and not _REQUEST_ASK_RE.search(positive_text):
+                    if outcome == "no_answer":
+                        repeat_triggered = True
+                        already_told_earlier = True
+                        outcome = "repeated"
+                    surfaced_request = _format_request_for_talk(rd, st["status"])
+                else:
+                    remembered_line = st.get("outcome_text") or f"We already settled that ({st['status']})."
+                    selected_topics = [{"says": remembered_line, "reveals": None, "kind": "request_memory"}]
+                    delivered_topic_keys = [req_key]
+                    surfaced_request = _format_request_for_talk(rd, st["status"])
+                    outcome = "answered"
             else:
                 if st is None:
                     event_log.append(
@@ -3623,7 +3798,7 @@ def execute_talk(
                 ask_q = str(rd.get("ask_player") or "").strip()
                 line = f"{pitch} {ask_q}".strip() if ask_q else pitch
                 selected_topics = [{"says": line, "reveals": None, "kind": "request"}]
-                delivered_topic_keys = []
+                delivered_topic_keys = [req_key]
                 surfaced_request = _format_request_for_talk(rd, st["status"] if st is not None else "raised")
                 outcome = "answered"
 
@@ -4185,6 +4360,10 @@ def execute_talk(
         include_next_step=include_next_step,
         include_rather_talk_about=(not no_unsolicited_redirect),
         bond=bond,
+        player_id=str(player_row["id"]),
+        sim_time=sim_time,
+        already_told_earlier=already_told_earlier,
+        suppress_repeat_manner=(outcome != "small_talk"),
     )
 
     # 9. Auto-complete an active delivery job when talking to the recipient at the destination

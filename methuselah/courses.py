@@ -784,6 +784,44 @@ def run_course_exam(
                 "expires_at": expires_at,
             },
         )
+        # Days 2-5 echo: earning a real certificate gets noticed once by dockside contacts who care
+        cert_name = str(course.get("name") or cid)
+        cert_remark_targets: list[tuple[str, str, list[str]]] = [
+            (
+                "wanjiru-lindqvist",
+                f"Saw your name cleared the {cert_name} practical — half the counter crowd takes two tries at that.",
+                ["cert", "certificate", "berth", "work", "exam", "shift"],
+            )
+        ]
+        if cid == "vacuum-safety-cert":
+            cert_remark_targets.append(
+                (
+                    "daria-osei",
+                    f"Heard you cleared your {cert_name} ({card_number}) — puts you straight on the eligible list for Veridian Loop's cargo-hand berth.",
+                    ["berth", "veridian", "cert", "certificate", "cargo", "ship"],
+                )
+            )
+        for target_npc, rtxt, rtopics in cert_remark_targets:
+            rem_id = f"cert-remark:{cid}:{pid}:{target_npc}"
+            if (
+                conn.execute("SELECT 1 FROM people WHERE id = ? AND status = 'alive'", (target_npc,)).fetchone() is not None
+                and conn.execute("SELECT 1 FROM thread_remarks WHERE id = ?", (rem_id,)).fetchone() is None
+            ):
+                event_log.append(
+                    sim_time=now,
+                    event_type="thread_remark_queued",
+                    actor_id="system",
+                    location_id=loc,
+                    visibility="system",
+                    payload={
+                        "remark_id": rem_id,
+                        "request_id": rem_id,
+                        "person_id": target_npc,
+                        "target_player_id": pid,
+                        "text": rtxt,
+                        "topics": rtopics,
+                    },
+                )
         exp_txt = f", valid until {expires_at[:10]}" if expires_at else ""
         summary = (
             f"Passed the {course['name']} exam on attempt {attempt_num}. "

@@ -18,10 +18,14 @@
   "practitioners": [],
   "noticed_cues": {
     "novice": [
-      "Broth beads lift off the ladle rim whenever you pour too fast in 0.03 g."
+      "Broth beads lift off the ladle rim whenever you pour too fast in 0.03 g.",
+      "Steam fogs the kettle gauge while you fumble for the second spice tin.",
+      "You hesitate over two rush orders and let the tea steep half a minute long."
     ],
     "hand": [
-      "You angle bowls along the spout lip so broth clings cleanly without drifting."
+      "You angle bowls along the spout lip so broth clings cleanly without drifting.",
+      "Your chopstick tongs flick noodles into three hot bowls without splashing the rail.",
+      "You slide change across the magnetic strip while keeping an eye on the kettle pressure."
     ],
     "competent": [
       "You balance three rush orders, ginger tea, and exact change without missing a beat."

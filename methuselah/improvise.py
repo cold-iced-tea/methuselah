@@ -3504,6 +3504,8 @@ def confirm_heir_name(
                 "registered": registered,
                 "says": says,
                 "reacted_in_talk": heir_present,
+                "named_at": now,
+                "later_day_acknowledged": False,
             },
         },
     )
@@ -3549,5 +3551,31 @@ def heir_talk_reaction(
                 },
             )
         return {"says": str(info["says"]), "reveals": None}
+    # Days 2-5 echo: on a later calendar day, a resident who accepted being named heir
+    # naturally acknowledges it once when crossing paths again, without needing the word 'heir'.
+    named_at = str(info.get("named_at") or "")
+    if (
+        info.get("accepted")
+        and not info.get("later_day_acknowledged")
+        and named_at
+        and now[:10] > named_at[:10]
+    ):
+        updated = dict(info)
+        updated["later_day_acknowledged"] = True
+        engine.log.append(
+            sim_time=now,
+            event_type="attribute_set",
+            actor_id="system",
+            visibility="system",
+            payload={
+                "subject_id": npc_id,
+                "key": f"named_heir_by:{player_id}",
+                "value": updated,
+            },
+        )
+        return {
+            "says": "Still feels strange having my name on your heir paper — glad you're walking around in one piece.",
+            "reveals": None,
+        }
     return None
 

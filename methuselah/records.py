@@ -222,6 +222,47 @@ def _open_berth_job_for_ship(conn: sqlite3.Connection, ship_id: str) -> sqlite3.
     ).fetchone()
 
 
+def _contra_state_key(sit_id: str, npc_id: str, says: str) -> str:
+    import hashlib as _hashlib
+
+    digest = _hashlib.sha256(f"{sit_id}:{npc_id}:{says.strip()}".encode("utf-8")).hexdigest()[:12]
+    return f"contra:{sit_id}:{digest}"
+
+
+def _queue_public_fallout_remark(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    remark_id: str,
+    person_id: str,
+    sim_time: str,
+    place_id: str,
+    text: str,
+    topics: list[str],
+) -> None:
+    """Queue a one-time public fallout remark in `thread_remarks` (never duplicates or leaks secrets)."""
+    prow = conn.execute("SELECT status FROM people WHERE id = ?", (person_id,)).fetchone()
+    if prow is None or str(prow["status"]) != "alive":
+        return
+    if conn.execute("SELECT 1 FROM thread_remarks WHERE id = ?", (remark_id,)).fetchone() is not None:
+        return
+    event_log.append(
+        sim_time=sim_time,
+        event_type="thread_remark_queued",
+        actor_id="system",
+        location_id=place_id,
+        visibility="system",
+        payload={
+            "remark_id": remark_id,
+            "request_id": remark_id,
+            "person_id": person_id,
+            "target_player_id": None,
+            "text": text,
+            "topics": topics,
+        },
+    )
+
+
 def _emit_public_trace(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -1309,6 +1350,15 @@ def _fire_cargo_seal_stage(
                 f"it now reads: {ev_board}."
             ),
         )
+        _queue_public_fallout_remark(
+            conn, event_log,
+            remark_id=f"pubrec-remark:{sit_id}:berth-board",
+            person_id="wanjiru-lindqvist",
+            sim_time=due_time,
+            place_id="wanjiru-counter",
+            text=f"Half the dock loaders are talking about the concourse board dropping 'inspected clean' off {ship_name}'s sheet.",
+            topics=["berth", "board", "ship", ship_name.lower(), "news"],
+        )
 
     elif stage == "yard_update":
         _, fitter_actor = resolve_acting_official(conn, fitter_id, office_title="Repair Yard")
@@ -1440,6 +1490,15 @@ def _fire_claim_sale_stage(
             title=f"{claim_id} asking price cut to 1,750 scrip",
             summary=state["exchange_board_text"],
         )
+        _queue_public_fallout_remark(
+            conn, event_log,
+            remark_id=f"pubrec-remark:{sit_id}:repricing",
+            person_id="chidi-okonkwo",
+            sim_time=due_time,
+            place_id="hiring-hall",
+            text=f"Word's already over from the Exchange — {claim_id} just got marked down to 1,750 after that drift addendum went up.",
+            topics=["claim", "kestrel", "exchange", "work", "news"],
+        )
     elif stage == "exchange_escrow_hold":
         if not has_lapse:
             return
@@ -1480,6 +1539,15 @@ def _fire_death_record_stage(
             conn, event_log, sim_time=due_time, place_id=registry_id, channel="registry",
             title="Civic Registry estate review posted",
             summary=state["registry_docket_text"],
+        )
+        _queue_public_fallout_remark(
+            conn, event_log,
+            remark_id=f"pubrec-remark:{sit_id}:docket",
+            person_id="jorgen-maki",
+            sim_time=due_time,
+            place_id="old-company-decks-3",
+            text="Heard the Civic Registry actually put a formal hold on that archived estate docket — first time in years they've paused a closing.",
+            topics=["registry", "estate", "record", "news", "deck"],
         )
     elif stage == "estate_hold_notice":
         state["estate_hold_posted"] = True
@@ -1538,13 +1606,35 @@ def contradiction_talk_context(
     *,
     npc_id: str,
     topic: str,
+    player_id: str | None = None,
 ) -> dict[str, Any] | None:
     """If this resident has acknowledged a contradiction relevant to `topic`, return live context
     so `talk` never falls back to the old clean-file / bare-prospectus card!
+
+    When `player_id` is provided, checks `conversation_topics` against a state-versioned
+    `contra_key` so an unchanged blurb is NOT repeated verbatim turn after turn, while any
+    real state change (e.g. Kestrel-4 repricing to 1,750 or berth board dropping 'clean')
+    produces a fresh key and delivers the update immediately.
     """
     contras = get_person_contradictions(conn, npc_id)
     if not contras:
         return None
+
+    def _with_dedup(sit_id: str, out: dict[str, Any]) -> dict[str, Any]:
+        says = str(out.get("says") or "").strip()
+        if not says:
+            return out
+        ckey = _contra_state_key(sit_id, npc_id, says)
+        out["contra_key"] = ckey
+        if player_id:
+            seen = conn.execute(
+                "SELECT 1 FROM conversation_topics WHERE player_id = ? AND npc_id = ? AND topic_key = ? LIMIT 1",
+                (player_id, npc_id, ckey),
+            ).fetchone()
+            if seen is not None:
+                out["already_stated"] = True
+                out["says"] = None
+        return out
 
     tl = (topic or "").lower()
     for c in contras:
@@ -1597,12 +1687,12 @@ def contradiction_talk_context(
                         f"I'm holding off signing onto {ship_name} until that's cleared up. "
                         f"I'm not reading the old clean-file slip back at you."
                     )
-                return {
+                return _with_dedup(sit_id, {
                     "suppress_stale_cards": True,
                     "says": says,
                     "contradiction_summary": "; ".join(c.get("summaries") or []),
                     "live_record": _public_summary_for_cargo_seal(conn, state, ship_name),
-                }
+                })
             if npc_id == insp_id:
                 if state.get("port_office_status") == "flagged_dock_air":
                     says = (
@@ -1619,12 +1709,12 @@ def contradiction_talk_context(
                         f"You're right that {ev_npc.join('short')} needs to be on the record. Show me what you have on the desk "
                         f"and I'll log the caveat on {ship_name}'s public page."
                     )
-                return {
+                return _with_dedup(sit_id, {
                     "suppress_stale_cards": True,
                     "says": says,
                     "contradiction_summary": "; ".join(c.get("summaries") or []),
                     "live_record": _public_summary_for_cargo_seal(conn, state, ship_name),
-                }
+                })
             if npc_id == cap_id:
                 last_stage = str(state.get("captain_last_reported_stage") or "")
                 if state.get("wage_raised"):
@@ -1664,12 +1754,12 @@ def contradiction_talk_context(
                         f"You put {ev_cap.join('short')} straight in front of me, so skip the speeches. "
                         f"I'm {defense_c}. The berth stands at {wage} scrip on return."
                     )
-                return {
+                return _with_dedup(sit_id, {
                     "suppress_stale_cards": True,
                     "says": says,
                     "contradiction_summary": "; ".join(c.get("summaries") or []),
                     "live_record": _public_summary_for_cargo_seal(conn, state, ship_name),
-                }
+                })
 
         elif kind == "drifting-claim-sale":
             claim_id = str((b.get("claim") or {}).get("id") or "kestrel-4")
@@ -1688,11 +1778,11 @@ def contradiction_talk_context(
                 says = f"The addendum for {claim_id} is logged on the Exchange wall: {ev_cs.join('board', sep='; ')}."
             else:
                 says = f"We already put {ev_cs.join('short')} on the table for {claim_id}."
-            return {
+            return _with_dedup(sit_id, {
                 "suppress_stale_cards": True,
                 "says": says,
                 "contradiction_summary": "; ".join(c.get("summaries") or []),
-            }
+            })
 
         elif kind == "altered-death-record":
             triggers = ("record", "ledger", "timestamp", "estate", "docket", "audit", "archive", "death", "probate", "settlement")
@@ -1710,11 +1800,11 @@ def contradiction_talk_context(
                 says = f"The review ({ev_dr.join('short')}) has been entered and will post to the Civic Registry docket shortly."
             else:
                 says = f"We already put {ev_dr.join('short')} on the table for the archived estate file; it cannot be waved past as routine."
-            return {
+            return _with_dedup(sit_id, {
                 "suppress_stale_cards": True,
                 "says": says,
                 "contradiction_summary": "; ".join(c.get("summaries") or []),
-            }
+            })
     return None
 
 

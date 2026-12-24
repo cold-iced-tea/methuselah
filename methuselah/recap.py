@@ -600,9 +600,35 @@ def build_recap(
 
     agreed_plans = extract_agreed_talk_plans(conn, viewer_id, limit=4)
 
-    # People met
+    # People met & ship/berth links for met ship crew (so post-resume never loses e.g. Daria Osei <-> Veridian Loop)
+    from methuselah.visibility import _ship_links_by_person_id
+
     met_ids = sorted(recap_ctx.met_ids)
     people_met = [_cached_entity_name(mid) for mid in met_ids]
+    ship_links_map = _ship_links_by_person_id(conn)
+    known_ship_links: list[str] = []
+    seen_ship_link_pairs: set[tuple[str, str]] = set()
+    for mid in met_ids:
+        sl = ship_links_map.get(mid)
+        if not sl or not sl.get("open_berths"):
+            continue
+        key = (mid, str(sl["ship_id"]))
+        if key in seen_ship_link_pairs:
+            continue
+        seen_ship_link_pairs.add(key)
+        prow = conn.execute("SELECT job_title, role FROM people WHERE id = ?", (mid,)).fetchone()
+        role_lbl = str((prow["job_title"] or prow["role"] or "crew") if prow else "crew")
+        dep = sl.get("departs_at")
+        dep_bit = f", departs {format_human_time(str(dep))}" if dep else ""
+        berth_bits = []
+        for bid in sl["open_berths"]:
+            b_row = conn.execute("SELECT title, pay FROM jobs WHERE id = ?", (bid,)).fetchone()
+            if b_row:
+                berth_bits.append(f"{b_row['title']} ({int(b_row['pay'])} scrip)")
+        berth_str = f"; open berth: {', '.join(berth_bits)}" if berth_bits else ""
+        known_ship_links.append(
+            f"{_cached_entity_name(mid)} ({role_lbl}) is with {sl['ship_name']}{dep_bit}{berth_str}."
+        )
 
     if changes:
         sentences.append("What changed: " + " ".join(changes[-6:]))
@@ -616,6 +642,8 @@ def build_recap(
         sentences.append("Promises: " + " ".join(promise_lines))
     if obligation_lines:
         sentences.append("Money & agreements: " + " ".join(obligation_lines))
+    if known_ship_links:
+        sentences.append("Ship & berth links: " + " ".join(known_ship_links))
     if people_met:
         sentences.append("People you have met: " + ", ".join(people_met) + ".")
 
@@ -630,6 +658,7 @@ def build_recap(
         "agreed_plans": agreed_plans,
         "promises": promise_lines,
         "obligations": obligation_lines,
+        "ship_links": known_ship_links,
         "people_met": people_met,
         "sentences": sentences,
     }

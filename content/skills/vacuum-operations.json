@@ -27,10 +27,14 @@
   ],
   "noticed_cues": {
     "novice": [
-      "Your breathing fogs the visor whenever a lock valve hisses."
+      "Your breathing fogs the visor whenever a lock valve hisses.",
+      "Your gloved thumb catches twice on the wrist-ring latch before it seats flush.",
+      "You keep glancing back at the amber pressure readout as the inner door cycles."
     ],
     "hand": [
-      "Your fingers run through cuff-ring and tether checks without looking down."
+      "Your fingers run through cuff-ring and tether checks without looking down.",
+      "You bleed the lock vestibule in one smooth quarter-turn without rattling the inner latch.",
+      "You catch a twisted neck-ring tab by touch before the collar even clicks home."
     ],
     "competent": [
       "You pace your air use cleanly and catch sticky relief valves before the cycle stalls."

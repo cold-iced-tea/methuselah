@@ -27,10 +27,14 @@
   ],
   "noticed_cues": {
     "novice": [
-      "You measure each gasket strip twice and still trim a sliver too wide."
+      "You measure each gasket strip twice and still trim a sliver too wide.",
+      "Your wrench slips once on the lower flange bolt before you brace your boots right.",
+      "You dab too much vacuum grease on the first flange and have to wipe the lip clean."
     ],
     "hand": [
-      "You spot dry-cracked elastomer by the sheen under the work lamp."
+      "You spot dry-cracked elastomer by the sheen under the work lamp.",
+      "Your torque wrench clicks evenly around the bolt ring without pinching the rubber.",
+      "You trim the bevel seam flush on the first pass and leave almost no scrap on the bench."
     ],
     "competent": [
       "You hear the faint pitch change when a flange bolt seats evenly against the ring."

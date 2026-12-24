@@ -1494,7 +1494,7 @@ Rules:
    - **Keep common knowledge brief and earned:** when a resident mentions Ceres history or common knowledge, voice it in a sentence or two in their own tone—never a multi-sentence lecture—and never treat a casual figure of speech (like "I don't know a soul") as a factual question.
    - **Never end a turn with a menu of jobs, tasks, or choices:** `scene.available_here` and `scene.offers` are a lookup reference for when the player asks — NOT a list to recite at the end of a turn. End cleanly on the physical beat, the person's last line, or a single pending confirmation the player just asked about, and stop.
    - **Check `scene.place.first_visit` and `scene.place.staffing`:** when `first_visit` is `true`, this is the player's first time here — NEVER write "back at" or "back in". When `staffing.staffed` is `false`, tell the player plainly that the counter/desk is unstaffed and when it is next staffed (`next_staffed_at`) instead of trying to pay an absent keeper.
-   - **Read `people[*].memory`, `bond`, `person.details`, and `scene.crowd.bystander_exchanges`:** every named resident AND small invented bystander remembers what was said before (including `memory.agreed_plans` for unbooked plans agreed in talk). Treat `person.details` as already-told background memory — honour them when the player brings them up, and NEVER re-offer them as fresh news. NEVER re-introduce a person when `already_met` or `memory.introduced` is `true`, and NEVER let a bystander deny a conversation recorded in `scene.crowd.bystander_exchanges`. Show relationships strictly through behaviour—greeting by name, saving a seat, asking how it went, walking over to check in (`friend_visit`), introducing a friend (`introduced`), confiding personally, or turning cool after broken promises—and NEVER mention any trust number, score, or standing label to the player.
+   - **Read `people[*].memory`, `bond`, `person.details`, and `scene.crowd.bystander_exchanges`:** every named resident AND small invented bystander remembers what was said before (including `memory.agreed_plans` for unbooked plans agreed in talk). Treat `person.details` as already-told background memory — honour them when the player brings them up, and NEVER re-offer them as fresh news. NEVER re-introduce a person when `already_met` or `memory.introduced` is `true`, and NEVER let a bystander deny a conversation recorded in `scene.crowd.bystander_exchanges`. Show relationships strictly through varied in-character behaviour (`bond.visible_cues`, `friend_visit`, `introduced`, confiding, or cooling off) — NEVER repeat the same greeting across people or mention any trust number, score, or standing label. Do NOT re-list already-known station tariffs (bunk rate, cert fee, shift pay) on room return unless asked or a price changed, and vary openings/closings instead of ending with boilerplate confirmation questions.
    - **Talk takes time:** exchanges advance the clock by a minute or two (longer for a meal or a story); if `talk` or `confirm` reports `departed`, narrate naturally that they excused themselves to head off.
    - **NEVER describe engine machinery or recording state:** never write phrases like "costs no scrip and takes five minutes", "press the ask", "reply with a plain yes on its own", "neither names your source", or "that did not go through as a clear go-ahead". NEVER tell the player (in brackets, parentheses, or prose) what was or was not recorded, saved, or logged by the engine (for example, never write `[Note: the passer-by's name was not recorded]` or `(Note: recording a name ... did not go through)`).
    - NEVER recycle stock imagery or filler refrains (such as the opening's three-second falling spoon, or repeating "while the rest of the docks/station keeps moving"). Mention clock passage plainly once when proposing an unshown multi-hour wait/shift, not as a repeated catchphrase.
@@ -1569,17 +1569,41 @@ def _compact_command_result(
     if level == 1 and isinstance(data, dict):
         if sub == "history":
             evs = list(data.get("events") or [])
-            tail = evs[-12:]
+            is_targeted = ("--search" in cmd or "--about" in cmd)
+            max_keep = 20 if is_targeted else 12
+            if is_targeted and len(evs) > max_keep:
+                # Prioritize recorded exchanges and spoken lines so targeted lookups never drop key quotes
+                priority_types = {"person_exchange_recorded", "dialogue_talked", "dialogue_told", "trace_added", "notice_observed"}
+                pri = [e for e in evs if isinstance(e, dict) and e.get("type") in priority_types]
+                other = [e for e in evs if isinstance(e, dict) and e.get("type") not in priority_types]
+                tail = (pri[-max_keep:] if len(pri) >= max_keep else (other[-(max_keep - len(pri)):] + pri))
+            else:
+                tail = evs[-max_keep:]
+
+            def _hist_summary(e: dict[str, Any]) -> str:
+                p = e.get("payload") or {}
+                if e.get("type") == "person_exchange_recorded":
+                    who = str(p.get("person_id") or "")
+                    ns = str(p.get("npc_said") or "").strip()
+                    ps = str(p.get("player_said") or "").strip()
+                    parts = [x for x in (who, f"NPC: {ns}" if ns else "", f"Player: {ps}" if ps else "") if x]
+                    return _truncate_str(" | ".join(parts), 260)
+                if e.get("type") == "dialogue_talked":
+                    who = str(p.get("person_id") or "")
+                    tp = str(p.get("topic") or "").strip()
+                    return _truncate_str(f"{who}: {tp}" if who else tp, 180)
+                return _truncate_str(
+                    str(p.get("summary") or p.get("description") or p.get("text") or p.get("statement") or p.get("topic") or ""),
+                    160,
+                )
+
             slim_evs = [
                 {
                     "seq": e.get("seq"),
                     "time": e.get("time"),
                     "type": e.get("type"),
                     "place": e.get("place"),
-                    "summary": _truncate_str(
-                        str((e.get("payload") or {}).get("summary") or (e.get("payload") or {}).get("description") or (e.get("payload") or {}).get("text") or (e.get("payload") or {}).get("topic") or ""),
-                        140,
-                    ),
+                    "summary": _hist_summary(e),
                 }
                 for e in tail
                 if isinstance(e, dict)
@@ -1663,7 +1687,20 @@ def _compact_command_result(
             pl = data.get("place") if isinstance(data.get("place"), dict) else {}
             summary_hint = f"moved to {pl.get('name') or pl.get('id') or (cmd[1] if len(cmd) > 1 else '')} ({data.get('minutes')}m) at {data.get('time')}"
         elif sub == "history":
-            summary_hint = f"{int(data.get('total') or len(data.get('events') or []))} events (older history shortened)"
+            evs = list(data.get("events") or [])
+            ex_hits = [
+                e for e in evs
+                if isinstance(e, dict) and e.get("type") == "person_exchange_recorded"
+            ]
+            if ex_hits:
+                snippets = [
+                    f"{str(e.get('time') or '')[:16]} {str((e.get('payload') or {}).get('person_id') or '')}: "
+                    + _truncate_str(str((e.get("payload") or {}).get("npc_said") or (e.get("payload") or {}).get("player_said") or ""), 120)
+                    for e in ex_hits[-4:]
+                ]
+                summary_hint = f"{int(data.get('total') or len(evs))} events; key exchanges: " + " // ".join(snippets)
+            else:
+                summary_hint = f"{int(data.get('total') or len(evs))} events (older history shortened)"
         elif sub == "people":
             summary_hint = f"{len(data.get('people') or [])} people listed (older list shortened)"
         elif sub == "recap":
