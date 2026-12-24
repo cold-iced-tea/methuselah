@@ -2278,6 +2278,7 @@ def execute_talk(
                     "reveals_unlearned": False,
                     "already_said": tkey in already_said_keys,
                     "suppressed_by_refusal": False,
+                    "has_when_guard": False,
                     "score": act_score + 6,
                 }
             )
