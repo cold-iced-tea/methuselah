@@ -26,12 +26,12 @@ The game's present is about **2180** (Kash).
 
 | Power | Holds | Weakness |
 |---|---|---|
-| USNA | Minds: AI, engineering, ships. **Long life: it makes the drug, at crazy prices** (Kash) | Poor at making robots and critically dependent on Japan (Kash). Borrows from Europe (proposed). Its companies run space and the state only half controls them (proposed). |
+| USNA | **The future** (Kash). Minds: AI, engineering, ships. **Long life: it makes the drug, at crazy prices** (Kash) | Poor at making robots and critically dependent on Japan (Kash). Borrows from Europe (proposed). Its companies run space and the state only half controls them (proposed). |
 | Japan | Bodies: robots (Kash) | Almost no young people (proposed). |
 | China | What was built: stations, ports, heavy industry (Kash) | Too few people and too many claims (Kash). |
 | India | Settlers and skilled labor (Kash) | Caste followed people off-world in quieter forms (proposed). |
 | African bloc | Youth, land on the equator to launch from, shares in what its people build (proposed) | Borders newly drawn and still sore (proposed). |
-| Europe | Money: the solar system's bank, very conservative, used by everyone (Kash) | Makes nothing (Kash). Never federated. An aristocracy served by migrants who can never become citizens (Kash). No ships or soldiers to make anyone repay (proposed). |
+| Europe | **The past** (Kash): the solar system's conservative bank, basic medicine, and anything older than about a century, made superbly by old institutions that have automated away nearly all labor (Kash) | **No room for anything new** (Kash). Never federated. An aristocracy served by migrants who can never become citizens (Kash). No ships or soldiers to make anyone repay (proposed). |
 
 Earth is not one country (proposed; Kash undecided). The powers share a treaty protecting long life and old money, so from Ceres it can look like one.
 

@@ -16,7 +16,7 @@ Each partner is a small set of totals, not a population: what it makes, needs, h
 |---|---|---|
 | Ceres | Water, propellant, repairs, port services | Drugs, chips, robots, metals, some food |
 | America | Long-life drugs, chips, ships | Water in space, Japanese robots, European credit |
-| Europe | Credit, clearing, insurance | Repayment, and everything physical |
+| Europe | Credit, clearing, insurance, basic medicine, long-proven machines and parts | Repayment, raw materials, energy |
 | Rest of Earth | Robots (Japan), heavy goods (China) | Metals, returns |
 | Mars | Food, plastics, bulk manufactures | Propellant, robots, drugs |
 | Metal belt (a mining world, unnamed) | Metals, structural parts | Water, food, crews |
@@ -26,6 +26,7 @@ Goods, money, people and news travel by ship or by light and take real time. Pri
 ## Long life and who pays for it
 
 - (Kash) **America makes the great long-life drug, and it costs crazy money.** Regular doses for life are the proposal.
-- (Kash) **Europe is the solar system's bank.** It makes nothing. It moves money around, conservatively, for everyone.
+- (Kash) **Europe is the solar system's bank**, moving money conservatively for everyone. It also makes basic medicines and other long-proven goods, almost without labor, so they are cheap to buy and still very profitable. Anything new is American.
+- (proposed) Protection on a new American drug ends in time. Then Europe makes it for pennies, so America must keep something newer ahead of it.
 - (proposed) Together they close a loop. Ceres families earn water money, spend it on American doses, and when it runs short, borrow from European banks against the one thing they own, their founding share. That is how the unthinkable happens and a share is lost.
 - (proposed) American companies on Ceres run partly on European money. Their 30 percent of Ceres's finance is American in name and partly European underneath.
