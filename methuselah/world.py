@@ -63,6 +63,8 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("promise_resolved", _apply_promise_resolved)
     event_log.register("contract_offered", _apply_contract_offered)
     event_log.register("contract_upserted", _apply_contract_upserted)
+    from methuselah.records import register_record_handlers
+    register_record_handlers(event_log)
     event_log.register("contract_signed", _apply_contract_signed)
     event_log.register("contract_activated", _apply_contract_activated)
     event_log.register("contract_ended", _apply_contract_ended)

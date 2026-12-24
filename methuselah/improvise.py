@@ -999,19 +999,16 @@ def validate_and_plan_acts(
             dest = engine._resolve_place(to_q.strip())
             if dest["id"] == ctx.place_id:
                 raise RefusalError(f"You are already at {dest['name']}")
-            route = engine.conn.execute(
-                "SELECT travel_minutes FROM routes WHERE from_place_id = ? AND to_place_id = ?",
-                (ctx.place_id, dest["id"]),
-            ).fetchone()
-            if route is None:
-                raise RefusalError(
-                    f"{dest['name']} is not directly reachable from here; move via a connected exit"
-                )
-            minutes = int(route["travel_minutes"])
-            arrival_time = add_duration(ctx.sim_time, minutes=minutes)
-            open_ok, open_reason = is_place_open(dest, arrival_time)
-            if not open_ok:
-                raise RefusalError(open_reason)
+            from methuselah.navigation import find_route_plan
+            route_plan = find_route_plan(
+                engine.conn,
+                ctx.place_id,
+                str(dest["id"]),
+                at_time=ctx.sim_time,
+                check_open=True,
+            )
+            minutes = int(route_plan["total_minutes"])
+            arrival_time = str(route_plan["arrival_time"])
             ctx.total_minutes += minutes
             ctx.sim_time = arrival_time
             ctx.place_id = str(dest["id"])
@@ -1827,6 +1824,16 @@ def confirm_attempt(
                 keep_source_private=False,
                 visibility="private",
                 location_id=cur_player["location_id"],
+            )
+            from methuselah.records import on_fact_shown
+            on_fact_shown(
+                engine.conn,
+                engine.log,
+                player_id=str(cur_player["id"]),
+                recipient_id=str(npc["id"]),
+                fact_ids=[fid],
+                sim_time=cur_time,
+                place_id=str(cur_player["location_id"]),
             )
             outcomes.append({"act": "tell", "to": _person_safe_ref(npc, met_ids), "fact": fid})
 
@@ -3037,7 +3044,42 @@ def fire_appointment_visit(
         if prom_id:
             existing_meta = get_attribute(conn, player_id, f"appointment:{prom_id}", None)
             prev_status = existing_meta.get("status") if isinstance(existing_meta, dict) else None
-            end_status = "completed" if prev_status == "arrived" else "ended"
+            prom_row = conn.execute("SELECT status FROM promises WHERE id = ?", (prom_id,)).fetchone()
+            inviter_end = conn.execute("SELECT status, location_id FROM people WHERE id = ?", (player_id,)).fetchone()
+            player_showed = bool(
+                (isinstance(existing_meta, dict) and existing_meta.get("player_present_at_start"))
+                or (inviter_end is not None and inviter_end["location_id"] == place_id)
+            )
+            was_missed = bool(
+                prom_row is not None
+                and prom_row["status"] == "open"
+                and prev_status == "arrived"
+                and not player_showed
+                and inviter_end is not None
+                and inviter_end["status"] == "alive"
+                and person is not None
+                and person["status"] == "alive"
+            )
+            if was_missed:
+                from methuselah.appointments import on_appointment_missed
+                words = str((existing_meta or {}).get("promised_words") or req_text)
+                meet_at = str((existing_meta or {}).get("meet_at") or sim_time)
+                on_appointment_missed(
+                    conn,
+                    event_log,
+                    prom_id=prom_id,
+                    player_id=player_id,
+                    npc_id=pid,
+                    place_id=place_id,
+                    place_name=place_name,
+                    meet_at=meet_at,
+                    promised_words=words,
+                    sim_time=sim_time,
+                    notices_out=notices_out,
+                )
+                end_status = "missed"
+            else:
+                end_status = "completed" if prev_status == "arrived" else "ended"
             _close_appointment_promise(
                 conn,
                 event_log,
@@ -3045,7 +3087,7 @@ def fire_appointment_visit(
                 prom_id=prom_id,
                 player_id=player_id,
                 status=end_status,
-                note=f"Meeting window at {place_name} ended.",
+                note=f"Missed promised hour at {place_name}." if was_missed else f"Meeting window at {place_name} ended.",
             )
         return cleared
 
@@ -3137,6 +3179,8 @@ def fire_appointment_visit(
         },
     )
     meta["status"] = "arrived"
+    if inviter is not None and inviter["status"] == "alive" and inviter["location_id"] == place_id:
+        meta["player_present_at_start"] = True
     if prom_id:
         event_log.append(
             sim_time=sim_time,
@@ -3308,6 +3352,13 @@ def lookup_named_heir_reaction(
     heir_id: str,
 ) -> dict[str, Any]:
     """Read a resident's `reactions.named_heir` entry from the save's frozen content bundle."""
+    from methuselah.passersby import is_promoted_passerby
+    if is_promoted_passerby(conn, heir_id):
+        return {
+            "accepts": False,
+            "trust_delta": 0,
+            "says": "We only trade quiet hours on the stoop—keep my name off the registry paper.",
+        }
     rel = conn.execute(
         "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
         (heir_id, player_id),

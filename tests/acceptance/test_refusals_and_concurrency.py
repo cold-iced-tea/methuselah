@@ -24,9 +24,8 @@ class TestRefusalsConcurrencyAndReplay(MethuselahTestCase):
         save = self.new_game(seed=42)
         before = self.snapshot_world(save)
 
-        # At 06:50, port-office is closed (08:00-18:00), rings-clinic is non-adjacent, docks-counter is current.
+        # At 06:50, port-office is closed (08:00-18:00) and docks-counter is current; multi-hop walking is legal (17th additions).
         impossible_commands = [
-            ("move", "rings-clinic"),          # non-adjacent
             ("move", "port-office"),           # closed at 06:50 (arrival 07:00 < 08:00)
             ("move", "docks-counter"),         # already here
             ("move", "europa-station"),        # nonexistent place

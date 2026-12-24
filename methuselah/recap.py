@@ -413,11 +413,12 @@ def build_recap(
         appt = get_attribute(conn, viewer_id, f"appointment:{pr['id']}", None)
         if isinstance(appt, dict):
             place_label = appt.get("place_name") or _cached_entity_name(appt.get("place_id"))
-            req_label = protect_player_text(str(appt.get("request") or pr["text"] or ""))
+            req_label = protect_player_text(str(appt.get("promised_words") or appt.get("request") or pr["text"] or ""))
             st_label = appt.get("status") or "scheduled"
-            when_bit = f" at {format_human_time(pr['due_at'])}" if pr.get("due_at") else ""
+            when_iso = appt.get("meet_at") or pr.get("due_at")
+            when_bit = f" at {format_human_time(when_iso)}" if when_iso else ""
             promise_lines.append(
-                f"Appointment with {to_name} at {place_label}{when_bit}: {req_label} ({st_label})."
+                f'Appointment with {to_name} at {place_label}{when_bit}: "{req_label}" ({st_label}).'
             )
         else:
             pr_text = str(pr.get("text") or "")

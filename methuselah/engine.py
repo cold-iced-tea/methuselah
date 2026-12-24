@@ -1621,6 +1621,11 @@ class Engine:
             )
             return
 
+        if kind == "public_record_update":
+            from methuselah.records import fire_public_record_update
+            fire_public_record_update(self.conn, self.log, due_time=due_time, payload=p, notices_out=notices_out)
+            return
+
         if kind == "situation_trace":
             before_seq = self.log.last_seq()
             fire_situation_trace(
@@ -1930,20 +1935,16 @@ class Engine:
         if dest["id"] == player["location_id"]:
             raise RefusalError(f"You are already at {dest['name']}")
 
-        route = self.conn.execute(
-            "SELECT travel_minutes FROM routes WHERE from_place_id = ? AND to_place_id = ?",
-            (player["location_id"], dest["id"]),
-        ).fetchone()
-        if route is None:
-            raise RefusalError(
-                f"{dest['name']} is not directly reachable from here; move via a connected exit"
-            )
-
-        minutes = int(route["travel_minutes"])
-        arrival_time = add_duration(self._current_time(), minutes=minutes)
-        open_ok, open_reason = is_place_open(dest, arrival_time)
-        if not open_ok:
-            raise RefusalError(open_reason)
+        from methuselah.navigation import find_route_plan
+        route_plan = find_route_plan(
+            self.conn,
+            str(player["location_id"]),
+            str(dest["id"]),
+            at_time=self._current_time(),
+            check_open=True,
+        )
+        minutes = int(route_plan["total_minutes"])
+        arrival_time = str(route_plan["arrival_time"])
 
         # Continuous attendance: leaving the workplace ends any active station shift at departure
         # (paying partial hourly wages where the job allows it and recording the boss's reaction;
@@ -1987,6 +1988,7 @@ class Engine:
                 "from_place_id": player["location_id"],
                 "to_place_id": dest["id"],
                 "minutes": minutes,
+                "route": route_plan["route_ids"],
                 "activity": "arrived",
             },
         )
@@ -1994,6 +1996,9 @@ class Engine:
             "place": dest["id"],
             "name": dest["name"],
             "minutes": minutes,
+            "hops": len(route_plan["hops"]),
+            "route": route_plan["route_names"],
+            "summary": route_plan["summary"],
             "time": self._current_time(),
             "game_minute": self._game_minute(),
         }
@@ -2184,6 +2189,14 @@ class Engine:
                     self.conn, player["location_id"], start_time, exclude_id=player["id"]
                 )
             }
+            before_talk_seq = self.log.last_seq()
+            known_before_talk = {
+                str(r["fact_id"])
+                for r in self.conn.execute(
+                    "SELECT DISTINCT fact_id FROM knowledge_claims WHERE person_id = ?",
+                    (player["id"],),
+                ).fetchall()
+            }
             resp = execute_talk(
                 self.conn,
                 self.log,
@@ -2197,12 +2210,67 @@ class Engine:
                 mark_person_met=self._mark_person_met,
                 mark_lead_pointed=self._mark_lead_pointed,
             )
+            from methuselah.records import contradiction_talk_context, on_fact_shown, on_talk_about_known_facts
+            told_fids = [
+                str(json.loads(r["payload_json"]).get("fact_id") or "")
+                for r in self.conn.execute(
+                    "SELECT payload_json FROM events WHERE seq > ? AND event_type = 'dialogue_told'",
+                    (before_talk_seq,),
+                ).fetchall()
+            ]
+            told_fids = [f for f in told_fids if f]
+            rec_reacts: list[dict[str, Any]] = []
+            if told_fids:
+                rec_reacts.extend(
+                    on_fact_shown(
+                        self.conn,
+                        self.log,
+                        player_id=str(player["id"]),
+                        recipient_id=str(npc["id"]),
+                        fact_ids=told_fids,
+                        sim_time=start_time,
+                        place_id=str(player["location_id"]),
+                    )
+                )
+            else:
+                rec_reacts.extend(
+                    on_talk_about_known_facts(
+                        self.conn,
+                        self.log,
+                        player_id=str(player["id"]),
+                        recipient_id=str(npc["id"]),
+                        topic=topic or subject,
+                        sim_time=start_time,
+                        place_id=str(player["location_id"]),
+                        known_before=known_before_talk,
+                    )
+                )
+            if rec_reacts:
+                resp["record_reactions"] = rec_reacts
+                # When a resident takes concrete action on the public record right now, surface it directly!
+                resp["topics"] = [{"says": " ".join(r["summary"] for r in rec_reacts), "reveals": None}]
+                resp["outcome"] = "answered"
+            contra = contradiction_talk_context(
+                self.conn, npc_id=str(npc["id"]), topic=topic or subject
+            )
+            if not rec_reacts and contra is not None and contra.get("suppress_stale_cards"):
+                resp["contradiction_update"] = contra
+                if resp.get("outcome") in ("answered", "repeated", "no_answer", "told"):
+                    resp["topics"] = [{"says": contra["says"], "reveals": None}]
+                    resp["outcome"] = "answered"
             heir_reply = improvise.heir_talk_reaction(
                 self, player_id=player["id"], npc_id=npc["id"], topic=topic, now=start_time
             )
             if heir_reply is not None:
                 entry = {"says": heir_reply["says"]} if not storyteller else heir_reply
                 resp.setdefault("topics", []).insert(0, entry)
+            from methuselah.appointments import missed_appointment_talk_reaction
+            missed_reply = missed_appointment_talk_reaction(
+                self.conn, self.log, player_id=str(player["id"]), npc_id=str(npc["id"]), sim_time=start_time
+            )
+            if missed_reply is not None:
+                resp.setdefault("topics", []).insert(0, missed_reply)
+                resp["missed_appointment"] = missed_reply
 
             # Fifteenth Part 5: Talk takes time (1m ordinary exchange; 3m for a longer story / quiet sit / comfort)
             norm_act_s = re.sub(r"[\s-]+", "_", str(act or "").strip().lower())
@@ -2229,6 +2297,14 @@ class Engine:
                 resp["departed"] = departed
             if adv.get("notices"):
                 resp["notices"] = adv["notices"]
+            if isinstance(resp.get("direction"), dict) and isinstance(resp["direction"].get("next_step"), dict):
+                from methuselah.navigation import enrich_next_step_door
+                resp["direction"]["next_step"] = enrich_next_step_door(
+                    self.conn,
+                    from_place_id=str(player["location_id"]),
+                    next_step=resp["direction"]["next_step"],
+                    at_time=after_time,
+                )
             self._update_real_clock_anchor()
             return resp
 
@@ -2598,6 +2674,33 @@ class Engine:
                 cost={"money": 0, "minutes": 0},
             )
 
+    def show_fact(self, fact_query: str, *, to_person: str) -> dict[str, Any]:
+        """Show known fact(s) directly to someone present, moving public records when it is their business."""
+        from methuselah.records import execute_show_fact
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            npc = self._resolve_person(to_person, prefer_here=True)
+            out = execute_show_fact(
+                self.conn,
+                self.log,
+                player_row=player,
+                recipient_row=npc,
+                fact_query=fact_query,
+                sim_time=now,
+            )
+            self._advance_to(
+                add_duration(now, minutes=2),
+                through=False,
+                stop_on_notices=False,
+                reason=f"show:{npc['id']}",
+            )
+            out["time"] = self._current_time()
+            self._update_real_clock_anchor()
+            return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
+
     def _validate_promise_add_live(
         self,
         player: sqlite3.Row,
@@ -2633,6 +2736,9 @@ class Engine:
                     due_at = add_duration_spec(now, due)
                 except ValueError as exc:
                     raise RefusalError(str(exc)) from exc
+            else:
+                from methuselah.appointments import parse_promised_time
+                due_at = parse_promised_time(text, now_iso=now)
             self._validate_promise_add_live(player, npc, text=text, due_at=due_at, sim_time=now)
             return self._create_proposal(
                 action_type="promise_add",
@@ -2640,6 +2746,44 @@ class Engine:
                 params={"to_person_id": npc["id"], "text": text, "due_at": due_at},
                 cost={"money": 0, "minutes": 0},
             )
+
+    def appointment_list(self) -> dict[str, Any]:
+        """Return all open scheduled appointments in the exact words they were made in."""
+        from methuselah.appointments import list_open_appointments
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            pid = self._player_id()
+            appts = list_open_appointments(self.conn, pid)
+            return project_output_for_viewer(
+                self.conn, pid, {"appointments": appts, "time": self._current_time()}, storyteller=False
+            )
+
+    def appointment_go(self, appointment_id: str | None = None) -> dict[str, Any]:
+        """Go straight to an upcoming appointment, arrive on time, and play it as a scene."""
+        from methuselah.appointments import go_to_appointment
+        return go_to_appointment(self, appointment_id=appointment_id)
+
+    def board(self, place_query: str | None = None, *, category: str | None = None) -> dict[str, Any]:
+        """Read today's living noticeboard at the current place (or named place)."""
+        from methuselah.boards import build_board_for_place
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            if place_query and place_query.strip():
+                pl = self._resolve_place(place_query.strip())
+                place_id = str(pl["id"])
+            else:
+                place_id = str(player["location_id"])
+            out = build_board_for_place(self.conn, place_id=place_id, sim_time=now, category=category, compact=False)
+            return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
+
+    def passerby_meet(self, *, role: str = "", detail: str = "") -> dict[str, Any]:
+        """Promote a lingering passer-by at the current place into a named resident with hours."""
+        from methuselah.passersby import promote_passerby
+        return promote_passerby(self, role=role, detail=detail)
 
     def resolve_promise(self, promise_id: str, *, status: str, note: str = "") -> dict[str, Any]:
         if status not in ("kept", "broken"):
@@ -3593,6 +3737,8 @@ class Engine:
             if not counterparty or not title:
                 raise RefusalError("Specify an existing contract ID or --with and --title")
             cp = self._resolve_person(counterparty, prefer_here=True)
+            from methuselah.passersby import refuse_if_passerby_gain
+            refuse_if_passerby_gain(self.conn, str(cp["id"]), verb="contract")
             try:
                 due_at = add_duration_spec(now, due) if due else None
             except ValueError as exc:
@@ -3643,6 +3789,8 @@ class Engine:
                 if row["counterparty_id"] and signer["id"] != row["counterparty_id"]:
                     raise RefusalError(f"{signer['name']} is not an authorized signer for '{contract_id}'")
                 now = self._current_time()
+                from methuselah.passersby import refuse_if_passerby_gain
+                refuse_if_passerby_gain(self.conn, str(signer["id"]), verb="contract")
                 signer_loc, _ = effective_person_location(self.conn, signer, now)
                 if signer_loc != player["location_id"]:
                     raise RefusalError(f"{signer['name']} is not here to sign '{contract_id}'")
@@ -3971,11 +4119,24 @@ class Engine:
                     visibility="private",
                     location_id=player["location_id"],
                 )
+                from methuselah.records import on_fact_shown
+                rec_reacts = on_fact_shown(
+                    self.conn,
+                    self.log,
+                    player_id=str(player["id"]),
+                    recipient_id=str(npc_id),
+                    fact_ids=[fid],
+                    sim_time=now,
+                    place_id=str(player["location_id"]),
+                )
                 result = {
                     "told": npc_id,
                     "fact": fid,
                     "summary": f"You told {person_ref_token(npc_id)}: {format_belief_for_player(relayed[1])}",
                 }
+                if rec_reacts:
+                    result["record_reactions"] = rec_reacts
+                    result["summary"] = result["summary"] + " " + " ".join(r["summary"] for r in rec_reacts)
 
             elif atype == "promise_add":
                 promisee = self.conn.execute("SELECT * FROM people WHERE id = ?", (params["to_person_id"],)).fetchone()
@@ -4009,6 +4170,19 @@ class Engine:
                     "text": safe_prom_text,
                     "summary": f"Recorded promise ({prom_id}) to {person_ref_token(promisee['id'])}: {safe_prom_text}",
                 }
+                from methuselah.appointments import attach_appointment_to_promise
+                appt_meta = attach_appointment_to_promise(
+                    self.conn,
+                    self.log,
+                    prom_id=prom_id,
+                    player_row=player,
+                    promisee_row=promisee,
+                    promised_words=safe_prom_text,
+                    due_at=params.get("due_at"),
+                    sim_time=now,
+                )
+                if appt_meta is not None:
+                    result["appointment"] = appt_meta
 
             elif atype == "job_take":
                 jid = params["job_id"]
@@ -4382,6 +4556,16 @@ class Engine:
                                 sim_time=now, situation_id=sit_id, bindings=bindings, player_id=player["id"],
                                 origin=f"act:{sit_id}:{act_id}", effect_ordinal=eff_idx,
                             )
+                        from methuselah.records import on_action_executed
+                        on_action_executed(
+                            self.conn,
+                            self.log,
+                            situation_id=sit_id,
+                            action_id=act_id,
+                            player_id=str(player["id"]),
+                            place_id=str(player["location_id"]),
+                            sim_time=now,
+                        )
                     facts_learned: list[dict[str, str]] = []
                     if succeeded:
                         seen_new: set[str] = set()
@@ -5206,9 +5390,13 @@ class Engine:
                 if j["due_at"]:
                     due_items.append({"at": j["due_at"], "label": f"Job deadline: {j['title']}"})
 
+            from methuselah.appointments import due_next_appointment_items
+            appt_due = due_next_appointment_items(self.conn, pid)
+            appt_ids_in_due = {item["appointment_id"] for item in appt_due}
+            due_items.extend(appt_due)
             promises_out = view_promises(self.conn, pid, open_only=True, storyteller=False)["promises"]
             for pr in promises_out:
-                if pr.get("due_at"):
+                if pr.get("due_at") and pr["id"] not in appt_ids_in_due:
                     due_items.append({"at": pr["due_at"], "label": f"Promise: {pr['text']}"})
 
             ledger_data = view_ledger(self.conn, pid, storyteller=False)

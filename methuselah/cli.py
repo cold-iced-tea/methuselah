@@ -1189,6 +1189,29 @@ def _build_parser() -> argparse.ArgumentParser:
     p_tell.add_argument("--fact", required=True)
     p_tell.add_argument("--reveal-source", action="store_true")
 
+    p_show = sub.add_parser("show")
+    p_show.add_argument("fact", nargs="+")
+    p_show.add_argument("--to", dest="to_person", required=True)
+
+    p_appt = sub.add_parser("appointment")
+    ap_sub = p_appt.add_subparsers(dest="appt_cmd")
+    ap_sub.add_parser("list")
+    ap_go = ap_sub.add_parser("go")
+    ap_go.add_argument("appointment_id", nargs="?", default=None)
+
+    p_board = sub.add_parser("board")
+    p_board.add_argument("place", nargs="*")
+    p_board.add_argument("--category", default=None)
+
+    p_pb = sub.add_parser("passerby")
+    pb_sub = p_pb.add_subparsers(dest="pb_cmd")
+    pb_meet = pb_sub.add_parser("meet")
+    pb_meet.add_argument("--role", default="")
+    pb_meet.add_argument("--detail", default="")
+    pb_name = pb_sub.add_parser("name")
+    pb_name.add_argument("--role", default="")
+    pb_name.add_argument("--detail", default="")
+
     p_rec = sub.add_parser("record")
     p_rec.add_argument("--with", dest="with_person", required=True)
     p_rec.add_argument("--text", default="")
@@ -1460,6 +1483,26 @@ def main(argv: list[str] | None = None) -> int:
                 )
             elif cmd == "tell":
                 data = eng.propose_tell(" ".join(args.person), fact_id=args.fact, reveal_source=args.reveal_source)
+            elif cmd == "show":
+                data = eng.show_fact(" ".join(args.fact), to_person=args.to_person)
+            elif cmd == "appointment":
+                if args.appt_cmd in (None, "list"):
+                    data = eng.appointment_list()
+                elif args.appt_cmd == "go":
+                    data = eng.appointment_go(args.appointment_id)
+                else:
+                    return _emit(False, "Usage: appointment list | appointment go [ID]", json_mode=json_mode, exit_code=1)
+            elif cmd == "board":
+                pq = " ".join(args.place).strip() or None
+                data = eng.board(pq, category=args.category)
+            elif cmd == "passerby":
+                if args.pb_cmd in (None, "meet", "name"):
+                    data = eng.passerby_meet(
+                        role=getattr(args, "role", "") or "",
+                        detail=getattr(args, "detail", "") or "",
+                    )
+                else:
+                    return _emit(False, "Usage: passerby meet [--role ROLE] [--detail TEXT]", json_mode=json_mode, exit_code=1)
             elif cmd == "record":
                 data = eng.record(
                     with_person=args.with_person,

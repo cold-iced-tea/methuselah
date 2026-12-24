@@ -1,0 +1,226 @@
+[
+  {
+    "id": "lost-left-mag-glove",
+    "category": "lost_and_found",
+    "places": ["docks-concourse", "berth-14", "hiring-hall"],
+    "title": "Lost left mag-glove",
+    "text": "Lost a patched left-hand mag-glove with blue cuff tape near the Berth 14 ladder around 06:00. Leave by the kettle counter or Hiring Hall desk.",
+    "signed": "Bay 14 loader"
+  },
+  {
+    "id": "found-harbor-mystery",
+    "category": "lost_and_found",
+    "places": ["old-company-decks-3", "docks-concourse", "inner-rings-commons"],
+    "title": "Found paperback mystery",
+    "text": "Found a dog-eared copy of 'The Third Watch at Vesta' on the Deck 3 corridor bench, page 144 folded over. Ask at the Deck 3 steward locker.",
+    "signed": "Deck 3 corridor"
+  },
+  {
+    "id": "lost-brass-locker-key",
+    "category": "lost_and_found",
+    "places": ["docks-concourse", "tram-gate-occator", "port-office"],
+    "title": "Lost brass locker key",
+    "text": "Dropped a stamped brass key on a braided twine loop between the Occator tram turnstile and the concourse lifts. Five scrip to whoever turns it in.",
+    "signed": "Tram line regular"
+  },
+  {
+    "id": "found-wool-cuff-warmer",
+    "category": "lost_and_found",
+    "places": ["middle-rings-plaza", "inner-rings-commons"],
+    "title": "Found red wool cuff-warmer",
+    "text": "Left beside the warm bench under the Middle Rings skylight after noon. Hanging on the board peg here.",
+    "signed": "Plaza sweeper"
+  },
+  {
+    "id": "lost-spectacle-case",
+    "category": "lost_and_found",
+    "places": ["middle-rings-plaza", "civic-registry", "claims-exchange"],
+    "title": "Lost tin spectacle case",
+    "text": "Dented tin case with reading lenses left on a waiting bench between the Plaza and the Registry steps. Needed for small print.",
+    "signed": "H. Osei"
+  },
+  {
+    "id": "name-cousin-cinnabar",
+    "category": "names",
+    "places": ["docks-concourse", "hiring-hall", "berths-north"],
+    "title": "Looking for Tomaso Pellegrini",
+    "text": "If Tomaso Pellegrini came off the last Cinnabar Express rotation, your sister left a parcel and a new address at Inner Rings Commons, third doorway past the schoolroom.",
+    "signed": "L. Pellegrini"
+  },
+  {
+    "id": "name-occator-machinist",
+    "category": "names",
+    "places": ["docks-concourse", "repair-yard", "tram-gate-occator"],
+    "title": "Message for K. Mensah-Bonsu",
+    "text": "Your bearing casing finished machining at Occator Works. Pick up before Thursday evening or it goes to the back shelf.",
+    "signed": "Occator Works bench 4"
+  },
+  {
+    "id": "name-belt-haul-2258",
+    "category": "names",
+    "places": ["docks-concourse", "berths-north", "hiring-hall"],
+    "title": "Former crew of the Red Thistle",
+    "text": "Anyone who sailed the 2258 outer-belt haul on the Red Thistle—three of us are meeting for tea in Middle Rings Plaza Saturday at 18:00.",
+    "signed": "S. Alvarez"
+  },
+  {
+    "id": "room-inner-rings-sublet",
+    "category": "rooms",
+    "places": ["inner-rings-commons", "docks-concourse", "old-company-decks-3"],
+    "title": "Light-spin room share",
+    "text": "Small inner-ring flat above the latch shop has one cot free for six weeks while my cousin rides a scheduled carrier. 42 scrip a week, quiet hours after 22:00.",
+    "signed": "Corridor 2B"
+  },
+  {
+    "id": "room-deck3-pod-swap",
+    "category": "rooms",
+    "places": ["old-company-decks-3", "docks-concourse"],
+    "title": "Deck 3 pod swap",
+    "text": "Looking to swap an upper-tier pod near the vent fan for a lower bunk on the quiet end of Deck 3. Bad knee on ladders.",
+    "signed": "Pod 3-09"
+  },
+  {
+    "id": "room-locker-share",
+    "category": "rooms",
+    "places": ["hiring-hall", "docks-concourse", "repair-yard"],
+    "title": "Shared tool locker",
+    "text": "Half of a bolted gear locker behind the Hiring Hall open for 6 scrip a week. Dry, dry-seal latch, fits two work kits.",
+    "signed": "Lock 18"
+  },
+  {
+    "id": "music-inner-rings-strings",
+    "category": "music_and_gatherings",
+    "places": ["inner-rings-commons", "docks-concourse", "middle-rings-plaza"],
+    "title": "Evening strings & accordion",
+    "text": "Two-string fiddle and bellows accordion outside the Commons repair stoop tonight from 19:00 to 21:00. Bring your own cup; no ship talk while a tune is running.",
+    "signed": "Commons music circle"
+  },
+  {
+    "id": "music-plaza-chess",
+    "category": "music_and_gatherings",
+    "places": ["middle-rings-plaza", "inner-rings-commons", "docks-concourse"],
+    "title": "Skylight chess & barley tea",
+    "text": "Three boards set up under the Middle Rings skylight every evening at 17:30. Beginners welcome; losers pour the second steep.",
+    "signed": "Plaza table 2"
+  },
+  {
+    "id": "music-reading-hour",
+    "category": "music_and_gatherings",
+    "places": ["outer-rings-terrace", "middle-rings-plaza", "old-company-decks-3"],
+    "title": "Quiet reading hour",
+    "text": "Paperback swap and silent reading hour on Outer Rings Terrace, 18:00 Wednesday. Mystery, old Mars journals, and repair manuals welcome.",
+    "signed": "Terrace readers"
+  },
+  {
+    "id": "warn-concourse-bolt",
+    "category": "warnings",
+    "places": ["docks-concourse", "tram-gate-occator", "berth-14"],
+    "title": "Loose mag-strip bolt",
+    "text": "Third plate past the Tram Gate turnstile has a proud bolt head that catches mag-boot heels. Step left until maintenance grinds it down.",
+    "signed": "Dock watch"
+  },
+  {
+    "id": "warn-short-water-packs",
+    "category": "warnings",
+    "places": ["docks-concourse", "hiring-hall", "old-company-decks-3"],
+    "title": "Check water-pack weight",
+    "text": "Two unlabelled water packs bought off a passing corridor cart weighed twenty percent light. Stick to stamped station dispensers.",
+    "signed": "Freight crew"
+  },
+  {
+    "id": "warn-lift-braking",
+    "category": "warnings",
+    "places": ["inner-rings-commons", "middle-rings-plaza", "docks-concourse"],
+    "title": "Lift 2 slow braking",
+    "text": "Spin-lift 2 between Docks Concourse and Inner Rings Commons is braking hard at the 0.15 g transfer. Hold the rail if carrying hot broth.",
+    "signed": "Ring lift tech"
+  },
+  {
+    "id": "warn-cold-vent-deck3",
+    "category": "warnings",
+    "places": ["old-company-decks-3", "docks-concourse"],
+    "title": "Cold draft on Deck 3 B-row",
+    "text": "Return damper in corridor B is stuck half open; bring an extra blanket if sleeping past pod 3-12 until the scrubber crew resets it.",
+    "signed": "Deck 3"
+  },
+  {
+    "id": "complaint-pod-latch",
+    "category": "complaints",
+    "places": ["old-company-decks-3", "inner-rings-commons"],
+    "title": "Oil your pod latch",
+    "text": "Whoever lives near the mid-row bend—your latch screeches like a dry bearing at 02:00. Tin of oil sits free on the wash-basin ledge.",
+    "signed": "Tired night shift"
+  },
+  {
+    "id": "complaint-wet-gloves-manifold",
+    "category": "complaints",
+    "places": ["repair-yard", "berth-14", "berths-north"],
+    "title": "Keep wet gloves off the test bench",
+    "text": "Drying salt-damp gloves on the warm pressure manifold leaves grit on the gauge fittings. Use the wall hooks by the door.",
+    "signed": "Yard floor"
+  },
+  {
+    "id": "complaint-schoolroom-carts",
+    "category": "complaints",
+    "places": ["inner-rings-commons", "middle-rings-plaza"],
+    "title": "Slow carts past the schoolroom",
+    "text": "Morning freight carts cutting through the Commons curve shake the chalk trays during lessons (08:30-11:30). Keep heavy sleds on the concourse.",
+    "signed": "Commons schoolroom"
+  },
+  {
+    "id": "thanks-returned-satchel",
+    "category": "thanks",
+    "places": ["docks-concourse", "port-office", "claims-exchange"],
+    "title": "Thanks for the returned satchel",
+    "text": "Whoever turned my clipped receipt satchel into the Port Office desk with every slip intact—a hot bowl is waiting on my tab whenever you stop by.",
+    "signed": "Grateful runner"
+  },
+  {
+    "id": "thanks-spilled-mushrooms",
+    "category": "thanks",
+    "places": ["docks-concourse", "inner-rings-commons"],
+    "title": "Thanks to the two loaders",
+    "text": "Thank you to the two dockhands who stopped their sled to help gather a split crate of dried mushrooms before the rush crushed them.",
+    "signed": "Vat supplier"
+  },
+  {
+    "id": "thanks-night-kettle",
+    "category": "thanks",
+    "places": ["old-company-decks-3", "docks-concourse"],
+    "title": "Warm tea on the late shift",
+    "text": "Thanks to whoever leaves roasted barley steeping by the Deck 1 stairwell for the 04:00 scrubber crew.",
+    "signed": "Air-plant shift"
+  },
+  {
+    "id": "sale-mag-boots",
+    "category": "for_sale",
+    "places": ["docks-concourse", "inner-rings-commons", "hiring-hall"],
+    "title": "Used mag-boots, size 42",
+    "text": "Good soles, both heel switches hold firm on 0.03 g strip. 28 scrip or swap for a winter coat. Ask at the hinge-and-latch stoop in Inner Rings.",
+    "signed": "Inner Rings stoop"
+  },
+  {
+    "id": "sale-brass-hinges",
+    "category": "for_sale",
+    "places": ["inner-rings-commons", "repair-yard", "old-company-decks-3"],
+    "title": "Pod latches & drawer runners",
+    "text": "Freshly trued brass hinges, quiet pod latches, and bent-bracket repair—4 scrip fitted, less if you bring the screws.",
+    "signed": "Commons repair bench"
+  },
+  {
+    "id": "sale-chili-and-ginger",
+    "category": "for_sale",
+    "places": ["docks-concourse", "middle-rings-plaza", "inner-rings-commons"],
+    "title": "Dried ginger & chili flakes",
+    "text": "Small batch off the hydroponic shelf: 5 scrip a tin, sharp enough to wake cold rations. Middle Rings corner stall, afternoons.",
+    "signed": "Plaza spice tray"
+  },
+  {
+    "id": "sale-paperbacks",
+    "category": "for_sale",
+    "places": ["middle-rings-plaza", "old-company-decks-3", "docks-concourse"],
+    "title": "Three mystery paperbacks",
+    "text": "Three intact detective paperbacks (no missing endings). 6 scrip for the lot or trade for roasted barley tea.",
+    "signed": "Pod 3-11"
+  }
+]
