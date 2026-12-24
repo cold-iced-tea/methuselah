@@ -580,32 +580,36 @@ def _apply_person_request_updated(conn: sqlite3.Connection, event: dict[str, Any
 
 def _apply_life_state_seeded(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
-    person_id = str(p["person_id"])
-    conn.execute(
-        """
-        INSERT OR REPLACE INTO resident_life_state (
-            person_id, household_json, work_json, money_json, health_json, home_json,
-            ties_json, hopes_json, fears_json, themes_json, anchor_text,
-            quiet_until, updated_at, updated_event_seq
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """,
-        (
-            person_id,
-            canonical_json(p.get("household") or {}),
-            canonical_json(p.get("work") or {}),
-            canonical_json(p.get("money") or {}),
-            canonical_json(p.get("health") or {}),
-            canonical_json(p.get("home") or {}),
-            canonical_json(p.get("ties") or []),
-            canonical_json(p.get("hopes") or []),
-            canonical_json(p.get("fears") or []),
-            canonical_json(p.get("themes") or []),
-            str(p.get("anchor_text") or ""),
-            p.get("quiet_until"),
-            event["sim_time"],
-            int(event["seq"]),
-        ),
-    )
+    items = p.get("states") if isinstance(p.get("states"), list) else [p]
+    for item in items:
+        if not isinstance(item, dict) or not item.get("person_id"):
+            continue
+        person_id = str(item["person_id"])
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO resident_life_state (
+                person_id, household_json, work_json, money_json, health_json, home_json,
+                ties_json, hopes_json, fears_json, themes_json, anchor_text,
+                quiet_until, updated_at, updated_event_seq
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                person_id,
+                canonical_json(item.get("household") or {}),
+                canonical_json(item.get("work") or {}),
+                canonical_json(item.get("money") or {}),
+                canonical_json(item.get("health") or {}),
+                canonical_json(item.get("home") or {}),
+                canonical_json(item.get("ties") or []),
+                canonical_json(item.get("hopes") or []),
+                canonical_json(item.get("fears") or []),
+                canonical_json(item.get("themes") or []),
+                str(item.get("anchor_text") or ""),
+                item.get("quiet_until"),
+                event["sim_time"],
+                int(event["seq"]),
+            ),
+        )
 
 
 def _apply_life_state_updated(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -643,65 +647,80 @@ def _apply_life_state_updated(conn: sqlite3.Connection, event: dict[str, Any]) -
 
 def _apply_life_turn_started(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
-    conn.execute(
-        """
-        INSERT OR REPLACE INTO resident_life_turns (
-            turn_id, person_id, other_person_id, kind, domain, status,
-            caused_by_turn_id, caused_by_reason, started_at, resolve_due_at,
-            resolved_at, resolution_kind, resolution_summary, facts_json,
-            sealed_secret_fact_id, created_event_seq, updated_event_seq
-        ) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, NULL, '', '', ?, ?, ?, ?)
-        """,
-        (
-            str(p["turn_id"]),
-            str(p["person_id"]),
-            str(p["other_person_id"]) if p.get("other_person_id") else None,
-            str(p["kind"]),
-            str(p["domain"]),
-            str(p["caused_by_turn_id"]) if p.get("caused_by_turn_id") else None,
-            str(p.get("caused_by_reason") or ""),
-            event["sim_time"],
-            p.get("resolve_due_at"),
-            canonical_json(p.get("facts") or {}),
-            str(p["sealed_secret_fact_id"]) if p.get("sealed_secret_fact_id") else None,
-            int(event["seq"]),
-            int(event["seq"]),
-        ),
-    )
+    items = p.get("turns") if isinstance(p.get("turns"), list) else [p]
+    for item in items:
+        if not isinstance(item, dict) or not item.get("turn_id"):
+            continue
+        conn.execute(
+            """
+            INSERT OR REPLACE INTO resident_life_turns (
+                turn_id, person_id, other_person_id, kind, domain, status,
+                caused_by_turn_id, caused_by_reason, started_at, resolve_due_at,
+                resolved_at, resolution_kind, resolution_summary, facts_json,
+                sealed_secret_fact_id, created_event_seq, updated_event_seq
+            ) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, NULL, '', '', ?, ?, ?, ?)
+            """,
+            (
+                str(item["turn_id"]),
+                str(item["person_id"]),
+                str(item["other_person_id"]) if item.get("other_person_id") else None,
+                str(item["kind"]),
+                str(item["domain"]),
+                str(item["caused_by_turn_id"]) if item.get("caused_by_turn_id") else None,
+                str(item.get("caused_by_reason") or ""),
+                event["sim_time"],
+                item.get("resolve_due_at"),
+                canonical_json(item.get("facts") or {}),
+                str(item["sealed_secret_fact_id"]) if item.get("sealed_secret_fact_id") else None,
+                int(event["seq"]),
+                int(event["seq"]),
+            ),
+        )
 
 
 def _apply_life_turn_resolved(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
-    tid = str(p["turn_id"])
-    row = conn.execute("SELECT facts_json FROM resident_life_turns WHERE turn_id = ?", (tid,)).fetchone()
-    if row is None:
-        return
-    facts_obj = p.get("facts")
-    if facts_obj is None:
-        facts_json = row["facts_json"]
-    else:
-        facts_json = canonical_json(facts_obj)
-    conn.execute(
-        """
-        UPDATE resident_life_turns
-        SET status = ?,
-            resolved_at = ?,
-            resolution_kind = ?,
-            resolution_summary = ?,
-            facts_json = ?,
-            updated_event_seq = ?
-        WHERE turn_id = ?
-        """,
-        (
-            str(p.get("status") or "resolved"),
-            event["sim_time"],
-            str(p.get("resolution_kind") or "settled"),
-            str(p.get("resolution_summary") or ""),
-            facts_json,
-            int(event["seq"]),
-            tid,
-        ),
-    )
+    items = p.get("resolutions") if isinstance(p.get("resolutions"), list) else [p]
+    for item in items:
+        if not isinstance(item, dict) or not item.get("turn_id"):
+            continue
+        tid = str(item["turn_id"])
+        row = conn.execute("SELECT facts_json FROM resident_life_turns WHERE turn_id = ?", (tid,)).fetchone()
+        if row is None:
+            continue
+        facts_obj = item.get("facts")
+        facts_json = row["facts_json"] if facts_obj is None else canonical_json(facts_obj)
+        conn.execute(
+            """
+            UPDATE resident_life_turns
+            SET status = ?,
+                resolved_at = ?,
+                resolution_kind = ?,
+                resolution_summary = ?,
+                facts_json = ?,
+                updated_event_seq = ?
+            WHERE turn_id = ?
+            """,
+            (
+                str(item.get("status") or "resolved"),
+                event["sim_time"],
+                str(item.get("resolution_kind") or "settled"),
+                str(item.get("resolution_summary") or ""),
+                facts_json,
+                int(event["seq"]),
+                tid,
+            ),
+        )
+        for su in item.get("state_updates") or []:
+            if isinstance(su, dict) and su.get("person_id"):
+                _apply_life_state_updated(
+                    conn,
+                    {
+                        "sim_time": event["sim_time"],
+                        "seq": event["seq"],
+                        "payload": su,
+                    },
+                )
 
 
 def _apply_life_turn_shared(conn: sqlite3.Connection, event: dict[str, Any]) -> None:

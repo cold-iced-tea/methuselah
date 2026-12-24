@@ -173,6 +173,17 @@ class ResidentLivesTests(unittest.TestCase):
             self.assertNotIn("what_stands_in_the_way", v_pub_str)
             self.assertNotIn("if_nobody_helps", v_pub_str)
 
+            # 1b. Even after ONE bare greeting (just introduced), Leocadia still treats Kash as a stranger!
+            with eng._write_tx():
+                eng.log.append(
+                    sim_time=eng._current_time(),
+                    event_type="person_met",
+                    actor_id="kash",
+                    visibility="private",
+                    payload={"player_id": "kash", "person_id": "leocadia-nwosu"},
+                )
+            self.assertIsNone(project_life_for_viewer(eng.conn, "kash", leocadia, eng._current_time()))
+
             # 2. Acquaintance: meet Sanaa & Leocadia (trust=12) via event log
             with eng._write_tx():
                 for pid in ("sanaa-haddad", "leocadia-nwosu"):

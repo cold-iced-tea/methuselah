@@ -23,8 +23,8 @@ from methuselah.refs import person_ref_token
 from methuselah.world import effective_person_location, get_meta
 
 PRIORITY_LIFE_TICK = 69
-LIFE_TICK_INTERVAL_DAYS = 14
-MAX_LIFE_TICKS = 220
+LIFE_TICK_INTERVAL_DAYS = 21
+MAX_LIFE_TICKS = 160
 
 _HOW_ARE_YOU_RE = re.compile(
     r"\b(?:"
@@ -158,19 +158,17 @@ def get_resident_life_state(conn: sqlite3.Connection, person_id: str) -> dict[st
     }
 
 
-def _emit_life_state_patch(
+def _build_life_state_patch_payload(
     conn: sqlite3.Connection,
-    event_log: EventLog,
     *,
     person_id: str,
-    sim_time: str,
     patch: dict[str, Any],
     other_person_id: str | None = None,
-) -> None:
-    """Apply structured mutations to a resident's standing life state via a single event."""
+) -> dict[str, Any] | None:
+    """Compute a `life_state_updated` payload dict without emitting an event yet."""
     st = get_resident_life_state(conn, person_id)
     if st is None:
-        return
+        return None
     payload: dict[str, Any] = {"person_id": person_id}
     changed = False
 
@@ -251,7 +249,23 @@ def _emit_life_state_patch(
         payload["ties"] = ties
         changed = True
 
-    if changed:
+    return payload if changed else None
+
+
+def _emit_life_state_patch(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    sim_time: str,
+    patch: dict[str, Any],
+    other_person_id: str | None = None,
+) -> None:
+    """Apply structured mutations to a resident's standing life state via a single event."""
+    payload = _build_life_state_patch_payload(
+        conn, person_id=person_id, patch=patch, other_person_id=other_person_id
+    )
+    if payload is not None:
         event_log.append(
             sim_time=sim_time,
             event_type="life_state_updated",
@@ -268,21 +282,16 @@ def initialize_resident_lives(
     *,
     start_time: str,
 ) -> int:
-    """Seed standing life state for every non-player resident and schedule the slow life tick."""
-    seeded = 0
+    """Seed standing life state for every non-player resident in one batched event and schedule the slow life tick."""
+    batch_states: list[dict[str, Any]] = []
     for prow in conn.execute("SELECT * FROM people WHERE is_player = 0 ORDER BY id ASC").fetchall():
         pid = str(prow["id"])
         existing = conn.execute("SELECT 1 FROM resident_life_state WHERE person_id = ?", (pid,)).fetchone()
         if existing is not None:
             continue
         st = _default_standing_for_person(prow)
-        event_log.append(
-            sim_time=start_time,
-            event_type="life_state_seeded",
-            actor_id="system",
-            location_id=None,
-            visibility="system",
-            payload={
+        batch_states.append(
+            {
                 "person_id": pid,
                 "household": st["household"],
                 "work": st["work"],
@@ -295,9 +304,18 @@ def initialize_resident_lives(
                 "themes": st["themes"],
                 "anchor_text": st["anchor_text"],
                 "quiet_until": None,
-            },
+            }
         )
-        seeded += 1
+    if batch_states:
+        event_log.append(
+            sim_time=start_time,
+            event_type="life_state_seeded",
+            actor_id="system",
+            location_id=None,
+            visibility="system",
+            payload={"states": batch_states},
+        )
+    seeded = len(batch_states)
 
     if load_life_turns_catalog(conn):
         schedule_due_event(
@@ -544,7 +562,7 @@ def _build_turn_facts(
         what_changed = f"regrets taking a lopsided short-term arrangement over {obligation}"
         why_now = caused_by.get("summary") or f"haste to cover {obligation} left harsher terms than expected"
     elif kind == "work_contract_lost":
-        what_changed = f"lost steady work as {_indef(trade)}"
+        what_changed = "lost a steady regular contract or shift slot this month"
         why_now = caused_by.get("summary") or f"margin thinned in {trade} ({work.get('detail') or 'station turnover'})"
     elif kind == "work_break_offered":
         what_changed = (
@@ -555,13 +573,13 @@ def _build_turn_facts(
         why_now = caused_by.get("summary") or f"their standing in {trade} put them in line when an opening cleared"
     elif kind == "public_slight_at_work":
         what_changed = (
-            f"stung by a public slight from {other_tok} touching their work as {_indef(trade)}"
+            f"stung by a public slight from {other_tok} at work"
             if other_tok
-            else f"stung by being talked down to at work as {_indef(trade)}"
+            else "stung by being talked down to in front of others at work"
         )
         why_now = caused_by.get("summary") or (f"friction with {other_tok} ({other_note})" if other_tok and other_note else "accumulated workplace friction")
     elif kind == "quiet_craft_triumph":
-        what_changed = f"pulled off a difficult piece of work cleanly as {_indef(trade)}"
+        what_changed = "pulled off a difficult piece of work cleanly on their own terms"
         why_now = caused_by.get("summary") or f"steady judgement in {trade} paid off on their own terms"
     elif kind == "apprentice_or_successor_question":
         what_changed = (
@@ -592,21 +610,21 @@ def _build_turn_facts(
         what_changed = f"received proud news from {primary_dep or 'family'}"
         why_now = caused_by.get("summary") or f"months of backing {primary_dep or 'family'} bore real fruit"
     elif kind == "body_shows_wear":
-        what_changed = f"physical wear flared up ({health_detail}), complicating work as {_indef(trade)}"
+        what_changed = "physical wear flared up lately and is making regular shifts harder"
         why_now = caused_by.get("summary") or f"heavy shifts caught up with {health_detail}"
     elif kind == "longevity_drum_decision":
         stance = str(health.get("longevity_stance") or "considering_drum")
-        what_changed = f"facing the longevity-drum question head-on (currently {stance.replace('_', ' ')}, {health_detail})"
+        what_changed = f"weighing the Spinning Ward longevity drum directly (presently {stance.replace('_', ' ')})"
         why_now = caused_by.get("summary") or f"aging on Ceres ({health_detail}) turned the clinic drum from theory into a personal choice"
     elif kind == "refuses_to_slow_down":
         what_changed = (
-            f"pushing past physical limits ({health_detail}) despite quiet concern from {other_tok}"
+            f"pushing past physical wear despite quiet concern from {other_tok}"
             if other_tok
-            else f"pushing past physical limits ({health_detail}) rather than stepping back"
+            else "pushing past physical wear rather than stepping back"
         )
         why_now = caused_by.get("summary") or f"fear of {primary_fear} makes slowing down feel like surrender"
     elif kind == "slow_recovery_routine":
-        what_changed = f"accepting a steadier routine to ease {health_detail}"
+        what_changed = "accepting a steadier daily routine to recover their strength"
         why_now = caused_by.get("summary") or f"realized pushing through {health_detail} was costing more than it saved"
     elif kind == "copy_date_snub":
         what_changed = (
@@ -750,15 +768,15 @@ def _build_turn_facts(
     }
 
 
-def _resolve_turn_autonomously(
+def _build_resolution_item(
     conn: sqlite3.Connection,
-    event_log: EventLog,
     *,
     turn_row: sqlite3.Row,
     catalog: dict[str, dict[str, Any]],
     due_time: str,
     seed: Any,
-) -> None:
+) -> tuple[dict[str, Any], dict[str, Any] | None]:
+    """Compute one autonomous turn resolution payload plus optional public notice payload."""
     tid = str(turn_row["turn_id"])
     pid = str(turn_row["person_id"])
     other_id = str(turn_row["other_person_id"]) if turn_row["other_person_id"] else None
@@ -769,82 +787,55 @@ def _resolve_turn_autonomously(
 
     prow = conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone()
     if prow is None or str(prow["status"]) != "alive":
-        event_log.append(
-            sim_time=due_time,
-            event_type="life_turn_resolved",
-            actor_id="system",
-            location_id=None,
-            visibility="system",
-            payload={
+        return (
+            {
                 "turn_id": tid,
                 "status": "ended_by_death",
                 "resolution_kind": "ended_by_death",
                 "resolution_summary": "Ended when the resident was no longer on Ceres.",
             },
+            None,
         )
-        return
 
     res_summary = str(facts.get("if_nobody_helps") or "settled on its own")
-    event_log.append(
-        sim_time=due_time,
-        event_type="life_turn_resolved",
-        actor_id="system",
-        location_id=None,
-        visibility="system",
-        payload={
-            "turn_id": tid,
-            "status": "resolved",
-            "resolution_kind": "unfolded",
-            "resolution_summary": res_summary,
-        },
-    )
-
-    # Apply standing-fact mutations to primary resident + set quiet stretch (longer after chapter-closing turns)
     is_breather = not (cons.get("next_candidates") or [])
     quiet_days = (36 if is_breather else 18) + _det_int(seed, "quiet", tid, pid, mod=25)
     patch = dict(cons)
     patch["quiet_until"] = add_duration(due_time, hours=quiet_days * 24)
-    _emit_life_state_patch(
-        conn,
-        event_log,
-        person_id=pid,
-        sim_time=due_time,
-        patch=patch,
-        other_person_id=other_id,
-    )
+    state_updates: list[dict[str, Any]] = []
+    primary_su = _build_life_state_patch_payload(conn, person_id=pid, patch=patch, other_person_id=other_id)
+    if primary_su is not None:
+        state_updates.append(primary_su)
 
-    # Apply standing-fact & tie mutations to partner resident when two lives met
     other_patch = cons.get("other_state_patch")
     if other_id and isinstance(other_patch, dict):
         orow = conn.execute("SELECT status FROM people WHERE id = ?", (other_id,)).fetchone()
         if orow is not None and str(orow["status"]) == "alive":
-            _emit_life_state_patch(
-                conn,
-                event_log,
-                person_id=other_id,
-                sim_time=due_time,
-                patch=other_patch,
-                other_person_id=pid,
-            )
+            other_su = _build_life_state_patch_payload(conn, person_id=other_id, patch=other_patch, other_person_id=pid)
+            if other_su is not None:
+                state_updates.append(other_su)
 
-    # Optional public board trace for civic/public stands (using safe [[person:...]] token)
+    res_item: dict[str, Any] = {
+        "turn_id": tid,
+        "status": "resolved",
+        "resolution_kind": "unfolded",
+        "resolution_summary": res_summary,
+    }
+    if state_updates:
+        res_item["state_updates"] = state_updates
+
+    notice_item: dict[str, Any] | None = None
     if cons.get("post_notice"):
         st = get_resident_life_state(conn, pid)
         place_id = str(((st or {}).get("work") or {}).get("workplace") or ((st or {}).get("home") or {}).get("place") or "")
         if place_id and conn.execute("SELECT 1 FROM places WHERE id = ?", (place_id,)).fetchone() is not None:
             hope_txt = str(((st or {}).get("hopes") or ["local corridor upkeep"])[0])
-            event_log.append(
-                sim_time=due_time,
-                event_type="place_notice_set",
-                actor_id="system",
-                location_id=place_id,
-                visibility="public",
-                payload={
-                    "place_id": place_id,
-                    "notice_key": f"life-civic:{pid}",
-                    "text": f"Community notice posted by {person_ref_token(pid)}: asking the deck committee to address {hope_txt}.",
-                },
-            )
+            notice_item = {
+                "place_id": place_id,
+                "notice_key": f"life-civic:{pid}",
+                "text": f"Community notice posted by {person_ref_token(pid)}: asking the deck committee to address {hope_txt}.",
+            }
+    return res_item, notice_item
 
 
 def _find_causal_lead_for_resident(
@@ -916,6 +907,58 @@ def _find_causal_lead_for_resident(
     return set(), None, None
 
 
+def _build_start_turn_item(
+    conn: sqlite3.Connection,
+    *,
+    turn_id: str,
+    person_id: str,
+    tdef: dict[str, Any],
+    sim_time: str,
+    other_id: str | None = None,
+    other_tie: dict[str, Any] | None = None,
+    caused_by: dict[str, Any] | None = None,
+    sealed_secret_fact_id: str | None = None,
+) -> dict[str, Any] | None:
+    state = get_resident_life_state(conn, person_id)
+    if state is None:
+        return None
+    seed = get_meta(conn, "seed", "1")
+    dur_pair = tdef.get("duration_days") or [24, 42]
+    d_min = max(14, int(dur_pair[0]))
+    d_max = max(d_min, int(dur_pair[1]))
+    dur_days = d_min + _det_int(seed, "dur", turn_id, person_id, tdef["id"], mod=(d_max - d_min + 1))
+    resolve_due_at = add_duration(sim_time, hours=dur_days * 24)
+
+    cb = caused_by or {
+        "kind": "standing_pressure",
+        "turn_id": None,
+        "summary": f"grew out of standing life in {state['work'].get('trade') or 'Ceres'}",
+    }
+    facts = _build_turn_facts(
+        conn,
+        turn_id=turn_id,
+        person_id=person_id,
+        state=state,
+        tdef=tdef,
+        other_id=other_id,
+        other_tie=other_tie,
+        caused_by=cb,
+        sim_time=sim_time,
+    )
+    return {
+        "turn_id": turn_id,
+        "person_id": person_id,
+        "other_person_id": other_id,
+        "kind": str(tdef["id"]),
+        "domain": str(tdef["domain"]),
+        "caused_by_turn_id": cb.get("turn_id"),
+        "caused_by_reason": str(cb.get("summary") or ""),
+        "resolve_due_at": resolve_due_at,
+        "facts": facts,
+        "sealed_secret_fact_id": sealed_secret_fact_id,
+    }
+
+
 def start_life_turn(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -929,59 +972,33 @@ def start_life_turn(
     sealed_secret_fact_id: str | None = None,
 ) -> str | None:
     """Start one structured life turn for `person_id` via `life_turn_started`."""
-    state = get_resident_life_state(conn, person_id)
-    if state is None:
-        return None
-    # Never overlap two active turns for the same resident
     active = conn.execute(
         "SELECT 1 FROM resident_life_turns WHERE person_id = ? AND status = 'active' LIMIT 1",
         (person_id,),
     ).fetchone()
     if active is not None:
         return None
-
-    seed = get_meta(conn, "seed", "1")
     tid = _next_turn_id(conn)
-    dur_pair = tdef.get("duration_days") or [24, 42]
-    d_min = max(14, int(dur_pair[0]))
-    d_max = max(d_min, int(dur_pair[1]))
-    dur_days = d_min + _det_int(seed, "dur", tid, person_id, tdef["id"], mod=(d_max - d_min + 1))
-    resolve_due_at = add_duration(sim_time, hours=dur_days * 24)
-
-    cb = caused_by or {
-        "kind": "standing_pressure",
-        "turn_id": None,
-        "summary": f"grew out of standing life in {state['work'].get('trade') or 'Ceres'}",
-    }
-    facts = _build_turn_facts(
+    item = _build_start_turn_item(
         conn,
         turn_id=tid,
         person_id=person_id,
-        state=state,
         tdef=tdef,
+        sim_time=sim_time,
         other_id=other_id,
         other_tie=other_tie,
-        caused_by=cb,
-        sim_time=sim_time,
+        caused_by=caused_by,
+        sealed_secret_fact_id=sealed_secret_fact_id,
     )
+    if item is None:
+        return None
     event_log.append(
         sim_time=sim_time,
         event_type="life_turn_started",
         actor_id="system",
         location_id=None,
         visibility="system",
-        payload={
-            "turn_id": tid,
-            "person_id": person_id,
-            "other_person_id": other_id,
-            "kind": str(tdef["id"]),
-            "domain": str(tdef["domain"]),
-            "caused_by_turn_id": cb.get("turn_id"),
-            "caused_by_reason": str(cb.get("summary") or ""),
-            "resolve_due_at": resolve_due_at,
-            "facts": facts,
-            "sealed_secret_fact_id": sealed_secret_fact_id,
-        },
+        payload=item,
     )
     return tid
 
@@ -993,7 +1010,7 @@ def fire_life_tick(
     tick_index: int,
     due_time: str,
 ) -> dict[str, int]:
-    """Advance station life slowly every 14 days: resolve due turns and open new causal turns (~1/3 active)."""
+    """Advance station life slowly every 21 days: resolve due turns and open new causal turns (~1/3 active)."""
     catalog_list = load_life_turns_catalog(conn)
     if not catalog_list:
         return {"resolved": 0, "started": 0}
@@ -1011,7 +1028,7 @@ def fire_life_tick(
             payload={"tick_index": tick_index + 1},
         )
 
-    # 1. Resolve all active turns whose resolve_due_at has arrived
+    # 1. Resolve all active turns whose resolve_due_at has arrived in ONE batched event
     due_rows = conn.execute(
         """
         SELECT * FROM resident_life_turns
@@ -1020,17 +1037,34 @@ def fire_life_tick(
         """,
         (due_time,),
     ).fetchall()
-    resolved_cnt = 0
+    resolutions_batch: list[dict[str, Any]] = []
+    notices_batch: list[dict[str, Any]] = []
     for tr in due_rows:
-        _resolve_turn_autonomously(
-            conn,
-            event_log,
-            turn_row=tr,
-            catalog=catalog,
-            due_time=due_time,
-            seed=seed,
+        ritem, nitem = _build_resolution_item(
+            conn, turn_row=tr, catalog=catalog, due_time=due_time, seed=seed
         )
-        resolved_cnt += 1
+        resolutions_batch.append(ritem)
+        if nitem is not None:
+            notices_batch.append(nitem)
+    if resolutions_batch:
+        event_log.append(
+            sim_time=due_time,
+            event_type="life_turn_resolved",
+            actor_id="system",
+            location_id=None,
+            visibility="system",
+            payload={"resolutions": resolutions_batch},
+        )
+    for nitem in notices_batch:
+        event_log.append(
+            sim_time=due_time,
+            event_type="place_notice_set",
+            actor_id="system",
+            location_id=nitem["place_id"],
+            visibility="public",
+            payload=nitem,
+        )
+    resolved_cnt = len(resolutions_batch)
 
     # 2. Target roughly one-third of living non-player residents having an active turn (few and slow)
     living_map = _living_people_map(conn)
@@ -1041,12 +1075,10 @@ def fire_life_tick(
     }
     target_active = max(1, round(len(on_ceres) / 3.0))
     need_count = max(0, target_active - len(active_pids))
-    # Cap starts per 14-day tick at 3 so turns stagger organically across weeks
-    max_new = min(3, need_count)
+    max_new = min(4, need_count)
     if max_new <= 0:
         return {"resolved": resolved_cnt, "started": 0}
 
-    # Gather eligible idle residents (respecting quiet_until so quiet is genuinely allowed)
     idle_ranked: list[tuple[int, int, int, str, dict[str, Any], set[str], dict[str, Any] | None, str | None]] = []
     for pid in on_ceres:
         if pid in active_pids:
@@ -1062,7 +1094,6 @@ def fire_life_tick(
         turn_count = int(
             conn.execute("SELECT COUNT(*) FROM resident_life_turns WHERE person_id = ?", (pid,)).fetchone()[0]
         )
-        # Fair balance across all 29 residents while preserving strong causal chains!
         has_causal = 0 if (causal_cb is not None and next_cands) else 1
         bucket = turn_count // 2
         tie_hash = _det_int(seed, "pick_res", tick_index, pid)
@@ -1070,9 +1101,10 @@ def fire_life_tick(
 
     idle_ranked.sort(key=lambda x: (x[0], x[1], x[2]))
 
-    started_cnt = 0
+    next_num = int(conn.execute("SELECT COUNT(*) FROM resident_life_turns").fetchone()[0]) + 1
+    starts_batch: list[dict[str, Any]] = []
     for _hc, _tc, _th, pid, st, next_cands, causal_cb, pref_other in idle_ranked:
-        if started_cnt >= max_new:
+        if len(starts_batch) >= max_new:
             break
         past_rows = conn.execute(
             "SELECT kind, started_at FROM resident_life_turns WHERE person_id = ? ORDER BY created_event_seq DESC",
@@ -1103,45 +1135,54 @@ def fire_life_tick(
             )
             if not ok:
                 continue
-            # Causal match: either previous turn listed this in next_candidates OR this turn lists previous in causal_from
             is_causal = False
             use_cb: dict[str, Any] | None = None
             if causal_cb is not None:
                 prev_k = str(causal_cb.get("prev_kind") or "")
                 matches_graph = tk in next_cands or (prev_k and prev_k in set(tdef.get("causal_from") or []))
                 if causal_cb.get("kind") == "other_resident_turn":
-                    # An external resident's turn only causes a new turn when this turn actually engages that resident!
                     matches_graph = matches_graph and (oid == pref_other)
                 if matches_graph:
                     is_causal = True
                     use_cb = causal_cb
-            # Strongly avoid repeating any kind already experienced by this resident
             rep_pen = 2 if tk in recent_kinds else (1 if tk in all_past_kinds else 0)
             causal_rank = 0 if is_causal else 1
-            # Prefer partner turns when causal_cb came from another resident's turn!
             partner_bonus = 0 if (causal_cb and causal_cb.get("kind") == "other_resident_turn" and oid == pref_other) else 1
             jitter = _det_int(seed, "pick_turn", tick_index, pid, tk)
-            scored.append((rep_pen, causal_rank, partner_bonus, tdef, oid, otie, use_cb if is_causal else None))
-            # Tie-break via deterministic jitter
-            scored[-1] = (rep_pen * 10 + causal_rank * 4 + partner_bonus, jitter, 0, tdef, oid, otie, use_cb if is_causal else None)
+            scored.append((rep_pen * 10 + causal_rank * 4 + partner_bonus, jitter, 0, tdef, oid, otie, use_cb if is_causal else None))
 
         if not scored:
             continue
         scored.sort(key=lambda x: (x[0], x[1]))
         _rank, _jit, _, chosen_def, chosen_oid, chosen_otie, chosen_cb = scored[0]
-        if start_life_turn(
+        while conn.execute("SELECT 1 FROM resident_life_turns WHERE turn_id = ?", (f"turn-{next_num:04d}",)).fetchone() is not None:
+            next_num += 1
+        tid = f"turn-{next_num:04d}"
+        next_num += 1
+        item = _build_start_turn_item(
             conn,
-            event_log,
+            turn_id=tid,
             person_id=pid,
             tdef=chosen_def,
             sim_time=due_time,
             other_id=chosen_oid,
             other_tie=chosen_otie,
             caused_by=chosen_cb,
-        ):
-            started_cnt += 1
+        )
+        if item is not None:
+            starts_batch.append(item)
 
-    return {"resolved": resolved_cnt, "started": started_cnt}
+    if starts_batch:
+        event_log.append(
+            sim_time=due_time,
+            event_type="life_turn_started",
+            actor_id="system",
+            location_id=None,
+            visibility="system",
+            payload={"turns": starts_batch},
+        )
+
+    return {"resolved": resolved_cnt, "started": len(starts_batch)}
 
 
 def on_authored_thread_ended(
@@ -1164,9 +1205,6 @@ def on_authored_thread_ended(
             patch["debt_pressure_delta"] = -1
     elif outcome_kind in ("failed", "closed"):
         patch["work_strain"] = "high"
-    elif outcome_kind == "drifted":
-        # Drifted threads leave a brief quiet window before their next life turn begins
-        patch["quiet_until"] = add_duration(sim_time, hours=10 * 24)
     if patch:
         _emit_life_state_patch(conn, event_log, person_id=person_id, sim_time=sim_time, patch=patch)
 
@@ -1223,8 +1261,14 @@ def on_ship_departs_lives(
         return
     crew_set = set(crew_ids)
     living = _living_people_map(conn)
+    srow = conn.execute("SELECT name FROM ships WHERE id = ?", (ship_id,)).fetchone()
+    sname = str(srow["name"]) if srow is not None else ship_id
+    next_num = int(conn.execute("SELECT COUNT(*) FROM resident_life_turns").fetchone()[0]) + 1
+    batch: list[dict[str, Any]] = []
     for pid, prow in living.items():
         if pid in crew_set or not _person_on_ceres(conn, prow):
+            continue
+        if conn.execute("SELECT 1 FROM resident_life_turns WHERE person_id = ? AND status = 'active' LIMIT 1", (pid,)).fetchone() is not None:
             continue
         st = get_resident_life_state(conn, pid)
         if st is None:
@@ -1232,11 +1276,13 @@ def on_ship_departs_lives(
         for tie in st.get("ties") or []:
             oid = str(tie.get("person") or "")
             if oid in crew_set and int(tie.get("warmth", 0) or 0) >= 2:
-                srow = conn.execute("SELECT name FROM ships WHERE id = ?", (ship_id,)).fetchone()
-                sname = str(srow["name"]) if srow is not None else ship_id
-                start_life_turn(
+                while conn.execute("SELECT 1 FROM resident_life_turns WHERE turn_id = ?", (f"turn-{next_num:04d}",)).fetchone() is not None:
+                    next_num += 1
+                tid = f"turn-{next_num:04d}"
+                next_num += 1
+                item = _build_start_turn_item(
                     conn,
-                    event_log,
+                    turn_id=tid,
                     person_id=pid,
                     tdef=tdef,
                     sim_time=sim_time,
@@ -1248,7 +1294,18 @@ def on_ship_departs_lives(
                         "summary": f"{person_ref_token(oid)} sailed out aboard {sname}",
                     },
                 )
+                if item is not None:
+                    batch.append(item)
                 break
+    if batch:
+        event_log.append(
+            sim_time=sim_time,
+            event_type="life_turn_started",
+            actor_id="system",
+            location_id=None,
+            visibility="system",
+            payload={"turns": batch},
+        )
 
 
 def on_person_unavailable(
@@ -1293,7 +1350,12 @@ def closeness_tier_for_viewer(
     npc_row: sqlite3.Row,
     sim_time: str,
 ) -> str:
-    """Map the viewer's present relationship standing to `stranger` | `acquaintance` | `friend`."""
+    """Map the viewer's present relationship standing to `stranger` | `acquaintance` | `friend`.
+
+    A brand-new stranger who only just introduced themselves on this turn (trust < 10 and
+    fewer than 2 prior talks) stays in the `stranger` tier so residents never spill personal
+    life news on first greeting.
+    """
     from methuselah.friendship import relationship_profile
 
     if not viewer_id:
@@ -1302,8 +1364,28 @@ def closeness_tier_for_viewer(
     st = str(prof.get("standing") or "stranger")
     if st in ("friend", "confidant"):
         return "friend"
-    if st in ("acquaintance", "familiar"):
+    if st == "familiar":
         return "acquaintance"
+    if st == "acquaintance":
+        npc_id = str(npc_row["id"])
+        rel = conn.execute(
+            "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
+            (npc_id, viewer_id),
+        ).fetchone()
+        trust = int(rel["trust"]) if rel is not None else 0
+        talks = int(
+            conn.execute(
+                """
+                SELECT COUNT(*) FROM events
+                WHERE event_type = 'dialogue_talked' AND actor_id = ?
+                  AND json_extract(payload_json, '$.person_id') = ?
+                """,
+                (viewer_id, npc_id),
+            ).fetchone()[0]
+        )
+        if trust >= 10 or talks >= 2:
+            return "acquaintance"
+        return "stranger"
     return "stranger"
 
 
