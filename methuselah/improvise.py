@@ -30,8 +30,9 @@ from methuselah.events import EventLog
 from methuselah.knowledge import get_attribute, person_knows
 from methuselah.ledger import account_balance
 from methuselah.lodging import execute_payment, resolve_lodging_purchase
-from methuselah.operations import RefusalError, grant_claim, process_person_death, transfer_money
-from methuselah.queue import PRIORITY_SCHEDULE, schedule_due_event
+from methuselah.operations import RefusalError, grant_claim, transfer_money
+from methuselah.transitions import person_dies
+from methuselah.queue import PRIORITY_SCHEDULE, cancel_due_event, schedule_due_event
 from methuselah.situations import evaluate_all_situations_resolutions
 from methuselah.visibility import (
     latest_belief_for_relay,
@@ -1930,7 +1931,7 @@ def confirm_attempt(
                         "This injury has become deadly since it was proposed without a deadly warning; "
                         "propose it again to review the deadly warning and confirm"
                     )
-                process_person_death(
+                person_dies(
                     engine.conn,
                     engine.log,
                     sim_time=cur_time,
@@ -1972,7 +1973,7 @@ def confirm_attempt(
                 raise RefusalError("Person is already dead")
             if target["id"] != cur_player["id"]:
                 validate_live_interaction(engine.conn, cur_player, target, sim_time=cur_time, verb="kill")
-            process_person_death(
+            person_dies(
                 engine.conn,
                 engine.log,
                 sim_time=cur_time,
@@ -2011,6 +2012,180 @@ def confirm_attempt(
     return res
 
 
+def _close_appointment_promise(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    prom_id: str,
+    player_id: str,
+    status: str,
+    note: str = "",
+    meta_updates: dict[str, Any] | None = None,
+) -> bool:
+    """Close an open appointment promise and sync its `appointment:<id>` attribute."""
+    changed = False
+    if not prom_id:
+        return False
+    existing_meta = get_attribute(conn, player_id, f"appointment:{prom_id}", None)
+    if isinstance(existing_meta, dict):
+        meta = dict(existing_meta)
+        meta["status"] = status
+        if note:
+            meta["reason"] = note
+        if meta_updates:
+            meta.update(meta_updates)
+        event_log.append(
+            sim_time=sim_time,
+            event_type="attribute_set",
+            actor_id="system",
+            visibility="system",
+            payload={"subject_id": player_id, "key": f"appointment:{prom_id}", "value": meta},
+        )
+        changed = True
+    prom_row = conn.execute("SELECT status FROM promises WHERE id = ?", (prom_id,)).fetchone()
+    if prom_row is not None and prom_row["status"] == "open":
+        event_log.append(
+            sim_time=sim_time,
+            event_type="promise_resolved",
+            actor_id="system",
+            visibility="public",
+            payload={"promise_id": prom_id, "status": status, "note": note},
+        )
+        changed = True
+    return changed
+
+
+def release_appointments_and_promises_for_person(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    person_id: str,
+    transition: str,
+    sim_time: str,
+    reason: str = "",
+) -> dict[str, Any]:
+    """Shared transition handler for appointments, promises, and personal appointment due events.
+
+    Called by `methuselah/transitions.py` whenever a person transitions through:
+      - `died` / `missing`: cancel all pending appointments involving person_id (as resident or
+        inviter), clear any active meeting override on the other party, and resolve all open
+        promises involving person_id so no dead/missing person holds an open claim.
+      - `boarded`: cancel pending station appointments involving person_id (as resident or inviter)
+        and mark them missed while leaving non-appointment promises intact.
+      - `became_player`: cancel pending NPC-autopilot appointments where person_id is the invited
+        resident so the newly player-controlled character is never moved behind the player's back.
+    """
+    t_norm = transition.strip().lower()
+    person = conn.execute("SELECT id, name FROM people WHERE id = ?", (person_id,)).fetchone()
+    person_name = str(person["name"]) if person is not None else person_id
+    default_notes = {
+        "died": f"{person_name} died.",
+        "missing": f"{person_name} went missing.",
+        "boarded": f"{person_name} departed aboard ship.",
+        "became_player": f"{person_name} is now player-controlled.",
+    }
+    note = (reason or "").strip() or default_notes.get(t_norm, f"{person_name} is no longer available.")
+
+    cancelled_due_ids: list[str] = []
+    closed_promises: list[str] = []
+
+    if t_norm not in ("died", "missing", "boarded", "became_player"):
+        return {"cancelled_due_events": cancelled_due_ids, "closed_promises": closed_promises}
+
+    # 1. Inspect every pending appointment due event involving person_id.
+    appt_rows = conn.execute(
+        """
+        SELECT id, kind, payload_json FROM due_events
+        WHERE status = 'pending' AND kind IN ('appointment_visit_start', 'appointment_visit_end')
+        ORDER BY due_time ASC, priority ASC, id ASC
+        """
+    ).fetchall()
+
+    affected_appts: dict[str, dict[str, Any]] = {}
+    for row in appt_rows:
+        try:
+            p = json.loads(row["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        if not isinstance(p, dict):
+            continue
+        invited_id = str(p.get("person_id") or "")
+        inviter_id = str(p.get("player_id") or "")
+        if t_norm == "became_player":
+            matches = invited_id == person_id
+        else:
+            matches = invited_id == person_id or inviter_id == person_id
+        if not matches:
+            continue
+
+        cancel_due_event(event_log, sim_time=sim_time, due_id=row["id"], reason=f"person_{t_norm}")
+        cancelled_due_ids.append(str(row["id"]))
+
+        prom_id = str(p.get("appointment_id") or "")
+        if prom_id and prom_id not in affected_appts:
+            affected_appts[prom_id] = p
+
+    appt_status = "missed" if t_norm == "boarded" else "cancelled"
+    for prom_id, p in affected_appts.items():
+        inviter_id = str(p.get("player_id") or "")
+        invited_id = str(p.get("person_id") or "")
+        until = str(p.get("until") or "")
+        place_id = str(p.get("place_id") or "")
+
+        # If the invited resident was already waiting at the meeting place under this appointment's
+        # override, release them cleanly so they don't stay waiting for a dead/departed player.
+        if invited_id and until:
+            inv_row = conn.execute("SELECT status, override_until FROM people WHERE id = ?", (invited_id,)).fetchone()
+            if inv_row is not None and inv_row["status"] == "alive" and inv_row["override_until"] == until:
+                event_log.append(
+                    sim_time=sim_time,
+                    event_type="person_override_cleared",
+                    actor_id=invited_id,
+                    location_id=place_id,
+                    visibility="system",
+                    payload={"person_id": invited_id},
+                )
+
+        if _close_appointment_promise(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            prom_id=prom_id,
+            player_id=inviter_id,
+            status=appt_status,
+            note=note,
+        ):
+            closed_promises.append(prom_id)
+
+    # 2. For died/missing, close EVERY remaining open promise or appointment involving person_id
+    #    (as promiser or promisee) and cancel any leftover personal schedule/shift events.
+    if t_norm in ("died", "missing"):
+        open_proms = conn.execute(
+            """
+            SELECT id, promiser_id FROM promises
+            WHERE status = 'open' AND (promiser_id = ? OR promisee_id = ?)
+            ORDER BY created_event_seq ASC
+            """,
+            (person_id, person_id),
+        ).fetchall()
+        for pr in open_proms:
+            pid_str = str(pr["id"])
+            if _close_appointment_promise(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                prom_id=pid_str,
+                player_id=str(pr["promiser_id"]),
+                status="cancelled",
+                note=note,
+            ):
+                if pid_str not in closed_promises:
+                    closed_promises.append(pid_str)
+
+    return {"cancelled_due_events": cancelled_due_ids, "closed_promises": closed_promises}
+
+
 def fire_appointment_visit(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -2032,6 +2207,7 @@ def fire_appointment_visit(
 
     person = conn.execute("SELECT * FROM people WHERE id = ?", (pid,)).fetchone()
     if is_end:
+        cleared = False
         if person is not None and person["override_until"] == until:
             event_log.append(
                 sim_time=sim_time,
@@ -2041,15 +2217,38 @@ def fire_appointment_visit(
                 visibility="system",
                 payload={"person_id": pid},
             )
-            return True
-        return False
+            cleared = True
+        # Always close the appointment promise and attribute when the bounded window ends (Finding 9).
+        if prom_id:
+            existing_meta = get_attribute(conn, player_id, f"appointment:{prom_id}", None)
+            prev_status = existing_meta.get("status") if isinstance(existing_meta, dict) else None
+            end_status = "completed" if prev_status == "arrived" else "ended"
+            _close_appointment_promise(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                prom_id=prom_id,
+                player_id=player_id,
+                status=end_status,
+                note=f"Meeting window at {place_name} ended.",
+            )
+        return cleared
 
     person_name = str(person["name"]) if person is not None else str(payload.get("person_name") or pid)
+    inviter = conn.execute("SELECT * FROM people WHERE id = ?", (player_id,)).fetchone()
+
     missed_reason: str | None = None
-    if person is None or person["status"] != "alive":
+    cancel_status = "missed"
+    if inviter is None or inviter["status"] != "alive":
+        missed_reason = f"{player_name} died before the scheduled meeting at {place_name}."
+        cancel_status = "cancelled"
+    elif inviter["ship_id"] is not None:
+        missed_reason = f"{player_name} is underway aboard ship and missed the meeting at {place_name}."
+    elif person is None or person["status"] != "alive":
         missed_reason = f"{person_name} died before the scheduled meeting at {place_name}."
     elif person["is_player"]:
-        return False
+        missed_reason = f"{person_name} is no longer available as a guest for the scheduled meeting."
+        cancel_status = "cancelled"
     elif person["ship_id"] is not None:
         missed_reason = f"{person_name} is underway aboard ship and missed the meeting at {place_name}."
     else:
@@ -2074,9 +2273,16 @@ def fire_appointment_visit(
     }
 
     if missed_reason is not None:
-        meta["status"] = "missed"
-        meta["reason"] = missed_reason
+        # Cancel the paired end-of-window event so no dangling due event remains on the queue.
         if prom_id:
+            cancel_due_event(
+                event_log,
+                sim_time=sim_time,
+                due_id=f"appt:{prom_id}:end",
+                reason=f"appointment_{cancel_status}",
+            )
+            meta["status"] = cancel_status
+            meta["reason"] = missed_reason
             event_log.append(
                 sim_time=sim_time,
                 event_type="attribute_set",
@@ -2091,19 +2297,18 @@ def fire_appointment_visit(
                     event_type="promise_resolved",
                     actor_id="system",
                     visibility="public",
-                    payload={"promise_id": prom_id, "status": "missed", "note": missed_reason},
+                    payload={"promise_id": prom_id, "status": cancel_status, "note": missed_reason},
                 )
-        event_log.append(
-            sim_time=sim_time,
-            event_type="notice_observed",
-            actor_id=player_id,
-            location_id=place_id,
-            visibility="public",
-            payload={"text": missed_reason, "appointment_id": prom_id},
-        )
-        if notices_out is not None:
-            p_row = conn.execute("SELECT location_id FROM people WHERE id = ?", (player_id,)).fetchone()
-            if p_row is not None and p_row["location_id"] == place_id:
+        if inviter is not None and inviter["status"] == "alive":
+            event_log.append(
+                sim_time=sim_time,
+                event_type="notice_observed",
+                actor_id=player_id,
+                location_id=place_id,
+                visibility="public",
+                payload={"text": missed_reason, "appointment_id": prom_id},
+            )
+            if notices_out is not None and inviter["location_id"] == place_id:
                 notices_out.append({"time": sim_time, "place": place_id, "text": missed_reason})
         return False
 
@@ -2130,8 +2335,7 @@ def fire_appointment_visit(
             visibility="system",
             payload={"subject_id": player_id, "key": f"appointment:{prom_id}", "value": meta},
         )
-    p_row = conn.execute("SELECT location_id, status FROM people WHERE id = ?", (player_id,)).fetchone()
-    if p_row is not None and p_row["status"] == "alive" and p_row["location_id"] == place_id:
+    if inviter is not None and inviter["status"] == "alive" and inviter["location_id"] == place_id:
         arr_text = f"{person_name} arrived at {place_name} for your scheduled meeting."
         event_log.append(
             sim_time=sim_time,
@@ -2144,6 +2348,144 @@ def fire_appointment_visit(
         if notices_out is not None:
             notices_out.append({"time": sim_time, "place": place_id, "text": arr_text})
     return True
+
+
+def verify_appointments_promises_and_queue(conn: sqlite3.Connection) -> list[str]:
+    """Verify Twelfth additions Part 3 invariants for appointments, promises, and pending events.
+
+    Checks:
+      1. Nobody dead or missing holds an open appointment or open promise.
+      2. No open appointment stays open past its bounded window, and every open appointment
+         matches its pending queue events (and no closed appointment leaves pending queue events).
+      3. Nobody dead or missing has a pending personal due event (`schedule`, `bunk_night_tick`,
+         `job_shift_complete`, `appointment_visit_start`, `appointment_visit_end`), and no
+         pending `appointment_visit_start` summons the current player.
+      4. No pending due event is strictly overdue (`due_time < current_time`).
+    """
+    errors: list[str] = []
+    now = get_meta(conn, "current_time") or ""
+
+    people_rows = {
+        str(r["id"]): (str(r["status"]), bool(r["is_player"]))
+        for r in conn.execute("SELECT id, status, is_player FROM people").fetchall()
+    }
+
+    # 1. Open promises: neither promiser nor promisee may be dead or missing.
+    open_promises: dict[str, sqlite3.Row] = {}
+    for pr in conn.execute("SELECT id, promiser_id, promisee_id, status FROM promises").fetchall():
+        pid = str(pr["id"])
+        if pr["status"] != "open":
+            continue
+        open_promises[pid] = pr
+        for role_label, who in (("promiser", str(pr["promiser_id"])), ("promisee", str(pr["promisee_id"]))):
+            st_info = people_rows.get(who)
+            if st_info is not None and st_info[0] in ("dead", "missing"):
+                errors.append(
+                    f"Open promise '{pid}' references {st_info[0]} {role_label} '{who}'"
+                )
+
+    # Collect pending due events once for cross-checking.
+    pending_due_rows = conn.execute(
+        "SELECT id, due_time, kind, payload_json, needs_player_decision FROM due_events WHERE status = 'pending'"
+    ).fetchall()
+    pending_due_ids = {str(r["id"]) for r in pending_due_rows}
+
+    # 2. Appointment metadata consistency vs promises and pending due events.
+    for attr in conn.execute(
+        "SELECT subject_id, key, value_json FROM attributes WHERE key LIKE 'appointment:%'"
+    ).fetchall():
+        try:
+            meta = json.loads(attr["value_json"])
+        except (ValueError, TypeError):
+            errors.append(f"Corrupt appointment metadata for {attr['key']}")
+            continue
+        if not isinstance(meta, dict):
+            continue
+        prom_id = str(meta.get("appointment_id") or str(attr["key"]).split(":", 1)[1])
+        until = str(meta.get("until") or "")
+        st = str(meta.get("status") or "")
+        is_open = prom_id in open_promises
+        start_due_id = f"appt:{prom_id}:start"
+        end_due_id = f"appt:{prom_id}:end"
+
+        if is_open:
+            if until and now and now >= until:
+                errors.append(
+                    f"Appointment '{prom_id}' is still open past its end time {until} (now={now})"
+                )
+            if st == "scheduled" and start_due_id not in pending_due_ids:
+                errors.append(
+                    f"Scheduled open appointment '{prom_id}' is missing pending due event '{start_due_id}'"
+                )
+            if st == "arrived" and end_due_id not in pending_due_ids:
+                errors.append(
+                    f"Active appointment '{prom_id}' is missing pending end due event '{end_due_id}'"
+                )
+        else:
+            if start_due_id in pending_due_ids:
+                errors.append(
+                    f"Closed appointment '{prom_id}' still has pending start due event '{start_due_id}'"
+                )
+            if end_due_id in pending_due_ids:
+                errors.append(
+                    f"Closed appointment '{prom_id}' still has pending end due event '{end_due_id}'"
+                )
+
+    # 3 & 4. Pending due events: overdue check + dead/missing personal event checks.
+    personal_kinds = {
+        "schedule",
+        "bunk_night_tick",
+        "job_shift_complete",
+        "appointment_visit_start",
+        "appointment_visit_end",
+    }
+    for row in pending_due_rows:
+        due_id = str(row["id"])
+        due_time = str(row["due_time"])
+        kind = str(row["kind"])
+
+        if now and due_time < now:
+            errors.append(
+                f"Overdue pending due event '{due_id}' ({kind}) due at {due_time} < current_time {now}"
+            )
+
+        if kind not in personal_kinds:
+            continue
+        try:
+            payload = json.loads(row["payload_json"])
+        except (ValueError, TypeError):
+            errors.append(f"Pending due event '{due_id}' ({kind}) has invalid JSON payload")
+            continue
+        if not isinstance(payload, dict):
+            continue
+
+        pid = str(payload.get("person_id") or "")
+        if pid:
+            p_info = people_rows.get(pid)
+            if p_info is not None and p_info[0] in ("dead", "missing"):
+                errors.append(
+                    f"Pending personal due event '{due_id}' ({kind}) references {p_info[0]} person '{pid}'"
+                )
+            if kind == "appointment_visit_start" and p_info is not None and p_info[1]:
+                errors.append(
+                    f"Pending appointment '{due_id}' attempts to summon current player '{pid}'"
+                )
+
+        if kind in ("appointment_visit_start", "appointment_visit_end"):
+            inviter_id = str(payload.get("player_id") or "")
+            if inviter_id:
+                inv_info = people_rows.get(inviter_id)
+                if inv_info is not None and inv_info[0] in ("dead", "missing"):
+                    errors.append(
+                        f"Pending appointment '{due_id}' ({kind}) references {inv_info[0]} inviter '{inviter_id}'"
+                    )
+            prom_id = str(payload.get("appointment_id") or "")
+            if prom_id and prom_id not in open_promises:
+                errors.append(
+                    f"Orphaned pending appointment due event '{due_id}' for non-open promise '{prom_id}'"
+                )
+
+    return errors
 
 
 # ---------- Heir Reactions & Acceptance (Tenth additions) ----------

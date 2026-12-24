@@ -174,6 +174,41 @@ class TestSavesAndQueue(unittest.TestCase):
         self.assertEqual(rc_c, 0, d_c)
         self.assertTrue(d_c["data"]["ok"], d_c)
 
+    def test_rebuild_runs_same_full_checks_as_check_including_obligations_and_queue(self) -> None:
+        """Fifth review note: rebuild must validate obligations and appointment/queue invariants like check."""
+        from unittest import mock
+        from methuselah.operations import RefusalError
+        import methuselah.saves as saves_mod
+
+        save = self._new_save("full-check-rebuild.db")
+        rc_c, d_c = _cli(save, "check", storyteller=True)
+        self.assertEqual(rc_c, 0, d_c)
+        self.assertIn("obligations", d_c["data"]["checks"])
+        self.assertIn("appointments_and_queue", d_c["data"]["checks"])
+
+        # If verify_obligations reports an error on the rebuilt copy, rebuild MUST fail and leave save untouched!
+        with mock.patch.object(saves_mod, "verify_obligations", return_value=["synthetic obligation mismatch"]):
+            with Engine(save) as eng:
+                with self.assertRaises(RefusalError) as ctx:
+                    eng.rebuild()
+                self.assertIn("synthetic obligation mismatch", str(ctx.exception))
+
+        # If verify_appointments_promises_and_queue reports an error, rebuild MUST also fail!
+        with mock.patch.object(
+            saves_mod,
+            "verify_appointments_promises_and_queue",
+            return_value=["synthetic overdue appointment"],
+        ):
+            with Engine(save) as eng:
+                with self.assertRaises(RefusalError) as ctx:
+                    eng.rebuild()
+                self.assertIn("synthetic overdue appointment", str(ctx.exception))
+
+        # Live save remains completely intact and healthy.
+        rc_c2, d_c2 = _cli(save, "check", storyteller=True)
+        self.assertEqual(rc_c2, 0, d_c2)
+        self.assertTrue(d_c2["data"]["ok"], d_c2)
+
 
 if __name__ == "__main__":
     unittest.main()

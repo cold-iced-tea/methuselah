@@ -348,14 +348,21 @@ _OBLIGATION_EXPORTS = frozenset({
     "cancel_contract_now",
     "cancel_offered_ship_contracts",
     "offer_contract_now",
-    "process_person_death",
     "refund_hold_account",
     "settle_ship_return_contracts",
     "sign_contract_now",
 })
 
+_TRANSITION_EXPORTS = frozenset({
+    "person_dies",
+    "process_person_death",
+})
+
 
 def __getattr__(name: str) -> Any:
+    if name in _TRANSITION_EXPORTS:
+        from methuselah import transitions
+        return getattr(transitions, name)
     if name in _OBLIGATION_EXPORTS:
         from methuselah import obligations
         return getattr(obligations, name)

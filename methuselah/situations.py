@@ -21,21 +21,29 @@ from methuselah.knowledge import get_attribute, person_knows, topic_matches
 from methuselah.ledger import account_balance
 from methuselah.obligations import (
     apply_contract_set,
-    arrive_ship,
-    book_ship_berth,
-    depart_ship,
-    ground_ship,
-    lose_ship,
+    create_obligation,
     reconcile_transfer_with_obligations,
-    schedule_voyage_return,
     settle_estate_receivable,
     sign_contract_now,
 )
 from methuselah.operations import (
     RefusalError,
+    _auto_ensure_system_or_hold_account,
     grant_claim,
-    process_person_death,
     transfer_money,
+)
+from methuselah.transitions import (
+    book_ship_berth,
+    person_dies,
+    person_goes_missing,
+    remove_ship_crew,
+    schedule_voyage_return,
+    set_person_life_status,
+    set_ship_status,
+    ship_arrives,
+    ship_departs,
+    ship_grounds,
+    ship_is_lost,
 )
 from methuselah.queue import (
     PRIORITY_OUTCOME,
@@ -1494,6 +1502,117 @@ def _emit_trace(
     )
 
 
+def _record_unpaid_outcome_charge(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    obligation_id: str,
+    payer_id: str,
+    payee_id: str,
+    amount: int,
+    reason: str,
+    status_reason: str,
+    situation_id: str | None = None,
+) -> None:
+    """Record the unpaid portion of an authored outcome charge without extending credit to dead/broke accounts."""
+    amt = int(amount)
+    if amt <= 0:
+        return
+    oid = obligation_id
+    suffix = 0
+    while conn.execute("SELECT 1 FROM obligations WHERE id = ?", (oid,)).fetchone() is not None:
+        suffix += 1
+        oid = f"{obligation_id}:{suffix}"
+    create_obligation(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        obligation_id=oid,
+        kind="unpaid_charge",
+        payer_id=payer_id,
+        payee_id=payee_id,
+        amount=amt,
+        due_kind="immediate",
+        reason=reason,
+        situation_id=situation_id,
+    )
+    event_log.append(
+        sim_time=sim_time,
+        event_type="obligation_status_changed",
+        actor_id="system",
+        visibility="system",
+        payload={"obligation_id": oid, "status": "defaulted", "reason": status_reason},
+    )
+
+
+def run_outcome_effects(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    effects: list[dict[str, Any]],
+    *,
+    sim_time: str,
+    situation_id: str | None,
+    bindings: dict[str, dict[str, str]],
+    player_id: str,
+    origin: str = "world",
+    stop_if_resolved: bool = False,
+    scheduled_now_arrivals: bool = False,
+    improvised: bool = False,
+) -> None:
+    """Execute an authored outcome's effects resiliently so shocks (dead/missing/broke actors) never jam the world.
+
+    - Domain refusals (`RefusalError`) on a single sub-effect roll back only that sub-effect
+      and log `outcome_effect_skipped`, allowing ship arrivals and situation resolutions to finish.
+    - Structural/malformed errors (`KeyError`, `ValueError`, `TypeError`) still propagate so
+      malformed queued events roll back atomically.
+    """
+    for eff_idx, eff in enumerate(effects):
+        if stop_if_resolved and situation_id:
+            cur_sit = conn.execute("SELECT resolved FROM situations WHERE id = ?", (situation_id,)).fetchone()
+            if cur_sit and cur_sit["resolved"]:
+                break
+        eff_copy = dict(eff)
+        if scheduled_now_arrivals and eff_copy.get("op") in ("ship_arrives", "arrive_ship") and eff_copy.get("after"):
+            eff_copy["_scheduled_now"] = True
+        sp_eff = f"sp_outcome_eff_{eff_idx}"
+        conn.execute(f"SAVEPOINT {sp_eff}")
+        try:
+            execute_effect(
+                conn,
+                event_log,
+                eff_copy,
+                sim_time=sim_time,
+                situation_id=situation_id,
+                bindings=bindings,
+                player_id=player_id,
+                origin=origin,
+                effect_ordinal=eff_idx,
+                improvised=improvised,
+                outcome_mode=True,
+            )
+            conn.execute(f"RELEASE SAVEPOINT {sp_eff}")
+        except RefusalError as exc:
+            conn.execute(f"ROLLBACK TO SAVEPOINT {sp_eff}")
+            conn.execute(f"RELEASE SAVEPOINT {sp_eff}")
+            event_log.append(
+                sim_time=sim_time,
+                event_type="outcome_effect_skipped",
+                actor_id="system",
+                visibility="system",
+                payload={
+                    "origin": origin,
+                    "situation_id": situation_id,
+                    "effect_ordinal": eff_idx,
+                    "effect_type": _verb(eff_copy),
+                    "reason": str(exc),
+                },
+            )
+        except Exception:
+            conn.execute(f"RELEASE SAVEPOINT {sp_eff}")
+            raise
+
+
 def execute_effect(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -1506,6 +1625,7 @@ def execute_effect(
     origin: str = "world",
     effect_ordinal: int = 0,
     improvised: bool = False,
+    outcome_mode: bool = False,
 ) -> None:
     """Execute one vocabulary effect through the append-only event log."""
     etype = _verb(effect)
@@ -1516,6 +1636,86 @@ def execute_effect(
         amt = int(effect["amount"])
         memo = render_prose(effect.get("memo") or effect.get("reason") or "Transfer", bindings, conn, player_id)
         allow_debt = bool(effect.get("allow_debt", effect.get("allow_default", False)))
+
+        if outcome_mode:
+            if amt <= 0 or from_acc == to_acc:
+                return
+            _auto_ensure_system_or_hold_account(conn, event_log, sim_time=sim_time, account_id=from_acc)
+            _auto_ensure_system_or_hold_account(conn, event_log, sim_time=sim_time, account_id=to_acc)
+            from_row = conn.execute(
+                "SELECT id, balance, allow_negative FROM accounts WHERE id = ?",
+                (from_acc,),
+            ).fetchone()
+            from_person = conn.execute(
+                "SELECT status FROM people WHERE id = ?",
+                (from_acc,),
+            ).fetchone()
+            if from_row is None:
+                _record_unpaid_outcome_charge(
+                    conn,
+                    event_log,
+                    sim_time=sim_time,
+                    obligation_id=f"obl:unpaid:{origin}:{effect_ordinal}",
+                    payer_id=from_acc,
+                    payee_id=to_acc,
+                    amount=amt,
+                    reason=memo,
+                    status_reason="payer_missing_account",
+                    situation_id=situation_id,
+                )
+                return
+            from_bal = int(from_row["balance"])
+            is_non_living = from_person is not None and from_person["status"] != "alive"
+            cannot_borrow = (
+                is_non_living
+                or not allow_debt
+                or from_acc.startswith(("hold:", "escrow:"))
+            )
+            if from_bal < amt and not from_row["allow_negative"] and cannot_borrow:
+                pay_now = max(0, min(from_bal, amt))
+                if pay_now > 0:
+                    _, ledger_seq = settle_estate_receivable(
+                        conn,
+                        event_log,
+                        sim_time=sim_time,
+                        from_account=from_acc,
+                        original_payee_id=to_acc,
+                        amount=pay_now,
+                        description=memo,
+                        entry_type="situation_transfer",
+                        actor_id=from_acc,
+                        allow_default=False,
+                    )
+                    reconcile_transfer_with_obligations(
+                        conn,
+                        event_log,
+                        sim_time=sim_time,
+                        from_account=from_acc,
+                        to_account=to_acc,
+                        amount=pay_now,
+                        ledger_event_seq=ledger_seq,
+                    )
+                unpaid = amt - pay_now
+                if unpaid > 0:
+                    status_reason = (
+                        f"payer_{from_person['status']}"
+                        if is_non_living
+                        else "insufficient_funds"
+                    )
+                    _record_unpaid_outcome_charge(
+                        conn,
+                        event_log,
+                        sim_time=sim_time,
+                        obligation_id=f"obl:unpaid:{origin}:{effect_ordinal}",
+                        payer_id=from_acc,
+                        payee_id=to_acc,
+                        amount=unpaid,
+                        reason=memo,
+                        status_reason=status_reason,
+                        situation_id=situation_id,
+                    )
+                return
+
         actual_to, ledger_seq = settle_estate_receivable(
             conn,
             event_log,
@@ -1628,6 +1828,10 @@ def execute_effect(
 
     if etype in ("person_job", "person_changes_job", "change_job"):
         pid = resolve_ref(effect["person"], bindings, player_id)
+        if outcome_mode:
+            pr = conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone()
+            if pr is None or pr["status"] != "alive":
+                return
         place = resolve_ref(effect.get("place"), bindings, player_id) if effect.get("place") is not None else None
         title = render_prose(effect["title"], bindings, conn, player_id) if effect.get("title") is not None else None
         event_log.append(
@@ -1648,9 +1852,11 @@ def execute_effect(
 
     if etype in ("person_moves", "move_person", "person_move"):
         pid = resolve_ref(effect["person"], bindings, player_id)
+        p_row = conn.execute("SELECT is_player, status FROM people WHERE id = ?", (pid,)).fetchone()
+        if outcome_mode and (p_row is None or p_row["status"] != "alive"):
+            return
         dest = resolve_ref(effect.get("to") or effect.get("place"), bindings, player_id)
         act = render_prose(effect.get("activity", "occupied"), bindings, conn, player_id)
-        p_row = conn.execute("SELECT is_player FROM people WHERE id = ?", (pid,)).fetchone()
         has_sched = (
             p_row is not None
             and not p_row["is_player"]
@@ -1703,45 +1909,47 @@ def execute_effect(
     if etype == "person_leaves_crew":
         pid = resolve_ref(effect["person"], bindings, player_id)
         sid = resolve_ref(effect["ship"], bindings, player_id)
-        event_log.append(
+        remove_ship_crew(
+            conn,
+            event_log,
             sim_time=sim_time,
-            event_type="ship_crew_removed",
+            ship_id=sid,
+            person_id=pid,
             actor_id=pid,
-            visibility="public",
-            payload={"ship_id": sid, "person_id": pid},
+            reason="left_crew",
         )
         return
 
     if etype == "person_dies":
         pid = resolve_ref(effect.get("who") or effect.get("person"), bindings, player_id)
+        if outcome_mode:
+            pr = conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone()
+            if pr is None or pr["status"] == "dead":
+                return
         cause = render_prose(effect.get("cause") or effect.get("reason") or "died", bindings, conn, player_id)
         official_cause = effect.get("official_cause")
         if official_cause is not None:
             official_cause = render_prose(str(official_cause), bindings, conn, player_id)
         elif effect.get("cause_official"):
             official_cause = cause
-        process_person_death(conn, event_log, sim_time=sim_time, person_id=pid, cause=cause, official_cause=official_cause)
+        person_dies(conn, event_log, sim_time=sim_time, person_id=pid, cause=cause, official_cause=official_cause)
         return
 
     if etype == "person_status":
         pid = resolve_ref(effect["person"], bindings, player_id)
-        status = effect["status"]
-        if status == "dead":
-            process_person_death(
-                conn,
-                event_log,
-                sim_time=sim_time,
-                person_id=pid,
-                cause=render_prose(effect.get("reason", "died"), bindings, conn, player_id),
-            )
-        else:
-            event_log.append(
-                sim_time=sim_time,
-                event_type="person_status_changed",
-                actor_id=pid,
-                visibility="public",
-                payload={"person_id": pid, "status": status},
-            )
+        status = str(effect["status"])
+        if outcome_mode and status == "dead":
+            pr = conn.execute("SELECT status FROM people WHERE id = ?", (pid,)).fetchone()
+            if pr is None or pr["status"] == "dead":
+                return
+        set_person_life_status(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            person_id=pid,
+            status=status,
+            reason=render_prose(effect.get("reason", status), bindings, conn, player_id),
+        )
         return
 
     if etype in ("learn_fact", "fact_learned"):
@@ -1871,62 +2079,30 @@ def execute_effect(
 
     if etype == "ship_grounded":
         sid = resolve_ref(effect["ship"], bindings, player_id)
-        ground_ship(conn, event_log, sim_time=sim_time, ship_id=sid)
+        ship_grounds(conn, event_log, sim_time=sim_time, ship_id=sid)
         return
 
     if etype == "ship_status":
         sid = resolve_ref(effect["ship"], bindings, player_id)
         status = str(effect["status"])
         note = render_prose(effect["note"], bindings, conn, player_id) if effect.get("note") else None
-        if status == "lost":
-            lose_ship(
-                conn,
-                event_log,
-                sim_time=sim_time,
-                ship_id=sid,
-                reason=note or "Lost in transit",
-                outcome="overdue",
-                default_contracts=True,
-            )
-        elif status == "grounded":
-            ground_ship(conn, event_log, sim_time=sim_time, ship_id=sid, note=note or "Grounded by port authority")
-        elif status in ("departed", "in_transit", "underway"):
-            depart_ship(conn, event_log, sim_time=sim_time, ship_id=sid, note=note)
-        elif status == "arrived":
-            arrive_ship(
-                conn,
-                event_log,
-                sim_time=sim_time,
-                ship_id=sid,
-                condition=str(effect.get("condition", "nominal")),
-                status="arrived",
-                outcome="returned",
-                note=note,
-                settle_obligations=True,
-            )
-        else:
-            cur_ship = conn.execute("SELECT status FROM ships WHERE id = ?", (sid,)).fetchone()
-            if cur_ship is not None and cur_ship["status"] == "lost":
-                raise RefusalError(f"Cannot transition lost ship '{sid}' to '{status}'")
-            payload: dict[str, Any] = {"ship_id": sid, "status": status}
-            if note is not None:
-                payload["note"] = note
-            if "condition" in effect:
-                payload["condition"] = effect["condition"]
-            event_log.append(
-                sim_time=sim_time,
-                event_type="ship_status_changed",
-                actor_id="system",
-                visibility="public",
-                payload=payload,
-            )
+        condition = str(effect["condition"]) if "condition" in effect else None
+        set_ship_status(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            ship_id=sid,
+            status=status,
+            note=note,
+            condition=condition,
+        )
         return
 
     if etype in ("ship_departs", "depart_ship"):
         sid = resolve_ref(effect["ship"], bindings, player_id)
         dur = effect.get("voyage_duration")
         expected_return = add_duration_spec(sim_time, dur) if dur else None
-        depart_ship(
+        ship_departs(
             conn,
             event_log,
             sim_time=sim_time,
@@ -1953,7 +2129,7 @@ def execute_effect(
             )
             return
         condition = effect.get("condition", "nominal")
-        arrive_ship(
+        ship_arrives(
             conn,
             event_log,
             sim_time=sim_time,
@@ -1969,7 +2145,7 @@ def execute_effect(
     if etype in ("ship_lost", "lose_ship"):
         sid = resolve_ref(effect["ship"], bindings, player_id)
         reason = render_prose(effect.get("reason", "Lost in transit"), bindings, conn, player_id)
-        lose_ship(
+        ship_is_lost(
             conn,
             event_log,
             sim_time=sim_time,
@@ -2189,15 +2365,17 @@ def fire_situation_pressure(
         visibility="system",
         payload={"situation_id": situation_id, "rule_id": rule_id},
     )
-    for eff_idx, eff in enumerate(pressure.get("effects", [])):
-        cur_sit = conn.execute("SELECT resolved FROM situations WHERE id = ?", (situation_id,)).fetchone()
-        if cur_sit and cur_sit["resolved"]:
-            break
-        execute_effect(
-            conn, event_log, eff,
-            sim_time=sim_time, situation_id=situation_id, bindings=bindings, player_id=player_id,
-            origin=f"sit:{situation_id}:p:{pressure_index:04d}", effect_ordinal=eff_idx,
-        )
+    run_outcome_effects(
+        conn,
+        event_log,
+        pressure.get("effects", []),
+        sim_time=sim_time,
+        situation_id=situation_id,
+        bindings=bindings,
+        player_id=player_id,
+        origin=f"sit:{situation_id}:p:{pressure_index:04d}",
+        stop_if_resolved=True,
+    )
 
     evaluate_all_situations_resolutions(conn, event_log, sim_time=sim_time)
     return True
@@ -2633,12 +2811,16 @@ def fire_situation_npc_action(
         visibility="system",
         payload={"situation_id": situation_id, "rule_id": rule_id},
     )
-    for eff_idx, eff in enumerate(act.get("effects", [])):
-        execute_effect(
-            conn, event_log, eff,
-            sim_time=sim_time, situation_id=situation_id, bindings=bindings, player_id=player_id,
-            origin=f"sit:{situation_id}:npc:{action_index:04d}", effect_ordinal=eff_idx,
-        )
+    run_outcome_effects(
+        conn,
+        event_log,
+        act.get("effects", []),
+        sim_time=sim_time,
+        situation_id=situation_id,
+        bindings=bindings,
+        player_id=player_id,
+        origin=f"sit:{situation_id}:npc:{action_index:04d}",
+    )
 
     evaluate_all_situations_resolutions(conn, event_log, sim_time=sim_time)
     return True
@@ -2668,12 +2850,17 @@ def fire_scheduled_effects(
     if conds and not evaluate_all_conditions(conn, conds, bindings=bindings, sit_row=sit_row, player_id=player_id):
         return False
     effects = payload.get("effects", [])
-    for eff_idx, eff in enumerate(effects):
-        execute_effect(
-            conn, event_log, eff,
-            sim_time=sim_time, situation_id=origin_sit, bindings=bindings, player_id=player_id,
-            origin=f"{origin_id}:{eff_idx:04d}", effect_ordinal=eff_idx, improvised=False,
-        )
+    run_outcome_effects(
+        conn,
+        event_log,
+        effects,
+        sim_time=sim_time,
+        situation_id=origin_sit,
+        bindings=bindings,
+        player_id=player_id,
+        origin=origin_id,
+        improvised=False,
+    )
     evaluate_all_situations_resolutions(conn, event_log, sim_time=sim_time)
     return True
 
@@ -2759,16 +2946,18 @@ def trigger_default_outcome(
         },
     )
 
-    # Execute effects first (note: VOCABULARY.md outcomes may include schedule + resolve_situation!)
-    for eff_idx, eff in enumerate(chosen.get("effects", [])):
-        eff_copy = dict(eff)
-        if eff_copy.get("op") in ("ship_arrives", "arrive_ship") and eff_copy.get("after"):
-            eff_copy["_scheduled_now"] = True
-        execute_effect(
-            conn, event_log, eff_copy,
-            sim_time=sim_time, situation_id=situation_id, bindings=bindings, player_id=player_id,
-            origin=f"sit:{situation_id}:def:{outcome_id}", effect_ordinal=eff_idx,
-        )
+    # Execute effects resiliently (shocks like dead/missing/broke actors record unpaid charges instead of aborting)
+    run_outcome_effects(
+        conn,
+        event_log,
+        chosen.get("effects", []),
+        sim_time=sim_time,
+        situation_id=situation_id,
+        bindings=bindings,
+        player_id=player_id,
+        origin=f"sit:{situation_id}:def:{outcome_id}",
+        scheduled_now_arrivals=True,
+    )
 
     # Ensure resolved even if outcome effects omitted explicit resolve_situation
     after_row = conn.execute("SELECT resolved FROM situations WHERE id = ?", (situation_id,)).fetchone()
@@ -2826,23 +3015,32 @@ def evaluate_situation_resolutions(
                 visibility="system",
                 payload={"situation_id": situation_id, "rule_id": res_id},
             )
-            for eff in res.get("effects", []):
-                execute_effect(
-                    conn, event_log, eff,
-                    sim_time=sim_time, situation_id=situation_id, bindings=bindings, player_id=player_id,
-                )
+            run_outcome_effects(
+                conn,
+                event_log,
+                res.get("effects", []),
+                sim_time=sim_time,
+                situation_id=situation_id,
+                bindings=bindings,
+                player_id=player_id,
+                origin=f"sit:{situation_id}:res:{res_id}",
+            )
             sit = conn.execute("SELECT * FROM situations WHERE id = ?", (situation_id,)).fetchone()
             fired = set(json.loads(sit["fired_rules_json"]))
             continue
 
         summary = render_prose(res.get("summary", ""), bindings, conn, player_id)
-        # Execute resolution effects (including any post-resolution `schedule` effects!)
-        for eff_idx, eff in enumerate(res.get("effects", [])):
-            execute_effect(
-                conn, event_log, eff,
-                sim_time=sim_time, situation_id=situation_id, bindings=bindings, player_id=player_id,
-                origin=f"sit:{situation_id}:res:{res_id}", effect_ordinal=eff_idx,
-            )
+        # Execute resolution effects resiliently (including any post-resolution `schedule` effects!)
+        run_outcome_effects(
+            conn,
+            event_log,
+            res.get("effects", []),
+            sim_time=sim_time,
+            situation_id=situation_id,
+            bindings=bindings,
+            player_id=player_id,
+            origin=f"sit:{situation_id}:res:{res_id}",
+        )
         after_row = conn.execute("SELECT resolved FROM situations WHERE id = ?", (situation_id,)).fetchone()
         if after_row and not after_row["resolved"]:
             event_log.append(

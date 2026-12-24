@@ -9,9 +9,12 @@ from typing import Any, Callable
 
 from methuselah.db import connect, init_schema, reset_derived_tables
 from methuselah.events import EventLog
+from methuselah.improvise import verify_appointments_promises_and_queue
 from methuselah.knowledge import verify_knowledge
 from methuselah.ledger import verify_ledger
+from methuselah.obligations import verify_obligations
 from methuselah.operations import RefusalError
+from methuselah.time_flow import verify_work_and_lodging
 
 
 def _cleanup_sqlite_files(db_path: Path) -> None:
@@ -133,11 +136,50 @@ def _high_water_mark(conn: sqlite3.Connection) -> tuple[int, str]:
     return int(row["seq"]), str(row["event_hash"])
 
 
+def run_full_integrity_checks(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    extra_checks: dict[str, Callable[[sqlite3.Connection], list[str]]] | None = None,
+) -> tuple[dict[str, bool], list[str]]:
+    """Single shared integrity check suite run by BOTH `check` and `rebuild`."""
+    chain_errors = event_log.verify_chain()
+    ledger_errors = verify_ledger(conn)
+    knowledge_errors = verify_knowledge(conn)
+    obligation_errors = verify_obligations(conn)
+    work_lodging_errors = verify_work_and_lodging(conn)
+    appt_queue_errors = verify_appointments_promises_and_queue(conn)
+
+    checks: dict[str, bool] = {
+        "event_chain": len(chain_errors) == 0,
+        "ledger": len(ledger_errors) == 0,
+        "knowledge": len(knowledge_errors) == 0,
+        "obligations": len(obligation_errors) == 0,
+        "work_and_lodging": len(work_lodging_errors) == 0,
+        "appointments_and_queue": len(appt_queue_errors) == 0,
+    }
+    all_errors = (
+        chain_errors
+        + ledger_errors
+        + knowledge_errors
+        + obligation_errors
+        + work_lodging_errors
+        + appt_queue_errors
+    )
+    if extra_checks:
+        for name, fn in extra_checks.items():
+            errs = fn(conn)
+            checks[name] = len(errs) == 0
+            all_errors.extend(errs)
+    return checks, all_errors
+
+
 def safe_rebuild(
     source_conn: sqlite3.Connection,
     save_path: str | Path,
     *,
     build_event_log_fn: Callable[[sqlite3.Connection], EventLog],
+    extra_checks: dict[str, Callable[[sqlite3.Connection], list[str]]] | None = None,
 ) -> dict[str, Any]:
     """Verify the event chain first, rebuild on a temporary copy, validate, and replace derived tables only.
 
@@ -189,11 +231,10 @@ def safe_rebuild(
                 tmp_conn.execute("ROLLBACK")
             raise RefusalError(f"Rebuild replay failed; save left untouched: {exc}") from exc
 
-        # 4. Validate the rebuilt copy thoroughly before acquiring a write lock on the live save.
-        chain_errors = tmp_log.verify_chain()
-        ledger_errors = verify_ledger(tmp_conn)
-        knowledge_errors = verify_knowledge(tmp_conn)
-        all_errors = chain_errors + ledger_errors + knowledge_errors
+        # 4. Run the exact same full integrity checks as `check` before locking the live save.
+        _checks, all_errors = run_full_integrity_checks(
+            tmp_conn, tmp_log, extra_checks=extra_checks
+        )
         if all_errors:
             raise RefusalError(
                 f"Rebuild validation failed; save left untouched: {'; '.join(all_errors[:3])}"

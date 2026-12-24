@@ -36,6 +36,8 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("person_job_changed", _apply_person_job_changed)
     event_log.register("person_status_changed", _apply_person_status_changed)
     event_log.register("person_died", _apply_person_died)
+    event_log.register("person_boarded", _apply_person_boarded)
+    event_log.register("person_disembarked", _apply_person_disembarked)
     event_log.register("heir_named", _apply_heir_named)
     event_log.register("player_switched", _apply_player_switched)
     event_log.register("relationship_updated", _apply_relationship_updated)
@@ -344,10 +346,22 @@ def _apply_person_job_changed(conn: sqlite3.Connection, event: dict[str, Any]) -
 
 def _apply_person_status_changed(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
-    conn.execute(
-        "UPDATE people SET status = ? WHERE id = ?",
-        (p["status"], p["person_id"]),
-    )
+    status = p["status"]
+    if status != "alive":
+        conn.execute(
+            """
+            UPDATE people
+            SET status = ?, ship_id = NULL,
+                override_location_id = NULL, override_activity = NULL, override_until = NULL
+            WHERE id = ?
+            """,
+            (status, p["person_id"]),
+        )
+    else:
+        conn.execute(
+            "UPDATE people SET status = ? WHERE id = ?",
+            (status, p["person_id"]),
+        )
 
 
 def _apply_person_died(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -355,10 +369,39 @@ def _apply_person_died(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     conn.execute(
         """
         UPDATE people
-        SET status = 'dead', died_at = ?, activity = 'deceased'
+        SET status = 'dead', died_at = ?, activity = 'deceased', ship_id = NULL,
+            override_location_id = NULL, override_activity = NULL, override_until = NULL
         WHERE id = ?
         """,
         (event["sim_time"], p["person_id"]),
+    )
+
+
+def _apply_person_boarded(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    ship_id = p["ship_id"]
+    conn.execute(
+        """
+        UPDATE people
+        SET ship_id = ?, location_id = ?, activity = 'aboard_ship',
+            override_location_id = NULL, override_activity = NULL, override_until = NULL
+        WHERE id = ? AND status = 'alive' AND (ship_id IS NULL OR ship_id = ?)
+        """,
+        (ship_id, f"ship:{ship_id}", p["person_id"], ship_id),
+    )
+
+
+def _apply_person_disembarked(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
+    p = event["payload"]
+    conn.execute(
+        """
+        UPDATE people
+        SET ship_id = NULL, location_id = COALESCE(?, home_place_id),
+            activity = COALESCE(?, 'disembarked'),
+            override_location_id = NULL, override_activity = NULL, override_until = NULL
+        WHERE id = ? AND status = 'alive'
+        """,
+        (p.get("place_id"), p.get("activity"), p["person_id"]),
     )
 
 
@@ -590,15 +633,6 @@ def _apply_ship_status_changed(conn: sqlite3.Connection, event: dict[str, Any]) 
             """,
             (ship_id,),
         )
-        for person_id in crew:
-            conn.execute(
-                """
-                UPDATE people
-                SET status = 'missing', activity = 'missing_in_transit'
-                WHERE id = ? AND ship_id = ? AND status = 'alive' AND is_player = 0
-                """,
-                (person_id, ship_id),
-            )
 
 
 def _apply_ship_departed(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
@@ -681,7 +715,6 @@ def _apply_ship_arrived(conn: sqlite3.Connection, event: dict[str, Any]) -> None
 def _apply_ship_lost(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
     p = event["payload"]
     ship_id = p["ship_id"]
-    row = conn.execute("SELECT crew_ids_json FROM ships WHERE id = ?", (ship_id,)).fetchone()
     conn.execute(
         "UPDATE ships SET status = 'lost', condition = 'lost', outcome = COALESCE(?, 'overdue'), outbound_manifest_json = '[]' WHERE id = ?",
         (p.get("outcome"), ship_id),
@@ -694,16 +727,6 @@ def _apply_ship_lost(conn: sqlite3.Connection, event: dict[str, Any]) -> None:
         """,
         (ship_id,),
     )
-    if row:
-        for person_id in json.loads(row["crew_ids_json"]):
-            conn.execute(
-                """
-                UPDATE people
-                SET status = 'missing', activity = 'missing_in_transit'
-                WHERE id = ? AND ship_id = ? AND status = 'alive' AND is_player = 0
-                """,
-                (person_id, ship_id),
-            )
 
 
 def _apply_job_created(conn: sqlite3.Connection, event: dict[str, Any]) -> None:

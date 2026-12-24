@@ -41,21 +41,25 @@ from methuselah.knowledge import (
 from methuselah.ledger import account_balance, register_ledger_handlers, verify_ledger
 from methuselah.obligations import (
     assert_valid_payee,
-    book_ship_berth,
     cancel_player_contract_offer,
     check_berth_conflict,
-    handle_carrier_arrive,
-    handle_carrier_depart,
     handle_contract_expiry,
     handle_estate_release,
-    handle_voyage_depart,
-    handle_voyage_outcome,
     offer_contract_now,
-    process_person_death,
     register_ship_contract_obligations,
-    release_ship_berth,
     sign_contract_now,
     verify_obligations,
+)
+from methuselah.transitions import (
+    book_ship_berth,
+    handle_carrier_arrive,
+    handle_carrier_depart,
+    handle_voyage_depart,
+    handle_voyage_outcome,
+    person_dies,
+    person_leaves_workplace,
+    release_ship_berth,
+    ship_arrives,
 )
 from methuselah.operations import (
     RefusalError,
@@ -1217,6 +1221,96 @@ class Engine:
                 kind=kind,
                 reason=str(exc),
             )
+            self._recover_after_failed_due_event(ev, due_time, kind, p, str(exc))
+
+    def _recover_after_failed_due_event(
+        self,
+        ev: dict[str, Any],
+        due_time: str,
+        kind: str,
+        payload: Any,
+        reason: str,
+    ) -> None:
+        """Ensure a failed terminal due event never strands a ship, person, or situation forever."""
+        if not isinstance(payload, dict):
+            return
+        sp_rec = "sp_due_recover"
+        self.conn.execute(f"SAVEPOINT {sp_rec}")
+        try:
+            if kind in ("voyage_outcome", "ship_carrier_arrive"):
+                sid = payload.get("ship_id")
+                if isinstance(sid, str) and sid:
+                    sh = self.conn.execute(
+                        "SELECT status, departed_at, berth_place_id FROM ships WHERE id = ?",
+                        (sid,),
+                    ).fetchone()
+                    if sh is not None and sh["status"] in ("departed", "in_transit", "underway") and sh["departed_at"]:
+                        ship_arrives(
+                            self.conn,
+                            self.log,
+                            sim_time=due_time,
+                            ship_id=sid,
+                            berth_place_id=payload.get("berth_place_id") or sh["berth_place_id"],
+                            condition="damaged",
+                            status="arrived",
+                            outcome="returned_after_fault",
+                            note=f"Emergency arrival after scheduled event failure ({reason}).",
+                            settle_obligations=False,
+                        )
+            elif kind == "situation_default":
+                sit_id = payload.get("situation_id")
+                if isinstance(sit_id, str) and sit_id:
+                    sit = self.conn.execute(
+                        "SELECT resolved, bindings_json FROM situations WHERE id = ?",
+                        (sit_id,),
+                    ).fetchone()
+                    if sit is not None and not sit["resolved"]:
+                        # Land any bound underway ship that has no other pending arrival event.
+                        try:
+                            bindings = json.loads(sit["bindings_json"] or "{}")
+                        except (ValueError, TypeError):
+                            bindings = {}
+                        for b in bindings.values():
+                            if isinstance(b, dict) and b.get("type") == "ship" and b.get("id"):
+                                bsid = str(b["id"])
+                                sh = self.conn.execute(
+                                    "SELECT status, departed_at, berth_place_id FROM ships WHERE id = ?",
+                                    (bsid,),
+                                ).fetchone()
+                                if sh is not None and sh["status"] in ("departed", "in_transit", "underway") and sh["departed_at"]:
+                                    ship_arrives(
+                                        self.conn,
+                                        self.log,
+                                        sim_time=due_time,
+                                        ship_id=bsid,
+                                        berth_place_id=sh["berth_place_id"],
+                                        condition="damaged",
+                                        status="arrived",
+                                        outcome="returned_after_fault",
+                                        note=f"Emergency return after situation deadline failure ({reason}).",
+                                        settle_obligations=False,
+                                    )
+                        self.log.append(
+                            sim_time=due_time,
+                            event_type="situation_resolved",
+                            actor_id="system",
+                            visibility="system",
+                            payload={
+                                "situation_id": sit_id,
+                                "outcome_id": "failed_default",
+                                "kind": "default_outcome",
+                                "summary": f"Situation closed after scheduled outcome fault: {reason}",
+                                "status": "resolved:failed_default",
+                            },
+                        )
+                        from methuselah.queue import cancel_pending_by_situation
+                        cancel_pending_by_situation(
+                            self.conn, self.log, sim_time=due_time, situation_id=sit_id, reason="situation_resolved"
+                        )
+            self.conn.execute(f"RELEASE SAVEPOINT {sp_rec}")
+        except Exception:
+            self.conn.execute(f"ROLLBACK TO SAVEPOINT {sp_rec}")
+            self.conn.execute(f"RELEASE SAVEPOINT {sp_rec}")
 
     def _execute_due_event_body(
         self,
@@ -1580,7 +1674,7 @@ class Engine:
 
         # Continuous attendance: leaving the workplace forfeits any active station shift at departure
         # (rolled back automatically if a pending decision gate blocks the move during `_advance_to`).
-        on_person_leaves_workplace_shifts(
+        person_leaves_workplace(
             self.conn,
             self.log,
             person_id=player["id"],
@@ -3391,19 +3485,12 @@ class Engine:
             return view_ledger(self.conn, self._player_id(), storyteller=storyteller)
 
     def check(self, *, storyteller: bool = False) -> dict[str, Any]:
-        """Verify event hash chain, double-entry ledger, knowledge provenance, and exact rebuild equality."""
+        """Verify event hash chain, ledger, knowledge, obligations, work/lodging, appointments/queue, and rebuild equality."""
         with self._read_tx():
             self._ensure_loaded()
             require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
             sealed = is_save_sealed(self.conn)
-            chain_errors = self.log.verify_chain()
-            ledger_errors = verify_ledger(self.conn)
-            knowledge_errors = verify_knowledge(self.conn)
-            obligation_errors = verify_obligations(self.conn)
-            # Shift invariants are enforced now; full verify_work_and_lodging (including lodging ticks)
-            # will be enabled here in the transitions.py hook-up once on_person_dies_lodging and
-            # on_person_disembarks_ship_lodging are wired into transitions.py.
-            shift_errors = verify_shifts(self.conn)
+            checks, all_errors = saves.run_full_integrity_checks(self.conn, self.log)
 
             # Rebuild into a fresh in-memory SQLite DB and compare every derived table row-for-row!
             live_snap = snapshot_derived_state(self.conn)
@@ -3425,25 +3512,12 @@ class Engine:
                         f"(live={len(live_rows)} rows, rebuilt={len(rebuilt_snap.get(table, []))} rows)"
                     )
 
-            all_errors = (
-                chain_errors
-                + ledger_errors
-                + knowledge_errors
-                + obligation_errors
-                + shift_errors
-                + rebuild_errors
-            )
+            checks["rebuild_matches_live"] = len(rebuild_errors) == 0
+            all_errors = all_errors + rebuild_errors
             full_result = {
                 "ok": len(all_errors) == 0,
                 "event_count": self.log.last_seq(),
-                "checks": {
-                    "event_chain": len(chain_errors) == 0,
-                    "ledger": len(ledger_errors) == 0,
-                    "knowledge": len(knowledge_errors) == 0,
-                    "obligations": len(obligation_errors) == 0,
-                    "shifts": len(shift_errors) == 0,
-                    "rebuild_matches_live": len(rebuild_errors) == 0,
-                },
+                "checks": checks,
                 "errors": all_errors,
             }
             return view_check(full_result, storyteller=storyteller, sealed=sealed)
