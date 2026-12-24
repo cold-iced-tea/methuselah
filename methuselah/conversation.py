@@ -25,6 +25,8 @@ from methuselah.details_and_requests import (
 from methuselah.events import EventLog
 from methuselah.friendship import (
     auto_keep_return_promise_on_talk,
+    maybe_vouch_or_introduce_friend,
+    record_daily_visit_rapport,
     relationship_profile,
 )
 from methuselah.knowledge import (
@@ -2591,8 +2593,16 @@ def _evaluate_invite_direct(
     player_id: str,
     npc_act: str,
     utterance: str,
+    bond: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Evaluate a direct invitation without 'press the ask' proposal machinery."""
+    standing = str((bond or {}).get("standing") or "")
+    if standing == "strained":
+        note = str((bond or {}).get("unreliable_note") or "").strip()
+        return {
+            "accepted": False,
+            "reason": note or "Not inclined to spend time together after you did not keep your word.",
+        }
     rel_row = conn.execute(
         "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
         (npc["id"], player_id),
@@ -2605,21 +2615,23 @@ def _evaluate_invite_direct(
             low,
         )
     )
-    act_low = (npc_act or "").lower()
+    act_clean = re.sub(r"\b(?:off[\s-]shift|after\s+shift)\b", "", npc_act or "", flags=re.IGNORECASE).lower()
     on_duty = bool(
         npc["job_place_id"]
         and npc["job_place_id"] == npc["location_id"]
-        and any(w in act_low for w in ("work", "shift", "desk", "serving", "running", "board", "watch", "sorting", "clerk", "inspector", "registrar"))
+        and any(w in act_clean for w in ("work", "shift", "desk", "serving", "running", "board", "sorting", "clerk", "inspector", "registrar", "unloading"))
     )
     if leaving_room:
         if on_duty:
             return {"accepted": False, "reason": "Still on shift here and cannot leave their post right now."}
-        if trust < 10:
+        if trust < 10 and standing not in ("friend", "confidant"):
             return {"accepted": False, "reason": "Staying put for now; does not know you well enough yet to walk off."}
-        return {"accepted": True, "reason": "Off shift and willing to walk along with you."}
+        return {"accepted": True, "reason": "Off shift and glad to walk along with you."}
     # Staying here (sit together, share a bowl/tea, keep company)
     if trust < -10:
         return {"accepted": False, "reason": "Not in the mood for company right now."}
+    if standing in ("friend", "confidant"):
+        return {"accepted": True, "reason": "Glad to pull up a seat and share time with you."}
     return {"accepted": True, "reason": "Willing to sit and share a few minutes here."}
 
 
@@ -2866,13 +2878,21 @@ def execute_talk(
             }
         return filter_talk_response(resp_h, storyteller=storyteller)
 
-    # 1c. Fifteenth Part 2 & Fix 2: Auto-resolve kept return promises, compute dynamic relationship profile,
-    # and handle non-question social/direct acts (sit_quietly, say_goodbye, invite, tell)
+    # 1c. Fifteenth Part 2, Fix 2 & Part 6: Auto-resolve kept return promises, record capped daily visit
+    # rapport, compute dynamic relationship profile, and handle social/direct acts
     kept_return_promises = auto_keep_return_promise_on_talk(
         conn,
         event_log,
         player_id=str(player_row["id"]),
         npc_id=str(npc["id"]),
+        place_id=player_row["location_id"],
+        sim_time=sim_time,
+    )
+    record_daily_visit_rapport(
+        conn,
+        event_log,
+        npc=npc,
+        player_id=str(player_row["id"]),
         place_id=player_row["location_id"],
         sim_time=sim_time,
     )
@@ -3221,7 +3241,7 @@ def execute_talk(
         outcome = "goodbye"
     elif norm_act == "invite":
         invite_result = _evaluate_invite_direct(
-            conn, npc, player_id=str(player_row["id"]), npc_act=npc_act, utterance=effective_topic
+            conn, npc, player_id=str(player_row["id"]), npc_act=npc_act, utterance=effective_topic, bond=bond
         )
         outcome = "invite_response"
     elif norm_act == "tell" and told_items:
@@ -3995,6 +4015,25 @@ def execute_talk(
             for s in shared_full
         ]
 
+    # Fifteenth Part 6: When standing reaches friend/confidant, vouch for / introduce the player
+    # to someone this resident likes during greetings, social moments, or when friends come up.
+    introduced_friend: dict[str, Any] | None = None
+    if bond.get("standing") in ("friend", "confidant") and (
+        outcome in ("greeting", "social_moment", "small_talk", "quiet_moment")
+        or bool(_OPINION_GENERAL_RE.search(positive_text or ""))
+        or bool(re.search(r"\b(?:introduce|vouch|meet\s+your|who\s+else)\b", positive_text or "", re.IGNORECASE))
+    ):
+        introduced_friend = maybe_vouch_or_introduce_friend(
+            conn,
+            event_log,
+            npc=npc,
+            player_id=str(player_row["id"]),
+            place_id=player_row["location_id"],
+            sim_time=sim_time,
+            standing=str(bond["standing"]),
+            mark_person_met=mark_person_met,
+        )
+
     resp: dict[str, Any] = {
         "person": person_info,
         "topic": topic,
@@ -4014,6 +4053,8 @@ def execute_talk(
     }
     if kept_return_promises:
         resp["kept_promises"] = kept_return_promises
+    if introduced_friend is not None:
+        resp["introduced"] = introduced_friend
     if invite_result is not None:
         resp["invite_result"] = invite_result
     if storyteller and repeat_triggered:

@@ -294,12 +294,19 @@ def relationship_profile(
     if standing in ("friend", "confidant"):
         life = person_life_dict(npc_row)
         referred_map = _authored_referred_as_map(conn)
-        for liked_id in life.get("likes") or []:
+        candidates_intro: list[tuple[int, int, str, sqlite3.Row, bool]] = []
+        for idx, liked_id in enumerate(life.get("likes") or []):
             lid = str(liked_id)
             lrow = conn.execute("SELECT * FROM people WHERE id = ? AND status = 'alive'", (lid,)).fetchone()
             if lrow is None or lid == viewer_id:
                 continue
             already_vouched = bool(get_attribute(conn, viewer_id, f"vouched:{lid}", False))
+            # Prefer unvouched first, then unmet first so friends introduce someone new
+            priority = (0 if not already_vouched else 2) + (0 if lid not in met_ids else 1)
+            candidates_intro.append((priority, idx, lid, lrow, already_vouched))
+        if candidates_intro:
+            candidates_intro.sort(key=lambda item: (item[0], item[1]))
+            _, _, lid, lrow, already_vouched = candidates_intro[0]
             label = str(lrow["name"]) if lid in met_ids else (referred_map.get(lid) or "a friend of mine")
             place_id = lrow["job_place_id"] or lrow["home_place_id"]
             prow = conn.execute("SELECT name FROM places WHERE id = ?", (place_id,)).fetchone() if place_id else None
@@ -309,7 +316,6 @@ def relationship_profile(
                 "where": str(prow["name"]) if prow is not None else None,
                 "already_vouched": already_vouched,
             }
-            break
 
     # Confiding cue at confidant stage (same shape whether resident has a secret or not)
     confides_personal: str | None = None
@@ -332,12 +338,29 @@ def relationship_profile(
         elif req_fail > 0:
             unreliable_note = "Remembers you fell through on a favour and stays guarded."
 
+    visible_cues: list[str] = []
+    if standing == "strained":
+        visible_cues.append("stays cool and brief; does not save you a seat or warm up easily")
+    else:
+        if greets_by_name:
+            visible_cues.append("greets you by name")
+        if seat_saved:
+            visible_cues.append("saves you a seat or makes room beside them")
+        if follow_up_cue:
+            visible_cues.append("asks how things went since you last spoke")
+        if can_introduce and not can_introduce.get("already_vouched"):
+            visible_cues.append(f"happy to introduce you to {can_introduce['who']}")
+        if confides_personal:
+            visible_cues.append("speaks openly about things they rarely tell anyone")
+
     out: dict[str, Any] = {
         "standing": standing,
         "mood": mood,
         "greets_by_name": greets_by_name,
         "seat_saved": seat_saved,
     }
+    if visible_cues:
+        out["visible_cues"] = visible_cues
     if follow_up_cue:
         out["follow_up_cue"] = follow_up_cue
     if can_introduce:
@@ -536,8 +559,12 @@ def maybe_vouch_or_introduce_friend(
     """When a friend/confidant likes another resident, vouch for the player (or introduce them if present)."""
     if standing not in ("friend", "confidant"):
         return None
+    from methuselah.visibility import _authored_referred_as_map, met_person_ids
+
+    met_ids = met_person_ids(conn, player_id)
     life = person_life_dict(npc)
-    for liked_id in life.get("likes") or []:
+    candidates: list[tuple[int, int, str, sqlite3.Row]] = []
+    for idx, liked_id in enumerate(life.get("likes") or []):
         lid = str(liked_id)
         lrow = conn.execute("SELECT * FROM people WHERE id = ? AND status = 'alive'", (lid,)).fetchone()
         if lrow is None or lid == player_id:
@@ -545,33 +572,52 @@ def maybe_vouch_or_introduce_friend(
         attr_key = f"vouched:{lid}"
         if get_attribute(conn, player_id, attr_key, False):
             continue
-        event_log.append(
-            sim_time=sim_time,
-            event_type="attribute_set",
-            actor_id=str(npc["id"]),
-            location_id=place_id,
-            visibility="private",
-            payload={"subject_id": player_id, "key": attr_key, "value": str(npc["id"])},
-        )
-        _adjust_trust(
-            conn,
-            event_log,
-            sim_time=sim_time,
-            npc_id=lid,
-            player_id=player_id,
-            delta=8,
-            note=f"Vouched for by {npc['name']}",
-            location_id=place_id,
-        )
-        l_loc, _ = effective_person_location(conn, lrow, sim_time)
-        if l_loc == place_id:
-            mark_person_met(lid)
-            return {"introduced_here": True, "who": str(lrow["name"]), "person_id": lid}
-        from methuselah.visibility import _authored_referred_as_map
+        # Prefer someone unmet first so the friend introduces a fresh face
+        candidates.append((0 if lid not in met_ids else 1, idx, lid, lrow))
+    if not candidates:
+        return None
+    candidates.sort(key=lambda item: (item[0], item[1]))
+    _, _, lid, lrow = candidates[0]
+    attr_key = f"vouched:{lid}"
+    event_log.append(
+        sim_time=sim_time,
+        event_type="attribute_set",
+        actor_id=str(npc["id"]),
+        location_id=place_id,
+        visibility="private",
+        payload={"subject_id": player_id, "key": attr_key, "value": str(npc["id"])},
+    )
+    _adjust_trust(
+        conn,
+        event_log,
+        sim_time=sim_time,
+        npc_id=lid,
+        player_id=player_id,
+        delta=8,
+        note=f"Vouched for by {npc['name']}",
+        location_id=place_id,
+    )
+    l_loc, _ = effective_person_location(conn, lrow, sim_time)
+    if l_loc == place_id:
+        mark_person_met(lid)
+        return {"introduced_here": True, "who": str(lrow["name"]), "person_id": lid}
+    ref_as = _authored_referred_as_map(conn).get(lid) or "a friend of mine"
+    where_pid = lrow["job_place_id"] or lrow["home_place_id"]
+    wrow = conn.execute("SELECT name FROM places WHERE id = ?", (where_pid,)).fetchone() if where_pid else None
+    return {
+        "introduced_here": False,
+        "who": ref_as,
+        "person_id": None,
+        "where": str(wrow["name"]) if wrow is not None else None,
+    }
 
-        ref_as = _authored_referred_as_map(conn).get(lid) or "a friend of mine"
-        return {"introduced_here": False, "who": ref_as, "person_id": None}
-    return None
+
+_BUSY_ACTIVITY_RE = re.compile(
+    r"\b(?:sleep|sleeping|transit|on\s+shift|loading\s+shift|morning\s+shift|afternoon\s+shift|"
+    r"working|unloading|running|serving|behind\s+the\s+(?:counter|desk)|desk\s+duty|"
+    r"clerk|inspector|registrar|patrol|clinic\s+shift)\b",
+    re.IGNORECASE,
+)
 
 
 def maybe_friend_comes_to_find_player(
@@ -619,8 +665,8 @@ def maybe_friend_comes_to_find_player(
         cur_loc, cur_act = effective_person_location(conn, npc, sim_time)
         if cur_loc == place_id:
             continue
-        act_low = (cur_act or "").lower()
-        if any(w in act_low for w in ("sleep", "transit", "shift", "work", "running", "serving", "desk", "watch", "clerk", "inspector", "registrar")):
+        act_clean = re.sub(r"\b(?:off[\s-]shift|after\s+shift)\b", "", cur_act or "", flags=re.IGNORECASE)
+        if _BUSY_ACTIVITY_RE.search(act_clean):
             continue
         if npc["override_location_id"] and npc["override_until"] and sim_time < npc["override_until"]:
             continue

@@ -40,6 +40,10 @@ from methuselah.details_and_requests import (
     validate_person_detail,
 )
 from methuselah.events import EventLog
+from methuselah.friendship import (
+    maybe_friend_comes_to_find_player,
+    record_meal_sharing_rapport,
+)
 from methuselah.knowledge import (
     get_attribute,
     person_claims,
@@ -1824,13 +1828,27 @@ class Engine:
                 "activity": "arrived",
             },
         )
-        return {
+        out_move: dict[str, Any] = {
             "place": dest["id"],
             "name": dest["name"],
             "minutes": minutes,
             "time": self._current_time(),
             "game_minute": self._game_minute(),
         }
+        friend_visit = maybe_friend_comes_to_find_player(
+            self.conn,
+            self.log,
+            player_id=player["id"],
+            place_id=dest["id"],
+            sim_time=self._current_time(),
+        )
+        if friend_visit is not None:
+            out_move["friend_visit"] = {
+                "person": friend_visit["name"],
+                "place": friend_visit["place"],
+                "note": f"{friend_visit['name']} spots you at {friend_visit['place']} and walks over to check in.",
+            }
+        return out_move
 
     def move(self, destination_query: str) -> dict[str, Any]:
         with self._write_tx():
@@ -1853,6 +1871,26 @@ class Engine:
                 raise RefusalError("Wait duration must be positive")
             target = add_duration(start_ts, seconds=seconds)
             res = self._advance_to(target, through=through, reason=f"wait:{duration_spec}")
+            if not res.get("stopped_for_decision"):
+                player_now = self._player_row()
+                if player_now["status"] == "alive" and player_now["ship_id"] is None:
+                    friend_visit = maybe_friend_comes_to_find_player(
+                        self.conn,
+                        self.log,
+                        player_id=player_now["id"],
+                        place_id=player_now["location_id"],
+                        sim_time=self._current_time(),
+                    )
+                    if friend_visit is not None:
+                        note_txt = f"{friend_visit['name']} spots you at {friend_visit['place']} and walks over to check in."
+                        res.setdefault("notices", []).append(
+                            {"time": self._current_time(), "place": player_now["location_id"], "text": note_txt}
+                        )
+                        res["friend_visit"] = {
+                            "person": friend_visit["name"],
+                            "place": friend_visit["place"],
+                            "note": note_txt,
+                        }
             if res.get("events_processed", 0) > 0:
                 changes = build_recap(self.conn, self._player_id(), since_time=start_ts).get("changes") or []
                 if changes:
@@ -3151,8 +3189,17 @@ class Engine:
                     require_present=bool(params.get("require_present")),
                     met_ids=met_person_ids(self.conn, player["id"]),
                 )
-                # Fifteenth Part 5: A hot bowl/meal takes ~10m, tea/coffee takes ~5m
+                # Fifteenth Part 5 & Part 6: A hot bowl/meal takes ~10m (tea ~5m) and warms rapport
                 if _is_food_vendor(self.conn, pay_to):
+                    record_meal_sharing_rapport(
+                        self.conn,
+                        self.log,
+                        player_id=player["id"],
+                        payee_id=pay_to,
+                        place_id=player["location_id"],
+                        sim_time=now,
+                        reason=pay_reason,
+                    )
                     meal_mins = (
                         10
                         if _MEAL_FOOD_RE.search(pay_reason)
@@ -4054,6 +4101,20 @@ class Engine:
                     "outcome_text": outcome_text,
                 },
             )
+            if status == "failed":
+                self.log.append(
+                    sim_time=now,
+                    event_type="relationship_updated",
+                    actor_id=str(npc_row["id"]),
+                    location_id=player["location_id"],
+                    visibility="private",
+                    payload={
+                        "person_id": str(npc_row["id"]),
+                        "target_id": player["id"],
+                        "trust_delta": -8,
+                        "note": f"Request failed: {rd.get('title') or rd['id']}",
+                    },
+                )
             self._update_real_clock_anchor()
             out = {
                 "request_id": str(rd["id"]),
