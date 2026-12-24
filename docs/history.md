@@ -18,19 +18,20 @@ The game's present is about **2180** (Kash).
 | 2090s-2110s | African states keep the ports and railways China can no longer staff or enforce, then redraw colonial borders, some by agreement and one through a terrible war. Several bargain together over the young workers old countries need: our people, for shares (proposed trigger; Kash wants redrawn borders, a huge role and a strong diaspora). |
 | c. 2105 | **Ceres changes hands.** Workers take the station with almost no fight, against about six Chinese security officers (Kash; date proposed). The last straw was a charge for air (proposed, moved from the old Air Strike). China still claims Ceres, as it does Taiwan (Kash). |
 | 2110s-2140s | America wins the race by lasting longer, and is overextended too (Kash). Its companies and contractors arrive on Ceres. |
-| c. 2150 | **The Quiet Week.** Payments, ship insurance and AI services stop until Ceres gives in to an American demand (proposed). |
-| 2180 | You arrive. |
+| 2151 | **The Quiet Week.** Payments, ship insurance and AI services stop until Ceres signs the **water agreement**. European banks stopped the payments at America's request, and have been explaining it ever since (proposed). The terms: America gets first call on Ceres water at a fixed price for 30 years (Kash agreed; exact dates proposed). |
+| 14 August 2180 | You arrive (day proposed). |
+| 14 August 2181 | The water agreement ends, one real year after the game opens. Nothing about what follows is decided (date proposed). |
 
 ## The powers
 
 | Power | Holds | Weakness |
 |---|---|---|
-| USNA | Minds: AI, engineering, ships, finance (Kash) | Poor at making robots and critically dependent on Japan (Kash). Its companies run space and the state only half controls them (proposed). |
+| USNA | Minds: AI, engineering, ships. **Long life: it makes the drug, at crazy prices** (Kash) | Poor at making robots and critically dependent on Japan (Kash). Borrows from Europe (proposed). Its companies run space and the state only half controls them (proposed). |
 | Japan | Bodies: robots (Kash) | Almost no young people (proposed). |
 | China | What was built: stations, ports, heavy industry (Kash) | Too few people and too many claims (Kash). |
 | India | Settlers and skilled labor (Kash) | Caste followed people off-world in quieter forms (proposed). |
 | African bloc | Youth, land on the equator to launch from, shares in what its people build (proposed) | Borders newly drawn and still sore (proposed). |
-| Europe | Years: long-life clinics for the rich (Kash) | Never federated, politically irrelevant. An aristocracy served by migrants who can never become citizens (Kash). |
+| Europe | Money: the solar system's bank, very conservative, used by everyone (Kash) | Makes nothing (Kash). Never federated. An aristocracy served by migrants who can never become citizens (Kash). No ships or soldiers to make anyone repay (proposed). |
 
 Earth is not one country (proposed; Kash undecided). The powers share a treaty protecting long life and old money, so from Ceres it can look like one.
 
@@ -54,9 +55,34 @@ Earth is not one country (proposed; Kash undecided). The powers share a treaty p
 - A share is a **physical thing**, an old-fashioned certificate you can hold (Kash). It can change hands, and some have been gamed or lost, but parting with one is nearly unthinkable. A family would have to have lost everything (Kash).
 - **The duty clause** (Kash: keep it disputed, and let players settle it). In 2105 every share came with a duty: one shift a month keeping the station alive. It is still law. Checked-out families pay newcomers to work it for them. An old line says whoever does the duty holds the share, and nobody has settled what that means.
 
+## A merchant republic
+
+(Kash) What's old is new again. Ceres is close to a Florence or a Venice: a merchant republic that runs on patronage, on who you know and how you climb.
+
+Proposed ways this shows in play:
+- **Houses and clients.** A serious family or a company takes you on. It vouches for you, opens a door, lends, pays a lawyer. In return you turn up, carry messages, take its side and inherit its enemies.
+- **Favors are debts between named people**, remembered and passed to heirs. They are never a score or a currency.
+- **Letters of introduction** carry the writer's name. If you disgrace yourself, it costs them.
+- **The old Venetian venture.** An investor who stays home funds a traveler with no money, and they split the profit. This is how a poor newcomer gets a first voyage.
+- **The checked-out families** match Venice's poor nobles, who kept their seats and sold their votes.
+- **The trades** license work, and the best of them get their people heard by the council.
+- There are rival houses, and a slower way up without any patron, so nobody is locked out by one bad evening.
+
 ## How the world starts
 
 (Kash) The world opens in a stable state, or nearly so. We watch what players do to it. There are no tracks to follow. If the game grows, players should be able to run for office and take over the government by means that already exist in the world.
+
+## Staying and leaving
+
+(Kash) Not every player starts on Ceres, and every place has its own situation. Ceres alone should hold years of play for someone drawn to it. Someone who thinks its family politics are rotten should be able to get a ship, leave, and find or build something better. Opportunity should feel boundless within a place and across places, and leaving is never the losing choice.
+
+Proposed: each place gives its own honest answer to one question, "how does someone with nothing get ahead here?" China's unstaffed stations are the natural places to start something new. Ceres notices when people go, because it loses their work.
+
+## Nothing is wasted
+
+(Kash) As in RuneScape, where a skill you trained fifty hours ago suddenly matters. You never know who you will meet again. A player who hated Ceres and left may find, on another station, that they have an in with one of the families when the water price has to be negotiated.
+
+Proposed rules: anyone a player has really met stays a full person for good, with a life that goes on and can take them elsewhere. Skills open options in situations that never announced they needed them. Reunions come from where people actually are, and are never arranged for the player.
 
 ## What moving to 2180 changes
 
@@ -67,6 +93,5 @@ Earth is not one country (proposed; Kash undecided). The powers share a treaty p
 
 ## Open
 
-- What did America demand in the Quiet Week?
 - What became of China's other stations?
 - Which African states lead, and which war is remembered?
