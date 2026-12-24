@@ -27,6 +27,18 @@ from methuselah.clock import (
 )
 from methuselah.content_loader import ContentValidationError, load_content_bundle
 from methuselah.db import close_connection, connect, init_schema, reset_derived_tables, snapshot_derived_state
+from methuselah.details_and_requests import (
+    SAFE_INVENTION_SUBJECTS,
+    encode_stored_detail,
+    find_request_by_id,
+    is_request_active_now,
+    person_details_list,
+    person_remembered_answers,
+    person_request_states,
+    person_requests_defs,
+    person_visible_requests,
+    validate_person_detail,
+)
 from methuselah.events import EventLog
 from methuselah.knowledge import (
     get_attribute,
@@ -676,6 +688,8 @@ class Engine:
                         "skills": p.get("skills", []),
                         "tags": p.get("tags", []),
                         "topics": p.get("topics", []),
+                        "life": p.get("life", {}),
+                        "requests": p.get("requests", []),
                         "schedules": sched_rows,
                         "relationships": p.get("relationships", []),
                     },
@@ -3488,6 +3502,120 @@ class Engine:
                     "summary": "This save is now permanently unsealed. Storyteller views are enabled.",
                 }
 
+            elif atype == "request_do":
+                req_id = str(params["request_id"])
+                found = find_request_by_id(self.conn, req_id)
+                if found is None:
+                    raise RefusalError("Unknown request")
+                npc_row, rd = found
+                npc_loc, _ = effective_person_location(self.conn, npc_row, now)
+                if npc_row["status"] != "alive" or npc_loc != player["location_id"]:
+                    raise RefusalError("The person who made that request is no longer here")
+                states = person_request_states(self.conn, str(npc_row["id"]))
+                st = states.get(req_id)
+                if st is not None and st["status"] in ("done", "refused", "failed"):
+                    raise RefusalError(f"Request '{req_id}' is already {st['status']}")
+                cost = rd.get("cost") if isinstance(rd.get("cost"), dict) else {}
+                reward = rd.get("reward") if isinstance(rd.get("reward"), dict) else {}
+                cost_money = int(cost.get("money", 0) or 0)
+                cost_minutes = int(cost.get("minutes", 0) or 0)
+                reward_money = int(reward.get("money", 0) or 0)
+                trust_delta = int(reward.get("trust_delta", 0) or 0)
+                if cost_money > 0 and account_balance(self.conn, player["id"]) < cost_money:
+                    raise RefusalError(
+                        f"Insufficient funds: need {cost_money} scrip, have {account_balance(self.conn, player['id'])} scrip"
+                    )
+                if cost_minutes > 0:
+                    adv_req = self._advance_to(
+                        add_duration(now, minutes=cost_minutes),
+                        through=False,
+                        stop_on_notices=False,
+                        reason=f"request:{req_id}",
+                        actor_id=player["id"],
+                        expected_place=player["location_id"],
+                    )
+                    if adv_req.get("stopped_for_decision"):
+                        raise RefusalError(adv_req.get("stop_reason") or "A pending decision must be resolved first")
+                    now = adv_req["time"]
+                if cost_money > 0:
+                    transfer_money(
+                        self.conn,
+                        self.log,
+                        sim_time=now,
+                        from_account=player["id"],
+                        to_account=str(npc_row["id"]),
+                        amount=cost_money,
+                        description=f"Request cost: {rd.get('title') or req_id}",
+                        entry_type="payment",
+                        actor_id=player["id"],
+                        location_id=player["location_id"],
+                    )
+                paid_reward = 0
+                if reward_money > 0:
+                    npc_bal = account_balance(self.conn, str(npc_row["id"]))
+                    paid_reward = min(reward_money, max(0, npc_bal))
+                    if paid_reward > 0:
+                        transfer_money(
+                            self.conn,
+                            self.log,
+                            sim_time=now,
+                            from_account=str(npc_row["id"]),
+                            to_account=player["id"],
+                            amount=paid_reward,
+                            description=f"Request reward: {rd.get('title') or req_id}",
+                            entry_type="payment",
+                            actor_id=str(npc_row["id"]),
+                            location_id=player["location_id"],
+                        )
+                if trust_delta != 0:
+                    cur_rel = self.conn.execute(
+                        "SELECT trust, kind FROM relationships WHERE person_id = ? AND target_id = ?",
+                        (str(npc_row["id"]), player["id"]),
+                    ).fetchone()
+                    cur_t = int(cur_rel["trust"]) if cur_rel is not None else 0
+                    new_t = max(-100, min(100, cur_t + trust_delta))
+                    self.log.append(
+                        sim_time=now,
+                        event_type="relationship_updated",
+                        actor_id=str(npc_row["id"]),
+                        location_id=player["location_id"],
+                        visibility="private",
+                        payload={
+                            "person_id": str(npc_row["id"]),
+                            "target_id": player["id"],
+                            "trust": new_t,
+                            "delta": trust_delta,
+                            "kind": cur_rel["kind"] if cur_rel is not None else "acquaintance",
+                            "note": f"Completed request: {rd.get('title') or req_id}",
+                        },
+                    )
+                outcomes = rd.get("outcomes") if isinstance(rd.get("outcomes"), dict) else {}
+                done_line = str(outcomes.get("done") or f"Completed {rd.get('title') or req_id}.")
+                self.log.append(
+                    sim_time=now,
+                    event_type="person_request_updated",
+                    actor_id=player["id"],
+                    location_id=player["location_id"],
+                    visibility="public",
+                    payload={
+                        "request_id": req_id,
+                        "person_id": str(npc_row["id"]),
+                        "status": "done",
+                        "outcome_text": done_line,
+                    },
+                )
+                result = {
+                    "request_id": req_id,
+                    "title": str(rd.get("title") or req_id),
+                    "person": person_ref_token(str(npc_row["id"])),
+                    "status": "done",
+                    "outcome": done_line,
+                    "cost": {"money": cost_money, "minutes": cost_minutes},
+                    "reward": {"money": paid_reward, "trust_delta": trust_delta},
+                    "balance": account_balance(self.conn, player["id"]),
+                    "summary": done_line,
+                }
+
             # Cancel contract decision pause if contract was just signed
             if atype == "contract_sign":
                 clear_contract_decision_stops(
@@ -3523,6 +3651,281 @@ class Engine:
                 payload={"proposal_id": proposal_id, "by_player": by_player},
             )
             return {"proposal_id": proposal_id, "status": "declined", "time": now}
+
+    # ---------- Fourteenth Additions: Per-Person Details & Personal Requests ----------
+
+    def add_person_detail(self, person_query: str, *, subject: str, text: str) -> dict[str, Any]:
+        """Validate and store a small invented personal detail on a resident.
+
+        Never touches ledger, contracts, obligations, facts, or situations.
+        """
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            npc = self._resolve_person(person_query, prefer_here=True)
+            if npc["id"] == player["id"]:
+                raise RefusalError("Details are recorded for residents, not the player.")
+            subj, cleaned = validate_person_detail(
+                self.conn, person_id=str(npc["id"]), subject=subject, text=text
+            )
+            now = self._current_time()
+            existing = person_details_list(self.conn, str(npc["id"]))
+            for d in existing:
+                if d["subject"] == subj and d["text"].lower() == cleaned.lower():
+                    return {
+                        "person": {"id": npc["id"], "ref": npc["opaque_ref"], "name": npc["name"]},
+                        "detail": d,
+                        "duplicate": True,
+                        "time": now,
+                    }
+            ev = self.log.append(
+                sim_time=now,
+                event_type="person_detail_recorded",
+                actor_id=player["id"],
+                location_id=player["location_id"],
+                visibility="public",
+                payload={
+                    "person_id": str(npc["id"]),
+                    "subject": subj,
+                    "text": encode_stored_detail(cleaned),
+                },
+            )
+            self._update_real_clock_anchor()
+            out = {
+                "person": {"id": npc["id"], "ref": npc["opaque_ref"], "name": npc["name"]},
+                "detail": {
+                    "id": f"det-{ev['seq']}",
+                    "subject": subj,
+                    "text": cleaned,
+                    "created_at": now,
+                },
+                "duplicate": False,
+                "time": now,
+            }
+            return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
+
+    def list_person_details(self, person_query: str | None = None) -> dict[str, Any]:
+        with self._read_tx():
+            self._ensure_loaded()
+            player = self._player_row()
+            met_ids = met_person_ids(self.conn, player["id"])
+            now = self._current_time()
+            if person_query:
+                npc = self._resolve_person(person_query, prefer_here=True)
+                out = {
+                    "person": {"id": npc["id"], "ref": npc["opaque_ref"], "name": npc["name"]},
+                    "details": person_details_list(self.conn, str(npc["id"])),
+                    "safe_subjects": list(SAFE_INVENTION_SUBJECTS),
+                    "time": now,
+                }
+                return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
+            items: list[dict[str, Any]] = []
+            for prow in self.conn.execute("SELECT * FROM people WHERE is_player = 0 ORDER BY id ASC").fetchall():
+                pid = str(prow["id"])
+                if pid not in met_ids:
+                    loc, _ = effective_person_location(self.conn, prow, now)
+                    if prow["status"] != "alive" or loc != player["location_id"]:
+                        continue
+                dets = person_details_list(self.conn, pid)
+                if dets:
+                    items.append(
+                        {
+                            "person": pid if pid in met_ids else prow["opaque_ref"],
+                            "name": prow["name"] if pid in met_ids else prow["opaque_ref"],
+                            "details": dets,
+                        }
+                    )
+            return project_output_for_viewer(
+                self.conn,
+                player["id"],
+                {"people": items, "safe_subjects": list(SAFE_INVENTION_SUBJECTS), "time": now},
+                storyteller=False,
+            )
+
+    def list_requests(self) -> dict[str, Any]:
+        with self._read_tx():
+            self._ensure_loaded()
+            player = self._player_row()
+            now = self._current_time()
+            met_ids = met_person_ids(self.conn, player["id"])
+            out_reqs: list[dict[str, Any]] = []
+            for prow in self.conn.execute("SELECT * FROM people WHERE is_player = 0 ORDER BY id ASC").fetchall():
+                pid = str(prow["id"])
+                loc, _ = effective_person_location(self.conn, prow, now)
+                here = prow["status"] == "alive" and loc == player["location_id"]
+                if not here and pid not in met_ids:
+                    continue
+                for req in person_visible_requests(
+                    self.conn,
+                    prow,
+                    place_id=player["location_id"] if here else None,
+                    sim_time=now,
+                    include_unraised=False,
+                ):
+                    req_copy = dict(req)
+                    req_copy["person"] = pid if pid in met_ids else prow["opaque_ref"]
+                    req_copy["person_name"] = prow["name"] if pid in met_ids else prow["opaque_ref"]
+                    out_reqs.append(req_copy)
+            return project_output_for_viewer(
+                self.conn,
+                player["id"],
+                {"requests": out_reqs, "time": now},
+                storyteller=False,
+            )
+
+    def propose_request_do(self, request_id: str) -> dict[str, Any]:
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            if player["status"] != "alive":
+                raise RefusalError("Cannot take on a request while deceased")
+            now = self._current_time()
+            found = find_request_by_id(self.conn, request_id)
+            if found is None:
+                raise RefusalError("Unknown request")
+            npc_row, rd = found
+            npc_loc, _ = effective_person_location(self.conn, npc_row, now)
+            if npc_row["status"] != "alive" or npc_loc != player["location_id"]:
+                raise RefusalError("Unknown request")
+            states = person_request_states(self.conn, str(npc_row["id"]))
+            st = states.get(str(rd["id"]))
+            if st is None and not is_request_active_now(rd, place_id=player["location_id"], sim_time=now):
+                raise RefusalError("Unknown request")
+            if st is not None and st["status"] in ("done", "refused", "failed"):
+                raise RefusalError(f"That request is already {st['status']}.")
+            cost = rd.get("cost") if isinstance(rd.get("cost"), dict) else {}
+            reward = rd.get("reward") if isinstance(rd.get("reward"), dict) else {}
+            cost_money = int(cost.get("money", 0) or 0)
+            cost_minutes = int(cost.get("minutes", 0) or 0)
+            reward_money = int(reward.get("money", 0) or 0)
+            if cost_money > 0 and account_balance(self.conn, player["id"]) < cost_money:
+                raise RefusalError(
+                    f"Insufficient funds: need {cost_money} scrip, have {account_balance(self.conn, player['id'])} scrip"
+                )
+            title = str(rd.get("title") or rd["id"])
+            parts = []
+            if cost_money > 0:
+                parts.append(f"costs {cost_money} scrip")
+            if cost_minutes > 0:
+                parts.append(f"{cost_minutes}m")
+            if reward_money > 0:
+                parts.append(f"pays {reward_money} scrip")
+            detail_s = f" ({', '.join(parts)})" if parts else ""
+            summary = f"Complete request '{title}' for {person_ref_token(str(npc_row['id']))}{detail_s}"
+            pid = self._create_proposal(
+                action_type="request_do",
+                summary=summary,
+                params={"request_id": str(rd["id"]), "person_id": str(npc_row["id"])},
+            )
+            self._update_real_clock_anchor()
+            out = {
+                "proposal_id": pid,
+                "status": "pending",
+                "action": "request_do",
+                "request_id": str(rd["id"]),
+                "title": title,
+                "summary": summary,
+                "cost": {"money": cost_money, "minutes": cost_minutes},
+                "reward": {"money": reward_money, "trust_delta": int(reward.get("trust_delta", 0) or 0)},
+            }
+            return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
+
+    def resolve_request_direct(self, request_id: str, *, status: str) -> dict[str, Any]:
+        """Refuse or mark failed an active/raised personal request so the resident remembers it."""
+        if status not in ("refused", "failed"):
+            raise RefusalError("Request status must be 'refused' or 'failed'")
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            found = find_request_by_id(self.conn, request_id)
+            if found is None:
+                raise RefusalError("Unknown request")
+            npc_row, rd = found
+            npc_loc, _ = effective_person_location(self.conn, npc_row, now)
+            states = person_request_states(self.conn, str(npc_row["id"]))
+            st = states.get(str(rd["id"]))
+            here = npc_row["status"] == "alive" and npc_loc == player["location_id"]
+            if st is None and (not here or not is_request_active_now(rd, place_id=player["location_id"], sim_time=now)):
+                raise RefusalError("Unknown request")
+            if st is not None and st["status"] in ("done", "refused", "failed"):
+                raise RefusalError(f"That request is already {st['status']}.")
+            outcomes = rd.get("outcomes") if isinstance(rd.get("outcomes"), dict) else {}
+            outcome_text = str(outcomes.get(status) or f"Request '{rd.get('title') or rd['id']}' marked {status}.")
+            self.log.append(
+                sim_time=now,
+                event_type="person_request_updated",
+                actor_id=player["id"],
+                location_id=player["location_id"],
+                visibility="public",
+                payload={
+                    "request_id": str(rd["id"]),
+                    "person_id": str(npc_row["id"]),
+                    "status": status,
+                    "outcome_text": outcome_text,
+                },
+            )
+            self._update_real_clock_anchor()
+            out = {
+                "request_id": str(rd["id"]),
+                "title": str(rd.get("title") or rd["id"]),
+                "person": person_ref_token(str(npc_row["id"])),
+                "status": status,
+                "outcome": outcome_text,
+                "time": now,
+            }
+            return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
+
+    def answer_person_question(
+        self, person_query: str, *, text: str, request_id: str | None = None
+    ) -> dict[str, Any]:
+        """Record the player's answer to a question a resident asked so that resident remembers it."""
+        cleaned = " ".join((text or "").strip().split())
+        if not cleaned:
+            raise RefusalError("Answer text cannot be empty.")
+        if len(cleaned) > 300:
+            raise RefusalError("Answer text must be 300 characters or fewer.")
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            npc = self._resolve_person(person_query, prefer_here=True)
+            now = self._current_time()
+            validate_live_interaction(self.conn, player, npc, sim_time=now, verb="talk")
+            defs = person_requests_defs(npc)
+            chosen_req = None
+            if request_id:
+                chosen_req = next((r for r in defs if str(r.get("id")) == request_id), None)
+            if chosen_req is None and defs:
+                chosen_req = defs[0]
+            question_text = str((chosen_req or {}).get("ask_player") or "A question they asked you")
+            req_id_val = str(chosen_req["id"]) if chosen_req else None
+            ev = self.log.append(
+                sim_time=now,
+                event_type="player_question_answered",
+                actor_id=player["id"],
+                location_id=player["location_id"],
+                visibility="public",
+                payload={
+                    "person_id": str(npc["id"]),
+                    "request_id": req_id_val,
+                    "question": question_text,
+                    "answer": encode_stored_detail(cleaned),
+                },
+            )
+            self._update_real_clock_anchor()
+            out = {
+                "answer_id": f"ans-{ev['seq']}",
+                "person": {"id": npc["id"], "ref": npc["opaque_ref"], "name": npc["name"]},
+                "request_id": req_id_val,
+                "question": question_text,
+                "answer": cleaned,
+                "time": now,
+            }
+            return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
 
     # ---------- Brief, History, Why, Ledger, Check, Rebuild ----------
 
