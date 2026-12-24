@@ -82,6 +82,7 @@ from methuselah.obligations import (
     settle_voyage_arrival,
 )
 from methuselah.operations import RefusalError, ensure_account, transfer_money
+from methuselah.refs import person_ref_token
 from methuselah.queue import (
     PRIORITY_CONTRACT,
     PRIORITY_PRESSURE,
@@ -116,8 +117,7 @@ def on_person_dies_appointments_and_promises(
     from methuselah.improvise import release_appointments_and_promises_for_person
 
     transition = "died" if reason == "person_died" else "missing"
-    p_row = conn.execute("SELECT name FROM people WHERE id = ?", (person_id,)).fetchone()
-    person_name = str(p_row["name"]) if p_row is not None else person_id
+    person_tok = person_ref_token(person_id)
 
     # Record a public notice for any living inviter whose scheduled guest just died/went missing.
     appt_rows = conn.execute(
@@ -144,7 +144,7 @@ def on_person_dies_appointments_and_promises(
         place_name = str(payload.get("place_name") or place_id)
         prom_id = str(payload.get("appointment_id") or "")
         verb = "died" if transition == "died" else "went missing"
-        note_text = f"{person_name} {verb} before the scheduled meeting at {place_name}."
+        note_text = f"{person_tok} {verb} before the scheduled meeting at {place_name}."
         event_log.append(
             sim_time=sim_time,
             event_type="notice_observed",
@@ -161,9 +161,9 @@ def on_person_dies_appointments_and_promises(
         transition=transition,
         sim_time=sim_time,
         reason=(
-            f"{person_name} died before the scheduled meeting."
+            f"{person_tok} died before the scheduled meeting."
             if transition == "died"
-            else f"{person_name} went missing before the scheduled meeting."
+            else f"{person_tok} went missing before the scheduled meeting."
         ),
     )
 
@@ -366,7 +366,7 @@ def _close_employer_jobs_for_departed_employer(
                 "job_id": jid,
                 "status": "closed",
                 "reason": reason,
-                "outcome_note": f"Closed after {person_name} {note_verb}.",
+                "outcome_note": f"Closed after {person_ref_token(person_id)} {note_verb}.",
             },
         )
 
@@ -1306,7 +1306,7 @@ def person_dies(
             sim_time=sim_time,
             obligation_id=o["id"],
             amount=pay_amt,
-            description=f"Estate debt settlement for {person['name']}: {o['reason']}",
+            description=f"Estate debt settlement for {person_ref_token(person_id)}: {o['reason']}",
             entry_type="estate_settlement",
             actor_id="system",
             allow_default=False,
@@ -1380,7 +1380,7 @@ def person_dies(
             from_account=person_id,
             to_account=cred_dest,
             amount=pay_amt,
-            description=f"Estate debt settlement for {person['name']}: {d['reason']}",
+            description=f"Estate debt settlement for {person_ref_token(person_id)}: {d['reason']}",
             entry_type="estate_settlement",
             actor_id="system",
             debt_id=d["id"],
@@ -1420,7 +1420,7 @@ def person_dies(
                     from_account=person_id,
                     to_account=heir_row["id"],
                     amount=remainder,
-                    description=f"Estate inheritance from {person['name']}",
+                    description=f"Estate inheritance from {person_ref_token(person_id)}",
                     entry_type="inheritance",
                     actor_id="system",
                 )
@@ -1434,7 +1434,7 @@ def person_dies(
                     account_id=estate_hold,
                     owner_type="hold",
                     owner_id=person_id,
-                    name=f"Delayed estate hold for {person['name']}",
+                    name=f"Delayed estate hold for {person_ref_token(person_id)}",
                 )
                 if remainder > 0:
                     transfer_money(
@@ -1444,7 +1444,7 @@ def person_dies(
                         from_account=person_id,
                         to_account=estate_hold,
                         amount=remainder,
-                        description=f"Estate of {person['name']} held 10 days pending probate for declared heir {heir_row['name']}",
+                        description=f"Estate of {person_ref_token(person_id)} held 10 days pending probate for declared heir {person_ref_token(heir_row['id'])}",
                         entry_type="estate_hold",
                         actor_id="system",
                     )
@@ -1491,7 +1491,7 @@ def person_dies(
                 from_account=person_id,
                 to_account="public-auction",
                 amount=remainder,
-                description=f"Unclaimed estate of {person['name']} sent to public auction",
+                description=f"Unclaimed estate of {person_ref_token(person_id)} sent to public auction",
                 entry_type="estate_auction",
                 actor_id="system",
             )

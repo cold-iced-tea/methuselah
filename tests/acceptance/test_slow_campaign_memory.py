@@ -39,6 +39,13 @@ class TestSlowCampaignMemory(MethuselahTestCase):
         kept_id = next(p["id"] for p in promises if "EARLY-KEPT-PROMISE-ANCHOR-702" in p["text"])
         self.assert_ok(self.cli(save, "promise", "keep", kept_id))
 
+        # Meet Sunniva Achebe at the clinic before naming her heir so her identity is known to the viewer.
+        self.assert_ok(self.cli(save, "move", "old-company-decks"))
+        self.assert_ok(self.cli(save, "move", "rings-clinic"))
+        self.assert_ok(self.cli(save, "talk", "sunniva-achebe", "--topic", "hello"))
+        self.assert_ok(self.cli(save, "move", "old-company-decks"))
+        self.assert_ok(self.cli(save, "move", "docks-counter"))
+
         self.execute_authoritative(save, "heir", "name", "sunniva-achebe")
         self.assert_ok(
             self.cli(save, "record", "--with", "wanjiru-lindqvist", "--text", "EARLY-TRANSCRIPT-ANCHOR-704")

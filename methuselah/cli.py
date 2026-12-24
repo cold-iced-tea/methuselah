@@ -1209,14 +1209,14 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 return _emit(False, f"Unknown command: {cmd}", json_mode=json_mode, exit_code=1)
 
-            # One door out (Part D, Finding 12): project every player-facing output once through visibility.py.
-            if not storyteller:
-                try:
-                    viewer_id = eng._player_id()
-                except Exception:
-                    viewer_id = ""
-                if viewer_id:
-                    data = project_output_for_viewer(eng.conn, viewer_id, data, storyteller=False)
+            # One door out (Part D, Finding 12): project every output once through visibility.py
+            # (for storyteller=True this only expands stored `[[person:...]]` reference tokens).
+            try:
+                viewer_id = eng._player_id()
+            except Exception:
+                viewer_id = ""
+            if viewer_id or storyteller:
+                data = project_output_for_viewer(eng.conn, viewer_id, data, storyteller=storyteller)
             return _emit(True, data, json_mode=json_mode, cmd=cmd, exit_code=0)
 
     except RefusalError as exc:

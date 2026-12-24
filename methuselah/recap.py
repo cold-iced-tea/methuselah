@@ -8,9 +8,11 @@ from typing import Any
 from methuselah.clock import DEFAULT_START_TIME, format_human_time
 from methuselah.knowledge import get_attribute
 from methuselah.ledger import account_balance
+from methuselah.refs import person_ref_token
 from methuselah.time_flow import shift_attended_minutes
 from methuselah.visibility import (
     met_person_ids,
+    project_output_for_viewer,
     view_contracts,
     view_history,
     view_ledger,
@@ -22,11 +24,17 @@ from methuselah.world import get_meta
 def _name_for_entity(conn: sqlite3.Connection, entity_id: str | None) -> str:
     if not entity_id:
         return "someone"
-    for tbl in ("people", "ships", "places", "accounts"):
-        row = conn.execute(f"SELECT name FROM {tbl} WHERE id = ?", (entity_id,)).fetchone()
+    s = str(entity_id).strip()
+    if s.startswith(("person-", "note-")) and s.split("-", 1)[1].isdigit():
+        return s
+    p_row = conn.execute("SELECT id FROM people WHERE id = ?", (s,)).fetchone()
+    if p_row is not None:
+        return person_ref_token(p_row["id"])
+    for tbl in ("ships", "places", "accounts"):
+        row = conn.execute(f"SELECT name FROM {tbl} WHERE id = ?", (s,)).fetchone()
         if row is not None and row["name"]:
             return str(row["name"])
-    return str(entity_id).replace("-", " ").replace("_", " ").strip()
+    return s.replace("-", " ").replace("_", " ").strip()
 
 
 def build_recap(
@@ -223,7 +231,7 @@ def build_recap(
     if people_met:
         sentences.append("People you have met: " + ", ".join(people_met) + ".")
 
-    return {
+    result = {
         "time": now,
         "place": {"id": place_id, "name": place_name},
         "money": money,
@@ -235,3 +243,4 @@ def build_recap(
         "people_met": people_met,
         "sentences": sentences,
     }
+    return project_output_for_viewer(conn, viewer_id, result, storyteller=False)
