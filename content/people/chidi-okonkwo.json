@@ -449,5 +449,97 @@
       "says": "Don't put a broker on your will unless you want everything sold neat at auction. Pick a friend."
     }
   },
-  "referred_as": "the hiring broker"
+  "referred_as": "the hiring broker",
+  "life": {
+    "origin": "Ex-loader and union clerk from Inner Rings, deck 4. Took up brokerage when a crushed collarbone ended his heavy-lift days.",
+    "likes": [
+      "kofi-venkataraman",
+      "wanjiru-lindqvist"
+    ],
+    "dislikes": [
+      "tomas-vermeer"
+    ],
+    "complaint": "New arrivals who ask me to explain a whole voyage contract after already signing the bottom line.",
+    "pleasure": "A loud, fair day at the job board when every honest crew fills out by noon, followed by spicy groundnut stew.",
+    "ambition": "Turn the Hiring Hall's afternoon tea machine back into something that doesn't taste like boiled washers.",
+    "proud_of": "Placed four hundred green hands on safe first voyages before he stopped counting.",
+    "opinions": [
+      {
+        "about": "kofi-venkataraman",
+        "says": "Listens when I warn him the docks are tired. Doesn't always take the advice, mind you.",
+        "trust_min": 0
+      },
+      {
+        "about": "wanjiru-lindqvist",
+        "says": "Knows every liar in the sector by the way they hold a noodle spoon.",
+        "trust_min": 0
+      },
+      {
+        "about": "tomas-vermeer",
+        "says": "Good heart, terrified of his own ink stamp.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "board",
+          "scroll"
+        ],
+        "says": "Someone hacked the bottom scroll line on the hall board last month to read 'FREE SOUP ON DECK 9'. There is no Deck 9, and three newcomers still asked for the lift.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "cert",
+          "exam"
+        ],
+        "says": "People say the port examiner fails anyone wearing new boots on principle. Total nonsense—he fails you for forgetting your spare tether.",
+        "accurate": false,
+        "trust_min": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "chidi-chalk-update",
+      "title": "Sort stray hiring slips by route",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "07:00",
+        "to": "17:30",
+        "place": "hiring-hall"
+      },
+      "pitch": "The morning rush knocked my route box onto the deck plates. Spend twenty minutes sorting the carrier slips from the day shifts and I'll hand you 20 scrip.",
+      "ask_player": "You looking for fast scrip, or a rock you can actually stand to live on?",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 20,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "He scans the neat rubber-banded stacks with a broad nod. 'Clean eye. Come back when you want steady work.'",
+        "refused": "He shrugs cheerfully. 'No mark against you—I've got two good elbows left.'",
+        "failed": "He flips the middle stack and chuckles. 'You filed two day-shifts under Outer Belt relay. Good try, though.'"
+      }
+    }
+  ]
 }

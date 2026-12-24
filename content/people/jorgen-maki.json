@@ -382,5 +382,97 @@
       "says": "I'm sixty-three, friend, so I'm not the safest bet on the calendar—but if you mean it, I'll make sure nothing gets pinched."
     }
   },
-  "referred_as": "the Deck 3 manager"
+  "referred_as": "the Deck 3 manager",
+  "life": {
+    "origin": "Old Finnish-descended Belt hauler who rode relay boats for thirty-eight years before retiring his mag-boots to Deck 3.",
+    "likes": [
+      "dov-amadi",
+      "emeka-sorensen"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "Youngsters who stomp past bunk curtains at two in the morning pretending low-g floors don't rattle.",
+    "pleasure": "Thick paper novels with dog-eared corners, morning noodles at Wanjiru's, and a hallway quiet enough to hear the air fans.",
+    "ambition": "Keep Deck 3 decent until he's too stiff to read in the corridor, and steer one reckless kid away from a bad deal.",
+    "proud_of": "Once carried a broken leg out of a jammed cargo hatch for six hours so his shipmate wouldn't lose his ticket.",
+    "opinions": [
+      {
+        "about": "dov-amadi",
+        "says": "Best pair of ears on this rock. Doesn't waste breath saying things twice.",
+        "trust_min": 0
+      },
+      {
+        "about": "emeka-sorensen",
+        "says": "Works twice as hard as any man ought to for one blinking machine.",
+        "trust_min": 0
+      },
+      {
+        "about": "ravi-deshmukh",
+        "says": "Good soul, wound up tight as a spare spring.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "deck 3",
+          "book"
+        ],
+        "says": "Somebody keeps leaving anonymous origami cranes on top of the shower lint trap every Sunday. I think it's Ravi trying to calm his nerves.",
+        "accurate": false,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "plaza",
+          "benches"
+        ],
+        "says": "The left bench on Middle Rings Plaza is bolted two millimetres crooked, so every cup of tea slides slowly north.",
+        "accurate": true,
+        "trust_min": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "jorgen-paper-book",
+      "title": "Swap a worn paper book at the plaza",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "07:30",
+        "to": "10:00",
+        "place": "old-company-decks-3"
+      },
+      "pitch": "Finished this detective novel twice and my eyes are bored of it. Grab me any thick paperback from the swap shelf by the plaza benches and I'll pay 14 scrip.",
+      "ask_player": "You read much, or are you strictly a working-your-hands sort?",
+      "cost": {
+        "money": 2,
+        "minutes": 25
+      },
+      "reward": {
+        "money": 14,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "He flips the spine and smiles faintly. 'Real glue, missing page two—perfect. Here's fourteen.'",
+        "refused": "He marks his page calmly. 'No rush. I've got the index left to reread.'",
+        "failed": "He peers at the shiny pamphlet. 'That's a ferry brochure from 2254. Nice pictures, though.'"
+      }
+    }
+  ]
 }

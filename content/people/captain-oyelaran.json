@@ -927,5 +927,97 @@
       "says": "I've got a hull and a crew to carry already. Find someone ashore who'll stay put to answer the registry clerk."
     }
   },
-  "referred_as": "the grey-bearded captain"
+  "referred_as": "the grey-bearded captain",
+  "life": {
+    "origin": "Born on a supply barge between Mars and Ceres. Hasn't spent a full month sleeping under 1 g since he was nine.",
+    "likes": [
+      "ines-barrow",
+      "petra-solis"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "Young port clerks who think a hull behaves like a clean column on a glowing sheet.",
+    "pleasure": "The quiet click of docking clamps locking square on the first try, and dark unsweetened tea straight from a battered tin mug.",
+    "ambition": "Keep flying his own hull until his knees give out—never captain somebody else's leased steel.",
+    "proud_of": "Brought a crew home through a Belt micrometeorite squall in 2248 with zero broken bones and only one bruised kettle.",
+    "opinions": [
+      {
+        "about": "ines-barrow",
+        "says": "Knows every bolt on a deck without checking the book. Best mate I ever sailed with.",
+        "trust_min": 0
+      },
+      {
+        "about": "petra-solis",
+        "says": "Blunt as a cold chisel, and her welds outlive the men who pay for them.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Man talks like an asteroid feels guilty when it misses a payout.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "mars",
+          "tea"
+        ],
+        "says": "Heard an old Mars captain buried his spare compass inside the North Berths concrete wall in 2231. Probably just a rusted nut somebody kicked in the pour.",
+        "accurate": false,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "cinnabar",
+          "passengers"
+        ],
+        "says": "Half the Earth tourists on the carriers bring magnetic slippers two sizes too big and walk like ducks down the spine.",
+        "accurate": true,
+        "trust_min": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "oyelaran-strong-tea",
+      "title": "Fetch bitter black tea from the concourse",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "12:00",
+        "to": "19:30",
+        "place": "berth-14"
+      },
+      "pitch": "My galley kettle threw its element this morning and my knees don't want another trip up the arm. Bring me a tin of plain black tea—no cardamom—and I'll pay you 18 scrip.",
+      "ask_player": "You ever get tired of keeping both feet on the same rock?",
+      "cost": {
+        "money": 4,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 18,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "He pops the tin lid and sniffs once, visibly relieved. 'Proper tea. Keeps the hull honest. Here's eighteen, keep the change.'",
+        "refused": "He waves a thick hand. 'Fair enough. Boiled water's cheaper anyway.'",
+        "failed": "He takes one sip and grimaces. 'That's ginger-sweetened dock tea. Appreciate the walk, friend, just not in my mug.'"
+      }
+    }
+  ]
 }

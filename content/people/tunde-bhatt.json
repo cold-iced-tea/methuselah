@@ -698,5 +698,97 @@
       "says": "Ha—seriously? Guess if you trust me with your scrip, I'll finally stop begging for a cert fee. No promises I stay on the rock, though!"
     }
   },
-  "referred_as": "the young loader"
+  "referred_as": "the young loader",
+  "life": {
+    "origin": "Born on Old Company Decks, deck 3; spent his whole nineteen years watching ships drop away from the north arm.",
+    "likes": [
+      "wanjiru-lindqvist",
+      "amara-ndiaye"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "Everyone talking to him like he's twelve just because his mum works the filing desk.",
+    "pleasure": "Hanging off the concourse rail during shift change trying to guess which carrier arrived from the smell of the crates.",
+    "ambition": "Buy his own vacuum certificate and get past Ceres's outer beacon before he turns twenty-one.",
+    "proud_of": "Moved forty water pallets solo in under two hours on a double concourse shift without dropping a strap.",
+    "opinions": [
+      {
+        "about": "wanjiru-lindqvist",
+        "says": "Sharpest woman on the docks—only one who remembers I hate mushrooms.",
+        "trust_min": 0
+      },
+      {
+        "about": "amara-ndiaye",
+        "says": "Fastest boots on the spine. Beat me to the lift twice and won't let me forget it.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Walks around acting like he owns the asteroid field himself.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "concourse",
+          "lift"
+        ],
+        "says": "If you knock three times on the brass panel of Lift C before pushing up, it skips Deck 4. Totally works—unless someone's waiting on 4.",
+        "accurate": false,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "mag-boots",
+          "race"
+        ],
+        "says": "Me and Amara race from Berth 14 to the noodle rail every Wednesday. Current score: 11–9 her, because she cheats on the corner.",
+        "accurate": true,
+        "trust_min": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "tunde-mag-boot-patch",
+      "title": "Hold a strap while he glues his boot strip",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "07:35",
+        "to": "12:00",
+        "place": "docks-concourse"
+      },
+      "pitch": "My left mag-strip's peeling off and the glue takes ten minutes flat. Hold my boot pressed against the rail clamp for a minute while I tape the heel—10 scrip and a grin.",
+      "ask_player": "What's the furthest rock you've ever actually set boot on?",
+      "cost": {
+        "money": 0,
+        "minutes": 10
+      },
+      "reward": {
+        "money": 10,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "He stomps once against the spine—solid click! 'Nice. Ten scrip, owe you one.'",
+        "refused": "He laughs awkwardly. 'Fine, I'll borrow Amara's knee instead.'",
+        "failed": "He takes a step and the strip curls straight back up. 'Oops—moved too quick. Forget the scrip.'"
+      }
+    }
+  ]
 }

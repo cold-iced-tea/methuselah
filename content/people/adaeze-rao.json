@@ -314,5 +314,97 @@
       "says": "Flattering, stranger, though I barely know your face. Name someone who shares your air when you're off shift."
     }
   },
-  "referred_as": "the tram supervisor"
+  "referred_as": "the tram supervisor",
+  "life": {
+    "origin": "Raised on the Outer Rings by two surface-tram engineers who emigrated from Lagos two generations back.",
+    "likes": [
+      "ishaan-okafor",
+      "kofi-venkataraman"
+    ],
+    "dislikes": [
+      "harun-taleb"
+    ],
+    "complaint": "The tram heating fails right when the crater shift drops below freezing—and management keeps ordering brighter paint for the gate instead.",
+    "pleasure": "Freshly oiled machine bearings humming in exact pitch, and ten quiet minutes on the terrace watching the hub shaft turn.",
+    "ambition": "Replace every worn thermal glove on her crew out of the next maintenance budget without having to beg twice.",
+    "proud_of": "Cut unscheduled ice-line halts by a third in her first year supervising Occator shifts.",
+    "opinions": [
+      {
+        "about": "ishaan-okafor",
+        "says": "Always picks up on the first ring when refinery draw shifts the air trunks. Wish half my own crew listened like that.",
+        "trust_min": 0
+      },
+      {
+        "about": "kofi-venkataraman",
+        "says": "Polished, patient, remembers my mother's name. Sometimes talks like every problem fits inside a neat folder.",
+        "trust_min": 0
+      },
+      {
+        "about": "harun-taleb",
+        "says": "Good pilot, lousy planner. Always tries booking ice canisters ten minutes before the tram door locks.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "tram",
+          "occator"
+        ],
+        "says": "One of the night-shift trams supposedly carries a plastic lucky goat bolted under seat four. Never saw it myself, though the drivers refuse to scrap that car.",
+        "accurate": false,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "terrace",
+          "lemons"
+        ],
+        "says": "The terrace gardener started slipping bruised lemon leaves into the security booth kettle so folks stop picking the fruit.",
+        "accurate": true,
+        "trust_min": 10
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "adaeze-spare-glove-liners",
+      "title": "Pick up dry thermal glove liners",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "07:00",
+        "to": "16:00",
+        "place": "tram-gate-occator"
+      },
+      "pitch": "My shift supply crate came up short three pairs of dry glove liners. If you're passing the concourse lockers, grab me a spare pack and I'll cover 28 scrip plus the walk.",
+      "ask_player": "You like cold work, or are you strictly a warm-room kind of hand?",
+      "cost": {
+        "money": 10,
+        "minutes": 30
+      },
+      "reward": {
+        "money": 28,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She checks the cuff seams with one thumb and passes 28 scrip cleanly. 'Dry fingers make clean shifts. Thanks.'",
+        "refused": "She nods once, already turning back toward the tram board. 'Fair enough. Somebody off the night car will run it.'",
+        "failed": "She holds up the thin cotton pair and sighs. 'Those are dock-sorting liners—they'll freeze stiff on the first rail. Keep them.'"
+      }
+    }
+  ]
 }

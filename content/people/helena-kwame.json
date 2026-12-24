@@ -343,5 +343,97 @@
       "says": "No. I am a carrier purser, not an estate executor. Register someone who lives on this rock."
     }
   },
-  "referred_as": "the courier captain"
+  "referred_as": "the courier captain",
+  "life": {
+    "origin": "Born in Accra's high-rise port quarter on Earth before taking carrier purser school at twenty-two; thirty years between worlds.",
+    "likes": [
+      "ibrahim-soro",
+      "meera-bhatt"
+    ],
+    "dislikes": [
+      "tunde-bhatt"
+    ],
+    "complaint": "Passengers who arrive thirty minutes past pouch closing waving gold rings as if light lag cares.",
+    "pleasure": "Locking the final brass mail strap with exact weight balance and drinking one slow cup of real Darjeeling.",
+    "ambition": "Finish her fortieth Earth run cleanly and retire to a modest room on Middle Rings Plaza with real books.",
+    "proud_of": "Never lost a single diplomatic pouch across thirty-two round trips.",
+    "opinions": [
+      {
+        "about": "ibrahim-soro",
+        "says": "Unflappable. The kind of man who folds his flight sheet before bracing for turbulence.",
+        "trust_min": 0
+      },
+      {
+        "about": "meera-bhatt",
+        "says": "Writes dates clearly and answers straight. Rare virtue on this rock.",
+        "trust_min": 0
+      },
+      {
+        "about": "tunde-bhatt",
+        "says": "Energy enough for three ships and patience enough for half a spoon.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "earth",
+          "chocolate"
+        ],
+        "says": "Last carrier brought a tin of dark chocolate so bitter two dock loaders spat it into a rinse bin and swore it was shoe wax.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "pouch",
+          "mail"
+        ],
+        "says": "Folks whisper the sealed diplomatic bag holds secret Earth weather forecasts. Usually it's tax adjustments and wedding invitations.",
+        "accurate": false,
+        "trust_min": 10
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "helena-pouch-weigh",
+      "title": "Verify wax tags on empty mail sacks",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "07:30",
+        "to": "11:00",
+        "place": "berths-north"
+      },
+      "pitch": "Six empty return sacks need their brass rings matched against the tag list before loading. Give me fifteen quiet minutes and I'll pay 24 scrip.",
+      "ask_player": "If you had a ticket back down to 1 g tomorrow, would you take it?",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 24,
+        "trust_delta": 10
+      },
+      "outcomes": {
+        "done": "She ticks the sixth line crisply. 'Exact. A pleasure working with someone who reads numbers.'",
+        "refused": "She closes the clip smoothly. 'Quite fine. Efficiency prefers volunteers.'",
+        "failed": "She sets sack four aside. 'You paired ring 12 with tag 14. Careful—customs never laughs.'"
+      }
+    }
+  ]
 }

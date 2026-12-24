@@ -374,5 +374,97 @@
       "says": "Appreciate the nerve, though my sister gets my mess already. Put somebody on shore who won't vanish for months."
     }
   },
-  "referred_as": "the North Berths pilot"
+  "referred_as": "the North Berths pilot",
+  "life": {
+    "origin": "Raised on small water-tenders around Juno; spent every spare scrip since twenty-five keeping his own vessel afloat.",
+    "likes": [
+      "mariam-abebe",
+      "sanaa-haddad"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "Dock clerks who measure berth fees by the minute when your thruster's barely cooled.",
+    "pleasure": "Crisp salt coffee—when he can afford it—and hearing the deck hull settle quiet after unloading.",
+    "ambition": "Clear enough margin next year to buy a brand-new set of thermal door seals instead of hunting used spares.",
+    "proud_of": "Rebuilt his ship's port attitude thruster during a 36-hour stopover with zero outside yard help.",
+    "opinions": [
+      {
+        "about": "mariam-abebe",
+        "says": "Sharpest mate on North Berths. Keeps my temper under the lid when the numbers get tight.",
+        "trust_min": 0
+      },
+      {
+        "about": "sanaa-haddad",
+        "says": "Only tug pilot I trust within fifty metres of my hull plates.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Never saw a man smile so wide while charging ten percent for ink.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "north berths",
+          "cats"
+        ],
+        "says": "Swear somebody smuggled a hairless cat onto the Mars arm last cycle. Heard a tiny sneeze out of a cargo vent—turned out to be a leaking air nozzle.",
+        "accurate": false,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "noodles",
+          "wanjiru"
+        ],
+        "says": "Wanjiru gives free extra broth to any captain who remembers to wipe grease off the stool rim.",
+        "accurate": true,
+        "trust_min": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "harun-valve-rags",
+      "title": "Bring clean lint-free wiping cloths",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "12:00",
+        "to": "22:00",
+        "place": "berths-north"
+      },
+      "pitch": "I'm out of clean lint-free cloths and my valves look like a coal chimney. Fetch a bundle from the concourse stall and I'll pay you 20 scrip.",
+      "ask_player": "You like clean floors, or you don't mind a little grease on your cuffs?",
+      "cost": {
+        "money": 4,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 20,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "He stuffs the pack under his arm, grinning tiredly. 'Good cloth. Twenty scrip, earned honest.'",
+        "refused": "He shrugs. 'No hard feelings. Old T-shirts still absorb oil.'",
+        "failed": "He rubs one between thumb and finger. 'Paper fuzz—worse than dirt inside a manifold. Keep it.'"
+      }
+    }
+  ]
 }

@@ -560,5 +560,97 @@
       "says": "I know what it feels like to wake up with nothing and no one left to remember your name. Yes—I would honor it carefully."
     }
   },
-  "referred_as": "the newly decanted woman"
+  "referred_as": "the newly decanted woman",
+  "life": {
+    "origin": "Remembered forty-one years keeping freight factoring ledgers in Middle Rings; woke eight months ago in a fresh clinic body.",
+    "likes": [
+      "sunniva-achebe",
+      "mirembe-castellanos"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "How politely everyone stops talking the instant they realize which name used to sit at the top of my old ledger.",
+    "pleasure": "Quiet afternoons on the warm plaza bench with ginger tea, listening to children run down the safe-spin stairs.",
+    "ambition": "Find one honest bookkeeping job where nobody flinches at the date on her identity card.",
+    "proud_of": "Once balanced three years of tangled dock-lift invoices overnight without losing a single scrip.",
+    "opinions": [
+      {
+        "about": "sunniva-achebe",
+        "says": "Gentle, careful, never looked at me like a glitch in her intake log.",
+        "trust_min": 0
+      },
+      {
+        "about": "mirembe-castellanos",
+        "says": "Polite about the rules, even when the rules leave nothing in your pocket.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Smiles warmly at the living and forgets how sharply he priced the dead.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "plaza",
+          "birds"
+        ],
+        "says": "Someone claimed they saw a sparrow in the plaza planters last month. Truth is it's just the maintenance drone chirping for a battery swap.",
+        "accurate": false,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "tea",
+          "stall"
+        ],
+        "says": "The middle tea stall keeps a quiet reserve pot for regulars after four o'clock—just ask for 'the second steep'.",
+        "accurate": true,
+        "trust_min": 10
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "leocadia-ginger-tea",
+      "title": "Bring a cup of hot ginger tea to the bench",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "08:30",
+        "to": "11:00",
+        "place": "middle-rings-plaza"
+      },
+      "pitch": "My knee still stiffens on cool mornings and I don't want to lose the sunny spot on this bench. Fetch me a hot cup of ginger tea from the stall and I'll give you 12 scrip—and good company.",
+      "ask_player": "If you woke up tomorrow with all your memories and none of your things, what's the first place you'd go?",
+      "cost": {
+        "money": 2,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 12,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "She cups the warm tin between both palms and smiles softly. 'Real ginger. Bless you—here's twelve.'",
+        "refused": "She folds her hands neatly. 'Oh, please don't trouble yourself. I can stretch my legs later.'",
+        "failed": "She sips politely and hides a wince. 'Oh—lukewarm mint. Thank you for trying anyway.'"
+      }
+    }
+  ]
 }

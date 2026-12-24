@@ -651,5 +651,97 @@
       "says": "I handle other people's closings; I don't want another dead person's things tied to my name."
     }
   },
-  "referred_as": "the escrow clerk"
+  "referred_as": "the escrow clerk",
+  "life": {
+    "origin": "Born and raised in Middle Rings; studied escrow accounting because columns don't argue back or die twice.",
+    "likes": [
+      "mirembe-castellanos",
+      "farid-mensah"
+    ],
+    "dislikes": [
+      "harun-taleb"
+    ],
+    "complaint": "Clients who whisper across the glass divider like escrow rules bend if you lower your voice.",
+    "pleasure": "Clicking a neat brass paperclip onto a completed packet, and walking home alone when the plaza lights dim to amber.",
+    "ambition": "Earn enough to keep her own quiet room on Middle Rings without owing favours to anyone at the exchange.",
+    "proud_of": "Passed her senior escrow audit at twenty-one with zero arithmetic flags.",
+    "opinions": [
+      {
+        "about": "mirembe-castellanos",
+        "says": "Quiet, orderly, never drags feeling into a date column.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Sharp broker—always keeps his end of the filing clean.",
+        "trust_min": 0
+      },
+      {
+        "about": "harun-taleb",
+        "says": "Walks into an escrow hall like he expects the floor to give him free credit.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "exchange",
+          "tea"
+        ],
+        "says": "Every Friday one of the brokers buys two identical plain scones and eats them in exact silence facing the wall. People say it's superstition.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "mourners",
+          "candles"
+        ],
+        "says": "Heard the Mourner alcove banned real candles because someone's hairnet caught fire. Truth is the air scrubbers just hate wax smoke.",
+        "accurate": false,
+        "trust_min": 10
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "naomi-brass-clips",
+      "title": "Fetch a box of brass escrow clips",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "08:30",
+        "to": "17:00",
+        "place": "claims-exchange"
+      },
+      "pitch": "Half the queue's packets are sitting loose because I ran out of brass binder clips. Grab a plain tin from the plaza stall and I'll pay you 15 scrip.",
+      "ask_player": "Do you believe closing a chapter cleanly helps, or do people just pretend it does?",
+      "cost": {
+        "money": 2,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 15,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She clips the top three folders silently and slides fifteen scrip under the divider. 'Thank you.'",
+        "refused": "She sets her pen parallel to the edge. 'Fine. I'll fold the corners.'",
+        "failed": "She frowns at the flimsy plastic clips. 'Those snap in dry air. Keep them.'"
+      }
+    }
+  ]
 }

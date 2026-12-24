@@ -446,5 +446,98 @@
       "says": "That's a heavy thing to put on someone who's barely paid her own tab. If you're certain, I'll handle it honestly."
     }
   },
-  "referred_as": "the North Berths mate"
+  "referred_as": "the North Berths mate",
+  "life": {
+    "origin": "Grew up in Inner Rings, deck 5, counting bolts beside her older cousin before shipping out on Belt haulers at twenty.",
+    "likes": [
+      "harun-taleb",
+      "noor-rahman",
+      "wanjiru-lindqvist"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "Captains who treat a chipped mug as fine and then act shocked when a chipped valve leaks.",
+    "pleasure": "Her own chipped tin of cardamom tea clipped to the mag-harness, and five quiet minutes after closing the cargo hatch.",
+    "ambition": "Finish paying her younger brother's Mars tuition so he never has to sail a tired hull just to study.",
+    "proud_of": "Talked a fresh deckhand through sealing a frost-stuck manifold in zero visibility without scratching the seat.",
+    "opinions": [
+      {
+        "about": "harun-taleb",
+        "says": "Good pilot with thin pockets and a heart bigger than his ledger.",
+        "trust_min": 0
+      },
+      {
+        "about": "noor-rahman",
+        "says": "Quiet kid, sharp eyes. Always spots a loose tag before anybody else.",
+        "trust_min": 0
+      },
+      {
+        "about": "wanjiru-lindqvist",
+        "says": "Fair kettle, sharp tongue, keeps track of everyone who deserves a second bowl.",
+        "trust_min": 0
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "north berths",
+          "cardamom"
+        ],
+        "says": "Half the crew thinks my tea tin holds medicinal whiskey. It's literally dry cardamom pods and black tea—don't ruin my reputation.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "mars",
+          "tuition"
+        ],
+        "says": "Heard Mars universities give free lunches to Belter kids. Asked my brother—turns out they charge double for decent broth.",
+        "accurate": false,
+        "trust_min": 10
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "mariam-cardamom-pods",
+      "title": "Pick up a small tin of cardamom pods",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "10:00",
+        "to": "17:30",
+        "place": "berths-north"
+      },
+      "pitch": "My tea tin's down to dust and I won't sail nine weeks on plain boiled water. Grab a small packet of green pods from the concourse spice tray and I'll pay you 18 scrip.",
+      "ask_player": "You got family waiting somewhere, or just a bunk curtain and a toothbrush?",
+      "cost": {
+        "money": 4,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 18,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "She cracks a pod open and sighs happily. 'Now that smells like home. Eighteen scrip, clean.'",
+        "refused": "She snaps her tin shut with a grin. 'Fair enough. Plain water keeps you humble anyway.'",
+        "failed": "She blinks at the cinnamon sticks. 'Wrong bark, friend—makes tea taste like a bakery. Keep them.'"
+      }
+    }
+  ]
 }

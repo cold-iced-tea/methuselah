@@ -380,5 +380,97 @@
       "says": "Kind of you to think of me, though I spend half the year in transit between worlds. Choose someone steady ashore."
     }
   },
-  "referred_as": "the mail captain"
+  "referred_as": "the mail captain",
+  "life": {
+    "origin": "Raised on Mars's dusty Tharsis freight yards; settled his working cycle on the Mars–Ceres run twelve years back.",
+    "likes": [
+      "helena-kwame",
+      "petra-solis"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "Martian lawyers who pack paper boxes like they're shipping antique glass through a rockslide.",
+    "pleasure": "Reading old travel diaries in his cabin with the engines trimmed low and a mug of salted barley broth.",
+    "ambition": "Train two calm junior hands properly before hanging up his captain's sweater.",
+    "proud_of": "Kept the Mars mail schedule within six hours of timetable for four consecutive cycles.",
+    "opinions": [
+      {
+        "about": "helena-kwame",
+        "says": "Only purser who measures time as accurately as a navigation beacon.",
+        "trust_min": 0
+      },
+      {
+        "about": "petra-solis",
+        "says": "If Petra says a hull holds, you stop losing sleep over it.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Clever tongue, small anchors.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "mars",
+          "law"
+        ],
+        "says": "A Martian judge once adjourned a hearing for four months just to argue over whether a potted fern belonged to the original or the copy.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "ice",
+          "cargo"
+        ],
+        "says": "Heard a deckhand tried carving a chess set out of cargo ice during a quiet cruise. It melted in the lounge before checkmate.",
+        "accurate": false,
+        "trust_min": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "ibrahim-strap-check",
+      "title": "Double-check cargo net knots on his bay",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "07:00",
+        "to": "14:00",
+        "place": "berths-north"
+      },
+      "pitch": "New nets came back from dry-dock stiff as wire. Lend twenty minutes walking the tension hooks with me and I'll hand you 22 scrip.",
+      "ask_player": "What do you trust more—a clean contract, or the hands tying the rope?",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 22,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "He tugs hook five with satisfaction. 'Solid knot. Come back anytime you've got steady boots.'",
+        "refused": "He nods calmly. 'Fair answer. Better not rush knots you don't want to tie.'",
+        "failed": "He reties the aft strap without fuss. 'Half-hitch slipped loose—glad we caught it in dock.'"
+      }
+    }
+  ]
 }

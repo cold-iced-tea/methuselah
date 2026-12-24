@@ -544,5 +544,97 @@
       "says": "Wait—really? Nobody's ever put my name on anything important. I'd look after it, I promise."
     }
   },
-  "referred_as": "the young one"
+  "referred_as": "the young one",
+  "life": {
+    "origin": "Ran away from an overcrowded family bunk on Inner Rings at seventeen to catch his first deckhand berth.",
+    "likes": [
+      "ines-barrow",
+      "dov-amadi"
+    ],
+    "dislikes": [
+      "harun-taleb"
+    ],
+    "complaint": "Running out of hot sauce three weeks into a ration trip so every pack tastes like damp chalk.",
+    "pleasure": "Eating noodles beside Wanjiru's kettle when nobody asks him questions about gauges or signatures.",
+    "ambition": "Earn enough clean voyage shares to afford his own vacuum certificate and a proper berth.",
+    "proud_of": "Learned every emergency valve tag on the galley trunk in his first four days aboard.",
+    "opinions": [
+      {
+        "about": "ines-barrow",
+        "says": "Tough, sure, though she always slips me the warmer bunk pad.",
+        "trust_min": 0
+      },
+      {
+        "about": "dov-amadi",
+        "says": "Calmest man I ever worked beside. Wish he'd come back to the docks.",
+        "trust_min": 0
+      },
+      {
+        "about": "harun-taleb",
+        "says": "Kind of scares me when he shouts across North Berths.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "ration",
+          "triangles"
+        ],
+        "says": "If you fold empty ration wrappers into tiny flat triangles, they fit twelve to a pocket instead of three. True fact.",
+        "accurate": true,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "docks",
+          "ghost"
+        ],
+        "says": "New hands claim someone's whistling inside Berth 16 late at night. Pretty sure it's just the seal test fan.",
+        "accurate": false,
+        "trust_min": 0
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "teo-hot-sauce",
+      "title": "Fetch a tiny bottle of dock chili oil",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "09:20",
+        "to": "17:30",
+        "place": "berth-14"
+      },
+      "pitch": "My ration sauce leaked inside my kit bag and I can't face another plain starch pack. Grab a tiny bottle of Wanjiru's chili oil and I'll give you 12 scrip.",
+      "ask_player": "Was it hard walking onto Ceres the first time with nobody waiting at the lift?",
+      "cost": {
+        "money": 3,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 12,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "He tucks the tiny jar inside his cuff with a relieved grin. 'Saved my whole week. Twelve scrip.'",
+        "refused": "He nods quickly. 'Okay, yeah—fair enough. I'll sneak down after shift.'",
+        "failed": "He sniffs the mild soy packet. 'Not even warm! Thanks for checking, though.'"
+      }
+    }
+  ]
 }
