@@ -1198,6 +1198,158 @@ class TestPlaySession(unittest.TestCase):
         self.assertEqual(ag_desc["action"], "appointment_go")
         self.assertEqual(ag_desc["cost"]["minutes"], 26 * 60)
 
+    def test_every_guarded_command_stays_guarded_with_flags_in_every_position(self) -> None:
+        """Consent mark is computed from the parsed CLI command, so no flag order can bypass any guarded command."""
+        from methuselah.cli import CLI_COMMAND_CONSENT_MARKS, command_consent_mark
+        from tools.play import _direct_command_descriptor, check_direct_command_allowed
+
+        scene = {
+            "time": "2260-08-14T07:00:00Z",
+            "active_jobs": [{"id": "counter-shift", "title": "Counter shift", "pay": 38, "duration_hours": 4, "minutes_remaining": 240}],
+            "contracts": [{"id": "c-1", "title": "Repair Loan", "amount": 200}],
+            "promises": [{"id": "prom-0001", "to": "Wanjiru Lindqvist", "text": "Meet at 09:00", "due_at": "2260-08-15T09:00:00Z"}],
+            "people": [{"id": "petra-solis", "name": "Petra Solis", "requests": [{"id": "req-1", "title": "Chalk", "cost": {"money": 2, "minutes": 20}}]}],
+            "available_here": [
+                {"kind": "course", "id": "vacuum-safety-cert", "name": "Vac Cert", "drill_hours": 4, "exam_minutes": 120, "retake_fee": 60, "command": ["course", "drill", "vacuum-safety-cert"]},
+                {"kind": "teacher", "name": "Hull Craft", "with": "Petra Solis", "skill": "hull-and-seals", "command": ["apprentice", "train", "appr-1"]},
+            ],
+        }
+
+        # Every guarded_direct command in CLI_COMMAND_CONSENT_MARKS plus `board claim`, with flags in every valid position!
+        guarded_variants: dict[tuple[str, ...], list[list[str]]] = {
+            ("wait",): [
+                ["wait", "2h"],
+                ["wait", "--through", "2h"],
+                ["wait", "2h", "--through"],
+                ["wait", "--until", "18:00"],
+                ["wait", "--until=18:00"],
+                ["wait", "--through", "--until", "18:00"],
+                ["wait", "--until", "18:00", "--through"],
+            ],
+            ("advance",): [
+                ["advance", "2h"],
+                ["advance", "--through", "2h"],
+                ["advance", "2h", "--through"],
+                ["advance", "--until", "18:00", "--through"],
+            ],
+            ("appointment", "go"): [
+                ["appointment", "go"],
+                ["appointment", "go", "prom-0001"],
+            ],
+            ("contract", "sign"): [
+                ["contract", "sign", "c-1"],
+                ["contract", "sign", "--by", "kash", "c-1"],
+                ["contract", "sign", "c-1", "--by", "kash"],
+                ["contract", "sign", "--by=kash", "c-1"],
+            ],
+            ("contract", "cancel"): [
+                ["contract", "cancel", "c-1"],
+            ],
+            ("job", "work"): [
+                ["job", "work"],
+                ["job", "work", "counter-shift"],
+            ],
+            ("job", "quit"): [
+                ["job", "quit"],
+                ["job", "quit", "counter-shift"],
+            ],
+            ("course", "drill"): [
+                ["course", "drill", "vacuum-safety-cert"],
+            ],
+            ("course", "exam"): [
+                ["course", "exam", "vacuum-safety-cert"],
+            ],
+            ("apprentice", "train"): [
+                ["apprentice", "train"],
+                ["apprentice", "train", "appr-1"],
+            ],
+            ("apprentice", "end"): [
+                ["apprentice", "end", "appr-1"],
+            ],
+            ("promise", "keep"): [
+                ["promise", "keep", "prom-0001"],
+                ["promise", "keep", "--note", "done", "prom-0001"],
+                ["promise", "keep", "prom-0001", "--note", "done"],
+                ["promise", "keep", "--note=done", "prom-0001"],
+            ],
+            ("promise", "break"): [
+                ["promise", "break", "prom-0001"],
+                ["promise", "break", "--note", "missed", "prom-0001"],
+                ["promise", "break", "prom-0001", "--note", "missed"],
+                ["promise", "break", "--note=missed", "prom-0001"],
+            ],
+            ("request", "refuse"): [
+                ["request", "refuse", "req-1"],
+            ],
+            ("request", "fail"): [
+                ["request", "fail", "req-1"],
+            ],
+            ("show",): [
+                ["show", "prospectus", "--to", "farid-mensah"],
+                ["show", "--to", "farid-mensah", "prospectus"],
+                ["show", "--to=farid-mensah", "prospectus"],
+                ["show", "kestrel", "--to", "farid-mensah", "drift"],
+            ],
+            ("board", "claim"): [
+                ["board", "claim", "found-wool-cuff-warmer"],
+                ["board", "--category", "lost_and_found", "claim", "found-wool-cuff-warmer"],
+                ["board", "--category=lost_and_found", "claim", "found-wool-cuff-warmer"],
+                ["board", "claim", "--category", "lost_and_found", "found-wool-cuff-warmer"],
+                ["board", "claim", "found-wool-cuff-warmer", "--category", "lost_and_found"],
+            ],
+        }
+
+        # Ensure our test covers EVERY guarded_direct command declared in CLI_COMMAND_CONSENT_MARKS
+        declared_guarded = {k for k, v in CLI_COMMAND_CONSENT_MARKS.items() if v == "guarded_direct"}
+        self.assertTrue(
+            declared_guarded.issubset(set(guarded_variants.keys())),
+            f"Missing guarded command flag-order tests for: {sorted(declared_guarded - set(guarded_variants.keys()))}",
+        )
+
+        for key, variants in guarded_variants.items():
+            for argv in variants:
+                with self.subTest(key=key, argv=argv):
+                    self.assertEqual(
+                        command_consent_mark(argv),
+                        "guarded_direct",
+                        f"Flag order bypassed consent mark for {argv!r}",
+                    )
+                    desc = _direct_command_descriptor(argv, scene_json=scene)
+                    self.assertIsNotNone(desc, f"Guarded command {argv!r} returned None descriptor")
+                    from methuselah.cli import parse_cli_command
+
+                    parsed_key, _ = parse_cli_command(argv)
+                    if parsed_key is not None:
+                        if key == ("contract", "sign"):
+                            self.assertEqual(desc["action"], "contract_sign")
+                            self.assertEqual(desc["cost"]["money"], 200)
+                        elif key == ("appointment", "go"):
+                            self.assertEqual(desc["action"], "appointment_go")
+                            self.assertGreater(int(desc["cost"]["minutes"]), 0)
+                        elif key == ("board", "claim"):
+                            self.assertEqual(desc["action"], "board_claim")
+                            self.assertIn("found-wool-cuff-warmer", desc["summary"])
+                    allowed, _ = check_direct_command_allowed(
+                        argv,
+                        "No, stop—don't do that!",
+                        agree_quote=None,
+                        scene_json=scene,
+                        verifier_fn=None,
+                    )
+                    self.assertFalse(allowed, f"Guarded command {argv!r} passed without consent on explicit refusal!")
+
+        # Meanwhile read-only `board` with `--category` in either order remains free_short_undoable!
+        for ro_board in (
+            ["board"],
+            ["board", "docks-concourse"],
+            ["board", "--category", "lost_and_found"],
+            ["board", "--category", "lost_and_found", "docks-concourse"],
+            ["board", "docks-concourse", "--category", "lost_and_found"],
+        ):
+            with self.subTest(ro_board=ro_board):
+                self.assertEqual(command_consent_mark(ro_board), "free_short_undoable")
+                self.assertIsNone(_direct_command_descriptor(ro_board, scene_json=scene))
+
     def test_complete_engine_terms_passed_to_verifier_never_zero(self) -> None:
         """Every guarded direct command passes complete real engine terms (pay, times, fees) to the consent verifier, never 0."""
         from methuselah.clock import parse_duration_seconds
