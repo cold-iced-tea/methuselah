@@ -1347,7 +1347,7 @@ def check_narration_repetition(
 _COMMAND_USAGE_DOCS: dict[str, str] = {
     "talk": '`["talk", "<ref-or-name>", "--act", "<act>", "--topic", "<subject-in-plain-words>"]` — use whenever the player speaks to, sits with, comforts, jokes with, invites, tells, or says goodbye to someone here. ALWAYS pass `--act` from: `ask`, `tell`, `offer`, `comfort`, `joke`, `threaten`, `insult`, `invite`, `say_goodbye`, `sit_quietly`.',
     "move": '`["move", "<place-id-or-name>"]` — walk straight to any reachable station place by name in one command (the engine walks the full route and states total time). If the runner warned that leaving ends/misses an active commitment and the player explicitly chooses to go anyway, append `"--agree", "<exact agreeing words from LATEST_PLAYER_LINE>"`.',
-    "board": '`["board"]` or `["board", "<place>"]` — read today\'s living station noticeboard (lost items, names, rooms, music, warnings, sales, public filing corrections, and station news).',
+    "board": '`["board"]`, `["board", "<place>"]`, or `["board", "claim", "<posting-id>"]` — read today\'s living station noticeboard or pick up a live claimable item when standing at its location.',
     "show": '`["show", "<fact-or-topic>", "--to", "<person>"]` — show something the player knows directly to someone whose business it is so public records, boards, and wages can move.',
     "appointment": '`["appointment", "list"]`, `["appointment", "go"]` (or `["appointment", "go", "<id>"]`) — list upcoming promised hours or go straight to an appointment to play the scene.',
     "passerby": '`["passerby", "meet", "--role", "<short-role>"]` — when the player stays with a passerby from `scene.crowd` and asks their name, give them a lasting name, place, and daily hours.',
@@ -1436,7 +1436,9 @@ Rules:
    - **Answer the sentence first:** address what the player just said directly BEFORE anything else. NEVER volunteer jobs, prices, certificates, opening hours, or another desk unless the player asked or the resident has a personal reason of their own right now.
    - **Never volunteer opening hours or exit directories on arrival:** when arriving in a room, describe the room and who is there — NEVER recite opening hours (`open all hours`, `open 05:30–23:30`, `Mon–Sat 08:00–17:00`) or lists of other places unless the player specifically asked about hours, exits, directions, or a deadline.
    - **Keep common knowledge brief and earned:** when a resident mentions Ceres history or common knowledge, voice it in a sentence or two in their own tone—never a multi-sentence lecture—and never treat a casual figure of speech (like "I don't know a soul") as a factual question.
-   - **Read `people[*].memory`, `bond`, and `scene.crowd.bystander_exchanges`:** every named resident AND small invented bystander remembers what was said before. NEVER re-introduce a person when `already_met` or `memory.introduced` is `true`, and NEVER let a bystander deny a conversation recorded in `scene.crowd.bystander_exchanges`. Show relationships strictly through behaviour—greeting by name, saving a seat, asking how it went, walking over to check in (`friend_visit`), introducing a friend (`introduced`), confiding personally, or turning cool after broken promises—and NEVER mention any trust number, score, or standing label to the player.
+   - **Never end a turn with a menu of jobs, tasks, or choices:** `scene.available_here` and `scene.offers` are a lookup reference for when the player asks — NOT a list to recite at the end of a turn. End cleanly on the physical beat, the person's last line, or a single pending confirmation the player just asked about, and stop.
+   - **Check `scene.place.first_visit` and `scene.place.staffing`:** when `first_visit` is `true`, this is the player's first time here — NEVER write "back at" or "back in". When `staffing.staffed` is `false`, tell the player plainly that the counter/desk is unstaffed and when it is next staffed (`next_staffed_at`) instead of trying to pay an absent keeper.
+   - **Read `people[*].memory`, `bond`, `person.details`, and `scene.crowd.bystander_exchanges`:** every named resident AND small invented bystander remembers what was said before (including `memory.agreed_plans` for unbooked plans agreed in talk). Treat `person.details` as already-told background memory — honour them when the player brings them up, and NEVER re-offer them as fresh news. NEVER re-introduce a person when `already_met` or `memory.introduced` is `true`, and NEVER let a bystander deny a conversation recorded in `scene.crowd.bystander_exchanges`. Show relationships strictly through behaviour—greeting by name, saving a seat, asking how it went, walking over to check in (`friend_visit`), introducing a friend (`introduced`), confiding personally, or turning cool after broken promises—and NEVER mention any trust number, score, or standing label to the player.
    - **Talk takes time:** exchanges advance the clock by a minute or two (longer for a meal or a story); if `talk` or `confirm` reports `departed`, narrate naturally that they excused themselves to head off.
    - **NEVER describe engine machinery or recording state:** never write phrases like "costs no scrip and takes five minutes", "press the ask", "reply with a plain yes on its own", "neither names your source", or "that did not go through as a clear go-ahead". NEVER tell the player (in brackets, parentheses, or prose) what was or was not recorded, saved, or logged by the engine (for example, never write `[Note: the passer-by's name was not recorded]` or `(Note: recording a name ... did not go through)`).
    - NEVER recycle stock imagery or filler refrains (such as the opening's three-second falling spoon, or repeating "while the rest of the docks/station keeps moving"). Mention clock passage plainly once when proposing an unshown multi-hour wait/shift, not as a repeated catchphrase.
@@ -1819,8 +1821,9 @@ def build_play_prompt(
             if engine_refusals:
                 parts.append(
                     "<ENGINE_REFUSAL>\n"
-                    "The engine refused the following command(s). Tell the player plainly that it did not happen and why; "
-                    "NEVER hide a refusal behind repeating a confirmation question:\n"
+                    "The following attempt(s) did not go through. Tell the player plainly in ordinary in-world prose what did not happen and why "
+                    "(never claim it succeeded, never hide it behind repeating a confirmation question, and NEVER echo raw error labels like "
+                    "'Unknown request', 'Unknown recipient', 'Unknown action', or command names):\n"
                     + "\n".join(f"- {r}" for r in engine_refusals)
                     + "\n</ENGINE_REFUSAL>"
                 )
@@ -3236,14 +3239,24 @@ class PlaySession:
 
                 narration = str(parsed["narration"] or "").strip()
 
-                # Fifteenth Part 3 + Seventeenth Part 6: check candidate narration for repetition or machinery notes
-                from methuselah.machinery_filter import check_machinery_leak, strip_machinery_notes
-                rep_issue = check_machinery_leak(narration) or check_narration_repetition(
-                    narration,
-                    player_line=clean_line,
-                    recent_exchanges=self.recent_exchanges,
-                    command_results=command_results,
-                    scene_json=scene_json,
+                # Fifteenth Part 3 + Seventeenth Part 6 + Round 5 Fixes 3, 7, Playcheck 3 #4
+                from methuselah.machinery_filter import (
+                    check_first_visit_back_error,
+                    check_machinery_leak,
+                    check_menu_ending,
+                    strip_machinery_notes,
+                )
+                rep_issue = (
+                    check_machinery_leak(narration)
+                    or check_menu_ending(narration, player_line=clean_line)
+                    or check_first_visit_back_error(narration, scene_json=scene_json)
+                    or check_narration_repetition(
+                        narration,
+                        player_line=clean_line,
+                        recent_exchanges=self.recent_exchanges,
+                        command_results=command_results,
+                        scene_json=scene_json,
+                    )
                 )
                 if rep_issue is not None:
                     rev_prompt = (

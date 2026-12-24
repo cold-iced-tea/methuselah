@@ -594,7 +594,10 @@ def _handle_cargo_seal_shown(
                     ),
                 })
 
-    # 3) Showing to the captain (Oyelaran) — captain has to answer, contests, and eventually raises the wage!
+    # 3) Showing to the captain (Oyelaran) — captain never promises an unbacked wage move!
+    # If the board has already dropped 'clean' or hands have walked off, confronting him actually
+    # moves the posted wage & rebuttal right now; otherwise he states the real standing rate (1,400)
+    # without promising a change that hasn't happened, and without leaking unlearned yard-quote details.
     elif recipient_id == captain_id and (insp_fid in relevant or quote_fid in relevant or leak_fid in relevant):
         cap_seen = set(state.get("captain_confronted_with") or [])
         cap_seen.update(relevant)
@@ -605,26 +608,90 @@ def _handle_cargo_seal_shown(
         state["ship_name"] = ship_name
         state_changed = True
 
+        seen_bits: list[str] = []
+        if insp_fid in cap_seen:
+            seen_bits.append("the Port Office dock-air filing")
+        if quote_fid in cap_seen:
+            seen_bits.append("the deferred 1,900-scrip yard quote")
+        if leak_fid in cap_seen:
+            seen_bits.append("the inner cargo-bay seal leak")
+        basis_txt = " and ".join(seen_bits) if seen_bits else "the cargo door filing"
+
         _record_contradiction_seen(
             conn, event_log,
             person_id=captain_id,
             situation_id=sit_id,
             sit_kind="leaking-cargo-seal",
             facts_seen=sorted(cap_seen),
-            summary=f"Was confronted directly about {ship_name}'s dock-air inspection and deferred yard seal; must answer on the record instead of repeating 'honest ship on tight margins'.",
+            summary=f"Was confronted directly about {ship_name}'s {basis_txt}; must answer on the record instead of repeating stale lines.",
             sim_time=sim_time,
             location_id=place_id,
         )
-        _schedule_record_stage(conn, event_log, sim_time=sim_time, situation_id=sit_id, stage="captain_response_and_wage", delay_minutes=240)
-        reactions.append({
-            "kind": "captain_confronted",
-            "target": ship_name,
-            "who": person_ref_token(captain_id),
-            "summary": (
-                f"{person_ref_token(captain_id)} stiffens at having the docket and yard chalk put straight to him; "
-                f"he insists the dock-air sign-off met port rules, but if hands hold off on the berth he will have to answer on the board or move the wage."
-            ),
-        })
+
+        # Save state before potentially firing the wage move immediately
+        _save_record_state(
+            conn, event_log,
+            situation_id=sit_id,
+            state=state,
+            sim_time=sim_time,
+            actor_id=player_id,
+            location_id=place_id,
+        )
+        state_changed = False
+
+        if (state.get("berth_board_clean_dropped") or state.get("applicant_holding_off")) and not state.get("wage_raised"):
+            # Hands have walked off / board dropped clean: move the wage and post rebuttal for real now!
+            _fire_cargo_seal_stage(
+                conn, event_log,
+                sit_id=sit_id,
+                bindings=bindings,
+                state=state,
+                stage="captain_response_and_wage",
+                due_time=sim_time,
+            )
+            state = _load_record_state(conn, sit_id)
+            if state.get("wage_raised"):
+                new_pay = int(state.get("posted_wage") or 1650)
+                state["captain_last_reported_stage"] = "wage_raised"
+                _save_record_state(
+                    conn, event_log,
+                    situation_id=sit_id,
+                    state=state,
+                    sim_time=sim_time,
+                    actor_id=player_id,
+                    location_id=place_id,
+                )
+                reactions.append({
+                    "kind": "captain_wage_moved",
+                    "target": ship_name,
+                    "who": person_ref_token(captain_id),
+                    "wage": new_pay,
+                    "summary": (
+                        f"{person_ref_token(captain_id)} sets his clipboard down flat after hearing {basis_txt}. "
+                        f"He posts his rebuttal on the concourse board—maintaining the dock-air check met port rules—and "
+                        f"moves {ship_name}'s open berth wage up to {new_pay} scrip on return."
+                    ),
+                })
+        elif not state.get("wage_raised") and state.get("captain_last_reported_stage") != "confronted_standing":
+            cur_wage = int(state.get("posted_wage") or 1400)
+            state["captain_last_reported_stage"] = "confronted_standing"
+            _save_record_state(
+                conn, event_log,
+                situation_id=sit_id,
+                state=state,
+                sim_time=sim_time,
+                actor_id=player_id,
+                location_id=place_id,
+            )
+            reactions.append({
+                "kind": "captain_confronted",
+                "target": ship_name,
+                "who": person_ref_token(captain_id),
+                "summary": (
+                    f"{person_ref_token(captain_id)} stiffens at having {basis_txt} put straight to him; "
+                    f"he maintains the dock-air sign-off cleared port rules and leaves the posted berth at {cur_wage} scrip."
+                ),
+            })
 
     # 4) Showing to the yard fitter (Petra Solis) or creditor (Wanjiru) or exchange clerks (Farid / Naomi)
     elif recipient_id in (fitter_id, creditor_id) or place_id == "claims-exchange":
@@ -1294,20 +1361,30 @@ def contradiction_talk_context(
                     "live_record": _public_summary_for_cargo_seal(conn, state, ship_name),
                 }
             if npc_id == cap_id:
+                last_stage = str(state.get("captain_last_reported_stage") or "")
                 if state.get("wage_raised"):
+                    if last_stage == "wage_raised":
+                        return {
+                            "suppress_stale_cards": True,
+                            "already_stated": True,
+                            "says": None,
+                            "contradiction_summary": "; ".join(c.get("summaries") or []),
+                            "live_record": _public_summary_for_cargo_seal(conn, state, ship_name),
+                        }
                     says = (
-                        f"I posted my rebuttal on the board—the dock-air check satisfied port rules when we cleared. "
-                        f"Hands still hung back, so I raised the open berth to {wage} scrip on return."
+                        f"My rebuttal is up on the concourse board and the open berth on {ship_name} stands at {wage} scrip on return."
                     )
-                elif caveat:
-                    says = (
-                        f"I saw the Port Office caveat. That dock-air sign-off passed port rules; if the board scares hands off, "
-                        f"I'll answer it on the board and move the wage before I let {ship_name} sit idle."
-                    )
+                elif last_stage == "confronted_standing":
+                    return {
+                        "suppress_stale_cards": True,
+                        "already_stated": True,
+                        "says": None,
+                        "contradiction_summary": "; ".join(c.get("summaries") or []),
+                        "live_record": _public_summary_for_cargo_seal(conn, state, ship_name),
+                    }
                 else:
                     says = (
-                        f"You put the yard chalk and the docket straight in front of me, so skip the speeches. "
-                        f"I haven't got nineteen hundred free before this run clears, and if hands walk past the berth I'll have to answer on the wage."
+                        f"The posted berth on {ship_name} stands at {wage} scrip on return; nothing on the board has changed."
                     )
                 return {
                     "suppress_stale_cards": True,
@@ -1470,22 +1547,34 @@ def visible_public_records_for_place(
 
 
 def all_active_public_record_board_entries(conn: sqlite3.Connection) -> list[dict[str, Any]]:
-    """Return every already-posted public record change for station boards (zero hidden data)."""
+    """Return every already-posted public record change for station boards (zero hidden data).
+
+    Drops stale open-berth/yard postings once the ship has departed, arrived, been lost, or been repaired.
+    """
     entries: list[dict[str, Any]] = []
     for sit in _situation_contexts(conn):
         sid = sit["id"]
         state = _load_record_state(conn, sid)
         if not state:
             continue
-        if state.get("port_office_status") == "flagged_dock_air" and state.get("port_office_text"):
+        ship_id = state.get("ship_id")
+        ship_still_berthed = True
+        ship_repaired = False
+        if ship_id:
+            srow = conn.execute("SELECT status FROM ships WHERE id = ?", (str(ship_id),)).fetchone()
+            if srow is not None and str(srow["status"]) not in ("berthed", "docked"):
+                ship_still_berthed = False
+            ship_repaired = bool(get_attribute(conn, str(ship_id), "seal_repaired", False))
+
+        if state.get("port_office_status") == "flagged_dock_air" and state.get("port_office_text") and not ship_repaired:
             entries.append({"category": "correction", "place": "port-office", "text": state["port_office_text"]})
-        if (state.get("berth_board_clean_dropped") or state.get("wage_raised")) and state.get("berth_board_text"):
+        if ship_still_berthed and not ship_repaired and (state.get("berth_board_clean_dropped") or state.get("wage_raised")) and state.get("berth_board_text"):
             entries.append({"category": "correction", "place": "docks-concourse", "text": state["berth_board_text"]})
-        if state.get("captain_rebuttal"):
+        if ship_still_berthed and state.get("captain_rebuttal"):
             entries.append({"category": "news", "place": "docks-concourse", "text": state["captain_rebuttal"]})
-        if state.get("yard_text"):
+        if ship_still_berthed and not ship_repaired and state.get("yard_text"):
             entries.append({"category": "notice", "place": "repair-yard", "text": state["yard_text"]})
-        if state.get("bank_text"):
+        if ship_still_berthed and state.get("bank_text"):
             entries.append({"category": "notice", "place": "claims-exchange", "text": state["bank_text"]})
         if state.get("exchange_board_text"):
             entries.append({"category": "correction", "place": "claims-exchange", "text": state["exchange_board_text"]})

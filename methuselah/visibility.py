@@ -1000,18 +1000,70 @@ def view_look(
     from methuselah.crowds import crowd_for_place
     crowd_here = crowd_for_place(conn, place, sim_time, viewer_id=viewer_id)
 
+    place_dict: dict[str, Any] = {
+        "id": place["id"],
+        "name": place["name"],
+        "district": place["district"],
+        "gravity_g": place["gravity_g"],
+        "description": place["description"],
+        "open_hours": format_open_hours(place["open_hours_json"]),
+        "exits": exits,
+    }
+    _STAFFED_SERVICE_PLACES = frozenset({
+        "wanjiru-counter",
+        "port-office",
+        "claims-exchange",
+        "civic-registry",
+        "hiring-hall",
+        "repair-yard",
+        "clinic-spinning-ward",
+        "old-company-decks-1",
+    })
+    present_id_set = {str(r["id"]) for r, _, _ in present}
+    staff_rows = (
+        conn.execute(
+            "SELECT id FROM people WHERE job_place_id = ? AND status = 'alive' AND is_player = 0",
+            (place_id,),
+        ).fetchall()
+        if place_id in _STAFFED_SERVICE_PLACES
+        else []
+    )
+    if staff_rows and not any(str(sr["id"]) in present_id_set for sr in staff_rows):
+        from methuselah.clock import weekday_and_minutes as _wd_mins
+        _wd_now, _min_now = _wd_mins(sim_time)
+        staff_ids = [str(sr["id"]) for sr in staff_rows]
+        q_marks = ",".join("?" for _ in staff_ids)
+        sched_rows = conn.execute(
+            f"SELECT from_minute, to_minute, activity FROM schedules WHERE person_id IN ({q_marks}) AND location_id = ? ORDER BY from_minute ASC",
+            (*staff_ids, place_id),
+        ).fetchall()
+        work_starts = [
+            int(sr["from_minute"])
+            for sr in sched_rows
+            if "transit" not in str(sr["activity"] or "").lower()
+            and "sleeping" not in str(sr["activity"] or "").lower()
+            and "off watch" not in str(sr["activity"] or "").lower()
+        ]
+        if not work_starts:
+            work_starts = [int(sr["from_minute"]) for sr in sched_rows]
+        later = [m for m in work_starts if m > _min_now]
+        next_m = min(later) if later else (min(work_starts) if work_starts else None)
+        next_hhmm = f"{next_m // 60:02d}:{next_m % 60:02d}" if next_m is not None else None
+        note_s = (
+            f"Unstaffed right now (no one is behind the counter/desk); next staffed at {next_hhmm}."
+            if next_hhmm
+            else "Unstaffed right now (no one is behind the counter/desk)."
+        )
+        place_dict["staffing"] = {
+            "staffed": False,
+            "next_staffed_at": next_hhmm,
+            "note": note_s,
+        }
+
     result: dict[str, Any] = {
         "time": sim_time,
         "game_minute": game_minute,
-        "place": {
-            "id": place["id"],
-            "name": place["name"],
-            "district": place["district"],
-            "gravity_g": place["gravity_g"],
-            "description": place["description"],
-            "open_hours": format_open_hours(place["open_hours_json"]),
-            "exits": exits,
-        },
+        "place": place_dict,
         "people": people_here,
         "ships": ships_here,
         "traces": traces_here,
@@ -1075,10 +1127,13 @@ def view_look(
     pub_recs = visible_public_records_for_place(conn, place_id)
     if pub_recs:
         result["public_records"] = pub_recs
-    from methuselah.boards import visible_board_for_scene
+    from methuselah.boards import visible_board_for_scene, visible_board_items_at_place
     board_posts = visible_board_for_scene(conn, place_id=place_id, sim_time=sim_time)
     if board_posts:
         result["board"] = board_posts
+    board_items = visible_board_items_at_place(conn, place_id=place_id, sim_time=sim_time)
+    if board_items:
+        result["board_items_here"] = board_items
 
     return result, trace_fact_ids
 
@@ -3199,6 +3254,30 @@ def view_scene(
     exits_hash = _scene_digest(place_obj.get("exits", []))
     place_obj["description_seen"] = seen_state["places"].get(place_id) == place_desc_hash
     place_obj["exits_seen"] = seen_state["exits"].get(place_id) == exits_hash
+    # Playcheck 3 #4: explicitly state visit_count and first_visit so the narrator never says "back at" on visit 1
+    move_rows = conn.execute(
+        "SELECT location_id, payload_json FROM events WHERE event_type = 'person_moved' AND actor_id = ? ORDER BY seq ASC",
+        (viewer_id,),
+    ).fetchall()
+    arrivals_here = 0
+    initial_place: str | None = None
+    for mr in move_rows:
+        try:
+            mp = json.loads(mr["payload_json"])
+        except (ValueError, TypeError):
+            continue
+        if initial_place is None and (mp.get("from_place_id") or mp.get("from")):
+            initial_place = str(mp.get("from_place_id") or mp.get("from"))
+        to_pid = str(mp.get("to_place_id") or mp.get("to") or mr["location_id"] or "")
+        if to_pid == place_id:
+            arrivals_here += 1
+    if initial_place is None:
+        initial_place = place_id
+    visit_count = arrivals_here + (1 if initial_place == place_id else 0)
+    if visit_count < 1:
+        visit_count = 1
+    place_obj["visit_count"] = visit_count
+    place_obj["first_visit"] = visit_count == 1
     look_data["place"] = place_obj
 
     authored_sd = _authored_stage_directions_map(conn)
@@ -3249,11 +3328,18 @@ def view_scene(
                     {"question": a["question"], "answer": a["answer"]} for a in p_ans
                 ]
             p_mem = person_memory_for_viewer(conn, viewer_id, prow, met_ids_scene)
+            from methuselah.recap import extract_agreed_talk_plans
+            p_plans = extract_agreed_talk_plans(conn, viewer_id, person_id=str(prow["id"]))
             if p_mem is not None:
                 p_mem["bond"] = bond
+                if p_plans:
+                    p_mem["agreed_plans"] = p_plans
                 enriched["memory"] = p_mem
-            elif bond["standing"] != "stranger":
-                enriched["memory"] = {"introduced": False, "bond": bond}
+            elif bond["standing"] != "stranger" or p_plans:
+                mem_stub: dict[str, Any] = {"introduced": False, "bond": bond}
+                if p_plans:
+                    mem_stub["agreed_plans"] = p_plans
+                enriched["memory"] = mem_stub
             p_life = project_life_for_viewer(conn, viewer_id, prow, sim_time, include_recent=False)
             if p_life is not None:
                 enriched["life_now"] = p_life
@@ -3435,6 +3521,8 @@ def view_scene(
         scene_payload["public_records"] = look_data["public_records"]
     if look_data.get("board"):
         scene_payload["board"] = look_data["board"]
+    if look_data.get("board_items_here"):
+        scene_payload["board_items_here"] = look_data["board_items_here"]
     from methuselah.appointments import active_appointment_for_scene
     active_appt = active_appointment_for_scene(conn, player_id=viewer_id, place_id=place_id, sim_time=sim_time)
     if active_appt is not None:
@@ -3865,7 +3953,7 @@ def project_output_for_viewer(
                     # Pure player-authored payment/meal descriptions in person memory: never scan for tokens
                     out[k] = [unprotect_player_text(item) if isinstance(item, str) else item for item in v]
                     continue
-                if isinstance(v, list) and k in ("doing", "promises", "obligations", "sentences") and "sentences" in obj:
+                if isinstance(v, list) and k in ("doing", "moments", "agreed_plans", "promises", "obligations", "sentences") and "sentences" in obj:
                     # Recap lists combine engine `[[person:...]]` tokens with protected player text:
                     # expand only engine tokens without rewriting player-typed IDs/names into opaque refs.
                     out[k] = [

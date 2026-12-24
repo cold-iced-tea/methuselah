@@ -1068,6 +1068,11 @@ def _same_talk_delivered_history(
     now_dt = parse_sim_time(sim_time)
     same_talk: set[str] = set()
     for r in rows:
+        tkey = str(r["topic_key"])
+        # Fault 6: personal life details (`life:*`) once told are NEVER re-offered as new across visits!
+        if tkey.startswith("life:"):
+            same_talk.add(tkey)
+            continue
         if r["place_id"] != place_id:
             continue
         del_time = str(r["delivered_at"])
@@ -1075,7 +1080,7 @@ def _same_talk_delivered_history(
             continue
         delta_mins = (now_dt - parse_sim_time(del_time)).total_seconds() / 60.0
         if 0 <= delta_mins <= 120:
-            same_talk.add(str(r["topic_key"]))
+            same_talk.add(tkey)
 
     prior_by_key: dict[str, list[set[str]]] = {}
     if same_talk:
@@ -4097,6 +4102,16 @@ def execute_talk(
         )
         if pivot_req is not None:
             surfaced_request = pivot_req
+        # Fault 6: record any offered personal life facet (e.g. Wanjiru's tea towel / red-thread rag)
+        # in delivered_topics so it is NEVER offered to the narrator again as new!
+        if (
+            refusal_beat is not None
+            and refusal_beat.get("kind") == "offer_subject"
+            and refusal_beat.get("subject")
+        ):
+            life_key = f"life:{refusal_beat['subject']}"
+            if life_key not in delivered_topic_keys:
+                delivered_topic_keys.append(life_key)
 
     talk_payload: dict[str, Any] = {
         "person_id": npc["id"],
@@ -4242,6 +4257,10 @@ def execute_talk(
             for a in person_remembered_answers(conn, str(npc["id"]))
         ],
     }
+    from methuselah.recap import extract_agreed_talk_plans
+    npc_plans = extract_agreed_talk_plans(conn, str(player_row["id"]), person_id=str(npc["id"]))
+    if npc_plans:
+        person_info["agreed_plans"] = npc_plans
     if storyteller:
         person_info["activity"] = npc_act
 

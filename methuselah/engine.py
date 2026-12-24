@@ -2273,7 +2273,7 @@ class Engine:
                         place_id=str(player["location_id"]),
                     )
                 )
-            else:
+            if not rec_reacts and str(act or "").strip().lower() != "say_goodbye":
                 rec_reacts.extend(
                     on_talk_about_known_facts(
                         self.conn,
@@ -2296,7 +2296,16 @@ class Engine:
             )
             if not rec_reacts and contra is not None and contra.get("suppress_stale_cards"):
                 resp["contradiction_update"] = contra
-                if resp.get("outcome") in ("answered", "repeated", "no_answer", "told"):
+                if contra.get("already_stated") or not contra.get("says"):
+                    # Suppress stale pre-contradiction cards without repeating the same speech verbatim
+                    resp["topics"] = [
+                        t for t in (resp.get("topics") or [])
+                        if not any(
+                            phrase in str(t.get("says") or "").lower()
+                            for phrase in ("honest ship", "tight margins", "inspected clean")
+                        )
+                    ]
+                elif resp.get("outcome") in ("answered", "repeated", "no_answer", "told"):
                     resp["topics"] = [{"says": contra["says"], "reveals": None}]
                     resp["outcome"] = "answered"
             heir_reply = improvise.heir_talk_reaction(
@@ -2819,6 +2828,26 @@ class Engine:
             else:
                 place_id = str(player["location_id"])
             out = build_board_for_place(self.conn, place_id=place_id, sim_time=now, category=category, compact=False)
+            return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
+
+    def claim_board_item(self, posting_id: str) -> dict[str, Any]:
+        """Pick up / claim a live claimable item posted on the station boards when at its location."""
+        from methuselah.boards import claim_board_item as _claim_board_item
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            if player["status"] != "alive":
+                raise RefusalError("Cannot pick up board items while deceased")
+            now = self._current_time()
+            out = _claim_board_item(
+                self.conn,
+                self.log,
+                player_row=player,
+                posting_id=posting_id,
+                sim_time=now,
+            )
+            self._update_real_clock_anchor()
             return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
 
     def passerby_meet(self, *, role: str = "", detail: str = "") -> dict[str, Any]:
@@ -5485,21 +5514,46 @@ class Engine:
             if found is None:
                 raise RefusalError("Unknown request")
             npc_row, rd = found
-            npc_loc, _ = effective_person_location(self.conn, npc_row, now)
-            if npc_row["status"] != "alive" or npc_loc != player["location_id"]:
-                raise RefusalError("Unknown request")
-            # 7a: A request cannot be acted on until this resident raised it with THIS player
-            # or THIS player noticed an unspoken cue in look/scene. Refusal never leaks existence.
+            # 7a: Check player exposure FIRST so unraised/unnoticed requests still refuse uniformly
+            # with "Unknown request" without leaking existence, while already-known requests give a
+            # truthful in-world explanation when the resident is elsewhere or unavailable!
             exp = player_request_exposure(self.conn, player["id"], str(rd["id"]))
             if exp is None or exp["seen_via"] not in ("raised", "noticed"):
                 raise RefusalError("Unknown request")
             world_states = person_request_states(self.conn, str(npc_row["id"]), world=True)
             wst = world_states.get(str(rd["id"]))
             if exp["status"] in TERMINAL_REQUEST_STATUSES:
-                raise RefusalError(f"That request is already {exp['status']}.")
+                raise RefusalError(f"That favour is already {exp['status']}.")
             if wst is not None and wst["status"] in TERMINAL_REQUEST_STATUSES:
-                raise RefusalError(f"That request is already {wst['status']}.")
-            ok_cond, _ = check_request_conditions(
+                raise RefusalError(f"That favour is already {wst['status']}.")
+            npc_loc, _ = effective_person_location(self.conn, npc_row, now)
+            if npc_row["status"] != "alive":
+                raise RefusalError(
+                    resolve_person_tokens(
+                        self.conn,
+                        player["id"],
+                        f"{person_ref_token(str(npc_row['id']))} is no longer here to take that back.",
+                    )
+                )
+            if npc_loc != player["location_id"]:
+                pl_row = self.conn.execute("SELECT name FROM places WHERE id = ?", (npc_loc,)).fetchone()
+                npc_place_name = str(pl_row["name"]) if pl_row is not None else str(npc_loc)
+                walk_hint = ""
+                try:
+                    from methuselah.navigation import find_route_plan
+                    plan = find_route_plan(self.conn, str(player["location_id"]), str(npc_loc), at_time=now, check_open=False)
+                    walk_hint = f" ({plan['total_minutes']}m away)"
+                except Exception:
+                    pass
+                raise RefusalError(
+                    resolve_person_tokens(
+                        self.conn,
+                        player["id"],
+                        f"{person_ref_token(str(npc_row['id']))} is not here right now—they are at {npc_place_name}{walk_hint}. "
+                        f"Head back to {npc_place_name} to hand this over and settle up; nothing was spent yet.",
+                    )
+                )
+            ok_cond, cond_reason = check_request_conditions(
                 self.conn,
                 npc_row,
                 rd,
@@ -5509,7 +5563,7 @@ class Engine:
                 check_schedule=False,
             )
             if not ok_cond:
-                raise RefusalError("Unknown request")
+                raise RefusalError(cond_reason or "That favour is not open right now.")
             cost = rd.get("cost") if isinstance(rd.get("cost"), dict) else {}
             reward = rd.get("reward") if isinstance(rd.get("reward"), dict) else {}
             cost_money = int(cost.get("money", 0) or 0)

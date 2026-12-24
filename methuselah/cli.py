@@ -1545,8 +1545,12 @@ def main(argv: list[str] | None = None) -> int:
                 else:
                     return _emit(False, "Usage: appointment list | appointment go [ID]", json_mode=json_mode, exit_code=1)
             elif cmd == "board":
-                pq = " ".join(args.place).strip() or None
-                data = eng.board(pq, category=args.category)
+                parts = list(args.place or [])
+                if len(parts) >= 2 and parts[0].lower() == "claim":
+                    data = eng.claim_board_item(" ".join(parts[1:]).strip())
+                else:
+                    pq = " ".join(parts).strip() or None
+                    data = eng.board(pq, category=args.category)
             elif cmd == "passerby":
                 if args.pb_cmd in (None, "meet", "name"):
                     data = eng.passerby_meet(

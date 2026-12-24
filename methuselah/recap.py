@@ -195,6 +195,81 @@ def world_changes_since(
     return list(projected.get("changes") or [])
 
 
+_AGREED_PLAN_TIME_RE = re.compile(
+    r"\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|tonight|"
+    r"this\s+evening|next\s+week|[01]?\d:[0-5]\d|at\s+(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve))\b",
+    re.IGNORECASE,
+)
+_AGREED_PLAN_EVENT_RE = re.compile(
+    r"\b(?:reading\s+hour|chess|meet|go\s+with\s+you|together|still\s+stands|works\s+well|"
+    r"see\s+you|count\s+me\s+in|i'll\s+be\s+there|i'll\s+meet|deal|plan|agreed|join\s+you)\b",
+    re.IGNORECASE,
+)
+
+
+def extract_agreed_talk_plans(
+    conn: sqlite3.Connection,
+    viewer_id: str,
+    *,
+    person_id: str | None = None,
+    limit: int = 4,
+) -> list[str]:
+    """Extract informal plans agreed in spoken exchanges (`person_exchanges`) that were never formally booked.
+
+    Strictly derived from recorded player exchanges — never invented.
+    Survives resume and long chats even after `recent_exchanges` scrolls past earlier turns.
+    """
+    if person_id:
+        rows = conn.execute(
+            """
+            SELECT person_id, player_said, npc_said, sim_time
+            FROM person_exchanges
+            WHERE player_id = ? AND person_id = ?
+            ORDER BY created_event_seq ASC
+            """,
+            (viewer_id, person_id),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            """
+            SELECT person_id, player_said, npc_said, sim_time
+            FROM person_exchanges
+            WHERE player_id = ?
+            ORDER BY created_event_seq ASC
+            """,
+            (viewer_id,),
+        ).fetchall()
+
+    plans: list[str] = []
+    seen_keys: set[tuple[str, str]] = set()
+    for r in rows:
+        pid = str(r["person_id"] or "")
+        if not pid or pid.startswith("bystander:"):
+            continue
+        ps = " ".join(str(r["player_said"] or "").strip().split())
+        ns = " ".join(str(r["npc_said"] or "").strip().split())
+        both = f"{ps} {ns}"
+        if not (_AGREED_PLAN_TIME_RE.search(both) and _AGREED_PLAN_EVENT_RE.search(both)):
+            continue
+        # Require agreement/engagement from the resident as well as the player
+        if not (_AGREED_PLAN_EVENT_RE.search(ns) or _AGREED_PLAN_TIME_RE.search(ns)):
+            continue
+        # Build a concise summary anchored to the recorded words
+        snippet = protect_player_text((ps if _AGREED_PLAN_TIME_RE.search(ps) else ns)[:150])
+        time_toks = sorted({m.group(0).lower() for m in _AGREED_PLAN_TIME_RE.finditer(both)})
+        dedup_key = (pid, " ".join(time_toks[:2]))
+        if dedup_key in seen_keys:
+            continue
+        seen_keys.add(dedup_key)
+        who = person_ref_token(pid)
+        when_short = format_human_time(str(r["sim_time"] or DEFAULT_START_TIME))
+        if person_id:
+            plans.append(f'Agreed with {who} ({when_short}): "{snippet}"')
+        else:
+            plans.append(f'Agreed with {who} ({when_short}): "{snippet}"')
+    return plans[-limit:]
+
+
 def build_recap(
     conn: sqlite3.Connection,
     viewer_id: str,
@@ -274,6 +349,10 @@ def build_recap(
     changes: list[str] = []
     seen_change_keys: set[str] = set()
     recent_actions: list[str] = []
+    seen_exchange_sigs: set[tuple[str, str]] = set()
+    detail_moments: list[tuple[str, str]] = []  # (subject_key, line)
+    earlier_person_moments: list[tuple[str, str]] = []  # (person_id, line)
+    last_doing_people: set[str] = set()
 
     for ev in hist:
         etype = ev.get("type", "")
@@ -332,16 +411,39 @@ def build_recap(
             if line not in seen_change_keys:
                 seen_change_keys.add(line)
                 changes.append(line)
+        elif etype == "person_detail_recorded":
+            raw_pid = str(p.get("person_id") or "")
+            dtxt = protect_player_text(str(p.get("text") or "").strip()[:150])
+            if dtxt:
+                if raw_pid.startswith("bystander:"):
+                    place_label = _cached_entity_name(raw_pid.split(":", 1)[1])
+                    dline = f"At {place_label}: {dtxt}"
+                else:
+                    who = _cached_entity_name(raw_pid)
+                    dline = f"With {who}: {dtxt}"
+                detail_moments.append((f"detail:{raw_pid}:{dtxt[:32].lower()}", dline))
         elif etype == "person_exchange_recorded":
-            who = _cached_entity_name(p.get("person_id"))
+            raw_pid = str(p.get("person_id") or "")
+            who = _cached_entity_name(raw_pid)
             ps = protect_player_text(str(p.get("player_said") or "").strip()[:140])
             ns = protect_player_text(str(p.get("npc_said") or "").strip()[:180])
+            sig = (str(ev.get("time") or ""), ps[:80].lower())
+            if sig in seen_exchange_sigs:
+                continue
+            seen_exchange_sigs.add(sig)
             if ps and ns:
-                recent_actions.append(f"With {who} ({when_short}): you said \"{ps}\"; they answered \"{ns}\"")
+                ex_line = f"With {who} ({when_short}): you said \"{ps}\"; they answered \"{ns}\""
             elif ns:
-                recent_actions.append(f"{who} told you ({when_short}): \"{ns}\"")
+                ex_line = f"{who} told you ({when_short}): \"{ns}\""
             elif ps:
-                recent_actions.append(f"Spoke with {who} ({when_short}): \"{ps}\"")
+                ex_line = f"Spoke with {who} ({when_short}): \"{ps}\""
+            else:
+                ex_line = ""
+            if ex_line:
+                recent_actions.append(ex_line)
+                if raw_pid and not raw_pid.startswith("bystander:"):
+                    short_m = protect_player_text((ns or ps)[:140])
+                    earlier_person_moments.append((raw_pid, f'With {who} ({when_short}): "{short_m}"'))
         elif etype == "meal_received":
             desc = protect_player_text(str(p.get("description") or "had a meal").strip())
             recent_actions.append(f"Meal ({when_short}): {desc}.")
@@ -450,6 +552,32 @@ def build_recap(
                 f"Contract '{protect_player_text(str(c['title']))}' is {c['status']} for {int(c['amount'])} scrip{share_bit}."
             )
 
+    # Recorded personal moments (Fault 5) & informal plans agreed in talk (Playcheck 3 #3)
+    doing_blob = " ".join(doing).lower()
+    moments: list[str] = []
+    seen_moment_keys: set[str] = set()
+    # 1. Include up to 2 distinct recorded personal details (e.g. lighthouse cook, paper cranes)
+    for dkey, dline in reversed(detail_moments):
+        if len(moments) >= 2:
+            break
+        if dkey not in seen_moment_keys:
+            seen_moment_keys.add(dkey)
+            moments.append(dline)
+    # 2. Include up to 2 earlier distinct-person spoken moments not already shown in `doing`
+    seen_moment_people: set[str] = set()
+    for pid_m, mline in reversed(earlier_person_moments):
+        if len(moments) >= 4:
+            break
+        if pid_m in seen_moment_people:
+            continue
+        if person_ref_token(pid_m).lower() in doing_blob:
+            continue
+        seen_moment_people.add(pid_m)
+        moments.append(mline)
+    moments.reverse()
+
+    agreed_plans = extract_agreed_talk_plans(conn, viewer_id, limit=4)
+
     # People met
     met_ids = sorted(recap_ctx.met_ids)
     people_met = [_cached_entity_name(mid) for mid in met_ids]
@@ -458,6 +586,10 @@ def build_recap(
         sentences.append("What changed: " + " ".join(changes[-6:]))
     if doing:
         sentences.append("What you were doing: " + " ".join(doing))
+    if moments:
+        sentences.append("Personal moments remembered: " + " ".join(moments))
+    if agreed_plans:
+        sentences.append("Agreed plans: " + " ".join(agreed_plans))
     if promise_lines:
         sentences.append("Promises: " + " ".join(promise_lines))
     if obligation_lines:
@@ -472,6 +604,8 @@ def build_recap(
         "bunk_nights_left": nights_left,
         "changes": changes[-8:],
         "doing": doing,
+        "moments": moments,
+        "agreed_plans": agreed_plans,
         "promises": promise_lines,
         "obligations": obligation_lines,
         "people_met": people_met,
