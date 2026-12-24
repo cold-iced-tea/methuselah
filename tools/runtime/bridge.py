@@ -15,42 +15,27 @@ from typing import Any
 
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
-ALLOWED_SUBCOMMANDS: frozenset[str] = frozenset({
-    "scene",
-    "look",
-    "people",
-    "move",
-    "wait",
-    "advance",
-    "talk",
-    "tell",
-    "record",
-    "detail",
-    "request",
-    "pay",
-    "contract",
-    "job",
-    "promise",
-    "heir",
-    "act",
-    "attempt",
-    "confirm",
-    "decline",
-    "status",
-    "recap",
-    "next",
-    "help",
-    "history",
-    "why",
-    "ledger",
-    "what",
-    "commitments",
-    "course",
-    "skills",
-    "masters",
-    "apprentice",
-})
+from methuselah.cli import all_cli_subcommands  # noqa: E402
+
+# Explicit list of CLI commands kept from the storyteller, with the reason for each.
+# Every other CLI subcommand defined in `methuselah.cli._build_parser()` is automatically allowed.
+STORYTELLER_BLOCKED_SUBCOMMANDS: dict[str, str] = {
+    "new": "Campaign creation is owned by the runner or user, never an in-play storyteller.",
+    "load": "Save loading is owned by the runner when opening or resuming a session.",
+    "brief": "Storyteller briefing exposes secret and admin notes forbidden on sealed saves.",
+    "check": "Save integrity verification is a maintenance command for the harness or user.",
+    "rebuild": "Event-log replay rebuild is a maintenance command.",
+    "unseal": "Unsealing a sealed save is a permanent post-campaign user action.",
+    "backup": "Save backups are owned by the runner and user, never by the storyteller.",
+}
+
+CLI_SUBCOMMANDS: dict[str, list[str]] = all_cli_subcommands()
+ALLOWED_SUBCOMMANDS: frozenset[str] = frozenset(
+    cmd for cmd in CLI_SUBCOMMANDS if cmd not in STORYTELLER_BLOCKED_SUBCOMMANDS
+)
 
 FORBIDDEN_TOKENS: frozenset[str] = frozenset({
     "--storyteller",
@@ -59,13 +44,7 @@ FORBIDDEN_TOKENS: frozenset[str] = frozenset({
     "--effects",
     "--recast",
     "--sealed",
-    "brief",
-    "unseal",
-    "new",
-    "backup",
-    "rebuild",
-    "check",
-    "load",
+    *STORYTELLER_BLOCKED_SUBCOMMANDS.keys(),
 })
 
 

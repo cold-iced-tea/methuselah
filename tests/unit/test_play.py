@@ -1075,6 +1075,130 @@ class TestPlaySession(unittest.TestCase):
             ok_s, _ = check_direct_command_allowed(safe_cmd, "Just checking.", agree_quote=None, verifier_fn=None)
             self.assertTrue(ok_s, f"Expected safe command {safe_cmd} allowed without verifier")
 
+    def test_cli_subcommands_partitioned_between_allowed_and_blocked(self) -> None:
+        """Every CLI subcommand must be in ALLOWED_SUBCOMMANDS or STORYTELLER_BLOCKED_SUBCOMMANDS (with a reason), and every allowed one in COMMAND_PROTOCOL."""
+        from methuselah.cli import all_cli_subcommands
+        from tools.play import COMMAND_PROTOCOL
+        from tools.runtime.bridge import ALLOWED_SUBCOMMANDS, STORYTELLER_BLOCKED_SUBCOMMANDS
+
+        cli_cmds = set(all_cli_subcommands().keys())
+        blocked_cmds = set(STORYTELLER_BLOCKED_SUBCOMMANDS.keys())
+        self.assertEqual(ALLOWED_SUBCOMMANDS & blocked_cmds, set(), "Overlap between allowed and blocked commands")
+        self.assertEqual(
+            ALLOWED_SUBCOMMANDS | blocked_cmds,
+            cli_cmds,
+            f"Drift between CLI parser and bridge command partition: missing={cli_cmds - (ALLOWED_SUBCOMMANDS | blocked_cmds)}, extra={(ALLOWED_SUBCOMMANDS | blocked_cmds) - cli_cmds}",
+        )
+        for cmd, reason in STORYTELLER_BLOCKED_SUBCOMMANDS.items():
+            self.assertTrue(str(reason).strip(), f"Blocked command {cmd!r} lacks a reason")
+        for req_cmd in ("course", "skills", "masters", "apprentice", "commitments"):
+            self.assertIn(req_cmd, ALLOWED_SUBCOMMANDS)
+        for cmd in ALLOWED_SUBCOMMANDS:
+            self.assertIn(f'["{cmd}"', COMMAND_PROTOCOL, f"Allowed command {cmd!r} missing from COMMAND_PROTOCOL")
+
+    def test_complete_engine_terms_passed_to_verifier_never_zero(self) -> None:
+        """Every guarded direct command passes complete real engine terms (pay, times, fees) to the consent verifier, never 0."""
+        from methuselah.clock import parse_duration_seconds
+        from tools.play import _direct_command_descriptor
+
+        # `until 18:00` duration parser & wait descriptor from 13:53 -> 247m until 18:00
+        self.assertEqual(parse_duration_seconds("until 18:00", now_iso="2260-08-14T13:53:00Z"), 247 * 60)
+        scene_sample: dict[str, Any] = {
+            "time": "2260-08-14T13:53:00Z",
+            "active_jobs": [
+                {
+                    "id": "dock-loading-shift",
+                    "title": "Concourse cargo loading shift",
+                    "pay": 32,
+                    "duration_hours": 4,
+                    "hours_remaining": 4,
+                    "minutes_worked": 60,
+                    "minutes_remaining": 180,
+                    "includes_meal": False,
+                    "partial_pay": True,
+                    "employer": "Amara Ndiaye",
+                }
+            ],
+            "contracts": [{"id": "c-1", "title": "Repair Loan", "amount": 200, "status": "offered"}],
+            "promises": [{"id": "prom-0001", "to": "Wanjiru Lindqvist", "text": "Return before noon", "due_at": "2260-08-15T12:00:00Z"}],
+            "people": [
+                {
+                    "id": "petra-solis",
+                    "name": "Petra Solis",
+                    "requests": [
+                        {
+                            "id": "petra-chalk-sticks",
+                            "title": "Pick up chalk sticks",
+                            "cost": {"money": 3, "minutes": 20},
+                            "reward": {"money": 20},
+                        }
+                    ],
+                }
+            ],
+            "available_here": [
+                {
+                    "kind": "course",
+                    "id": "vacuum-safety-cert",
+                    "name": "Ceres Vacuum Safety Certificate",
+                    "drill_hours": 4,
+                    "drills_done": 1,
+                    "drills_required": 2,
+                    "exam_minutes": 120,
+                    "retake_fee": 60,
+                    "command": ["course", "drill", "vacuum-safety-cert"],
+                },
+                {
+                    "kind": "teacher",
+                    "name": "Train Hull Repair with Petra Solis",
+                    "with": "Petra Solis",
+                    "skill": "hull-repair",
+                    "command": ["apprentice", "train", "appr-1"],
+                },
+            ],
+        }
+
+        # 1. `job work` MUST carry real pay (32), never 0!
+        d_work = _direct_command_descriptor(["job", "work"], scene_json=scene_sample)
+        self.assertIsNotNone(d_work)
+        self.assertEqual(classify_proposal_stakes(d_work)["pay_scrip"], 32)
+        p_work = build_verifier_prompt(d_work, "Start the four hours for 32 scrip.")
+        self.assertIn('"pay_or_reward_scrip": 32', p_work)
+
+        # 2. `wait 247m` and `wait --until 18:00` MUST carry from_time & until_time (13:53 -> 18:00)!
+        for w_argv in (["wait", "247m"], ["wait", "--until", "18:00"]):
+            d_w = _direct_command_descriptor(w_argv, scene_json=scene_sample)
+            self.assertIsNotNone(d_w)
+            self.assertEqual(d_w["from_time"], "13:53")
+            self.assertEqual(d_w["until_time"], "18:00")
+            p_w = build_verifier_prompt(d_w, "yes. wake me at 18:00")
+            self.assertIn('"until_time": "18:00"', p_w)
+
+        # 3. `job quit`, `course drill`, `course exam`, `apprentice train`, `promise break`, `request refuse`, `contract cancel`
+        d_quit = _direct_command_descriptor(["job", "quit"], scene_json=scene_sample)
+        self.assertEqual(d_quit["pay"], 32)
+        self.assertEqual(d_quit["worked_minutes"], 60)
+
+        d_drill = _direct_command_descriptor(["course", "drill", "vacuum-safety-cert"], scene_json=scene_sample)
+        self.assertEqual(d_drill["cost"]["minutes"], 240)
+        self.assertEqual(d_drill["drills_done"], 1)
+
+        d_exam = _direct_command_descriptor(["course", "exam", "vacuum-safety-cert"], scene_json=scene_sample)
+        self.assertEqual(d_exam["cost"]["money"], 60)
+        self.assertEqual(d_exam["cost"]["minutes"], 120)
+
+        d_appr = _direct_command_descriptor(["apprentice", "train", "appr-1"], scene_json=scene_sample)
+        self.assertEqual(d_appr["cost"]["minutes"], 180)
+        self.assertEqual(d_appr["master"], "Petra Solis")
+
+        d_prom = _direct_command_descriptor(["promise", "break", "prom-0001"], scene_json=scene_sample)
+        self.assertEqual(d_prom["to"], "Wanjiru Lindqvist")
+
+        d_req = _direct_command_descriptor(["request", "refuse", "petra-chalk-sticks"], scene_json=scene_sample)
+        self.assertEqual(classify_proposal_stakes(d_req)["pay_scrip"], 20)
+
+        d_con = _direct_command_descriptor(["contract", "cancel", "c-1"], scene_json=scene_sample)
+        self.assertEqual(classify_proposal_stakes(d_con)["pay_scrip"], 200)
+
 
 if __name__ == "__main__":
     unittest.main()

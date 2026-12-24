@@ -1167,7 +1167,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
     for wname in ("wait", "advance"):
         p_w = sub.add_parser(wname)
-        p_w.add_argument("duration", nargs="+")
+        p_w.add_argument("duration", nargs="*")
+        p_w.add_argument("--until", dest="until_time", default=None)
         p_w.add_argument("--through", action="store_true")
 
     p_talk = sub.add_parser("talk")
@@ -1340,6 +1341,21 @@ def _build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def all_cli_subcommands() -> dict[str, list[str]]:
+    """Introspect `_build_parser()` and return `{top_command: [nested_subcommands...]}`."""
+    parser = _build_parser()
+    out: dict[str, list[str]] = {}
+    for action in parser._actions:
+        if isinstance(action, argparse._SubParsersAction):
+            for name, subp in action.choices.items():
+                nested: list[str] = []
+                for sub_act in subp._actions:
+                    if isinstance(sub_act, argparse._SubParsersAction):
+                        nested.extend(sorted(sub_act.choices.keys()))
+                out[str(name)] = nested
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     raw_argv = list(sys.argv[1:] if argv is None else argv)
     cleaned, save_path, json_mode, storyteller = _extract_global_flags(raw_argv)
@@ -1413,7 +1429,12 @@ def main(argv: list[str] | None = None) -> int:
             elif cmd == "commitments":
                 data = eng.commitments(for_move=args.for_move, for_wait=args.for_wait)
             elif cmd in ("wait", "advance"):
-                dur_str = " ".join(args.duration) if isinstance(args.duration, list) else str(args.duration)
+                if getattr(args, "until_time", None):
+                    dur_str = f"until {args.until_time.strip()}"
+                else:
+                    dur_str = " ".join(args.duration) if isinstance(args.duration, list) else str(args.duration or "")
+                if not dur_str.strip():
+                    raise RefusalError("wait requires a duration (e.g. '30m') or --until HH:MM")
                 data = eng.wait(dur_str, through=args.through)
             elif cmd == "talk":
                 effective_topic = args.topic or args.subject
