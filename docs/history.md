@@ -27,7 +27,7 @@ The game's present is about **2180** (Kash).
 | Power | Holds | Weakness |
 |---|---|---|
 | USNA | **The future** (Kash). Minds: AI, engineering, ships. **Long life: it makes the drug, at crazy prices** (Kash) | Poor at making robots and critically dependent on Japan (Kash). Borrows from Europe (proposed). Its companies run space and the state only half controls them (proposed). |
-| Japan | Bodies: robots (Kash) | Almost no young people (proposed). |
+| Japan | Bodies: robots (Kash). Friend of America, hates China (Kash) | Very few Japanese left, and turned inward (Kash). See below. |
 | China | What was built: stations, ports, heavy industry (Kash) | Too few people and too many claims (Kash). |
 | India | Settlers and skilled labor (Kash) | Caste followed people off-world in quieter forms (proposed). |
 | African bloc | Youth, land on the equator to launch from, shares in what its people build (proposed) | Borders newly drawn and still sore (proposed). |
@@ -72,14 +72,14 @@ Proposed ways this shows in play:
 
 (Kash) The world opens in a stable state, or nearly so. We watch what players do to it. There are no tracks to follow. If the game grows, players should be able to run for office and take over the government by means that already exist in the world.
 
-## Where people live in 2180 (all proposed)
+## Where people live in 2180 (proposed, except where marked)
 
 Roughly 12 million people live off Earth.
 
 | Place | People | Who | How someone with nothing gets ahead |
 |---|---|---|---|
 | Earth orbit and the Moon | 3 million | America and China, side by side | Know a company or a ministry |
-| Mars | 5 million | American charter towns and orphaned Chinese settlements that had to merge | Claim land, keep it alive ten years, own it |
+| Mars | 5 million | The center of the space race: Indians, Americans, Arabs, Chinese and Indonesians, with a few sparse Japanese stations (Kash). See below | Claim land, keep it alive ten years, own it |
 | Ceres | 1.5 million | Descendants of Indian and African workers | Who vouches for you |
 | Vesta | 1 million | The African bloc. Settlers owned shares from the first day | Join a crew and earn a share |
 | Psyche | 50,000 | An American metal company, mostly robots | What you produce |
@@ -87,6 +87,20 @@ Roughly 12 million people live off Earth.
 | Callisto and beyond | A few thousand | Science, exiles, big bets | Survive |
 
 Ceres and Vesta drift between close neighbors and opposite sides of the Sun about every 17 years, Ceres and Mars about every 3.
+
+### Mars
+
+(Kash) Mars is the natural focus of the space race, so even small powers tried to get in, and it is the most multicultural place off Earth. India is there in a big way. Kash wants a fusion of Indian and southern Texan culture, in the spirit of The Expanse. Arabs, Indians, Americans, Chinese and Indonesians all have a real presence. The Japanese keep a few sparse, autonomous stations of their own.
+
+Proposed: nobody holds Mars. The merging of American and stranded Chinese towns becomes one local story among several. The Indian-Texan culture needs its own history, place names and speech, not a copy of The Expanse.
+
+### Japan
+
+(Kash) Japan is to robots what Switzerland is to migrant workers. A visitor almost never sees a Japanese person at work, except perhaps a manager or an executive. Robots do everything else, because so few Japanese are left. The country has turned inward and closed up. It is friendly with America and hates China. Dealing with Japan rarely means dealing with a human being.
+
+### Places may decline
+
+(Kash) A place may decline because it is disadvantaged, and some places will be taken advantage of and sucked dry. A decline caused by a fault in the simulation must be fixed.
 
 ## Starting on Earth, for the general release
 
@@ -133,5 +147,6 @@ Proposed rules: anyone a player has really met stays a full person for good, wit
 
 ## Open
 
+- Does Mars have any common government, and what do its peoples fight over?
 - What became of China's other stations?
 - Which African states lead, and which war is remembered?
