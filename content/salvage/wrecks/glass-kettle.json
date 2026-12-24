@@ -1,0 +1,155 @@
+{
+  "id": "glass-kettle",
+  "name": "The Glass Kettle",
+  "vessel_type": "Water-ice tender (18 m, Occator Tankage Co.)",
+  "orbit": "Near-orbit drift, 6h burn off Ceres",
+  "transit_hours_one_way": 6,
+  "ticket_price": 40,
+  "requires_runs_done": 0,
+  "requires_cert": false,
+  "spare_hand_eligible": true,
+  "official_filing": {
+    "docket": "SAL-2260-114",
+    "owner_of_record": "Occator Tankage Co.",
+    "summary": "Abandoned 18-metre water-ice tender. Filed as micrometeoroid puncture in main slush tank; tank blown dry before abandonment; electronics stripped; zero crew effects logged; low-yield hull scrap only.",
+    "filed_at": "2260-08-03T11:00",
+    "broker_note": "Cheap ticket—40 scrip at the Claims Exchange. Most big crews skip her because the sheet says dry tank and bare steel."
+  },
+  "sealed_truth": {
+    "real_cause": "Her relief heater failed mid-thaw, flash-freezing trapped water inside the inner manifold jacket and splitting the weld outward; the outer ballast tank still holds 4.2 bar of trapped vapor pressure.",
+    "paper_contradiction": "Occator Tankage filed the tank as blown dry and omitted the late pilot Kemi Osei's effects to avoid paying a work-death claim to her family.",
+    "owner_stakes": "Kemi Osei's family and insurer dispute whether the tender was simply abandoned equipment or a fatal equipment failure."
+  },
+  "compartments": [
+    {
+      "id": "manifold-bay",
+      "name": "Forward Manifold & Cryo-Pump Bay",
+      "visible_exterior": "A frost-sheathed valve bay forward of the main tank collar, its inspection hatch iced half-shut with white rime.",
+      "inspect_minutes": 25,
+      "inspect_skill": "hull-and-seals",
+      "inspect_basic": "Looking close at the frosted inspection plate, the weld split pushes outward rather than inward—not a rock strike—and a faint, steady hiss of trapped vapor pressure leaks around the main bonnet.",
+      "inspect_skilled": "You read the outward petal-tear on the weld and the frosted relief stem immediately: trapped water froze inside the heater jacket, and the outer manifold is still holding roughly 4 bar behind that bonnet. Cut hot without bleeding the bypass cock first and it will blow straight back at your faceplate.",
+      "hazard": {
+        "id": "trapped-vapor-pressure",
+        "tell": "Outward-split weld and a hairline frost hiss at 4.2 bar behind the main manifold bonnet.",
+        "blind_warning": "Trapped vapor pressure vents violently when cut hot without bleeding the bypass cock first.",
+        "blind_damage_scrip": 75,
+        "blind_loot_fraction": 0.3,
+        "blind_trust_delta": -10,
+        "blind_result": "The torch bites straight into a pressurized vapor pocket behind the bonnet. Boiling frost and shards of ice slam across your chest rig, cracking your visor outer pane and warping the cryo-pump housing before Sanaa hauls you clear on the tether.",
+        "lethal_if_ignored": true,
+        "lethal_result": "Ignoring the pressurized frost hiss, your torch opens the 4.2-bar jacket wide—the blowback shatters your faceplate and vents your suit before Sanaa can winch you back to the airlock."
+      },
+      "careful": {
+        "id": "bleed-and-pull",
+        "label": "Bleed the bypass cock first, then unbolt the titanium cryo-pump",
+        "minutes": 70,
+        "skill": "hull-and-seals",
+        "difficulty": 2,
+        "base_value": 240,
+        "water_tonnes": 4,
+        "summary": "You crack the bypass cock slowly until the frost plume dies to silence, then unbolt the intact titanium cryo-pump assembly clean off its bed.",
+        "skilled_notice": "Your slow bleed keeps the pump bearings ice-free; Sanaa whistles over the helmet loop and calls it a textbook pull."
+      },
+      "greedy": {
+        "id": "cut-hot",
+        "label": "Torch straight through the frozen manifold collar without bleeding",
+        "minutes": 35,
+        "skill": "hull-and-seals",
+        "difficulty": 2,
+        "base_value": 240,
+        "water_tonnes": 0,
+        "triggers_hazard": true,
+        "summary": "You skip the bypass bleed and lay the plasma cutter straight across the iced bonnet."
+      }
+    },
+    {
+      "id": "aft-tank-collar",
+      "name": "Aft Slush Tank & Propellant Collar",
+      "visible_exterior": "An insulated cylindrical tank behind the pump frame, stamped 'DRY / PURGED' in faded company paint.",
+      "inspect_minutes": 20,
+      "inspect_skill": "zero-g-rigging",
+      "inspect_basic": "Your boot magnet thuds dull and heavy against the tank skin—nothing dry sounds like that. Inside the intact bladder sits roughly twelve tonnes of clean frozen water-ice, flatly contradicting the 'blown dry' filing.",
+      "inspect_skilled": "You tap three ribs along the collar and check the mass-shift on the tether: twelve tonnes of solid, uncontaminated ice inside an intact tow bladder, with undamaged lift lugs ready for Second Thought's winch.",
+      "hazard": null,
+      "careful": {
+        "id": "rig-bladder-tow",
+        "label": "Rig tow straps cleanly and detach the whole 12-tonne water-ice bladder",
+        "minutes": 65,
+        "skill": "zero-g-rigging",
+        "difficulty": 2,
+        "base_value": 40,
+        "water_tonnes": 12,
+        "summary": "You tension four anchor straps across the intact lift lugs and transfer the entire 12-tonne frozen water bladder cleanly to Second Thought's tow rack.",
+        "skilled_notice": "Every strap seats without a millimeter of slip; Sanaa brings the tug's grapple right onto your mark."
+      },
+      "greedy": {
+        "id": "crack-and-scoop",
+        "label": "Crack the bladder seams fast to haul loose ice chunks and scrap alloy",
+        "minutes": 30,
+        "skill": "zero-g-rigging",
+        "difficulty": 1,
+        "base_value": 30,
+        "water_tonnes": 5,
+        "summary": "You slit the bladder lining to work faster; half the ice sublimates into a glittering cloud in vacuum and coats Second Thought's collar in frost, leaving less than half the water mass."
+      }
+    },
+    {
+      "id": "pilot-cubby",
+      "name": "Cramped Pilot Locker",
+      "visible_exterior": "A narrow half-height crew cubby behind the control console, latch frozen shut with a thin seam of rime.",
+      "inspect_minutes": 20,
+      "inspect_skill": "vacuum-operations",
+      "inspect_basic": "Prying the frozen latch reveals a waterproof steel tin lashed under the seat—inside sit a dated brain-scan receipt, a scratched silver watch, and a maintenance log noting the faulty relief heater, belonging to late pilot Kemi Osei.",
+      "inspect_skilled": "Under the seat you find late pilot Kemi Osei's waterproof tin: a silver watch, a dated scan receipt, and three inked lines logging the sticking relief heater two days before Occator Tankage wrote the ship off as 'abandoned dry scrap'.",
+      "hazard": null,
+      "careful": {
+        "id": "recover-locker",
+        "label": "Secure the waterproof tin and heater log carefully",
+        "minutes": 25,
+        "skill": "vacuum-operations",
+        "difficulty": 1,
+        "base_value": 35,
+        "water_tonnes": 0,
+        "summary": "You stow the waterproof tin, Kemi Osei's silver watch, and the relief-heater log page intact in your pouch—now you have to decide what to do with them.",
+        "skilled_notice": "You seal the brittle log pages flat inside a spare sample sleeve before the cabin cold cracks the ink."
+      },
+      "greedy": {
+        "id": "strip-console",
+        "label": "Strip the brass console switches and grab the tin in one sweep",
+        "minutes": 20,
+        "skill": "vacuum-operations",
+        "difficulty": 1,
+        "base_value": 55,
+        "water_tonnes": 0,
+        "summary": "You yank the brass console switches along with the waterproof tin, bending the logbook spine but keeping the silver watch and scan receipt."
+      },
+      "hidden_find": {
+        "id": "kemi-osei-tin",
+        "title": "Kemi Osei's waterproof tin & faulty-heater log",
+        "contradicts_filing": true,
+        "discovered_text": "Inside the tin are late pilot Kemi Osei's silver watch, her dated scan receipt, and a maintenance log proving the relief heater failed—exposing Occator Tankage's 'abandoned dry scrap' filing.",
+        "choices": [
+          {
+            "id": "report-and-return",
+            "label": "Turn in the tin and heater log at Claims Exchange so Kemi's family and insurer get the truth",
+            "kind": "honest",
+            "payout_scrip": 160,
+            "trust_deltas": {"sanaa-haddad": 6, "naomi-keller": 8, "petra-solis": 4},
+            "record_note": "Salvage filing SAL-2260-114 amended: Glass Kettle relief-heater failure and pilot Kemi Osei's effects logged.",
+            "summary": "Naomi Keller logs the tin and heater pages into the public claims file, amending Occator Tankage's false abandonment sheet; the family's escrow releases a 160 scrip finder's reward."
+          },
+          {
+            "id": "pocket-quietly",
+            "label": "Keep quiet on the papers and sell the silver watch and spare log hardware off-record",
+            "kind": "greedy",
+            "payout_scrip": 240,
+            "trust_deltas": {"sanaa-haddad": -8, "naomi-keller": -4},
+            "record_note": "",
+            "summary": "You leave the filing untouched as 'abandoned scrap' and move the watch and hardware privately dockside for 240 scrip cash; Sanaa notices the missing console log and goes quiet on the walk down the gangway."
+          }
+        ]
+      }
+    }
+  ]
+}

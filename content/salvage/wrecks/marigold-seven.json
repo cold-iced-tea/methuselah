@@ -1,0 +1,156 @@
+{
+  "id": "marigold-seven",
+  "name": "The Marigold Seven",
+  "vessel_type": "Independent water-and-salt hauler (24 m, Estate of Bram Verhoeven)",
+  "orbit": "High-inclination drift, 10h burn off Ceres",
+  "transit_hours_one_way": 10,
+  "ticket_price": 140,
+  "requires_runs_done": 1,
+  "requires_cert": false,
+  "cert_waives_runs": true,
+  "spare_hand_eligible": false,
+  "official_filing": {
+    "docket": "SAL-2260-141",
+    "owner_of_record": "Estate of Bram Verhoeven (in Ceres probate)",
+    "summary": "Independent hauler abandoned after main drive clutch seized. Estate in Ceres probate; insurer cleared outer hull strip ONLY (cabin sealed by probate order). Salvage ticket 140 scrip.",
+    "filed_at": "2260-08-08T09:15",
+    "broker_note": "Heavy hull with good alloy and water-shielding bladders, 140 scrip ticket. Probate order explicitly restricts salvage to the outer hull—cabin stays sealed."
+  },
+  "sealed_truth": {
+    "real_cause": "Owner Bram Verhoeven died of a stroke in his bunk while his Earth scan was eleven months stale; his Ceres copy is legally a new person cut out of probate, and a sheared bolt on the starboard attitude bottle is weeping toxic hypergolic hydrazine frost.",
+    "paper_contradiction": "The probate sheet omits the unvented hydrazine leak in the tail cage and claims the cabin holds no estate property, though Bram bolted his brass sextant, a signed letter for his Ceres copy, and 260 scrip in bearer chits inside.",
+    "owner_stakes": "Bram's Ceres copy and estranged sister are locked in a Ceres copy-law probate fight over his personal effects and logbooks."
+  },
+  "compartments": [
+    {
+      "id": "tail-thruster-cage",
+      "name": "Tail Thruster Cage & Magnetic Drive Clutch",
+      "visible_exterior": "An open truss around the main drive bell holding the seized magnetic clutch and twin attitude propellant bottles.",
+      "inspect_minutes": 25,
+      "inspect_skill": "hull-and-seals",
+      "inspect_basic": "Yellow-brown crystalline frost coats the starboard attitude-bottle flange where a mounting bolt sheared. That is weeping hypergolic fuel—any torch or grinding spark here will ignite it.",
+      "inspect_skilled": "You recognize frozen hydrazine crust immediately along the starboard bottle collar. Keep torches off and unbolt the magnetic drive clutch cold with hand wrenches, and you can pull the clutch clean without waking the bottle.",
+      "hazard": {
+        "id": "weeping-hydrazine-bottle",
+        "tell": "Yellow-brown crystalline hydrazine frost weeping around the sheared starboard attitude-bottle bolt.",
+        "blind_warning": "Cutting with a torch or sparks near weeping hypergolic frost ruptures the bottle.",
+        "blind_damage_scrip": 160,
+        "blind_loot_fraction": 0.25,
+        "blind_trust_delta": -14,
+        "blind_result": "The first spark off the cutter hits the yellow-brown crust. The starboard bottle flares orange-white in vacuum, hammering your tether, scorching the drive clutch, and coating your suit seals in toxic residue—decontamination and patch will cost 160 scrip.",
+        "lethal_if_ignored": true,
+        "lethal_result": "Striking a torch beside the known hydrazine leak ruptures the full bottle—the shockwave shreds your suit bladder and snaps your tether before Second Thought can back clear."
+      },
+      "careful": {
+        "id": "cold-unbolt-clutch",
+        "label": "Work strictly cold with hand wrenches to pull the magnetic drive clutch",
+        "minutes": 85,
+        "skill": "hull-and-seals",
+        "difficulty": 3,
+        "base_value": 520,
+        "water_tonnes": 0,
+        "summary": "Working strictly cold with hand wrenches and zero sparks, you back out every seizure bolt and float the reusable magnetic drive clutch free of the weeping bottle.",
+        "skilled_notice": "Not a millimeter of drift toward the starboard flange; Sanaa exhales over the radio and says half the yard would have walked away from that clutch."
+      },
+      "greedy": {
+        "id": "torch-cut-cage",
+        "label": "Torch-cut the whole tail truss fast to grab clutch and titanium struts together",
+        "minutes": 35,
+        "skill": "hull-and-seals",
+        "difficulty": 2,
+        "base_value": 520,
+        "water_tonnes": 0,
+        "triggers_hazard": true,
+        "summary": "You light the plasma torch to slice the entire tail truss free in one quick pass."
+      }
+    },
+    {
+      "id": "cargo-spine",
+      "name": "Cargo Spine & Water-Shielding Bladders",
+      "visible_exterior": "External structural racks lined with modular water-shielding bladders and salt-cargo tie-downs.",
+      "inspect_minutes": 20,
+      "inspect_skill": "zero-g-rigging",
+      "inspect_basic": "Clean, depressurized outer racks with fourteen tonnes of intact radiation-shielding water bladders and sound alloy rails—well inside the probate outer-strip clearance.",
+      "inspect_skilled": "Every bladder valve is frozen shut clean and the alloy tie-downs unpin without a saw; fourteen tonnes of clean shielding water plus clean structural rails.",
+      "hazard": null,
+      "careful": {
+        "id": "strip-spine-clean",
+        "label": "Unpin the alloy rails and rig all 14 tonnes of water-shielding bladders",
+        "minutes": 70,
+        "skill": "zero-g-rigging",
+        "difficulty": 2,
+        "base_value": 140,
+        "water_tonnes": 14,
+        "summary": "You unpin the alloy rails cleanly and lash all fourteen tonnes of intact water-shielding bladders to Second Thought's tow line.",
+        "skilled_notice": "Clean balance across the tow line saves fuel on the high-inclination burn home."
+      },
+      "greedy": {
+        "id": "shear-spine-fast",
+        "label": "Shear the tie-downs fast and grab the loose rails and half the bladders",
+        "minutes": 30,
+        "skill": "zero-g-rigging",
+        "difficulty": 1,
+        "base_value": 110,
+        "water_tonnes": 6,
+        "summary": "Cutting fast tears two bladder manifolds open to vacuum, cutting your water take by more than half."
+      }
+    },
+    {
+      "id": "cabin-bulkhead",
+      "name": "Sealed Cabin Bulkhead (Probate Restricted)",
+      "visible_exterior": "The crew hatch wears a fresh Ceres Probate wire seal stamped 'OUTER STRIP ONLY — DO NOT BREAK SEAL'.",
+      "inspect_minutes": 20,
+      "inspect_skill": "vacuum-operations",
+      "inspect_basic": "Peering through the frosted porthole without breaking the probate wire, you can make out a bolted brass navigation sextant on the bulkhead, a sealed leather envelope, and a small bolted cashbox.",
+      "inspect_skilled": "Through the porthole you spot Bram Verhoeven's heirloom brass sextant, a hand-addressed envelope taped to the frame for his Ceres copy, and a bolted bearer-chit box—breaking that probate wire is a choice you cannot undo.",
+      "hazard": null,
+      "careful": {
+        "id": "open-cabin-cleanly",
+        "label": "Break the probate wire and inspect the sextant, letter, and strongbox inside",
+        "minutes": 35,
+        "skill": "vacuum-operations",
+        "difficulty": 1,
+        "base_value": 0,
+        "water_tonnes": 0,
+        "summary": "You clip the probate wire and cycle the quiet cabin: inside lie Bram Verhoeven's brass sextant, a signed letter naming his Ceres copy custodian of his logbooks, and a bolted box holding 260 scrip in bearer chits.",
+        "skilled_notice": "You tag the broken probate wire and bag the sextant and letter cleanly—now you decide whether to hand them to probate or pocket them."
+      },
+      "greedy": {
+        "id": "smash-strongbox",
+        "label": "Pop the cabin hatch fast and pry the bolted strongbox and sextant straight off the wall",
+        "minutes": 20,
+        "skill": "vacuum-operations",
+        "difficulty": 1,
+        "base_value": 25,
+        "water_tonnes": 0,
+        "summary": "You snap the probate wire, pop the latch, and pry the bearer-chit box, brass sextant, and letter off the bulkhead in twenty minutes."
+      },
+      "hidden_find": {
+        "id": "verhoeven-cabin-effects",
+        "title": "Bram Verhoeven's brass sextant, letter to his copy, and 260-scrip bearer box",
+        "contradicts_filing": true,
+        "discovered_text": "Inside the probate-sealed cabin sit Bram's heirloom brass sextant, a hand-signed letter naming his Ceres copy custodian of his personal logbooks, and 260 scrip in bearer chits.",
+        "choices": [
+          {
+            "id": "return-to-probate",
+            "label": "Deliver the sextant, letter, and bearer box intact to Naomi Keller at Claims Exchange for Bram's family and copy",
+            "kind": "honest",
+            "payout_scrip": 180,
+            "trust_deltas": {"naomi-keller": 12, "sanaa-haddad": 6, "petra-solis": 4},
+            "record_note": "Probate docket SAL-2260-141 updated: Bram Verhoeven's sextant, logbook letter, and bearer chits delivered intact.",
+            "summary": "Naomi Keller's hands steady on the brass sextant; she logs the letter and bearer chits intact into probate, and the family's escrow releases a 180 scrip gratitude payment."
+          },
+          {
+            "id": "pocket-chits-and-sextant",
+            "label": "Keep the 260 scrip in bearer chits and fence the brass sextant dockside, leaving the letter behind",
+            "kind": "greedy",
+            "payout_scrip": 400,
+            "trust_deltas": {"naomi-keller": -15, "sanaa-haddad": -12, "farid-mensah": -6},
+            "record_note": "",
+            "summary": "You pocket the 260 scrip in bearer chits and move the brass sextant dockside for another 140 scrip (400 scrip total); word of the broken probate wire reaches Naomi and Sanaa, cooling both of them sharply."
+          }
+        ]
+      }
+    }
+  ]
+}

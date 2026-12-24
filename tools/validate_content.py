@@ -2515,6 +2515,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
     validate_no_duplicate_spoken_lines(people, content_dir, errors, notes)
     validate_life_threads(people, places, ships, situations, facts, errors, notes)
     validate_life_parts(content_dir, people, places, situations, facts, errors, notes)
+    validate_salvage_content(content_dir, places, people, errors, notes)
     _validate_topic_freshness(people, ships, facts, errors, notes, extra_topics_by_person)
     notes.extend(validate_recasts(situations, people, places, ships, facts, player_start, errors))
     notes.insert(
@@ -3900,6 +3901,94 @@ def _validate_topic_freshness(
                             f"freshness [{sc_name}] person '{pid}' topics[{tidx}] says stale phrase '{phrase}'"
                         )
     notes.append(f"PASS freshness: {len(scenarios)} post-ending/12w states checked ({checked} topic evaluations).")
+
+
+def validate_salvage_content(
+    content_dir: Path,
+    places: dict[str, dict[str, Any]],
+    people: dict[str, dict[str, Any]],
+    errors: list[str],
+    notes: list[str],
+) -> None:
+    """Validate content/salvage/ (water-market, yard-lots, and distinct authored wrecks)."""
+    sdir = content_dir / "salvage"
+    if not sdir.is_dir():
+        return
+    skills = load_dir(content_dir / "skills", errors) if (content_dir / "skills").is_dir() else {}
+
+    wm_path = sdir / "water-market.json"
+    if not wm_path.exists():
+        errors.append("salvage: missing water-market.json")
+    else:
+        wm = json.loads(wm_path.read_text(encoding="utf-8"))
+        if int(wm.get("base_ice_price", 0)) <= 0 or int(wm.get("base_propellant_price", 0)) <= 0:
+            errors.append("salvage/water-market.json: base prices must be positive")
+        if not isinstance(wm.get("shifts"), list) or len(wm["shifts"]) < 3:
+            errors.append("salvage/water-market.json: must define at least 3 market shifts")
+
+    yl_path = sdir / "yard-lots.json"
+    if not yl_path.exists():
+        errors.append("salvage: missing yard-lots.json")
+    else:
+        yl = json.loads(yl_path.read_text(encoding="utf-8"))
+        if yl.get("place_id") not in places:
+            errors.append(f"salvage/yard-lots.json: unknown place_id {yl.get('place_id')!r}")
+        if yl.get("supervisor_id") not in people:
+            errors.append(f"salvage/yard-lots.json: unknown supervisor_id {yl.get('supervisor_id')!r}")
+        seen_lots: set[str] = set()
+        for lot in yl.get("lots") or []:
+            lid = str(lot.get("id") or "")
+            if not ID_RE.match(lid) or lid in seen_lots:
+                errors.append(f"salvage/yard-lots.json: invalid or duplicate lot id {lid!r}")
+            seen_lots.add(lid)
+            if skills and lot.get("skill_id") not in skills:
+                errors.append(f"salvage/yard-lots.json: lot '{lid}' unknown skill_id {lot.get('skill_id')!r}")
+            for mode in ("careful", "fast"):
+                if not isinstance(lot.get(mode), dict) or int(lot[mode].get("minutes", 0)) <= 0:
+                    errors.append(f"salvage/yard-lots.json: lot '{lid}' missing valid '{mode}' block")
+
+    wrecks = load_dir(sdir / "wrecks", errors)
+    if len(wrecks) < 3:
+        errors.append(f"salvage/wrecks: expected at least 3 authored wrecks, found {len(wrecks)}")
+    seen_dockets: set[str] = set()
+    for wid, w in sorted(wrecks.items()):
+        filing = w.get("official_filing") or {}
+        docket = str(filing.get("docket") or "")
+        if not docket or docket in seen_dockets:
+            errors.append(f"salvage/wrecks/{wid}.json: missing or duplicate official_filing.docket")
+        seen_dockets.add(docket)
+        st = w.get("sealed_truth") or {}
+        if not st.get("real_cause") or not st.get("paper_contradiction"):
+            errors.append(f"salvage/wrecks/{wid}.json: sealed_truth must state real_cause and paper_contradiction")
+        comps = w.get("compartments") or []
+        if len(comps) < 2:
+            errors.append(f"salvage/wrecks/{wid}.json: must have at least 2 compartments")
+        has_find = False
+        has_hazard = False
+        for c in comps:
+            cid = str(c.get("id") or "")
+            if not ID_RE.match(cid):
+                errors.append(f"salvage/wrecks/{wid}.json: invalid compartment id {cid!r}")
+            if skills and c.get("inspect_skill") not in skills:
+                errors.append(f"salvage/wrecks/{wid}.json: compartment '{cid}' unknown inspect_skill {c.get('inspect_skill')!r}")
+            if isinstance(c.get("hazard"), dict):
+                has_hazard = True
+                if not c["hazard"].get("tell"):
+                    errors.append(f"salvage/wrecks/{wid}.json: hazard on '{cid}' must have a visible tell")
+            hf = c.get("hidden_find")
+            if isinstance(hf, dict):
+                has_find = True
+                if len(hf.get("choices") or []) < 2:
+                    errors.append(f"salvage/wrecks/{wid}.json: hidden_find on '{cid}' must offer at least 2 choices")
+                for ch in hf.get("choices") or []:
+                    for npc_id in (ch.get("trust_deltas") or {}):
+                        if npc_id not in people:
+                            errors.append(f"salvage/wrecks/{wid}.json: unknown trust_deltas person {npc_id!r}")
+        if not has_hazard:
+            errors.append(f"salvage/wrecks/{wid}.json: must include at least one telegraphed hazard")
+        if not has_find:
+            errors.append(f"salvage/wrecks/{wid}.json: must include at least one hidden_find choice")
+    notes.append(f"PASS salvage: {len(wrecks)} distinct wrecks, yard lots, and water market validated.")
 
 
 def main() -> int:
