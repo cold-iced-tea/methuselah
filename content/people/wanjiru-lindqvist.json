@@ -484,6 +484,9 @@
   "requests": [
     {
       "id": "wanjiru-dried-chili",
+      "thread": "thursday-kettle",
+      "step": 1,
+      "min_day": 0,
       "title": "Pick up crushed dock chili before evening rush",
       "when_active": {
         "days": [
@@ -509,12 +512,237 @@
         "money": 6,
         "trust_delta": 16
       },
+      "drift_after_days": 23,
       "outcomes": {
         "done": "She shakes a pinch straight into the steam and nods warmly. 'Proper heat. Six scrip, and pull up a stool.'",
         "refused": "She wipes the rail calmly. 'Mild broth won't kill anybody for one evening.'",
-        "failed": "She dips one finger into the sweet paprika and sighs. 'That's red dust, dear, not chili. Keep your scrip next time.'"
+        "failed": "She dips one finger into the sweet paprika and sighs. 'That's red dust, dear, not chili. Keep your scrip next time.'",
+        "drift": "Wanjiru ordered her own dock chili through a carrier clerk and kept her usual mild kettle rotation."
       },
-      "min_day": 0
+      "fail_effects": [
+        {
+          "type": "set_flag",
+          "flag": "wanjiru_paprika_joke",
+          "value": true
+        },
+        {
+          "type": "bystander_remark",
+          "person": "tunde-bhatt",
+          "text": "Heard somebody brought sweet paprika to Wanjiru's kettle instead of dock chili—regulars have been grinning about red dust all week.",
+          "topics": [
+            "wanjiru",
+            "chili",
+            "paprika",
+            "broth"
+          ]
+        }
+      ],
+      "drift_effects": [
+        {
+          "type": "place_notice",
+          "place": "wanjiru-counter",
+          "key": "thursday-kettle-note",
+          "text": "Chalk slip beside the kettle: Standard mild broth all week—no special Thursday chili pot."
+        }
+      ]
+    },
+    {
+      "id": "wanjiru-paprika-redemption",
+      "thread": "thursday-kettle",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "wanjiru-dried-chili",
+          "status": "failed",
+          "after_days": 4
+        }
+      ],
+      "title": "Live down the paprika blunder with real crushed chili",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "15:00",
+        "to": "19:30",
+        "place": "wanjiru-counter"
+      },
+      "pitch": "Half the counter still teases me over that sweet red dust. Bring back the actual coarse chili sack—3 scrip out, 6 back—and we call it even.",
+      "ask_player": "",
+      "cost": {
+        "money": 3,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 6,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She pinches a seed between thumb and finger and laughs once. 'Now that bites. Six scrip, and joke retired.'",
+        "refused": "She grins over the ladle. 'Fair enough—leave the spice bin to somebody with a brave nose.'",
+        "failed": "The spice clerk handed over dried onion flakes this time. 'At least onion belongs in broth—keep the coins.'"
+      }
+    },
+    {
+      "id": "wanjiru-mild-week-followup",
+      "thread": "thursday-kettle",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "wanjiru-dried-chili",
+          "status": "refused",
+          "after_days": 5
+        }
+      ],
+      "title": "Grab a fresh chili tin after Wanjiru's mild week",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "15:00",
+        "to": "19:30",
+        "place": "wanjiru-counter"
+      },
+      "pitch": "Survived a whole week of polite mild broth, and my dockers are starting to grumble. Grab that 3-scrip chili tin on your way back and I'll pay 6.",
+      "ask_player": "",
+      "cost": {
+        "money": 3,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 6,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "Steam rises sharp enough to clear sinuses across three stools. 'Right on cue. Six scrip.'",
+        "refused": "She nods easily. 'Mild week two it is—nobody's forcing your boots.'",
+        "failed": "The paper bag split near the concourse gate and half the flakes floated off in 0.03 g. 'Half a pinch is better than none.'"
+      }
+    },
+    {
+      "id": "wanjiru-algae-taste-test",
+      "thread": "thursday-kettle",
+      "step": 3,
+      "trust_min": 10,
+      "requires_any_request": [
+        {
+          "id": "wanjiru-dried-chili",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "wanjiru-paprika-redemption",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "wanjiru-mild-week-followup",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "title": "Taste-test two cheaper algae broth blends off-shift",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "15:00",
+        "to": "19:30",
+        "place": "wanjiru-counter"
+      },
+      "pitch": "Vat suppliers bumped prices again, so I boiled two cheaper test pots behind the kettle. Twenty minutes tasting both with fresh chili before Thursday rush?",
+      "ask_player": "Between the dark kelp stock and the smoky roasted mushroom blend, which belongs in Thursday's pot?",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "She jots a clean checkmark beside your pick on a greasy recipe slip. 'Honest palate beats supplier brochures every time.'",
+        "refused": "She lids both test pots cleanly. 'Fair—algae's not everyone's idea of a treat.'",
+        "failed": "You bit straight into an uncrushed chili seed on spoon one and couldn't taste a thing afterward. 'Drink the water—we'll call that vote spicy.'"
+      }
+    },
+    {
+      "id": "wanjiru-thursday-kettle-hour",
+      "thread": "thursday-kettle",
+      "step": 4,
+      "requires_request": [
+        {
+          "id": "wanjiru-algae-taste-test",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "title": "Cover one busy Thursday kettle hour beside Wanjiru",
+      "when_active": {
+        "days": [
+          "thu"
+        ],
+        "from": "15:00",
+        "to": "19:30",
+        "place": "wanjiru-counter"
+      },
+      "pitch": "First rush with the sharper Thursday broth and my kettle runner's stuck at the tram gate. One solid hour ladling bowls beside me earns 8 scrip and a pinned note behind my rail.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 60
+      },
+      "reward": {
+        "money": 8,
+        "trust_delta": 18
+      },
+      "outcomes": {
+        "done": "Not a single bowl spills as dockers clear the whole pot by seven. Wanjiru pins the stained spice card right above the end stool and taps the rail. 'Eight scrip, recipe card copy for your pocket, and that corner stool's yours whenever you're hungry.'",
+        "refused": "She ties her apron tighter with a calm nod. 'No harm—I've ladled harder rushes alone.'",
+        "failed": "A crooked lid dumped half a ladle down the counter drip-tray. 'Still cleared the line—keep your feet dry next rush.'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "wanjiru-counter",
+          "key": "thursday-kettle-note",
+          "text": "Pinned behind Wanjiru's kettle rail: Thursday Sharp Chili Kettle recipe card—regulars nod toward the named end stool."
+        },
+        {
+          "type": "grant_object",
+          "id": "wanjiru-broth-card",
+          "label": "Wanjiru's Thursday broth card",
+          "note": "A spice-dusted index card with Wanjiru's sharper Thursday broth ratios."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "amara-ndiaye",
+          "text": "Caught a bowl from Wanjiru's sharper Thursday kettle—best steam on the docks, and she actually pointed out your stool to two freight hands.",
+          "topics": [
+            "wanjiru",
+            "kettle",
+            "thursday",
+            "broth"
+          ]
+        }
+      ]
     }
   ]
 }

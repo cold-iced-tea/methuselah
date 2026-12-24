@@ -439,6 +439,9 @@
   "requests": [
     {
       "id": "tunde-mag-boot-patch",
+      "thread": "twenty-two-pallets",
+      "step": 1,
+      "min_day": 2,
       "title": "Hold a rail clamp while he glues his heel",
       "when_active": {
         "days": [
@@ -464,12 +467,325 @@
         "money": 2,
         "trust_delta": 16
       },
+      "drift_after_days": 25,
       "outcomes": {
         "done": "He stomps once against the spine—solid click! 'Nice. Two scrip, owe you a lift tip.'",
         "refused": "He grins awkwardly. 'Fine, I'll borrow Amara's knee instead.'",
-        "failed": "He takes a step and the strip curls right back up. 'Oops—moved too quick. Keep the scrip.'"
+        "failed": "He takes a step and the strip curls right back up. 'Oops—moved too quick. Keep the scrip.'",
+        "drift": "Tunde taped his peeling boot heel with cargo strip and kept pacing the concourse pallet lane alone."
       },
-      "min_day": 3
+      "drift_effects": [
+        {
+          "type": "place_notice",
+          "place": "docks-concourse",
+          "key": "tunde-gear-locker",
+          "text": "Concourse locker hook: Tunde's worn mag-boot strap hangs wrapped in fresh silver cargo tape."
+        }
+      ]
+    },
+    {
+      "id": "tunde-curled-strip-retry",
+      "thread": "twenty-two-pallets",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "tunde-mag-boot-patch",
+          "status": "failed",
+          "after_days": 3
+        }
+      ],
+      "title": "Re-glue Tunde's mag-strip without moving early",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "14:15",
+        "to": "17:30",
+        "place": "docks-concourse"
+      },
+      "pitch": "Promise I won't twitch my heel early this time. Ten minutes clamping the strip down flat—2 scrip.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 10
+      },
+      "reward": {
+        "money": 2,
+        "trust_delta": 10
+      },
+      "outcomes": {
+        "done": "Two sharp metallic clicks against the deck plate. 'Held solid! Two scrip.'",
+        "refused": "He laughs and wraps a twist of wire around the sole. 'Wired boot works too.'",
+        "failed": "The glue tube popped an air bubble and glued his lace tip to the clamp. 'Okay—maybe boots hate me.'"
+      }
+    },
+    {
+      "id": "tunde-amara-knee-followup",
+      "thread": "twenty-two-pallets",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "tunde-mag-boot-patch",
+          "status": "refused",
+          "after_days": 5
+        }
+      ],
+      "title": "Steady Tunde's spare boot clamp after shift",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "14:15",
+        "to": "17:30",
+        "place": "docks-concourse"
+      },
+      "pitch": "Amara got called off to Lift B halfway through my heel patch. Got ten minutes to hold the clamp today? Two scrip.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 10
+      },
+      "reward": {
+        "money": 2,
+        "trust_delta": 10
+      },
+      "outcomes": {
+        "done": "He tests the heel magnet with a crisp stomp. 'Locked tight. Two scrip.'",
+        "refused": "He grins easily. 'All good—I'll wedge it under a pallet.'",
+        "failed": "Glue set crooked by a hair, though the magnet still catches. 'Good enough for twenty-two pallets!'"
+      }
+    },
+    {
+      "id": "tunde-concourse-race",
+      "thread": "twenty-two-pallets",
+      "step": 3,
+      "spoken": false,
+      "scene_cue": "Halfway down Docks Concourse, Tunde clicks a borrowed stopwatch while pacing twenty-two cargo pallets against Amara's stride.",
+      "requires_present": [
+        "amara-ndiaye"
+      ],
+      "requires_any_request": [
+        {
+          "id": "tunde-mag-boot-patch",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "tunde-curled-strip-retry",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "tunde-amara-knee-followup",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "title": "Time Tunde's Wednesday pallet race against Amara",
+      "when_active": {
+        "days": [
+          "wed"
+        ],
+        "from": "08:15",
+        "to": "11:55",
+        "place": "docks-concourse"
+      },
+      "pitch": "Caught me—twenty-two pallets end to end, trying to shave four seconds off Amara's best mark. Hold the stopwatch fifteen minutes and give me an honest word afterward?",
+      "ask_player": "Be straight with me—should I jump on the next rushed hauler berth, or save concourse shifts for Chidi's 280 safety cert?",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "He catches his breath against the stanchion—two seconds off Amara's record—and looks at you seriously, waiting for your answer on the cert versus jumping ship.",
+        "refused": "He pockets the stopwatch with a grin. 'Guess I'll time myself off the concourse wall clock.'",
+        "failed": "You hit reset instead of lap on pallet twenty-one and both runners burst out laughing. 'Fine—means we owe a rematch next Wednesday.'"
+      }
+    },
+    {
+      "id": "tunde-buy-drill-gloves",
+      "thread": "twenty-two-pallets",
+      "step": 4,
+      "requires_request": [
+        {
+          "id": "tunde-concourse-race",
+          "status": "done",
+          "after_days": 5
+        }
+      ],
+      "requires_answer": {
+        "request_id": "tunde-concourse-race",
+        "matches": [
+          "cert",
+          "save",
+          "chidi",
+          "280",
+          "wait",
+          "shift",
+          "safe",
+          "stay",
+          "grind"
+        ]
+      },
+      "blocks_request": [
+        "tunde-eye-the-ramp"
+      ],
+      "closes_requests": [
+        "tunde-eye-the-ramp"
+      ],
+      "title": "Break in Tunde's new safety-cert drill gloves",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "14:15",
+        "to": "17:30",
+        "place": "docks-concourse"
+      },
+      "pitch": "Took your advice—counted my shift envelopes, set aside half toward Chidi's 280 cert, and picked up proper padded drill gloves. Fifteen minutes running valve-grip drills with me for 2 scrip?",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 2,
+        "trust_delta": 16
+      },
+      "outcomes": {
+        "done": "He snaps both padded gloves onto his locker hook with real pride. 'Clean ship berths beat rusty gambles anyway. Two scrip—and my mum hasn't stopped smiling since I told her.'",
+        "refused": "He flexes the stiff new fingers happily. 'No sweat—I'll drill on the empty hatch wheel.'",
+        "failed": "Stiff new glove cuffs fumbled the dummy latch twice before clicking shut. 'Good reason to practice before the exam!'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "docks-concourse",
+          "key": "tunde-gear-locker",
+          "text": "Concourse locker hook: A fresh pair of padded vacuum-drill gloves hangs beside Tunde's tally board, chalked for Chidi's cert exam."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "meera-bhatt",
+          "other": "$player",
+          "delta": 12,
+          "note": "Grateful you encouraged Tunde to save for his safety certificate."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "meera-bhatt",
+          "text": "Tunde came home showing off brand-new drill gloves and circling Chidi's exam dates instead of chasing rough berths. Whatever you said to him, thank you.",
+          "topics": [
+            "tunde",
+            "cert",
+            "gloves",
+            "berth"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tunde-eye-the-ramp",
+      "thread": "twenty-two-pallets",
+      "step": 4,
+      "requires_request": [
+        {
+          "id": "tunde-concourse-race",
+          "status": "done",
+          "after_days": 5
+        }
+      ],
+      "requires_answer": {
+        "request_id": "tunde-concourse-race",
+        "not_matches": [
+          "cert",
+          "save",
+          "chidi",
+          "280",
+          "wait",
+          "shift",
+          "safe",
+          "stay",
+          "grind"
+        ]
+      },
+      "blocks_request": [
+        "tunde-buy-drill-gloves"
+      ],
+      "closes_requests": [
+        "tunde-buy-drill-gloves"
+      ],
+      "title": "Double-tape Tunde's boot strap while he eyes the berth ramps",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "14:15",
+        "to": "17:30",
+        "place": "docks-concourse"
+      },
+      "pitch": "You're right—waiting months for 280 scrip while haulers slip their collars feels like watching paint dry. Fifteen minutes double-taping my old strap while I watch the south ramp?",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 2,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "He hangs the double-taped strap beside a crumpled berth handbill, eyes fixed down the corridor. 'Two scrip—next independent hull that needs strong legs, I'm ready.'",
+        "refused": "He grins crookedly and tears the tape with his teeth. 'Got it—old strap's seen worse.'",
+        "failed": "Tape tangled around the buckle pin before snapping straight. 'Messy wrap, still holds.'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "docks-concourse",
+          "key": "tunde-gear-locker",
+          "text": "Concourse locker hook: Tunde's old mag-boot strap hangs freshly double-taped beside a crumpled independent-berth handbill."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "amara-ndiaye",
+          "text": "Saw Tunde staring down the berth ramps again with a freshly double-taped boot strap—kid's itching to leap off this rock before his safety cert clears.",
+          "topics": [
+            "tunde",
+            "ramp",
+            "berth",
+            "strap"
+          ]
+        }
+      ]
     }
   ]
 }

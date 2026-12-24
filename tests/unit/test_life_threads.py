@@ -529,6 +529,381 @@ class LifeThreadsTests(unittest.TestCase):
             eng.rebuild()
             self.assertTrue(eng.check(storyteller=True)["ok"])
 
+    # ---------- Threads 3, 5, 6, 8, 9, 10, 11, 12: Every Branch Reached ----------
+
+    def test_thread_03_wanjiru_all_branches(self) -> None:
+        """Thread 3 (Wanjiru): chili -> algae taste test -> Thursday kettle hour; plus paprika fail retry & mild refusal."""
+        db = self.scratch / "t3-main.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=115, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="tue", hour=15, minute=30)
+            _do_request(eng, "wanjiru-dried-chili")
+            _advance_to_window(eng, weekday="sat", hour=16, minute=0, min_days=4)
+            _do_request(eng, "wanjiru-algae-taste-test")
+            eng.answer_person_question("wanjiru-lindqvist", text="The smoky roasted mushroom blend.")
+            _advance_to_window(eng, weekday="thu", hour=16, minute=0, min_days=4)
+            _do_request(eng, "wanjiru-thursday-kettle-hour")
+            self.assertTrue(any("Thursday Sharp Chili Kettle" in pn["text"] for pn in eng.look().get("place_notices", [])))
+            self.assertTrue(any(it["id"] == "wanjiru-broth-card" for it in eng.scene()["player"].get("items", [])))
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+        # Fail -> paprika remark + redemption; Refuse -> mild week follow-up
+        db_f = self.scratch / "t3-fail.db"
+        with Engine(db_f) as eng:
+            eng.new_campaign(seed=116, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="tue", hour=15, minute=30)
+            eng.resolve_request_direct("wanjiru-dried-chili", status="failed")
+            _advance_to_window(eng, weekday="sat", hour=16, minute=0, min_days=4)
+            _do_request(eng, "wanjiru-paprika-redemption")
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+        db_r = self.scratch / "t3-ref.db"
+        with Engine(db_r) as eng:
+            eng.new_campaign(seed=117, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="tue", hour=15, minute=30)
+            eng.resolve_request_direct("wanjiru-dried-chili", status="refused")
+            _advance_to_window(eng, weekday="sun", hour=16, minute=0, min_days=5)
+            _do_request(eng, "wanjiru-mild-week-followup")
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+    def test_thread_05_jorgen_all_branches_and_unspoken_book_cue(self) -> None:
+        """Thread 5 (Jorgen): unspoken loose paperback -> missing ending page -> bolt book box; plus fail & refuse."""
+        db = self.scratch / "t5-main.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=118, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="sat", hour=8, minute=0, min_days=4)
+            _walk_to(eng, "old-company-decks-3")
+            # Unspoken Step 1 noticed in scene, never pitched on greeting
+            self.assertIsNone(eng.talk("jorgen-maki", topic="hello").get("request"))
+            self.assertIn("jorgen-paper-book", [n["id"] for n in eng.scene().get("noticed", [])])
+            _do_request(eng, "jorgen-paper-book")
+            _advance_to_window(eng, weekday="wed", hour=8, minute=30, min_days=4)
+            _do_request(eng, "jorgen-missing-ending-page")
+            _advance_to_window(eng, weekday="mon", hour=8, minute=30, min_days=5)
+            _do_request(eng, "jorgen-bolt-book-box")
+            self.assertTrue(any("swap box" in pn["text"].lower() for pn in eng.look().get("place_notices", [])))
+            self.assertTrue(any(it["id"] == "jorgen-book-marker" for it in eng.scene()["player"].get("items", [])))
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+        for st_kind, req_next, d_wait in (("failed", "jorgen-brochure-retry", 4), ("refused", "jorgen-glossary-followup", 6)):
+            db_x = self.scratch / f"t5-{st_kind}.db"
+            with Engine(db_x) as eng:
+                eng.new_campaign(seed=119, content_dir=REAL_CONTENT, clock_mode="test")
+                _advance_to_window(eng, weekday="sat", hour=8, minute=0, min_days=4)
+                _walk_to(eng, "old-company-decks-3")
+                eng.resolve_request_direct("jorgen-paper-book", status=st_kind)
+                eng.wait(f"{d_wait}d", through=True)
+                _advance_to_window(eng, weekday="fri" if d_wait == 6 else "wed", hour=8, minute=30)
+                _do_request(eng, req_next)
+                eng.rebuild()
+                self.assertTrue(eng.check(storyteller=True)["ok"])
+
+    def test_thread_06_petra_both_apprentice_branches_and_retries(self) -> None:
+        """Thread 6 (Petra): chalk -> argon gauge -> choose apprentice (steady vs talker) -> clear bench -> cradle opens."""
+        for branch_name, ans_text, expected_req, blocked_req, expected_notice in (
+            ("steady", "Put a steady junior hand like Noor on it.", "petra-open-cradle-steady", "petra-open-cradle-talker", "steady junior apprentice"),
+            ("talker", "Hire a fast talker who brings paying clients.", "petra-open-cradle-talker", "petra-open-cradle-steady", "slick-talking rush hand"),
+        ):
+            db = self.scratch / f"t6-{branch_name}.db"
+            with Engine(db) as eng:
+                eng.new_campaign(seed=120, content_dir=REAL_CONTENT, clock_mode="test")
+                _advance_to_window(eng, weekday="sun", hour=14, minute=30, min_days=5)
+                _walk_to(eng, "repair-yard")
+                _do_request(eng, "petra-chalk-sticks")
+                _advance_to_window(eng, weekday="thu", hour=15, minute=0, min_days=4)
+                _do_request(eng, "petra-argon-gauge-check")
+                _advance_to_window(eng, weekday="mon", hour=15, minute=0, min_days=4)
+                _do_request(eng, "petra-choose-apprentice")
+                eng.answer_person_question("petra-solis", text=ans_text)
+                _advance_to_window(eng, weekday="thu", hour=15, minute=0, min_days=3)
+                _do_request(eng, "petra-clear-bay-bench")
+                _advance_to_window(eng, weekday="mon", hour=15, minute=0, min_days=4)
+                with self.assertRaises(RefusalError):
+                    eng.propose_request_do(blocked_req)
+                _do_request(eng, expected_req)
+                self.assertTrue(any(expected_notice in pn["text"].lower() for pn in eng.look().get("place_notices", [])))
+                eng.rebuild()
+                self.assertTrue(eng.check(storyteller=True)["ok"])
+
+        for st_kind, req_next, d_wait, wd in (
+            ("failed", "petra-soapstone-retry", 3, "wed"),
+            ("refused", "petra-single-cradle-reopen", 6, "sat"),
+        ):
+            db_x = self.scratch / f"t6-{st_kind}.db"
+            with Engine(db_x) as eng:
+                eng.new_campaign(seed=121, content_dir=REAL_CONTENT, clock_mode="test")
+                _advance_to_window(eng, weekday="sun", hour=14, minute=30, min_days=5)
+                _walk_to(eng, "repair-yard")
+                eng.resolve_request_direct("petra-chalk-sticks", status=st_kind)
+                _advance_to_window(eng, weekday=wd, hour=15, minute=0, min_days=d_wait)
+                _do_request(eng, req_next)
+                eng.rebuild()
+                self.assertTrue(eng.check(storyteller=True)["ok"])
+
+    def test_thread_08_sunniva_all_branches(self) -> None:
+        """Thread 8 (Sunniva): headbands -> ward tally -> stack chairs -> free inner-deck bone-scan notice; fail & refuse."""
+        db = self.scratch / "t8-main.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=122, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="mon", hour=9, minute=30, min_days=6)
+            _walk_to(eng, "clinic-spinning-ward")
+            _do_request(eng, "sunniva-soft-hairbands")
+            _advance_to_window(eng, weekday="fri", hour=10, minute=0, min_days=4)
+            _do_request(eng, "sunniva-ward-tally-dropbox")
+            _advance_to_window(eng, weekday="wed", hour=10, minute=0, min_days=5)
+            _do_request(eng, "sunniva-stack-quiet-chairs")
+            self.assertTrue(any("Free Inner-Deck Bone-Scan" in pn["text"] for pn in eng.look().get("place_notices", [])))
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+        for st_kind, req_next, d_wait, wd in (
+            ("failed", "sunniva-bands-retry", 2, "wed"),
+            ("refused", "sunniva-gauze-followup", 5, "mon"),
+        ):
+            db_x = self.scratch / f"t8-{st_kind}.db"
+            with Engine(db_x) as eng:
+                eng.new_campaign(seed=123, content_dir=REAL_CONTENT, clock_mode="test")
+                _advance_to_window(eng, weekday="mon", hour=9, minute=30, min_days=6)
+                _walk_to(eng, "clinic-spinning-ward")
+                eng.resolve_request_direct("sunniva-soft-hairbands", status=st_kind)
+                _advance_to_window(eng, weekday=wd, hour=10, minute=0, min_days=d_wait)
+                _do_request(eng, req_next)
+                eng.rebuild()
+                self.assertTrue(eng.check(storyteller=True)["ok"])
+
+    def test_thread_09_mariam_all_branches_and_departure_closes_open_request(self) -> None:
+        """Thread 9 (Mariam): cardamom -> weigh Mars pouch -> confirm Salt Ledger stamp; plus fail, refuse & departure."""
+        db = self.scratch / "t9-main.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=124, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="mon", hour=10, minute=30, min_days=6)
+            _walk_to(eng, "berths-north")
+            _do_request(eng, "mariam-cardamom-pods")
+            _advance_to_window(eng, weekday="fri", hour=11, minute=0, min_days=4)
+            _do_request(eng, "mariam-weigh-mars-pouch")
+            _advance_to_window(eng, weekday="tue", hour=11, minute=0, min_days=4)
+            _do_request(eng, "mariam-confirm-salt-stamp")
+            self.assertTrue(any("Mars orbital-mechanics term receipt" in pn["text"] for pn in eng.look().get("place_notices", [])))
+            self.assertTrue(any(it["id"] == "mariam-cardamom-tin" for it in eng.scene()["player"].get("items", [])))
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+        for st_kind, req_next, d_wait, wd in (
+            ("failed", "mariam-cinnamon-retry", 3, "thu"),
+            ("refused", "mariam-plain-water-followup", 5, "mon"),
+        ):
+            db_x = self.scratch / f"t9-{st_kind}.db"
+            with Engine(db_x) as eng:
+                eng.new_campaign(seed=125, content_dir=REAL_CONTENT, clock_mode="test")
+                _advance_to_window(eng, weekday="mon", hour=10, minute=30, min_days=6)
+                _walk_to(eng, "berths-north")
+                eng.resolve_request_direct("mariam-cardamom-pods", status=st_kind)
+                _advance_to_window(eng, weekday=wd, hour=11, minute=0, min_days=d_wait)
+                _do_request(eng, req_next)
+                eng.rebuild()
+                self.assertTrue(eng.check(storyteller=True)["ok"])
+
+        # Natural ship departure (Patient Margin leaving with Tunde aboard on Friday) closes open raised requests cleanly
+        db_dep = self.scratch / "t9-depart.db"
+        with Engine(db_dep) as eng:
+            eng.new_campaign(seed=126, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="thu", hour=14, minute=30, min_days=2)
+            _walk_to(eng, "docks-concourse")
+            eng.talk("tunde-bhatt", topic="hello")  # raises tunde-mag-boot-patch
+            st_before = eng.conn.execute(
+                "SELECT status FROM person_requests WHERE request_id = 'tunde-mag-boot-patch'"
+            ).fetchone()
+            self.assertEqual(st_before["status"], "raised")
+            # Advance past Friday 06:00 departure so Tunde boards Patient Margin naturally
+            _advance_to_window(eng, weekday="fri", hour=8, minute=0, min_days=1)
+            st_after = eng.conn.execute(
+                "SELECT status FROM person_requests WHERE request_id = 'tunde-mag-boot-patch'"
+            ).fetchone()
+            self.assertEqual(st_after["status"], "closed")
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+    def test_thread_10_amara_all_branches(self) -> None:
+        """Thread 10 (Amara): Lift B crate -> bent-reed parcel -> Saturday recital + shortcuts; plus fail & refuse."""
+        db = self.scratch / "t10-main.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=127, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="tue", hour=8, minute=30)
+            _walk_to(eng, "docks-concourse")
+            _do_request(eng, "amara-lift-parcel-swap")
+            _advance_to_window(eng, weekday="mon", hour=9, minute=0, min_days=4)
+            _do_request(eng, "amara-bent-reed-parcel")
+            _advance_to_window(eng, weekday="sat", hour=9, minute=0, min_days=3)
+            _do_request(eng, "amara-saturday-shaft-recital")
+            self.assertTrue(any("four-chord mouth-organ" in pn["text"].lower() for pn in eng.look().get("place_notices", [])))
+            self.assertTrue(any(it["id"] == "amara-lift-shortcut-map" for it in eng.scene()["player"].get("items", [])))
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+        for st_kind, req_next, d_wait, wd in (
+            ("failed", "amara-drifting-crate-retry", 3, "fri"),
+            ("refused", "amara-solo-haul-followup", 5, "mon"),
+        ):
+            db_x = self.scratch / f"t10-{st_kind}.db"
+            with Engine(db_x) as eng:
+                eng.new_campaign(seed=128, content_dir=REAL_CONTENT, clock_mode="test")
+                _advance_to_window(eng, weekday="tue", hour=8, minute=30)
+                _walk_to(eng, "docks-concourse")
+                eng.resolve_request_direct("amara-lift-parcel-swap", status=st_kind)
+                _advance_to_window(eng, weekday=wd, hour=9, minute=0, min_days=d_wait)
+                _do_request(eng, req_next)
+                eng.rebuild()
+                self.assertTrue(eng.check(storyteller=True)["ok"])
+
+    def test_thread_11_tunde_both_answer_branches_requires_present_and_retries(self) -> None:
+        """Thread 11 (Tunde): mag-boot -> unspoken Wed race (requires Amara present!) -> cert gloves vs eye ramp."""
+        def _keep_tunde_on_ceres(eng: Engine) -> None:
+            # Ground Patient Margin via Port Office on Day 0 so Tunde does not ship out on Friday
+            _advance_to_window(eng, weekday="tue", hour=8, minute=15)
+            _walk_to(eng, "old-company-decks-3")
+            eng.talk("dov-amadi", topic="I was offered your berth on Patient Margin")
+            _walk_to(eng, "port-office")
+            p_chk = eng.propose_act("check-public-filing")
+            eng.confirm(p_chk["proposal_id"], by_player="Inspect the pressurized filing")
+            p_rep = eng.propose_act("report-pressurized-inspection")
+            eng.confirm(p_rep["proposal_id"], by_player="Report the vacuum leak so Patient Margin is held")
+
+        for branch_name, ans_text, expected_req, blocked_req, expected_notice in (
+            ("cert", "Save up shifts for Chidi's 280 cert first.", "tunde-buy-drill-gloves", "tunde-eye-the-ramp", "drill gloves"),
+            ("ramp", "Take the rushed leap on the next hauler berth.", "tunde-eye-the-ramp", "tunde-buy-drill-gloves", "double-taped"),
+        ):
+            db = self.scratch / f"t11-{branch_name}.db"
+            with Engine(db) as eng:
+                eng.new_campaign(seed=129, content_dir=REAL_CONTENT, clock_mode="test")
+                _keep_tunde_on_ceres(eng)
+                _advance_to_window(eng, weekday="fri", hour=14, minute=30, min_days=3)
+                _walk_to(eng, "docks-concourse")
+                _do_request(eng, "tunde-mag-boot-patch")
+                _advance_to_window(eng, weekday="wed", hour=9, minute=0, min_days=4)
+                # Unspoken race noticed while BOTH Tunde and Amara are on Docks Concourse
+                self.assertIn("tunde-concourse-race", [n["id"] for n in eng.scene().get("noticed", [])])
+                _do_request(eng, "tunde-concourse-race")
+                eng.answer_person_question("tunde-bhatt", text=ans_text)
+                _advance_to_window(eng, weekday="mon", hour=15, minute=0, min_days=5)
+                with self.assertRaises(RefusalError):
+                    eng.propose_request_do(blocked_req)
+                _do_request(eng, expected_req)
+                self.assertTrue(any(expected_notice in pn["text"].lower() for pn in eng.look().get("place_notices", [])))
+                eng.rebuild()
+                self.assertTrue(eng.check(storyteller=True)["ok"])
+
+        for st_kind, req_next, d_wait, wd in (
+            ("failed", "tunde-curled-strip-retry", 3, "mon"),
+            ("refused", "tunde-amara-knee-followup", 5, "wed"),
+        ):
+            db_x = self.scratch / f"t11-{st_kind}.db"
+            with Engine(db_x) as eng:
+                eng.new_campaign(seed=130, content_dir=REAL_CONTENT, clock_mode="test")
+                _keep_tunde_on_ceres(eng)
+                _advance_to_window(eng, weekday="fri", hour=14, minute=30, min_days=3)
+                _walk_to(eng, "docks-concourse")
+                eng.resolve_request_direct("tunde-mag-boot-patch", status=st_kind)
+                _advance_to_window(eng, weekday=wd, hour=15, minute=0, min_days=d_wait)
+                _do_request(eng, req_next)
+                eng.rebuild()
+                self.assertTrue(eng.check(storyteller=True)["ok"])
+
+    def test_thread_12_chidi_both_tea_branches_and_retries(self) -> None:
+        """Thread 12 (Chidi): sort slips -> gasket prices -> answer ginger vs black tea urn; plus fail & refuse."""
+        for branch_name, ans_text, expected_req, blocked_req, expected_notice in (
+            ("ginger", "Stock ginger-spiced leaves for sure.", "chidi-urn-ginger", "chidi-urn-black", "ginger-spiced"),
+            ("black", "Plain bulk black tea beats everything.", "chidi-urn-black", "chidi-urn-ginger", "bulk black tea"),
+        ):
+            db = self.scratch / f"t12-{branch_name}.db"
+            with Engine(db) as eng:
+                eng.new_campaign(seed=131, content_dir=REAL_CONTENT, clock_mode="test")
+                _advance_to_window(eng, weekday="sat", hour=13, minute=30, min_days=4)
+                _walk_to(eng, "hiring-hall")
+                _do_request(eng, "chidi-chalk-update")
+                _advance_to_window(eng, weekday="wed", hour=14, minute=0, min_days=4)
+                _do_request(eng, "chidi-gasket-prices")
+                eng.answer_person_question("chidi-okonkwo", text=ans_text)
+                _advance_to_window(eng, weekday="mon", hour=14, minute=0, min_days=4)
+                with self.assertRaises(RefusalError):
+                    eng.propose_request_do(blocked_req)
+                _do_request(eng, expected_req)
+                self.assertTrue(any(expected_notice in pn["text"].lower() for pn in eng.look().get("place_notices", [])))
+                eng.rebuild()
+                self.assertTrue(eng.check(storyteller=True)["ok"])
+
+        for st_kind, req_next, d_wait, wd in (
+            ("failed", "chidi-misfiled-retry", 3, "tue"),
+            ("refused", "chidi-solo-sort-followup", 5, "thu"),
+        ):
+            db_x = self.scratch / f"t12-{st_kind}.db"
+            with Engine(db_x) as eng:
+                eng.new_campaign(seed=132, content_dir=REAL_CONTENT, clock_mode="test")
+                _advance_to_window(eng, weekday="sat", hour=13, minute=30, min_days=4)
+                _walk_to(eng, "hiring-hall")
+                eng.resolve_request_direct("chidi-chalk-update", status=st_kind)
+                _advance_to_window(eng, weekday=wd, hour=14, minute=0, min_days=d_wait)
+                _do_request(eng, req_next)
+                eng.rebuild()
+                self.assertTrue(eng.check(storyteller=True)["ok"])
+
+    def test_no_free_gain_and_requires_facts_gate(self) -> None:
+        """Requests conserve money strictly via double-entry, cannot repeat, and honor requires_facts."""
+        db = self.scratch / "no-free-gain.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=133, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="tue", hour=15, minute=30)
+            p_before = eng.brief()["public"]["player"]["money"]
+            w_before = int(
+                eng.conn.execute(
+                    "SELECT SUM(delta) AS b FROM ledger_lines WHERE account_id = 'wanjiru-lindqvist'"
+                ).fetchone()["b"]
+            )
+            res = _do_request(eng, "wanjiru-dried-chili")
+            self.assertEqual(res["cost"]["money"], 3)
+            self.assertEqual(res["reward"]["money"], 6)
+            p_after = eng.brief()["public"]["player"]["money"]
+            w_after = int(
+                eng.conn.execute(
+                    "SELECT SUM(delta) AS b FROM ledger_lines WHERE account_id = 'wanjiru-lindqvist'"
+                ).fetchone()["b"]
+            )
+            # Strict double-entry conservation: +3 player == -3 Wanjiru (zero money created)
+            self.assertEqual(p_after - p_before, 3)
+            self.assertEqual(w_before - w_after, 3)
+            # Zero-sum ledger check passes
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+            # Repeating the same request is refused
+            with self.assertRaises(RefusalError):
+                eng.propose_request_do("wanjiru-dried-chili")
+
+        # Verify requires_facts gates a request until the player actually learns the fact
+        mutated = self.scratch / "fact_gate_content"
+        shutil.copytree(REAL_CONTENT, mutated)
+        pp = mutated / "people" / "amara-ndiaye.json"
+        pd = json.loads(pp.read_text(encoding="utf-8"))
+        pd["requests"][0]["requires_facts"] = ["leocadia-same-legal-person"]
+        pp.write_text(json.dumps(pd, indent=2), encoding="utf-8")
+
+        db_f = self.scratch / "fact-gate.db"
+        with Engine(db_f) as eng:
+            eng.new_campaign(seed=134, content_dir=mutated, clock_mode="test")
+            _advance_to_window(eng, weekday="tue", hour=8, minute=30)
+            _walk_to(eng, "docks-concourse")
+            with self.assertRaises(RefusalError):
+                eng.propose_request_do("amara-lift-parcel-swap")
+            # Learn leocadia-same-legal-person by talking to Leocadia at Middle Rings Plaza
+            _walk_to(eng, "middle-rings-plaza")
+            eng.talk("leocadia-nwosu", topic="who are you")
+            _walk_to(eng, "docks-concourse")
+            res_ok = _do_request(eng, "amara-lift-parcel-swap")
+            self.assertEqual(res_ok["status"], "done")
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

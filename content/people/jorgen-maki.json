@@ -367,6 +367,11 @@
   "requests": [
     {
       "id": "jorgen-paper-book",
+      "thread": "deck-3-swap-shelf",
+      "step": 1,
+      "min_day": 4,
+      "spoken": false,
+      "scene_cue": "A battered detective paperback beside the Deck 3 tea rail is shedding loose pages while the retired deckhand tries to press the spine flat.",
       "title": "Swap a worn paperback from the plaza shelf",
       "when_active": {
         "days": [
@@ -392,12 +397,236 @@
         "money": 4,
         "trust_delta": 16
       },
+      "drift_after_days": 25,
       "outcomes": {
         "done": "He flips the cover and smiles faintly. 'Dog-eared, missing page two—perfect. Four scrip, fair trade.'",
         "refused": "He marks his page calmly. 'No rush. I've still got the glossary.'",
-        "failed": "He peers at the shiny transit brochure. 'Nice photos, no plot. Good try.'"
+        "failed": "He peers at the shiny transit brochure. 'Nice photos, no plot. Good try.'",
+        "drift": "Jorgen taped his loose detective paperback back together with cargo duct tape and reread the back glossary."
       },
-      "min_day": 4
+      "fail_effects": [
+        {
+          "type": "bystander_remark",
+          "person": "dov-amadi",
+          "text": "Jorgen showed half of Deck 3 that glossy transit brochure you brought him—nobody's had a better laugh over morning tea all month.",
+          "topics": [
+            "jorgen",
+            "book",
+            "brochure"
+          ]
+        }
+      ],
+      "drift_effects": [
+        {
+          "type": "place_notice",
+          "place": "old-company-decks-3",
+          "key": "deck-3-book-box",
+          "text": "Deck 3 tea rail: A single duct-taped detective paperback rests beside the electric kettle."
+        }
+      ]
+    },
+    {
+      "id": "jorgen-brochure-retry",
+      "thread": "deck-3-swap-shelf",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "jorgen-paper-book",
+          "status": "failed",
+          "after_days": 4
+        }
+      ],
+      "title": "Trade the transit brochure for a real detective novel",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "07:30",
+        "to": "10:00",
+        "place": "old-company-decks-3"
+      },
+      "pitch": "Whole corridor memorized the tram fares out of that glossy brochure. Bring me a real dog-eared novel off the plaza shelf—2 scrip there, 4 back—and I'll retire the joke.",
+      "ask_player": "",
+      "cost": {
+        "money": 2,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 4,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "He hefts the thick paperback approvingly. 'Actual chapters and grease stains. Four scrip.'",
+        "refused": "He chuckles quietly. 'Still good tram schedules in the brochure, I suppose.'",
+        "failed": "This one turned out to be a 2210 pump parts catalogue. 'Well—at least it has an index.'"
+      }
+    },
+    {
+      "id": "jorgen-glossary-followup",
+      "thread": "deck-3-swap-shelf",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "jorgen-paper-book",
+          "status": "refused",
+          "after_days": 6
+        }
+      ],
+      "title": "Grab any thick paperback before Jorgen finishes his glossary",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "07:30",
+        "to": "10:00",
+        "place": "old-company-decks-3"
+      },
+      "pitch": "Down to the letter W in my technical glossary. If you pass the plaza swap bench today, 2 scrip gets a real novel and I'll hand you 4.",
+      "ask_player": "",
+      "cost": {
+        "money": 2,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 4,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "He opens the crease carefully and nods. 'Saved me from memorizing valve tolerances. Four scrip.'",
+        "refused": "He pats the thin glossary calmly. 'Always got the index left.'",
+        "failed": "All the middle chapters had been torn out for scrap paper. 'Short read, then—thanks anyway.'"
+      }
+    },
+    {
+      "id": "jorgen-missing-ending-page",
+      "thread": "deck-3-swap-shelf",
+      "step": 3,
+      "requires_any_request": [
+        {
+          "id": "jorgen-paper-book",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "jorgen-brochure-retry",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "jorgen-glossary-followup",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "title": "Chase the missing ending page through the plaza stall",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "07:30",
+        "to": "10:00",
+        "place": "old-company-decks-3"
+      },
+      "pitch": "Last two pages of the mystery were ripped right before the reveal—stall clerk keeps loose sheets in a coffee tin behind the shelf. Twenty-five minutes hunting page 314 earns 2 scrip and my eternal gratitude.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 25
+      },
+      "reward": {
+        "money": 2,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "He smooths the dog-eared final page flat and chuckles softly. 'It was the harbormaster's sister all along. Two scrip—and I've got an idea for a real corridor shelf.'",
+        "refused": "He closes the book with a wry smile. 'Guess I'll invent my own ending.'",
+        "failed": "The coffee tin only held page 314 from a Martian cookbook. 'Well, now I know how to pickle turnips in low gravity.'"
+      }
+    },
+    {
+      "id": "jorgen-bolt-book-box",
+      "thread": "deck-3-swap-shelf",
+      "step": 4,
+      "requires_request": [
+        {
+          "id": "jorgen-missing-ending-page",
+          "status": "done",
+          "after_days": 5
+        }
+      ],
+      "title": "Bolt a two-shelf book box beside the Deck 3 tea rail",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "07:30",
+        "to": "10:00",
+        "place": "old-company-decks-3"
+      },
+      "pitch": "Scavenged scrap crate slats and four corner brackets—nobody on Deck 3 should have to hike to the plaza for a dry read. Two scrip for bungee cord, thirty minutes bolting a two-shelf swap box by the tea rail, 4 back.",
+      "ask_player": "",
+      "cost": {
+        "money": 2,
+        "minutes": 30
+      },
+      "reward": {
+        "money": 4,
+        "trust_delta": 16
+      },
+      "outcomes": {
+        "done": "The bungee straps hold six paperbacks snug against 0.03 g drift. Jorgen slips a notched brass cargo tag into your palm. 'Four scrip, best bookmark on Ceres, and the corridor already looks like home.'",
+        "refused": "He leans the wooden slats neatly behind his curtain. 'No hurry—brackets aren't going rusty.'",
+        "failed": "One wall anchor spun loose in the hollow bulkhead panel. 'Need a wider toggle bolt—we'll hang it clean next morning.'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "old-company-decks-3",
+          "key": "deck-3-book-box",
+          "text": "Bolted beside the Deck 3 tea rail: A neat two-shelf paperback swap box with bungee retainers and handwritten corridor notes tucked inside covers."
+        },
+        {
+          "type": "grant_object",
+          "id": "jorgen-book-marker",
+          "label": "Jorgen's brass cargo-tag bookmark",
+          "note": "A notched brass cargo tag that clips cleanly onto paperback margins in low-g."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "ravi-deshmukh",
+          "text": "Borrowed a battered travelogue out of that new Deck 3 book box—first quiet half-hour I've had without staring at folded receipts.",
+          "topics": [
+            "jorgen",
+            "books",
+            "shelf",
+            "deck 3"
+          ]
+        }
+      ]
     }
   ]
 }

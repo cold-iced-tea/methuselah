@@ -589,3 +589,36 @@ content worker should align the following JSON files with that contract:
   single slots across `job take` and situation `person_joins_crew` actions; do
   not duplicate berth wage payouts in scheduled resolution effects.
 
+---
+
+## 6. Resident Life Threads (`requests[]` in `content/people/*.json`)
+
+Multi-step resident life threads extend `requests[]` on person JSON files
+(`methuselah/details_and_requests.py`, validated by `tools/validate_content.py`):
+
+- **Gating fields**:
+  - `thread`: short thread slug; `step`: 1-based step index.
+  - `min_day`: earliest campaign day (`>= 0`; at most 2 root threads start on days 0–1).
+  - `trust_min`: minimum trust from the resident toward the player.
+  - `requires_request`: list of `{id, status ("done"|"refused"|"failed"|"closed"|"drifted"), after_days}` (all must hold).
+  - `requires_any_request`: list of `{id, status, after_days}` (at least one must hold).
+  - `requires_answer`: `{request_id, matches?: [substrings], not_matches?: [substrings]}` matching the player's recorded `request answer` text.
+  - `requires_facts`: list of fact IDs the player must know.
+  - `requires_events`: list of event types or `flag:<name>` thread flags that must have occurred.
+  - `requires_present`: list of resident IDs who must be in the same place right now.
+  - `blocks_request`: list of request IDs that, if `done`, block this step.
+  - `closes_requests`: list of request IDs closed (`status: "closed"`) when this step finishes.
+  - `spoken`: boolean (default `true`). When `false`, the resident never pitches it aloud; instead `scene_cue` is surfaced in `look`/`scene` while conditions hold.
+  - `drift_after_days`: days after campaign start (or prerequisite completion) before an untouched step resolves silently via `thread_drift` (`outcomes.drift` + `drift_effects`).
+- **Outcome effect lists** (`done_effects`, `refused_effects`, `failed_effects`, `drift_effects`):
+  - `place_notice`: `{place, key, text}` — visible in `look`/`scene` at `place`.
+  - `grant_object`: `{id, name, note}` — zero-value story object in player inventory.
+  - `introduction`: `{person, note}` — introduces another resident (`met_people`).
+  - `adjust_trust`: `{person, other ("$player" or resident id), delta, note}`.
+  - `reference`: `{issuer, skill, note}` — issues a real `reference_granted` skill reference.
+  - `bystander_remark`: `{person, text, topics?}` — spoken once when the player next talks to `person` (plain speech, never leaking unmet living full names).
+  - `set_flag`: `{key, value}` — sets a thread flag in `thread_flags`.
+  - `close_request`: `{request_id, reason}` — closes another request cleanly.
+- **Fair-favour money cap**: `reward.money <= 12`, net `reward.money - cost.money <= 8`, always moved via double-entry ledger transfer from real accounts.
+
+

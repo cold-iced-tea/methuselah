@@ -350,6 +350,9 @@
   "requests": [
     {
       "id": "sunniva-soft-hairbands",
+      "thread": "free-bone-scan",
+      "step": 1,
+      "min_day": 6,
       "title": "Pick up cotton headbands for the ward tray",
       "when_active": {
         "days": [
@@ -373,12 +376,234 @@
         "money": 4,
         "trust_delta": 18
       },
+      "drift_after_days": 27,
       "outcomes": {
         "done": "She smiles brightly and slips one onto her wrist. 'Saves every nurse on shift. Four scrip.'",
         "refused": "She waves gently. 'Not a worry—spare gauze works in a pinch.'",
-        "failed": "She tests the tight rubber band cautiously. 'Ouch—pulls hair right out. Thanks anyway.'"
+        "failed": "She tests the tight rubber band cautiously. 'Ouch—pulls hair right out. Thanks anyway.'",
+        "drift": "Sunniva made do with torn bandage strips and pushed her free inner-deck bone-scan proposal to next quarter."
       },
-      "min_day": 6
+      "drift_effects": [
+        {
+          "type": "place_notice",
+          "place": "clinic-spinning-ward",
+          "key": "free-bone-scan-card",
+          "text": "Spinning Ward intake board: Routine ring-pass scans only—community inner-deck screening remains unfunded."
+        }
+      ]
+    },
+    {
+      "id": "sunniva-bands-retry",
+      "thread": "free-bone-scan",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "sunniva-soft-hairbands",
+          "status": "failed",
+          "after_days": 2
+        }
+      ],
+      "title": "Bring soft cotton bands to replace the rubber straps",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri"
+        ],
+        "from": "09:00",
+        "to": "14:00",
+        "place": "clinic-spinning-ward"
+      },
+      "pitch": "We used those rubber bands to tie chart folders instead! If you pass the cloth tray today, soft cotton ones run 2 scrip and I'll hand you 4.",
+      "ask_player": "",
+      "cost": {
+        "money": 2,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 4,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She tests the soft knit against her palm and beams. 'Not a single pulled hair. Four scrip.'",
+        "refused": "She chuckles warmly. 'Gauze ties still hold fine.'",
+        "failed": "The knit pack turned out to be stiff elastic wrist cuffs. 'Good for holding splints, at least!'"
+      }
+    },
+    {
+      "id": "sunniva-gauze-followup",
+      "thread": "free-bone-scan",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "sunniva-soft-hairbands",
+          "status": "refused",
+          "after_days": 5
+        }
+      ],
+      "title": "Drop off fresh cotton bands before ward inventory",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri"
+        ],
+        "from": "09:00",
+        "to": "14:00",
+        "place": "clinic-spinning-ward"
+      },
+      "pitch": "Even our spare gauze roll ran thin after this morning's centrifuge turn. Two scrip at the plaza tray gets cotton headbands, 4 back here.",
+      "ask_player": "",
+      "cost": {
+        "money": 2,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 4,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She stocks the whole intake tray in neat pairs. 'Bless your timing—four scrip.'",
+        "refused": "She smiles patiently. 'All good—I'll pick some up after afternoon rotation.'",
+        "failed": "The plaza stall had only toddler-sized headbands left. 'Tiny, though the pediatric bay will love them.'"
+      }
+    },
+    {
+      "id": "sunniva-ward-tally-dropbox",
+      "thread": "free-bone-scan",
+      "step": 3,
+      "requires_any_request": [
+        {
+          "id": "sunniva-soft-hairbands",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "sunniva-bands-retry",
+          "status": "done",
+          "after_days": 4
+        },
+        {
+          "id": "sunniva-gauze-followup",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "title": "Carry Sunniva's ward usage tally to Kofi's Outer Rings drop-box",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri"
+        ],
+        "from": "09:00",
+        "to": "14:00",
+        "place": "clinic-spinning-ward"
+      },
+      "pitch": "Our bone scanner sits idle two hours every third Wednesday. Carry this clean usage tally up to Kofi's Outer Rings drop-box so Council clears a free monthly inner-deck scan afternoon?",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 25
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "She checks the stamped drop-box receipt with quiet joy. 'Kofi reads numbers faster than speeches—come back in five days and we'll clear the quiet chairs.'",
+        "refused": "She tucks the tally folder back under the counter. 'Understood—long climb up to 0.85 g if your knees are tired.'",
+        "failed": "The outer drop-box slot jammed and you had to leave the tally with the terrace porter. 'Porter knows Kofi well—it'll still reach his desk.'"
+      }
+    },
+    {
+      "id": "sunniva-stack-quiet-chairs",
+      "thread": "free-bone-scan",
+      "step": 4,
+      "requires_request": [
+        {
+          "id": "sunniva-ward-tally-dropbox",
+          "status": "done",
+          "after_days": 5
+        }
+      ],
+      "title": "Stack waiting chairs and prep two quiet clinic intake hours",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri"
+        ],
+        "from": "09:00",
+        "to": "14:00",
+        "place": "clinic-spinning-ward"
+      },
+      "pitch": "Kofi signed the pilot! Thirty minutes helping me stack chairs and clear the intake lane for walk-ins earns 4 scrip and gets the notice card up on the glass.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 30
+      },
+      "reward": {
+        "money": 4,
+        "trust_delta": 16
+      },
+      "outcomes": {
+        "done": "Eight neat chairs line the calm corridor and Sunniva tapes the blue walk-in card right beside the intake window. 'Four scrip, my first-aid reference anytime you want it, and inner-deck knees finally get checked before they crack.'",
+        "refused": "She smiles warmly and lifts a folding chair. 'No trouble—I've moved heavier things in 0.4 g.'",
+        "failed": "A stacked chair latch pinched open and clattered down the hall—luckily nobody was resting inside. 'Loudest quiet room on Ceres—still cleared the aisle!'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "clinic-spinning-ward",
+          "key": "free-bone-scan-card",
+          "text": "Spinning Ward intake board: Monthly Free Inner-Deck Bone-Scan Afternoon — open walk-ins every third Wednesday, no ring pass required."
+        },
+        {
+          "type": "reference",
+          "issuer": "sunniva-achebe",
+          "skill_id": "first-aid",
+          "note": "Sunniva vouched for your steady, careful hands during ward prep."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "sunniva-achebe",
+          "other": "kofi-venkataraman",
+          "delta": 12,
+          "note": "Kofi approved the free inner-deck bone-scan afternoon."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "ishaan-okafor",
+          "text": "Saw the new free bone-scan card up at the spinning ward—Sunniva said you carried the tally up to the Outer Rings for her. Half the air plant is putting their names down.",
+          "topics": [
+            "sunniva",
+            "clinic",
+            "scan",
+            "bone"
+          ]
+        },
+        {
+          "type": "bystander_remark",
+          "person": "kofi-venkataraman",
+          "text": "That idle-scanner tally from Spinning Ward was the cleanest budget memo I've read all quarter—approved the free inner-deck slot on the spot.",
+          "topics": [
+            "sunniva",
+            "clinic",
+            "tally",
+            "scan"
+          ]
+        }
+      ]
     }
   ]
 }
