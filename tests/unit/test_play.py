@@ -794,6 +794,221 @@ class TestPlaySession(unittest.TestCase):
         w2 = next(p for p in r2.scene_after["people"] if p.get("id") == "wanjiru-lindqvist")
         self.assertEqual(len(w2["memory"]["last_exchanges"]), 2)
 
+    def test_playcheck_clear_yes_and_five_rules_regressions(self) -> None:
+        """Playcheck handoff regressions: exact player lines from s304 T30, s301 T20/21/24-26, s303 T14, s302 T7/21."""
+        from tools.play import check_clock_regression, check_confirm_allowed, check_narration_repetition
+
+        # --- Case 1: s304 Turn 30 ("Yes, put the six scrip through" after earlier narration mentioned balance 361/427) ---
+        s304_save = self.scratch / "reg_s304.db"
+        s304_model = ScriptedModel([
+            {"commands": [["pay", "wanjiru-lindqvist", "6", "--for", "noodles"]], "narration": None},
+            {"commands": [["confirm", "prop-0001"]], "narration": None},
+            {"commands": [], "narration": "Wanjiru clips a hot bowl onto the rail for six scrip."},
+        ])
+        s304_sess = PlaySession(s304_save, model_fn=s304_model)
+        s304_sess.start_new(seed=304, player_name="Alex", clock_mode="test")
+        # Meet Wanjiru first and inject earlier narrations mentioning balance 361 and 427 scrip + "Bowl's six scrip"
+        s304_sess.bridge.run_narrator_command(["talk", "kettle", "--act", "ask", "--topic", "hello"])
+        s304_sess.shown_narrations.extend([
+            "Wanjiru settles the shift, bringing you to 361 scrip.",
+            "\"Morning,\" she says. \"Bowl's six scrip if you're hungry, water's free.\" Should I put the six scrip through to Wanjiru for the noodles, leaving you 427 scrip before you head over?",
+        ])
+        bal_before = s304_sess.bridge.get_scene()["player"]["money"]
+        r_304 = s304_sess.run_turn(
+            "Yes, put the six scrip through for the noodles. I'll eat, then head to the hiring hall and take "
+            "the freight manifest sorting—four hours at thirty-six scrip. That leaves four nights on the deck 3 "
+            "bunk, and I'll look for another open shift after the hall pays out."
+        )
+        self.assertTrue(r_304.ok)
+        self.assertFalse(any(cr.get("rejected") for cr in r_304.commands_run), r_304.commands_run)
+        self.assertEqual(r_304.scene_after["player"]["money"], bal_before - 6)
+        self.assertEqual(r_304.scene_after["pending_proposals"], [])
+
+        # --- Case 2: s301 Turns 24-26 (Free Port Office records lookup + "No fee" + clock never goes backwards) ---
+        s301_act_save = self.scratch / "reg_s301_act.db"
+        s301_act_model = ScriptedModel([
+            # Turn 1 (T24): free non-risky act confirms immediately with NO question needed!
+            {"commands": [["act", "check-public-filing"]], "narration": None},
+            {"commands": [["confirm", "prop-0001"]], "narration": None},
+            {"commands": [], "narration": "Twenty minutes at the terminal brings up Patient Margin's inspection filing."},
+        ])
+        s301_act_sess = PlaySession(s301_act_save, model_fn=s301_act_model)
+        s301_act_sess.start_new(seed=1, player_name="Alex", clock_mode="test")
+        # Move to Port Office when open (09:55) and point lead to Patient Margin's cargo door
+        s301_act_sess.bridge.run_narrator_command(["talk", "kettle", "--act", "ask", "--topic", "Patient Margin cargo door"])
+        s301_act_sess.bridge.run_narrator_command(["wait", "175m"])
+        s301_act_sess.bridge.run_narrator_command(["move", "docks-concourse"])
+        s301_act_sess.bridge.run_narrator_command(["move", "port-office"])
+        t_before_act = s301_act_sess.bridge.get_scene()["time"]
+        r_301_t24 = s301_act_sess.run_turn(
+            "I head for the Port Office to check the public hull filings on Patient Margin before I go back to Berth 14. "
+            "The deferred cargo-bay seal Petra quoted at nineteen hundred can wait on paper, not on Oyelaran's clipboard."
+        )
+        self.assertTrue(r_301_t24.ok)
+        self.assertFalse(any(cr.get("rejected") for cr in r_301_t24.commands_run), r_301_t24.commands_run)
+        self.assertGreater(r_301_t24.scene_after["time"], t_before_act)
+
+        # Also verify exact T25 and T26 lines ("No fee, twenty minutes, and I'll wait at the glass...") pass confirm gate!
+        prop_filing = {
+            "proposal_id": "prop-0006",
+            "action": "act",
+            "action_id": "check-public-filing",
+            "summary": "Pull the public inspection filing for Patient Margin at Port Office",
+            "cost": {"money": 0, "minutes": 20},
+        }
+        for line_txt in (
+            "Yes—pull the public inspection filing for Patient Margin now. Twenty minutes and no fee is fine; I want the hull record before I walk back to Oyelaran.",
+            "Yes—pull the public inspection filing for *Patient Margin* now. No fee, twenty minutes, and I'll wait at the glass until it's on the terminal.",
+        ):
+            ok_f, reason_f = check_confirm_allowed(
+                prop_filing,
+                line_txt,
+                created_this_turn=False,
+                prior_context_text="It is free of charge and takes twenty minutes.",
+            )
+            self.assertTrue(ok_f, f"Free filing blocked for {line_txt!r}: {reason_f}")
+
+        # Rule 4: Backwards clock check catches 10:15 -> 09:55 regression
+        self.assertIsNotNone(
+            check_clock_regression(
+                "The terminal screen is still blank at 09:55—no record has come up yet.",
+                scene_time="2260-08-14T10:15:00Z",
+                recent_exchanges=[{"player": "go", "narration": "At 10:15 the terminal loads."}],
+            )
+        )
+
+        # --- Case 3: s301 Turns 20 & 21 (Petra's chalk run — "clearance you don't hold" & "Stepping out now") ---
+        s301_petra_save = self.scratch / "reg_s301_petra.db"
+        s301_petra_model = ScriptedModel([
+            {"commands": [["request", "do", "petra-chalk-sticks"]], "narration": None},
+            {"commands": [["confirm", "prop-0001"]], "narration": None},
+            {"commands": [], "narration": "You fetch the box of chalk for three scrip and Petra hands over twenty."},
+        ])
+        s301_petra_sess = PlaySession(s301_petra_save, model_fn=s301_petra_model)
+        s301_petra_sess.start_new(seed=1, player_name="Alex", clock_mode="test")
+        s301_petra_sess.bridge.run_narrator_command(["wait", "30m"])
+        s301_petra_sess.bridge.run_narrator_command(["move", "docks-concourse"])
+        s301_petra_sess.bridge.run_narrator_command(["move", "repair-yard"])
+        s301_petra_sess.bridge.run_narrator_command(["talk", "petra-solis", "--act", "ask", "--topic", "need any help?"])
+        s301_petra_sess.shown_narrations.append(
+            "Fetch a box of white marking chalk from the concourse stall—three scrip there, twenty minutes there and back—and I'll pay you twenty."
+        )
+        r_petra_t20 = s301_petra_sess.run_turn(
+            "I'll fetch the chalk—three scrip at the concourse stall, twenty back. "
+            "The seal question can wait for the port inspector; I'm not asking you to stamp a clearance you don't hold."
+        )
+        self.assertTrue(r_petra_t20.ok)
+        self.assertFalse(any(cr.get("rejected") for cr in r_petra_t20.commands_run), r_petra_t20.commands_run)
+        self.assertEqual(r_petra_t20.scene_after["pending_proposals"], [])
+
+        # Also check exact T21 line against a pending prop-0005
+        prop_chalk = {
+            "proposal_id": "prop-0005",
+            "action": "request_do",
+            "summary": "Complete request 'Bring dry welding chalk sticks' for Petra Solis (costs 3 scrip, 20m, pays 20 scrip)",
+            "cost": {"money": 3, "minutes": 20},
+        }
+        ok_t21, reason_t21 = check_confirm_allowed(
+            prop_chalk,
+            '"Stepping out now—three scrip at the stall, chalk on your bench when I\'m back." I tap the quoted line once. "Same kind of errand Wanjiru paid twenty for this morning; I\'ll hold the seal question for the port inspector after."',
+            created_this_turn=False,
+            prior_context_text="three scrip out of pocket, twenty minutes round trip, and twenty scrip from me",
+        )
+        self.assertTrue(ok_t21, f"T21 blocked: {reason_t21}")
+
+        # --- Case 4: s303 Turn 14 (Sunniva headband errand completes in ONE turn across 3 command rounds!) ---
+        s303_save = self.scratch / "reg_s303.db"
+        s303_model = ScriptedModel([
+            {"commands": [["request", "list"], ["talk", "leocadia-nwosu", "--act", "say_goodbye", "--topic", "heading back to Sunniva"]], "narration": None},
+            {"commands": [["move", "clinic-spinning-ward"], ["request", "do", "sunniva-soft-hairbands"]], "narration": None},
+            {"commands": [["confirm", "prop-0001"]], "narration": None},
+            {"commands": [], "narration": "You drop the cotton bands on Sunniva's desk and she hands you fourteen scrip."},
+        ])
+        s303_sess = PlaySession(s303_save, model_fn=s303_model)
+        s303_sess.start_new(seed=303, player_name="Alex", clock_mode="test")
+        # Walk up to Spinning Ward Clinic (meet Sunniva, raise headband request), then back to Middle Rings Plaza (meet Leocadia)
+        s303_sess.bridge.run_narrator_command(["wait", "90m"])
+        s303_sess.bridge.run_narrator_command(["move", "docks-concourse"])
+        s303_sess.bridge.run_narrator_command(["move", "inner-rings-commons"])
+        s303_sess.bridge.run_narrator_command(["move", "middle-rings-plaza"])
+        s303_sess.bridge.run_narrator_command(["talk", "leocadia-nwosu", "--act", "ask", "--topic", "hello"])
+        s303_sess.bridge.run_narrator_command(["move", "clinic-spinning-ward"])
+        s303_sess.bridge.run_narrator_command(["talk", "sunniva-achebe", "--act", "ask", "--topic", "need any help?"])
+        s303_sess.bridge.run_narrator_command(["move", "middle-rings-plaza"])
+        s303_sess.shown_narrations.append(
+            "Clean cotton elastic bands are two scrip a pack at the dry-goods stall; picking one up and getting it over to Sunniva at the clinic takes twenty minutes and she'll pay 14 scrip."
+        )
+        r_303 = s303_sess.run_turn(
+            'I buy a pack of elastic bands for two scrip and head back toward the clinic. "Leocadia, I\'ll drop these '
+            'with Sunniva—she was gentle with you the morning you woke there—then I\'m due at Wanjiru\'s for the chili sack before her evening rush."'
+        )
+        self.assertTrue(r_303.ok)
+        self.assertFalse(any(cr.get("rejected") for cr in r_303.commands_run), r_303.commands_run)
+        self.assertEqual(r_303.scene_after["pending_proposals"], [])
+
+        # --- Case 5: s302 Turn 7 & Turn 21 (Scene move / job work pauses when NPC just asked the player a fresh question) ---
+        s302_save = self.scratch / "reg_s302.db"
+        s302_model = ScriptedModel([
+            # Batches talk (raises Leocadia's ask_player / counter_question) + move -> runner MUST pause move!
+            {"commands": [["talk", "photograph", "--act", "ask", "--topic", "the photograph in her coat"], ["move", "inner-rings-commons"]], "narration": None},
+            {"commands": [], "narration": "Leocadia gives her name and asks where you would go first if you woke with all your memories and none of your things."},
+        ])
+        s302_sess = PlaySession(s302_save, model_fn=s302_model)
+        s302_sess.start_new(seed=302, player_name="Alex", clock_mode="test")
+        s302_sess.bridge.run_narrator_command(["wait", "90m"])
+        s302_sess.bridge.run_narrator_command(["move", "docks-concourse"])
+        s302_sess.bridge.run_narrator_command(["move", "inner-rings-commons"])
+        s302_sess.bridge.run_narrator_command(["move", "middle-rings-plaza"])
+        r_302 = s302_sess.run_turn(
+            '"Thanks—I\'ll go through Inner Rings Commons, then." I notice the photograph in her coat and ask her name before I head that way.'
+        )
+        self.assertTrue(r_302.ok)
+        self.assertEqual(r_302.scene_after["place"]["id"], "middle-rings-plaza", "Move must pause so player can answer Leocadia's question!")
+        self.assertTrue(
+            any(cr.get("blocked_by_runner") and cr.get("command", [""])[0] == "move" for cr in r_302.commands_run),
+            r_302.commands_run,
+        )
+
+        # Also test s302 T21: job work pauses when a resident in the room just asked the player a fresh question!
+        s302_shift_save = self.scratch / "reg_s302_t21.db"
+        s302_shift_model = ScriptedModel([
+            {"commands": [["job", "take", "counter-shift"], ["talk", "wanjiru-lindqvist", "--act", "ask", "--topic", "need any help?"]], "narration": None},
+            {"commands": [["confirm", "prop-0001"], ["job", "work"]], "narration": None},
+            {"commands": [], "narration": "You sign onto the counter shift, and before you start behind the kettle, Wanjiru asks whether you plan to stay on this rock or leave on the first ship."},
+        ])
+        s302_shift_sess = PlaySession(s302_shift_save, model_fn=s302_shift_model)
+        s302_shift_sess.start_new(seed=1, player_name="Alex", clock_mode="test")
+        s302_shift_sess.bridge.run_narrator_command(["talk", "kettle", "--act", "ask", "--topic", "hello"])
+        s302_shift_sess.shown_narrations.append(
+            "Wanjiru has a four-hour counter shift open right now for 38 scrip plus a hot meal."
+        )
+        r_302_t21 = s302_shift_sess.run_turn(
+            "I'll take the four-hour counter shift for thirty-eight and a meal—put me on it now. Do you need any help with anything else before I start?"
+        )
+        self.assertTrue(r_302_t21.ok)
+        self.assertTrue(
+            any(cr.get("blocked_by_runner") and cr.get("command") == ["job", "work"] for cr in r_302_t21.commands_run),
+            f"Expected job work paused over fresh NPC question: {r_302_t21.commands_run}",
+        )
+        # Clock did NOT advance 4 hours (still before 08:00)!
+        self.assertLess(r_302_t21.scene_after["time"], "2260-08-14T08:00:00Z")
+
+        # --- Case 6: Rule 3 (Engine refusal must never be hidden behind repeating a confirmation question) ---
+        ref_issue = check_narration_repetition(
+            "The headband run isn't settled yet. Do you want to go ahead and finish it?",
+            player_line="Yes, finish it.",
+            recent_exchanges=[],
+            command_results=[{
+                "command": ["confirm", "prop-0001"],
+                "rc": 2,
+                "rejected": True,
+                "blocked_by_runner": False,
+                "output": {"ok": False, "reason": "Insufficient funds: need 5 scrip"},
+            }],
+            scene_json={"time": "2260-08-14T09:21:00Z", "people": []},
+        )
+        self.assertIsNotNone(ref_issue)
+
 
 if __name__ == "__main__":
     unittest.main()

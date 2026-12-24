@@ -52,7 +52,7 @@ from tools.runtime.models import (  # noqa: E402
 
 DEFAULT_MODEL = "gemini-helium-high"
 DEFAULT_CHAT_WINDOW = 6
-MAX_COMMAND_ROUNDS = 2
+MAX_COMMAND_ROUNDS = 4
 MAX_COMMANDS_PER_ROUND = 4
 LONG_TIME_MINUTES = 30
 LONG_WAIT_SECONDS = 3600
@@ -147,16 +147,47 @@ _RISKY_ACT_KEYWORDS_RE = re.compile(
     flags=re.IGNORECASE,
 )
 
+_NON_REFUSAL_IDIOM_RES: tuple[re.Pattern[str], ...] = (
+    re.compile(
+        r"\bno\s+(?:fee|charge|cost|scrip|money|upfront|problem|worries|doubt|rush|hurry|"
+        r"need\s+to\s+wait|time\s+spent|time\s+lost)\b",
+        flags=re.IGNORECASE,
+    ),
+    re.compile(r"\b(?:i'm|i\s+am)\s+not\s+asking\s+(?:you\s+)?to\b[^.!?;]*", flags=re.IGNORECASE),
+    re.compile(
+        r"\byou\s+(?:don't|do\s+not|won't|will\s+not)\s+(?:hold|have|own|need|keep|stamp|mind|lose)\b",
+        flags=re.IGNORECASE,
+    ),
+    re.compile(
+        r"\b(?:can|will|'ll)\s+wait\s+(?:for|at|by|here|there|until|till)\b[^.!?;]*",
+        flags=re.IGNORECASE,
+    ),
+    re.compile(r"\bnot\s+on\s+[^.!?;,]+", flags=re.IGNORECASE),
+)
+
 _REFUSAL_OR_HEDGE_RE = re.compile(
-    r"\b("
-    r"no(?!\s+(?:problem|worries|doubt|need\s+to\s+wait))|nope|nah|"
-    r"never\s*mind|forget\s+it|not\s+yet|not\s+now|don't|do\s+not|won't|will\s+not|"
-    r"hold\s+on|hold\s+off|wait\s+a\s+(?:sec|second|minute|moment)|cancel|decline|pass|skip|"
+    r"(?:"
+    r"(?:^|[.!?;,]\s*)(?:no|nope|nah)\b|"
+    r"\b(?:never\s*mind|forget\s+it|not\s+yet|not\s+now|hold\s+on|hold\s+off|"
+    r"wait\s+a\s+(?:sec|second|minute|moment)|cancel|decline|"
+    r"pass\s+on\s+(?:it|that|this|the)|skip\s+(?:it|that|this|the)|"
     r"maybe\s+later|let\s+me\s+think|i'll\s+think|thinking\s+about|considering|"
-    r"what\s+if|suppose|hypothetically|instead|refuse"
-    r")\b",
+    r"what\s+if|suppose|hypothetically|instead|refuse)\b|"
+    r"\b(?:i\s+)?(?:don't|do\s+not|won't|will\s+not)\s+"
+    r"(?:want|need|do|take|pay|buy|sign|confirm|put|pull|file|report|offer|start|go|proceed|agree)\b"
+    r")",
     flags=re.IGNORECASE,
 )
+
+
+def _line_refuses_or_hedges(line: str) -> bool:
+    """Return True when the player's line declines, cancels, or hedges on the action (ignoring idioms like 'no fee')."""
+    cleaned = (line or "").strip()
+    if not cleaned:
+        return False
+    for pat in _NON_REFUSAL_IDIOM_RES:
+        cleaned = pat.sub(" ", cleaned)
+    return bool(_REFUSAL_OR_HEDGE_RE.search(cleaned))
 
 _QUESTION_START_RE = re.compile(
     r"^\s*(?:"
@@ -171,9 +202,11 @@ _AFFIRMATIVE_RE = re.compile(
     r"yes|yeah|yep|yup|sure|ok|okay|alright|all\s+right|fine|deal|agreed|agree|"
     r"confirm|accept|go\s+ahead|do\s+it|go\s+for\s+it|proceed|sounds\s+good|"
     r"count\s+me\s+in|let's\s+do\s+it|sign\s+me\s+(?:up|on)|put\s+me\s+(?:down|on)|i'm\s+in|"
+    r"stepping\s+out|heading\s+out|on\s+my\s+way|going\s+now|"
+    r"put\s+(?:the\s+|that\s+|it\s+)?(?:[\w-]+\s+){0,2}through|pull\s+(?:the|it)|start\s+the\s+search|"
     r"both|all\s+three|pass\s+(?:both|all\s+three)|warn\s+(?:him|her|them)|"
     r"i\s+(?:want|would\s+like)\s+to\s+(?:buy|pay|tell|warn|take|do|help|fetch|grab|run|get)|"
-    r"i(?:'ll|\s+will)?\s+(?:take|work|pay|buy|order|sign|do|offer|give|tell|name|file|report|promise|extend|book|rent|warn|fetch|grab)|"
+    r"i(?:'ll|\s+will)?\s+(?:take|work|pay|buy|order|sign|do|offer|give|tell|name|file|report|promise|extend|book|rent|warn|fetch|grab|drop|bring|pick\s+up)|"
     r"take\s+(?:it|the)|pay\s+(?:it|the|her|him|them|\d)|buy\s+(?:it|a|the|him|her|them)|"
     r"get\s+(?:him|her|them)\s+a\s+(?:bowl|cup|tea|meal)|"
     r"sign\s+(?:it|the|on)|file\s+it|report\s+it|tell\s+(?:her|him|them)|"
@@ -184,8 +217,9 @@ _AFFIRMATIVE_RE = re.compile(
 
 _COMMIT_VERBS_BY_ACTION: dict[str, re.Pattern[str]] = {
     "pay": re.compile(
-        r"\b(pay|buy|order|get\s+(?:a\s+)?bowl|have\s+(?:a\s+)?bowl|bowl\s+of\s+noodles|"
-        r"grab\s+(?:a\s+)?bowl|rent|extend|renew|book|hand\s+over|slide|give|settle|cover|deal|agreed|yes|sure|ok|okay)\b",
+        r"\b(pay|buy|order|put\s+(?:the\s+|that\s+|it\s+)?(?:[\w-]+\s+){0,2}through|go\s+ahead|"
+        r"get\s+(?:a\s+)?(?:bowl|cup|tea)|have\s+(?:a\s+)?(?:bowl|cup|tea)|bowl\s+of\s+noodles|"
+        r"grab\s+(?:a\s+)?(?:bowl|cup|tea)|rent|extend|renew|book|hand\s+over|slide|give|settle|cover|deal|agreed|yes|yeah|sure|ok|okay)\b",
         flags=re.IGNORECASE,
     ),
     "job_take": re.compile(
@@ -201,7 +235,9 @@ _COMMIT_VERBS_BY_ACTION: dict[str, re.Pattern[str]] = {
     "promise_add": re.compile(r"\b(promise|swear|commit|give\s+my\s+word)\b", flags=re.IGNORECASE),
     "request_do": re.compile(
         r"\b(do\s+it|take|accept|help|find|bring|grab|fetch|look\s+for|deal|sure|yes|yeah|ok|okay|"
-        r"(?:i(?:'ll|\s+will)|let\s+me)\s+(?:do|help|grab|get|find|look|run|fetch|bring))\b",
+        r"stepping\s+out|heading\s+out|on\s+my\s+way|going\s+now|head\s+back|drop\s+(?:these|them|it|off)|"
+        r"buy\s+a\s+pack|pick(?:ing)?\s+up|deliver|go\s+ahead|put\s+(?:it|that)\s+through|"
+        r"(?:i(?:'ll|\s+will)|let\s+me)\s+(?:do|help|grab|get|find|look|run|fetch|bring|buy|drop|pick))\b",
         flags=re.IGNORECASE,
     ),
 }
@@ -438,15 +474,45 @@ def _duration_mentioned(text: str, minutes: int) -> bool:
     return False
 
 
-def _extract_explicit_scrip_amounts(text: str) -> list[int]:
-    """Extract explicit scrip amounts stated in a line (e.g. '30 scrip', 'for 45')."""
+_BALANCE_PHRASE_RES: tuple[re.Pattern[str], ...] = (
+    re.compile(
+        r"\b(?:taking\s+you\s+from\s+\d[\d,]*\s*scrip\s+down\s+to|bringing\s+you\s+to|"
+        r"brings?\s+(?:your\s+balance\s+to|you\s+to)|puts?\s+you\s+at|"
+        r"leaving(?:\s+you)?|leaves?\s+(?:me|you)|balance(?:\s+of|:)?)\s+"
+        r"(?:\d[\d,]*|[a-z]+(?:-[a-z]+)?)\s*(?:scrip\b)?",
+        flags=re.IGNORECASE,
+    ),
+    re.compile(r"\b\d[\d,]*\s*scrip\s+(?:on\s+hand|left|remaining)\b", flags=re.IGNORECASE),
+)
+
+
+def _strip_balance_phrases(text: str) -> str:
+    cleaned = text or ""
+    for pat in _BALANCE_PHRASE_RES:
+        cleaned = pat.sub(" ", cleaned)
+    return cleaned
+
+
+def _extract_explicit_scrip_amounts(text: str, *, exclude_balances: bool = True) -> list[int]:
+    """Extract explicit scrip amounts stated in a line (digits AND word numbers, excluding balances)."""
+    scope = _strip_balance_phrases(text) if exclude_balances else (text or "")
     found: list[int] = []
-    for m in re.finditer(r"(?<!\d)(\d[\d,]*)\s*scrip\b", text, flags=re.IGNORECASE):
+    for m in re.finditer(r"(?<!\d)(\d[\d,]*)\s*scrip\b", scope, flags=re.IGNORECASE):
         try:
             found.append(int(m.group(1).replace(",", "")))
         except ValueError:
             pass
-    for m in re.finditer(r"\bfor\s+(\d[\d,]*)(?!\s*(?:h|hr|hrs|hour|hours|m|min|mins|minute|minutes|d|day|days|w|wk|wks|week|weeks|night|nights))\b", text, flags=re.IGNORECASE):
+    word_pat = "|".join(sorted((re.escape(w).replace(r"\-", r"[-\s]+") for w in _WORD_TO_INT), key=len, reverse=True))
+    for m in re.finditer(rf"\b({word_pat})\s+scrip\b", scope, flags=re.IGNORECASE):
+        tok = re.sub(r"\s+", "-", m.group(1).lower())
+        val = _WORD_TO_INT.get(tok, 0)
+        if val > 0:
+            found.append(val)
+    for m in re.finditer(
+        r"\bfor\s+(\d[\d,]*)(?!\s*(?:h|hr|hrs|hour|hours|m|min|mins|minute|minutes|d|day|days|w|wk|wks|week|weeks|night|nights))\b",
+        scope,
+        flags=re.IGNORECASE,
+    ):
         try:
             found.append(int(m.group(1).replace(",", "")))
         except ValueError:
@@ -539,12 +605,13 @@ def _latest_relevant_narration_changed_terms(
         scope = " ".join(relevant_sents) if relevant_sents else text
 
         if expected_scrip > 0:
-            mentioned_scrip = _extract_explicit_scrip_amounts(scope)
-            if mentioned_scrip and expected_scrip not in mentioned_scrip:
-                return (
-                    f"Earlier narration quoted a different scrip amount ({mentioned_scrip[-1]} scrip) "
-                    f"than this proposal ({expected_scrip} scrip)."
-                )
+            if not _number_mentioned(_strip_balance_phrases(scope), expected_scrip):
+                mentioned_scrip = _extract_explicit_scrip_amounts(scope, exclude_balances=True)
+                if mentioned_scrip and expected_scrip not in mentioned_scrip:
+                    return (
+                        f"Earlier narration quoted a different scrip amount ({mentioned_scrip[-1]} scrip) "
+                        f"than this proposal ({expected_scrip} scrip)."
+                    )
         if expected_minutes >= LONG_TIME_MINUTES:
             mentioned_durs = _extract_explicit_durations_minutes(scope)
             if mentioned_durs and expected_minutes not in mentioned_durs:
@@ -610,7 +677,7 @@ def check_confirm_allowed(
 
     if proposal is None:
         # Unknown proposal metadata: require explicit affirmative agreement from the player.
-        if _REFUSAL_OR_HEDGE_RE.search(line) or _is_question_without_agreement(line):
+        if _line_refuses_or_hedges(line) or _is_question_without_agreement(line):
             return False, "Player's line did not clearly agree to confirm this pending proposal."
         if not _AFFIRMATIVE_RE.search(line):
             return False, "Player's line did not clearly agree to confirm this pending proposal."
@@ -622,13 +689,14 @@ def check_confirm_allowed(
     pay_scrip = stakes["pay_scrip"]
     minutes = stakes["minutes"]
 
-    # Always block if the player explicitly refused, negated, or hedged
-    if _REFUSAL_OR_HEDGE_RE.search(line):
+    # Always block if the player explicitly refused, negated, or hedged (ignoring harmless idioms like 'no fee')
+    if _line_refuses_or_hedges(line):
         return (
             False,
             "Player's line declines, negates, hedges, or asks to wait. Do not confirm; present the situation or decline if asked.",
         )
 
+    # Rule 2: A free, short, non-risky act needs no confirmation question at all.
     if not stakes["needs_agreement"]:
         return True, "ok"
 
@@ -675,10 +743,18 @@ def check_confirm_allowed(
         )
 
     expected_scrip = money if stakes["has_price"] else pay_scrip
-    # Check if the player's own line names a conflicting scrip amount or duration
+    valid_scrip_amounts = {expected_scrip} if expected_scrip > 0 else set()
+    if action == "request_do":
+        rew = proposal.get("reward") if isinstance(proposal.get("reward"), dict) else {}
+        if int(rew.get("money") or 0) > 0:
+            valid_scrip_amounts.add(int(rew["money"]))
+        m_rew = re.search(r"pays\s+(\d[\d,]*)\s*scrip", str(proposal.get("summary") or ""), flags=re.IGNORECASE)
+        if m_rew:
+            valid_scrip_amounts.add(int(m_rew.group(1).replace(",", "")))
+    # Check if the player's own line names a conflicting scrip amount or duration (ignoring balance figures)
     if expected_scrip > 0:
-        line_scrip = _extract_explicit_scrip_amounts(line)
-        if line_scrip and expected_scrip not in line_scrip:
+        line_scrip = _extract_explicit_scrip_amounts(line, exclude_balances=True)
+        if line_scrip and not (set(line_scrip) & valid_scrip_amounts):
             return (
                 False,
                 f"The player stated {line_scrip[-1]} scrip, but this proposal is for {expected_scrip} scrip. "
@@ -822,6 +898,118 @@ def _norm_words(sentence: str) -> set[str]:
     return {w for w in re.findall(r"[a-z0-9]+", sentence.lower()) if len(w) >= 3}
 
 
+_CURRENT_TIME_RE = re.compile(
+    r"\b(?:it(?:'s|\s+is)\s+|clock\s+(?:reads|shows|is\s+at|hits|reaches|stands\s+at)\s+|"
+    r"arrives?\s+at\s+|reaches?\s+[^.?!;\n]{0,40}\s+at\s+|brings?\s+you\s+[^.?!;\n]{0,40}\s+at\s+|"
+    r"puts?\s+you\s+[^.?!;\n]{0,40}\s+at\s+|still\s+blank\s+at\s+|back\s+at\s+)"
+    r"(\d{1,2}):(\d{2})\b",
+    flags=re.IGNORECASE,
+)
+
+
+def _hhmm_to_minutes(hhmm: str) -> int | None:
+    m = re.match(r"^(\d{1,2}):(\d{2})$", hhmm.strip())
+    if not m:
+        return None
+    h, mn = int(m.group(1)), int(m.group(2))
+    if 0 <= h <= 23 and 0 <= mn <= 59:
+        return h * 60 + mn
+    return None
+
+
+def check_clock_regression(
+    narration: str,
+    *,
+    scene_time: str,
+    recent_exchanges: list[dict[str, str]],
+) -> str | None:
+    """Rule 4: The time told to the player must never go backwards or contradict `<SCENE>['time']`."""
+    cand = (narration or "").strip()
+    if not cand or not scene_time or len(scene_time) < 16:
+        return None
+    actual_hhmm = scene_time[11:16]
+    actual_mins = _hhmm_to_minutes(actual_hhmm)
+    if actual_mins is None:
+        return None
+
+    # Ignore conditional/future phrasing ("putting the clock at 10:15", "reaching 10:15", "open until 19:00")
+    stated_now: list[tuple[str, int]] = []
+    for m in _CURRENT_TIME_RE.finditer(cand):
+        prefix = cand[max(0, m.start() - 30) : m.start()].lower()
+        if re.search(r"\b(?:would|will|putting|reach(?:ing)?|until|by|before|wake|due|open)\b", prefix):
+            continue
+        hhmm = f"{int(m.group(1)):02d}:{m.group(2)}"
+        mins = _hhmm_to_minutes(hhmm)
+        if mins is not None:
+            stated_now.append((hhmm, mins))
+    if not stated_now:
+        return None
+
+    # If the narration explicitly states a current clock time that disagrees with the real scene time:
+    for hhmm, mins in stated_now:
+        if abs(mins - actual_mins) > 1 and not (mins > actual_mins + 600):
+            return (
+                f"Stated current time {hhmm} contradicts the real scene clock ({actual_hhmm}). "
+                f"State only the real current time ({actual_hhmm}) and never let the clock go backwards."
+            )
+
+    # Also ensure we don't state a current clock time earlier than a current time stated in the immediately prior turn
+    # on the same day (unless the real clock actually crossed midnight).
+    if recent_exchanges:
+        prev_narr = str(recent_exchanges[-1].get("narration") or "")
+        for pm in _CURRENT_TIME_RE.finditer(prev_narr):
+            prefix = prev_narr[max(0, pm.start() - 30) : pm.start()].lower()
+            if re.search(r"\b(?:would|will|putting|reach(?:ing)?|until|by|before|wake|due|open)\b", prefix):
+                continue
+            prev_hhmm = f"{int(pm.group(1)):02d}:{pm.group(2)}"
+            prev_mins = _hhmm_to_minutes(prev_hhmm)
+            if prev_mins is not None:
+                for hhmm, mins in stated_now:
+                    # Same-day backwards jump (e.g. 10:15 -> 09:55), excluding overnight rollover (e.g. 22:00 -> 06:30)
+                    if 0 < (prev_mins - mins) < 360:
+                        return (
+                            f"Stated current time {hhmm} moved backwards from previously stated time {prev_hhmm} "
+                            f"(real clock is {actual_hhmm}). Never let the stated clock go backwards."
+                        )
+    return None
+
+
+def _extract_fresh_npc_question(
+    talk_data: dict[str, Any],
+    *,
+    already_raised_questions: set[tuple[str, str]],
+) -> dict[str, str] | None:
+    """Rule 5: detect when a `talk` call just caused an NPC to ask the player a fresh question."""
+    pinfo = talk_data.get("person") if isinstance(talk_data.get("person"), dict) else {}
+    pid = str(pinfo.get("id") or "")
+    pname = str(pinfo.get("name") or pid or "Someone")
+    answered_qs = {
+        str(a.get("question") or "").strip()
+        for a in (pinfo.get("remembered_answers") or [])
+        if isinstance(a, dict)
+    }
+    req = talk_data.get("request")
+    if isinstance(req, dict):
+        ask_q = str(req.get("ask_player") or "").strip()
+        spoken_blob = " ".join(
+            str(t.get("says") or "") for t in (talk_data.get("topics") or []) if isinstance(t, dict)
+        )
+        voiced_now = bool(ask_q and ask_q in spoken_blob)
+        if (
+            ask_q
+            and ask_q not in answered_qs
+            and (voiced_now or (pid, ask_q) not in already_raised_questions)
+            and str(req.get("status") or "") not in ("done", "refused", "failed")
+        ):
+            return {"person_id": pid, "person": pname, "question": ask_q}
+    rb = talk_data.get("refusal_beat")
+    if isinstance(rb, dict) and rb.get("kind") in ("ask_player", "counter_question"):
+        q = str(rb.get("question") or rb.get("cue") or "").strip()
+        if q and q not in answered_qs and (pid, q) not in already_raised_questions:
+            return {"person_id": pid, "person": pname, "question": q}
+    return None
+
+
 def check_narration_repetition(
     narration: str,
     *,
@@ -830,10 +1018,39 @@ def check_narration_repetition(
     command_results: list[dict[str, Any]],
     scene_json: dict[str, Any],
 ) -> str | None:
-    """Fifteenth Part 3: detect repeated sentences, re-introductions, or repeated unsolicited tariffs."""
+    """Fifteenth Part 3 & Playcheck Rules 3-4: detect repeated sentences, re-introductions,
+    unsolicited opening hours/tariffs, hidden engine refusals, or backwards clocks.
+    """
     cand = (narration or "").strip()
     if not cand:
         return None
+
+    # Rule 3: Never hide an actual engine refusal behind repeating the same confirmation question
+    engine_refusals = [
+        str((cr.get("output") or {}).get("reason") or "")
+        for cr in command_results
+        if cr.get("rc", 0) != 0 and not cr.get("blocked_by_runner")
+    ]
+    if engine_refusals:
+        hides_refusal_re = re.compile(
+            r"\b(?:do\s+you\s+want\s+(?:me\s+|him\s+|her\s+)?to\s+(?:go\s+ahead|pull|put|finish)|"
+            r"should\s+i\s+put\b|say\s+the\s+word\s+if\s+you)\b",
+            flags=re.IGNORECASE,
+        )
+        if hides_refusal_re.search(cand):
+            return (
+                f"Engine refused a command ({engine_refusals[0]}). Tell the player plainly that it did not happen "
+                "and why — never hide a refusal behind repeating a confirmation question."
+            )
+
+    # Rule 4: The time told to the player must never go backwards or contradict the real clock
+    clock_issue = check_clock_regression(
+        cand,
+        scene_time=str(scene_json.get("time") or ""),
+        recent_exchanges=recent_exchanges,
+    )
+    if clock_issue is not None:
+        return clock_issue
 
     prior_texts: list[str] = [
         str(ex.get("narration") or "") for ex in recent_exchanges if ex.get("narration")
@@ -966,7 +1183,13 @@ Rules:
    - Batch independent commands (such as multi-hop `move` steps) in one `commands` array to avoid extra rounds. Do NOT call `talk` for a passing goodbye ("Thanks, I head out") unless the player asks a question or engages the person.
    - When a listed `act` already covers a conversation or warning (e.g. `warn-applicant`), do NOT also queue redundant `tell` proposals for the same facts on the same turn.
    - Do NOT volunteer unrelated jobs, exits, or unrequested `scene.actions` as unsolicited hints.
-   - If the player has already been shown a shift's hours and pay (or a proposal's terms) in the opening or any earlier narration, and now clearly agrees to take and start it (e.g., "I'll take the four hours here", "Put me on it now"), propose, confirm, AND run `["job", "work"]` in the same turn (across follow-up command rounds) so the player never has to accept the same shift twice or three times. Pause before `job work` only if the player asked to hold off / asked when they can start, or if the hours/pay were not shown yet.
+   - **A clear yes goes through on this turn (Rules 1–5):**
+     1. When the player says yes to what was asked (together with any plain extra), carry it out in this turn across follow-up command rounds — NEVER ask a second time unless the price or time genuinely changed (and then state what changed).
+     2. A free, short, non-risky `act` (like pulling a public terminal filing) or a small named purchase whose price the player already knows needs NO confirmation question at all — propose and confirm it in the same turn.
+     3. If the engine refuses a command (`ok: false`), tell the player plainly that it did not happen and why; NEVER hide a refusal behind repeating the same confirmation question.
+     4. State ONLY the actual current time from `<SCENE>` (`time`) when telling the player what time it is; NEVER state a future post-action time before the command has succeeded, and NEVER let the stated clock go backwards.
+     5. If a resident just asked the player a fresh question during `talk`, stay in the scene and let the player answer BEFORE moving to another room or running a multi-hour shift.
+   - If the player has already been shown a shift's hours and pay (or a proposal's terms) in the opening or any earlier narration, and now clearly agrees to take and start it (e.g., "I'll take the four hours here", "Put me on it now"), propose, confirm, AND run `["job", "work"]` in the same turn (across follow-up command rounds) so the player never has to accept the same shift twice or three times. Pause before `job work` only if the player asked to hold off / asked when they can start, if a resident here just asked the player a fresh question, or if the hours/pay were not shown yet.
    - When `talk` returns `refusal_beat`, follow its `kind` (`joke`, `price`, `counter_question`, `manner_shift`, `offer_request`, `ask_player`, `offer_subject`, `leave`): never give more than one flat refusal from the same person in a conversation.
    - When `talk` returns a `request` (with `pitch` and `ask_player`), let the resident raise it naturally in voice; when `people[*].details` or `remembered_answers` appear in `<SCENE>`, keep them true.
    - When pausing to ask about an unshown or changed commitment, state exact scrip prices, durations, deadlines, and clock-advance warnings clearly in natural prose.
@@ -1655,6 +1878,20 @@ class PlaySession:
             narration: str | None = None
             failure_reason: str | None = None
 
+            # Rule 5: track questions already raised BEFORE this turn so we only pause on fresh NPC questions
+            already_raised_questions: set[tuple[str, str]] = set()
+            for p_item in scene_before.get("people") or []:
+                if not isinstance(p_item, dict):
+                    continue
+                p_id = str(p_item.get("id") or "")
+                for req_item in p_item.get("requests") or []:
+                    if isinstance(req_item, dict) and req_item.get("ask_player"):
+                        already_raised_questions.add((p_id, str(req_item["ask_player"]).strip()))
+                for ans_item in p_item.get("remembered_answers") or []:
+                    if isinstance(ans_item, dict) and ans_item.get("question"):
+                        already_raised_questions.add((p_id, str(ans_item["question"]).strip()))
+            fresh_npc_question: dict[str, str] | None = None
+
             for round_idx in range(self.max_rounds + 1):
                 must_narrate = round_idx == self.max_rounds
                 confirm_guidance = (
@@ -1812,6 +2049,33 @@ class PlaySession:
                 if cmds and not must_narrate:
                     ran_any_engine = False
                     for raw_cmd in cmds[:MAX_COMMANDS_PER_ROUND]:
+                        # Rule 5: Do not run a scene-leaving move, wait, or multi-hour job work right over
+                        # a fresh question an NPC just asked the player in this same turn.
+                        is_scene_advancing = bool(
+                            raw_cmd
+                            and (
+                                raw_cmd[0] in ("move", "wait", "advance")
+                                or (raw_cmd[0] == "job" and len(raw_cmd) >= 2 and raw_cmd[1] == "work")
+                            )
+                        )
+                        if fresh_npc_question is not None and is_scene_advancing:
+                            command_results.append({
+                                "command": raw_cmd,
+                                "rejected": True,
+                                "blocked_by_runner": True,
+                                "rc": 2,
+                                "duration_seconds": 0.0,
+                                "output": {
+                                    "ok": False,
+                                    "reason": (
+                                        f"Paused before '{' '.join(raw_cmd)}' because {fresh_npc_question['person']} "
+                                        f"just asked the player: \"{fresh_npc_question['question']}\". "
+                                        "Stay in the room and let the player answer first before leaving or running the shift."
+                                    ),
+                                },
+                            })
+                            continue
+
                         res, new_prop = self._execute_guarded_command(
                             raw_cmd,
                             player_line=clean_line,
@@ -1824,6 +2088,15 @@ class PlaySession:
                         command_results.append(res)
                         if not res.get("rejected"):
                             ran_any_engine = True
+                            if raw_cmd and raw_cmd[0] == "talk":
+                                out_data = (res.get("output") or {}).get("data")
+                                if isinstance(out_data, dict):
+                                    fq = _extract_fresh_npc_question(
+                                        out_data,
+                                        already_raised_questions=already_raised_questions,
+                                    )
+                                    if fq is not None:
+                                        fresh_npc_question = fq
                         if new_prop:
                             pid = new_prop["proposal_id"]
                             proposals_created_this_turn[pid] = new_prop

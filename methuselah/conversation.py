@@ -2411,6 +2411,7 @@ def _build_refusal_beat(
             q = str(proactive_req[0]["ask_player"]).strip()
             kind = "counter_question"
             cue = f"Turn the conversation around with a counter-question: {q}"
+            return {"flat_refusals_so_far": 1, "kind": kind, "question": q, "cue": cue}, None
         else:
             kind = "manner_shift"
             cue = "Show a clear shift in bearing (cool off, set down what they are holding, or go brisk) rather than repeating a flat refusal."
