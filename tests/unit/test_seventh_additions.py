@@ -176,7 +176,8 @@ class SeventhAdditionsTests(unittest.TestCase):
             self._cli(db, "new", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Dee").returncode,
             0,
         )
-        # Check the counter slate (act check-counter-slate)
+        # Point the counter lead via Wanjiru first, then check the counter slate (act check-counter-slate)
+        self.assertEqual(self._cli(db, "talk", "wanjiru-lindqvist", "--topic", "dov").returncode, 0)
         r_act = self._cli(db, "act", "check-counter-slate", json_mode=True)
         self.assertEqual(r_act.returncode, 0, r_act.stdout + r_act.stderr)
         pid = json.loads(r_act.stdout)["data"]["proposal_id"]

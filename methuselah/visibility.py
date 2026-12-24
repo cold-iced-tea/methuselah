@@ -30,11 +30,14 @@ from methuselah.knowledge import (
 from methuselah.ledger import account_balance, verify_ledger
 from methuselah.operations import RefusalError
 from methuselah.situations import (
+    _extract_unlearned_target_facts,
     _required_facts_for_action,
     evaluate_action_conditions,
     evaluate_all_conditions,
     evaluate_willing_when_conditions,
     find_situation_action,
+    is_lead_action,
+    is_lead_pointed,
     list_available_actions,
     render_prose,
     resolve_ref,
@@ -1097,6 +1100,24 @@ def _check_action_visibility_and_preconditions(
 
     if not evaluate_action_conditions(conn, act, bindings=bindings, sit_row=sit, player_id=viewer_id):
         raise RefusalError("Conditions for that action are no longer met" if at_confirm else "Unknown action")
+
+    # Never allow an unpointed hidden-fact lead to be confirmed or discovered by guessing a lucky
+    # action search phrase or action ID before anything in play has pointed to it.
+    if not at_confirm and is_lead_action(act, bindings, viewer_id):
+        if not is_lead_pointed(conn, action=act, bindings=bindings, player_id=viewer_id, place_id=place_id):
+            target_fids = _extract_unlearned_target_facts(act.get("if", []), bindings, viewer_id)
+            has_hidden_target = any(
+                (
+                    conn.execute(
+                        "SELECT 1 FROM facts WHERE id = ? AND visibility = 'hidden' LIMIT 1",
+                        (fid,),
+                    ).fetchone()
+                    is not None
+                )
+                for fid in target_fids
+            )
+            if has_hidden_target:
+                raise RefusalError("Unknown action")
 
     # Finding 13: One disclosure rule across talk and equivalent actions.
     if not _action_disclosure_allowed(conn, act, bindings, viewer_id=viewer_id):
