@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from .engine import DEFAULT_START, Simulation
+from .groups import DEFAULT_INDIVIDUALS
 
 
 class Station:
@@ -26,7 +27,7 @@ class Station:
         self._sim = sim
 
     @classmethod
-    def new(cls, seed: int, residents: int, start: str = DEFAULT_START) -> "Station":
+    def new(cls, seed: int, residents: int = DEFAULT_INDIVIDUALS, start: str = DEFAULT_START) -> "Station":
         return cls(Simulation.new(seed=seed, residents=residents, start=start))
 
     def advance(self, minutes: int) -> None:

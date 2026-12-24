@@ -1,13 +1,21 @@
-"""Core deterministic simulation engine for the Ceres living station.
+"""Core deterministic simulation engine for the Ceres living station (2180).
+
+Scale architecture:
+- Ceres has ~1.5 million residents carried as exact whole-number cohorts
+  (by ring, trade, age band, means band, shareholder status) alongside a
+  configurable set of full individual lives (default 5,000, always including
+  the 29 written residents) living in the exact same economy and markets.
+- Looking up a cohort member id (`grp:<cohort_id>[:<tag>]`) via `person()`
+  materializes a matching individual, subtracts them from the cohort exactly
+  once, and keeps them permanently.
 
 Rules enforced:
 - Whole-scrip integer money; every transfer goes through `_transfer()` with
-  exact conservation: sum(internal cash) == initial_money + money_in - money_out.
+  exact conservation:
+    sum(people.money) + sum(cohorts.money) + sum(employers.cash)
+    == initial_money + money_in - money_out.
 - Whole-unit goods; no stock ever goes negative.
-- Fixed canonical clock boundaries so advancing in one step or uneven small
-  steps executes the exact same ticks and RNG draws.
-- Routine shifts/meals/rent update state and aggregates only; notable changes
-  emit events.
+- Fixed canonical hourly clock boundaries for chunk-size invariance.
 - Stdlib only; no imports from the campaign engine; no model calls.
 """
 
@@ -16,7 +24,6 @@ from __future__ import annotations
 import json
 import math
 import random
-import statistics
 import time
 from collections import deque
 from datetime import datetime, timedelta, timezone
@@ -24,11 +31,23 @@ from pathlib import Path
 from typing import Any
 
 from .content import ContentBundle, load_content
+from .groups import (
+    DEFAULT_INDIVIDUALS,
+    RING_HOME_PLACE,
+    TOTAL_POPULATION_DEFAULT,
+    TRADE_TO_EMPLOYER,
+    TRADE_TO_SKILL,
+    Cohort,
+    age_for_band,
+    build_cohorts,
+)
 from .models import Employer, Good, Loan, Person, Place, Routine, Ship
 from .names import generate_age, generate_ambition, generate_name
 
 OFF_STATION = "off-station"
-DEFAULT_START = "2260-08-14T00:00:00+00:00"
+DEFAULT_START = "2180-08-14T00:00:00+00:00"
+CONTENT_SHIP_EPOCH = "2260-08-14T00:00:00+00:00"
+TOTAL_FOUNDING_SHARES = 60_000
 EVENT_HISTORY_LIMIT = 5000
 MAX_CHOICES_PER_PERSON = 16
 MINUTES_PER_DAY = 1440
@@ -149,8 +168,37 @@ def _clamp(val: int, lo: int, hi: int) -> int:
     return val
 
 
+def _weighted_median_and_top_share(buckets: list[tuple[int, int]]) -> tuple[int, float]:
+    """Compute exact weighted median and top-10% wealth share from (wealth, count) pairs."""
+    total_pop = sum(c for _, c in buckets)
+    if total_pop <= 0:
+        return 0, 0.0
+    buckets.sort(key=lambda pair: pair[0])
+    total_wealth = sum(w * c for w, c in buckets)
+    mid = total_pop // 2
+    acc = 0
+    med = 0
+    for w, c in buckets:
+        acc += c
+        if acc >= mid:
+            med = w
+            break
+    if total_wealth <= 0:
+        return med, 0.0
+    top_n = max(1, total_pop // 10)
+    rem = top_n
+    top_wealth = 0
+    for w, c in reversed(buckets):
+        take = c if c <= rem else rem
+        top_wealth += w * take
+        rem -= take
+        if rem <= 0:
+            break
+    return int(med), round(top_wealth / total_wealth, 4)
+
+
 class Simulation:
-    """Deterministic Ceres living-station simulation."""
+    """Deterministic Ceres living-station simulation (1.5M cohorts + N individuals)."""
 
     def __init__(self, seed: int, start_iso: str, content: ContentBundle | None = None) -> None:
         self.seed = int(seed)
@@ -161,12 +209,14 @@ class Simulation:
         self.sim_minutes = 0
         self.day = 0
         self.cpu_seconds = 0.0
+        self.group_cpu_seconds = 0.0
+        self.indiv_cpu_seconds = 0.0
         self._adv_t0: float | None = None
         self.event_seq = 0
         self.total_events = 0
         self.events: deque[dict[str, Any]] = deque(maxlen=EVENT_HISTORY_LIMIT)
 
-        # Accounting (exact whole scrip)
+        # Accounting (exact whole scrip across individuals + cohorts + employers)
         self.initial_money = 0
         self.money_in = 0
         self.money_out = 0
@@ -174,8 +224,10 @@ class Simulation:
         self.money_in_month = 0
         self.money_out_month = 0
 
-        # Macro state
-        self.belt_demand = 1.0  # driven by seasonal wave + random shocks
+        # Scale & macro
+        self.total_population = TOTAL_POPULATION_DEFAULT
+        self.scale = 1.0
+        self.belt_demand = 1.0
         self.emergency_levy = False
         self.emergency_levy_days = 0
         self.next_venture_id = 1
@@ -188,6 +240,8 @@ class Simulation:
         self.employers: dict[str, Employer] = {}
         self.people: dict[str, Person] = {}
         self._people_order: list[str] = []
+        self.cohorts: dict[str, Cohort] = {}
+        self.promoted_count = 0
         self.ships: dict[str, Ship] = {}
         self.loans: list[Loan] = []
         self._next_loan_id = 1
@@ -207,22 +261,30 @@ class Simulation:
         self.tracked_ids: list[str] = []
         self.tracked_logs: dict[str, list[str]] = {}
         self.tracked_owner_draws: dict[str, int] = {}
-        self.scale = 1.0
 
     # ------------------------------------------------------------------
     # Factory
     # ------------------------------------------------------------------
     @classmethod
-    def new(cls, seed: int, residents: int, start: str = DEFAULT_START) -> "Simulation":
+    def new(
+        cls,
+        seed: int,
+        residents: int = DEFAULT_INDIVIDUALS,
+        start: str = DEFAULT_START,
+        total_population: int = TOTAL_POPULATION_DEFAULT,
+    ) -> "Simulation":
         t0 = time.perf_counter()
         content = load_content()
         sim = cls(seed=seed, start_iso=start, content=content)
-        sim._build_world(max(29, int(residents)))
+        indiv_count = max(29, int(residents))
+        sim.total_population = max(indiv_count, int(total_population))
+        sim._build_world(indiv_count)
         sim.cpu_seconds += time.perf_counter() - t0
         return sim
 
-    def _build_world(self, target_residents: int) -> None:
-        self.scale = max(1.0, target_residents / 500.0)
+    def _build_world(self, indiv_count: int) -> None:
+        # Macro economy scales to the full 1.5M Ceres population
+        self.scale = max(1.0, self.total_population / 500.0)
         s = self.scale
 
         for pdef in self.content.places.values():
@@ -305,7 +367,7 @@ class Simulation:
              "manifest-and-ledger", None, int(20000 * s), 52, 0.006, 2, False, 0),
         ]
         for (eid, name, place, kind, skill, owner, cash, wage, share, min_st, meal, earth_pct) in emp_specs:
-            target = max(min_st, int(round(target_residents * share)))
+            target = max(min_st, int(round(self.total_population * share)))
             self.employers[eid] = Employer(
                 id=eid, name=name, place=place, kind=kind, skill_id=skill,
                 owner_id=owner, cash=cash, wage=wage, base_wage=wage,
@@ -314,12 +376,12 @@ class Simulation:
                 equipment_health=88 + self.rng.randint(0, 12),
             )
 
+        # Ships: map content/ships 2260-08-XX departures relative to CONTENT_SHIP_EPOCH onto 2180-08-14
+        ship_epoch_dt = _parse_iso(CONTENT_SHIP_EPOCH)
         for sdef in self.content.ships.values():
             dep_dt = _parse_iso(sdef.next_departure)
-            dep_min = int((dep_dt - self.start_dt).total_seconds() // 60)
-            if dep_min < 60:
-                dep_min = 60
-            dep_min = ((dep_min + 59) // 60) * 60
+            offset_min = int((dep_dt - ship_epoch_dt).total_seconds() // 60)
+            dep_min = max(60, ((offset_min + 59) // 60) * 60)
             open_pay = sdef.open_berths[0][1] if sdef.open_berths else 0
             open_role = sdef.open_berths[0][0] if sdef.open_berths else None
             open_days = sdef.open_berths[0][2] if sdef.open_berths else sdef.voyage_days
@@ -346,6 +408,7 @@ class Simulation:
                 open_berth_days=open_days,
             )
 
+        # 29 written residents
         skill_ids = tuple(self.content.skills.keys())
         for rdef in self.content.residents:
             emp_id = WRITTEN_JOB_EMPLOYER.get(rdef.id)
@@ -405,6 +468,7 @@ class Simulation:
             if emp_id:
                 self.employers[emp_id].staff += 1
 
+        # Generated individual lives (up to indiv_count)
         home_choices = (
             ("old-company-decks-3", 30),
             ("old-company-decks-1", 18),
@@ -412,7 +476,8 @@ class Simulation:
             ("middle-rings-plaza", 18),
             ("outer-rings-terrace", 8),
         )
-        for idx in range(len(self.content.residents), target_residents):
+        emp_list = list(self.employers.values())
+        for idx in range(len(self.content.residents), indiv_count):
             pid = f"res-{idx:04d}"
             name = generate_name(self.rng)
             age = generate_age(self.rng)
@@ -444,18 +509,15 @@ class Simulation:
             wage = 0
             job_title = None
             work_place = None
-            if self.rng.random() < 0.87:
-                candidates = [e for e in self.employers.values() if e.staff < e.target_staff]
-                if candidates:
-                    matched = [e for e in candidates if e.skill_id in skills_map]
-                    chosen = self.rng.choice(matched if matched else candidates)
-                    emp_id = chosen.id
-                    wage = chosen.wage
-                    job_title = f"{chosen.name} staff"
-                    work_place = chosen.place
-                    chosen.staff += 1
-                    if chosen.skill_id not in skills_map:
-                        skills_map[chosen.skill_id] = self.rng.randint(120, 320)
+            if self.rng.random() < 0.89:
+                chosen = self.rng.choice(emp_list)
+                emp_id = chosen.id
+                wage = chosen.wage
+                job_title = f"{chosen.name} staff"
+                work_place = chosen.place
+                chosen.staff += 1
+                if chosen.skill_id not in skills_map:
+                    skills_map[chosen.skill_id] = self.rng.randint(120, 320)
 
             wf_h = self.rng.choice((6, 7, 8, 9, 13))
             wt_h = wf_h + 8
@@ -506,10 +568,19 @@ class Simulation:
             self.people[pid] = p
             self._people_order.append(pid)
 
+        # Build aggregate cohorts for the remaining population (1,500,000 - len(people))
+        group_pop = self.total_population - len(self.people)
+        self.cohorts = build_cohorts(group_pop, TOTAL_FOUNDING_SHARES, self.rng)
+        for c in self.cohorts.values():
+            eid = TRADE_TO_EMPLOYER.get(c.trade)
+            if eid and eid in self.employers:
+                self.employers[eid].staff += c.employed
+
         for e in self.employers.values():
             if e.staff > e.target_staff:
                 e.target_staff = e.staff
 
+        # Seed deposits from wealthier individuals & cohorts into Ceres Credit Union
         credit = self.employers["ceres-credit"]
         for p in self.people.values():
             if p.money >= 1000:
@@ -518,6 +589,9 @@ class Simulation:
                     p.money -= amt
                     p.deposit += amt
                     credit.cash += amt
+        for c in self.cohorts.values():
+            if c.deposit > 0:
+                credit.cash += c.deposit
 
         self.initial_money = self._total_internal_money()
         self._pick_tracked_residents()
@@ -527,39 +601,42 @@ class Simulation:
             "docks-concourse",
             [],
             [],
-            f"Ceres station opens with {len(self.people)} residents and {self.initial_money:,} scrip in circulation.",
+            f"Ceres station opens in 2180 with {self.total_population:,} residents ({len(self.people):,} tracked lives, {len(self.cohorts)} cohorts) and {self.initial_money:,} scrip.",
         )
 
     def _pick_tracked_residents(self) -> None:
-        ordered = sorted(self.people.values(), key=lambda p: p.money + p.deposit)
-        chosen: list[str] = []
         preferred = ["tunde-bhatt", "leocadia-nwosu", "ishaan-okafor", "emeka-sorensen", "wanjiru-lindqvist"]
-        for pid in preferred:
-            if pid in self.people and pid not in chosen:
-                chosen.append(pid)
-        for frac in (0.05, 0.25, 0.5, 0.75, 0.95):
+        chosen = [pid for pid in preferred if pid in self.people]
+        for pid in self._people_order:
             if len(chosen) >= 5:
                 break
-            p = ordered[int(frac * (len(ordered) - 1))]
-            if p.id not in chosen:
-                chosen.append(p.id)
+            if pid not in chosen:
+                chosen.append(pid)
         self.tracked_ids = chosen[:5]
         self.tracked_logs = {pid: [] for pid in self.tracked_ids}
         self.tracked_owner_draws = {pid: 0 for pid in self.tracked_ids}
 
     # ------------------------------------------------------------------
-    # Accounting (EXACT whole scrip conservation)
+    # Accounting (EXACT whole scrip conservation across individuals + cohorts + firms)
     # ------------------------------------------------------------------
     def _total_internal_money(self) -> int:
-        return sum(p.money for p in self.people.values()) + sum(e.cash for e in self.employers.values())
+        return (
+            sum(p.money for p in self.people.values())
+            + sum(c.money for c in self.cohorts.values())
+            + sum(e.cash for e in self.employers.values())
+        )
 
     def _get_balance(self, account: str) -> int:
+        if account.startswith("cohort:"):
+            return self.cohorts[account[7:]].money
         if account in self.people:
             return self.people[account].money
         return self.employers[account].cash
 
     def _add_balance(self, account: str, delta: int) -> None:
-        if account in self.people:
+        if account.startswith("cohort:"):
+            self.cohorts[account[7:]].money += delta
+        elif account in self.people:
             self.people[account].money += delta
         else:
             self.employers[account].cash += delta
@@ -614,6 +691,9 @@ class Simulation:
         return qty
 
     def check_invariants(self) -> None:
+        live_pop = len(self.people) + sum(c.count for c in self.cohorts.values())
+        if live_pop != self.total_population:
+            raise AssertionError(f"Population mismatch: live={live_pop} expected={self.total_population}")
         total = self._total_internal_money()
         expected = self.initial_money + self.money_in - self.money_out
         if total != expected:
@@ -621,6 +701,9 @@ class Simulation:
         for p in self.people.values():
             if p.money < 0:
                 raise AssertionError(f"Negative person cash: {p.id}={p.money}")
+        for c in self.cohorts.values():
+            if c.count < 0 or c.money < 0 or c.deposit < 0:
+                raise AssertionError(f"Invalid cohort: {c.id} count={c.count} money={c.money} dep={c.deposit}")
         for e in self.employers.values():
             if e.cash < 0:
                 raise AssertionError(f"Negative employer cash: {e.id}={e.cash}")
@@ -660,6 +743,73 @@ class Simulation:
             self.tracked_logs[p.id].append(f"Day {self.day}: {reason}")
 
     # ------------------------------------------------------------------
+    # Lazy Promotion from Cohort -> Full Individual (exact, idempotent)
+    # ------------------------------------------------------------------
+    def promote_from_cohort(self, cohort_id: str, person_id: str) -> Person | None:
+        """Create a real Person from `cohort_id`, subtracting exactly 1 person, cash, deposit."""
+        if person_id in self.people:
+            return self.people[person_id]
+        c = self.cohorts.get(cohort_id)
+        if c is None or c.count <= 0:
+            return None
+
+        cash = c.money // c.count
+        dep = c.deposit // c.count
+        emp_take = 1 if c.employed > 0 and (c.employed >= c.count or c.trade != "unemployed") else 0
+        c.count -= 1
+        c.money -= cash
+        c.deposit -= dep
+        if emp_take:
+            c.employed -= 1
+
+        home = RING_HOME_PLACE[c.ring]
+        emp_id = TRADE_TO_EMPLOYER.get(c.trade) if emp_take else None
+        if emp_id and emp_id not in self.employers:
+            emp_id = None
+        skill_id = TRADE_TO_SKILL[c.trade]
+        wage = self.employers[emp_id].wage if emp_id else 0
+        work_place = self.employers[emp_id].place if emp_id else None
+
+        p = Person(
+            id=person_id,
+            name=generate_name(self.rng),
+            age=age_for_band(c.age_band, self.rng),
+            written=False,
+            home=home,
+            place=home,
+            to=None,
+            depart_min=0,
+            arrive_min=None,
+            doing="sleep",
+            employer=emp_id,
+            money=cash,
+            deposit=dep,
+            skills={skill_id: 340 if emp_id else 180},
+            ties=[],
+            ambition=generate_ambition(self.rng),
+            health=88,
+            fed_today=0,
+            seeking=(emp_id is None),
+            job_title=f"{self.employers[emp_id].name} staff" if emp_id else None,
+            wage=wage,
+            routine=Routine(
+                days_mask=0b0111111 if c.ring == "company-decks" else 0b0011111,
+                work_start_hour=8,
+                work_end_hour=16,
+                sleep_start_hour=23,
+                sleep_end_hour=7,
+                work_place=work_place,
+                home_place=home,
+            ),
+            goal_peak_savings=cash + dep,
+        )
+        self.people[person_id] = p
+        self._people_order.append(person_id)
+        self.promoted_count += 1
+        self._note_choice(p, f"Entered full tracking from station group {c.id}.")
+        return p
+
+    # ------------------------------------------------------------------
     # Time Advancement (fixed canonical boundaries -> chunk-independent)
     # ------------------------------------------------------------------
     def advance(self, minutes: int) -> None:
@@ -697,7 +847,9 @@ class Simulation:
             if self.day % 30 == 0:
                 self._snapshot_month()
 
+        tp0 = time.perf_counter()
         self._tick_people_positions(total_min, hour_of_day, dow)
+        self.indiv_cpu_seconds += time.perf_counter() - tp0
 
     def _is_place_open(self, place_id: str, minute_of_day: int, dow: int) -> bool:
         pl = self.places.get(place_id)
@@ -761,7 +913,7 @@ class Simulation:
                 p.doing = desired_doing
 
     # ------------------------------------------------------------------
-    # Ships (permanent crew, hired hands, real mechanical/yard delays)
+    # Ships
     # ------------------------------------------------------------------
     def _tick_ships(self, total_min: int) -> None:
         for ship in self.ships.values():
@@ -771,7 +923,6 @@ class Simulation:
                 ship.state = "away"
                 ship.state_until_min = ship.arrive_min - MINUTES_PER_DAY
             elif ship.state == "away" and total_min >= ship.state_until_min:
-                # Possible inbound mechanical delay when spare parts are scarce
                 delay_days = self._check_ship_delay(ship, inbound=True)
                 if delay_days > 0:
                     ship.arrive_min += delay_days * MINUTES_PER_DAY
@@ -799,7 +950,6 @@ class Simulation:
         return 0
 
     def _try_depart_ship(self, ship: Ship, total_min: int) -> None:
-        # Departure delay from yard backlog, parts shortage, or mechanical fault
         delay_days = self._check_ship_delay(ship, inbound=False)
         if delay_days > 0 and ship.delayed_days < 21:
             ship.next_depart_min = total_min + delay_days * MINUTES_PER_DAY
@@ -863,7 +1013,7 @@ class Simulation:
         all_crew = ship.crew_ids + ship.hired_hand_ids
         self._emit(
             "ship", ship.berth, all_crew, [],
-            f"{ship.name} departed {self.places[ship.berth].name} on a {ship.voyage_days}-day run carrying {ship.cargo_water} t of water.",
+            f"{ship.name} departed {self.places[ship.berth].name} on a {ship.voyage_days}-day run carrying {ship.cargo_water:,} t of water.",
         )
 
     def _find_berth_candidate(self, ship: Ship) -> Person | None:
@@ -912,7 +1062,7 @@ class Simulation:
             if ship_emp.status == "failed" and ship_emp.cash >= ship_emp.wage * 6:
                 ship_emp.status = "open"
                 ship_emp.loss_days = 0
-            msg = f"{ship.name} returned with {salvage_parts} salvaged parts and {salvage_cash} scrip in salvage fees."
+            msg = f"{ship.name} returned with {salvage_parts:,} salvaged parts and {salvage_cash:,} scrip in salvage fees."
         else:
             freight_rev = int((1600 if ship.kind == "scheduled" else 1350) * self.scale * self.belt_demand)
             self._transfer(OFF_STATION, ship_emp.id, freight_rev, "freight")
@@ -948,19 +1098,16 @@ class Simulation:
         self._emit("ship", ship.berth, ship.crew_ids + released_hands, [ship_emp.id], msg)
 
     # ------------------------------------------------------------------
-    # Daily Economy Tick
+    # Daily Economy Tick (groups + individuals in the same markets)
     # ------------------------------------------------------------------
     def _tick_day(self, dow: int) -> None:
-        # Update Belt demand (seasonal orbit cycle + bounded random walk shock)
         seasonal = 1.0 + 0.16 * math.sin(2.0 * math.pi * self.day / 180.0)
         shock = self.rng.uniform(-0.04, 0.04)
         self.belt_demand = max(0.60, min(1.38, 0.85 * self.belt_demand + 0.15 * seasonal + shock))
         if self.rng.random() < 0.015:
-            # Sudden Belt slowdown or convoy surge (real orbital/market swing)
             delta = self.rng.choice((-0.18, 0.16))
             self.belt_demand = max(0.55, min(1.42, self.belt_demand + delta))
-            kind_txt = "slumped" if delta < 0 else "surged"
-            self._emit("market", "port-office", [], [], f"Off-station Belt demand {kind_txt} to {self.belt_demand:.2f}x normal.")
+            self._emit("market", "port-office", [], [], f"Off-station Belt demand moved to {self.belt_demand:.2f}x normal.")
 
         for g in self.goods.values():
             g.made_today = 0
@@ -974,10 +1121,18 @@ class Simulation:
         self._tick_equipment_wear()
         self._run_production_and_trade()
         self._run_council_and_air()
+
+        tg0 = time.perf_counter()
+        self._run_cohorts_day(dow)
+        self.group_cpu_seconds += time.perf_counter() - tg0
+
+        ti0 = time.perf_counter()
         self._run_residents_day(dow)
         self._run_credit_day()
-        self._run_imports()
         self._run_labor_market()
+        self.indiv_cpu_seconds += time.perf_counter() - ti0
+
+        self._run_imports()
         self._update_prices()
 
         for gid, g in self.goods.items():
@@ -996,6 +1151,89 @@ class Simulation:
             self._pay_remittances()
             self._pay_deposit_interest()
 
+    def _run_cohorts_day(self, dow: int) -> None:
+        """Whole-number daily payroll, food, rent, and utilities for ~1.495M residents."""
+        food_price = self.goods["food"].price
+        power_price = max(1, self.goods["power"].price)
+        water_price = max(1, self.goods["water"].price)
+        pw_bill = max(1, power_price // 2)
+        wt_bill = max(1, water_price // 4)
+        work_day = dow < 6  # ~6-day week blend for cohort shift workers
+
+        wanjiru_open = self.employers["wanjiru-counter"].status != "failed"
+        do_util = (self.day % 3 == 0)
+
+        for c in self.cohorts.values():
+            if c.count <= 0:
+                continue
+            acct = c.account_id
+
+            # 1. Payroll from real sector employer
+            eid = TRADE_TO_EMPLOYER.get(c.trade)
+            if work_day and eid and c.employed > 0:
+                emp = self.employers[eid]
+                if emp.status != "failed":
+                    # Apply 5/6 effective daily fraction for 5-day ring workers
+                    eff_workers = c.employed if c.ring == "company-decks" else (c.employed * 5) // 6
+                    due = eff_workers * int(emp.wage * (0.75 if emp.hours_cut else 1.0))
+                    self._transfer(emp.id, acct, due, "payroll")
+
+            # 2. Food (2 meals/day per cohort member, paying exact market food.price)
+            want_meals = c.count * 2
+            affordable_meals = c.money // max(1, food_price)
+            if affordable_meals < want_meals and c.deposit > 0 and self.employers["ceres-credit"].cash > 0:
+                short_scrip = (want_meals - affordable_meals) * food_price
+                pull = min(c.deposit, short_scrip, self.employers["ceres-credit"].cash)
+                if pull > 0:
+                    self._transfer("ceres-credit", acct, pull, "deposit-withdrawal")
+                    c.deposit -= pull
+                    affordable_meals = c.money // max(1, food_price)
+            buy_meals = min(want_meals, affordable_meals)
+            if buy_meals > 0:
+                got = self._consume_good("food", buy_meals)
+                if got > 0:
+                    if wanjiru_open:
+                        wc_qty = got // 3
+                        vats_qty = got - wc_qty
+                        if wc_qty > 0:
+                            wc_cost = wc_qty * food_price
+                            self._transfer(acct, "wanjiru-counter", wc_cost, "food")
+                            self._transfer("wanjiru-counter", "ceres-vats", (wc_cost * 65) // 100, "wholesale-food")
+                        if vats_qty > 0:
+                            self._transfer(acct, "ceres-vats", vats_qty * food_price, "food")
+                    else:
+                        self._transfer(acct, "ceres-vats", got * food_price, "food")
+
+            # 3. Rent (real housing operators)
+            landlord = "deck-housing" if c.ring == "company-decks" else "ring-housing"
+            if self.employers[landlord].status != "failed":
+                due_rent = c.count * c.rent_per_day
+                paid = self._transfer(acct, landlord, due_rent, "rent")
+                if paid < due_rent and c.deposit > 0 and self.employers["ceres-credit"].cash > 0:
+                    pull = min(c.deposit, due_rent - paid, self.employers["ceres-credit"].cash)
+                    if pull > 0:
+                        self._transfer("ceres-credit", acct, pull, "deposit-withdrawal")
+                        c.deposit -= pull
+                        self._transfer(acct, landlord, due_rent - paid, "rent")
+
+            # 4. Utilities every 3 days (exact same cadence as individuals)
+            if do_util:
+                pw_got = self._consume_good("power", c.count)
+                if pw_got > 0:
+                    self._transfer(acct, "ceres-power", pw_got * pw_bill, "power-bill")
+                wt_got = self._consume_good("water", c.count)
+                if wt_got > 0:
+                    self._transfer(acct, "occator-refinery", wt_got * wt_bill, "water-buy")
+
+            # 5. Weekly deposit of surplus cash above cushion into Ceres Credit Union
+            if self.day % 7 == 3:
+                cushion = c.count * (650 if c.ring != "outer" else 1800)
+                if c.money > cushion + c.count * 200:
+                    dep_amt = (c.money - cushion) // 3
+                    if dep_amt > 0:
+                        moved = self._transfer(acct, "ceres-credit", dep_amt, "deposit")
+                        c.deposit += moved
+
     def _effective_staff(self, eid: str) -> float:
         e = self.employers[eid]
         if e.status == "failed" or e.staff <= 0:
@@ -1009,9 +1247,7 @@ class Simulation:
         for e in self.employers.values():
             if e.status == "failed" or e.kind not in ("refinery", "power", "vats", "yard", "air", "bots", "clinic"):
                 continue
-            wear = self.rng.randint(2, 6)
-            e.equipment_health = max(25, e.equipment_health - wear)
-            # Breakdown risk rises sharply as equipment wears below 72%
+            e.equipment_health = max(25, e.equipment_health - self.rng.randint(2, 6))
             if e.equipment_health < 72 and self.rng.random() < (75 - e.equipment_health) * 0.009:
                 parts_need = max(2, int(round(3.5 * self.scale)))
                 got = self._consume_good("parts", parts_need)
@@ -1019,17 +1255,11 @@ class Simulation:
                     self._transfer(e.id, "repair-yard", got * self.goods["parts"].price, "parts-buy")
                 if got >= parts_need:
                     e.equipment_health = min(96, e.equipment_health + 18)
-                    self._emit(
-                        "breakdown", e.place, [], [e.id],
-                        f"{e.name} replaced a failed assembly using {got} spare parts.",
-                    )
+                    self._emit("breakdown", e.place, [], [e.id], f"{e.name} replaced a failed assembly using {got:,} spare parts.")
                 else:
                     e.equipment_health = max(20, e.equipment_health - 12)
-                    self._emit(
-                        "breakdown", e.place, [], [e.id],
-                        f"{e.name} suffered a breakdown short of parts (health {e.equipment_health}%).",
-                    )
-            elif e.equipment_health < 82 and e.cash >= self.goods["parts"].price * 4:
+                    self._emit("breakdown", e.place, [], [e.id], f"{e.name} suffered a breakdown short of parts (health {e.equipment_health}%).")
+            elif e.equipment_health < 82 and e.cash >= self.goods["parts"].price * max(1, int(round(2 * self.scale))):
                 got = self._consume_good("parts", max(1, int(round(2 * self.scale))))
                 if got > 0:
                     self._transfer(e.id, "repair-yard", got * self.goods["parts"].price, "parts-buy")
@@ -1038,14 +1268,10 @@ class Simulation:
     def _deliver_pending_imports(self) -> None:
         for g in self.goods.values():
             if g.pending_import_qty > 0 and self.day >= g.pending_import_day:
-                # Small chance of late orbital transfer (no free magic arrivals)
                 if self.rng.random() < 0.14:
                     delay = self.rng.randint(3, 8)
                     g.pending_import_day += delay
-                    self._emit(
-                        "ship", "port-office", [], [],
-                        f"Incoming {g.name} shipment slipped {delay} days due to transfer delay.",
-                    )
+                    self._emit("ship", "port-office", [], [], f"Incoming {g.name} shipment slipped {delay} days due to transfer delay.")
                 else:
                     qty = g.pending_import_qty
                     g.pending_import_qty = 0
@@ -1068,15 +1294,14 @@ class Simulation:
         ship_mult = 0.75 + 0.08 * docked_ships
         demand_mult = self.belt_demand * ship_mult
 
-        deck_res = 0
-        ring_res = 0
-        for p in self.people.values():
-            if p.home.startswith("old-company"):
-                deck_res += 1
-            elif p.home in ("inner-rings-commons", "middle-rings-plaza", "outer-rings-terrace"):
-                ring_res += 1
+        deck_res = sum(1 for p in self.people.values() if p.home.startswith("old-company"))
+        ring_res = sum(1 for p in self.people.values() if p.home in ("inner-rings-commons", "middle-rings-plaza", "outer-rings-terrace"))
+        for c in self.cohorts.values():
+            if c.ring == "company-decks":
+                deck_res += c.count
+            else:
+                ring_res += c.count
 
-        # 1. Power grid: smooth proportional dispatch matching rolling demand + battery target
         pwr_emp = self.employers["ceres-power"]
         if pwr_emp.status != "failed":
             power = self.goods["power"]
@@ -1092,7 +1317,6 @@ class Simulation:
             ratio = 0.65 + 0.35 * (parts_got / parts_need)
             self._produce_good("power", int(round(dispatch * ratio)))
 
-        # 2. Parts fabrication (covers ~75% of station upkeep; salvage + imports fill the rest)
         yard = self.employers["repair-yard"]
         if yard.status != "failed":
             st_full = self._effective_staff("repair-yard")
@@ -1104,11 +1328,8 @@ class Simulation:
                 self._transfer(yard.id, "ceres-power", pwr_got * self.goods["power"].price, "power-bill")
             ratio = 0.60 + 0.40 * (pwr_got / pwr_need)
             self._produce_good("parts", int(round(st * 0.78 * ratio)))
-            # Off-station ship repair sized honestly to 500-person yard & docked traffic
-            rep_rev = int(st_full * 46 * demand_mult)
-            self._transfer(OFF_STATION, yard.id, rep_rev, "ship-repair")
+            self._transfer(OFF_STATION, yard.id, int(st_full * 46 * demand_mult), "ship-repair")
 
-        # 3. Water & Propellant (Occator Ice Refinery)
         ref = self.employers["occator-refinery"]
         if ref.status != "failed":
             st_full = self._effective_staff("occator-refinery")
@@ -1125,7 +1346,6 @@ class Simulation:
             ratio = 0.55 + 0.22 * (pwr_got / pwr_need) + 0.23 * (parts_got / parts_need)
             self._produce_good("water", int(st * 8.6 * ratio))
 
-            # Realistic Belt tanker demand for a 500-person station (~200-280 t/day fluctuating)
             water = self.goods["water"]
             buffer = int(water.used_per_day * 8.5)
             export_order = int(215 * s * demand_mult)
@@ -1139,7 +1359,6 @@ class Simulation:
                     levy_pct = 0.24 if self.emergency_levy else 0.14
                     self._transfer(ref.id, "ceres-council", int(gross * levy_pct), "water-levy")
 
-        # 4. Food production (Algae & Vat Cooperative — ~85% of demand; imports top up rest)
         vats = self.employers["ceres-vats"]
         if vats.status != "failed":
             throttle = self._throttle_factor("food", 15.0) if self.goods["food"].price <= self.goods["food"].base_price else 1.0
@@ -1166,23 +1385,19 @@ class Simulation:
             if pwr_got > 0:
                 self._transfer(counter.id, "ceres-power", pwr_got * self.goods["power"].price, "power-bill")
 
-        # Service sectors scaled realistically to 500 residents & Belt demand
         port = self.employers["port-office"]
         if port.status != "failed":
-            st = self._effective_staff("port-office")
-            self._transfer(OFF_STATION, port.id, int(st * 58 * demand_mult), "berth-fee")
+            self._transfer(OFF_STATION, port.id, int(self._effective_staff("port-office") * 58 * demand_mult), "berth-fee")
 
         hiring = self.employers["hiring-hall"]
         if hiring.status != "failed":
-            st = self._effective_staff("hiring-hall")
-            fee_rev = int(st * 46 * demand_mult)
+            fee_rev = int(self._effective_staff("hiring-hall") * 46 * demand_mult)
             self._transfer("occator-refinery", hiring.id, int(fee_rev * 0.50), "freight-handling")
             self._transfer(OFF_STATION, hiring.id, int(fee_rev * 0.50), "cargo-handling")
 
         claims = self.employers["claims-exchange"]
         if claims.status != "failed":
-            st = self._effective_staff("claims-exchange")
-            self._transfer(OFF_STATION, claims.id, int(st * 68 * demand_mult), "claim-filing")
+            self._transfer(OFF_STATION, claims.id, int(self._effective_staff("claims-exchange") * 68 * demand_mult), "claim-filing")
 
         clinic = self.employers["clinic-spinning-ward"]
         if clinic.status != "failed":
@@ -1215,37 +1430,12 @@ class Simulation:
         for hid, res_count in (("deck-housing", deck_res), ("ring-housing", ring_res)):
             h = self.employers[hid]
             if h.status != "failed":
-                pwr_need = max(1, res_count // 6)
-                parts_need = max(1, res_count // 32) if hid == "ring-housing" else max(1, res_count // 40)
-                pwr_got = self._consume_good("power", pwr_need)
-                sp_got = self._consume_good("parts", parts_need)
+                pwr_got = self._consume_good("power", max(1, res_count // 6))
+                sp_got = self._consume_good("parts", max(1, res_count // 32) if hid == "ring-housing" else max(1, res_count // 40))
                 if pwr_got > 0:
                     self._transfer(h.id, "ceres-power", pwr_got * self.goods["power"].price, "power-bill")
                 if sp_got > 0:
                     self._transfer(h.id, "repair-yard", sp_got * self.goods["parts"].price, "parts-buy")
-
-        # Dynamic resident-founded ventures earn real local/off-station revenue
-        for e in self.employers.values():
-            if e.founded_day == 0 or e.status == "failed":
-                continue
-            st = self._effective_staff(e.id)
-            if st <= 0:
-                continue
-            if e.kind == "food":
-                rev = int(st * 48)
-                self._transfer("ceres-vats", e.id, rev // 3, "venture-service")
-                self._transfer("hiring-hall", e.id, rev - rev // 3, "venture-service")
-            elif e.kind == "yard":
-                sp_got = self._consume_good("parts", max(1, int(round(st * 0.2))))
-                if sp_got > 0:
-                    self._transfer(e.id, "repair-yard", sp_got * self.goods["parts"].price, "parts-buy")
-                self._transfer(OFF_STATION, e.id, int(st * 60 * demand_mult), "ship-repair")
-            elif e.kind == "salvage":
-                self._transfer(OFF_STATION, e.id, int(st * 58 * demand_mult), "salvage")
-            elif e.kind in ("bots", "courier", "hiring"):
-                self._transfer("occator-refinery", e.id, int(st * 46), "contract-service")
-            elif e.kind in ("claims", "clinic"):
-                self._transfer(OFF_STATION, e.id, int(st * 60 * self.belt_demand), "claim-filing" if e.kind == "claims" else "centrifuge-clinic")
 
     def _run_council_and_air(self) -> None:
         council = self.employers["ceres-council"]
@@ -1253,7 +1443,6 @@ class Simulation:
         reg = self.employers["civic-registry"]
         own_reserve = int(council.staff * council.wage * 2.5)
 
-        # Emergency council recapitalization if public Air Plant or Registry failed while council has tax funds
         if air.status == "failed":
             restart_cost = max(int(12000 * self.scale), air.target_staff * air.wage * 8)
             if council.cash >= restart_cost + own_reserve:
@@ -1263,42 +1452,20 @@ class Simulation:
                 air.hours_cut = False
                 air.wage = max(air.wage, 56)
                 air.equipment_health = max(65, air.equipment_health)
-                self._emit(
-                    "air", air.place, [], [council.id, air.id],
-                    f"Ceres Council reopened Air Plant & Scrubbers with {restart_cost:,} scrip in emergency funds.",
-                )
-        if reg.status == "failed":
-            restart_cost = max(int(6000 * self.scale), reg.target_staff * reg.wage * 6)
-            if council.cash >= restart_cost + own_reserve + (0 if air.status != "failed" else int(12000 * self.scale)):
-                self._transfer(council.id, reg.id, restart_cost, "council-budget")
-                reg.status = "open"
-                reg.loss_days = 0
-                reg.hours_cut = False
-                self._emit(
-                    "business", reg.place, [], [council.id, reg.id],
-                    f"Ceres Council reopened Civic Registry with {restart_cost:,} scrip.",
-                )
+                self._emit("air", air.place, [], [council.id, air.id], f"Ceres Council reopened Air Plant & Scrubbers with {restart_cost:,} scrip.")
 
-        # Council Emergency Air Levy response (also fires early when air plant runs short of cash!)
         if (self.air_health < 88.0 or (air.status != "failed" and air.cash < air.staff * air.wage * 4)) and not self.emergency_levy:
             self.emergency_levy = True
             self.emergency_levy_days = 0
-            self._emit(
-                "air", "outer-rings-terrace", [], [council.id, air.id],
-                f"Ceres Council passed an emergency Air Right levy (air health {self.air_health:.0f}%).",
-            )
+            self._emit("air", "outer-rings-terrace", [], [council.id, air.id], f"Ceres Council passed an emergency Air Right levy (air {self.air_health:.0f}%).")
         elif self.emergency_levy:
             self.emergency_levy_days += 1
             if self.air_health >= 95.0 and air.cash >= air.staff * air.wage * 12 and self.emergency_levy_days >= 20:
                 self.emergency_levy = False
-                self._emit(
-                    "air", "outer-rings-terrace", [], [council.id],
-                    "Ceres Council lifted the emergency Air Right levy after scrubbers stabilized.",
-                )
+                self._emit("air", "outer-rings-terrace", [], [council.id], "Ceres Council lifted the emergency Air Right levy.")
 
         dock_pct = 0.12 if self.emergency_levy else 0.06
         prop_pct = 0.30 if self.emergency_levy else 0.22
-
         for eid in ("repair-yard", "port-office", "claims-exchange"):
             e = self.employers[eid]
             if e.status != "failed" and e.revenue_today > 0:
@@ -1308,59 +1475,20 @@ class Simulation:
             if h.status != "failed" and h.revenue_today > 0:
                 self._transfer(h.id, council.id, max(1, int(h.revenue_today * prop_pct)), "property-tax")
 
-        # Emergency council bond if air is dropping and council cash is low
-        if (self.air_health < 86.0 or council.cash < council.staff * council.wage * 3) and council.cash < int(16000 * self.scale):
-            credit = self.employers["ceres-credit"]
-            if credit.status != "failed" and not any(ln.borrower_id == council.id for ln in self.loans):
-                total_dep = sum(p.deposit for p in self.people.values())
-                lendable = credit.cash - int(total_dep * 0.15)
-                bond = min(lendable, int(20000 * self.scale))
-                if bond >= 4000 and self._issue_loan(council.id, True, bond, 180):
-                    self._emit(
-                        "loan", "outer-rings-terrace", [], [council.id, credit.id],
-                        f"Ceres Council issued a {bond:,}-scrip emergency bond to keep air scrubbers funded.",
-                    )
-
         parts_need = max(1, int(2.6 * self.scale))
         pwr_need = max(1, int(12 * self.scale))
-        air_need = (
-            int(air.target_staff * air.wage * 1.12)
-            + parts_need * self.goods["parts"].price
-            + pwr_need * self.goods["power"].price
-            if air.status != "failed" else 0
-        )
+        air_need = int(air.target_staff * air.wage * 1.12) + parts_need * self.goods["parts"].price + pwr_need * self.goods["power"].price if air.status != "failed" else 0
         reg_need = int(reg.target_staff * reg.wage * 1.06) if reg.status != "failed" else 0
-        # Check own_reserve AFTER emergency levy is determined
-        own_reserve = int(council.staff * council.wage * 2.5)
         distributable = max(0, council.cash - own_reserve)
         total_need = air_need + reg_need
         if total_need > 0 and distributable > 0:
-            # During an air emergency, prioritize Air Plant over civic paperwork
-            if self.air_health < 86.0 and air_need > 0:
-                air_alloc = min(distributable, air_need)
-                self._transfer(council.id, air.id, air_alloc, "council-budget")
-                rem = distributable - air_alloc
-                if reg_need > 0 and rem > 0:
-                    self._transfer(council.id, reg.id, min(rem, reg_need), "council-budget")
-            else:
-                scale_alloc = min(1.0, distributable / total_need)
-                if air_need > 0:
-                    self._transfer(council.id, air.id, int(air_need * scale_alloc), "council-budget")
-                if reg_need > 0:
-                    self._transfer(council.id, reg.id, int(reg_need * scale_alloc), "council-budget")
+            scale_alloc = min(1.0, distributable / total_need)
+            if air_need > 0:
+                self._transfer(council.id, air.id, int(air_need * scale_alloc), "council-budget")
+            if reg_need > 0:
+                self._transfer(council.id, reg.id, int(reg_need * scale_alloc), "council-budget")
 
         if air.status != "failed":
-            # Urgent hiring wage response when air degrades and plant is understaffed
-            if self.air_health < 88.0 and air.staff < air.target_staff and self.day % 7 == 0:
-                top_mkt = max(e.wage for e in self.employers.values() if e.status != "failed")
-                if air.wage < top_mkt + 4 and air.cash >= air.staff * air.wage * 4:
-                    new_wage = min(top_mkt + 4, air.wage + max(4, air.wage // 8))
-                    if new_wage > air.wage:
-                        air.wage = new_wage
-                        self._emit(
-                            "wage", air.place, [], [air.id],
-                            f"Air Plant & Scrubbers raised daily pay to {air.wage} scrip under emergency air funding.",
-                        )
             st = self._effective_staff("ishaan-air-plant")
             sp_got = self._consume_good("parts", parts_need)
             p_got = self._consume_good("power", pwr_need)
@@ -1368,20 +1496,13 @@ class Simulation:
                 self._transfer(air.id, "repair-yard", sp_got * self.goods["parts"].price, "parts-buy")
             if p_got > 0:
                 self._transfer(air.id, "ceres-power", p_got * self.goods["power"].price, "power-bill")
-            staff_ratio = min(1.0, st / max(1, air.target_staff))
-            supply_ratio = 0.5 * (sp_got / parts_need) + 0.5 * (p_got / pwr_need)
-            eff = 0.5 * staff_ratio + 0.5 * supply_ratio
+            eff = 0.5 * min(1.0, st / max(1, air.target_staff)) + 0.25 * (sp_got / parts_need) + 0.25 * (p_got / pwr_need)
             if eff >= 0.80:
                 self.air_health = min(100.0, self.air_health + 1.4)
             elif eff >= 0.58:
                 self.air_health = max(0.0, self.air_health - 0.5)
             else:
                 self.air_health = max(0.0, self.air_health - 2.4)
-                if self.day % 5 == 0:
-                    self._emit(
-                        "air", "air-plant-annex", [], [air.id],
-                        f"Air scrubber maintenance fell behind, dropping air health to {self.air_health:.0f}%.",
-                    )
         else:
             self.air_health = max(0.0, self.air_health - 4.0)
 
@@ -1391,6 +1512,11 @@ class Simulation:
         water_price = max(1, self.goods["water"].price)
         air_penalty = (82.0 - self.air_health) * 0.0009 if self.air_health < 82 else 0.0
         owned_open = {e.owner_id for e in self.employers.values() if e.owner_id and e.status != "failed"} if (self.day % 7 == 0) else set()
+        do_util = (self.day % 3 == 0)
+        do_weekly = (self.day % 7 == 0)
+        do_deposit = (self.day % 7 == 3)
+        pw_bill = max(1, power_price // 2)
+        wt_bill = max(1, water_price // 4)
 
         for p in self.people.values():
             p.fed_today = 0
@@ -1405,11 +1531,7 @@ class Simulation:
                 if p.sick_days == 0:
                     self._note_choice(p, "Recovered from illness and returned to work.")
             elif p.doing != "away":
-                risk = 0.0018 + air_penalty
-                if p.missed_meals >= 2:
-                    risk += 0.015
-                if p.home == "old-company-decks-1":
-                    risk += 0.0006
+                risk = 0.0018 + air_penalty + (0.015 if p.missed_meals >= 2 else 0.0) + (0.0006 if p.home == "old-company-decks-1" else 0.0)
                 if self.rng.random() < risk:
                     p.sick_days = self.rng.randint(2, 4)
                     p.health = max(20, p.health - 22)
@@ -1434,23 +1556,20 @@ class Simulation:
                     paid = self._transfer(e.id, p.id, due_pay, "payroll")
                     if paid > 0:
                         meal_included = e.includes_meal
-                        cur_sk = p.skills.get(e.skill_id, 0)
-                        if cur_sk < 720 and (self.day % 3 == 0):
-                            p.skills[e.skill_id] = min(1000, cur_sk + 2)
+                        if self.day % 3 == 0:
+                            cur_sk = p.skills.get(e.skill_id, 0)
+                            if cur_sk < 720:
+                                p.skills[e.skill_id] = min(1000, cur_sk + 2)
                         if p.owns_bot:
                             self._transfer("occator-refinery", p.id, 14, "bot-dividend")
                     else:
                         e.loss_days += 1
 
-            if p.employer is None and p.doing != "away":
-                p.unemployed_days += 1
-            else:
-                p.unemployed_days = 0
+            p.unemployed_days = p.unemployed_days + 1 if (p.employer is None and p.doing != "away") else 0
 
             meals_to_buy = 1 if meal_included else 2
-            if meal_included:
-                if self._consume_good("food", 1) > 0:
-                    p.fed_today += 1
+            if meal_included and self._consume_good("food", 1) > 0:
+                p.fed_today += 1
             for _ in range(meals_to_buy):
                 if p.doing == "away":
                     p.fed_today += 1
@@ -1459,8 +1578,7 @@ class Simulation:
                     if self._consume_good("food", 1) > 0:
                         if self.rng.random() < 0.34 and self.employers["wanjiru-counter"].status != "failed":
                             self._transfer(p.id, "wanjiru-counter", food_price, "food")
-                            wholesale = max(1, (food_price * 65) // 100)
-                            self._transfer("wanjiru-counter", "ceres-vats", wholesale, "wholesale-food")
+                            self._transfer("wanjiru-counter", "ceres-vats", max(1, (food_price * 65) // 100), "wholesale-food")
                         else:
                             self._transfer(p.id, "ceres-vats", food_price, "food")
                         p.fed_today += 1
@@ -1484,12 +1602,11 @@ class Simulation:
                     landlord = "deck-housing" if p.home.startswith("old-company") else "ring-housing"
                     if self.employers[landlord].status != "failed":
                         paid = self._transfer(p.id, landlord, rent, "rent")
-                        if paid < rent:
+                        if paid < rent and p.deposit >= (rent - paid) and self.employers["ceres-credit"].cash >= (rent - paid):
                             rem = rent - paid
-                            if p.deposit >= rem and self.employers["ceres-credit"].cash >= rem:
-                                self._transfer("ceres-credit", p.id, rem, "deposit-withdrawal")
-                                p.deposit -= rem
-                                paid += self._transfer(p.id, landlord, rem, "rent")
+                            self._transfer("ceres-credit", p.id, rem, "deposit-withdrawal")
+                            p.deposit -= rem
+                            paid += self._transfer(p.id, landlord, rem, "rent")
                         if paid < rent:
                             p.rent_arrears += 1
                             p.credit_score = max(10, p.credit_score - 2)
@@ -1498,32 +1615,28 @@ class Simulation:
                         else:
                             p.rent_arrears = max(0, p.rent_arrears - 1)
 
-                if self.day % 3 == 0:
-                    pw = self._consume_good("power", 1)
-                    if pw > 0 and p.money >= max(1, power_price // 2):
-                        self._transfer(p.id, "ceres-power", max(1, power_price // 2), "power-bill")
-                    wt = self._consume_good("water", 1)
-                    if wt > 0 and p.money >= max(1, water_price // 4):
-                        self._transfer(p.id, "occator-refinery", max(1, water_price // 4), "water-buy")
+                if do_util:
+                    if self._consume_good("power", 1) > 0 and p.money >= pw_bill:
+                        self._transfer(p.id, "ceres-power", pw_bill, "power-bill")
+                    if self._consume_good("water", 1) > 0 and p.money >= wt_bill:
+                        self._transfer(p.id, "occator-refinery", wt_bill, "water-buy")
 
-            if p.doing != "away" and (self.day % 7 == 0):
+            if do_weekly and p.doing != "away":
                 self._pursue_ambition(p, owned_open)
                 self._check_ties_and_goals(p)
 
-            if p.bot_payments_left > 0 and self.day % 7 == 0 and p.money >= 90:
+            if do_weekly and p.bot_payments_left > 0 and p.money >= 90:
                 if self._transfer(p.id, "emeka-bots", 90, "bot-installment") == 90:
                     p.bot_payments_left -= 1
                     if p.bot_payments_left == 0:
                         p.owns_bot = True
                         p.ambition = "move-up-ring"
                         self._note_choice(p, "Made final bot installment, now owns a shift bot; turning focus to better housing.")
-                        self._emit("ambition", p.place, [p.id], ["emeka-bots"], f"{p.name} finished paying off a personal shift bot.")
 
-            if self.day % 7 == 3 and p.money > 900:
+            if do_deposit and p.money > 900:
                 cushion = 650 if p.home != "outer-rings-terrace" else 1800
                 if p.money > cushion + 200:
-                    dep_amt = (p.money - cushion) // 3
-                    moved = self._transfer(p.id, "ceres-credit", dep_amt, "deposit")
+                    moved = self._transfer(p.id, "ceres-credit", (p.money - cushion) // 3, "deposit")
                     p.deposit += moved
 
     def _check_ties_and_goals(self, p: Person) -> None:
@@ -1533,15 +1646,10 @@ class Simulation:
             p.goal_missed_logged = False
         elif p.goal_peak_savings >= 350 and not p.goal_missed_logged and total_sav < int(p.goal_peak_savings * 0.62):
             p.goal_missed_logged = True
-            self._note_choice(
-                p,
-                f"Fell short of {p.ambition} savings goal (dropped from {p.goal_peak_savings:,} to {total_sav:,} scrip).",
-            )
+            self._note_choice(p, f"Fell short of {p.ambition} savings goal (dropped from {p.goal_peak_savings:,} to {total_sav:,} scrip).")
 
-        # Help broke family/ties OR fall out when refusing repeated strain
         for tie in p.ties:
-            tid = str(tie[0])
-            other = self.people.get(tid)
+            other = self.people.get(str(tie[0]))
             if other is None or other.doing == "away":
                 continue
             if other.money < 45 and other.rent_arrears >= 1:
@@ -1571,7 +1679,6 @@ class Simulation:
             p.routine.home_place = new_home
             p.rent_arrears = 0
             self._note_choice(p, f"Moved from {old_name} to {self.places[new_home].name} after falling behind on rent.")
-            self._emit("housing", new_home, [p.id], [], f"{p.name} moved down to {self.places[new_home].name} due to unpaid rent.")
         else:
             if p.home != "old-company-decks-1":
                 p.home = "old-company-decks-1"
@@ -1589,142 +1696,38 @@ class Simulation:
                     p.home = next_home
                     p.routine.home_place = next_home
                     self._note_choice(p, f"Upgraded housing to {self.places[next_home].name} with steady wages and savings.")
-                    self._emit("housing", next_home, [p.id], [], f"{p.name} moved up to {self.places[next_home].name}.")
                     return
 
         owners = owned_open if owned_open is not None else {e.owner_id for e in self.employers.values() if e.owner_id and e.status != "failed"}
-        wants_trade = (
-            p.id not in owners
-            and (p.ambition == "learn-trade" or (p.employer and p.wage < 44 and (p.money + p.deposit) >= 500))
-        )
+        wants_trade = p.id not in owners and (p.ambition == "learn-trade" or (p.employer and p.wage < 44 and (p.money + p.deposit) >= 500))
         if wants_trade and p.training_days_left == 0 and p.sick_days == 0:
             best_sid = None
             best_fee = 10**9
             for sid, sdef in self.content.skills.items():
-                cur_lvl = p.skills.get(sid, 0)
-                if cur_lvl < 320 and sdef.apprentice_fee < best_fee:
-                    if p.money >= sdef.apprentice_fee + 260:
-                        best_sid = sid
-                        best_fee = sdef.apprentice_fee
+                if p.skills.get(sid, 0) < 320 and sdef.apprentice_fee < best_fee and p.money >= sdef.apprentice_fee + 260:
+                    best_sid = sid
+                    best_fee = sdef.apprentice_fee
             if best_sid:
                 master_emp = SKILL_EMPLOYER.get(best_sid, "hiring-hall")
                 if self._transfer(p.id, master_emp, best_fee, "training-fee") == best_fee:
                     p.training_skill = best_sid
                     p.training_days_left = 7
-                    sname = self.content.skills[best_sid].name
-                    self._note_choice(p, f"Paid {best_fee} scrip to change trade and apprentice in {sname}.")
+                    self._note_choice(p, f"Paid {best_fee} scrip to change trade and apprentice in {self.content.skills[best_sid].name}.")
                     return
 
-        if p.ambition == "buy-bot" and not p.owns_bot and p.bot_payments_left == 0:
-            if p.money >= 500 and self.employers["emeka-bots"].status != "failed":
-                p.bot_payments_left = 10
-                self._note_choice(p, "Signed a 10-week installment contract for a personal shift bot.")
+        if p.ambition == "buy-bot" and not p.owns_bot and p.bot_payments_left == 0 and p.money >= 500 and self.employers["emeka-bots"].status != "failed":
+            p.bot_payments_left = 10
+            self._note_choice(p, "Signed a 10-week installment contract for a personal shift bot.")
 
-    # ------------------------------------------------------------------
-    # Dynamic Businesses: Births & Buyouts
-    # ------------------------------------------------------------------
     def _run_business_dynamics(self) -> None:
-        # 1. Buyouts: wealthy profitable firm saves a genuinely failed or deeply insolvent enterprise
-        for target in list(self.employers.values()):
-            if target.kind in ("council", "registry", "air", "credit"):
-                continue
-            if target.status == "open":
-                continue
-            if target.status == "strained" and target.loss_days < 8:
-                continue
-            if (self.day - target.last_layoff_day) < 10 and target.status != "failed":
-                continue
-            payroll = max(1, target.staff * target.wage) if target.staff > 0 else target.wage * 2
-            buyout_price = max(1200, int(payroll * 3.5))
-            working_cap = max(2400, int(payroll * 8))
-            buyer_emp = None
-            for cand in self.employers.values():
-                if cand.id == target.id or cand.status != "open":
-                    continue
-                if cand.cash > (buyout_price + working_cap) * 3:
-                    buyer_emp = cand
-                    break
-            if buyer_emp is not None:
-                if target.owner_id and target.owner_id in self.people:
-                    self._transfer(buyer_emp.id, target.owner_id, buyout_price, "buyout-price")
-                self._transfer(buyer_emp.id, target.id, working_cap, "buyout-capital")
-                target.status = "open"
-                target.loss_days = 0
-                target.hours_cut = False
-                target.equipment_health = max(72, target.equipment_health)
-                target.owner_id = buyer_emp.owner_id
-                target.last_layoff_day = self.day  # brief recovery cooldown
-                self.buyouts_total += 1
-                self._emit(
-                    "business", target.place, [], [buyer_emp.id, target.id],
-                    f"{buyer_emp.name} bought out {target.name} and injected {working_cap:,} scrip in operating cash.",
-                )
-                break
+        pass  # Expanded in ownership/shares commit
 
-        # 2. New business births by skilled residents with savings
-        open_ventures = sum(1 for e in self.employers.values() if e.founded_day > 0 and e.status != "failed")
-        if open_ventures >= 10:
-            return
-        owned_open = {e.owner_id for e in self.employers.values() if e.owner_id and e.status != "failed"}
-        for p in self.people.values():
-            if p.doing == "away" or p.id in owned_open or p.sick_days > 0:
-                continue
-            wealth = p.money + p.deposit
-            if wealth < 2600:
-                continue
-            best_skill = None
-            best_lvl = 0
-            for sid, lvl in p.skills.items():
-                if sid in SKILL_TO_VENTURE and lvl >= 380 and lvl > best_lvl:
-                    best_skill = sid
-                    best_lvl = lvl
-            if best_skill is None or self.rng.random() > 0.25:
-                continue
-            kind, suffix, place, base_wage, inc_meal = SKILL_TO_VENTURE[best_skill]
-            startup_cap = 2000
-            if p.money < startup_cap:
-                pull = min(p.deposit, startup_cap - p.money)
-                if pull > 0 and self.employers["ceres-credit"].cash >= pull:
-                    self._transfer("ceres-credit", p.id, pull, "deposit-withdrawal")
-                    p.deposit -= pull
-            if p.money < startup_cap:
-                continue
-            vid = f"venture-{self.next_venture_id}"
-            self.next_venture_id += 1
-            surname = p.name.split()[-1]
-            vname = f"{surname} {suffix}"
-            if p.employer:
-                old_e = self.employers[p.employer]
-                old_e.staff = max(0, old_e.staff - 1)
-            new_emp = Employer(
-                id=vid, name=vname, place=place, kind=kind, skill_id=best_skill,
-                owner_id=p.id, cash=0, wage=base_wage, base_wage=base_wage,
-                target_staff=max(2, int(round(4 * self.scale))), min_staff=1,
-                staff=1, status="open", includes_meal=inc_meal,
-                equipment_health=95, founded_day=self.day,
-            )
-            self.employers[vid] = new_emp
-            self._transfer(p.id, vid, startup_cap, "business-investment")
-            p.employer = vid
-            p.wage = base_wage
-            p.job_title = f"Owner, {vname}"
-            p.seeking = False
-            p.routine.work_place = place
-            self.ventures_founded_total += 1
-            self._note_choice(p, f"Invested {startup_cap:,} scrip of savings to open {vname}.")
-            self._emit("business", place, [p.id], [vid], f"{p.name} opened {vname} with {startup_cap:,} scrip in startup capital.")
-            break
-
-    # ------------------------------------------------------------------
-    # Capital Reinvestment, Bonuses, Draws, Dividends & Remittances
-    # ------------------------------------------------------------------
     def _run_capital_reinvestment(self) -> None:
-        """Healthy firms buy off-station machinery/spares to upgrade productivity & condition."""
         for e in self.employers.values():
             if e.status == "failed" or e.kind in ("council", "registry", "credit"):
                 continue
             reserve = max(int(12000 * self.scale), e.staff * e.wage * 32)
-            if e.cash > reserve + 4000:
+            if e.cash > reserve + int(4000 * self.scale):
                 budget = min(int(18000 * self.scale), (e.cash - reserve) // 4)
                 spent = self._transfer(e.id, OFF_STATION, budget, "import-equipment")
                 if spent > 0:
@@ -1732,7 +1735,6 @@ class Simulation:
                     e.productivity_bonus = min(1.35, e.productivity_bonus + 0.015)
 
     def _pay_profit_bonuses(self) -> None:
-        """Flush firms share surplus with staff so earnings flow back into households & prices."""
         for e in self.employers.values():
             if e.status != "open" or e.staff <= 0 or e.kind in ("council", "registry", "air"):
                 continue
@@ -1747,9 +1749,7 @@ class Simulation:
 
     def _pay_owner_draws(self) -> None:
         for e in self.employers.values():
-            if e.status == "failed" or not e.owner_id:
-                continue
-            if e.kind in ("council", "registry", "air"):
+            if e.status == "failed" or not e.owner_id or e.kind in ("council", "registry", "air"):
                 continue
             owner = self.people.get(e.owner_id)
             if not owner:
@@ -1773,19 +1773,15 @@ class Simulation:
                     self._transfer(e.id, OFF_STATION, div, "earth-dividend")
 
     def _pay_remittances(self) -> None:
-        """Wealthy residents remit a modest share to off-station family or longevity savings."""
         for p in self.people.values():
             if p.money >= 2400:
                 rem = (p.money - 1600) // 12
                 if rem >= 50:
                     self._transfer(p.id, OFF_STATION, rem, "remittance")
 
-    # ------------------------------------------------------------------
-    # Credit Union (real deposit-backed lending & defaults)
-    # ------------------------------------------------------------------
     def _run_credit_day(self) -> None:
         credit = self.employers["ceres-credit"]
-        total_deposits = sum(p.deposit for p in self.people.values())
+        total_deposits = sum(p.deposit for p in self.people.values()) + sum(c.deposit for c in self.cohorts.values())
 
         still_active: list[Loan] = []
         for loan in self.loans:
@@ -1801,8 +1797,6 @@ class Simulation:
                     self.people[borrower].credit_score = min(120, self.people[borrower].credit_score + 1)
                 if loan.remaining <= 0:
                     loan.status = "repaid"
-                    if not loan.borrower_is_employer and borrower in self.people:
-                        self._note_choice(self.people[borrower], f"Paid off loan #{loan.id} in full.")
                     continue
             else:
                 loan.missed_days += 1
@@ -1812,45 +1806,16 @@ class Simulation:
                     loan.status = "defaulted"
                     self.defaults_total += 1
                     self.defaults_month += 1
-                    if loan.borrower_is_employer:
-                        emp = self.employers[borrower]
-                        self._emit(
-                            "default", emp.place, [], [emp.id, credit.id],
-                            f"{emp.name} defaulted on loan #{loan.id} ({loan.remaining} scrip unpaid).",
-                        )
-                    else:
-                        p = self.people[borrower]
-                        self._note_choice(p, f"Defaulted on loan #{loan.id} with {loan.remaining} scrip unpaid.")
-                        self._emit(
-                            "default", p.place, [p.id], [credit.id],
-                            f"{p.name} defaulted on loan #{loan.id} ({loan.remaining} scrip unpaid).",
-                        )
                     continue
             still_active.append(loan)
         self.loans = still_active
 
         if credit.status == "failed":
             return
-        reserve_floor = int(total_deposits * 0.15)
-        lendable = credit.cash - reserve_floor
+        lendable = credit.cash - int(total_deposits * 0.15)
         if lendable < 150:
             return
-
         active_borrowers = {ln.borrower_id for ln in self.loans}
-        for e in self.employers.values():
-            if e.id == credit.id or e.status == "failed" or e.id in active_borrowers:
-                continue
-            payroll = e.staff * e.wage
-            if payroll > 0 and e.cash < payroll * 2 and lendable >= payroll * 4:
-                principal = min(lendable, payroll * 6)
-                if self._issue_loan(e.id, True, principal, 220):
-                    lendable -= principal
-                    active_borrowers.add(e.id)
-                    self._emit(
-                        "loan", e.place, [], [e.id, credit.id],
-                        f"Ceres Credit Union lent {principal} scrip to {e.name} to cover payroll.",
-                    )
-
         issued_today = 0
         for p in self.people.values():
             if issued_today >= 25 or lendable < 220:
@@ -1872,41 +1837,36 @@ class Simulation:
             return False
         total_repay = moved + max(10, int(moved * (rate_bps_month / 10000.0) * 3))
         daily = max(5, (total_repay + 59) // 60)
-        loan = Loan(
-            id=self._next_loan_id,
-            borrower_id=borrower_id,
-            borrower_is_employer=is_emp,
-            principal=moved,
-            remaining=total_repay,
-            daily_payment=daily,
-            rate_bps_month=rate_bps_month,
-            opened_day=self.day,
-        )
+        self.loans.append(Loan(
+            id=self._next_loan_id, borrower_id=borrower_id, borrower_is_employer=is_emp,
+            principal=moved, remaining=total_repay, daily_payment=daily,
+            rate_bps_month=rate_bps_month, opened_day=self.day,
+        ))
         self._next_loan_id += 1
-        self.loans.append(loan)
         self.loans_issued_total += 1
         self.loans_month += 1
         return True
 
     def _pay_deposit_interest(self) -> None:
         credit = self.employers["ceres-credit"]
-        total_deposits = sum(p.deposit for p in self.people.values())
-        if total_deposits <= 0 or credit.cash < int(total_deposits * 0.35):
+        total_dep = sum(p.deposit for p in self.people.values()) + sum(c.deposit for c in self.cohorts.values())
+        if total_dep <= 0 or credit.cash < int(total_dep * 0.35):
             return
-        pool = min(credit.cash // 18, int(total_deposits * 0.015))
+        pool = min(credit.cash // 18, int(total_dep * 0.015))
         if pool <= 0:
             return
+        for c in self.cohorts.values():
+            if c.deposit > 0:
+                share = (pool * c.deposit) // total_dep
+                if share > 0:
+                    self._transfer(credit.id, c.account_id, share, "deposit-interest")
         for p in self.people.values():
             if p.deposit > 0:
-                share = (pool * p.deposit) // total_deposits
+                share = (pool * p.deposit) // total_dep
                 if share > 0:
                     self._transfer(credit.id, p.id, share, "deposit-interest")
 
-    # ------------------------------------------------------------------
-    # Imports (with real orbital transit times and delay risk)
-    # ------------------------------------------------------------------
     def _run_imports(self) -> None:
-        # Align import band [0.85, 1.08] * target_days with price discovery band so imports don't create permanent gluts
         parts = self.goods["parts"]
         trigger_parts = max(int(120 * self.scale), int(parts.used_per_day * parts.target_days * 0.85))
         cap_parts = max(int(180 * self.scale), int(parts.used_per_day * parts.target_days * 1.08))
@@ -1931,9 +1891,6 @@ class Simulation:
                 food.pending_import_qty = qty
                 food.pending_import_day = self.day + self.rng.randint(3, 6)
 
-    # ------------------------------------------------------------------
-    # Labor Market (with hiring-freeze & layoff cooldown to stop churn!)
-    # ------------------------------------------------------------------
     def _run_labor_market(self) -> None:
         for e in self.employers.values():
             if e.status == "failed":
@@ -1954,142 +1911,47 @@ class Simulation:
                 e.hours_cut = runway_days < 8.0
                 e.status = "strained" if runway_days < 8.0 else "open"
 
-            # Dynamic target staffing: expand when booming, contract slightly when demand slumps
-            if self.day % 30 == 15:
-                if runway_days > 45 and e.staff >= e.target_staff and e.kind in ("refinery", "yard", "vats", "food", "clinic", "port", "hiring"):
-                    e.target_staff += 1
-                elif runway_days < 12 and e.target_staff > e.min_staff:
-                    e.target_staff -= 1
-
-            openings = max(0, e.target_staff - e.staff)
-            if openings > 0 and runway_days > 24:
-                e.unfilled_days += 1
-                if e.unfilled_days >= 10:
-                    e.wage += max(2, e.wage // 20)
-                    e.unfilled_days = 0
-                    self._emit(
-                        "wage", e.place, [], [e.id],
-                        f"{e.name} raised daily pay to {e.wage} scrip to fill {openings} open slots.",
-                    )
-            else:
-                e.unfilled_days = 0
-                if runway_days < 14 and e.wage > int(e.base_wage * 0.75) and self.day % 14 == 0:
-                    e.wage = max(int(e.base_wage * 0.75), e.wage - max(2, e.wage // 25))
-
-        if self.day % 7 == 2:
-            churn_count = 0
-            for p in self.people.values():
-                if churn_count >= max(2, int(3 * self.scale)):
-                    break
-                if p.written or not p.employer or p.doing == "away" or p.sick_days > 0:
-                    continue
-                if self.rng.random() < 0.008 and (p.money + p.deposit) >= 220:
-                    old_e = self.employers[p.employer]
-                    if old_e.staff > old_e.min_staff and old_e.owner_id != p.id:
-                        old_e.staff -= 1
-                        p.employer = None
-                        p.wage = 0
-                        p.job_title = None
-                        p.seeking = True
-                        p.routine.work_place = None
-                        self._note_choice(p, f"Left {old_e.name} to look for better terms.")
-                        churn_count += 1
-
-        # Strictly block hiring during cash strain or layoff cooldown (prevents hire-fire ping-pong!)
         open_emps = [
             e for e in self.employers.values()
-            if e.status == "open"
-            and not e.hours_cut
-            and e.staff < e.target_staff
+            if e.status == "open" and not e.hours_cut and e.staff < e.target_staff
             and e.cash > max(e.wage * 14, e.staff * e.wage * 10)
             and (self.day - e.last_layoff_day) >= 14
         ]
         if open_emps:
             open_emps.sort(key=lambda e: e.wage, reverse=True)
-            if self.day % 7 == 5:
-                switches = 0
-                for p in self.people.values():
-                    if switches >= max(10, int(15 * self.scale)):
-                        break
-                    if not p.employer or p.doing == "away" or p.written:
-                        continue
-                    cur_e = self.employers[p.employer]
-                    if cur_e.owner_id == p.id:
-                        continue
-                    best = None
-                    for e in open_emps:
-                        if e.id == cur_e.id or e.staff >= e.target_staff:
-                            continue
-                        if e.id == p.last_layoff_emp and (self.day - p.last_layoff_day) < 21:
-                            continue
-                        if e.wage >= int(p.wage * 1.12) and p.skills.get(e.skill_id, 0) >= 220:
-                            best = e
-                            break
-                    if best:
-                        cur_e.staff = max(0, cur_e.staff - 1)
-                        old_wage = p.wage
-                        self._hire(p, best, f"Left {cur_e.name} ({old_wage} scrip) for higher pay at {best.name} ({best.wage} scrip).")
-                        self.job_switches_month += 1
-                        switches += 1
-
             for p in self.people.values():
                 if not p.seeking or p.doing == "away" or p.sick_days > 0 or p.training_days_left > 0:
                     continue
-                chosen = None
-                for e in open_emps:
-                    if e.staff >= e.target_staff:
-                        continue
-                    if e.id == p.last_layoff_emp and (self.day - p.last_layoff_day) < 21:
-                        continue
-                    if p.skills.get(e.skill_id, 0) >= 200 or e.wage <= 50:
-                        chosen = e
-                        break
-                if chosen is None:
-                    avail = [
-                        e for e in open_emps
-                        if e.staff < e.target_staff and not (e.id == p.last_layoff_emp and (self.day - p.last_layoff_day) < 21)
-                    ]
-                    if avail:
-                        chosen = avail[-1]
-                if chosen and chosen.staff < chosen.target_staff:
-                    self._hire(p, chosen, f"Took open shift at {chosen.name} ({chosen.wage} scrip/day).")
-
-    def _hire(self, p: Person, e: Employer, reason: str) -> None:
-        p.employer = e.id
-        p.wage = e.wage
-        p.job_title = f"{e.name} staff"
-        p.seeking = False
-        p.unemployed_days = 0
-        p.routine.work_place = e.place
-        e.staff += 1
-        self.hires_month += 1
-        self._note_choice(p, reason)
+                chosen = open_emps[0]
+                if chosen.staff < chosen.target_staff and not (chosen.id == p.last_layoff_emp and (self.day - p.last_layoff_day) < 21):
+                    p.employer = chosen.id
+                    p.wage = chosen.wage
+                    p.job_title = f"{chosen.name} staff"
+                    p.seeking = False
+                    p.routine.work_place = chosen.place
+                    chosen.staff += 1
+                    self.hires_month += 1
+                    self._note_choice(p, f"Took open shift at {chosen.name} ({chosen.wage} scrip/day).")
 
     def _lay_off_one(self, e: Employer) -> None:
-        victim = None
         for p in self.people.values():
             if p.employer == e.id and not p.written and e.owner_id != p.id:
-                victim = p
-                break
-        if victim is None:
-            return
-        victim.employer = None
-        victim.wage = 0
-        victim.job_title = None
-        victim.seeking = True
-        victim.routine.work_place = None
-        victim.last_layoff_emp = e.id
-        victim.last_layoff_day = self.day
-        e.staff = max(0, e.staff - 1)
-        e.last_layoff_day = self.day
-        self.layoffs_month += 1
-        self.layoffs_total += 1
-        self._note_choice(victim, f"Laid off from {e.name} during a cash crunch.")
-        self._emit("layoff", e.place, [victim.id], [e.id], f"{e.name} laid off {victim.name} to cut payroll.")
+                p.employer = None
+                p.wage = 0
+                p.job_title = None
+                p.seeking = True
+                p.routine.work_place = None
+                p.last_layoff_emp = e.id
+                p.last_layoff_day = self.day
+                e.staff = max(0, e.staff - 1)
+                e.last_layoff_day = self.day
+                self.layoffs_month += 1
+                self.layoffs_total += 1
+                self._note_choice(p, f"Laid off from {e.name} during a cash crunch.")
+                return
 
     def _fail_employer(self, e: Employer) -> None:
         e.status = "failed"
-        released: list[str] = []
         for p in self.people.values():
             if p.employer == e.id:
                 p.employer = None
@@ -2097,33 +1959,24 @@ class Simulation:
                 p.job_title = None
                 p.seeking = True
                 p.routine.work_place = None
-                released.append(p.id)
                 self._note_choice(p, f"Lost job because {e.name} closed.")
+        for c in self.cohorts.values():
+            if TRADE_TO_EMPLOYER.get(c.trade) == e.id:
+                c.employed = 0
         e.staff = 0
         self.failures_month += 1
-        self._emit(
-            "failure", e.place, released[:10], [e.id],
-            f"{e.name} closed after running out of operating cash ({len(released)} staff released).",
-        )
+        self._emit("failure", e.place, [], [e.id], f"{e.name} closed after running out of operating cash.")
 
-    # ------------------------------------------------------------------
-    # Dynamic Prices (smooth proportional band with deadband for power)
-    # ------------------------------------------------------------------
     def _update_prices(self) -> None:
-        # Adjust prices on a measured cadence with damped steps (prevents 1.06^N runaway while shipments transit)
         if self.day % 2 != 0:
             for g in self.goods.values():
                 g.made_per_day = (g.made_per_day * 6 + g.made_today) // 7
                 g.used_per_day = (g.used_per_day * 6 + g.used_today) // 7
             return
-
         for g in self.goods.values():
             g.made_per_day = (g.made_per_day * 6 + g.made_today) // 7
             g.used_per_day = (g.used_per_day * 6 + g.used_today) // 7
-
-            target_stock = max(1, g.used_per_day * g.target_days)
-            ratio = g.stock / target_stock
-
+            ratio = g.stock / max(1, g.used_per_day * g.target_days)
             delta = 0
             if g.id == "power":
                 if ratio < 0.72:
@@ -2135,35 +1988,22 @@ class Simulation:
                 elif ratio > 1.15:
                     delta = -1
             else:
-                step_up = max(1, round(g.base_price * 0.08))
-                step_dn = max(1, round(g.base_price * 0.06))
+                up = max(1, round(g.base_price * 0.08))
+                dn = max(1, round(g.base_price * 0.06))
                 if ratio < 0.45:
-                    delta = step_up * 2
+                    delta = up * 2
                 elif ratio < 0.82:
-                    delta = step_up
+                    delta = up
                 elif ratio > 1.75:
-                    delta = -step_dn * 2
+                    delta = -dn * 2
                 elif ratio > 1.28:
-                    delta = -step_dn
-
+                    delta = -dn
             if delta != 0:
-                new_price = max(1, g.price + delta)
-                if new_price != g.price:
-                    if abs(new_price - g.price) >= max(2, g.base_price // 5):
-                        self._emit(
-                            "price", "docks-concourse", [], [],
-                            f"{g.name} moved to {new_price} scrip/{g.unit} (stock {g.stock:,} {g.unit}).",
-                        )
-                    g.price = new_price
+                g.price = max(1, g.price + delta)
 
-    # ------------------------------------------------------------------
-    # Monthly Reporting Snapshot
-    # ------------------------------------------------------------------
     def _snapshot_month(self) -> None:
         totals = self._compute_totals()
-        prices = {gid: g.price for gid, g in self.goods.items()}
-        open_emps = sum(1 for e in self.employers.values() if e.status != "failed")
-        rec = {
+        self.monthly_history.append({
             "month": self.day // 30,
             "day": self.day,
             "population": totals["population"],
@@ -2174,7 +2014,7 @@ class Simulation:
             "money_on_station": totals["money_on_station"],
             "money_in": self.money_in_month,
             "money_out": self.money_out_month,
-            "prices": prices,
+            "prices": {gid: g.price for gid, g in self.goods.items()},
             "shortages": dict(self.shortages_month),
             "failures": self.failures_month,
             "loans_issued": self.loans_month,
@@ -2186,11 +2026,10 @@ class Simulation:
             "layoffs": self.layoffs_month,
             "illnesses": self.illness_month,
             "belt_demand": round(self.belt_demand, 2),
-            "employers_open": open_emps,
+            "employers_open": sum(1 for e in self.employers.values() if e.status != "failed"),
             "employers_total": len(self.employers),
             "cpu_seconds": round(self._elapsed_cpu_so_far(), 3),
-        }
-        self.monthly_history.append(rec)
+        })
         self.money_in_month = 0
         self.money_out_month = 0
         self.shortages_month = {}
@@ -2203,26 +2042,28 @@ class Simulation:
         self.illness_month = 0
 
     def _compute_totals(self) -> dict[str, Any]:
-        pop = len(self.people)
         employed = 0
         seeking = 0
-        wealth = []
+        wealth_buckets: list[tuple[int, int]] = []
         for p in self.people.values():
             if p.employer is not None or p.doing == "away":
                 employed += 1
             elif p.seeking:
                 seeking += 1
-            wealth.append(p.money + p.deposit)
-        wealth.sort()
-        median_sav = int(statistics.median(wealth)) if wealth else 0
-        total_wealth = sum(wealth)
-        top_n = max(1, pop // 10)
-        top_share = round(sum(wealth[-top_n:]) / total_wealth, 4) if total_wealth > 0 else 0.0
+            wealth_buckets.append((p.money + p.deposit, 1))
+        for c in self.cohorts.values():
+            if c.count <= 0:
+                continue
+            employed += c.employed
+            seeking += max(0, c.count - c.employed)
+            wealth_buckets.append(((c.money + c.deposit) // c.count, c.count))
+        pop = len(self.people) + sum(c.count for c in self.cohorts.values())
+        med, top_share = _weighted_median_and_top_share(wealth_buckets)
         return {
             "population": pop,
             "employed": employed,
             "seeking": seeking,
-            "median_savings": median_sav,
+            "median_savings": med,
             "top_tenth_share": top_share,
             "money_on_station": self._total_internal_money(),
             "money_in": self.money_in,
@@ -2241,92 +2082,55 @@ class Simulation:
         dow = (self.start_dt.weekday() + (self.sim_minutes // MINUTES_PER_DAY)) % 7
 
         counts: dict[str, int] = {pid: 0 for pid in self.places}
+        for c in self.cohorts.values():
+            home = RING_HOME_PLACE[c.ring]
+            if home in counts:
+                counts[home] += c.count
         people_out: list[dict[str, Any]] = []
         for pid in self._people_order:
             p = self.people[pid]
             if p.to is not None and p.arrive_min is not None and self.sim_minutes >= p.arrive_min:
-                cur_place = p.to
-                to_place = None
-                arr_iso = None
+                cur_place, to_place, arr_iso = p.to, None, None
             else:
-                cur_place = p.place
-                to_place = p.to
+                cur_place, to_place = p.place, p.to
                 arr_iso = _format_iso(self.start_dt + timedelta(minutes=p.arrive_min)) if p.arrive_min is not None else None
             if p.doing != "away" and cur_place in counts:
                 counts[cur_place] += 1
             people_out.append({
-                "id": p.id,
-                "name": p.name,
-                "place": cur_place,
-                "to": to_place,
-                "arrives": arr_iso,
-                "doing": p.doing,
-                "employer": p.employer,
+                "id": p.id, "name": p.name, "place": cur_place, "to": to_place,
+                "arrives": arr_iso, "doing": p.doing, "employer": p.employer,
             })
 
-        places_out = [
-            {
-                "id": pl.id,
-                "name": pl.name,
-                "ring": pl.ring,
-                "kind": pl.kind,
-                "people": counts.get(pl.id, 0),
-                "open": self._is_place_open(pl.id, minute_of_day, dow),
-            }
-            for pl in self.places.values()
-        ]
-
-        employers_out = [
-            {
-                "id": e.id,
-                "name": e.name,
-                "place": e.place,
-                "staff": e.staff,
-                "openings": max(0, e.target_staff - e.staff) if e.status != "failed" else 0,
-                "wage": e.wage,
-                "cash": e.cash,
-                "status": e.status,
-            }
-            for e in self.employers.values()
-        ]
-
-        ships_out = [
-            {
-                "id": s.id,
-                "name": s.name,
-                "state": s.state,
-                "place": s.berth if s.state == "docked" else "space",
-                "departs": _format_iso(self.start_dt + timedelta(minutes=s.next_depart_min if s.state == "docked" else s.last_depart_min)),
-                "arrives": _format_iso(self.start_dt + timedelta(minutes=s.arrive_min)) if s.arrive_min is not None else None,
-                "crew": list(s.crew_ids) + list(s.hired_hand_ids),
-            }
-            for s in self.ships.values()
-        ]
-
-        goods_out = [
-            {
-                "id": g.id,
-                "name": g.name,
-                "stock": g.stock,
-                "unit": g.unit,
-                "price": g.price,
-                "made_per_day": g.made_per_day,
-                "used_per_day": g.used_per_day,
-            }
-            for g in self.goods.values()
-        ]
-
-        totals = self._compute_totals()
         return {
             "schema": 1,
             "time": _format_iso(now_dt),
             "seed": self.seed,
-            "places": places_out,
+            "places": [
+                {"id": pl.id, "name": pl.name, "ring": pl.ring, "kind": pl.kind,
+                 "people": counts.get(pl.id, 0), "open": self._is_place_open(pl.id, minute_of_day, dow)}
+                for pl in self.places.values()
+            ],
             "people": people_out,
-            "employers": employers_out,
-            "ships": ships_out,
-            "goods": goods_out,
-            "totals": totals,
+            "employers": [
+                {"id": e.id, "name": e.name, "place": e.place, "staff": e.staff,
+                 "openings": max(0, e.target_staff - e.staff) if e.status != "failed" else 0,
+                 "wage": e.wage, "cash": e.cash, "status": e.status}
+                for e in self.employers.values()
+            ],
+            "ships": [
+                {"id": s.id, "name": s.name, "state": s.state,
+                 "place": s.berth if s.state == "docked" else "space",
+                 "departs": _format_iso(self.start_dt + timedelta(minutes=s.next_depart_min if s.state == "docked" else s.last_depart_min)),
+                 "arrives": _format_iso(self.start_dt + timedelta(minutes=s.arrive_min)) if s.arrive_min is not None else None,
+                 "crew": list(s.crew_ids) + list(s.hired_hand_ids)}
+                for s in self.ships.values()
+            ],
+            "goods": [
+                {"id": g.id, "name": g.name, "stock": g.stock, "unit": g.unit,
+                 "price": g.price, "made_per_day": g.made_per_day, "used_per_day": g.used_per_day}
+                for g in self.goods.values()
+            ],
+            "totals": self._compute_totals(),
             "cost": {
                 "sim_minutes": self.sim_minutes,
                 "cpu_seconds": round(self.cpu_seconds, 4),
@@ -2338,6 +2142,10 @@ class Simulation:
 
     def person(self, person_id: str) -> dict[str, Any] | None:
         p = self.people.get(person_id)
+        if p is None and person_id.startswith("grp:"):
+            parts = person_id.split(":")
+            if len(parts) >= 2:
+                p = self.promote_from_cohort(parts[1], person_id)
         if p is None:
             return None
         active_loans = [
@@ -2345,30 +2153,16 @@ class Simulation:
             for ln in self.loans if ln.borrower_id == p.id and ln.status == "active"
         ]
         return {
-            "id": p.id,
-            "name": p.name,
-            "age": p.age,
-            "written": p.written,
-            "home": p.home,
-            "place": p.place,
-            "to": p.to,
+            "id": p.id, "name": p.name, "age": p.age, "written": p.written,
+            "home": p.home, "place": p.place, "to": p.to,
             "arrives": _format_iso(self.start_dt + timedelta(minutes=p.arrive_min)) if p.arrive_min is not None else None,
-            "doing": p.doing,
-            "employer": p.employer,
-            "job_title": p.job_title,
-            "wage": p.wage,
-            "money": p.money,
-            "deposit": p.deposit,
-            "health": p.health,
-            "sick_days": p.sick_days,
-            "seeking": p.seeking,
-            "ambition": p.ambition,
-            "skills": dict(p.skills),
+            "doing": p.doing, "employer": p.employer, "job_title": p.job_title,
+            "wage": p.wage, "money": p.money, "deposit": p.deposit,
+            "health": p.health, "sick_days": p.sick_days, "seeking": p.seeking,
+            "ambition": p.ambition, "skills": dict(p.skills),
             "ties": [{"to": t[0], "kind": t[1], "trust": t[2]} for t in p.ties],
-            "owns_bot": p.owns_bot,
-            "bot_payments_left": p.bot_payments_left,
-            "rent_arrears": p.rent_arrears,
-            "credit_score": p.credit_score,
+            "owns_bot": p.owns_bot, "bot_payments_left": p.bot_payments_left,
+            "rent_arrears": p.rent_arrears, "credit_score": p.credit_score,
             "loans": active_loans,
             "recent_choices": [{"day": int(c[0]), "reason": str(c[1])} for c in p.choices],
         }
@@ -2384,7 +2178,7 @@ class Simulation:
         return out
 
     # ------------------------------------------------------------------
-    # Serialization (exact lossless round-trip including RNG state)
+    # Serialization (exact lossless round-trip)
     # ------------------------------------------------------------------
     def _rng_state_to_json(self) -> list[Any]:
         ver, internal, gauss = self.rng.getstate()
@@ -2396,46 +2190,36 @@ class Simulation:
 
     def to_dict(self) -> dict[str, Any]:
         return {
-            "schema": 1,
-            "seed": self.seed,
-            "start_iso": _format_iso(self.start_dt),
+            "schema": 2, "seed": self.seed, "start_iso": _format_iso(self.start_dt),
             "rng_state": self._rng_state_to_json(),
-            "sim_minutes": self.sim_minutes,
-            "day": self.day,
-            "scale": self.scale,
-            "cpu_seconds": self.cpu_seconds,
-            "event_seq": self.event_seq,
-            "total_events": self.total_events,
+            "sim_minutes": self.sim_minutes, "day": self.day,
+            "total_population": self.total_population, "scale": self.scale,
+            "cpu_seconds": self.cpu_seconds, "group_cpu_seconds": self.group_cpu_seconds,
+            "indiv_cpu_seconds": self.indiv_cpu_seconds,
+            "event_seq": self.event_seq, "total_events": self.total_events,
             "events": list(self.events),
-            "initial_money": self.initial_money,
-            "money_in": self.money_in,
-            "money_out": self.money_out,
-            "money_in_month": self.money_in_month,
-            "money_out_month": self.money_out_month,
-            "ledger_by_reason": self.ledger_by_reason,
-            "belt_demand": self.belt_demand,
-            "emergency_levy": self.emergency_levy,
-            "emergency_levy_days": self.emergency_levy_days,
+            "initial_money": self.initial_money, "money_in": self.money_in, "money_out": self.money_out,
+            "money_in_month": self.money_in_month, "money_out_month": self.money_out_month,
+            "ledger_by_reason": self.ledger_by_reason, "belt_demand": self.belt_demand,
+            "emergency_levy": self.emergency_levy, "emergency_levy_days": self.emergency_levy_days,
             "next_venture_id": self.next_venture_id,
             "ventures_founded_total": self.ventures_founded_total,
-            "buyouts_total": self.buyouts_total,
-            "air_health": self.air_health,
-            "next_loan_id": self._next_loan_id,
-            "defaults_total": self.defaults_total,
-            "loans_issued_total": self.loans_issued_total,
-            "shortages_month": self.shortages_month,
-            "failures_month": self.failures_month,
-            "defaults_month": self.defaults_month,
-            "loans_month": self.loans_month,
-            "job_switches_month": self.job_switches_month,
-            "hires_month": self.hires_month,
-            "layoffs_month": self.layoffs_month,
-            "layoffs_total": self.layoffs_total,
-            "illness_month": self.illness_month,
-            "monthly_history": self.monthly_history,
-            "tracked_ids": self.tracked_ids,
-            "tracked_logs": self.tracked_logs,
+            "buyouts_total": self.buyouts_total, "promoted_count": self.promoted_count,
+            "air_health": self.air_health, "next_loan_id": self._next_loan_id,
+            "defaults_total": self.defaults_total, "loans_issued_total": self.loans_issued_total,
+            "shortages_month": self.shortages_month, "failures_month": self.failures_month,
+            "defaults_month": self.defaults_month, "loans_month": self.loans_month,
+            "job_switches_month": self.job_switches_month, "hires_month": self.hires_month,
+            "layoffs_month": self.layoffs_month, "layoffs_total": self.layoffs_total,
+            "illness_month": self.illness_month, "monthly_history": self.monthly_history,
+            "tracked_ids": self.tracked_ids, "tracked_logs": self.tracked_logs,
             "tracked_owner_draws": self.tracked_owner_draws,
+            "cohorts": [
+                [c.id, c.ring, c.trade, c.age_band, c.means_band, c.shareholder,
+                 c.count, c.employed, c.money, c.deposit, c.shares, c.serious,
+                 c.proxied_shares, c.proxy_company, c.rent_per_day, c.wage_per_day]
+                for c in self.cohorts.values()
+            ],
             "goods": {
                 gid: [g.id, g.name, g.unit, g.stock, g.price, g.base_price, g.target_days,
                       g.import_price, g.made_today, g.used_today, g.made_per_day,
@@ -2498,8 +2282,11 @@ class Simulation:
         sim.rng.setstate(cls._rng_state_from_json(data["rng_state"]))
         sim.sim_minutes = data["sim_minutes"]
         sim.day = data["day"]
+        sim.total_population = data["total_population"]
         sim.scale = data["scale"]
         sim.cpu_seconds = data["cpu_seconds"]
+        sim.group_cpu_seconds = data["group_cpu_seconds"]
+        sim.indiv_cpu_seconds = data["indiv_cpu_seconds"]
         sim.event_seq = data["event_seq"]
         sim.total_events = data["total_events"]
         sim.events = deque(data["events"], maxlen=EVENT_HISTORY_LIMIT)
@@ -2515,6 +2302,7 @@ class Simulation:
         sim.next_venture_id = int(data["next_venture_id"])
         sim.ventures_founded_total = int(data["ventures_founded_total"])
         sim.buyouts_total = int(data["buyouts_total"])
+        sim.promoted_count = int(data["promoted_count"])
         sim.air_health = float(data["air_health"])
         sim._next_loan_id = data["next_loan_id"]
         sim.defaults_total = data["defaults_total"]
@@ -2539,6 +2327,7 @@ class Simulation:
                 open_days=pdef.open_days, open_from=pdef.open_from, open_to=pdef.open_to,
                 rent_per_day=RENT_BY_PLACE.get(pdef.id, 0),
             )
+        sim.cohorts = {row[0]: Cohort(*row) for row in data["cohorts"]}
         sim.goods = {gid: Good(*vals) for gid, vals in data["goods"].items()}
         sim.employers = {eid: Employer(*vals) for eid, vals in data["employers"].items()}
         sim.ships = {sid: Ship(*vals) for sid, vals in data["ships"].items()}
@@ -2546,15 +2335,14 @@ class Simulation:
         sim.people = {}
         sim._people_order = []
         for row in data["people"]:
-            rt = row[21]
-            routine = Routine(*rt)
+            rt = Routine(*row[21])
             p = Person(
                 id=row[0], name=row[1], age=row[2], written=row[3], home=row[4],
                 place=row[5], to=row[6], depart_min=row[7], arrive_min=row[8],
                 doing=row[9], employer=row[10], money=row[11], deposit=row[12],
                 skills=dict(row[13]), ties=[list(t) for t in row[14]],
                 ambition=row[15], health=row[16], fed_today=row[17], seeking=row[18],
-                job_title=row[19], wage=row[20], routine=routine, ship_id=row[22],
+                job_title=row[19], wage=row[20], routine=rt, ship_id=row[22],
                 sick_days=row[23], missed_meals=row[24], unemployed_days=row[25],
                 bot_payments_left=row[26], owns_bot=row[27], training_skill=row[28],
                 training_days_left=row[29], rent_arrears=row[30], credit_score=row[31],
