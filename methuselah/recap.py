@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from typing import Any
 
@@ -20,6 +21,60 @@ from methuselah.visibility import (
     view_promises,
 )
 from methuselah.world import get_meta
+
+
+_NON_NOUN_TOPIC_FIRST_WORDS = frozenset({
+    "i", "i'm", "im", "i'll", "i've", "we", "we're", "you", "you're", "my",
+    "hello", "hi", "hey", "morning", "afternoon", "evening", "good",
+    "thanks", "thank", "sorry", "please", "excuse",
+    "how", "what", "who", "where", "when", "why", "which",
+    "do", "does", "did", "can", "could", "will", "would", "should",
+    "is", "are", "was", "were", "have", "has", "had",
+    "tell", "ask", "need", "want", "looking", "just", "yes", "no", "yeah", "nope",
+})
+
+
+def format_talk_summary_sentence(
+    who: str,
+    raw_topic: str,
+    *,
+    when_short: str | None = None,
+    npc_initiated: bool = False,
+    you_subject: bool = False,
+    protect_text: bool = True,
+) -> str:
+    """Format a `dialogue_talked` recap/history line as a grammatical English sentence."""
+    cleaned = " ".join((raw_topic or "").strip().split())
+    suffix = f" ({when_short})" if when_short else ""
+    if not cleaned:
+        if npc_initiated:
+            return f"{who} spoke with you{suffix}."
+        prefix = "You spoke" if you_subject else "Spoke"
+        return f"{prefix} with {who}{suffix}."
+
+    # Decide if `cleaned` is a compact noun phrase suitable for "about <topic>",
+    # versus a full sentence, question, or greeting that should be quoted cleanly.
+    has_clause_punct = any(ch in cleaned for ch in ("?", "!", ".", ",", ";", ":", '"'))
+    words = cleaned.split()
+    first_word = re.sub(r"^[^a-zA-Z']+|[^a-zA-Z']+$", "", words[0]).lower() if words else ""
+    is_noun_topic = (
+        not has_clause_punct
+        and len(cleaned) <= 48
+        and len(words) <= 6
+        and first_word not in _NON_NOUN_TOPIC_FIRST_WORDS
+    )
+
+    shown = protect_player_text(cleaned[:140]) if protect_text else cleaned[:140]
+    if is_noun_topic:
+        if npc_initiated:
+            return f"{who} spoke with you about {shown}{suffix}."
+        prefix = "You spoke" if you_subject else "Spoke"
+        return f"{prefix} with {who} about {shown}{suffix}."
+
+    if npc_initiated:
+        return f'{who} spoke with you, saying "{shown}"{suffix}.'
+    prefix = "You spoke" if you_subject else "Spoke"
+    return f'{prefix} with {who}, saying "{shown}"{suffix}.'
 
 
 def _name_for_entity(conn: sqlite3.Connection, entity_id: str | None) -> str:
@@ -256,11 +311,13 @@ def build_recap(
                 recent_actions.append(f"Request for {who} marked {st_r} ({when_short}).")
         elif etype == "dialogue_talked":
             ev_actor = str(ev.get("actor") or "")
-            topic = protect_player_text(str(p.get("topic") or "").strip())
+            raw_topic = str(p.get("topic") or "").strip()
             if ev_actor and ev_actor != viewer_id:
                 who_actor = _name_for_entity(conn, ev_actor)
                 recent_actions.append(
-                    f"{who_actor} spoke with you about {topic} ({when_short})." if topic else f"{who_actor} spoke with you ({when_short})."
+                    format_talk_summary_sentence(
+                        who_actor, raw_topic, when_short=when_short, npc_initiated=True
+                    )
                 )
             else:
                 who = _name_for_entity(conn, p.get("person_id"))
@@ -271,7 +328,9 @@ def build_recap(
                 ).fetchone()
                 if has_ex_row is None:
                     recent_actions.append(
-                        f"Spoke with {who} about {topic} ({when_short})." if topic else f"Spoke with {who} ({when_short})."
+                        format_talk_summary_sentence(
+                            who, raw_topic, when_short=when_short, npc_initiated=False
+                        )
                     )
         elif etype == "job_taken":
             jrow = conn.execute("SELECT title FROM jobs WHERE id = ?", (p.get("job_id"),)).fetchone()

@@ -431,7 +431,7 @@
   ],
   "greeting": "Morning. Tea's lukewarm, valves are tight—what can I do for you?",
   "refusal_reply": "All right, fair answer. I'll cross your name off without grumbling.",
-  "repeat_reply": "Still the same answer from five minutes ago. My memory's sharper than my kettle.",
+  "repeat_reply": "Still the same answer I gave you before. My memory's sharper than my kettle.",
   "wake_reply": "She blinks awake instantly, thumb finding the tin of spiced tea clipped beside her bunk rail. 'If Harun didn't send you with valve readings, go back to your own deck.'",
   "stage_directions": {
     "voice": "Dry-humored, practical, candid about machinery.",

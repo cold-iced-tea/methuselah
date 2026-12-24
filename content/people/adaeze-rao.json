@@ -302,7 +302,7 @@
   ],
   "greeting": "Morning. Keep your badge clear of the intake line and say what you need.",
   "refusal_reply": "Understood. I'll pull your name off that slate—come back if your hours open up.",
-  "repeat_reply": "I gave you the same reading a minute ago. It hasn't changed.",
+  "repeat_reply": "I already gave you that reading. It hasn't changed.",
   "wake_reply": "She checks the wall clock first, then blinks at you from her doorway. 'Unless an intake alarm is ringing, this waits until six.'",
   "stage_directions": {
     "voice": "Even, practical, clipped on shift numbers and safety checks.",

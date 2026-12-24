@@ -4379,7 +4379,7 @@ class Engine:
     # ---------- Fourteenth Additions: Per-Person Details & Personal Requests ----------
 
     def add_person_detail(self, person_query: str, *, subject: str, text: str) -> dict[str, Any]:
-        """Validate and store a small invented personal detail on a resident.
+        """Validate and store a small invented personal detail on a resident or a crowd bystander.
 
         Never touches ledger, contracts, obligations, facts, or situations.
         """
@@ -4387,13 +4387,62 @@ class Engine:
             self._ensure_loaded()
             self._sync_real_clock_if_needed()
             player = self._player_row()
+            now = self._current_time()
+            q_low = (person_query or "").strip().lower()
+            if q_low in ("bystander", "crowd", "passerby"):
+                place_id = str(player["location_id"])
+                place_row = self.conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
+                from methuselah.crowds import crowd_for_place
+                if place_row is None or crowd_for_place(self.conn, place_row, now) is None:
+                    raise RefusalError("No public crowd is present here right now.")
+                target_pid = f"bystander:{place_id}"
+                subj, cleaned = validate_person_detail(
+                    self.conn, person_id=target_pid, subject=subject, text=text
+                )
+                existing = person_details_list(self.conn, target_pid)
+                for d in existing:
+                    if d["subject"] == subj and d["text"].lower() == cleaned.lower():
+                        return {
+                            "bystander_place": place_id,
+                            "detail": d,
+                            "duplicate": True,
+                            "time": now,
+                        }
+                next_det_num = int(get_meta(self.conn, "next_detail_num", "1") or "1")
+                det_id = f"det-{next_det_num}"
+                self.log.append(
+                    sim_time=now,
+                    event_type="person_detail_recorded",
+                    actor_id=player["id"],
+                    location_id=place_id,
+                    visibility="public",
+                    payload={
+                        "detail_id": det_id,
+                        "person_id": target_pid,
+                        "subject": subj,
+                        "text": encode_stored_detail(cleaned),
+                    },
+                )
+                self._update_real_clock_anchor()
+                out = {
+                    "bystander_place": place_id,
+                    "detail": {
+                        "id": det_id,
+                        "subject": subj,
+                        "text": cleaned,
+                        "created_at": now,
+                    },
+                    "duplicate": False,
+                    "time": now,
+                }
+                return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
+
             npc = self._resolve_person(person_query, prefer_here=True)
             if npc["id"] == player["id"]:
                 raise RefusalError("Details are recorded for residents, not the player.")
             subj, cleaned = validate_person_detail(
                 self.conn, person_id=str(npc["id"]), subject=subject, text=text
             )
-            now = self._current_time()
             existing = person_details_list(self.conn, str(npc["id"]))
             for d in existing:
                 if d["subject"] == subj and d["text"].lower() == cleaned.lower():
@@ -4439,6 +4488,15 @@ class Engine:
             met_ids = met_person_ids(self.conn, player["id"])
             now = self._current_time()
             if person_query:
+                if person_query.strip().lower() in ("bystander", "crowd", "passerby"):
+                    place_id = str(player["location_id"])
+                    out = {
+                        "bystander_place": place_id,
+                        "details": person_details_list(self.conn, f"bystander:{place_id}"),
+                        "safe_subjects": list(SAFE_INVENTION_SUBJECTS),
+                        "time": now,
+                    }
+                    return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)
                 npc = self._resolve_person(person_query, prefer_here=True)
                 out = {
                     "person": {"id": npc["id"], "ref": npc["opaque_ref"], "name": npc["name"]},
@@ -4463,10 +4521,18 @@ class Engine:
                             "details": dets,
                         }
                     )
+            bystander_dets = person_details_list(self.conn, f"bystander:{player['location_id']}")
+            res_out: dict[str, Any] = {
+                "people": items,
+                "safe_subjects": list(SAFE_INVENTION_SUBJECTS),
+                "time": now,
+            }
+            if bystander_dets:
+                res_out["bystanders"] = bystander_dets
             return project_output_for_viewer(
                 self.conn,
                 player["id"],
-                {"people": items, "safe_subjects": list(SAFE_INVENTION_SUBJECTS), "time": now},
+                res_out,
                 storyteller=False,
             )
 

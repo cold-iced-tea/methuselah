@@ -113,11 +113,16 @@ def _format_history_sentence(ev: dict[str, Any], *, viewer_id: str = "") -> str 
         subj = "You" if is_self else actor_label
         return f"{subj} walked to {dest} ({mins}m)." if mins else f"{subj} walked to {dest}."
     if etype == "dialogue_talked":
+        from methuselah.recap import format_talk_summary_sentence
         topic = (p.get("topic") or "").strip()
         if is_self:
             who = _pretty_id(p.get("person_id"))
-            return f"You spoke with {who} about {topic}." if topic else f"You spoke with {who}."
-        return f"{actor_label} spoke with you about {topic}." if topic else f"{actor_label} spoke with you."
+            return format_talk_summary_sentence(
+                who, topic, npc_initiated=False, you_subject=True, protect_text=False
+            )
+        return format_talk_summary_sentence(
+            actor_label, topic, npc_initiated=True, you_subject=False, protect_text=False
+        )
     if etype == "dialogue_told":
         fact = p.get("note") or _pretty_id(p.get("fact_id"))
         if is_self:
@@ -410,6 +415,11 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
             for p in data["people"]:
                 obs = p.get("seen_as") or p.get("activity", "")
                 lines.append(f"  - {p['display']} ({obs})")
+        if isinstance(data.get("crowd"), dict) and data["crowd"].get("summary"):
+            lines.append(f"Crowd: {data['crowd']['summary']}")
+            for b in data["crowd"].get("bystanders") or []:
+                if isinstance(b, dict) and b.get("text"):
+                    lines.append(f"  - Passing face: {b['text']}")
         if data.get("ships"):
             ships = ", ".join(f"{s['name']} [{s['status']}]" for s in data["ships"])
             lines.append(f"Ships: {ships}")
@@ -448,7 +458,14 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
         return "\n".join(lines)
 
     if cmd == "people":
+        crowd = data.get("crowd") if isinstance(data.get("crowd"), dict) else None
         if not data.get("people"):
+            if crowd and crowd.get("summary"):
+                lines = [f"No familiar faces here right now. {crowd['summary']}"]
+                for b in crowd.get("bystanders") or []:
+                    if isinstance(b, dict) and b.get("text"):
+                        lines.append(f"- Passing face: {b['text']}")
+                return "\n".join(lines)
             return "Nobody else is here."
         lines = []
         for p in data["people"]:
@@ -460,6 +477,11 @@ def _format_text(cmd: str, data: Any, *, viewer_id: str = "") -> str:
             tag = f" [{', '.join(extra)}]" if extra else ""
             obs = p.get("seen_as") or p.get("activity", "")
             lines.append(f"- {p['display']} ({obs}){tag}")
+        if crowd and crowd.get("summary"):
+            lines.append(f"Crowd: {crowd['summary']}")
+            for b in crowd.get("bystanders") or []:
+                if isinstance(b, dict) and b.get("text"):
+                    lines.append(f"- Passing face: {b['text']}")
         return "\n".join(lines)
 
     if cmd == "move":

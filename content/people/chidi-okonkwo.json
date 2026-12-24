@@ -322,7 +322,7 @@
   ],
   "greeting": "Morning. Looking for a board posting, a day shift, or a cert date?",
   "refusal_reply": "No mark against you. I take your name off the line and keep the board moving.",
-  "repeat_reply": "Same numbers as I just read you—they don't shift until the morning post.",
+  "repeat_reply": "Same numbers as I already read you—they don't shift until the morning post.",
   "wake_reply": "He drags a palm down his jaw and glares at the empty watch face on his wrist. 'Hall opens at six. Come back when the board's lit.'",
   "stage_directions": {
     "voice": "Warm, booming, fluent in rates and schedules.",
