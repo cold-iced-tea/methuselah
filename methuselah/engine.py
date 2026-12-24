@@ -2289,7 +2289,13 @@ class Engine:
             if rec_reacts:
                 resp["record_reactions"] = rec_reacts
                 # When a resident takes concrete action on the public record right now, surface it directly!
-                resp["topics"] = [{"says": " ".join(r["summary"] for r in rec_reacts), "reveals": None}]
+                # If talk already returned a spoken disclosure (`shared`), keep it alongside the reaction
+                # so spoken text always matches every shared note.
+                react_entry = {"says": " ".join(r["summary"] for r in rec_reacts), "reveals": None}
+                if resp.get("shared") and resp.get("topics"):
+                    resp["topics"] = list(resp["topics"]) + [react_entry]
+                else:
+                    resp["topics"] = [react_entry]
                 resp["outcome"] = "answered"
             contra = contradiction_talk_context(
                 self.conn, npc_id=str(npc["id"]), topic=topic or subject

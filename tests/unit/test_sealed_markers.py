@@ -114,7 +114,11 @@ def _player_learned_fact_ids(save_path: Path, player_id: str = "kash") -> set[st
     conn = sqlite3.connect(save_path)
     try:
         rows = conn.execute(
-            "SELECT fact_id FROM knowledge_claims WHERE person_id = ?",
+            """
+            SELECT id FROM facts WHERE visibility = 'public'
+            UNION
+            SELECT fact_id AS id FROM knowledge_claims WHERE person_id = ?
+            """,
             (player_id,),
         ).fetchall()
         return {str(r[0]) for r in rows}
@@ -327,12 +331,25 @@ class TestPlantedSealedMarkers(unittest.TestCase):
         rc_s, ds, raw_s = _cli(self.save, "show", "pressurized dock inspection", "--to", "tomas-vermeer")
         self.assertEqual(rc_s, 0, ds)
         self.assertNotIn("1,900", raw_s)
+        self.assertNotIn("yard chalk", raw_s.lower())
+
+        # Also confront Captain Oyelaran at Berth 14 with ONLY the dock-air inspection (playcheck3 s301 T28 leak!)
+        self.assertEqual(_cli(self.save, "move", "berth-14")[0], 0)
+        rc_c, dc, raw_c = _cli(self.save, "show", "pressurized dock inspection", "--to", "captain-oyelaran")
+        self.assertEqual(rc_c, 0, dc)
+        for forbidden in ("yard chalk", "1,900", "nineteen hundred", "yard seal quote"):
+            self.assertNotIn(forbidden, raw_c.lower(), f"Confrontation leaked unlearned '{forbidden}': {raw_c}")
+        rc_t, dt, raw_t = _cli(self.save, "talk", "captain-oyelaran", "--topic", "dock air inspection")
+        self.assertEqual(rc_t, 0, dt)
+        for forbidden in ("yard chalk", "1,900", "nineteen hundred", "yard quote"):
+            self.assertNotIn(forbidden, raw_t.lower(), f"Captain talk leaked unlearned '{forbidden}': {raw_t}")
 
         # Advance 9 hours so all delayed public record stages fire
         self.assertEqual(_cli(self.save, "wait", "9h", "--through")[0], 0)
         for place in ("docks-concourse", "repair-yard", "port-office", "claims-exchange"):
             _, _, b_raw = _cli(self.save, "board", place)
             self.assertNotIn("1,900", b_raw, f"Unlearned yard quote '1,900' leaked onto {place} board!")
+            self.assertNotIn("yard chalk", b_raw.lower(), f"Unlearned 'yard chalk' leaked onto {place} board!")
 
 
 if __name__ == "__main__":

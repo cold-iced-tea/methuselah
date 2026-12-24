@@ -619,13 +619,18 @@ def _handle_cargo_seal_shown(
         state["ship_name"] = ship_name
         state_changed = True
 
+        cap_has_insp = _fact_is_public_or_shown(conn, insp_fid, cap_seen | shown_public)
         cap_has_quote = _fact_is_public_or_shown(conn, quote_fid, cap_seen | shown_public)
         cap_has_leak = _fact_is_public_or_shown(conn, leak_fid, cap_seen | shown_public)
-        cap_bits = [f"{ship_name}'s dock-air inspection"]
+        cap_bits: list[str] = []
+        if cap_has_insp:
+            cap_bits.append(f"{ship_name}'s dock-air inspection")
         if cap_has_quote:
             cap_bits.append("deferred yard seal quote")
         if cap_has_leak:
             cap_bits.append("vacuum seal leak")
+        if not cap_bits:
+            cap_bits.append(f"{ship_name}'s cargo-bay paperwork")
         _record_contradiction_seen(
             conn, event_log,
             person_id=captain_id,
@@ -637,14 +642,21 @@ def _handle_cargo_seal_shown(
             location_id=place_id,
         )
         _schedule_record_stage(conn, event_log, sim_time=sim_time, situation_id=sit_id, stage="captain_response_and_wage", delay_minutes=240)
-        confront_subj = "the docket and yard chalk" if cap_has_quote else "the dock-air inspection docket"
+        subj_parts: list[str] = []
+        if cap_has_insp:
+            subj_parts.append("the dock-air inspection docket")
+        if cap_has_quote:
+            subj_parts.append("the yard seal quote")
+        if cap_has_leak:
+            subj_parts.append("the vacuum pressure readings")
+        confront_subj = " and ".join(subj_parts) if subj_parts else "the cargo-bay filing"
         reactions.append({
             "kind": "captain_confronted",
             "target": ship_name,
             "who": person_ref_token(captain_id),
             "summary": (
                 f"{person_ref_token(captain_id)} stiffens at having {confront_subj} put straight to him; "
-                f"he insists the dock-air sign-off met port rules, but if hands hold off on the berth he will have to answer on the board or move the wage."
+                f"he insists the ship cleared port rules, but if hands hold off on the berth he will have to answer on the board or move the wage."
             ),
         })
 
@@ -859,13 +871,19 @@ def _handle_death_record_shown(
     reactions: list[dict[str, Any]] = []
 
     if recipient_id in (registrar_id, oversight_id, heir_id, petitioner_id):
+        dr_bits: list[str] = []
+        if note_fid in relevant or altered_fid in relevant:
+            dr_bits.append("the registry timestamp discrepancy")
+        if witness_fid in relevant:
+            dr_bits.append("the clinic intake scan evidence")
+        dr_desc = " and ".join(dr_bits) if dr_bits else "evidence on the archived estate file"
         _record_contradiction_seen(
             conn, event_log,
             person_id=recipient_id,
             situation_id=sit_id,
             sit_kind="altered-death-record",
             facts_seen=sorted(relevant),
-            summary="Was shown the registry timestamp inquiry / clinic witness evidence on the archived estate file.",
+            summary=f"Was shown {dr_desc} on the archived estate file.",
             sim_time=sim_time,
             location_id=place_id,
         )
@@ -925,11 +943,19 @@ def on_action_executed(
         return
     tid = str(row["template_id"])
 
+    held_by_player = {
+        str(r["fact_id"])
+        for r in conn.execute(
+            "SELECT fact_id FROM knowledge_claims WHERE person_id = ?",
+            (player_id,),
+        ).fetchall()
+    }
+
     if tid == "leaking-cargo-seal":
         if action_id == "warn-applicant":
             app_id = _role_id(b, "applicant")
             leak_fid = _role_id(b, "leak_fact")
-            if app_id and leak_fid:
+            if app_id and leak_fid and leak_fid in held_by_player:
                 on_fact_shown(
                     conn, event_log,
                     player_id=player_id, recipient_id=app_id,
@@ -937,7 +963,7 @@ def on_action_executed(
                 )
         elif action_id == "report-pressurized-inspection":
             insp_id = _role_id(b, "inspector")
-            fids = [f for f in (_role_id(b, "inspection_fact"), _role_id(b, "leak_fact")) if f]
+            fids = [f for f in (_role_id(b, "inspection_fact"), _role_id(b, "leak_fact")) if f and f in held_by_player]
             if insp_id and fids:
                 on_fact_shown(
                     conn, event_log,
@@ -947,7 +973,7 @@ def on_action_executed(
     elif tid == "drifting-claim-sale":
         if action_id == "file-claim-disclosure":
             escrow_id = _role_id(b, "escrow_clerk")
-            fids = [f for f in (_role_id(b, "drift_fact"), _role_id(b, "prospectus_fact")) if f]
+            fids = [f for f in (_role_id(b, "drift_fact"), _role_id(b, "prospectus_fact")) if f and f in held_by_player]
             if escrow_id and fids:
                 on_fact_shown(
                     conn, event_log,
@@ -957,7 +983,7 @@ def on_action_executed(
     elif tid == "altered-death-record":
         if action_id in ("counsel-voluntary-correction", "file-ethics-audit"):
             reg_id = _role_id(b, "registrar")
-            fids = [f for f in (_role_id(b, "note_fact"), _role_id(b, "altered_fact"), _role_id(b, "witness_fact")) if f]
+            fids = [f for f in (_role_id(b, "note_fact"), _role_id(b, "altered_fact"), _role_id(b, "witness_fact")) if f and f in held_by_player]
             if reg_id and fids:
                 on_fact_shown(
                     conn, event_log,
@@ -1382,17 +1408,30 @@ def contradiction_talk_context(
                         f"I'll answer it on the board and move the wage before I let {ship_name} sit idle."
                     )
                 else:
+                    insp_fid_c = _role_id(b, "inspection_fact")
                     quote_fid_c = _role_id(b, "quote_fact")
                     cap_known = set(state.get("captain_confronted_with") or []) | set(state.get("shown_facts") or [])
-                    if _fact_is_public_or_shown(conn, quote_fid_c, cap_known):
+                    has_q_c = _fact_is_public_or_shown(conn, quote_fid_c, cap_known)
+                    has_i_c = _fact_is_public_or_shown(conn, insp_fid_c, cap_known)
+                    if has_q_c and has_i_c:
                         says = (
-                            f"You put the yard chalk and the docket straight in front of me, so skip the speeches. "
+                            f"You put the yard quote and the dock-air docket straight in front of me, so skip the speeches. "
                             f"I haven't got nineteen hundred free before this run clears, and if hands walk past the berth I'll have to answer on the wage."
                         )
-                    else:
+                    elif has_q_c:
+                        says = (
+                            f"You put the yard seal quote straight in front of me, so skip the speeches. "
+                            f"I haven't got nineteen hundred free before this run clears, and if hands walk past the berth I'll have to answer on the wage."
+                        )
+                    elif has_i_c:
                         says = (
                             f"You put the dock-air filing straight in front of me, so skip the speeches. "
                             f"That sign-off met port rules when we cleared, and if hands walk past the berth I'll have to answer on the wage."
+                        )
+                    else:
+                        says = (
+                            f"You put your readings straight in front of me, so skip the speeches. "
+                            f"If hands walk past the berth I'll have to answer on the board or move the wage."
                         )
                 return {
                     "suppress_stale_cards": True,
@@ -1412,10 +1451,18 @@ def contradiction_talk_context(
                     f"Asking price dropped to 1,750 scrip after the amendment went up."
                 )
             elif state.get("prospectus_amendment_filed"):
-                says = (
-                    f"The drift addendum for {claim_id} is logged—twelve years inside defence reach, 35% bank ore cut past that, "
-                    f"with the seller and 2,400 asking figure posted on the Exchange wall."
-                )
+                debt_fid_c = _role_id(b, "debt_fact")
+                shown_c = set(state.get("shown_facts") or [])
+                if _fact_is_public_or_shown(conn, debt_fid_c, shown_c):
+                    says = (
+                        f"The drift addendum for {claim_id} is logged—twelve years inside defence reach, 35% bank ore cut past that, "
+                        f"with the seller and 2,400 asking figure posted on the Exchange wall."
+                    )
+                else:
+                    says = (
+                        f"The drift addendum for {claim_id} is logged—twelve years inside defence reach and the 35% bank ore cut past that "
+                        f"posted on the Exchange wall."
+                    )
             else:
                 says = f"We already put the drift and telemetry questions on the table for {claim_id}."
             return {

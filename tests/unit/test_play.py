@@ -1124,9 +1124,53 @@ class TestPlaySession(unittest.TestCase):
         self.assertEqual(command_consent_mark(["appointment", "go", "prom-0001"]), "guarded_direct")
         self.assertEqual(command_consent_mark(["unknown_future_cmd"]), "guarded_direct")
 
-        # Read-only commands pass descriptor as None; binding/time-jumping commands produce full terms
-        self.assertIsNone(_direct_command_descriptor(["board"], scene_json={"time": "2260-08-14T07:00:00Z"}))
-        self.assertIsNone(_direct_command_descriptor(["appointment", "list"], scene_json={"time": "2260-08-14T07:00:00Z"}))
+        # Structural rule: NO read-only CLI command may ever be consent-gated.
+        readonly_commands = [
+            ["scene"],
+            ["look"],
+            ["people"],
+            ["people", "--all"],
+            ["status"],
+            ["recap"],
+            ["next"],
+            ["what"],
+            ["help"],
+            ["history"],
+            ["why", "note-1"],
+            ["ledger"],
+            ["commitments"],
+            ["skills"],
+            ["masters"],
+            ["board"],
+            ["board", "docks-concourse"],
+            ["appointment", "list"],
+            ["apprentice", "list"],
+            ["contract", "show"],
+            ["course", "list"],
+            ["detail", "list"],
+            ["job", "list"],
+            ["promise", "list"],
+            ["request", "list"],
+            ["salvage", "status"],
+            ["salvage", "market"],
+            ["salvage", "lots"],
+            ["salvage", "wrecks"],
+            ["salvage", "filing", "glass-kettle"],
+            ["salvage", "inspect", "manifold-bay"],
+        ]
+        for ro_cmd in readonly_commands:
+            with self.subTest(readonly_cmd=ro_cmd):
+                self.assertEqual(command_consent_mark(ro_cmd), "free_short_undoable")
+                self.assertIsNone(_direct_command_descriptor(ro_cmd, scene_json={"time": "2260-08-14T07:00:00Z"}))
+                ok_ro, reason_ro = check_direct_command_allowed(
+                    ro_cmd,
+                    "Just looking around.",
+                    agree_quote=None,
+                    scene_json={"time": "2260-08-14T07:00:00Z"},
+                    verifier_fn=None,
+                )
+                self.assertTrue(ok_ro, f"Read-only command {ro_cmd!r} was wrongly gated: {reason_ro}")
+
         cs_desc = _direct_command_descriptor(
             ["contract", "sign", "c-1"],
             scene_json={"time": "2260-08-14T07:00:00Z", "contracts": [{"id": "c-1", "title": "Repair Loan", "amount": 200}]},
