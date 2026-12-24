@@ -187,11 +187,19 @@ Loan defaults and equipment depreciation never leak cash. They update balance-sh
 
 *(Breathable **air** remains free to residents per founding right, maintained by `ishaan-air-plant` consuming `power + parts + labor` funded by Council `G`.)*
 
-### Goods-in-Transit (`GIT`) & Lagged Price Beliefs
+### Goods-in-Transit (`GIT`) & Real Light-Time vs. Cargo Lag
 - Every cross-station order spawns a **`CargoInTransit`** record: `{id, origin, dest, good, qty, unit_price, value, depart_day, arrive_day, payer, payee, settled_amount}`.
 - **Exact mass balance invariant:** For every good `g`, `stock(t) + Σ GIT_in(g) == stock(0) + produced_total(g) + imports_ordered(g) - consumed_total(g) - exports_shipped(g)`.
 - **Trade credit timing:** Buyer pays 30% on dispatch, 70% on arrival (recorded in `TC`, cleared against `R_ext` on arrival).
-- **Light-time / ship-time price lag:** Earth/Mars/Belt price changes enter Ceres's **perceived partner prices** only after a lag (`Earth`: ~1 day news for clearing quotes, full `120–160d` for physical landed cost; `Mars`: 1 day news, `75–105d` cargo; `Belt`: 1 day news, `35–65d` cargo). When a partner is **cut off**, shipments already in transit still arrive (or are frozen at the port if embargoed by toggle), and no new orders clear.
+- **Real light-time news lag (step size note):** Public partner price quotes travel by light (`Earth`: 13–33 min, `Mars`: 4–22 min, `Belt`: 8–25 min). Our trade/price simulation step is **1 day**, so public quotes are current on the next daily step (this is a *step size*, not an added delay). **Private contract terms** (such as bilateral Water Agreement call schedules or private bank covenants) remain non-public.
+- **Physical cargo lag & uncertainty:** Cargo takes full voyage time (`Earth`: 120–160d, `Mars`: 75–105d, `Belt`: 35–65d). Trade uncertainty arises because **prices move while cargo is under way** and **partners can tighten credit or default**.
+- **Water volume & unnamed bulk carrier fleet (2180):**
+  - Total Ceres water/propellant exports ≈ **`319M t/yr`** (`100M t/yr` USNA Water Agreement @ 18/t, `~111M t/yr` Mars propellant/water, `~108M t/yr` Metal Belt water), serving ~**50–80M off-world people** (Mars colonies/orbital depots, Belt mining habitats, cislunar/Earth-orbit shipyards & naval/freight fleets) for reaction mass, shielding, and life-support makeup.
+  - Separate from the 6 named courier/salvage ships, an **unnamed bulk tanker fleet** of **~2,107 hulls** moves it:
+    - USNA/Earth-circuit: `100k t/hull`, `~1,000 voy/yr` (`2.7 dep/d`, 294d round trip) → **~806 hulls**.
+    - Mars circuit: `80k t/hull`, `~1,388 voy/yr` (`3.8 dep/d`, 194d round trip) → **~738 hulls**.
+    - Belt circuit: `60k t/hull`, `~1,800 voy/yr` (`4.9 dep/d`, 114d round trip) → **~563 hulls**.
+- **Separate drug maker vs. shipper/financier:** Every `drugs` order splits its payment between **`earth-clinics`** (European/Earth clinic & dose makers, 72% of landed price) and **`usna-shipping`** (American shipping, insurance & financing, 28%) because lore on that split is still open.
 
 ---
 
@@ -204,7 +212,7 @@ Loan defaults and equipment depreciation never leak cash. They update balance-sh
   - Target liquid buffer `D*` = `2–3 months` of living cost (`H_ns`) or `4–6 months` (`H_sh`).
   - Surplus income & wealth above `D*` flows into:
     - Local services, housing upgrades, bots, businesses (`H_ns`, `H_sh`).
-    - **Long-life doses (`drugs`) & Earth clinic stays:** Households with wealth above threshold purchase steady maintenance doses (`drugs`, ~`12–24 doses/yr` per patient) and wealthier/older shareholders save for full European clinic visits (`~18,000–45,000 scrip` lump sum every few years). *This naturally turns water wealth into years without any artificial cap.*
+    - **Long-life doses (`drugs`) & Earth clinic stays (inelastic essential demand):** Demand elasticity is low (`-0.22`). Patients sacrifice savings and discretionary spending before skipping doses. Missed doses reduce `drug_coverage` (`0..1`), causing accelerated health decline and elevated mortality for dependent/older cohorts and individuals over months. *This naturally turns water wealth into years without any artificial cap.*
 - **Labor, demographics & mobility:** Same monthly cohort + daily individual rules for births, aging, deaths, immigration (when Ceres real wage > Belt baseline and unemployment < 12%), emigration (when real wage drops or unemployment spikes), trade switching (only if offered wage exceeds current wage by ≥12% and target firm has open seats), housing ring moves, and rare new ventures.
 - **Founding shares:** Whole inheritance to one heir; seriousness drifts across generations (`serious → checked-out` or vice versa based on age, civic stress, family history). Proxies follow debt distress, distance (remote heirs), and boredom; duty shifts are worked by serious holders or hired out by checked-out ones. Share sale happens only from **insolvency/ruin** (negative net liquid assets after defaulting).
 
@@ -216,7 +224,7 @@ Loan defaults and equipment depreciation never leak cash. They update balance-sh
   - Output is constrained by **min(labor capacity, equipment health × capital, available intermediate inputs)**.
 - **Cost-plus pricing with adaptive markup (Caiani 2016):**
   - `unit_cost = (payroll + inputs_used + energy_used + depreciation + fixed_overhead + interest_share) / max(1, output)`.
-  - `target_markup` starts at `12–22%` by sector and adjusts slowly each week with inventory ratio: if `inv_days < 0.85 * target`, `markup += 0.008`; if `inv_days > 1.25 * target`, `markup -= 0.006` (bounded `[0.03, 0.65]` only to keep markups sensible; **prices themselves have NO cap and NO snap-back to `base_price`!**).
+  - `target_markup` starts at `12–22%` by sector and adjusts slowly each week with inventory ratio: if `inv_days < 0.85 * target`, `markup += 0.008`; if `inv_days > 1.25 * target`, `markup -= 0.006`. **No artificial 65% markup cap:** a monopoly with scarce stock may push higher until demand elasticity, substitutes, imports, Council intervention/levy, or a new entrant pushes back. Peak markups above 65% are logged explicitly.
   - Price adjusts gradually toward `unit_cost * (1 + target_markup)` (`20%` step per review). Rising wages or imported Earth chip costs **permanently pass through to prices**.
 - **Wage setting (fixes caretaker 1,521/day bug):**
   - Firms adjust wages **only from labor-market signals**:
@@ -257,7 +265,15 @@ Each partner stores:
 - `goods_price[g]` (adjusts slowly to Ceres export volume vs partner base demand + stochastic drift), `demand_elasticity[g]`, `max_price_ceiling[g]` (buyers refuse if Ceres exceeds ceiling!).
 - `export_capacity[g]` (maximum supply per day to Ceres; drops if partner hit by shock).
 - `perceived_ceres_price[g]` (lagged by light-time/ship-time).
-- **`cut_off(partner)`:** Stops new export orders, new import orders, and (for Earth) halts new USNA equity/bank-recap inflows and rolls trade settlements into frozen claims; cargoes already in transit complete or wait at customs.
+  - **Closed multilateral triangle (partner-to-partner flows as totals):**
+    - `Earth ↔ Mars`: Earth buys `1,050 M/yr` bulk manufactures/rare goods from Mars via multilateral clearing.
+    - `Earth ↔ Metal Belt`: Earth buys `1,350 M/yr` ore/refined metals from Metal Belt via multilateral clearing.
+    - At baseline: Mars net balance = **`0 M/yr`**, Metal Belt = **`0 M/yr`**, Earth = **`-245 M/yr`**, Ceres = **`+245 M/yr`**.
+  - **Partner credit tightening & default:** Each partner tracks a bounded external clearing balance and credit limit. When its balance turns negative, its import demand contracts, its export prices move, and if it crosses its credit limit it can **default on Ceres trade credit** (writing down Ceres firms' receivables / bank equity symmetrically).
+  - **`cut_off(partner)`:** Stops new export orders, new import orders, and (for Earth) halts `drugs`, `chips_robots`, and USNA equity/bank-recap inflows; cargoes already in transit still arrive on schedule.
+- **Rare paths & vital-firm restructuring:**
+  - Vital monopolies (`occator-refinery`, `ceres-power`, `ishaan-air-plant`, `ceres-credit`) enter **restructuring** (ownership dilutes to creditors/USNA/Council; may run poorly or pause briefly) rather than being deleted. Ordinary firms can die permanently.
+  - Ruined shareholder certificate sale, bank failure/receivership (`CAR < 2%`), and Council debt default are all reachable rules and directly unit-tested.
 
 ---
 
@@ -300,12 +316,14 @@ Inside `methuselah/society/` only (do **not** touch campaign engine, `content/`,
    - Exact zero-error SFC money & goods-in-transit balance across 10 years × 3 seeds (trade ON and partner cut off).
    - Step invariance & save/load round-trip.
    - `5,000` individuals + cohorts × 30 days within `3×` of `2.945s` (`< 8.8s`).
+   - Three 10-year × 3-seed matrices: trade on, **Earth cut off**, and **Mars cut off**.
 
 ---
 
-## Open Questions for Coordinator Before Phase 2
+## Coordinator Decisions Applied (2026-12-24)
 
-1. **USNA stake split:** Cleanest model gives `B_u` **30.0%** of deposits/loans (`B_c` 100% local, `B_u` 100% USNA) plus **25.7%** Earth equity in non-financial firms. Confirm this matches your reading of *"Americans hold about 30 percent of its finance"*?
-2. **Partner cutoff acceptance run:** Which partner should we cut off in the 10-year comparison run (Earth, Mars, or Metal Belt—or all three briefly)? Default proposal: **Mars** (hits both food imports and propellant exports cleanly without instantly freezing USNA clearing) — happy to run Earth too if you prefer.
-3. **Water Agreement quota:** Confirm `100M t/yr` at `18 scrip/t` (`~1.8B/yr`, `~700M/yr` discount vs market `25/t`) ending `2181-08-14`.
-4. **Bankruptcy on `occator-refinery` / `ceres-power` / `ceres-credit`:** Confirm that if a critical monopoly hits insolvency, it enters restructuring/recapitalization (ownership dilutes to creditors/USNA/Council) rather than deleting Ceres's only power plant or bank.
+1. `B_u` holds **30.0%** of deposits/loans (`B_c` 70.0% local) plus **25.7%** Earth equity in non-financial firms.
+2. Acceptance runs cut off **Earth** in one run and **Mars** in another (plus trade-on baseline, 3 seeds × 10 years each).
+3. Water Agreement confirmed at `100M t/yr` at `18 scrip/t` ending `2181-08-14`.
+4. Vital monopolies restructure (ownership changes hands; may run poorly or halt briefly); ordinary firms can die permanently.
+5. Closed multilateral triangle, carrier-fleet sizing, real light-time step size, unbounded markups, inelastic essential drugs with maker/shipper split, and tested rare paths added above.
