@@ -299,7 +299,7 @@ class TestActionsAttemptsAndFirstHour(MethuselahTestCase):
         # 6) Valid improvised attempt using ordinary acts: proposes cleanly, changes nothing until confirmed!
         valid_acts = [
             {"act": "pay", "to": "wanjiru-lindqvist", "amount": 4, "for": "tip for hot tea"},
-            {"act": "change_trust", "who": "wanjiru-lindqvist", "delta": 5},
+            {"act": "change_trust", "who": "wanjiru-lindqvist", "delta": 5, "reason": "tip for hot tea"},
         ]
         prop = self.assert_ok(
             self.cli(save, "attempt", "--text", "Leave a small tip for tea", "--acts", json.dumps(valid_acts)),

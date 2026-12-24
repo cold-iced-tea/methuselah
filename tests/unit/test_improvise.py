@@ -103,22 +103,34 @@ class TestImproviseOrdinaryActs(unittest.TestCase):
         )
         self.assertEqual(rc, 2, d)
 
-        # Two trust deltas totaling +12 (> 10 cap) refused
+        # Two trust deltas totaling +12 (> 10 cap) or repeating same reason refused
         rc, d, _, _ = self._attempt(
             "Over-flatter Wanjiru",
             [
-                {"act": "change_trust", "who": "Wanjiru Lindqvist", "delta": 6},
-                {"act": "change_trust", "who": "Wanjiru Lindqvist", "delta": 6},
+                {"act": "change_trust", "who": "Wanjiru Lindqvist", "delta": 6, "reason": "helped wipe counter"},
+                {"act": "change_trust", "who": "Wanjiru Lindqvist", "delta": 6, "reason": "helped wipe counter"},
             ],
             confirm=False,
         )
         self.assertEqual(rc, 2, d)
 
-        # Walk to berth-14 so patient-margin is berthed here; two repairs of 0.15 on 0.2 leak refused!
+        # Two negative trust deltas totaling -12 (> 10 cap) refused
+        rc, d, _, _ = self._attempt(
+            "Double insult",
+            [
+                {"act": "change_trust", "who": "Wanjiru Lindqvist", "delta": -6, "reason": "snapped at her"},
+                {"act": "change_trust", "who": "Wanjiru Lindqvist", "delta": -6, "reason": "slammed cup down"},
+            ],
+            confirm=False,
+        )
+        self.assertEqual(rc, 2, d)
+
+        # Walk to berth-14 so patient-margin is berthed here:
+        # Before discovering the cargo-seal leak, repair/damage on seal_leak_kpa_hr is refused!
         self.assertEqual(_cli(self.save, "move", "Docks Concourse")[0], 0)
         self.assertEqual(_cli(self.save, "move", "Berth 14")[0], 0)
         rc, d, _, _ = self._attempt(
-            "Over-repair leak below zero",
+            "Over-repair undiscovered leak",
             [
                 {"act": "repair", "target": "Patient Margin", "key": "seal_leak_kpa_hr", "amount": 0.15},
                 {"act": "repair", "target": "Patient Margin", "key": "seal_leak_kpa_hr", "amount": 0.15},
@@ -135,21 +147,35 @@ class TestImproviseOrdinaryActs(unittest.TestCase):
         )
         self.assertEqual(rc, 2, d)
 
-        # Valid damage + repair within declared range [0.0, 10.0] succeeds and updates attribute
-        rc, d, rc2, d2 = self._attempt(
-            "Pry seal slightly then tighten back",
+        # Ordinary physical bounds enforced sequentially on an existing visible object without leaking numbers
+        self.assertEqual(_cli(self.save, "move", "Docks Concourse")[0], 0)
+        self.assertEqual(_cli(self.save, "move", "Wanjiru's Counter")[0], 0)
+        rc, d, _, _ = self._attempt(
+            "Smash broth crates below zero",
             [
-                {"act": "damage", "target": "Patient Margin", "key": "seal_leak_kpa_hr", "amount": 0.3},
-                {"act": "repair", "target": "Patient Margin", "key": "seal_leak_kpa_hr", "amount": 0.1},
+                {"act": "damage", "target": "broth crates", "key": "integrity", "amount": 60},
+                {"act": "damage", "target": "broth crates", "key": "integrity", "amount": 60},
             ],
+            confirm=False,
+        )
+        self.assertEqual(rc, 2, d)
+        self.assertNotIn("100", d["reason"])
+        self.assertNotIn("-20", d["reason"])
+
+        # Valid damage on existing local object costs 15m and returns qualitative status (no hidden raw number)
+        rc, d, rc2, d2 = self._attempt(
+            "Crack a broth crate",
+            [{"act": "damage", "target": "broth crates", "key": "integrity", "amount": 25}],
         )
         self.assertEqual(rc, 0, d)
+        self.assertEqual(d["data"]["cost"]["minutes"], 15)
         self.assertEqual(rc2, 0, d2)
+        self.assertEqual(d2["data"]["result"]["acts"][0]["status"], "damaged")
+        self.assertNotIn("value", d2["data"]["result"]["acts"][0])
         with Engine(self.save) as eng:
-            self.assertAlmostEqual(get_attribute(eng.conn, "patient-margin", "seal_leak_kpa_hr"), 0.4, places=5)
+            self.assertAlmostEqual(get_attribute(eng.conn, "object:broth-crates", "integrity"), 75.0, places=5)
 
         # Damaging Patient Margin remotely from another place is refused!
-        self.assertEqual(_cli(self.save, "move", "Docks Concourse")[0], 0)
         rc, d, _, _ = self._attempt(
             "Remote damage",
             [{"act": "damage", "target": "Patient Margin", "key": "seal_leak_kpa_hr", "amount": 0.1}],
@@ -552,6 +578,409 @@ class TestImproviseOrdinaryActs(unittest.TestCase):
             errs2 = verify_appointments_promises_and_queue(eng.conn)
             self.assertTrue(any("past its end time" in e for e in errs2), errs2)
             self.assertTrue(any("Overdue pending due event" in e for e in errs2), errs2)
+
+    def test_finding_05_fault_discovery_parity_no_hidden_numbers_and_paid_repair_path(self) -> None:
+        """Sixth review Finding 5 variants: identical pre-discovery refusal, no numeric leaks, real paid repair."""
+        # 1) Sealed save: before discovery, repair & damage give byte-for-byte identical refusals
+        #    whether a fault exists (patient-margin) or does not (iron-lantern), for any amount!
+        sealed = self.scratch / "sealed-f5.db"
+        self.assertEqual(
+            _cli(sealed, "new", "--seed", "1", "--clock", "test", "--content", str(CONTENT_DIR), "--sealed")[0],
+            0,
+        )
+        self.assertEqual(_cli(sealed, "move", "Docks Concourse")[0], 0)
+        self.assertEqual(_cli(sealed, "move", "Berth 14")[0], 0)
+
+        pm_rep_small = _cli(
+            sealed, "attempt", "--text", "fix", "--acts",
+            json.dumps([{"act": "repair", "target": "patient-margin", "key": "seal_leak_kpa_hr", "amount": 0.05}]),
+        )
+        pm_rep_huge = _cli(
+            sealed, "attempt", "--text", "fix", "--acts",
+            json.dumps([{"act": "repair", "target": "patient-margin", "key": "seal_leak_kpa_hr", "amount": 99.0}]),
+        )
+        pm_dmg = _cli(
+            sealed, "attempt", "--text", "pry", "--acts",
+            json.dumps([{"act": "damage", "target": "patient-margin", "key": "seal_leak_kpa_hr", "amount": 0.5}]),
+        )
+        # Hidden seal object must also match nonexistent object refusal before discovery!
+        seal_obj_ref = _cli(
+            sealed, "attempt", "--text", "fix", "--acts",
+            json.dumps([{"act": "repair", "target": "cargo-door-seal", "key": "integrity", "amount": 10}]),
+        )
+        fake_obj_ref = _cli(
+            sealed, "attempt", "--text", "fix", "--acts",
+            json.dumps([{"act": "repair", "target": "imaginary-valve", "key": "integrity", "amount": 10}]),
+        )
+
+        # Move to North Berths where iron-lantern has NO cargo-seal fault
+        self.assertEqual(_cli(sealed, "move", "Docks Concourse")[0], 0)
+        self.assertEqual(_cli(sealed, "move", "North Berths")[0], 0)
+        il_rep = _cli(
+            sealed, "attempt", "--text", "fix", "--acts",
+            json.dumps([{"act": "repair", "target": "iron-lantern", "key": "seal_leak_kpa_hr", "amount": 0.05}]),
+        )
+        il_dmg = _cli(
+            sealed, "attempt", "--text", "pry", "--acts",
+            json.dumps([{"act": "damage", "target": "iron-lantern", "key": "seal_leak_kpa_hr", "amount": 0.5}]),
+        )
+
+        for res in (pm_rep_small, pm_rep_huge, pm_dmg, il_rep, il_dmg):
+            self.assertEqual(res[0], 2, res)
+            self.assertEqual(res[1]["reason"], il_rep[1]["reason"], (res, il_rep))
+            self.assertNotIn("0.2", json.dumps(res[1]))
+            self.assertNotIn("1900", json.dumps(res[1]))
+        self.assertEqual(seal_obj_ref[0], 2)
+        self.assertEqual(fake_obj_ref[0], 2)
+        self.assertIn("No such object is here", seal_obj_ref[1]["reason"])
+        self.assertIn("No such object is here", fake_obj_ref[1]["reason"])
+
+        # 2) Recast seed 11: iron-lantern has the recast leak, patient-margin has NONE -> still identical before discovery!
+        recast = self.scratch / "recast-f5.db"
+        self.assertEqual(
+            _cli(recast, "new", "--seed", "11", "--clock", "test", "--content", str(CONTENT_DIR), "--recast", "--sealed")[0],
+            0,
+        )
+        self.assertEqual(_cli(recast, "move", "Docks Concourse")[0], 0)
+        self.assertEqual(_cli(recast, "move", "Berth 14")[0], 0)
+        rc_pm = _cli(
+            recast, "attempt", "--text", "fix", "--acts",
+            json.dumps([{"act": "repair", "target": "patient-margin", "key": "seal_leak_kpa_hr", "amount": 0.1}]),
+        )
+        self.assertEqual(_cli(recast, "move", "Docks Concourse")[0], 0)
+        self.assertEqual(_cli(recast, "move", "North Berths")[0], 0)
+        rc_il = _cli(
+            recast, "attempt", "--text", "fix", "--acts",
+            json.dumps([{"act": "repair", "target": "iron-lantern", "key": "seal_leak_kpa_hr", "amount": 0.1}]),
+        )
+        self.assertEqual(rc_pm[0], 2)
+        self.assertEqual(rc_il[0], 2)
+        self.assertEqual(rc_pm[1]["reason"], rc_il[1]["reason"])
+
+        # 3) Discover the leak via Wanjiru lead -> Dov (WITHOUT learning quote yet):
+        #    repair is refused WITHOUT leaking 1,900; cargo-door-seal is also refused; damage works (15m, no number)!
+        self.assertEqual(_cli(self.save, "talk", "wanjiru-lindqvist", "--topic", "dov")[0], 0)
+        self.assertEqual(_cli(self.save, "move", "old-company-decks-3")[0], 0)
+        self.assertEqual(_cli(self.save, "wait", "70m", "--through")[0], 0)  # 08:10, Dov awake
+        rc_tf, d_tf = _cli(self.save, "act", "talk-former-hand")
+        self.assertEqual(rc_tf, 0, d_tf)
+        self.assertEqual(_cli(self.save, "confirm", d_tf["data"]["proposal_id"], "--by-player", "Yes")[0], 0)
+        self.assertEqual(_cli(self.save, "move", "Wanjiru's Counter")[0], 0)
+        self.assertEqual(_cli(self.save, "move", "Docks Concourse")[0], 0)
+        self.assertEqual(_cli(self.save, "move", "Berth 14")[0], 0)
+
+        rc_noq, d_noq, _, _ = self._attempt(
+            "Fix seal without yard quote",
+            [{"act": "repair", "target": "patient-margin", "key": "seal_leak_kpa_hr", "amount": 0.2}],
+            confirm=False,
+        )
+        self.assertEqual(rc_noq, 2, d_noq)
+        self.assertNotIn("1900", json.dumps(d_noq))
+        self.assertNotIn("1,900", json.dumps(d_noq))
+        self.assertNotIn("0.2", json.dumps(d_noq))
+
+        # Targeting cargo-door-seal directly also redirects to the same paid-repair gate!
+        rc_sobj, d_sobj, _, _ = self._attempt(
+            "Fix cargo-door-seal shortcut",
+            [{"act": "repair", "target": "cargo-door-seal", "key": "integrity", "amount": 10}],
+            confirm=False,
+        )
+        self.assertEqual(rc_sobj, 2, d_sobj)
+        self.assertNotIn("1900", json.dumps(d_sobj))
+
+        # Damaging discovered fault takes 15m and NEVER reveals the raw numeric value!
+        rc_dm, d_dm, rc_dmc, d_dmc = self._attempt(
+            "Loosen discovered seal",
+            [{"act": "damage", "target": "patient-margin", "key": "seal_leak_kpa_hr", "amount": 0.3}],
+        )
+        self.assertEqual(rc_dm, 0, d_dm)
+        self.assertEqual(d_dm["data"]["cost"]["minutes"], 15)
+        self.assertEqual(rc_dmc, 0, d_dmc)
+        self.assertNotIn("value", d_dmc["data"]["result"]["acts"][0])
+        self.assertNotIn("0.5", json.dumps(d_dmc))
+        self.assertEqual(d_dmc["data"]["result"]["acts"][0]["status"], "damaged")
+
+        # 4) Learn Petra's quote at Repair Yard -> without 1,900 scrip, still refused for insufficient funds!
+        self.assertEqual(_cli(self.save, "move", "Repair Yard")[0], 0)
+        self.assertEqual(_cli(self.save, "talk", "petra-solis", "--topic", "quote repair seal")[0], 0)
+        self.assertEqual(_cli(self.save, "move", "Berth 14")[0], 0)
+        rc_poor, d_poor, _, _ = self._attempt(
+            "Repair seal with only 212 scrip",
+            [{"act": "repair", "target": "patient-margin", "key": "seal_leak_kpa_hr", "amount": 0.5}],
+            confirm=False,
+        )
+        self.assertEqual(rc_poor, 2, d_poor)
+        self.assertIn("insufficient funds", d_poor["reason"].lower())
+
+        # 5) Fund player with 1,900 scrip cleanly via ledger opening credit (test setup) and run real paid repair:
+        #    must quote 1900 scrip + 2880m (2d), pay Petra 1900, set seal_repaired=True & leak=0.0, never show raw number!
+        with Engine(self.save) as eng:
+            from methuselah.operations import transfer_money
+            with eng._write_tx():
+                transfer_money(
+                    eng.conn, eng.log,
+                    sim_time=eng._current_time(),
+                    from_account="system:opening-equity",
+                    to_account="kash",
+                    amount=2000,
+                    description="Test grant for paid repair verification",
+                    entry_type="grant",
+                    actor_id="system",
+                )
+            petra_before = account_balance(eng.conn, "petra-solis")
+            kash_before = account_balance(eng.conn, "kash")
+
+        rc_ok, d_ok, rc_okc, d_okc = self._attempt(
+            "Commission full replacement cargo seal from Petra",
+            [{"act": "repair", "target": "patient-margin", "key": "seal_leak_kpa_hr", "amount": 0.5}],
+        )
+        self.assertEqual(rc_ok, 0, d_ok)
+        self.assertEqual(d_ok["data"]["cost"]["money"], 1900)
+        self.assertEqual(d_ok["data"]["cost"]["minutes"], 2880)
+        self.assertEqual(rc_okc, 0, d_okc)
+        act_res = d_okc["data"]["result"]["acts"][0]
+        self.assertEqual(act_res["status"], "repaired")
+        self.assertEqual(act_res["paid"], 1900)
+        self.assertEqual(act_res["minutes"], 2880)
+        self.assertNotIn("value", act_res)
+
+        with Engine(self.save) as eng:
+            self.assertEqual(account_balance(eng.conn, "petra-solis"), petra_before + 1900)
+            self.assertEqual(account_balance(eng.conn, "kash"), kash_before - 1900)
+            self.assertIs(get_attribute(eng.conn, "patient-margin", "seal_repaired"), True)
+            self.assertAlmostEqual(get_attribute(eng.conn, "patient-margin", "seal_leak_kpa_hr"), 0.0, places=5)
+
+        # Already repaired -> second repair refused cleanly
+        rc_again, d_again, _, _ = self._attempt(
+            "Repair already-fixed seal",
+            [{"act": "repair", "target": "patient-margin", "key": "seal_leak_kpa_hr", "amount": 0.1}],
+            confirm=False,
+        )
+        self.assertEqual(rc_again, 2, d_again)
+
+        # 6) Ordinary repair bare-handed without tools/yard is refused; with spare-gasket succeeds (15m)
+        save_obj = self.scratch / "obj-repair.db"
+        self.assertEqual(_cli(save_obj, "new", "--seed", "1", "--clock", "test", "--content", str(CONTENT_DIR))[0], 0)
+        rc_d1, d_d1 = _cli(
+            save_obj, "attempt", "--text", "damage crate", "--acts",
+            json.dumps([{"act": "damage", "target": "broth crates", "key": "integrity", "amount": 20}]),
+        )
+        self.assertEqual(_cli(save_obj, "confirm", d_d1["data"]["proposal_id"], "--by-player", "Yes")[0], 0)
+        rc_bare, d_bare = _cli(
+            save_obj, "attempt", "--text", "bare-handed fix", "--acts",
+            json.dumps([{"act": "repair", "target": "broth crates", "key": "integrity", "amount": 10}]),
+        )
+        self.assertEqual(rc_bare, 2, d_bare)
+
+        # 7) Remote asteroid objects (kestrel-4-rig) cannot be touched from Claims Exchange
+        self.assertEqual(_cli(save_obj, "wait", "60m", "--through")[0], 0)  # Claims Exchange opens 08:00
+        self.assertEqual(_cli(save_obj, "move", "Docks Concourse")[0], 0)
+        self.assertEqual(_cli(save_obj, "move", "Claims Exchange")[0], 0)
+        rc_rig, d_rig = _cli(
+            save_obj, "attempt", "--text", "sabotage rig", "--acts",
+            json.dumps([{"act": "damage", "target": "kestrel-4-rig", "key": "integrity", "amount": 10}]),
+        )
+        self.assertEqual(rc_rig, 2, d_rig)
+
+        # Picking up spare-gasket from Repair Yard allows repairing the damaged broth crates (15m, qualitative status)
+        self.assertEqual(_cli(save_obj, "move", "Docks Concourse")[0], 0)
+        self.assertEqual(_cli(save_obj, "move", "Repair Yard")[0], 0)
+        rc_tk, d_tk = _cli(
+            save_obj, "attempt", "--text", "grab spare gasket", "--acts",
+            json.dumps([{"act": "take", "object": "spare gasket"}]),
+        )
+        self.assertEqual(rc_tk, 0, d_tk)
+        self.assertEqual(_cli(save_obj, "confirm", d_tk["data"]["proposal_id"], "--by-player", "Yes")[0], 0)
+        self.assertEqual(_cli(save_obj, "move", "Docks Concourse")[0], 0)
+        self.assertEqual(_cli(save_obj, "move", "Wanjiru's Counter")[0], 0)
+        rc_fix, d_fix = _cli(
+            save_obj, "attempt", "--text", "patch crate with gasket", "--acts",
+            json.dumps([{"act": "repair", "target": "broth crates", "key": "integrity", "amount": 10}]),
+        )
+        self.assertEqual(rc_fix, 0, d_fix)
+        self.assertEqual(d_fix["data"]["cost"]["minutes"], 15)
+        rc_fixc, d_fixc = _cli(save_obj, "confirm", d_fix["data"]["proposal_id"], "--by-player", "Yes")
+        self.assertEqual(rc_fixc, 0, d_fixc)
+        self.assertEqual(d_fixc["data"]["result"]["acts"][0]["status"], "repaired")
+        self.assertNotIn("value", d_fixc["data"]["result"]["acts"][0])
+
+        # Rebuild + check on paid-repair save passes completely!
+        self.assertEqual(_cli(self.save, "rebuild")[0], 0)
+        self.assertTrue(_cli(self.save, "check", storyteller=True)[1]["data"]["ok"])
+
+    def test_finding_07_change_trust_time_reason_diminishing_daily_cap_and_hostility(self) -> None:
+        """Sixth review Finding 7 variants: time, reason, diminishing 6->3->1, daily cap 10, storyteller parity, hostility."""
+        # 1) Missing or trivial reason refused — even with --storyteller!
+        for bad_act in (
+            {"act": "change_trust", "who": "wanjiru-lindqvist", "delta": 5},
+            {"act": "change_trust", "who": "wanjiru-lindqvist", "delta": 5, "reason": "ok"},
+        ):
+            rc_b, d_b = _cli(
+                self.save, "attempt", "--text", "grant trust", "--acts", json.dumps([bad_act]), storyteller=True
+            )
+            self.assertEqual(rc_b, 2, (bad_act, d_b))
+
+        # 2) Three distinct positive trust attempts on Day 1: 6 -> 3 -> 1 (+30m each = 90m, total +10), 4th refused!
+        reasons = [
+            "helped stack broth crates before rush",
+            "carried clean kettles from the back",
+            "watched the counter while she checked stock",
+        ]
+        expected_deltas = [6, 3, 1]
+        for reason, exp_delta in zip(reasons, expected_deltas):
+            rc, d, rc2, d2 = self._attempt(
+                reason,
+                [{"act": "change_trust", "who": "wanjiru-lindqvist", "delta": 10, "reason": reason}],
+            )
+            self.assertEqual(rc, 0, d)
+            self.assertEqual(d["data"]["cost"]["minutes"], 30)
+            self.assertEqual(rc2, 0, d2)
+            out = d2["data"]["result"]["acts"][0]
+            self.assertEqual(out["delta"], exp_delta, out)
+            self.assertEqual(out["minutes"], 30, out)
+
+        with Engine(self.save) as eng:
+            rel = eng.conn.execute(
+                "SELECT trust FROM relationships WHERE person_id='wanjiru-lindqvist' AND target_id='kash'"
+            ).fetchone()
+            self.assertEqual(int(rel["trust"]), 10)
+            self.assertEqual(eng._current_time(), "2260-08-14T08:20:00Z")
+
+        # 4th attempt on same day refused!
+        rc4, d4, _, _ = self._attempt(
+            "extra praise",
+            [{"act": "change_trust", "who": "wanjiru-lindqvist", "delta": 1, "reason": "praised her cooking"}],
+            confirm=False,
+        )
+        self.assertEqual(rc4, 2, d4)
+
+        # 3) Duplicate reason on same day refused for another NPC (Tunde)!
+        save2 = self.scratch / "trust-variants.db"
+        self.assertEqual(_cli(save2, "new", "--seed", "1", "--clock", "test", "--content", str(CONTENT_DIR))[0], 0)
+        rc_a, d_a = _cli(
+            save2, "attempt", "--text", "chat 1", "--acts",
+            json.dumps([{"act": "change_trust", "who": "tunde-bhatt", "delta": 6, "reason": "shared hot tea"}]),
+        )
+        self.assertEqual(rc_a, 0, d_a)
+        self.assertEqual(_cli(save2, "confirm", d_a["data"]["proposal_id"], "--by-player", "Yes")[0], 0)
+        rc_dup, d_dup = _cli(
+            save2, "attempt", "--text", "chat 2", "--acts",
+            json.dumps([{"act": "change_trust", "who": "tunde-bhatt", "delta": 3, "reason": "  Shared  Hot Tea "}]),
+        )
+        self.assertEqual(rc_dup, 2, d_dup)
+
+        # 4) Pre-queued proposals cannot bypass diminishing cap or daily limit!
+        p1 = _cli(
+            save2, "attempt", "--text", "p1", "--acts",
+            json.dumps([{"act": "change_trust", "who": "wanjiru-lindqvist", "delta": 10, "reason": "reason alpha"}]),
+        )[1]["data"]["proposal_id"]
+        p2 = _cli(
+            save2, "attempt", "--text", "p2", "--acts",
+            json.dumps([{"act": "change_trust", "who": "wanjiru-lindqvist", "delta": 10, "reason": "reason beta"}]),
+        )[1]["data"]["proposal_id"]
+        p3 = _cli(
+            save2, "attempt", "--text", "p3", "--acts",
+            json.dumps([{"act": "change_trust", "who": "wanjiru-lindqvist", "delta": 10, "reason": "reason gamma"}]),
+        )[1]["data"]["proposal_id"]
+        p4 = _cli(
+            save2, "attempt", "--text", "p4", "--acts",
+            json.dumps([{"act": "change_trust", "who": "wanjiru-lindqvist", "delta": 10, "reason": "reason delta"}]),
+        )[1]["data"]["proposal_id"]
+        c1 = _cli(save2, "confirm", p1, "--by-player", "Yes")
+        c2 = _cli(save2, "confirm", p2, "--by-player", "Yes")
+        c3 = _cli(save2, "confirm", p3, "--by-player", "Yes")
+        c4 = _cli(save2, "confirm", p4, "--by-player", "Yes")
+        self.assertEqual(c1[0], 0, c1)
+        self.assertEqual(c1[1]["data"]["result"]["acts"][0]["delta"], 6)
+        self.assertEqual(c2[0], 0, c2)
+        self.assertEqual(c2[1]["data"]["result"]["acts"][0]["delta"], 3)
+        self.assertEqual(c3[0], 0, c3)
+        self.assertEqual(c3[1]["data"]["result"]["acts"][0]["delta"], 1)
+        self.assertEqual(c4[0], 2, c4)  # 4th pre-queued proposal refused at confirm!
+
+        # 5) Next calendar day resets the daily limit cleanly!
+        self.assertEqual(_cli(self.save, "wait", "24h", "--through")[0], 0)
+        rc_d2, d_d2, rc_d2c, d_d2c = self._attempt(
+            "Next day help",
+            [{"act": "change_trust", "who": "wanjiru-lindqvist", "delta": 10, "reason": "helped open the shutter"}],
+        )
+        self.assertEqual(rc_d2, 0, d_d2)
+        self.assertEqual(rc_d2c, 0, d_d2c)
+        self.assertEqual(d_d2c["data"]["result"]["acts"][0]["delta"], 6)
+
+        # 6) Hostile NPC (trust <= -15) refuses words-only positive trust, accepts with tangible pay/give!
+        save3 = self.scratch / "trust-hostile.db"
+        self.assertEqual(_cli(save3, "new", "--seed", "1", "--clock", "test", "--content", str(CONTENT_DIR))[0], 0)
+        # Steal Wanjiru's credit slate -> caught -> Wanjiru trust = -15
+        rc_st, d_st = _cli(
+            save3, "attempt", "--text", "snatch", "--acts", json.dumps([{"act": "steal", "object": "credit slate"}])
+        )
+        self.assertEqual(d_st["data"]["cost"]["minutes"], 5)  # audit: steal costs 5m!
+        self.assertEqual(_cli(save3, "confirm", d_st["data"]["proposal_id"], "--by-player", "Yes")[0], 0)
+
+        rc_words, d_words = _cli(
+            save3, "attempt", "--text", "apologize", "--acts",
+            json.dumps([{"act": "change_trust", "who": "wanjiru-lindqvist", "delta": 4, "reason": "apologized"}]),
+        )
+        self.assertEqual(rc_words, 2, d_words)
+
+        rc_amends, d_amends = _cli(
+            save3, "attempt", "--text", "pay amends", "--acts",
+            json.dumps([
+                {"act": "pay", "to": "wanjiru-lindqvist", "amount": 10, "for": "amends for grabbing slate"},
+                {"act": "change_trust", "who": "wanjiru-lindqvist", "delta": 4, "reason": "paid amends for grabbing slate"},
+            ]),
+        )
+        self.assertEqual(rc_amends, 0, d_amends)
+        self.assertEqual(_cli(save3, "confirm", d_amends["data"]["proposal_id"], "--by-player", "Yes")[0], 0)
+
+        # 7) Audit: `ask` with `to` costs 5m, refuses low trust (<15), and refuses pulling Wanjiru off her post!
+        rc_low, d_low = _cli(
+            save3, "attempt", "--text", "lure tunde", "--acts",
+            json.dumps([{"act": "ask", "who": "tunde-bhatt", "request": "step outside", "to": "Docks Concourse"}]),
+        )
+        self.assertEqual(rc_low, 0, d_low)
+        self.assertEqual(d_low["data"]["cost"]["minutes"], 5)
+        rc_lowc, d_lowc = _cli(save3, "confirm", d_low["data"]["proposal_id"], "--by-player", "Yes")
+        self.assertEqual(rc_lowc, 0, d_lowc)
+        self.assertFalse(d_lowc["data"]["result"]["acts"][0]["accepted"])
+
+        # Even with trust >= 15 (self.save now has Wanjiru trust = 16), Wanjiru will not abandon her counter post!
+        rc_post, d_post, rc_postc, d_postc = self._attempt(
+            "Ask Wanjiru to leave her counter",
+            [{"act": "ask", "who": "wanjiru-lindqvist", "request": "walk to concourse", "to": "Docks Concourse"}],
+        )
+        self.assertEqual(rc_post, 0, d_post)
+        self.assertEqual(d_post["data"]["cost"]["minutes"], 5)
+        self.assertEqual(rc_postc, 0, d_postc)
+        self.assertFalse(d_postc["data"]["result"]["acts"][0]["accepted"])
+        self.assertIn("post", d_postc["data"]["result"]["acts"][0]["response"].lower())
+
+        # 8) Interrupted change_trust (NPC leaves during the 30m conversation) grants 0 trust!
+        save4 = self.scratch / "trust-npc-leaves.db"
+        self.assertEqual(_cli(save4, "new", "--seed", "1", "--clock", "test", "--content", str(CONTENT_DIR))[0], 0)
+        # Tunde is at wanjiru-counter until 07:45; wait to 07:30 so a 30m chat (to 08:00) runs past his departure!
+        self.assertEqual(_cli(save4, "wait", "40m", "--through")[0], 0)
+        rc_lv, d_lv = _cli(
+            save4, "attempt", "--text", "long chat", "--acts",
+            json.dumps([{"act": "change_trust", "who": "tunde-bhatt", "delta": 6, "reason": "talked about cargo rigging"}]),
+        )
+        self.assertEqual(rc_lv, 0, d_lv)
+        rc_lvc, d_lvc = _cli(save4, "confirm", d_lv["data"]["proposal_id"], "--by-player", "Yes")
+        self.assertEqual(rc_lvc, 0, d_lvc)
+        lv_out = d_lvc["data"]["result"]["acts"][0]
+        self.assertEqual(lv_out["delta"], 0, lv_out)
+        self.assertTrue(lv_out.get("stopped"), lv_out)
+        with Engine(save4) as eng:
+            rel_t = eng.conn.execute(
+                "SELECT trust FROM relationships WHERE person_id='tunde-bhatt' AND target_id='kash'"
+            ).fetchone()
+            self.assertEqual(int(rel_t["trust"]) if rel_t else 0, 0)
+
+        # Rebuild + check clean on all saves!
+        for sv in (self.save, save2, save3, save4):
+            self.assertEqual(_cli(sv, "rebuild")[0], 0)
+            self.assertTrue(_cli(sv, "check", storyteller=True)[1]["data"]["ok"])
 
 
 if __name__ == "__main__":
