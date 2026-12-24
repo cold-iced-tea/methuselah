@@ -237,3 +237,14 @@ What follows after an authored thread must be a life, not a chore. The first set
 3. **One turn causes another.** A turn changes standing facts (household, job, money, health, home, ties), and those facts decide which turns can come next, for them and for others. Two residents' turns can meet.
 4. **Mostly not about the player.** Most turns are seen, heard of or confided, and ask nothing. When there is a part for the player it is a real choice, with something to lose, and seldom a task with a wage.
 5. **Few and slow.** At any time perhaps a third of the residents have something under way, over weeks or months, and quiet is allowed.
+
+## Nineteenth additions: water, and salvage as the way in
+
+Kash's decision, 2026-12-24. Build one trade, small and good, so that a person can play its first weeks. No second trade until Kash has played this one.
+
+1. **Water is what Ceres lives on.** Ice comes up by machine, and is sold as propellant, air, drinking water and shielding. Its price is on the boards, moves for reasons people talk about, and reaches rent, fares, wages and what a wreck is worth. It is background: the player need not trade it.
+2. **Every wreck is its own.** What she was, whose, how she died, what is aboard, what is dangerous, what is wrong with the story in the papers. The engine holds these facts. The player learns them by looking, asking, reading the file, and by skill. No two wrecks are the same puzzle.
+3. **Judgment is the work.** Which hatch, what to cut first, what to leave, when to stop, whether to report what you found, what to bid blind. Machines carry and cut. A better hand sees more, and is told so in what they notice, never in numbers.
+4. **A ladder with people on it.** Sorting and stripping in the yard, then a crew's spare hand, then a named share of a wreck, then choosing the wreck. Each step opens through someone who trusts you. The first paid work is possible on the first day, without a certificate.
+5. **Someone owned it.** Claims, insurers, heirs, copies of the dead, families who want one object back. Salvage meets law and grief, and what you keep quiet about can matter later.
+6. **Danger is fair.** It is seen before it bites, by those who look. Nobody dies without a choice that led there.

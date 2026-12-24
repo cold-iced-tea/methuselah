@@ -518,7 +518,81 @@
         "accurate": false,
         "trust_min": 10
       }
-    ]
+    ],
+    "themes": [
+      "money",
+      "belt",
+      "parent",
+      "work",
+      "pride",
+      "quarrel",
+      "secret_friend"
+    ],
+    "anchor": "her chipped tin of cardamom tea clipped to the harness after shutting the cargo hatch",
+    "standing": {
+      "household": {
+        "status": "caring_for_kin",
+        "living_with": "shipboard on Iron Lantern",
+        "dependents": [
+          "younger brother studying engineering on Mars (tuition due)"
+        ]
+      },
+      "work": {
+        "trade": "freighter first mate (Iron Lantern)",
+        "workplace": "berths-north",
+        "security": "strained",
+        "strain": "high",
+        "detail": "keeping a tight-budget ship safe so her brother never has to sail tired hulls"
+      },
+      "money": {
+        "posture": "stretched_for_others",
+        "obligation": "brother's Mars polytechnic tuition",
+        "debt_pressure": 1
+      },
+      "health": {
+        "state": "well",
+        "longevity_stance": "priced_out",
+        "age_bracket": "prime",
+        "detail": "capable and steady, quietly exhausted from carrying two people's bills"
+      },
+      "home": {
+        "place": "berths-north",
+        "tenure": "berth",
+        "comfort": "modest",
+        "detail": "small berth aboard Iron Lantern"
+      },
+      "ties": [
+        {
+          "person": "harun-taleb",
+          "kind": "colleague",
+          "warmth": 2,
+          "tension": 1,
+          "note": "trusts his skill, argues when he cuts maintenance corners"
+        },
+        {
+          "person": "noor-rahman",
+          "kind": "mentee",
+          "warmth": 2,
+          "tension": 0,
+          "note": "watches out for the young deckhand from Pallas"
+        },
+        {
+          "person": "wanjiru-lindqvist",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "trades cardamom and dock news between runs"
+        }
+      ],
+      "hopes": [
+        "finish paying her brother's Mars tuition cleanly",
+        "eventually take a calmer Inner Rings post once he graduates"
+      ],
+      "fears": [
+        "a bad voyage leaving her brother short of tuition fees",
+        "Harun's money trouble costing the crew a safe hatch"
+      ]
+    }
   },
   "requests": [
     {

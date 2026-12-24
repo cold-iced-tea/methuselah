@@ -381,7 +381,88 @@
         "accurate": false,
         "trust_min": 10
       }
-    ]
+    ],
+    "themes": [
+      "child",
+      "parent",
+      "work",
+      "secret_friend",
+      "pride",
+      "home",
+      "aging"
+    ],
+    "anchor": "leaving ginger biscuits on Ishaan's hall rail and keeping every shelf in date order",
+    "standing": {
+      "household": {
+        "status": "family_household",
+        "living_with": "mother of Tunde Bhatt (19)",
+        "dependents": [
+          "son Tunde Bhatt (19, impatient to ship out)"
+        ]
+      },
+      "work": {
+        "trade": "Port Office senior manifest clerk",
+        "workplace": "port-office",
+        "security": "steady",
+        "strain": "moderate",
+        "detail": "twenty-four years keeping port manifests straight"
+      },
+      "money": {
+        "posture": "saving",
+        "obligation": "quietly setting aside scrip for Tunde's vacuum cert",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "well",
+        "longevity_stance": "considering_drum",
+        "age_bracket": "middle",
+        "detail": "forty-seven, losing sleep whenever Tunde hovers near the berths"
+      },
+      "home": {
+        "place": "inner-rings-commons",
+        "tenure": "owned_flat",
+        "comfort": "settled",
+        "detail": "neat Inner Rings flat where Tunde keeps fewer of his things every month"
+      },
+      "ties": [
+        {
+          "person": "tunde-bhatt",
+          "kind": "kin",
+          "warmth": 2,
+          "tension": 2,
+          "note": "her nineteen-year-old son; loves him fiercely, terrified he'll sign a bad hull"
+        },
+        {
+          "person": "ishaan-okafor",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "like a quiet nephew down the corridor"
+        },
+        {
+          "person": "helena-kwame",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "old manifest friend who understands ships"
+        },
+        {
+          "person": "tomas-vermeer",
+          "kind": "colleague",
+          "warmth": 1,
+          "tension": 1,
+          "note": "works beside him at Port Office; steadies him when he panics"
+        }
+      ],
+      "hopes": [
+        "see Tunde earn his vacuum cert safely before sailing past the outer beacon",
+        "watch him grow up without letting pride get him killed"
+      ],
+      "fears": [
+        "opening a manifest one morning and finding Tunde's name on a rusty tramp",
+        "pushing him away by hovering too close"
+      ]
+    }
   },
   "requests": []
 }

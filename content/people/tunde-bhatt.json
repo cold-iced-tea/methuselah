@@ -434,7 +434,79 @@
         "accurate": true,
         "trust_min": 0
       }
-    ]
+    ],
+    "themes": [
+      "parent",
+      "belt",
+      "money",
+      "pride",
+      "work",
+      "love",
+      "mentorship"
+    ],
+    "anchor": "hanging off the concourse rail at shift change guessing carriers by crate smell",
+    "standing": {
+      "household": {
+        "status": "family_household",
+        "living_with": "half-moved out from his mother Meera's flat onto Deck 3",
+        "dependents": []
+      },
+      "work": {
+        "trade": "concourse dock loader",
+        "workplace": "docks-concourse",
+        "security": "tenuous",
+        "strain": "moderate",
+        "detail": "nineteen, hauling water pallets while chasing a vacuum cert and his first berth"
+      },
+      "money": {
+        "posture": "tight",
+        "obligation": "280-scrip vacuum cert fund",
+        "debt_pressure": 1
+      },
+      "health": {
+        "state": "well",
+        "longevity_stance": "uninterested",
+        "age_bracket": "young",
+        "detail": "nineteen, tireless and impatient"
+      },
+      "home": {
+        "place": "old-company-decks-3",
+        "tenure": "bunk",
+        "comfort": "restless",
+        "detail": "rented a Deck 3 bunk to prove he isn't twelve anymore"
+      },
+      "ties": [
+        {
+          "person": "meera-bhatt",
+          "kind": "kin",
+          "warmth": 2,
+          "tension": 2,
+          "note": "his mother at Port Office; hates being watched like a child"
+        },
+        {
+          "person": "wanjiru-lindqvist",
+          "kind": "mentor",
+          "warmth": 2,
+          "tension": 0,
+          "note": "feeds him extra broth and tells him straight"
+        },
+        {
+          "person": "amara-ndiaye",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "races her down corridor ramps and trades dock news"
+        }
+      ],
+      "hopes": [
+        "buy his vacuum cert and pass Ceres's outer beacon before turning twenty-one",
+        "earn his mother's respect as a real hand"
+      ],
+      "fears": [
+        "staying stuck hauling concourse pallets while ships leave without him",
+        "hurting his mother if he ships out without making peace first"
+      ]
+    }
   },
   "requests": [
     {

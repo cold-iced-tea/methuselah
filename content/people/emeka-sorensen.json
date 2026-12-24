@@ -491,7 +491,88 @@
         "accurate": false,
         "trust_min": 0
       }
-    ]
+    ],
+    "themes": [
+      "debt",
+      "money",
+      "work",
+      "pride",
+      "love",
+      "home",
+      "mentorship"
+    ],
+    "anchor": "five quiet minutes after the charging racks hit full green humming in tune",
+    "standing": {
+      "household": {
+        "status": "solo",
+        "living_with": "sleeps behind the Deck 1 kiosk",
+        "dependents": [
+          "older sister raising two kids on Inner Rings"
+        ]
+      },
+      "work": {
+        "trade": "Deck 1 battery-bay and loader-bot technician",
+        "workplace": "old-company-decks-1",
+        "security": "strained",
+        "strain": "high",
+        "detail": "renting out his own back while paying down a financed loader bot"
+      },
+      "money": {
+        "posture": "indebted",
+        "obligation": "loader-bot finance instalments due every quarter",
+        "debt_pressure": 2
+      },
+      "health": {
+        "state": "sleepless",
+        "longevity_stance": "priced_out",
+        "age_bracket": "prime",
+        "detail": "pulling late-night bay rewires on four hours of sleep"
+      },
+      "home": {
+        "place": "old-company-decks-1",
+        "tenure": "borrowed_corner",
+        "comfort": "cramped",
+        "detail": "fold-down cot tucked behind the charger fuses"
+      },
+      "ties": [
+        {
+          "person": "jorgen-maki",
+          "kind": "mentor",
+          "warmth": 2,
+          "tension": 0,
+          "note": "slips spare washers onto his kiosk rail"
+        },
+        {
+          "person": "amara-ndiaye",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "keeps each other laughing through long dock shifts"
+        },
+        {
+          "person": "petra-solis",
+          "kind": "colleague",
+          "warmth": 1,
+          "tension": 0,
+          "note": "trades spare brass clips and yard work"
+        },
+        {
+          "person": "farid-mensah",
+          "kind": "creditor",
+          "warmth": -1,
+          "tension": 2,
+          "note": "factoring house holds part of his loader-bot note"
+        }
+      ],
+      "hopes": [
+        "pay off his loader bot outright so the machine earns while he sleeps",
+        "rent a proper room with a window up on Inner Rings"
+      ],
+      "fears": [
+        "missing a bot instalment and watching the finance house repossess it",
+        "burning out his hands before thirty-five"
+      ]
+    }
   },
   "requests": [
     {

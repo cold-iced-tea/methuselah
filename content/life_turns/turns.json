@@ -1,0 +1,1885 @@
+{
+  "id": "life-turns-catalog",
+  "version": 1,
+  "turns": [
+    {
+      "id": "unexpected_bill_squeeze",
+      "domain": "money",
+      "themes_any": [
+        "money",
+        "debt",
+        "work"
+      ],
+      "conditions": {
+        "money_postures": [
+          "tight",
+          "indebted",
+          "stretched_for_others",
+          "saving"
+        ]
+      },
+      "causal_from": [
+        "kin_asks_for_money",
+        "work_contract_lost",
+        "elder_kin_health_scare"
+      ],
+      "duration_days": [
+        24,
+        42
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "unexpected_expense",
+        "trigger_aspect": "obligation",
+        "desire_aspect": "keep_standing_without_borrowing",
+        "obstacle_aspect": "thin_margin",
+        "feeling": "tight-jawed and calculating",
+        "stranger_cue": "keeps re-checking a short tally slip against their cuff and ordering only plain water",
+        "acquaintance_stance": "mentions costs have crept up this month without giving numbers",
+        "friend_stance": "admits an unexpected bill hit right on top of their standing obligation and they are cutting corners to avoid a broker",
+        "if_unhelped_aspect": "cuts personal comfort and falls a step deeper into debt pressure"
+      },
+      "consequences": {
+        "money_posture": "tight",
+        "debt_pressure_delta": 1,
+        "work_strain": "high",
+        "next_candidates": [
+          "debt_creditor_presses",
+          "bad_bargain_regret",
+          "private_worry_concealed"
+        ]
+      }
+    },
+    {
+      "id": "debt_creditor_presses",
+      "domain": "debt",
+      "themes_any": [
+        "debt",
+        "money",
+        "pride"
+      ],
+      "conditions": {
+        "debt_pressure_min": 1
+      },
+      "partner_rule": {
+        "tie_kinds": [
+          "creditor"
+        ],
+        "role_label": "creditor",
+        "optional": true
+      },
+      "causal_from": [
+        "unexpected_bill_squeeze",
+        "work_contract_lost"
+      ],
+      "duration_days": [
+        26,
+        46
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "choice",
+      "player_choices": [
+        {
+          "id": "lend_bridge",
+          "label": "offer a modest personal bridge (40 scrip) to keep the creditor off their back",
+          "cost_money": 40,
+          "trust_delta": 12,
+          "outcome_kind": "helped_by_player",
+          "state_patch": {
+            "debt_pressure_delta": -1,
+            "money_posture": "tight",
+            "tie_tension_delta": -1
+          }
+        },
+        {
+          "id": "counsel_renegotiate",
+          "label": "advise facing the creditor straight and asking for a restructured quarter instead of hiding",
+          "cost_money": 0,
+          "trust_delta": 5,
+          "outcome_kind": "counseled_by_player",
+          "state_patch": {
+            "tie_tension_delta": 0,
+            "work_strain": "moderate"
+          }
+        }
+      ],
+      "fact_model": {
+        "change_type": "creditor_demand",
+        "trigger_aspect": "obligation",
+        "desire_aspect": "keep_independence_and_equipment",
+        "obstacle_aspect": "pride_and_shortfall",
+        "feeling": "cornered and proud",
+        "stranger_cue": "folds a stamped notice quickly into a pocket whenever someone steps closer",
+        "acquaintance_stance": "says quarterly dues never wait for a slow month",
+        "friend_stance": "confides the pressure from their creditor and how much pride is caught up in not begging",
+        "if_unhelped_aspect": "pawns spare gear or accepts harsher terms, souring the tie with their creditor"
+      },
+      "consequences": {
+        "money_posture": "indebted",
+        "debt_pressure_delta": 1,
+        "tie_warmth_delta": -1,
+        "tie_tension_delta": 1,
+        "other_state_patch": {
+          "tie_tension_delta": 1
+        },
+        "next_candidates": [
+          "unspoken_rift_between_friends",
+          "bad_bargain_regret",
+          "windfall_or_debt_cleared",
+          "called_out_to_belt"
+        ]
+      }
+    },
+    {
+      "id": "windfall_or_debt_cleared",
+      "domain": "money",
+      "themes_any": [
+        "money",
+        "debt",
+        "work",
+        "pride"
+      ],
+      "conditions": {
+        "money_postures": [
+          "tight",
+          "indebted",
+          "stretched_for_others",
+          "saving"
+        ]
+      },
+      "causal_from": [
+        "debt_creditor_presses",
+        "work_break_offered",
+        "called_out_to_belt",
+        "returned_changed_from_run"
+      ],
+      "duration_days": [
+        20,
+        36
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "financial_relief",
+        "trigger_aspect": "obligation",
+        "desire_aspect": "breathe_without_a_ledger_over_their_head",
+        "obstacle_aspect": "old_habit_of_bracing_for_the_next_bill",
+        "feeling": "relieved, still cautious",
+        "stranger_cue": "shoulders visibly looser than last month, buying an extra cup without checking change",
+        "acquaintance_stance": "says a long-running bill finally came down and the air feels lighter",
+        "friend_stance": "shares the quiet relief of finally getting ahead of their main obligation after months of scraping",
+        "if_unhelped_aspect": "settles into steadier footing and starts eyeing a long-deferred hope"
+      },
+      "consequences": {
+        "money_posture": "saving",
+        "debt_pressure_delta": -2,
+        "work_strain": "moderate",
+        "next_candidates": [
+          "moving_quarters",
+          "family_pride_or_reunion"
+        ]
+      }
+    },
+    {
+      "id": "kin_asks_for_money",
+      "domain": "money",
+      "themes_any": [
+        "parent",
+        "child",
+        "money",
+        "earth",
+        "belt"
+      ],
+      "conditions": {
+        "has_dependent": true
+      },
+      "causal_from": [
+        "elder_kin_health_scare",
+        "letter_from_earth"
+      ],
+      "duration_days": [
+        28,
+        48
+      ],
+      "stranger_visible": false,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "family_remittance_call",
+        "trigger_aspect": "dependent",
+        "desire_aspect": "cover_kin_without_dropping_own_plans",
+        "obstacle_aspect": "stretched_savings",
+        "feeling": "dutiful and stretched thin",
+        "stranger_cue": null,
+        "acquaintance_stance": "mentions sending packets off-deck costs more every quarter",
+        "friend_stance": "confides that family needs money sooner than planned, pushing their own goal further out",
+        "if_unhelped_aspect": "sends what they have and postpones their own plans another season"
+      },
+      "consequences": {
+        "money_posture": "stretched_for_others",
+        "debt_pressure_delta": 1,
+        "next_candidates": [
+          "unexpected_bill_squeeze",
+          "private_worry_concealed",
+          "called_out_to_belt"
+        ]
+      }
+    },
+    {
+      "id": "bad_bargain_regret",
+      "domain": "debt",
+      "themes_any": [
+        "debt",
+        "pride",
+        "money",
+        "work",
+        "belt"
+      ],
+      "conditions": {
+        "money_postures": [
+          "tight",
+          "indebted",
+          "stretched_for_others"
+        ]
+      },
+      "causal_from": [
+        "unexpected_bill_squeeze",
+        "debt_creditor_presses"
+      ],
+      "duration_days": [
+        28,
+        50
+      ],
+      "stranger_visible": false,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "regretted_deal",
+        "trigger_aspect": "fear",
+        "desire_aspect": "buy_out_of_a_lopsided_arrangement_cleanly",
+        "obstacle_aspect": "signed_terms_and_embarrassment",
+        "feeling": "ashamed and restless",
+        "stranger_cue": null,
+        "acquaintance_stance": "warns offhandedly to read the bottom line before signing under pressure",
+        "friend_stance": "admits they took a bad short-term deal out of haste and now feel trapped paying it back",
+        "if_unhelped_aspect": "works extra hours in silence to climb out of the mistake"
+      },
+      "consequences": {
+        "work_strain": "high",
+        "health_state": "sleepless",
+        "debt_pressure_delta": 1,
+        "next_candidates": [
+          "private_worry_concealed",
+          "confides_old_regret",
+          "body_shows_wear"
+        ]
+      }
+    },
+    {
+      "id": "work_contract_lost",
+      "domain": "work",
+      "themes_any": [
+        "work",
+        "money",
+        "pride",
+        "belt"
+      ],
+      "conditions": {
+        "work_securities": [
+          "steady",
+          "independent",
+          "strained",
+          "tenuous"
+        ]
+      },
+      "causal_from": [
+        "public_slight_at_work",
+        "crisis_of_principle"
+      ],
+      "duration_days": [
+        24,
+        44
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "lost_regular_work",
+        "trigger_aspect": "trade",
+        "desire_aspect": "replace_lost_income_without_losing_self_respect",
+        "obstacle_aspect": "cheaper_competition_and_shrinking_margin",
+        "feeling": "stung and worried",
+        "stranger_cue": "keeps unusually idle hands at an hour when they are normally flat out",
+        "acquaintance_stance": "mentions a steady client or shift slot went elsewhere this month",
+        "friend_stance": "admits losing that work shook their footing more than they want the corridor to see",
+        "if_unhelped_aspect": "tightens belt and looks for another foothold before rent catches up"
+      },
+      "consequences": {
+        "work_security": "strained",
+        "money_posture": "tight",
+        "debt_pressure_delta": 1,
+        "next_candidates": [
+          "unexpected_bill_squeeze",
+          "debt_creditor_presses",
+          "called_out_to_belt",
+          "work_break_offered"
+        ]
+      }
+    },
+    {
+      "id": "work_break_offered",
+      "domain": "work",
+      "themes_any": [
+        "work",
+        "money",
+        "pride",
+        "copy",
+        "mentorship"
+      ],
+      "conditions": {
+        "work_securities": [
+          "seeking",
+          "tenuous",
+          "strained",
+          "steady"
+        ]
+      },
+      "partner_rule": {
+        "tie_kinds": [
+          "friend",
+          "mentor",
+          "ally",
+          "colleague"
+        ],
+        "min_warmth": 1,
+        "role_label": "backer"
+      },
+      "causal_from": [
+        "work_contract_lost",
+        "quiet_craft_triumph",
+        "copy_date_snub",
+        "copy_meets_old_ghost"
+      ],
+      "duration_days": [
+        22,
+        40
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "choice",
+      "player_choices": [
+        {
+          "id": "encourage_take_it",
+          "label": "back their nerve and tell them to take the opening on their own terms",
+          "cost_money": 0,
+          "trust_delta": 8,
+          "outcome_kind": "encouraged_by_player",
+          "state_patch": {
+            "work_security": "steady",
+            "money_posture": "saving"
+          }
+        },
+        {
+          "id": "warn_cost_of_terms",
+          "label": "point out the hidden strings and advise holding out for cleaner terms",
+          "cost_money": 0,
+          "trust_delta": 4,
+          "outcome_kind": "cautioned_by_player",
+          "state_patch": {
+            "work_strain": "moderate"
+          }
+        }
+      ],
+      "fact_model": {
+        "change_type": "real_work_opening",
+        "trigger_aspect": "hope",
+        "desire_aspect": "step_up_without_surrendering_integrity",
+        "obstacle_aspect": "doubting_the_strings_attached",
+        "feeling": "cautiously hopeful",
+        "stranger_cue": "carries a clean folded work slip and looks less worn than usual",
+        "acquaintance_stance": "mentions a promising post or berth came across their desk",
+        "friend_stance": "talks through the real trade-off behind the offer—what it wins and what it asks them to give up",
+        "if_unhelped_aspect": "weighs the offer on their own and steps into steadier ground"
+      },
+      "consequences": {
+        "work_security": "steady",
+        "work_strain": "moderate",
+        "money_posture": "saving",
+        "next_candidates": [
+          "windfall_or_debt_cleared",
+          "quiet_craft_triumph",
+          "moving_quarters"
+        ]
+      }
+    },
+    {
+      "id": "public_slight_at_work",
+      "domain": "pride",
+      "themes_any": [
+        "pride",
+        "quarrel",
+        "work",
+        "civic",
+        "copy"
+      ],
+      "conditions": {},
+      "partner_rule": {
+        "tie_kinds": [
+          "rival",
+          "colleague",
+          "creditor"
+        ],
+        "role_label": "antagonist"
+      },
+      "causal_from": [
+        "crisis_of_principle",
+        "public_stand_or_petition"
+      ],
+      "duration_days": [
+        20,
+        38
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "public_humiliation_or_blame",
+        "trigger_aspect": "trade",
+        "desire_aspect": "stand_their_ground_without_looking_petty",
+        "obstacle_aspect": "wounded_pride_and_gossip",
+        "feeling": "bristling and stung",
+        "stranger_cue": "clipped voice and tight jaw whenever work names come up",
+        "acquaintance_stance": "lets slip a dry remark about people who talk down to the ones doing the work",
+        "friend_stance": "tells the real story of being blamed or dismissed in front of others and how hard it is to let go",
+        "if_unhelped_aspect": "nurses the grudge and keeps a cold distance from the other party"
+      },
+      "consequences": {
+        "tie_warmth_delta": -1,
+        "tie_tension_delta": 2,
+        "other_state_patch": {
+          "tie_warmth_delta": -1,
+          "tie_tension_delta": 1
+        },
+        "next_candidates": [
+          "unspoken_rift_between_friends",
+          "crisis_of_principle",
+          "work_contract_lost"
+        ]
+      }
+    },
+    {
+      "id": "quiet_craft_triumph",
+      "domain": "pride",
+      "themes_any": [
+        "pride",
+        "work",
+        "mentorship",
+        "civic"
+      ],
+      "conditions": {},
+      "causal_from": [
+        "work_break_offered",
+        "mentoring_young_hand",
+        "public_stand_or_petition"
+      ],
+      "duration_days": [
+        18,
+        34
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "earned_mastery_moment",
+        "trigger_aspect": "trade",
+        "desire_aspect": "savour_honest_work_done_right",
+        "obstacle_aspect": "station_moves_on_fast",
+        "feeling": "quietly proud",
+        "stranger_cue": "easy, unhurried bearing and a rare small grin over their work",
+        "acquaintance_stance": "mentions a stubborn job finally went right on the first try",
+        "friend_stance": "shares the quiet pride of pulling off something difficult in their own trade on their own terms",
+        "if_unhelped_aspect": "earns quieter respect along the corridor and eases work strain"
+      },
+      "consequences": {
+        "work_strain": "low",
+        "next_candidates": [
+          "work_break_offered",
+          "apprentice_or_successor_question"
+        ]
+      }
+    },
+    {
+      "id": "apprentice_or_successor_question",
+      "domain": "mentorship",
+      "themes_any": [
+        "aging",
+        "mentorship",
+        "work",
+        "pride"
+      ],
+      "conditions": {
+        "age_brackets": [
+          "middle",
+          "elder"
+        ],
+        "min_age": 42
+      },
+      "partner_rule": {
+        "tie_kinds": [
+          "mentee",
+          "friend",
+          "colleague"
+        ],
+        "min_warmth": 1,
+        "role_label": "prospective_successor",
+        "partner_younger_by": 5
+      },
+      "causal_from": [
+        "quiet_craft_triumph",
+        "body_shows_wear",
+        "longevity_drum_decision",
+        "refuses_to_slow_down"
+      ],
+      "duration_days": [
+        32,
+        56
+      ],
+      "stranger_visible": false,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "thinking_of_handing_on",
+        "trigger_aspect": "hope",
+        "desire_aspect": "leave_their_craft_in_honest_hands",
+        "obstacle_aspect": "nobody_feels_quite_ready_and_letting_go_hurts",
+        "feeling": "reflective and protective",
+        "stranger_cue": null,
+        "acquaintance_stance": "remarks that good hands are harder to train than machines",
+        "friend_stance": "admits they have been watching who might carry their desk, shop, or trade when they step back",
+        "if_unhelped_aspect": "starts quietly showing someone younger the parts nobody writes down"
+      },
+      "consequences": {
+        "tie_warmth_delta": 1,
+        "other_state_patch": {
+          "tie_warmth_delta": 1
+        },
+        "next_candidates": [
+          "mentoring_young_hand"
+        ]
+      }
+    },
+    {
+      "id": "quiet_attachment_forms",
+      "domain": "love",
+      "themes_any": [
+        "love",
+        "home",
+        "secret_friend"
+      ],
+      "conditions": {
+        "household_statuses": [
+          "solo",
+          "shared_berths",
+          "estranged",
+          "caring_for_kin"
+        ]
+      },
+      "partner_rule": {
+        "tie_kinds": [
+          "crush",
+          "friend"
+        ],
+        "min_warmth": 2,
+        "max_tension": 0,
+        "role_label": "companion",
+        "max_age_gap": 12,
+        "partner_not_partnered": true
+      },
+      "causal_from": [],
+      "duration_days": [
+        34,
+        58
+      ],
+      "stranger_visible": false,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "growing_closeness",
+        "trigger_aspect": "tie",
+        "desire_aspect": "let_something_warm_grow_without_spoiling_it",
+        "obstacle_aspect": "fear_of_speaking_first_or_clashing_shifts",
+        "feeling": "unusually soft and guardedly happy",
+        "stranger_cue": null,
+        "acquaintance_stance": "mentions spending more off-shift hours with an old friend lately, smiling a fraction too fast",
+        "friend_stance": "confides that ordinary off-shift evenings with that person have become the part of the week they wait for",
+        "if_unhelped_aspect": "the two settle into a steady, unspoken closeness that warms both lives"
+      },
+      "consequences": {
+        "household_status": "partnered",
+        "tie_warmth_delta": 1,
+        "other_state_patch": {
+          "household_status": "partnered",
+          "tie_warmth_delta": 1
+        },
+        "next_candidates": [
+          "moving_quarters",
+          "private_worry_concealed"
+        ]
+      }
+    },
+    {
+      "id": "unspoken_rift_between_friends",
+      "domain": "quarrel",
+      "themes_any": [
+        "quarrel",
+        "pride",
+        "love",
+        "secret_friend",
+        "debt"
+      ],
+      "conditions": {},
+      "partner_rule": {
+        "tie_kinds": [
+          "friend",
+          "creditor",
+          "debtor",
+          "colleague",
+          "crush"
+        ],
+        "role_label": "estranged_friend"
+      },
+      "causal_from": [
+        "debt_creditor_presses",
+        "public_slight_at_work",
+        "private_worry_concealed",
+        "overheard_misunderstanding"
+      ],
+      "duration_days": [
+        28,
+        50
+      ],
+      "stranger_visible": false,
+      "ask_player_mode": "choice",
+      "player_choices": [
+        {
+          "id": "urge_honest_talk",
+          "label": "tell them plainly that silence is hardening a fixable bruise into a wall",
+          "cost_money": 0,
+          "trust_delta": 7,
+          "outcome_kind": "nudged_toward_peace",
+          "state_patch": {
+            "tie_tension_delta": -1
+          }
+        },
+        {
+          "id": "side_with_them",
+          "label": "back their pride and agree the other person crossed the line",
+          "cost_money": 0,
+          "trust_delta": 5,
+          "outcome_kind": "sided_with_pride",
+          "state_patch": {
+            "tie_tension_delta": 1
+          }
+        }
+      ],
+      "fact_model": {
+        "change_type": "cooling_friendship",
+        "trigger_aspect": "tie",
+        "desire_aspect": "be_understood_without_having_to_beg",
+        "obstacle_aspect": "stubborn_silence_on_both_sides",
+        "feeling": "hurt and stubborn",
+        "stranger_cue": null,
+        "acquaintance_stance": "changes the subject cleanly if the other resident's name comes up",
+        "friend_stance": "admits they haven't spoken properly with their friend since the friction started and misses the easy company",
+        "if_unhelped_aspect": "both keep stiff manners in the corridor until somebody breaks the ice"
+      },
+      "consequences": {
+        "tie_warmth_delta": -1,
+        "tie_tension_delta": 1,
+        "other_state_patch": {
+          "tie_warmth_delta": -1,
+          "tie_tension_delta": 1
+        },
+        "next_candidates": [
+          "reconciliation_over_tea",
+          "confides_old_regret"
+        ]
+      }
+    },
+    {
+      "id": "reconciliation_over_tea",
+      "domain": "quarrel",
+      "themes_any": [
+        "quarrel",
+        "love",
+        "parent",
+        "pride",
+        "debt"
+      ],
+      "conditions": {},
+      "partner_rule": {
+        "tie_kinds": [
+          "friend",
+          "kin",
+          "creditor",
+          "debtor",
+          "colleague",
+          "crush"
+        ],
+        "min_tension": 1,
+        "role_label": "other_party"
+      },
+      "causal_from": [
+        "unspoken_rift_between_friends",
+        "parent_child_clash",
+        "left_behind_after_departure",
+        "returned_changed_from_run",
+        "confides_old_regret",
+        "overheard_misunderstanding"
+      ],
+      "duration_days": [
+        18,
+        34
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "mending_a_breach",
+        "trigger_aspect": "tie",
+        "desire_aspect": "put_old_friction_down_honestly",
+        "obstacle_aspect": "neither_likes_apologizing_first",
+        "feeling": "awkwardly relieved",
+        "stranger_cue": "seen sharing a quiet table with someone they avoided last month",
+        "acquaintance_stance": "says two people on a small rock cannot stay sour forever",
+        "friend_stance": "says they finally sat down together, spoke plain without keeping score, and the air cleared",
+        "if_unhelped_aspect": "old tension eases and warmth returns between them"
+      },
+      "consequences": {
+        "tie_warmth_delta": 1,
+        "tie_tension_delta": -2,
+        "other_state_patch": {
+          "tie_warmth_delta": 1,
+          "tie_tension_delta": -2
+        },
+        "next_candidates": []
+      }
+    },
+    {
+      "id": "moving_quarters",
+      "domain": "home",
+      "themes_any": [
+        "home",
+        "money",
+        "love",
+        "aging",
+        "copy"
+      ],
+      "conditions": {
+        "home_comforts_or_retiring": [
+          "cramped",
+          "restless"
+        ]
+      },
+      "causal_from": [
+        "windfall_or_debt_cleared",
+        "work_break_offered",
+        "quiet_attachment_forms",
+        "copy_meets_old_ghost",
+        "returned_changed_from_run",
+        "earth_memory_resurfaces"
+      ],
+      "duration_days": [
+        24,
+        42
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "changing_quarters",
+        "trigger_aspect": "home",
+        "desire_aspect": "a_door_that_fits_who_they_are_now",
+        "obstacle_aspect": "lease_deposits_and_leaving_familiar_walls",
+        "feeling": "unsettled and practical",
+        "stranger_cue": "carrying tied bundles of personal things along the corridor",
+        "acquaintance_stance": "mentions sorting out a new room lease or bunk swap",
+        "friend_stance": "talks honestly about why their old quarters stopped fitting and what moving means for their next chapter",
+        "if_unhelped_aspect": "settles into new quarters and adjusts daily habits"
+      },
+      "consequences": {
+        "home_comfort": "settled",
+        "next_candidates": []
+      }
+    },
+    {
+      "id": "parent_child_clash",
+      "domain": "parent",
+      "themes_any": [
+        "parent",
+        "child"
+      ],
+      "conditions": {},
+      "partner_rule": {
+        "tie_kinds": [
+          "kin"
+        ],
+        "role_label": "kin"
+      },
+      "causal_from": [
+        "called_out_to_belt"
+      ],
+      "duration_days": [
+        26,
+        46
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "family_argument_over_risk",
+        "trigger_aspect": "tie",
+        "desire_aspect": "be_heard_across_a_generation_gap",
+        "obstacle_aspect": "love_sounding_like_control_and_pride_sounding_like_recklessness",
+        "feeling": "frustrated and aching",
+        "stranger_cue": "tight expression after a terse exchange in the corridor",
+        "acquaintance_stance": "remarks dryly that family always thinks they know your business better than you do",
+        "friend_stance": "confides the argument with their kin—fear dressed up as anger on one side, hunger to be grown on the other",
+        "if_unhelped_aspect": "both dig in for a few weeks before cooling enough to talk again"
+      },
+      "consequences": {
+        "tie_tension_delta": 1,
+        "other_state_patch": {
+          "tie_tension_delta": 1
+        },
+        "next_candidates": [
+          "called_out_to_belt",
+          "reconciliation_over_tea",
+          "private_worry_concealed"
+        ]
+      }
+    },
+    {
+      "id": "elder_kin_health_scare",
+      "domain": "parent",
+      "themes_any": [
+        "parent",
+        "health",
+        "money",
+        "civic"
+      ],
+      "conditions": {
+        "has_dependent": true,
+        "has_elder_dependent": true
+      },
+      "causal_from": [
+        "letter_from_earth"
+      ],
+      "duration_days": [
+        28,
+        52
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "family_health_worry",
+        "trigger_aspect": "dependent",
+        "desire_aspect": "keep_an_older_relative_safe_and_dignified",
+        "obstacle_aspect": "shift_hours_and_clinic_costs",
+        "feeling": "distracted and tender",
+        "stranger_cue": "glances often at the corridor clock as if ready to leave early",
+        "acquaintance_stance": "mentions running extra errands for family this week",
+        "friend_stance": "confides a scare with an older family member's health and the quiet dread of not having enough hours or scrip",
+        "if_unhelped_aspect": "reorganizes off-shift hours around care and leans on savings"
+      },
+      "consequences": {
+        "work_strain": "high",
+        "money_posture": "stretched_for_others",
+        "next_candidates": [
+          "kin_asks_for_money",
+          "unexpected_bill_squeeze",
+          "family_pride_or_reunion",
+          "quiet_faith_or_vigil"
+        ]
+      }
+    },
+    {
+      "id": "family_pride_or_reunion",
+      "domain": "child",
+      "themes_any": [
+        "parent",
+        "child",
+        "earth",
+        "money"
+      ],
+      "conditions": {
+        "has_dependent": true
+      },
+      "causal_from": [
+        "windfall_or_debt_cleared",
+        "elder_kin_health_scare"
+      ],
+      "duration_days": [
+        20,
+        36
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "family_milestone",
+        "trigger_aspect": "dependent",
+        "desire_aspect": "share_good_family_news_without_boasting",
+        "obstacle_aspect": "distance_between_decks_or_worlds",
+        "feeling": "warm and quietly proud",
+        "stranger_cue": "keeps re-reading a crisp message slip with a genuine smile",
+        "acquaintance_stance": "mentions good news from family at last",
+        "friend_stance": "shares the concrete family milestone that made the last year of scrimping feel worth it",
+        "if_unhelped_aspect": "carries steadier heart into the next season"
+      },
+      "consequences": {
+        "work_strain": "moderate",
+        "next_candidates": []
+      }
+    },
+    {
+      "id": "body_shows_wear",
+      "domain": "health",
+      "themes_any": [
+        "health",
+        "aging",
+        "work"
+      ],
+      "conditions": {
+        "age_brackets": [
+          "prime",
+          "middle",
+          "elder"
+        ]
+      },
+      "causal_from": [
+        "bad_bargain_regret",
+        "refuses_to_slow_down"
+      ],
+      "duration_days": [
+        26,
+        46
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "physical_flare_up",
+        "trigger_aspect": "health",
+        "desire_aspect": "keep_working_without_the_corridor_pitying_them",
+        "obstacle_aspect": "low_g_wear_and_stubbornness",
+        "feeling": "weary and impatient with their body",
+        "stranger_cue": "favours one knee or wrist and pauses longer at the stairhead",
+        "acquaintance_stance": "brushes off the stiffness as ordinary deck weather",
+        "friend_stance": "admits their body has been warning them harder lately and wonders how many seasons they have at this pace",
+        "if_unhelped_aspect": "has to decide between pushing through or changing pace"
+      },
+      "consequences": {
+        "health_state": "worn_down",
+        "next_candidates": [
+          "refuses_to_slow_down",
+          "longevity_drum_decision",
+          "slow_recovery_routine",
+          "apprentice_or_successor_question"
+        ]
+      }
+    },
+    {
+      "id": "longevity_drum_decision",
+      "domain": "aging",
+      "themes_any": [
+        "aging",
+        "health",
+        "money",
+        "earth",
+        "faith"
+      ],
+      "conditions": {
+        "age_brackets": [
+          "middle",
+          "elder"
+        ]
+      },
+      "causal_from": [
+        "body_shows_wear",
+        "someone_close_is_copied",
+        "earth_memory_resurfaces"
+      ],
+      "duration_days": [
+        36,
+        60
+      ],
+      "stranger_visible": false,
+      "ask_player_mode": "choice",
+      "player_choices": [
+        {
+          "id": "affirm_living_on",
+          "label": "say there is no shame in buying more years if you still want what comes next",
+          "cost_money": 0,
+          "trust_delta": 6,
+          "outcome_kind": "leaned_toward_drum",
+          "state_patch": {
+            "longevity_stance": "considering_drum"
+          }
+        },
+        {
+          "id": "affirm_refusal",
+          "label": "say one honest lifespan without a clinic debt is enough for anyone",
+          "cost_money": 0,
+          "trust_delta": 6,
+          "outcome_kind": "affirmed_refusal",
+          "state_patch": {
+            "longevity_stance": "refuses_drum"
+          }
+        }
+      ],
+      "fact_model": {
+        "change_type": "weighing_centrifuge_longevity",
+        "trigger_aspect": "health",
+        "desire_aspect": "know_whether_they_want_extra_decades_or_one_clean_life",
+        "obstacle_aspect": "months_in_the_drum_and_what_it_costs",
+        "feeling": "unsure and deeply thoughtful",
+        "stranger_cue": null,
+        "acquaintance_stance": "makes a dry observation about how the Spinning Ward turns years into a price list",
+        "friend_stance": "confides they are genuinely weighing the longevity drum—or why they refuse to lie in a centrifuge for months just to stay afraid of ending",
+        "if_unhelped_aspect": "reaches a quieter peace with their own stance on growing old"
+      },
+      "consequences": {
+        "next_candidates": [
+          "apprentice_or_successor_question",
+          "slow_recovery_routine",
+          "quiet_faith_or_vigil"
+        ]
+      }
+    },
+    {
+      "id": "refuses_to_slow_down",
+      "domain": "aging",
+      "themes_any": [
+        "aging",
+        "pride",
+        "health"
+      ],
+      "conditions": {
+        "age_brackets": [
+          "middle",
+          "elder"
+        ]
+      },
+      "partner_rule": {
+        "tie_kinds": [
+          "friend",
+          "mentee",
+          "colleague"
+        ],
+        "min_warmth": 1,
+        "role_label": "worried_friend"
+      },
+      "causal_from": [
+        "body_shows_wear"
+      ],
+      "duration_days": [
+        24,
+        42
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "overworking_through_age",
+        "trigger_aspect": "fear",
+        "desire_aspect": "prove_they_still_carry_their_own_weight",
+        "obstacle_aspect": "friends_noticing_and_body_protesting",
+        "feeling": "fiercely stubborn",
+        "stranger_cue": "insists on lifting or standing when a bench is right beside them",
+        "acquaintance_stance": "snaps mildly that they aren't ready for the museum yet",
+        "friend_stance": "admits they pushed too hard because stopping feels like admitting the end is here",
+        "if_unhelped_aspect": "finally listens to a friend's warning or pays for it in exhaustion"
+      },
+      "consequences": {
+        "health_state": "worn_down",
+        "tie_tension_delta": 1,
+        "other_state_patch": {
+          "tie_tension_delta": 1
+        },
+        "next_candidates": [
+          "slow_recovery_routine",
+          "body_shows_wear",
+          "apprentice_or_successor_question"
+        ]
+      }
+    },
+    {
+      "id": "slow_recovery_routine",
+      "domain": "health",
+      "themes_any": [
+        "health",
+        "aging",
+        "copy",
+        "faith"
+      ],
+      "conditions": {
+        "health_states": [
+          "worn_down",
+          "bad_knees",
+          "bone_thinning",
+          "chronic_ache",
+          "recovering",
+          "sleepless"
+        ]
+      },
+      "causal_from": [
+        "body_shows_wear",
+        "longevity_drum_decision",
+        "refuses_to_slow_down"
+      ],
+      "duration_days": [
+        24,
+        44
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "accepting_steadier_pace",
+        "trigger_aspect": "health",
+        "desire_aspect": "last_the_distance_instead_of_burning_out",
+        "obstacle_aspect": "slowing_down_feels_unfamiliar",
+        "feeling": "calmer and steadier",
+        "stranger_cue": "moves with deliberate rhythm and actually sits down for a hot drink",
+        "acquaintance_stance": "says cutting one bad habit made the mornings bearable again",
+        "friend_stance": "admits accepting help and a slower rhythm gave them their evenings back",
+        "if_unhelped_aspect": "recovers strength and steadies their schedule"
+      },
+      "consequences": {
+        "health_state": "well",
+        "work_strain": "moderate",
+        "next_candidates": []
+      }
+    },
+    {
+      "id": "copy_date_snub",
+      "domain": "copy",
+      "themes_any": [
+        "copy"
+      ],
+      "conditions": {
+        "longevity_stances": [
+          "fresh_copy"
+        ]
+      },
+      "partner_rule": {
+        "tie_kinds": [
+          "rival",
+          "colleague"
+        ],
+        "role_label": "snubber"
+      },
+      "causal_from": [],
+      "duration_days": [
+        24,
+        44
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "identity_card_rejection",
+        "trigger_aspect": "fear",
+        "desire_aspect": "be_judged_by_her_own_hands_not_her_waking_date",
+        "obstacle_aspect": "polite_station_prejudice_against_copies",
+        "feeling": "composed on the surface, quietly wounded",
+        "stranger_cue": "keeps her identity card tucked out of sight and speaks with careful formality",
+        "acquaintance_stance": "remarks how fast a warm room goes polite once people read a card date",
+        "friend_stance": "confides the exact moment someone flinched at her copy date and how tired she is of proving she is real",
+        "if_unhelped_aspect": "draws closer to the few neighbours who treat her plainly and looks elsewhere"
+      },
+      "consequences": {
+        "tie_warmth_delta": -1,
+        "tie_tension_delta": 1,
+        "next_candidates": [
+          "copy_meets_old_ghost",
+          "public_stand_or_petition",
+          "work_break_offered"
+        ]
+      }
+    },
+    {
+      "id": "copy_meets_old_ghost",
+      "domain": "copy",
+      "themes_any": [
+        "copy"
+      ],
+      "conditions": {
+        "longevity_stances": [
+          "fresh_copy"
+        ]
+      },
+      "causal_from": [
+        "copy_date_snub"
+      ],
+      "duration_days": [
+        32,
+        54
+      ],
+      "stranger_visible": false,
+      "ask_player_mode": "choice",
+      "player_choices": [
+        {
+          "id": "urge_visit_past",
+          "label": "encourage knocking on the door so she stops carrying an unopened ghost",
+          "cost_money": 0,
+          "trust_delta": 8,
+          "outcome_kind": "faced_the_past",
+          "state_patch": {
+            "household_status": "solo"
+          }
+        },
+        {
+          "id": "urge_clean_break",
+          "label": "tell her she owes the original's past nothing and can build fresh",
+          "cost_money": 0,
+          "trust_delta": 8,
+          "outcome_kind": "chose_new_life",
+          "state_patch": {
+            "household_status": "solo",
+            "home_comfort": "settled"
+          }
+        }
+      ],
+      "fact_model": {
+        "change_type": "pre_copy_past_resurfaces",
+        "trigger_aspect": "dependent",
+        "desire_aspect": "decide_what_belongs_to_her_and_what_belonged_to_the_original",
+        "obstacle_aspect": "someone_from_before_still_refuses_to_look_at_her",
+        "feeling": "unmoored and resolute",
+        "stranger_cue": null,
+        "acquaintance_stance": "keeps a folded envelope in her coat and seems lost in thought",
+        "friend_stance": "confides that news or a keepsake from her original's family arrived, forcing her to decide whether to knock or let go",
+        "if_unhelped_aspect": "makes quiet peace with who she is now rather than who she was copied from"
+      },
+      "consequences": {
+        "health_state": "well",
+        "home_comfort": "settled",
+        "next_candidates": [
+          "work_break_offered",
+          "moving_quarters"
+        ]
+      }
+    },
+    {
+      "id": "someone_close_is_copied",
+      "domain": "copy",
+      "themes_any": [
+        "copy",
+        "aging",
+        "health",
+        "faith"
+      ],
+      "conditions": {},
+      "causal_from": [
+        "letter_from_earth"
+      ],
+      "duration_days": [
+        28,
+        48
+      ],
+      "stranger_visible": false,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "old_acquaintance_returned_as_copy",
+        "trigger_aspect": "health",
+        "desire_aspect": "figure_out_how_to_greet_someone_who_died_and_woke_up",
+        "obstacle_aspect": "grief_and_strangeness_colliding",
+        "feeling": "unsettled and reflective",
+        "stranger_cue": null,
+        "acquaintance_stance": "asks offhandedly whether you think a copy is still the friend you drank with",
+        "friend_stance": "confides hearing that an old friend died and woke in a fresh body, and not knowing whether to mourn or write",
+        "if_unhelped_aspect": "reconsiders their own views on death, memory, and the clinic"
+      },
+      "consequences": {
+        "next_candidates": [
+          "longevity_drum_decision",
+          "quiet_faith_or_vigil",
+          "confides_old_regret"
+        ]
+      }
+    },
+    {
+      "id": "called_out_to_belt",
+      "domain": "belt",
+      "themes_any": [
+        "belt"
+      ],
+      "conditions": {},
+      "partner_rule": {
+        "tie_kinds": [
+          "kin",
+          "friend",
+          "mentor",
+          "crush"
+        ],
+        "min_warmth": 1,
+        "role_label": "person_left_behind"
+      },
+      "causal_from": [
+        "debt_creditor_presses",
+        "kin_asks_for_money",
+        "work_contract_lost",
+        "parent_child_clash"
+      ],
+      "duration_days": [
+        26,
+        48
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "weighing_outer_belt_berth",
+        "trigger_aspect": "hope",
+        "desire_aspect": "earn_real_distance_and_pay_beyond_ceres_beacon",
+        "obstacle_aspect": "months_away_and_who_stays_behind",
+        "feeling": "restless and pulled two ways",
+        "stranger_cue": "keeps checking outbound berth slates and packing gear earlier than needed",
+        "acquaintance_stance": "mentions an outer-belt run or long transfer came open",
+        "friend_stance": "talks plainly about wanting to ship out—and the knot in their stomach over who they leave waiting on Ceres",
+        "if_unhelped_aspect": "commits to preparing for the haul and settles matters on station"
+      },
+      "consequences": {
+        "home_comfort": "restless",
+        "next_candidates": [
+          "parent_child_clash",
+          "returned_changed_from_run",
+          "windfall_or_debt_cleared"
+        ]
+      }
+    },
+    {
+      "id": "left_behind_after_departure",
+      "domain": "belt",
+      "themes_any": [
+        "parent",
+        "child",
+        "belt",
+        "love",
+        "faith"
+      ],
+      "conditions": {
+        "event_only": true
+      },
+      "partner_rule": {
+        "tie_kinds": [
+          "kin",
+          "friend",
+          "crush",
+          "mentee",
+          "colleague"
+        ],
+        "min_warmth": 1,
+        "role_label": "departed_person"
+      },
+      "causal_from": [],
+      "duration_days": [
+        32,
+        56
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "watching_an_empty_berth",
+        "trigger_aspect": "tie",
+        "desire_aspect": "hear_a_clean_arrival_ping_from_the_belt",
+        "obstacle_aspect": "weeks_of_silence_between_relays",
+        "feeling": "quiet and watchful",
+        "stranger_cue": "lingers a minute longer by the arrival board before heading home",
+        "acquaintance_stance": "mentions the corridor feels quieter with someone out on a long run",
+        "friend_stance": "admits counting days until the next relay ping and wishing their last goodbye had been gentler",
+        "if_unhelped_aspect": "gets used to the quieter routine until the ship returns"
+      },
+      "consequences": {
+        "next_candidates": [
+          "reconciliation_over_tea",
+          "quiet_faith_or_vigil"
+        ]
+      }
+    },
+    {
+      "id": "returned_changed_from_run",
+      "domain": "belt",
+      "themes_any": [
+        "belt"
+      ],
+      "conditions": {
+        "event_only": true
+      },
+      "causal_from": [
+        "called_out_to_belt"
+      ],
+      "duration_days": [
+        22,
+        38
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "returning_from_long_haul",
+        "trigger_aspect": "home",
+        "desire_aspect": "find_their_footing_on_station_again",
+        "obstacle_aspect": "ceres_kept_moving_while_they_were_out",
+        "feeling": "sun-starved and oddly detached",
+        "stranger_cue": "still walks with shipboard caution and takes in ordinary corridor noise slowly",
+        "acquaintance_stance": "says coming back from months out makes every hallway feel smaller",
+        "friend_stance": "admits the haul changed what they want—station routines feel strange and they are rethinking staying aboard",
+        "if_unhelped_aspect": "puts voyage pay aside and decides whether to stay ashore or ship again"
+      },
+      "consequences": {
+        "money_posture": "saving",
+        "debt_pressure_delta": -1,
+        "next_candidates": [
+          "windfall_or_debt_cleared",
+          "moving_quarters",
+          "reconciliation_over_tea"
+        ]
+      }
+    },
+    {
+      "id": "letter_from_earth",
+      "domain": "earth",
+      "themes_any": [
+        "earth"
+      ],
+      "conditions": {},
+      "causal_from": [],
+      "duration_days": [
+        26,
+        46
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "delayed_earth_packet",
+        "trigger_aspect": "dependent",
+        "desire_aspect": "answer_honestly_across_forty_minutes_of_light",
+        "obstacle_aspect": "earth_lives_move_at_1g_without_waiting_for_ceres",
+        "feeling": "far away and wistful",
+        "stranger_cue": "holds a printed relay letter creased soft from being read twice",
+        "acquaintance_stance": "mentions mail from down-well always arrives feeling like news from another century",
+        "friend_stance": "shares what arrived in the Earth packet—family changing, a home sold, or a question they cannot answer from Ceres",
+        "if_unhelped_aspect": "writes a long reply at night and carries Earth on their mind for weeks"
+      },
+      "consequences": {
+        "next_candidates": [
+          "earth_memory_resurfaces",
+          "kin_asks_for_money",
+          "elder_kin_health_scare",
+          "someone_close_is_copied"
+        ]
+      }
+    },
+    {
+      "id": "earth_memory_resurfaces",
+      "domain": "earth",
+      "themes_any": [
+        "earth"
+      ],
+      "conditions": {},
+      "causal_from": [
+        "letter_from_earth"
+      ],
+      "duration_days": [
+        24,
+        42
+      ],
+      "stranger_visible": false,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "reckoning_with_earth_distance",
+        "trigger_aspect": "anchor",
+        "desire_aspect": "know_whether_ceres_is_home_for_good",
+        "obstacle_aspect": "body_adapted_to_low_g_and_memory_fading",
+        "feeling": "nostalgic and clear-eyed",
+        "stranger_cue": null,
+        "acquaintance_stance": "mentions how strange it is trying to remember real weather or heavy rain",
+        "friend_stance": "confides realizing they will probably never walk under Earth gravity again—and feeling both grief and relief",
+        "if_unhelped_aspect": "commits more deeply to making a real home on Ceres"
+      },
+      "consequences": {
+        "home_comfort": "settled",
+        "next_candidates": [
+          "longevity_drum_decision",
+          "moving_quarters"
+        ]
+      }
+    },
+    {
+      "id": "private_worry_concealed",
+      "domain": "secret_friend",
+      "themes_any": [
+        "secret_friend",
+        "pride",
+        "debt",
+        "love",
+        "parent"
+      ],
+      "conditions": {},
+      "partner_rule": {
+        "tie_kinds": [
+          "friend",
+          "kin",
+          "crush",
+          "mentor"
+        ],
+        "min_warmth": 1,
+        "role_label": "trusted_person"
+      },
+      "causal_from": [
+        "unexpected_bill_squeeze",
+        "kin_asks_for_money",
+        "bad_bargain_regret",
+        "quiet_attachment_forms",
+        "parent_child_clash"
+      ],
+      "duration_days": [
+        26,
+        46
+      ],
+      "stranger_visible": false,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "hiding_personal_trouble_from_friend",
+        "trigger_aspect": "fear",
+        "desire_aspect": "solve_their_own_mess_before_a_friend_finds_out",
+        "obstacle_aspect": "keeping_a_straight_face_strains_the_friendship",
+        "feeling": "guarded and guilty",
+        "stranger_cue": null,
+        "acquaintance_stance": "changes the subject quickly if asked how things really are at home",
+        "friend_stance": "admits they have been hiding a personal money or family worry from someone close out of pride",
+        "if_unhelped_aspect": "either confides at last or lets the distance turn into a misunderstanding"
+      },
+      "consequences": {
+        "tie_tension_delta": 1,
+        "next_candidates": [
+          "overheard_misunderstanding",
+          "confides_old_regret",
+          "unspoken_rift_between_friends"
+        ]
+      }
+    },
+    {
+      "id": "confides_old_regret",
+      "domain": "secret_friend",
+      "themes_any": [
+        "secret_friend",
+        "aging",
+        "faith",
+        "pride",
+        "love"
+      ],
+      "conditions": {},
+      "causal_from": [
+        "bad_bargain_regret",
+        "unspoken_rift_between_friends",
+        "someone_close_is_copied",
+        "private_worry_concealed"
+      ],
+      "duration_days": [
+        22,
+        40
+      ],
+      "stranger_visible": false,
+      "ask_player_mode": "choice",
+      "player_choices": [
+        {
+          "id": "keep_confidence",
+          "label": "listen without lecturing and promise to keep what they said between the two of you",
+          "cost_money": 0,
+          "trust_delta": 10,
+          "outcome_kind": "kept_confidence",
+          "state_patch": {
+            "work_strain": "moderate"
+          }
+        },
+        {
+          "id": "tell_hard_truth",
+          "label": "answer honestly even where it stings, urging them to make it right with the person involved",
+          "cost_money": 0,
+          "trust_delta": 5,
+          "outcome_kind": "spoke_hard_truth",
+          "state_patch": {
+            "tie_tension_delta": -1
+          }
+        }
+      ],
+      "fact_model": {
+        "change_type": "unburdening_old_regret",
+        "trigger_aspect": "anchor",
+        "desire_aspect": "say_one_honest_thing_aloud_to_someone_who_listens",
+        "obstacle_aspect": "years_of_keeping_it_locked_down",
+        "feeling": "quietly vulnerable",
+        "stranger_cue": null,
+        "acquaintance_stance": "says everyone on Ceres carries one decision they never put on a manifest",
+        "friend_stance": "opens up about a personal regret they kept from friends for years and why it still sits with them",
+        "if_unhelped_aspect": "feels lighter for finally facing it and softens toward old ties"
+      },
+      "consequences": {
+        "tie_tension_delta": -1,
+        "next_candidates": [
+          "reconciliation_over_tea"
+        ]
+      }
+    },
+    {
+      "id": "overheard_misunderstanding",
+      "domain": "secret_friend",
+      "themes_any": [
+        "quarrel",
+        "secret_friend",
+        "pride",
+        "love"
+      ],
+      "conditions": {},
+      "partner_rule": {
+        "tie_kinds": [
+          "friend",
+          "colleague",
+          "crush",
+          "kin"
+        ],
+        "min_warmth": 1,
+        "role_label": "misunderstood_friend"
+      },
+      "causal_from": [
+        "private_worry_concealed"
+      ],
+      "duration_days": [
+        20,
+        36
+      ],
+      "stranger_visible": false,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "twisted_corridor_word",
+        "trigger_aspect": "tie",
+        "desire_aspect": "know_whether_a_friend_really_said_what_was_repeated",
+        "obstacle_aspect": "asking_directly_feels_like_an_accusation",
+        "feeling": "prickly and uncertain",
+        "stranger_cue": null,
+        "acquaintance_stance": "remarks that rumours travel faster than air scrubbers on this deck",
+        "friend_stance": "admits hearing a twisted version of something a close friend said and not knowing whether to confront them",
+        "if_unhelped_aspect": "stews for a fortnight until either a rift opens or they talk it clear"
+      },
+      "consequences": {
+        "tie_tension_delta": 1,
+        "other_state_patch": {
+          "tie_tension_delta": 1
+        },
+        "next_candidates": [
+          "unspoken_rift_between_friends",
+          "reconciliation_over_tea"
+        ]
+      }
+    },
+    {
+      "id": "quiet_faith_or_vigil",
+      "domain": "faith",
+      "themes_any": [
+        "faith",
+        "aging",
+        "civic",
+        "earth",
+        "health"
+      ],
+      "conditions": {},
+      "causal_from": [
+        "elder_kin_health_scare",
+        "longevity_drum_decision",
+        "someone_close_is_copied",
+        "left_behind_after_departure"
+      ],
+      "duration_days": [
+        18,
+        32
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "personal_remembrance_or_vigil",
+        "trigger_aspect": "anchor",
+        "desire_aspect": "mark_an_anniversary_or_quiet_vow_without_fanfare",
+        "obstacle_aspect": "station_noise_and_people_forgetting",
+        "feeling": "still and grounded",
+        "stranger_cue": "unusually still and unhurried, wearing a small dark ribbon or keeping a quiet minute",
+        "acquaintance_stance": "mentions it is the week of an old anniversary—Air Strike, an old crew, or family—and keeps it simple",
+        "friend_stance": "shares what the quiet vigil means to them and who they are remembering this week",
+        "if_unhelped_aspect": "steps back into daily work steadier and gentler"
+      },
+      "consequences": {
+        "work_strain": "low",
+        "next_candidates": []
+      }
+    },
+    {
+      "id": "crisis_of_principle",
+      "domain": "pride",
+      "themes_any": [
+        "civic",
+        "work",
+        "pride",
+        "quarrel"
+      ],
+      "conditions": {},
+      "partner_rule": {
+        "tie_kinds": [
+          "rival",
+          "colleague",
+          "ally"
+        ],
+        "role_label": "counterpart"
+      },
+      "causal_from": [
+        "public_slight_at_work",
+        "public_stand_or_petition"
+      ],
+      "duration_days": [
+        24,
+        44
+      ],
+      "stranger_visible": false,
+      "ask_player_mode": "choice",
+      "player_choices": [
+        {
+          "id": "back_their_stand",
+          "label": "back their refusal to cut corners even if it costs them goodwill upstairs",
+          "cost_money": 0,
+          "trust_delta": 9,
+          "outcome_kind": "held_the_line",
+          "state_patch": {
+            "tie_tension_delta": 1,
+            "work_strain": "high"
+          }
+        },
+        {
+          "id": "counsel_pragmatism",
+          "label": "advise picking a battle they can actually win instead of burning the bridge today",
+          "cost_money": 0,
+          "trust_delta": 4,
+          "outcome_kind": "compromised",
+          "state_patch": {
+            "work_strain": "moderate"
+          }
+        }
+      ],
+      "fact_model": {
+        "change_type": "asked_to_cut_a_corner",
+        "trigger_aspect": "trade",
+        "desire_aspect": "keep_their_name_clean_without_losing_their_seat",
+        "obstacle_aspect": "pressure_from_someone_with_leverage",
+        "feeling": "tense and resolute",
+        "stranger_cue": null,
+        "acquaintance_stance": "says everybody loves clean standards until it slows their own schedule",
+        "friend_stance": "confides being leaned on to sign off or look away on an ordinary work rule and weighing what refusing will cost",
+        "if_unhelped_aspect": "refuses quietly and takes the short-term chill from the people who pushed"
+      },
+      "consequences": {
+        "tie_tension_delta": 1,
+        "next_candidates": [
+          "public_slight_at_work",
+          "public_stand_or_petition",
+          "work_contract_lost"
+        ]
+      }
+    },
+    {
+      "id": "mentoring_young_hand",
+      "domain": "mentorship",
+      "themes_any": [
+        "mentorship",
+        "work",
+        "aging",
+        "pride"
+      ],
+      "conditions": {
+        "min_age": 35
+      },
+      "partner_rule": {
+        "tie_kinds": [
+          "mentee",
+          "friend",
+          "colleague"
+        ],
+        "min_warmth": 1,
+        "role_label": "protege",
+        "partner_younger_by": 5
+      },
+      "causal_from": [
+        "apprentice_or_successor_question"
+      ],
+      "duration_days": [
+        28,
+        52
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "teaching_another_resident",
+        "trigger_aspect": "tie",
+        "desire_aspect": "pass_on_real_judgement_before_a_mistake_teaches_harder",
+        "obstacle_aspect": "impatience_and_long_shifts",
+        "feeling": "gruffly pleased",
+        "stranger_cue": "patiently showing a younger resident a small trick of the trade off-shift",
+        "acquaintance_stance": "mentions spending spare hours showing someone younger how the work really runs",
+        "friend_stance": "admits teaching that resident reminded them why they cared about this trade in the first place",
+        "if_unhelped_aspect": "strengthens both residents' standing and eases the younger one's footing"
+      },
+      "consequences": {
+        "tie_warmth_delta": 1,
+        "other_state_patch": {
+          "tie_warmth_delta": 1,
+          "work_security": "steady"
+        },
+        "next_candidates": [
+          "quiet_craft_triumph"
+        ]
+      }
+    },
+    {
+      "id": "public_stand_or_petition",
+      "domain": "civic",
+      "themes_any": [
+        "civic",
+        "pride",
+        "work",
+        "health",
+        "copy"
+      ],
+      "conditions": {},
+      "partner_rule": {
+        "tie_kinds": [
+          "ally",
+          "rival",
+          "friend"
+        ],
+        "role_label": "civic_counterpart"
+      },
+      "causal_from": [
+        "copy_date_snub",
+        "crisis_of_principle"
+      ],
+      "duration_days": [
+        24,
+        44
+      ],
+      "stranger_visible": true,
+      "ask_player_mode": "none",
+      "fact_model": {
+        "change_type": "speaking_up_publicly",
+        "trigger_aspect": "hope",
+        "desire_aspect": "get_a_plain_local_fairness_issue_on_the_record",
+        "obstacle_aspect": "slow_committees_and_annoyed_officials",
+        "feeling": "fired up and tired",
+        "stranger_cue": "gathering signatures or arguing a practical local point beside the public board",
+        "acquaintance_stance": "mentions putting a written note in for better deck heating, clinic hours, or fair treatment",
+        "friend_stance": "explains why they finally stopped grumbling and put their own name on a petition, knowing who it will irritate",
+        "if_unhelped_aspect": "earns local notice—some allies closer, one rival sharper"
+      },
+      "consequences": {
+        "post_notice": true,
+        "next_candidates": [
+          "public_slight_at_work",
+          "crisis_of_principle",
+          "quiet_craft_triumph"
+        ]
+      }
+    }
+  ]
+}

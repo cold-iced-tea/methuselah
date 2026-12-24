@@ -327,7 +327,81 @@
         "accurate": true,
         "trust_min": 10
       }
-    ]
+    ],
+    "themes": [
+      "debt",
+      "money",
+      "parent",
+      "health",
+      "quarrel",
+      "faith",
+      "pride"
+    ],
+    "anchor": "counting one honest un-owed slip and spiced fried algae patties on quiet mornings",
+    "standing": {
+      "household": {
+        "status": "caring_for_kin",
+        "living_with": "bunk on Deck 3 while family holds Inner Rings lease",
+        "dependents": [
+          "parents' hydroponics lease on Inner Rings"
+        ]
+      },
+      "work": {
+        "trade": "indebted belt prospector",
+        "workplace": "claims-exchange",
+        "security": "tenuous",
+        "strain": "high",
+        "detail": "gambled family savings on a prospecting share and paces through nights over margins"
+      },
+      "money": {
+        "posture": "indebted",
+        "obligation": "prospecting note owed through the Claims Exchange and family rent",
+        "debt_pressure": 3
+      },
+      "health": {
+        "state": "sleepless",
+        "longevity_stance": "priced_out",
+        "age_bracket": "prime",
+        "detail": "thirty-one, counts footsteps in his sleep from debt nerves"
+      },
+      "home": {
+        "place": "old-company-decks-3",
+        "tenure": "bunk",
+        "comfort": "cramped",
+        "detail": "cheap Deck 3 bunk to save scrip for his parents' lease"
+      },
+      "ties": [
+        {
+          "person": "jorgen-maki",
+          "kind": "mentor",
+          "warmth": 2,
+          "tension": 0,
+          "note": "lets him breathe quietly on Deck 3 without lectures"
+        },
+        {
+          "person": "sanaa-haddad",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "fellow salvage-and-rock realist"
+        },
+        {
+          "person": "farid-mensah",
+          "kind": "creditor",
+          "warmth": -2,
+          "tension": 2,
+          "note": "holds the prospecting debt that keeps Ravi awake"
+        }
+      ],
+      "hopes": [
+        "clear his debts cleanly and save his parents' hydroponics lease",
+        "own one quiet profitable claim without a broker's hand in it"
+      ],
+      "fears": [
+        "costing his parents their Inner Rings hydroponics lease",
+        "signing a worse note just to survive another quarter"
+      ]
+    }
   },
   "requests": []
 }

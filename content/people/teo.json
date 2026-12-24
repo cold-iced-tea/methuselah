@@ -373,7 +373,81 @@
         "accurate": false,
         "trust_min": 0
       }
-    ]
+    ],
+    "themes": [
+      "belt",
+      "money",
+      "parent",
+      "work",
+      "pride",
+      "home",
+      "mentorship"
+    ],
+    "anchor": "noodles beside Wanjiru's kettle when nobody asks about gauges or signatures",
+    "standing": {
+      "household": {
+        "status": "estranged",
+        "living_with": "deckhand bunk aboard ship",
+        "dependents": [
+          "estranged overcrowded family on Inner Rings"
+        ]
+      },
+      "work": {
+        "trade": "young tramp deckhand",
+        "workplace": "berth-14",
+        "security": "tenuous",
+        "strain": "moderate",
+        "detail": "ran away at seventeen to catch his first berth; learning valves fast"
+      },
+      "money": {
+        "posture": "tight",
+        "obligation": "saving voyage shares for a vacuum cert",
+        "debt_pressure": 1
+      },
+      "health": {
+        "state": "well",
+        "longevity_stance": "uninterested",
+        "age_bracket": "young",
+        "detail": "twenty-one, lean, hates ration packs without hot sauce"
+      },
+      "home": {
+        "place": "berth-14",
+        "tenure": "berth",
+        "comfort": "cramped",
+        "detail": "crew bunk aboard ship, nowhere else on Ceres feels like his"
+      },
+      "ties": [
+        {
+          "person": "ines-barrow",
+          "kind": "mentor",
+          "warmth": 2,
+          "tension": 0,
+          "note": "keeps him steady and fed aboard"
+        },
+        {
+          "person": "dov-amadi",
+          "kind": "mentor",
+          "warmth": 1,
+          "tension": 0,
+          "note": "taught him knot work on Deck 3"
+        },
+        {
+          "person": "harun-taleb",
+          "kind": "rival",
+          "warmth": -1,
+          "tension": 0,
+          "note": "stiffened after Harun short-counted a dock load"
+        }
+      ],
+      "hopes": [
+        "save enough clean voyage shares for his vacuum cert",
+        "walk back onto Inner Rings one day on his own two feet"
+      ],
+      "fears": [
+        "getting stranded without a berth and crawling back to his family's bunk",
+        "failing Ines when a watch goes sideways"
+      ]
+    }
   },
   "requests": []
 }

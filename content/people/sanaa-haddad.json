@@ -404,7 +404,86 @@
         "accurate": false,
         "trust_min": 0
       }
-    ]
+    ],
+    "themes": [
+      "debt",
+      "pride",
+      "belt",
+      "quarrel",
+      "work",
+      "aging",
+      "secret_friend"
+    ],
+    "anchor": "the solid thunk of a magnetic grapple dead centre and grilled garlic mushrooms",
+    "standing": {
+      "household": {
+        "status": "solo",
+        "living_with": "lives aboard her salvage tug",
+        "dependents": []
+      },
+      "work": {
+        "trade": "independent salvage tug pilot",
+        "workplace": "berths-north",
+        "security": "strained",
+        "strain": "high",
+        "detail": "twenty years pulling cold hulls with her late uncle's winch"
+      },
+      "money": {
+        "posture": "indebted",
+        "obligation": "quarterly tow-winch lease owed to Petra Solis",
+        "debt_pressure": 2
+      },
+      "health": {
+        "state": "worn_down",
+        "longevity_stance": "refuses_drum",
+        "age_bracket": "middle",
+        "detail": "forty-eight, tough shoulders from decades on grapple controls"
+      },
+      "home": {
+        "place": "berths-north",
+        "tenure": "berth",
+        "comfort": "modest",
+        "detail": "salvage tug cabin moored off North Berths"
+      },
+      "ties": [
+        {
+          "person": "petra-solis",
+          "kind": "creditor",
+          "warmth": 2,
+          "tension": 1,
+          "note": "old yard friend who also holds her quarterly winch lease"
+        },
+        {
+          "person": "harun-taleb",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "trades belt drift charts and spare fittings"
+        },
+        {
+          "person": "ravi-deshmukh",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "sympathizes with anyone fighting Exchange debt"
+        },
+        {
+          "person": "kofi-venkataraman",
+          "kind": "rival",
+          "warmth": -1,
+          "tension": 1,
+          "note": "resents carrier lane rules favoring big syndicates"
+        }
+      ],
+      "hopes": [
+        "pay off her tow-winch lease outright and owe Petra nothing",
+        "keep her late uncle's salvage name proud on Ceres"
+      ],
+      "fears": [
+        "pride turning a late lease payment into a break with Petra",
+        "big carriers crowding independent tugs out of Ceres orbit"
+      ]
+    }
   },
   "requests": []
 }
