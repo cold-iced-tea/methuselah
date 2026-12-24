@@ -388,6 +388,9 @@
   "requests": [
     {
       "id": "leocadia-ginger-tea",
+      "thread": "second-steep",
+      "step": 1,
+      "min_day": 2,
       "title": "Bring a hot cup of ginger tea to the bench",
       "when_active": {
         "days": [
@@ -413,12 +416,385 @@
         "money": 3,
         "trust_delta": 20
       },
+      "drift_after_days": 20,
       "outcomes": {
         "done": "She cups the warm tin between both palms and smiles softly. 'Real ginger. Thank you—stay a minute if you like.'",
         "refused": "She folds her hands neatly. 'Don't trouble yourself. I can stretch later.'",
-        "failed": "She sips politely and hides a wince. 'Lukewarm mint. Kind of you anyway.'"
+        "failed": "She sips politely and hides a wince. 'Lukewarm mint. Kind of you anyway.'",
+        "drift": "Leocadia kept to her corner bench alone, ruling practice columns in silence while her tea cooled."
       },
-      "min_day": 2
+      "done_effects": [
+        {
+          "type": "set_flag",
+          "flag": "leocadia_warmed_up",
+          "value": true
+        }
+      ],
+      "refuse_effects": [
+        {
+          "type": "set_flag",
+          "flag": "leocadia_stretched_alone",
+          "value": true
+        }
+      ],
+      "fail_effects": [
+        {
+          "type": "set_flag",
+          "flag": "leocadia_mint_tea",
+          "value": true
+        },
+        {
+          "type": "adjust_trust",
+          "person": "leocadia-nwosu",
+          "other": "$player",
+          "delta": 10,
+          "note": "Even wrong mint tea showed goodwill."
+        }
+      ],
+      "drift_effects": [
+        {
+          "type": "place_notice",
+          "place": "middle-rings-plaza",
+          "key": "plaza-tea-corner",
+          "text": "Middle Rings Plaza bench: A neatly ruled stack of practice balance sheets sits beside a cold tin cup under the strip lamp."
+        }
+      ]
+    },
+    {
+      "id": "leocadia-bench-retry",
+      "thread": "second-steep",
+      "step": 2,
+      "requires_request": [
+        {
+          "id": "leocadia-ginger-tea",
+          "status": "refused",
+          "after_days": 7
+        }
+      ],
+      "title": "Fetch a second-steep ginger cup for Leocadia's bench",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "13:30",
+        "to": "17:00",
+        "place": "middle-rings-plaza"
+      },
+      "pitch": "Another chilly afternoon under the strip lamp. If you're passing the middle tea stall today, 2 scrip gets ginger tea and I'll hand you 3 back.",
+      "ask_player": "",
+      "cost": {
+        "money": 2,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 3,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "She warms her fingers around the tin and nods gratefully. 'Steaming ginger—worth the wait. Sit a moment.'",
+        "refused": "She inclines her head politely. 'Quite all right—I have plenty of patience left.'",
+        "failed": "The stall poured weak fennel water by mistake. 'Still warm, at least—thank you for trying.'"
+      },
+      "done_effects": [
+        {
+          "type": "set_flag",
+          "flag": "leocadia_warmed_up",
+          "value": true
+        }
+      ]
+    },
+    {
+      "id": "leocadia-stall-ledger",
+      "thread": "second-steep",
+      "step": 3,
+      "trust_min": 8,
+      "requires_any_request": [
+        {
+          "id": "leocadia-ginger-tea",
+          "status": "done",
+          "after_days": 3
+        },
+        {
+          "id": "leocadia-ginger-tea",
+          "status": "failed",
+          "after_days": 7
+        },
+        {
+          "id": "leocadia-bench-retry",
+          "status": "done",
+          "after_days": 3
+        }
+      ],
+      "title": "Carry Leocadia's clean sample ledger to the plaza tea stall",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "13:30",
+        "to": "17:00",
+        "place": "middle-rings-plaza"
+      },
+      "pitch": "The middle tea stall keeps a wet sugar ledger nobody can read. Take these two neatly ruled sample sheets across and ask if they'd trade one free refill a week for clean columns—don't push if they laugh.",
+      "ask_player": "Did the plaza tea stall say yes to clean columns for a weekly refill, or give you a polite no?",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "You return from the stall counter with their answer ready. Leocadia folds her hands around her purse and waits calmly to hear what they said.",
+        "refused": "She slips the two sample sheets neatly back inside her cardigan. 'Wise to choose your errands carefully—I'll ask myself another week.'",
+        "failed": "A splash of spilled tea blurred the bottom subtotal right on the counter. 'Ah—good thing I keep an ink pen and fresh paper.'"
+      },
+      "done_effects": [
+        {
+          "type": "grant_object",
+          "id": "leocadia-sample-sheets",
+          "label": "Leocadia's sample ledger copy",
+          "note": "Two neatly ruled balance sheets in crisp black ink."
+        }
+      ]
+    },
+    {
+      "id": "leocadia-stall-yes-setup",
+      "thread": "second-steep",
+      "step": 4,
+      "requires_request": [
+        {
+          "id": "leocadia-stall-ledger",
+          "status": "done",
+          "after_days": 1
+        }
+      ],
+      "requires_answer": {
+        "request_id": "leocadia-stall-ledger",
+        "matches": [
+          "yes",
+          "agreed",
+          "deal",
+          "accepted",
+          "sure",
+          "took",
+          "gladly"
+        ]
+      },
+      "blocks_request": [
+        "leocadia-hiring-hall-referral"
+      ],
+      "closes_requests": [
+        "leocadia-hiring-hall-referral"
+      ],
+      "title": "Help Leocadia carry her wooden ledger box to the stall corner",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "13:30",
+        "to": "17:00",
+        "place": "middle-rings-plaza"
+      },
+      "pitch": "They really said yes—one corner table on Tuesday afternoons and a hot refill while I balance their sugar tins. Fifteen minutes helping me set the wooden ledger box level?",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 15
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 12
+      },
+      "outcomes": {
+        "done": "She lines up two ink bottles and a brass ruler on the corner table with quiet pride. 'Come by Tuesday afternoon for the first sitting—the ginger tea is on the house.'",
+        "refused": "She balances the light wooden box comfortably on one hip. 'No trouble—it weighs less than it looks.'",
+        "failed": "One table shim worked loose and tipped the ink tray sideways—luckily still stoppered. 'Good catch—we'll wedge a folded card under that leg.'"
+      }
+    },
+    {
+      "id": "leocadia-corner-table-seat",
+      "thread": "second-steep",
+      "step": 5,
+      "requires_request": [
+        {
+          "id": "leocadia-stall-yes-setup",
+          "status": "done",
+          "after_days": 4
+        }
+      ],
+      "title": "Share Tuesday's first bookkeeping tea at Leocadia's corner table",
+      "when_active": {
+        "days": [
+          "tue"
+        ],
+        "from": "13:30",
+        "to": "17:00",
+        "place": "middle-rings-plaza"
+      },
+      "pitch": "First full Tuesday behind the corner table—two stallkeepers already queued up with crumpled receipts. Sit for twenty minutes and take a free hot ginger refill while we tally the afternoon.",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 16
+      },
+      "outcomes": {
+        "done": "Regulars pass the corner table calling her by name while steam curls from two fresh ginger tins. She writes a tidy endorsement slip on spare card stock. 'For your own books—and my chair stays open every Tuesday.'",
+        "refused": "She pours a steaming cup anyway and smiles warmly. 'Next Tuesday, then—you know where to find my desk.'",
+        "failed": "A gust from the transit hatch scattered three loose sugar slips across the plaza tiles. 'Nothing a steady boot couldn't catch—we still balanced to the credit.'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "middle-rings-plaza",
+          "key": "plaza-tea-corner",
+          "text": "Middle Rings Plaza tea stall: A small wooden ledger box sits at the corner table on Tuesday afternoons—clean columns, free ginger refills, and regulars greeting Leocadia by name."
+        },
+        {
+          "type": "reference",
+          "issuer": "leocadia-nwosu",
+          "skill_id": "bookkeeping",
+          "note": "Leocadia endorsed your steady handling of client ledgers and shop accounts."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "sunniva-achebe",
+          "text": "Passed the plaza tea stall Tuesday and saw Leocadia behind her own wooden ledger box—first time since she left the clinic that she looked like she owned her chair.",
+          "topics": [
+            "leocadia",
+            "tea",
+            "plaza",
+            "ledger"
+          ]
+        },
+        {
+          "type": "bystander_remark",
+          "person": "wanjiru-lindqvist",
+          "text": "Hear the plaza tea stall finally found someone who adds a sugar column straight—good for Leocadia, and about time.",
+          "topics": [
+            "leocadia",
+            "plaza",
+            "ledger",
+            "tea"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "leocadia-hiring-hall-referral",
+      "thread": "second-steep",
+      "step": 4,
+      "requires_request": [
+        {
+          "id": "leocadia-stall-ledger",
+          "status": "done",
+          "after_days": 7
+        }
+      ],
+      "requires_answer": {
+        "request_id": "leocadia-stall-ledger",
+        "not_matches": [
+          "yes",
+          "agreed",
+          "deal",
+          "accepted",
+          "sure",
+          "took",
+          "gladly"
+        ]
+      },
+      "blocks_request": [
+        "leocadia-stall-yes-setup",
+        "leocadia-corner-table-seat"
+      ],
+      "closes_requests": [
+        "leocadia-stall-yes-setup",
+        "leocadia-corner-table-seat"
+      ],
+      "title": "Pin Leocadia's bookkeeping card on Chidi's Hiring Hall board",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "13:30",
+        "to": "17:00",
+        "place": "middle-rings-plaza"
+      },
+      "pitch": "An honest no is worth far more than a polite delay. If you know anyone down at the Hiring Hall who hates arithmetic, would you pin this neat rates card on Chidi's board for me?",
+      "ask_player": "",
+      "cost": {
+        "money": 0,
+        "minutes": 20
+      },
+      "reward": {
+        "money": 0,
+        "trust_delta": 14
+      },
+      "outcomes": {
+        "done": "She checks the stub you brought back from the hall board and smiles quietly. 'Three clean lines on a busy board beat sitting idle on a bench. I told Chidi you keep your word.'",
+        "refused": "She tucks the small rates card back into her pocket without bitterness. 'Understood—I'll take the lift down to the docks myself.'",
+        "failed": "The noticeboard thumbtack snapped and the card slid behind the freight tray. 'No harm—I have two spare cards inked at home.'"
+      },
+      "done_effects": [
+        {
+          "type": "place_notice",
+          "place": "hiring-hall",
+          "key": "hall-bookkeeping-card",
+          "text": "Pinned on the Hiring Hall board: Clean freight & shift bookkeeping by the hour — inquire at the Middle Rings Plaza corner bench."
+        },
+        {
+          "type": "introduction",
+          "target": "chidi-okonkwo",
+          "trust_delta": 8,
+          "note": "Leocadia recommended you to Chidi as someone who gives straight answers."
+        },
+        {
+          "type": "adjust_trust",
+          "person": "chidi-okonkwo",
+          "other": "leocadia-nwosu",
+          "delta": 12,
+          "note": "Impressed by Leocadia's crisp sample columns on the hall board."
+        },
+        {
+          "type": "bystander_remark",
+          "person": "chidi-okonkwo",
+          "text": "Pinned that crisp bookkeeping card from the plaza right under my shift slips—three small haulers already copied her afternoon bench hours.",
+          "topics": [
+            "leocadia",
+            "bookkeeping",
+            "card",
+            "board"
+          ]
+        }
+      ]
     }
   ]
 }

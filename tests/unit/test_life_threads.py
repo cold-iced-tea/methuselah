@@ -391,6 +391,144 @@ class LifeThreadsTests(unittest.TestCase):
         errs3, _ = validate_content(m3)
         self.assertTrue(any("first two days" in e for e in errs3), errs3)
 
+    # ---------- Thread 4: Emeka Sorensen (Yellow Bot on Bay Four) ----------
+
+    def test_thread_04_emeka_full_arc_unspoken_cues_retry_refusal_and_drift(self) -> None:
+        """Thread 4: unspoken bay four sparks & low-C whistle -> brass clip -> quiet green + remarks; plus fail, refuse, drift."""
+        # Happy path (unspoken cues noticed in scene, never pitched on greeting)
+        db = self.scratch / "t4-happy.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=109, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=3)
+            _walk_to(eng, "old-company-decks-1")
+            hi = eng.talk("emeka-sorensen", topic="hello")
+            self.assertIsNone(hi.get("request"))  # spoken=false!
+            sc = eng.scene()
+            self.assertIn("emeka-rack-dust-wipe", [n["id"] for n in sc.get("noticed", [])])
+            r1 = _do_request(eng, "emeka-rack-dust-wipe")
+            self.assertEqual(r1["reward"]["money"], 4)
+
+            # 4 days later: unspoken low-C whistle quirk noticed in scene
+            _advance_to_window(eng, weekday="tue", hour=19, minute=0, min_days=4)
+            sc2 = eng.scene()
+            self.assertIn("emeka-bay-four-whistle", [n["id"] for n in sc2.get("noticed", [])])
+            _do_request(eng, "emeka-bay-four-whistle")
+
+            # 2 days later: Petra brass spring clip -> 2 days later: tune green
+            _advance_to_window(eng, weekday="thu", hour=19, minute=0, min_days=2)
+            _do_request(eng, "emeka-petra-brass-clip")
+            _advance_to_window(eng, weekday="sat", hour=19, minute=0, min_days=2)
+            r_end = _do_request(eng, "emeka-bay-four-tune-green")
+            self.assertEqual(r_end["status"], "done")
+
+            self.assertTrue(any("quiet green" in pn["text"].lower() for pn in eng.look().get("place_notices", [])))
+            # Amara remarks ONCE about bay four stopping barking
+            _advance_to_window(eng, weekday="sun", hour=9, minute=0)
+            _walk_to(eng, "docks-concourse")
+            at1 = eng.talk("amara-ndiaye", topic="hello")
+            self.assertTrue(any("bay four" in t["says"].lower() for t in at1["topics"]))
+            at2 = eng.talk("amara-ndiaye", topic="hello")
+            self.assertFalse(any("bay four" in t["says"].lower() for t in at2["topics"]))
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+        # Failure -> 2-day dry cloths retry -> refuse Step 3 (taped shut)
+        db2 = self.scratch / "t4-fail-refuse.db"
+        with Engine(db2) as eng:
+            eng.new_campaign(seed=110, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=3)
+            _walk_to(eng, "old-company-decks-1")
+            eng.resolve_request_direct("emeka-rack-dust-wipe", status="failed")
+            _advance_to_window(eng, weekday="sun", hour=19, minute=0, min_days=2)
+            _do_request(eng, "emeka-bay-four-dry-cloths")
+            _advance_to_window(eng, weekday="thu", hour=19, minute=0, min_days=4)
+            eng.resolve_request_direct("emeka-bay-four-whistle", status="refused")
+            self.assertTrue(any("caution cloth" in pn["text"].lower() for pn in eng.look().get("place_notices", [])))
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+        # Step 1 refused -> midnight double check
+        db3 = self.scratch / "t4-refuse1.db"
+        with Engine(db3) as eng:
+            eng.new_campaign(seed=111, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=3)
+            _walk_to(eng, "old-company-decks-1")
+            eng.resolve_request_direct("emeka-rack-dust-wipe", status="refused")
+            _advance_to_window(eng, weekday="tue", hour=19, minute=0, min_days=4)
+            _do_request(eng, "emeka-midnight-double-check")
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+    # ---------- Thread 7: Leocadia Nwosu (The Second Steep — Answer Branching) ----------
+
+    def test_thread_07_leocadia_both_answer_branches_fail_delay_and_refusal(self) -> None:
+        """Thread 7: ginger tea -> sample ledger -> answer 'yes' (Tuesday corner table) vs 'polite no' (Hiring Hall card)."""
+        # Branch A: ginger tea -> sample ledger -> answer "yes, they agreed" -> Tuesday corner table + remarks
+        db_yes = self.scratch / "t7-yes.db"
+        with Engine(db_yes) as eng:
+            eng.new_campaign(seed=112, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="thu", hour=14, minute=0, min_days=2)
+            _walk_to(eng, "middle-rings-plaza")
+            _do_request(eng, "leocadia-ginger-tea")
+
+            _advance_to_window(eng, weekday="sun", hour=14, minute=0, min_days=3)
+            _do_request(eng, "leocadia-stall-ledger")
+            eng.answer_person_question("leocadia-nwosu", text="Yes, they agreed gladly to clean columns for a refill.")
+
+            _advance_to_window(eng, weekday="mon", hour=14, minute=0, min_days=1)
+            # "no" branch is blocked by answer mismatch
+            with self.assertRaises(RefusalError):
+                eng.propose_request_do("leocadia-hiring-hall-referral")
+            _do_request(eng, "leocadia-stall-yes-setup")
+
+            _advance_to_window(eng, weekday="tue", hour=14, minute=0, min_days=4)
+            _do_request(eng, "leocadia-corner-table-seat")
+            self.assertTrue(any("wooden ledger box" in pn["text"].lower() for pn in eng.look().get("place_notices", [])))
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+        # Branch B: mint tea blunder (failed Step 1 -> unlocks 7 days later, NOT 3!) -> answer "polite no" -> Hiring Hall card
+        db_no = self.scratch / "t7-no.db"
+        with Engine(db_no) as eng:
+            eng.new_campaign(seed=113, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="thu", hour=14, minute=0, min_days=2)
+            _walk_to(eng, "middle-rings-plaza")
+            eng.resolve_request_direct("leocadia-ginger-tea", status="failed")
+
+            # After only 3 days, mint tea blunder has NOT unlocked sample ledger yet!
+            _advance_to_window(eng, weekday="sun", hour=15, minute=0, min_days=3)
+            with self.assertRaises(RefusalError):
+                eng.propose_request_do("leocadia-stall-ledger")
+
+            # After 7 full days, it unlocks!
+            _advance_to_window(eng, weekday="thu", hour=15, minute=0, min_days=4)
+            _do_request(eng, "leocadia-stall-ledger")
+            eng.answer_person_question("leocadia-nwosu", text="They laughed politely and said no thanks.")
+
+            _advance_to_window(eng, weekday="thu", hour=14, minute=0, min_days=7)
+            with self.assertRaises(RefusalError):
+                eng.propose_request_do("leocadia-stall-yes-setup")
+            _do_request(eng, "leocadia-hiring-hall-referral")
+
+            _walk_to(eng, "hiring-hall")
+            self.assertTrue(any("bookkeeping" in pn["text"].lower() for pn in eng.look().get("place_notices", [])))
+            ct = eng.talk("chidi-okonkwo", topic="hello")
+            self.assertTrue(any("bookkeeping card" in t["says"].lower() for t in ct["topics"]))
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
+        # Refusal -> slower start bench retry 7 days later
+        db_ref = self.scratch / "t7-ref.db"
+        with Engine(db_ref) as eng:
+            eng.new_campaign(seed=114, content_dir=REAL_CONTENT, clock_mode="test")
+            _advance_to_window(eng, weekday="thu", hour=14, minute=0, min_days=2)
+            _walk_to(eng, "middle-rings-plaza")
+            eng.resolve_request_direct("leocadia-ginger-tea", status="refused")
+            _advance_to_window(eng, weekday="thu", hour=14, minute=0, min_days=7)
+            _do_request(eng, "leocadia-bench-retry")
+            eng.rebuild()
+            self.assertTrue(eng.check(storyteller=True)["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()
