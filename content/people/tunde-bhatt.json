@@ -348,7 +348,7 @@
   ],
   "greeting": "Hey. Off shift right now—you looking at the same boards I am?",
   "refusal_reply": "Your call. Leaves more room on the concourse line for me.",
-  "repeat_reply": "Told you already—nothing changed since you sat down.",
+  "repeat_reply": "Told you already—nothing's changed since last time.",
   "wake_reply": "He snaps awake grinning sheepishly, one heel tangled in his transit strap. 'Thought you were my mum checking if I left early. What's up?'",
   "stage_directions": {
     "voice": "Eager, informal, quick to quote shift pay and dock gossip.",

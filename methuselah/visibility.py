@@ -781,11 +781,19 @@ def view_people(
                     storyteller=storyteller,
                 )
             )
-    return {
+    place_row = conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
+    crowd_info = None
+    if place_row is not None and not show_all:
+        from methuselah.crowds import crowd_for_place
+        crowd_info = crowd_for_place(conn, place_row, sim_time)
+    out: dict[str, Any] = {
         "time": sim_time,
         "place": place_id,
         "people": people_list,
     }
+    if crowd_info is not None:
+        out["crowd"] = crowd_info
+    return out
 
 
 # ---------- Places, Ships & Public Notices ----------
@@ -987,6 +995,8 @@ def view_look(
     ships_here = visible_ships_at(conn, place_id)
     traces_here = visible_traces(conn, viewer_id, place_id=place_id, storyteller=storyteller)
     trace_fact_ids = [str(tr["fact"]) for tr in traces_here if tr.get("fact")]
+    from methuselah.crowds import crowd_for_place
+    crowd_here = crowd_for_place(conn, place, sim_time)
 
     result: dict[str, Any] = {
         "time": sim_time,
@@ -1004,6 +1014,8 @@ def view_look(
         "ships": ships_here,
         "traces": traces_here,
     }
+    if crowd_here is not None:
+        result["crowd"] = crowd_here
 
     viewer_row = conn.execute(
         "SELECT bunk_place_id, bunk_nights_left, bunk_nightly_rate, bunk_overdue_nights FROM people WHERE id = ?",
@@ -2869,6 +2881,8 @@ def view_scene(
         "notes": notes,
         "pending_proposals": pending_proposals,
     }
+    if look_data.get("crowd"):
+        scene_payload["crowd"] = look_data["crowd"]
     if "known_places" in look_data:
         scene_payload["known_places"] = look_data["known_places"]
     if "bunk" in look_data:

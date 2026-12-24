@@ -297,7 +297,7 @@
   ],
   "greeting": "Good morning. You look new off the lift—may I help you find something?",
   "refusal_reply": "I understand completely. Please don't feel pressed on my account.",
-  "repeat_reply": "Nothing new has turned up since I answered that a minute ago.",
+  "repeat_reply": "Nothing new has turned up since I last answered that.",
   "wake_reply": "She wakes gently, fingers brushing automatically inside her coat sleeve where she keeps her photograph. 'Oh—sorry, I didn't hear the door. What's happened?'",
   "stage_directions": {
     "voice": "Clear, polite, deliberate with legal and ledger terms.",

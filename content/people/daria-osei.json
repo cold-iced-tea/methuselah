@@ -346,7 +346,7 @@
   ],
   "greeting": "Morning. Keep it short—we turn cargo fast on this loop.",
   "refusal_reply": "Fine by me. I'd rather fill a berth from someone who actually wants the turn.",
-  "repeat_reply": "Already stamped that answer once today. Nothing new on my sheet.",
+  "repeat_reply": "Already stamped that answer once. Nothing new on my sheet.",
   "wake_reply": "She props herself up with her watch-strap coiled round two fingers. 'Customs doesn't open till daylight, and neither do I.'",
   "stage_directions": {
     "voice": "Direct, brisk, numbers first and small talk second.",

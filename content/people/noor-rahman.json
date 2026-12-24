@@ -326,7 +326,7 @@
   ],
   "greeting": "Morning. Need a hand spotting something on the manifest?",
   "refusal_reply": "Sure, no worry. Saves me erasing a line later.",
-  "repeat_reply": "Uh—same thing I told you just now, I think.",
+  "repeat_reply": "Uh—same thing I told you before, I think.",
   "wake_reply": "He jerks awake dropping his grease pencil behind the frame and mutters a quick apology. 'Wait—is it watch already? No? Oh, good.'",
   "stage_directions": {
     "voice": "Quiet, practical, helpful on dock logistics.",
