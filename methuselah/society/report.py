@@ -22,23 +22,28 @@ def format_report(sim: Simulation) -> str:
         f"= {sim.initial_money + sim.money_in - sim.money_out:,} vs actual={tot['money_on_station']:,} "
         f"[{'OK' if balance_ok else 'MISMATCH'}] | negative_stocks={neg_stocks}"
     )
+    lines.append(
+        f"Business dynamics: founded={sim.ventures_founded_total}, buyouts={sim.buyouts_total}, "
+        f"layoffs_total={sim.layoffs_total}, active_employers={sum(1 for e in sim.employers.values() if e.status != 'failed')}/{len(sim.employers)}"
+    )
     lines.append("")
     lines.append(
-        f"{'Mo':>2} {'Emp%':>5} {'MedSav':>6} {'Top10%':>6} {'W/F/P/E':>15} "
-        f"{'Short':>12} {'Fail':>4} {'Loan/Def':>8} {'In':>9} {'Out':>9} {'Sw':>3} {'Air':>5} {'CPU':>6}"
+        f"{'Mo':>2} {'Emp%':>5} {'MedSav':>6} {'Top10%':>6} {'W/F/P/E':>13} "
+        f"{'Short':>10} {'Fail':>4} {'Loan/Def':>8} {'In':>8} {'Out':>8} {'Sw':>3} {'Lay':>3} {'Air':>5} {'Biz':>5}"
     )
-    lines.append("-" * 108)
+    lines.append("-" * 110)
     for m in sim.monthly_history:
         emp_pct = 100.0 * m["employed"] / max(1, m["population"])
         pr = m["prices"]
         price_str = f"{pr['water']}/{pr['food']}/{pr['parts']}/{pr['power']}"
         short_str = ",".join(f"{k[0]}:{v}" for k, v in sorted(m["shortages"].items())) or "-"
         ld_str = f"{m['loans_issued']}/{m['defaults']}"
+        biz_str = f"{m.get('employers_open', 0)}/{m.get('employers_total', 0)}"
         lines.append(
             f"{m['month']:>2} {emp_pct:>4.1f}% {m['median_savings']:>6,} {100*m['top_tenth_share']:>5.1f}% "
-            f"{price_str:>15} {short_str:>12} {m['failures']:>4} {ld_str:>8} "
-            f"{m['money_in']:>9,} {m['money_out']:>9,} {m['job_switches']:>3} "
-            f"{m['air_health']:>4.0f}% {m['cpu_seconds']:>5.2f}s"
+            f"{price_str:>13} {short_str:>10} {m['failures']:>4} {ld_str:>8} "
+            f"{m['money_in']:>8,} {m['money_out']:>8,} {m['job_switches']:>3} {m['layoffs']:>3} "
+            f"{m['air_health']:>4.0f}% {biz_str:>5}"
         )
 
     lines.append("")
@@ -52,14 +57,15 @@ def format_report(sim: Simulation) -> str:
     lines.append("")
     lines.append("=== Employers ===")
     for e in sim.employers.values():
+        tag = " [NEW]" if e.founded_day > 0 else ""
         lines.append(
             f"  {e.id:<22}: {e.status:<8} staff={e.staff:>3}/{e.target_staff:<3} "
-            f"wage={e.wage:>3} cash={e.cash:>9,}"
+            f"wage={e.wage:>3} cash={e.cash:>9,} eq={e.equipment_health:>3}%{tag}"
         )
 
     lines.append("")
     lines.append("=== Money Flows by Reason ===")
-    for reason, amt in sorted(sim.ledger_by_reason.items(), key=lambda kv: -kv[1])[:16]:
+    for reason, amt in sorted(sim.ledger_by_reason.items(), key=lambda kv: -kv[1])[:18]:
         lines.append(f"  {reason:<20}: {amt:>12,}")
 
     lines.append("")
@@ -80,6 +86,6 @@ def format_report(sim: Simulation) -> str:
         if not notes:
             lines.append("    Quiet year: kept the same routine without major changes.")
         else:
-            for note in notes[:6]:
+            for note in notes[:8]:
                 lines.append(f"    {note}")
     return "\n".join(lines) + "\n"
