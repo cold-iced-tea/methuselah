@@ -498,7 +498,7 @@
       "id": "emeka-rack-dust-wipe",
       "thread": "yellow-bot-bay-four",
       "step": 1,
-      "min_day": 18,
+      "min_day": 110,
       "spoken": false,
       "scene_cue": "Bay four on the Deck 1 charger row spits tiny blue sparks against the metal rail while the tired technician hunts for dry alcohol pads.",
       "title": "Help clear sparking contacts on bay four",

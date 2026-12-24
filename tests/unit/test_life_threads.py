@@ -423,7 +423,7 @@ class LifeThreadsTests(unittest.TestCase):
         db = self.scratch / "t4-happy.db"
         with Engine(db) as eng:
             eng.new_campaign(seed=109, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=18)
+            _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=110)
             _walk_to(eng, "old-company-decks-1")
             hi = eng.talk("emeka-sorensen", topic="hello")
             self.assertIsNone(hi.get("request"))  # spoken=false!
@@ -460,7 +460,7 @@ class LifeThreadsTests(unittest.TestCase):
         db2 = self.scratch / "t4-fail-refuse.db"
         with Engine(db2) as eng:
             eng.new_campaign(seed=110, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=18)
+            _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=110)
             _walk_to(eng, "old-company-decks-1")
             _resolve_request(eng, "emeka-rack-dust-wipe", status="failed")
             _advance_to_window(eng, weekday="sun", hour=19, minute=0, min_days=2)
@@ -475,7 +475,7 @@ class LifeThreadsTests(unittest.TestCase):
         db3 = self.scratch / "t4-refuse1.db"
         with Engine(db3) as eng:
             eng.new_campaign(seed=111, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=18)
+            _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=110)
             _walk_to(eng, "old-company-decks-1")
             _resolve_request(eng, "emeka-rack-dust-wipe", status="refused")
             _advance_to_window(eng, weekday="tue", hour=19, minute=0, min_days=4)
@@ -598,7 +598,7 @@ class LifeThreadsTests(unittest.TestCase):
         db = self.scratch / "t5-main.db"
         with Engine(db) as eng:
             eng.new_campaign(seed=118, content_dir=REAL_CONTENT, clock_mode="test")
-            _advance_to_window(eng, weekday="sat", hour=8, minute=0, min_days=110)
+            _advance_to_window(eng, weekday="sat", hour=8, minute=0, min_days=4)
             _walk_to(eng, "old-company-decks-3")
             # Unspoken Step 1 noticed in scene, never pitched on greeting
             self.assertIsNone(eng.talk("jorgen-maki", topic="hello").get("request"))
@@ -617,7 +617,7 @@ class LifeThreadsTests(unittest.TestCase):
             db_x = self.scratch / f"t5-{st_kind}.db"
             with Engine(db_x) as eng:
                 eng.new_campaign(seed=119, content_dir=REAL_CONTENT, clock_mode="test")
-                _advance_to_window(eng, weekday="sat", hour=8, minute=0, min_days=110)
+                _advance_to_window(eng, weekday="sat", hour=8, minute=0, min_days=4)
                 _walk_to(eng, "old-company-decks-3")
                 _resolve_request(eng, "jorgen-paper-book", status=st_kind)
                 eng.wait(f"{d_wait}d", through=True)
@@ -961,17 +961,17 @@ class LifeThreadsTests(unittest.TestCase):
                 prop = eng.propose_request_do("wanjiru-dried-chili")
                 eng.confirm(prop["proposal_id"], by_player="Fetch the chili")
 
-                # Unspoken request (emeka-rack-dust-wipe) CANNOT be acted on before look/scene notices it!
-                _advance_to_window(eng, weekday="fri", hour=19, minute=0, min_days=18)
-                _walk_to(eng, "old-company-decks-1")
+                # Unspoken request (jorgen-paper-book) CANNOT be acted on before look/scene notices it!
+                _advance_to_window(eng, weekday="sat", hour=8, minute=0, min_days=4)
+                _walk_to(eng, "old-company-decks-3")
                 with self.assertRaises(RefusalError) as ctx2:
-                    eng.propose_request_do("emeka-rack-dust-wipe")
+                    eng.propose_request_do("jorgen-paper-book")
                 self.assertEqual(str(ctx2.exception), "Unknown request")
                 # After look() notices the unspoken cue, request do succeeds!
                 lk = eng.look()
-                self.assertIn("emeka-rack-dust-wipe", [n["id"] for n in lk.get("noticed", [])])
-                prop2 = eng.propose_request_do("emeka-rack-dust-wipe")
-                self.assertEqual(eng.confirm(prop2["proposal_id"], by_player="Wipe the rack")["result"]["status"], "done")
+                self.assertIn("jorgen-paper-book", [n["id"] for n in lk.get("noticed", [])])
+                prop2 = eng.propose_request_do("jorgen-paper-book")
+                self.assertEqual(eng.confirm(prop2["proposal_id"], by_player="Swap the book")["result"]["status"], "done")
                 eng.rebuild()
                 self.assertTrue(eng.check(storyteller=not sealed)["ok"])
 
@@ -1019,8 +1019,9 @@ class LifeThreadsTests(unittest.TestCase):
             eng.rebuild()
             self.assertTrue(eng.check(storyteller=False)["ok"])
 
-        # Case B: Named heir (amara-ndiaye) inherits non-private facts, safe details, and estate keepsakes,
-        # but NOT keep_source_private secrets and NOT unasked open requests (7a still holds!).
+        # Case B: Named heir (amara-ndiaye) inherits safe details, completed favour records, and
+        # estate keepsakes (and keeps any facts explicitly told to her while alive),
+        # but NOT unshared knowledge_claims, NOT keep_source_private secrets, and NOT unasked open requests (7a!).
         db_heir = self.scratch / "7b-heir.db"
         with Engine(db_heir) as eng:
             eng.new_campaign(seed=203, content_dir=REAL_CONTENT, clock_mode="test")
@@ -1028,7 +1029,7 @@ class LifeThreadsTests(unittest.TestCase):
             # Learn a private-source secret from Dov (keep_source_private=1)
             _walk_to(eng, "old-company-decks-3")
             eng.talk("dov-amadi", topic="I was offered your berth on Patient Margin")
-            # Learn a non-private fact at Port Office + meet Sunniva & record a safe detail
+            # Learn a non-private fact at Port Office (do NOT tell Amara -> stays Kash's own knowledge)
             _walk_to(eng, "port-office")
             p_chk = eng.propose_act("check-public-filing")
             eng.confirm(p_chk["proposal_id"], by_player="Check filing")
@@ -1039,8 +1040,12 @@ class LifeThreadsTests(unittest.TestCase):
             _advance_to_window(eng, weekday="tue", hour=15, minute=15)
             _walk_to(eng, "wanjiru-counter")
             eng.talk("wanjiru-lindqvist", topic="hello")
+            # Complete Jorgen's Day-4 swap so Kash has a completed favour record in player_request_log
+            _advance_to_window(eng, weekday="sat", hour=8, minute=15, min_days=4)
+            _walk_to(eng, "old-company-decks-3")
+            _do_request(eng, "jorgen-paper-book")
             # Name Amara as heir and die
-            _advance_to_window(eng, weekday="wed", hour=9, minute=0)
+            _advance_to_window(eng, weekday="sun", hour=9, minute=0)
             _walk_to(eng, "docks-concourse")
             eng.talk("amara-ndiaye", topic="hello")
             p_h = eng.propose_heir_name("amara-ndiaye")
@@ -1049,19 +1054,22 @@ class LifeThreadsTests(unittest.TestCase):
             with eng._write_tx():
                 person_dies(eng.conn, eng.log, sim_time=eng._current_time(), person_id=old_pid, cause="accident")
             self.assertEqual(eng._player_row()["id"], "amara-ndiaye")
-            # Heir inherited safe detail Kash recorded about Sunniva (verified when visiting clinic!)
+            # Heir inherited safe detail Kash recorded about Sunniva + completed favour record
             _walk_to(eng, "clinic-spinning-ward")
             sun_dets = eng.list_person_details("sunniva-achebe")["details"]
             self.assertTrue(any("taps her pen twice" in d["text"].lower() for d in sun_dets))
-            # Heir inherited non-private Port Office fact, NOT Dov's keep_source_private leak secret!
+            heir_reqs = {r["id"]: r for r in eng.list_requests()["requests"]}
+            self.assertIn("jorgen-paper-book", heir_reqs)
+            self.assertEqual(heir_reqs["jorgen-paper-book"]["status"], "done")
+            # Heir keeps ONLY her own knowledge_claims (neither unshared Port Office filing nor Dov's private secret!)
             heir_facts = {
                 str(r["fact_id"])
                 for r in eng.conn.execute("SELECT fact_id FROM knowledge_claims WHERE person_id = 'amara-ndiaye'").fetchall()
             }
-            self.assertIn("pm-inspection-pressurized", heir_facts)
+            self.assertNotIn("pm-inspection-pressurized", heir_facts)
             self.assertNotIn("pm-seal-leaking-vacuum", heir_facts)
             # Heir did NOT inherit Kash's uncompleted open request as already-raised (7a holds!)
-            _advance_to_window(eng, weekday="wed", hour=15, minute=30)
+            _advance_to_window(eng, weekday="sun", hour=15, minute=30)
             _walk_to(eng, "wanjiru-counter")
             with self.assertRaises(RefusalError) as ctx:
                 eng.propose_request_do("wanjiru-dried-chili")

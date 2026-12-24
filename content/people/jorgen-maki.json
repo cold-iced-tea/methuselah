@@ -369,7 +369,7 @@
       "id": "jorgen-paper-book",
       "thread": "deck-3-swap-shelf",
       "step": 1,
-      "min_day": 110,
+      "min_day": 4,
       "spoken": false,
       "scene_cue": "A battered detective paperback beside the Deck 3 tea rail is shedding loose pages while the retired deckhand tries to press the spine flat.",
       "title": "Swap a worn paperback from the plaza shelf",

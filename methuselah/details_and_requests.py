@@ -540,7 +540,7 @@ def _start_trigger_satisfied(
         row = conn.execute("SELECT status FROM ships WHERE id = ?", (sid,)).fetchone()
         return bool(row is not None and str(row["status"]) in st_set)
     if ttype == "ship_arrived_any":
-        row = conn.execute("SELECT 1 FROM events WHERE event_type = 'ship_arrived' LIMIT 1").fetchone()
+        row = conn.execute("SELECT 1 FROM events WHERE event_type IN (?) LIMIT 1", ("ship_arrived",)).fetchone()
         return row is not None
     if ttype == "shift_completed_any":
         if not player_id:
@@ -2124,44 +2124,15 @@ def on_heir_takeover(
     sim_time: str,
     location_id: str | None = None,
 ) -> dict[str, int]:
-    """Transfer what `deceased_id` plausibly told or left to their named `heir_id`.
+    """Transfer what `deceased_id` plausibly left to their named `heir_id` in their estate/notes.
 
     Never called for strangers (`public_auction_new_arrival`), who start knowing nothing.
-    Respects `keep_source_private=1` (sworn secrets are not copied) and never copies
-    unasked/open requests (preserving 7a so residents still raise open requests themselves).
+    Preserves strict per-person `knowledge_claims` ownership (heirs keep their own knowledge
+    and anything explicitly shared via `tell` while alive; unshared situation facts and
+    `keep_source_private=1` secrets are never auto-copied) and never copies unasked/open
+    requests (preserving 7a so residents still raise open requests themselves).
     """
-    dec_row = conn.execute("SELECT name FROM people WHERE id = ?", (deceased_id,)).fetchone()
-    dec_name = str(dec_row["name"]) if dec_row is not None else deceased_id
-
-    heir_known_facts = {
-        str(r["fact_id"])
-        for r in conn.execute("SELECT fact_id FROM knowledge_claims WHERE person_id = ?", (heir_id,)).fetchall()
-    }
     claims_out: list[dict[str, Any]] = []
-    seen_fids: set[str] = set()
-    for cl in conn.execute(
-        """
-        SELECT fact_id, belief, belief_bool, confidence, is_accurate
-        FROM knowledge_claims
-        WHERE person_id = ? AND keep_source_private = 0
-        ORDER BY source_event_seq ASC
-        """,
-        (deceased_id,),
-    ).fetchall():
-        fid = str(cl["fact_id"])
-        if fid in heir_known_facts or fid in seen_fids:
-            continue
-        seen_fids.add(fid)
-        claims_out.append(
-            {
-                "fact_id": fid,
-                "belief": str(cl["belief"]),
-                "belief_bool": cl["belief_bool"],
-                "confidence": str(cl["confidence"] or "certain"),
-                "is_accurate": int(cl["is_accurate"] or 1),
-                "source_detail": f"Told by {dec_name} before their death",
-            }
-        )
 
     details_out: list[dict[str, Any]] = []
     for det in conn.execute(
