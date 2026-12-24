@@ -1,0 +1,58 @@
+# History, 2026 to 2180
+
+Fiction. **(Kash)** marks Kash's ideas and decisions, 2026-12-24. **(proposed)** is Ozymandias's and open to change. Where this disagrees with `world-bible.md`, this wins; the bible and the game content still say 2260 and have not been moved yet.
+
+The game's present is about **2180** (Kash).
+
+## Timeline
+
+| When | What |
+|---|---|
+| 2026-2050s | AI takes over desk work, beginning now (Kash). A generation is never trained for the jobs it replaced (proposed). |
+| 2030s-2070s | **The second space race** (Kash). China takes the early lead, as the Soviets did, and shocks America into following. |
+| 2040s | Canada, Mexico and the US form the **United States of North America** (Kash; date proposed). Canada brings water, energy and minerals, Mexico workers and factories. Some places never accept it (proposed). |
+| c. 2055 | Earth's population peaks near 9.7 billion (proposed). |
+| 2060s | India: **the Walkout**. Dalits and others held to the dirtiest work stop at once. The robots built to replace them take the only work they were allowed (Kash: caste, robots, the trap; the strike and date proposed). Tens of millions leave. |
+| 2070s-2080s | China fills the Belt with stations and ports, including Ceres (Kash). Indian and African workers are brought in to run them (Kash). |
+| 2090s | **The Recount.** China's population proves far smaller than claimed. Perhaps half its stations can never be properly staffed (Kash; name and date proposed). |
+| 2090s-2110s | African states keep the ports and railways China can no longer staff or enforce, then redraw colonial borders, some by agreement and one through a terrible war. Several bargain together over the young workers old countries need: our people, for shares (proposed trigger; Kash wants redrawn borders, a huge role and a strong diaspora). |
+| c. 2105 | **Ceres changes hands.** Workers take the station with almost no fight, against about six Chinese security officers (Kash; date proposed). The last straw was a charge for air (proposed, moved from the old Air Strike). China still claims Ceres, as it does Taiwan (Kash). |
+| 2110s-2140s | America wins the race by lasting longer, and is overextended too (Kash). Its companies and contractors arrive on Ceres. |
+| c. 2150 | **The Quiet Week.** Payments, ship insurance and AI services stop until Ceres gives in to an American demand (proposed). |
+| 2180 | You arrive. |
+
+## The powers
+
+| Power | Holds | Weakness |
+|---|---|---|
+| USNA | Minds: AI, engineering, ships, finance (Kash) | Poor at making robots and critically dependent on Japan (Kash). Its companies run space and the state only half controls them (proposed). |
+| Japan | Bodies: robots (Kash) | Almost no young people (proposed). |
+| China | What was built: stations, ports, heavy industry (Kash) | Too few people and too many claims (Kash). |
+| India | Settlers and skilled labor (Kash) | Caste followed people off-world in quieter forms (proposed). |
+| African bloc | Youth, land on the equator to launch from, shares in what its people build (proposed) | Borders newly drawn and still sore (proposed). |
+| Europe | Years: long-life clinics for the rich (Kash) | Never federated, politically irrelevant. An aristocracy served by migrants who can never become citizens (Kash). |
+
+Earth is not one country (proposed; Kash undecided). The powers share a treaty protecting long life and old money, so from Ceres it can look like one.
+
+## Ceres in 2180
+
+- Independent, and growing as the Belt's fuel, water, logistics and travel hub (Kash).
+- Americans hold about 30 percent of its finance. They say they do not own the place, and could stop its economy (Kash). Their ships drink Ceres water, so doing it hurts them too (proposed).
+- Hatches and manuals are in Chinese, money speaks English, corridors speak Hindi and Swahili (proposed).
+- Asking a stranger's family name is rude, because of what it can say about caste (proposed).
+- About 1.5 million people (proposed): roughly 60,000 at the takeover, then 75 years of a boomtown growing about 4 percent a year.
+- A few people who took the station are still alive and disagree about what happened (proposed).
+
+## What moving to 2180 changes
+
+- Long life is younger. The first rich patients are well past 100, but most people still die at ordinary ages.
+- Copies are new, rare and legally raw.
+- The old bible's Earth of 2260, median age 138, does not apply. Its numbers need rerunning.
+- Dates, weekdays, company names and the Air Strike need moving throughout the playable game's content. Do this once the history settles.
+
+## Open
+
+- Who governs Ceres, and who counts as a citizen?
+- What did America demand in the Quiet Week?
+- What became of China's other stations?
+- Which African states lead, and which war is remembered?
