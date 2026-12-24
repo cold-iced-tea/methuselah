@@ -51,7 +51,12 @@ Earth is not one country (proposed; Kash undecided). The powers share a treaty p
 - They do it by signing over their vote. The company advances next year's water money, and the family never attends another meeting (proposed).
 - So the council is weak and the companies stand behind it (Kash). No company broke a law or seized anything. They hold the votes of people who stopped showing up (proposed).
 - About 4 in 100 residents hold a share. Everyone else works without a vote (proposed).
-- **The duty clause** (proposed, awaiting Kash). In 2105 every share came with a duty: one shift a month keeping the station alive. It is still law. Checked-out families pay newcomers to work it for them.
+- A share is a **physical thing**, an old-fashioned certificate you can hold (Kash). It can change hands, and some have been gamed or lost, but parting with one is nearly unthinkable. A family would have to have lost everything (Kash).
+- **The duty clause** (Kash: keep it disputed, and let players settle it). In 2105 every share came with a duty: one shift a month keeping the station alive. It is still law. Checked-out families pay newcomers to work it for them. An old line says whoever does the duty holds the share, and nobody has settled what that means.
+
+## How the world starts
+
+(Kash) The world opens in a stable state, or nearly so. We watch what players do to it. There are no tracks to follow. If the game grows, players should be able to run for office and take over the government by means that already exist in the world.
 
 ## What moving to 2180 changes
 
@@ -62,7 +67,6 @@ Earth is not one country (proposed; Kash undecided). The powers share a treaty p
 
 ## Open
 
-- Can someone who arrived later ever hold a share?
 - What did America demand in the Quiet Week?
 - What became of China's other stations?
 - Which African states lead, and which war is remembered?
