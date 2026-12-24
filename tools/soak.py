@@ -1099,6 +1099,21 @@ def _inspect_state_for_picker(db_path: Path) -> dict[str, Any]:
                 (pid,),
             ).fetchall()
         ]
+        # On sealed saves, expose player-facing opaque note refs (`note-N`) so the random player
+        # never injects raw internal fact IDs into `tell --fact`.
+        known_fact_refs = [
+            str(r["opaque_ref"])
+            for r in conn.execute(
+                """
+                SELECT DISTINCT f.opaque_ref
+                FROM knowledge_claims kc
+                JOIN facts f ON f.id = kc.fact_id
+                WHERE kc.person_id = ? AND f.opaque_ref IS NOT NULL
+                ORDER BY f.opaque_ref
+                """,
+                (pid,),
+            ).fetchall()
+        ]
         # Unvisited places & places with traces/people/open jobs (general exploration signal)
         visited_places = {
             str(r["location_id"])
@@ -1138,6 +1153,7 @@ def _inspect_state_for_picker(db_path: Path) -> dict[str, Any]:
             "offered_contracts": offered_contracts,
             "open_promises": open_promises,
             "known_facts": known_facts,
+            "known_fact_refs": known_fact_refs,
             "any_ship_departed": any_ship_departed,
         }
     finally:
@@ -1277,8 +1293,9 @@ def choose_random_step(save: Path, rng: random.Random, state: dict[str, Any], st
         who = rng.choice(here_refs)
         topic = rng.choice(_TOPICS)
         candidates.append((11.0, Step(["talk", who, "--topic", topic])))
-        if state["known_facts"]:
-            fact = rng.choice(state["known_facts"])
+        tell_pool = state["known_fact_refs"] if state["sealed"] else state["known_facts"]
+        if tell_pool:
+            fact = rng.choice(tell_pool)
             candidates.append((3.0, Step(["tell", who, "--fact", fact], followup="confirm")))
 
     # --- 6. Payments, Lodging, Contracts, Promises ---
@@ -1561,6 +1578,113 @@ def _eval_simple_cond(
     return True
 
 
+def _parse_duration_minutes(dur: Any) -> int:
+    s = str(dur or "").strip().lower()
+    if not s:
+        return 0
+    if s.endswith("m"):
+        return int(s[:-1])
+    if s.endswith("h"):
+        return int(s[:-1]) * 60
+    if s.endswith("d"):
+        return int(s[:-1]) * 1440
+    return 0
+
+
+def _plan_actions_for_resolution(
+    tpl: dict[str, Any],
+    res: dict[str, Any],
+    *,
+    bindings: dict[str, Any],
+    known_facts: set[str],
+    contracts_status: dict[str, str],
+    attrs: dict[tuple[str, str], Any],
+    ships_status: dict[str, str],
+) -> list[dict[str, Any]]:
+    """Backchain from a target resolution's conditions through `tpl['actions']` (100% generic, data-driven)."""
+    player_actions = [a for a in (tpl.get("actions") or []) if not a.get("npc") and not str(a.get("id", "")).startswith("cancel-")]
+
+    def _action_satisfies(act: dict[str, Any], cond: dict[str, Any]) -> bool:
+        ctype = str(cond.get("type") or "")
+        effects = act.get("effects") or []
+        if ctype == "value_compare":
+            subj = _resolve_role_ref(cond.get("subject"), bindings)
+            key = str(cond.get("key") or "")
+            want = cond.get("value")
+            for eff in effects:
+                if eff.get("type") == "set_value" and _resolve_role_ref(eff.get("subject"), bindings) == subj and str(eff.get("key") or "") == key and eff.get("value") == want:
+                    return True
+        elif ctype == "contract_status":
+            cid = _resolve_role_ref(cond.get("contract"), bindings)
+            want = str(cond.get("status") or "")
+            for eff in effects:
+                if eff.get("type") == "contract_set" and _resolve_role_ref(eff.get("contract"), bindings) == cid and str(eff.get("status") or "") == want:
+                    return True
+        elif ctype == "fact_visible":
+            fid = _resolve_role_ref(cond.get("fact"), bindings)
+            want_hidden = bool(cond.get("hidden", False))
+            for eff in effects:
+                if eff.get("type") == "set_fact" and _resolve_role_ref(eff.get("fact"), bindings) == fid and bool(eff.get("hidden", False)) == want_hidden:
+                    return True
+        elif ctype == "person_knows":
+            fid = _resolve_role_ref(cond.get("fact"), bindings)
+            for eff in effects:
+                if eff.get("type") == "learn_fact" and _resolve_role_ref(eff.get("fact"), bindings) == fid:
+                    return True
+        return False
+
+    def _expand_conds(conds: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        flat: list[dict[str, Any]] = []
+        for c in conds:
+            if c.get("type") == "any":
+                sub = c.get("conds") or []
+                if sub:
+                    flat.append(sub[0])
+            else:
+                flat.append(c)
+        return flat
+
+    # Find terminal player actions whose effects satisfy all unsatisfied conditions of `res`
+    res_conds = _expand_conds(res.get("if") or [])
+    unsat_res = [
+        c for c in res_conds
+        if not _eval_simple_cond(c, bindings=bindings, known_facts=known_facts, contracts_status=contracts_status, attrs=attrs, ships_status=ships_status)
+    ]
+    # Pick player actions that satisfy the most unsatisfied resolution conditions
+    needed_ids: list[str] = []
+    seen_ids: set[str] = set()
+
+    def _add_prereqs(act: dict[str, Any], depth: int = 0) -> None:
+        if depth > 6:
+            return
+        aid = str(act["id"])
+        if aid in seen_ids:
+            return
+        seen_ids.add(aid)
+        for c in _expand_conds(act.get("if") or []):
+            if c.get("type") == "not":
+                continue
+            if _eval_simple_cond(c, bindings=bindings, known_facts=known_facts, contracts_status=contracts_status, attrs=attrs, ships_status=ships_status):
+                continue
+            for prod in player_actions:
+                if _action_satisfies(prod, c):
+                    _add_prereqs(prod, depth + 1)
+                    break
+        needed_ids.append(aid)
+
+    scored = [
+        (sum(1 for c in unsat_res if _action_satisfies(a, c)), a)
+        for a in player_actions
+    ]
+    scored = [(sc, a) for sc, a in scored if sc > 0]
+    scored.sort(key=lambda x: -x[0])
+    if scored:
+        _add_prereqs(scored[0][1])
+
+    by_id = {str(a["id"]): a for a in player_actions}
+    return [by_id[aid] for aid in needed_ids if aid in by_id]
+
+
 def _pick_story_step(
     save: Path,
     rng: random.Random,
@@ -1602,12 +1726,23 @@ def _pick_story_step(
             story_ctx["focus_situation"] = focus["id"]
             story_ctx["talked_roles"] = set()
             story_ctx["tried_actions"] = {}
+            story_ctx["target_res_id"] = None
+            story_ctx["target_action_id"] = None
 
         bindings = json.loads(focus["bindings_json"] or "{}")
         tpl = json.loads(focus["template_json"] or "{}")
         actions = [a for a in (tpl.get("actions") or []) if not a.get("npc")]
         if not actions:
             return None
+
+        # Choose one target resolution uniformly across all authored resolutions of this situation
+        # so every resolution branch gets equal coverage across seeds (default and recast alike!).
+        resolutions = list(tpl.get("resolutions") or [])
+        target_res_id = story_ctx.get("target_res_id")
+        target_res = next((r for r in resolutions if r.get("id") == target_res_id), None)
+        if target_res is None and resolutions:
+            target_res = rng.choice(resolutions)
+            story_ctx["target_res_id"] = target_res.get("id")
 
         pid = state["pid"]
         loc = state["loc"]
@@ -1629,42 +1764,45 @@ def _pick_story_step(
             except ValueError:
                 pass
 
-        # 1. If any situation action is available via `act` RIGHT HERE, choose among them!
+        # Compute ordered prerequisite chain for `target_res` directly from the situation template
+        planned_actions = (
+            _plan_actions_for_resolution(
+                tpl,
+                target_res,
+                bindings=bindings,
+                known_facts=known_facts,
+                contracts_status=contracts_status,
+                attrs=attrs,
+                ships_status=ships_status,
+            )
+            if target_res is not None
+            else []
+        )
+        planned_ids = {str(a["id"]) for a in planned_actions}
+
+        # 1. If any planned action (or ready focus action) is available via `act` RIGHT HERE, execute it!
         avail_acts = _available_acts_via_cli(save)
         sit_action_ids = {str(a["id"]) for a in actions}
-        avail_focus = [aid for aid in avail_acts if aid in sit_action_ids]
-        # Avoid cancelling a freshly offered contract unless randomly chosen with low probability
-        non_cancel = [aid for aid in avail_focus if not aid.startswith("cancel-")]
+        avail_focus = [aid for aid in avail_acts if aid in sit_action_ids and not aid.startswith("cancel-")]
         tried_counts: dict[str, int] = story_ctx.setdefault("tried_actions", {})
-        if non_cancel:
-            # Prefer resolution-advancing actions (those with positive person_knows / contract_status conditions)
-            # over pure lead actions, and randomly branch across competing terminal choices!
-            weighted: list[tuple[float, str]] = []
-            for aid in non_cancel:
-                if tried_counts.get(aid, 0) >= 2:
-                    continue
+        if avail_focus:
+            # Strongly prefer actions on our planned chain for `target_res` so we don't accidentally
+            # trigger a competing resolution before reaching the rarer branch!
+            avail_planned = [aid for aid in avail_focus if aid in planned_ids and tried_counts.get(aid, 0) < 2]
+            pick_pool = avail_planned if avail_planned else [aid for aid in avail_focus if tried_counts.get(aid, 0) < 2]
+            affordable = []
+            for aid in pick_pool:
                 act_def = next((a for a in actions if a["id"] == aid), {})
-                cost_money = int((act_def.get("cost") or {}).get("money", 0))
-                if cost_money > bal:
-                    continue
-                has_pos_req = any(c.get("type") in ("person_knows", "contract_status") for c in (act_def.get("if") or []))
-                weighted.append((4.0 if has_pos_req else 2.0, aid))
-            if weighted:
-                tot = sum(w for w, _ in weighted)
-                pick = rng.uniform(0, tot)
-                acc = 0.0
-                chosen_aid = weighted[-1][1]
-                for w, aid in weighted:
-                    acc += w
-                    if pick <= acc:
-                        chosen_aid = aid
-                        break
+                if int((act_def.get("cost") or {}).get("money", 0)) <= bal:
+                    affordable.append(aid)
+            if affordable:
+                chosen_aid = affordable[0] if avail_planned else rng.choice(affordable)
                 tried_counts[chosen_aid] = tried_counts.get(chosen_aid, 0) + 1
                 return Step(["act", chosen_aid], followup="confirm")
 
-        # 2. Check all player actions whose conditions are currently satisfied (or are uncompleted leads)
+        # 2. Check all player actions whose conditions are currently satisfied (preferring planned chain!)
         ready_actions: list[dict[str, Any]] = []
-        for a in actions:
+        for a in (planned_actions + [x for x in actions if str(x["id"]) not in planned_ids]):
             aid = str(a["id"])
             if aid.startswith("cancel-") or tried_counts.get(aid, 0) >= 2:
                 continue
@@ -1689,18 +1827,31 @@ def _pick_story_step(
             # Nothing ready (e.g. waiting for a scheduled voyage or deadline) -> advance time
             return Step(["wait", rng.choice(["2d", "10d", "35d", "70d"]), "--through"])
 
-        # Prefer advancing actions (terminal/non-lead) if ready, otherwise pick a random ready lead action!
-        advancing = [
-            a for a in ready_actions
-            if any(c.get("type") in ("person_knows", "contract_status") for c in (a.get("if") or []))
-        ]
-        # Randomly choose a target action (sticky across hops so we walk all the way there instead of oscillating!)
-        cur_target_aid = story_ctx.get("target_action_id")
-        pool = advancing if (advancing and rng.random() < 0.85) else ready_actions
-        target_act = next((a for a in ready_actions if a["id"] == cur_target_aid), None)
-        if target_act is None or (advancing and target_act not in advancing and rng.random() < 0.6):
-            target_act = rng.choice(pool)
+        # Pick the first unsatisfied planned action if ready; if a planned lead's partial fact is already known
+        # (e.g. one of two facts learned via talk), still visit/talk to the planned lead's `with` NPC to finish unlocking!
+        planned_ready = [a for a in ready_actions if str(a["id"]) in planned_ids]
+        if planned_ready:
+            target_act = planned_ready[0]
             story_ctx["target_action_id"] = target_act["id"]
+        else:
+            planned_talk = [
+                a for a in planned_actions
+                if a.get("with") and tried_counts.get(f"talk_unlock:{a['id']}", 0) < 3
+            ]
+            if planned_talk:
+                target_act = planned_talk[0]
+                story_ctx["target_action_id"] = target_act["id"]
+            else:
+                advancing = [
+                    a for a in ready_actions
+                    if any(c.get("type") in ("person_knows", "contract_status") for c in (a.get("if") or []))
+                ]
+                cur_target_aid = story_ctx.get("target_action_id")
+                pool = advancing if (advancing and rng.random() < 0.85) else ready_actions
+                target_act = next((a for a in ready_actions if a["id"] == cur_target_aid), None)
+                if target_act is None or (advancing and target_act not in advancing and rng.random() < 0.6):
+                    target_act = rng.choice(pool)
+                    story_ctx["target_action_id"] = target_act["id"]
 
         target_place = _resolve_role_ref(target_act.get("at"), bindings)
         target_with = _resolve_role_ref(target_act.get("with"), bindings)
@@ -1725,10 +1876,11 @@ def _pick_story_step(
                 here_ids.add(resolved_id)
                 here_by_id[resolved_id] = cli_token
 
-        # Run `look` once per visited room to surface public traces and unlock lead actions!
-        looked_places: set[str] = story_ctx.setdefault("looked_places", set())
-        if loc not in looked_places:
-            looked_places.add(loc)
+        # Run `look` whenever entering a room or when new traces have appeared there (unlocks timed leads!)
+        trace_cnt = int(conn.execute("SELECT COUNT(*) FROM traces WHERE place_id = ?", (loc,)).fetchone()[0])
+        looked_counts: dict[str, int] = story_ctx.setdefault("looked_trace_counts", {})
+        if looked_counts.get(loc) != trace_cnt:
+            looked_counts[loc] = trace_cnt
             return Step(["look"])
 
         bound_person_ids = {
@@ -1738,23 +1890,49 @@ def _pick_story_step(
         }
         talked_roles: set[str] = story_ctx.setdefault("talked_roles", set())
 
-        # Collect topic words dynamically from bound people's first names & situation traces/action labels
+        # Collect topic words dynamically from bound people's first names & situation traces/action labels.
+        # On sealed saves, never leak unmet living residents' names or IDs into the player's `--topic` arg!
+        met_ids = set(state["met"])
+        unmet_forbidden_words: set[str] = set()
+        if state["sealed"]:
+            for ur in conn.execute("SELECT id, name FROM people WHERE status = 'alive'").fetchall():
+                uid = str(ur["id"])
+                if uid != pid and uid not in met_ids:
+                    unmet_forbidden_words.add(uid.lower())
+                    for part in str(ur["name"] or "").split():
+                        if len(part) >= 3:
+                            unmet_forbidden_words.add(part.lower())
+
         sit_words_list: list[str] = []
         for role, v in bindings.items():
             if isinstance(v, dict) and v.get("type") == "person" and v.get("id"):
+                if state["sealed"] and str(v["id"]) not in met_ids:
+                    continue
                 prow = conn.execute("SELECT name FROM people WHERE id = ?", (v["id"],)).fetchone()
                 if prow:
                     sit_words_list.append(str(prow["name"]).split()[0].lower())
         import re as _re
+        # Prioritize words from the current target action's label & situation summary (incl. 3-letter words like 'note', 'rig', 'tab')
+        priority_blobs = [str(target_act.get("label") or ""), str(tpl.get("summary") or "")]
         text_blobs = [str(t.get("text") or "") for t in (tpl.get("traces") or [])]
         text_blobs.extend(str(a.get("label") or "") for a in actions)
-        text_blobs.extend(str(f) for f in (tpl.get("hidden_facts") or []))
+        if not state["sealed"]:
+            text_blobs.extend(str(f) for f in (tpl.get("hidden_facts") or []))
+        stop_w = {"about", "with", "from", "that", "this", "have", "been", "were", "before", "after", "near", "into", "the", "and", "for", "why", "are", "not"}
+        priority_words: list[str] = []
+        for blob in priority_blobs:
+            for tok in _re.findall(r"[a-zA-Z]{3,}", blob):
+                low = tok.lower()
+                if low not in stop_w and low not in unmet_forbidden_words:
+                    priority_words.append(low)
         for blob in text_blobs:
             for tok in _re.findall(r"[a-zA-Z]{4,}", blob):
                 low = tok.lower()
-                if low not in ("about", "with", "from", "that", "this", "have", "been", "were", "before", "after", "near", "into"):
+                if low in unmet_forbidden_words:
+                    continue
+                if low not in stop_w:
                     sit_words_list.append(low)
-        sit_words = list(dict.fromkeys(sit_words_list))
+        sit_words = list(dict.fromkeys(priority_words + sit_words_list)) or ["news", "rumors", "ledger", "cargo", "claim", "berth"]
 
         # Talk to a bound person right here (if they are NOT the target of a lead action we haven't tried via `act` yet,
         # so `act` can deliver all its bundled facts cleanly; otherwise talk to unlock referrals/guarded disclosures!)
@@ -1780,14 +1958,33 @@ def _pick_story_step(
                 story_ctx["target_action_id"] = None
                 return Step(["wait", "30m", "--through"])
             # We are at `target_place` and `target_with` is here (or None), yet `act` didn't list it:
-            # First talk to `target_with` with bound names/words (unlocks guarded disclosures!), else try `act` directly!
+            # First talk to `target_with` with bound names/words (unlocks guarded disclosures!),
+            # then if a timed NPC action or pressure hasn't fired yet, wait a couple days before giving up!
             if target_with and target_with in here_by_id:
                 key = f"talk_unlock:{target_act['id']}"
-                if tried_counts.get(key, 0) < 2:
+                if tried_counts.get(key, 0) < 3:
                     tried_counts[key] = tried_counts.get(key, 0) + 1
                     sample_extra = rng.sample(sit_words, k=min(8, len(sit_words)))
-                    topic = " ".join(dict.fromkeys(sit_words[:6] + sample_extra))
+                    topic = " ".join(dict.fromkeys(priority_words[:8] + sit_words[:6] + sample_extra))
                     return Step(["talk", here_by_id[target_with], "--topic", topic])
+            wait_key = f"wait_unlock:{target_act['id']}"
+            if tried_counts.get(wait_key, 0) < 1:
+                # Check if any timed NPC action or pressure emits a trace at `target_place` after a delay
+                st_row = conn.execute("SELECT value FROM state_meta WHERE key = 'start_time'").fetchone()
+                elapsed_m = _minutes_between(str(st_row["value"]), now) if st_row else 0
+                needed_wait: int | None = None
+                for na in (tpl.get("actions") or []):
+                    if na.get("npc") and _resolve_role_ref(na.get("at"), bindings) == target_place:
+                        after_m = _parse_duration_minutes((na.get("npc") or {}).get("after"))
+                        if after_m > elapsed_m:
+                            needed_wait = after_m - elapsed_m + 30
+                            break
+                if needed_wait is not None:
+                    tried_counts[wait_key] = 1
+                    return Step(["wait", f"{needed_wait}m", "--through"])
+                if rng.random() < 0.6:
+                    tried_counts[wait_key] = 1
+                    return Step(["wait", rng.choice(["2d", "4d"]), "--through"])
             # Try executing the action directly (or mark tried so we explore another branch)
             tried_counts[target_act["id"]] = tried_counts.get(target_act["id"], 0) + 1
             story_ctx["target_action_id"] = None
@@ -2029,7 +2226,7 @@ def run_long_campaign(
                     deaths_triggered += 1
             elif step_idx <= 35 and rng.random() < 0.7:
                 step = _pick_story_step(save, rng, state, step_idx, story_ctx)
-            elif not aboard and rng.random() < 0.38:
+            elif not aboard and rng.random() < (0.65 if step_idx > 100 and cur_days < target_days else 0.38):
                 # Advance meaningful campaign time (including 10-day probate & 30d-65d stretches)
                 step = Step(["wait", rng.choice(["5d", "14d", "30d", "45d"]), "--through"])
 
@@ -2298,7 +2495,8 @@ def run_single_seed(
                     )
                 if sealed:
                     step_violations.extend(check_sealed_output_leaks(save, c_argv, r_raw))
-            if sealed and i % 4 == 0:
+            # Only run view sweep (which includes mutating `look`) outside an active rebuild-mirror window
+            if sealed and rebuild_clone is None and i % 4 == 0:
                 step_violations.extend(audit_sealed_narrator_views(save, rng))
 
             # Mirror exact same commands on rebuilt clone and compare derived tables + views!
