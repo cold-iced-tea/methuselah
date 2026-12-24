@@ -638,9 +638,19 @@ class SealedNarratorTests(unittest.TestCase):
             self.assertNotIn("reply", td)
             self.assertNotIn("repeated", td)
             self.assertNotIn("storyteller_only", td)
-            self.assertTrue(td["topics"], f"{label} should carry spoken line in topics")
-            for t_item in td["topics"]:
-                self.assertEqual(set(t_item.keys()), {"says"})
+            self.assertIn("outcome", td)
+            self.assertEqual(
+                set(td["direction"].keys()),
+                {"voice", "mood", "manner", "open_want", "rather_talk_about", "next_step"},
+            )
+            if label in ("unknown_subject", "repeat_unknown"):
+                # Thirteenth additions Part 2: refusal / don't-know returns outcome + direction (no canned template line)
+                self.assertEqual(td["outcome"], "no_answer")
+                self.assertEqual(td["topics"], [])
+            else:
+                self.assertTrue(td["topics"], f"{label} should carry authored line in topics")
+                for t_item in td["topics"]:
+                    self.assertEqual(set(t_item.keys()), {"says"})
 
         first_keys = talk_shapes[0][1]
         for label, keys in talk_shapes[1:]:

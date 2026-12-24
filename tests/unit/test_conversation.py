@@ -540,6 +540,81 @@ class ConversationTests(unittest.TestCase):
         self.assertEqual(r_chk.returncode, 0)
         self.assertTrue(json.loads(r_chk.stdout)["data"]["ok"])
 
+    def test_thirteenth_additions_outcomes_subject_repeats_and_next_steps(self) -> None:
+        """Thirteenth additions Parts 2-4: storyteller-written outcomes, subject-based repeats, and legitimate next steps."""
+        db = self.scratch / "thirteenth-talk.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "101", "--content", "content", "--clock", "test", "--player", "Alex").returncode,
+            0,
+        )
+        self.assertEqual(self._cli(db, "wait", "90m", "--through").returncode, 0)
+
+        # 1. Ines Barrow: no job-title template on unanswered questions, legitimate next step to Port Office
+        r_ines1 = self._cli(db, "talk", "Ines Barrow", "--topic", "what held last time and on whose ship", json_mode=True)
+        self.assertEqual(r_ines1.returncode, 0, r_ines1.stdout)
+        d_ines1 = json.loads(r_ines1.stdout)["data"]
+        self.assertEqual(d_ines1["outcome"], "no_answer")
+        self.assertEqual(d_ines1["topics"], [])
+        self.assertNotIn("focused on", r_ines1.stdout.lower())
+        self.assertEqual(d_ines1["direction"]["next_step"]["where"], "Port Office")
+        self.assertTrue(d_ines1["direction"]["rather_talk_about"])
+
+        # 2. Teo: asking about Dov leaving after asking about the ship is a NEW question, NEVER a repeat!
+        r_teo1 = self._cli(db, "talk", "Teo", "--topic", "what held last time and on whose ship", json_mode=True)
+        self.assertEqual(r_teo1.returncode, 0, r_teo1.stdout)
+        self.assertEqual(json.loads(r_teo1.stdout)["data"]["outcome"], "answered")
+
+        r_teo_dov = self._cli(db, "talk", "Teo", "--topic", "why did Dov leave the ship before sailing", json_mode=True)
+        self.assertEqual(r_teo_dov.returncode, 0, r_teo_dov.stdout)
+        d_teo_dov = json.loads(r_teo_dov.stdout)["data"]
+        self.assertEqual(d_teo_dov["outcome"], "no_answer", f"New question misclassified as repeat: {d_teo_dov}")
+        self.assertEqual(d_teo_dov["topics"], [])
+        self.assertIsNotNone(d_teo_dov["direction"]["next_step"])
+
+        # Asking the exact same subject again IS a repeat (outcome='repeated', no canned repeat string repeated in topics)
+        r_teo_rep = self._cli(db, "talk", "Teo", "--topic", "what held last time and on whose ship", json_mode=True)
+        self.assertEqual(r_teo_rep.returncode, 0, r_teo_rep.stdout)
+        d_teo_rep = json.loads(r_teo_rep.stdout)["data"]
+        self.assertEqual(d_teo_rep["outcome"], "repeated")
+        self.assertEqual(d_teo_rep["topics"], [])
+
+        # 3. Mirembe at Civic Registry: new questions with "you" never falsely hit self or repeat,
+        # no "focused on death registrar", and pressing gives public next steps (Port Office / Outer Rings Terrace)
+        self.assertEqual(self._cli(db, "move", "docks-concourse").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "inner-rings-commons").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "middle-rings-plaza").returncode, 0)
+        self.assertEqual(self._cli(db, "move", "civic-registry").returncode, 0)
+
+        m_qs = [
+            ("public arrival log for the last week", "no_answer", "Port Office"),
+            ("whoever signed the berth filings for Old Company Decks", "no_answer", "Port Office"),
+            ("why that volume stays open behind the desk", "no_answer", "Outer Rings Terrace"),
+            ("pull the death record ledger for last week", "answered", "Outer Rings Terrace"),
+            ("whose record are you protecting in the archive", "no_answer", "Outer Rings Terrace"),
+        ]
+        for idx, (q, want_outcome, want_where) in enumerate(m_qs):
+            target = "An older woman" if idx == 0 else "Mirembe Castellanos"
+            rm = self._cli(db, "talk", target, "--topic", q, json_mode=True)
+            self.assertEqual(rm.returncode, 0, rm.stdout)
+            dm = json.loads(rm.stdout)["data"]
+            self.assertEqual(dm["outcome"], want_outcome, f"Mirembe Q={q!r}: {dm}")
+            self.assertNotIn("focused on", rm.stdout.lower())
+            self.assertNotIn("amend the statute", rm.stdout.lower())
+            self.assertEqual(dm["direction"]["next_step"]["where"], want_where, f"Mirembe Q={q!r}: {dm['direction']}")
+            if want_outcome == "no_answer":
+                self.assertEqual(dm["topics"], [])
+
+        # Absurd non-real question gets no_answer and next_step=None
+        r_absurd = self._cli(db, "talk", "Mirembe Castellanos", "--topic", "purple elephants", json_mode=True)
+        d_absurd = json.loads(r_absurd.stdout)["data"]
+        self.assertEqual(d_absurd["outcome"], "no_answer")
+        self.assertEqual(d_absurd["topics"], [])
+        self.assertIsNone(d_absurd["direction"]["next_step"])
+
+        # Scene actions at Civic Registry still show NO unpointed secret lead
+        sc = json.loads(self._cli(db, "scene", json_mode=True).stdout)["data"]
+        self.assertEqual(sc["actions"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

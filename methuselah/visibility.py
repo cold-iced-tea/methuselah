@@ -2279,7 +2279,6 @@ def filter_talk_response(resp: dict[str, Any], *, storyteller: bool = False) -> 
     """Ensure player-facing talk responses have uniform shape with no storyteller-only fields, fact IDs, or truth values."""
     if storyteller:
         return resp
-    fallback = resp.get("reply")
     out = {k: v for k, v in resp.items() if k not in ("storyteller_only", "reply", "repeated")}
     if isinstance(out.get("topics"), list):
         out["topics"] = [
@@ -2289,8 +2288,6 @@ def filter_talk_response(resp: dict[str, Any], *, storyteller: bool = False) -> 
         ]
     else:
         out["topics"] = []
-    if not out["topics"] and isinstance(fallback, str) and fallback.strip():
-        out["topics"] = [{"says": fallback}]
     for key in ("shared", "notes"):
         if isinstance(out.get(key), list):
             out[key] = [
