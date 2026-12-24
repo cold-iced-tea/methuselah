@@ -129,6 +129,8 @@ from methuselah.lodging import (
     resolve_lodging_purchase,
     schedule_initial_bunk_tick,
 )
+from methuselah import courses as courses_mod
+from methuselah import skills as skills_mod
 from methuselah.time_flow import (
     check_job_slot_and_window,
     clear_contract_decision_stops,
@@ -221,6 +223,8 @@ def build_event_log(conn: sqlite3.Connection) -> EventLog:
     register_queue_handlers(log)
     register_world_handlers(log)
     register_situation_handlers(log)
+    skills_mod.register_skill_handlers(log)
+    courses_mod.register_course_handlers(log)
     return log
 
 
@@ -647,6 +651,7 @@ class Engine:
                 )
 
                 bunk_place = p.get("bunk_place")
+                bunk_unit = str(p.get("bunk_unit") or ("Pod 3-14" if bunk_place else ""))
                 bunk_days = p.get("bunk_paid_days")
                 bunk_nights_left = int(bunk_days) if bunk_days is not None else 0
                 bunk_nightly_rate = int(p.get("bunk_nightly_rate", 18) or 18)
@@ -674,6 +679,7 @@ class Engine:
                         "activity": init_act,
                         "is_player": is_player_flag,
                         "bunk_place_id": bunk_place,
+                        "bunk_unit": bunk_unit,
                         "bunk_paid_until": bunk_until,
                         "bunk_nights_left": bunk_nights_left,
                         "bunk_nightly_rate": bunk_nightly_rate,
@@ -740,6 +746,7 @@ class Engine:
                         "job": op_player.get("job"),
                         "money": int(op_player.get("money", 212)),
                         "bunk_place": bunk_place or start_place,
+                        "bunk_unit": str(op_player.get("bunk_unit") or "Pod 3-14"),
                         "bunk_paid_days": int(op_player.get("bunk_nights_paid", 6)),
                         "bunk_nightly_rate": int(op_player.get("bunk_nightly_rate", 18)),
                         "traits": ["new-arrival"],
@@ -764,6 +771,8 @@ class Engine:
                         "lines": opening_lines,
                     },
                 )
+
+            skills_mod.seed_initial_skills(self.conn, self.log, bundle, start_time)
 
             # Seed initial knowledge claims in topological order (direct sources before told_by chains)
             pending_told: list[tuple[str, dict[str, Any]]] = []
@@ -1064,6 +1073,9 @@ class Engine:
                         "max_per_day": int(j.get("max_per_day", 1) or 1),
                         "open_hours_required": bool(j["open_hours_required"]) if "open_hours_required" in j else (j.get("job_kind", "shift") == "shift"),
                         "events": j.get("events", []),
+                        "skill_id": j.get("skill_id"),
+                        "difficulty": int(j.get("difficulty", 1) or 1),
+                        "requires": j.get("requires", {}),
                         "due_at": due_at,
                         "destination_place_id": j.get("destination_place_id"),
                         "recipient_id": j.get("recipient_id"),
@@ -1687,6 +1699,9 @@ class Engine:
                 {"command": "attempt --text <text> --acts <json>", "description": "Propose an improvised action from ordinary acts: pay, give, tell, walk, ask, take, steal, leave, spend_time, change_trust, damage, repair, hurt, or die."},
                 {"command": "pay <person> <amount> --for <reason>", "description": "Propose paying scrip to someone."},
                 {"command": "job list|take|work|quit", "description": "Inspect, accept, work, or leave jobs."},
+                {"command": "course list|enroll|drill|exam", "description": "Inspect courses, enroll for a fee, run suit drills, and sit certification exams."},
+                {"command": "skills / masters", "description": "Review your standing, certificates, references, and recognized masters on Ceres."},
+                {"command": "apprentice list|ask|take|train|end", "description": "Train under a master, take an apprentice, or run a training session."},
                 {"command": "contract show|offer|sign", "description": "Inspect, offer, or sign contracts."},
                 {"command": "promise list|add|keep|break", "description": "Track commitments you have made."},
                 {"command": "heir name <person>", "description": "Declare your heir (takes legal effect at the civic registry or port office)."},
@@ -1712,6 +1727,20 @@ class Engine:
             )
             for fid in trace_fact_ids:
                 self._mark_lead_pointed(f"fact:{fid}")
+            bk = bunk_status_for_person(self.conn, player)
+            if bk.get("place_id") and bk["place_id"] == player["location_id"]:
+                n_left = int(bk["nights_left"])
+                n_word = "night" if n_left == 1 else "nights"
+                lock_txt = " (locked until paid)" if bk.get("locked") else ""
+                result["your_bunk"] = {
+                    "unit": bk["unit"],
+                    "place_id": bk["place_id"],
+                    "place_name": bk["place_name"],
+                    "nights_left": n_left,
+                    "nightly_rate": bk["nightly_rate"],
+                    "locked": bk["locked"],
+                    "summary": f"Your bunk is {bk['unit']} here ({n_left} paid {n_word} left{lock_txt}).",
+                }
             return result
 
     def look(self, *, target: str | None = None, storyteller: bool = False) -> dict[str, Any]:
@@ -1730,6 +1759,20 @@ class Engine:
             )
             for fid in trace_fact_ids:
                 self._mark_lead_pointed(f"fact:{fid}")
+            bk = bunk_status_for_person(self.conn, player)
+            if bk.get("place_id") and bk["place_id"] == player["location_id"]:
+                n_left = int(bk["nights_left"])
+                n_word = "night" if n_left == 1 else "nights"
+                lock_txt = " (locked until paid)" if bk.get("locked") else ""
+                result["your_bunk"] = {
+                    "unit": bk["unit"],
+                    "place_id": bk["place_id"],
+                    "place_name": bk["place_name"],
+                    "nights_left": n_left,
+                    "nightly_rate": bk["nightly_rate"],
+                    "locked": bk["locked"],
+                    "summary": f"Your bunk is {bk['unit']} here ({n_left} paid {n_word} left{lock_txt}).",
+                }
             return result
 
     def people(self, *, show_all: bool = False, storyteller: bool = False) -> dict[str, Any]:
@@ -2444,6 +2487,20 @@ class Engine:
                     r_row = self.conn.execute("SELECT name FROM people WHERE id = ?", (recipient_id,)).fetchone()
                     if r_row:
                         rec_name = r_row["name"]
+                del_skill_prog = None
+                if "skill_id" in row.keys() and row["skill_id"]:
+                    del_skill_prog = skills_mod.record_skill_practice(
+                        self.conn,
+                        self.log,
+                        person_id=player["id"],
+                        skill_id=str(row["skill_id"]),
+                        difficulty=int(row["difficulty"] or 1) if "difficulty" in row.keys() else 1,
+                        hours=1.5,
+                        sim_time=now,
+                        location_id=player["location_id"],
+                        source=f"delivery:{row['id']}",
+                        employer_id=row["employer_id"],
+                    )
                 bal = account_balance(self.conn, player["id"])
                 return {
                     "job_id": row["id"],
@@ -2454,6 +2511,7 @@ class Engine:
                     "pay": pay,
                     "balance": bal,
                     "completed": True,
+                    "skill_progress": del_skill_prog,
                     "summary": f"Delivered {row['title']} to {rec_name}. You were paid {pay} scrip (balance: {bal} scrip).",
                     "time": now,
                 }
@@ -2567,16 +2625,31 @@ class Engine:
             if worked_ev is not None:
                 wp = json.loads(worked_ev["payload_json"])
                 pay_amt = int(wp.get("pay", row["pay"]))
+                base_pay_amt = int(wp.get("base_pay", row["pay"]))
                 meal_inc = bool(wp.get("meal_included", row["meal_included"]))
                 bal = account_balance(self.conn, player["id"])
                 meal_part = " and got a hot meal" if meal_inc else ""
+                merit_part = f" (includes {pay_amt - base_pay_amt} scrip skill merit)" if pay_amt > base_pay_amt else ""
+                ref_ev = self.conn.execute(
+                    """
+                    SELECT payload_json FROM events
+                    WHERE seq > ? AND event_type = 'reference_granted'
+                      AND json_extract(payload_json, '$.person_id') = ?
+                    ORDER BY seq DESC LIMIT 1
+                    """,
+                    (before_seq, player["id"]),
+                ).fetchone()
                 comp = {
                     "pay": pay_amt,
+                    "base_pay": base_pay_amt,
                     "meal_included": meal_inc,
                     "balance": bal,
+                    "shift_events": wp.get("shift_events") or [],
+                    "skill_progress": wp.get("skill_progress"),
+                    "reference_granted": json.loads(ref_ev["payload_json"]) if ref_ev is not None else None,
                     "summary": (
                         f"Finished {row['title']} ({hours}h). "
-                        f"You were paid {pay_amt} scrip{meal_part} (balance: {bal} scrip)."
+                        f"You were paid {pay_amt} scrip{merit_part}{meal_part} (balance: {bal} scrip)."
                     ),
                 }
             else:
@@ -2591,30 +2664,315 @@ class Engine:
                         "summary": "Shift could not be completed.",
                         "time": now,
                     }
-            return {
+            out_work = {
                 "job_id": row["id"],
                 "title": row["title"],
                 "hours": hours,
                 "minutes_worked": total_min,
                 "minutes_remaining": 0,
                 "pay": comp["pay"],
+                "base_pay": comp.get("base_pay", int(row["pay"])),
                 "meal_included": comp["meal_included"],
                 "meal": f"Hot meal included with {row['title']}" if comp["meal_included"] else None,
                 "balance": comp["balance"],
                 "completed": True,
                 "paused": False,
                 "beats": beats,
+                "shift_events": comp.get("shift_events") or [],
+                "skill_progress": comp.get("skill_progress"),
+                "reference_granted": comp.get("reference_granted"),
                 "notices": adv.get("notices", []),
                 "summary": comp["summary"],
                 "time": now,
             }
+            return project_output_for_viewer(self.conn, player["id"], out_work, storyteller=False)
 
     def job_list(self, *, storyteller: bool = False) -> dict[str, Any]:
         self._sync_real_clock_for_read()
         with self._read_tx():
             self._ensure_loaded()
             require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
-            return view_jobs(self.conn, self._player_id(), storyteller=storyteller)
+            pid = self._player_id()
+            now = self._current_time()
+            data = view_jobs(self.conn, pid, storyteller=storyteller)
+            for bucket in ("available", "active"):
+                for item in data.get(bucket) or []:
+                    jrow = self.conn.execute("SELECT * FROM jobs WHERE id = ?", (item["id"],)).fetchone()
+                    if jrow is None:
+                        continue
+                    item["skill_id"] = jrow["skill_id"] if "skill_id" in jrow.keys() else None
+                    item["difficulty"] = int(jrow["difficulty"] or 1) if "difficulty" in jrow.keys() else 1
+                    req_raw = jrow["requires_json"] if "requires_json" in jrow.keys() else "{}"
+                    item["requires_proof"] = bool(req_raw and req_raw != "{}")
+                    ok_p, missing_p = skills_mod.check_job_proof(self.conn, jrow, pid, now)
+                    item["qualified"] = ok_p
+                    item["missing_proof"] = missing_p
+            return project_output_for_viewer(self.conn, pid, data, storyteller=storyteller)
+
+    # ---------- Courses, Skills, Masters, and Apprenticeships (Sixteenth additions) ----------
+
+    def course_list(self) -> dict[str, Any]:
+        self._sync_real_clock_for_read()
+        with self._read_tx():
+            self._ensure_loaded()
+            pid = self._player_id()
+            now = self._current_time()
+            return project_output_for_viewer(
+                self.conn,
+                pid,
+                {
+                    "time": now,
+                    "courses": courses_mod.list_courses(self.conn, pid, now),
+                },
+                storyteller=False,
+            )
+
+    def propose_course_enroll(self, course_query: str) -> dict[str, Any]:
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            course = courses_mod.validate_course_enroll(
+                self.conn, course_query, person_row=player, sim_time=now
+            )
+            price = int(course["price"])
+            summary = f"Enroll in {course['name']} for {price} scrip"
+            return self._create_proposal(
+                action_type="course_enroll",
+                summary=summary,
+                params={"course_id": course["id"], "price": price},
+                cost={"money": price, "minutes": 0},
+            )
+
+    def course_drill(self, course_query: str) -> dict[str, Any]:
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            res = courses_mod.run_course_drill(
+                self.conn,
+                self.log,
+                course_query=course_query,
+                person_row=player,
+                sim_time=now,
+                advance_fn=self._advance_to,
+            )
+            self._update_real_clock_anchor()
+            return project_output_for_viewer(self.conn, player["id"], res, storyteller=False)
+
+    def propose_course_exam(self, course_query: str) -> dict[str, Any]:
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            course, enr, retake_fee = courses_mod.validate_course_exam(
+                self.conn, course_query, person_row=player, sim_time=now
+            )
+            attempt = int(enr["exam_attempts"] or 0) + 1
+            fee_txt = f" ({retake_fee} scrip retake fee)" if retake_fee > 0 else ""
+            summary = f"Sit practical exam for {course['name']} (attempt {attempt}){fee_txt}"
+            return self._create_proposal(
+                action_type="course_exam",
+                summary=summary,
+                params={"course_id": course["id"], "retake_fee": retake_fee},
+                cost={"money": retake_fee, "minutes": int(course.get("exam_minutes", 120))},
+            )
+
+    def course_exam(self, course_query: str) -> dict[str, Any]:
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            course, enr, retake_fee = courses_mod.validate_course_exam(
+                self.conn, course_query, person_row=player, sim_time=now
+            )
+            if retake_fee > 0:
+                attempt = int(enr["exam_attempts"] or 0) + 1
+                summary = f"Retake practical exam for {course['name']} (attempt {attempt}, {retake_fee} scrip retake fee)"
+                return self._create_proposal(
+                    action_type="course_exam",
+                    summary=summary,
+                    params={"course_id": course["id"], "retake_fee": retake_fee},
+                    cost={"money": retake_fee, "minutes": int(course.get("exam_minutes", 120))},
+                )
+            res = courses_mod.run_course_exam(
+                self.conn,
+                self.log,
+                course_query=course_query,
+                person_row=player,
+                sim_time=now,
+                advance_fn=self._advance_to,
+            )
+            self._update_real_clock_anchor()
+            return project_output_for_viewer(self.conn, player["id"], res, storyteller=False)
+
+    def skills_view(self, *, storyteller: bool = False) -> dict[str, Any]:
+        self._sync_real_clock_for_read()
+        with self._read_tx():
+            self._ensure_loaded()
+            require_unsealed_for_storyteller(self.conn, storyteller=storyteller)
+            pid = self._player_id()
+            now = self._current_time()
+            data = skills_mod.view_skills_for_person(self.conn, pid, now, storyteller=storyteller)
+            data["time"] = now
+            return project_output_for_viewer(self.conn, pid, data, storyteller=storyteller)
+
+    def masters_list(self, *, skill_id: str | None = None) -> dict[str, Any]:
+        self._sync_real_clock_for_read()
+        with self._read_tx():
+            self._ensure_loaded()
+            pid = self._player_id()
+            now = self._current_time()
+            out = {
+                "time": now,
+                "masters": skills_mod.list_masters(self.conn, now, skill_id=skill_id),
+            }
+            return project_output_for_viewer(self.conn, pid, out, storyteller=False)
+
+    def propose_apprentice_ask(
+        self,
+        master_query: str,
+        skill_id: str,
+        *,
+        fee: int = 0,
+    ) -> dict[str, Any]:
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            master = self._resolve_person(master_query, prefer_here=True)
+            m_loc, _ = effective_person_location(self.conn, master, now)
+            if m_loc != player["location_id"]:
+                raise RefusalError(f"{person_ref_token(master['id'])} is not here right now; speak with them in person")
+            decision = skills_mod.evaluate_apprenticeship_request(
+                self.conn,
+                master_row=master,
+                apprentice_row=player,
+                skill_id=skill_id,
+                fee=int(fee),
+                sim_time=now,
+                player_is_master=False,
+            )
+            if not decision["accepted"]:
+                raise RefusalError(
+                    resolve_person_tokens(self.conn, player["id"], str(decision["reply"]))
+                )
+            actual_fee = int(decision.get("fee", 0))
+            if actual_fee > 0 and account_balance(self.conn, player["id"]) < actual_fee:
+                raise RefusalError(
+                    f"Insufficient funds: have {account_balance(self.conn, player['id'])} scrip, need {actual_fee} scrip"
+                )
+            fee_txt = f" for {actual_fee} scrip" if actual_fee > 0 else f" ({decision['reason_kind']})"
+            summary = f"Start {skill_id} apprenticeship under {person_ref_token(master['id'])}{fee_txt}"
+            return self._create_proposal(
+                action_type="apprentice_ask",
+                summary=summary,
+                params={
+                    "master_id": master["id"],
+                    "skill_id": skill_id,
+                    "fee": actual_fee,
+                },
+                cost={"money": actual_fee, "minutes": 0},
+            )
+
+    def propose_apprentice_take(
+        self,
+        person_query: str,
+        skill_id: str,
+    ) -> dict[str, Any]:
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            apprentice = self._resolve_person(person_query, prefer_here=True)
+            a_loc, _ = effective_person_location(self.conn, apprentice, now)
+            if a_loc != player["location_id"]:
+                raise RefusalError(f"{person_ref_token(apprentice['id'])} is not here right now; speak with them in person")
+            decision = skills_mod.evaluate_apprenticeship_request(
+                self.conn,
+                master_row=player,
+                apprentice_row=apprentice,
+                skill_id=skill_id,
+                fee=0,
+                sim_time=now,
+                player_is_master=True,
+            )
+            if not decision["accepted"]:
+                raise RefusalError(
+                    resolve_person_tokens(self.conn, player["id"], str(decision["reply"]))
+                )
+            summary = f"Take {person_ref_token(apprentice['id'])} as your {skill_id} apprentice"
+            return self._create_proposal(
+                action_type="apprentice_take",
+                summary=summary,
+                params={
+                    "apprentice_id": apprentice["id"],
+                    "skill_id": skill_id,
+                },
+                cost={"money": 0, "minutes": 0},
+            )
+
+    def apprentice_train(self, apprenticeship_id: str | None = None) -> dict[str, Any]:
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            aid = apprenticeship_id
+            if not aid:
+                row = self.conn.execute(
+                    """
+                    SELECT id FROM apprenticeships
+                    WHERE status = 'active' AND (apprentice_id = ? OR master_id = ?)
+                    ORDER BY started_at ASC LIMIT 1
+                    """,
+                    (player["id"], player["id"]),
+                ).fetchone()
+                if row is None:
+                    raise RefusalError("You have no active apprenticeship to train")
+                aid = str(row["id"])
+            res = skills_mod.run_apprenticeship_training(
+                self.conn,
+                self.log,
+                apprenticeship_id=aid,
+                actor_row=player,
+                sim_time=now,
+                advance_fn=self._advance_to,
+            )
+            self._update_real_clock_anchor()
+            return project_output_for_viewer(self.conn, player["id"], res, storyteller=False)
+
+    def apprentice_end(self, apprenticeship_id: str) -> dict[str, Any]:
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            now = self._current_time()
+            row = self.conn.execute(
+                "SELECT * FROM apprenticeships WHERE id = ? AND status = 'active'",
+                (apprenticeship_id,),
+            ).fetchone()
+            if row is None or player["id"] not in (row["master_id"], row["apprentice_id"]):
+                raise RefusalError(f"Active apprenticeship '{apprenticeship_id}' not found")
+            self.log.append(
+                sim_time=now,
+                event_type="apprenticeship_ended",
+                actor_id=player["id"],
+                location_id=player["location_id"],
+                visibility="public",
+                payload={"apprenticeship_id": apprenticeship_id, "status": "ended", "reason": "ended_by_party"},
+            )
+            return {
+                "apprenticeship_id": apprenticeship_id,
+                "status": "ended",
+                "time": now,
+            }
 
     def _validate_heir_name_live(self, player: sqlite3.Row, heir: sqlite3.Row | None) -> sqlite3.Row:
         """Shared live validator for `propose_heir_name` and `confirm(heir_name)`."""
@@ -3549,6 +3907,63 @@ class Engine:
                     now=now,
                 )
 
+            elif atype == "course_enroll":
+                result = courses_mod.enroll_in_course(
+                    self.conn,
+                    self.log,
+                    course_query=params["course_id"],
+                    person_row=player,
+                    sim_time=now,
+                )
+
+            elif atype == "course_exam":
+                result = courses_mod.run_course_exam(
+                    self.conn,
+                    self.log,
+                    course_query=params["course_id"],
+                    person_row=player,
+                    sim_time=now,
+                    advance_fn=self._advance_to,
+                )
+
+            elif atype == "apprentice_ask":
+                master = self.conn.execute("SELECT * FROM people WHERE id = ?", (params["master_id"],)).fetchone()
+                if master is None or master["status"] != "alive":
+                    raise RefusalError("That master is no longer available")
+                m_loc, _ = effective_person_location(self.conn, master, now)
+                if m_loc != player["location_id"]:
+                    raise RefusalError(f"{person_ref_token(master['id'])} is no longer here")
+                result = skills_mod.start_apprenticeship(
+                    self.conn,
+                    self.log,
+                    master_row=master,
+                    apprentice_row=player,
+                    skill_id=params["skill_id"],
+                    fee=int(params.get("fee", 0)),
+                    sim_time=now,
+                    location_id=player["location_id"],
+                    player_is_master=False,
+                )
+
+            elif atype == "apprentice_take":
+                apprentice = self.conn.execute("SELECT * FROM people WHERE id = ?", (params["apprentice_id"],)).fetchone()
+                if apprentice is None or apprentice["status"] != "alive":
+                    raise RefusalError("That person is no longer available")
+                a_loc, _ = effective_person_location(self.conn, apprentice, now)
+                if a_loc != player["location_id"]:
+                    raise RefusalError(f"{person_ref_token(apprentice['id'])} is no longer here")
+                result = skills_mod.start_apprenticeship(
+                    self.conn,
+                    self.log,
+                    master_row=player,
+                    apprentice_row=apprentice,
+                    skill_id=params["skill_id"],
+                    fee=0,
+                    sim_time=now,
+                    location_id=player["location_id"],
+                    player_is_master=True,
+                )
+
             elif atype == "unseal":
                 if not is_save_sealed(self.conn):
                     raise RefusalError("This save is already unsealed")
@@ -4091,6 +4506,7 @@ class Engine:
                 "bunk": {
                     "place_id": bunk_place_id,
                     "place_name": bunk_place_name,
+                    "unit": bunk_info.get("unit"),
                     "nights_left": nights_left,
                     "nightly_rate": nightly_rate,
                     "overdue_nights": overdue_nights,

@@ -1,0 +1,24 @@
+{
+  "id": "air-plant-valve-overhaul",
+  "title": "High-pressure trunk valve overhaul",
+  "employer_id": "ishaan-okafor",
+  "location_id": "air-plant-annex",
+  "pay": 88,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "overhaul",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": false,
+  "skill_id": "life-support",
+  "difficulty": 3,
+  "requires": {
+    "certificate": "vacuum-safety-cert",
+    "or_proof": [
+      {"skill": {"id": "life-support", "min_rank": "competent"}},
+      {"reference_from": "ishaan-okafor"}
+    ]
+  },
+  "notes": "Overhauling bypass trunk valves and condenser baffles in the air-plant annex. Requires a Vacuum Safety Certificate plus competent life-support standing or Ishaan Okafor's reference. Four hours, 88 scrip."
+}

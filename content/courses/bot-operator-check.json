@@ -1,0 +1,31 @@
+{
+  "id": "bot-operator-check",
+  "name": "Loader-Bot Operator Check",
+  "location_id": "old-company-decks-1",
+  "examiner_id": "emeka-sorensen",
+  "issuer_account": "civic:port-authority",
+  "issuer_name": "Ceres Port Authority",
+  "price": 160,
+  "retake_fee": 40,
+  "drills_required": 1,
+  "drill_hours": 4,
+  "drill_difficulty": 2,
+  "exam_minutes": 90,
+  "exam_difficulty": 2,
+  "base_pass_chance": 0.76,
+  "validity_days": 730,
+  "card_prefix": "CER-BOT",
+  "skill_id": "bot-maintenance",
+  "description": "One day of loader-bot battery-swap, brake-cutout, and actuator-load drills on Old Company Decks, deck 1, followed by a practical bench check.",
+  "drill_notes": [
+    "Bench drill: four hours diagnosing swollen battery cells, torque-limit faults, and dead-man tether cutoffs on rental loader-bots."
+  ],
+  "pass_note": "Battery-bay lockout, torque-limit calibration, and emergency stop test all pass.",
+  "fail_notes": [
+    "Forgot to discharge the capacitor bus before pulling the servo harness; examiner called a fault.",
+    "Loader-bot drift-stop drifted past the yellow deck line on the loaded braking run."
+  ],
+  "unlocks_jobs": [
+    "bot-bay-diagnostics"
+  ]
+}

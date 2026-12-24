@@ -1,0 +1,36 @@
+{
+  "id": "vacuum-safety-cert",
+  "name": "Ceres Vacuum Safety Certificate",
+  "location_id": "hiring-hall",
+  "examiner_id": "chidi-okonkwo",
+  "issuer_account": "civic:port-authority",
+  "issuer_name": "Ceres Port Authority",
+  "price": 280,
+  "retake_fee": 60,
+  "drills_required": 2,
+  "drill_hours": 4,
+  "drill_difficulty": 2,
+  "exam_minutes": 120,
+  "exam_difficulty": 2,
+  "base_pass_chance": 0.72,
+  "validity_days": 730,
+  "card_prefix": "CER-VAC",
+  "skill_id": "vacuum-operations",
+  "description": "Two days of suit drills and a two-hour practical airlock exam run through the Hiring Hall. Opens certified vacuum, airlock, hull, and carrier-grade work on Ceres.",
+  "drill_notes": [
+    "Day 1 drill: four hours checking neck-ring latches, glove cuffs, tether clips, and emergency oxygen bleed in the Hiring Hall trainer bay.",
+    "Day 2 drill: four hours of blindfold valve shutoffs, buddy-air hookups, and rapid depressurization lock-downs in the suit bay."
+  ],
+  "pass_note": "Examiner signs off on seal discipline, air-margin timing, and tether checks.",
+  "fail_notes": [
+    "Seal-check timing slipped under pressure; you missed the secondary valve lock before the bay gauge settled.",
+    "Tether clipping came two beats late during the simulated bay drop; the examiner called a safety stop.",
+    "Glove-cuff pressure bleed check was skipped before cycling the inner door; the examiner marked a fail."
+  ],
+  "unlocks_jobs": [
+    "airlock-seal-check",
+    "hull-pressure-check",
+    "air-plant-valve-overhaul",
+    "pressure-weld-specialist"
+  ]
+}

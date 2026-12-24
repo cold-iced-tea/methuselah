@@ -1,0 +1,63 @@
+{
+  "id": "spin-ward-care",
+  "name": "Spin-Ward & Clinic Orderly",
+  "family": "care-and-spin",
+  "supports": [
+    "life-support",
+    "station-stewardship"
+  ],
+  "apprentice_fee": 300,
+  "description": "Assisting patients through 1 g centrifuge sessions, sterilizing ward gear, monitoring vitals, and keeping clinic charts accurate.",
+  "masters": [
+    {
+      "person_id": "sunniva-achebe",
+      "level": 900,
+      "reputation": "Spinning Ward Clinic senior technician; keeps the 1 g drum running smoothly for long-life patients and injured dockhands."
+    }
+  ],
+  "practitioners": [],
+  "noticed_cues": {
+    "novice": [
+      "Walking back into 1 g inside the drum makes your knees ache for the first hour."
+    ],
+    "hand": [
+      "You brace smoothly on spin-up and prep patient harnesses without pinching hoses."
+    ],
+    "competent": [
+      "You spot early Coriolis nausea and blood-pressure dips before the monitor chirps."
+    ],
+    "seasoned": [
+      "You keep sterile trays, infusion lines, and spin schedules moving without a single delay."
+    ],
+    "expert": [
+      "Clinic techs trust you to monitor heavy centrifuge recoveries and triage dock injuries."
+    ],
+    "master": [
+      "Calm, exact, and tireless at 1 g; patients relax the moment you step into the bay."
+    ]
+  },
+  "improvement_cues": {
+    "hand": [
+      "Your hands stay steady under 1 g and chart notes need zero corrections."
+    ],
+    "competent": [
+      "Patients transition in and out of the drum with far less dizziness under your pacing."
+    ],
+    "seasoned": [
+      "Sunniva trusts you with centrifuge-bay prep and supply audits."
+    ],
+    "expert": [
+      "Your ward shift runs like clockwork even when a carrier brings in a dozen checkups."
+    ],
+    "master": [
+      "You run the spinning ward floor with the poise of a veteran clinician."
+    ]
+  },
+  "coworker_remarks": {
+    "hand": "You held steady through spin-up\u2014most newcomers wobble all afternoon.",
+    "competent": "Caught that patient's color change before the cuff beeped. Good eye.",
+    "seasoned": "Cleanest bay turnover we've had all week.",
+    "expert": "I'd trust you to run the recovery bay solo during carrier week.",
+    "master": "Best orderly hands the Spinning Ward has seen in years."
+  }
+}

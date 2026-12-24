@@ -1,0 +1,77 @@
+{
+  "id": "civic-records",
+  "name": "Civic & Registry Law",
+  "family": "ledgers-and-port",
+  "supports": [
+    "manifest-and-ledger",
+    "brokerage-and-escrow"
+  ],
+  "apprentice_fee": 350,
+  "description": "Navigating Ceres heir filings, death registries, probate dockets, port regulations, and council ordinances.",
+  "masters": [
+    {
+      "person_id": "mirembe-castellanos",
+      "level": 910,
+      "reputation": "Civic Registry death registrar; knows every probate clause and timestamp seal on Ceres."
+    },
+    {
+      "person_id": "kofi-venkataraman",
+      "level": 860,
+      "reputation": "Council member; spent decades drafting station charter amendments and port oversight rules."
+    }
+  ],
+  "practitioners": [
+    {
+      "person_id": "tomas-vermeer",
+      "level": 410
+    },
+    {
+      "person_id": "meera-bhatt",
+      "level": 450
+    }
+  ],
+  "noticed_cues": {
+    "novice": [
+      "You flip between form numbers trying to figure out which desk takes which stamp."
+    ],
+    "hand": [
+      "You know the exact difference between an informal heir notice and a registered filing."
+    ],
+    "competent": [
+      "You spot timestamp irregularities and missing witness lines on official extracts."
+    ],
+    "seasoned": [
+      "You cite the exact Ceres charter section when a clerk tries to brush off an inquiry."
+    ],
+    "expert": [
+      "Registrars and port inspectors treat your filings as audit-ready on arrival."
+    ],
+    "master": [
+      "You know Ceres's legal history and registry procedure down to the Air Strike settlement."
+    ]
+  },
+  "improvement_cues": {
+    "hand": [
+      "Your filings stop getting bounced back for missing countersignatures."
+    ],
+    "competent": [
+      "Clerks pull dockets for you without making you wait out the afternoon."
+    ],
+    "seasoned": [
+      "You trace estate chains across three offices in an hour."
+    ],
+    "expert": [
+      "Even Outer Rings counsel double-check their citations against yours."
+    ],
+    "master": [
+      "Your grasp of Ceres statute is second to none in the Rings."
+    ]
+  },
+  "coworker_remarks": {
+    "hand": "Right form, right stamp\u2014rare from someone new to the Plaza.",
+    "competent": "You caught the missing countersignature before the clerk did.",
+    "seasoned": "You quote charter clauses like a twenty-year registrar.",
+    "expert": "When you file an audit request, desks actually move.",
+    "master": "Nobody knows the Ceres docket book deeper than you."
+  }
+}

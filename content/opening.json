@@ -5,7 +5,9 @@
   "player": {
     "money": 212,
     "bunk_place": "old-company-decks-3",
+    "bunk_unit": "Pod 3-14",
     "bunk_nights_paid": 6,
+    "bunk_nightly_rate": 18,
     "job": null,
     "heir": null,
     "known_facts": []

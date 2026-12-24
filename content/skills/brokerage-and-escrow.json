@@ -1,0 +1,77 @@
+{
+  "id": "brokerage-and-escrow",
+  "name": "Brokerage & Escrow",
+  "family": "ledgers-and-port",
+  "supports": [
+    "manifest-and-ledger",
+    "civic-records"
+  ],
+  "apprentice_fee": 380,
+  "description": "Structuring freight advances, evaluating counterparty solvency, holding escrow stakes, and reading Ceres trade terms.",
+  "masters": [
+    {
+      "person_id": "farid-mensah",
+      "level": 900,
+      "reputation": "Claims Exchange broker; knows who is liquid and whose paper is thin."
+    },
+    {
+      "person_id": "chidi-okonkwo",
+      "level": 840,
+      "reputation": "Hiring Hall freight broker; writes fair terms that actually collect on return."
+    }
+  ],
+  "practitioners": [
+    {
+      "person_id": "naomi-keller",
+      "level": 480
+    },
+    {
+      "person_id": "wanjiru-lindqvist",
+      "level": 360
+    }
+  ],
+  "noticed_cues": {
+    "novice": [
+      "You read every boilerplate line aloud to make sure no clause hides a catch."
+    ],
+    "hand": [
+      "You spot missing repayment dates and vague contingency wording right away."
+    ],
+    "competent": [
+      "You price voyage risk accurately and tell real collateral from wishful thinking."
+    ],
+    "seasoned": [
+      "You structure multi-party escrow splits cleanly without leaving orphan holds."
+    ],
+    "expert": [
+      "Traders bring their draft terms to you before putting scrip in escrow."
+    ],
+    "master": [
+      "Your signature on a brokerage note moves freight faster than a council seal."
+    ]
+  },
+  "improvement_cues": {
+    "hand": [
+      "Your deal notes stay clear and parties stop disputing what was agreed."
+    ],
+    "competent": [
+      "You spot uncollectable terms before scrip changes hands."
+    ],
+    "seasoned": [
+      "Brokers quote fair rates to you without trying the newcomer markup."
+    ],
+    "expert": [
+      "Counterparties trust your escrow calculations on sight."
+    ],
+    "master": [
+      "Every contract you draft settles cleanly to the last scrip."
+    ]
+  },
+  "coworker_remarks": {
+    "hand": "You remembered to check the contingency clause first\u2014good instinct.",
+    "competent": "Fair rate, clean terms. You're starting to think like a broker.",
+    "seasoned": "Nobody slips a soft deadline past you anymore.",
+    "expert": "The Exchange listens when you call a paper thin.",
+    "master": "Best deal head on the Docks."
+  }
+}

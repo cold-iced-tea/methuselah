@@ -1,0 +1,77 @@
+{
+  "id": "zero-g-rigging",
+  "name": "Zero-G Rigging & Berthing",
+  "family": "docks-and-cargo",
+  "supports": [
+    "cargo-handling",
+    "vacuum-operations"
+  ],
+  "apprentice_fee": 360,
+  "description": "Tensioning external berth lines, hard-docking collars, tether arrays, and low-g tug positioning around crowded dock aprons.",
+  "masters": [
+    {
+      "person_id": "ibrahim-soro",
+      "level": 910,
+      "reputation": "Master of the Salt Ledger; decades of hard berthings and spin-match approaches."
+    },
+    {
+      "person_id": "harun-taleb",
+      "level": 850,
+      "reputation": "Captain of the Iron Lantern; known across North Berths for calm line-handling in tight bays."
+    }
+  ],
+  "practitioners": [
+    {
+      "person_id": "captain-oyelaran",
+      "level": 660
+    },
+    {
+      "person_id": "ines-barrow",
+      "level": 510
+    }
+  ],
+  "noticed_cues": {
+    "novice": [
+      "You double-check every carabiners' gate before leaning into a pull."
+    ],
+    "hand": [
+      "You feel line tension through your gloves before the winch gauge spikes."
+    ],
+    "competent": [
+      "You spot slack whip-angles early and set your anchors so a snapped cord can't sweep the apron."
+    ],
+    "seasoned": [
+      "You call berth clearance margins by eye and read thruster plumes off the collar sensors."
+    ],
+    "expert": [
+      "Dock crews trust you with live docking clamps and off-axis barge swings."
+    ],
+    "master": [
+      "You guide dead-mass hulls onto the rings with fingertip trim and zero wasted propellant."
+    ]
+  },
+  "improvement_cues": {
+    "hand": [
+      "Your anchor lines sit neat and your knots break clean under load."
+    ],
+    "competent": [
+      "No line tangles and half the corrective pulls to center a docking collar."
+    ],
+    "seasoned": [
+      "Berth controllers leave the final alignment call in your hands."
+    ],
+    "expert": [
+      "Captains ask for you by name when docking heavy or crooked frames."
+    ],
+    "master": [
+      "Every tether and thruster burn lands exactly on your count."
+    ]
+  },
+  "coworker_remarks": {
+    "hand": "Good tension on that secondary line\u2014no slack whip when the clamp bit.",
+    "competent": "You've got a proper eye for docking clearance now.",
+    "seasoned": "Port office would actually look at your simulator hours with work like that.",
+    "expert": "Best apron hands on the north side.",
+    "master": "That was textbook docking\u2014not a millimeter off the collar."
+  }
+}

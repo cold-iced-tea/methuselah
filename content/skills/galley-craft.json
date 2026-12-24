@@ -1,0 +1,63 @@
+{
+  "id": "galley-craft",
+  "name": "Counter & Galley Craft",
+  "family": "station-craft",
+  "supports": [
+    "station-stewardship",
+    "manifest-and-ledger"
+  ],
+  "apprentice_fee": 190,
+  "description": "Running a 0.03 g food counter: managing pressurized kettles, algae-noodle stock, steam traps, quick change, and dockside rush waves.",
+  "masters": [
+    {
+      "person_id": "wanjiru-lindqvist",
+      "level": 910,
+      "reputation": "Owner of Wanjiru's Counter; keeps twenty hungry loaders fed in 0.03 g without spilling a drop of broth."
+    }
+  ],
+  "practitioners": [],
+  "noticed_cues": {
+    "novice": [
+      "Broth beads lift off the ladle rim whenever you pour too fast in 0.03 g."
+    ],
+    "hand": [
+      "You angle bowls along the spout lip so broth clings cleanly without drifting."
+    ],
+    "competent": [
+      "You balance three rush orders, ginger tea, and exact change without missing a beat."
+    ],
+    "seasoned": [
+      "You stretch dry vat-flour and spice oil into rich stock with almost zero waste."
+    ],
+    "expert": [
+      "Shift rushes flow straight through your hands; regular crews time their breaks to your kettle."
+    ],
+    "master": [
+      "Your counter turns out hot, fragrant bowls at twice the pace and half the scrap of any galley on Ceres."
+    ]
+  },
+  "improvement_cues": {
+    "hand": [
+      "Almost no stray droplets on the sneeze-guard and your tea pours land dead level."
+    ],
+    "competent": [
+      "You cut stock waste and turn rush waves in half the time."
+    ],
+    "seasoned": [
+      "Regulars trust your portions and you spot short-weight spice jars on delivery."
+    ],
+    "expert": [
+      "You can run the whole counter solo through a carrier-arrival rush without flinching."
+    ],
+    "master": [
+      "Every bowl leaves the rail steaming, balanced, and right on the scrip."
+    ]
+  },
+  "coworker_remarks": {
+    "hand": "Not a single stray drop on the rail today\u2014your pour is settling in.",
+    "competent": "You kept the whole dock rush moving without burning a batch.",
+    "seasoned": "You stretched that broth pot ten extra bowls and nobody tasted water.",
+    "expert": "I could leave the counter in your hands for a week and come back ahead.",
+    "master": "Best counter hands on the Docks, bar none."
+  }
+}

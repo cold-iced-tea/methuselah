@@ -1,0 +1,24 @@
+{
+  "id": "hull-pressure-check",
+  "title": "Live hull pressure-hold check",
+  "employer_id": "petra-solis",
+  "location_id": "repair-yard",
+  "pay": 92,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "pressure",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": true,
+  "skill_id": "hull-and-seals",
+  "difficulty": 3,
+  "requires": {
+    "certificate": "vacuum-safety-cert",
+    "or_proof": [
+      {"skill": {"id": "hull-and-seals", "min_rank": "competent"}},
+      {"reference_from": "petra-solis"}
+    ]
+  },
+  "notes": "Live vacuum-chamber pressure-hold and flange diagnostics on cargo doors at the repair yard. Requires a Vacuum Safety Certificate plus competent hull fitting or Petra Solis's reference. Four hours, 92 scrip."
+}

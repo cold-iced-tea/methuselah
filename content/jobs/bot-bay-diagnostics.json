@@ -1,0 +1,20 @@
+{
+  "id": "bot-bay-diagnostics",
+  "title": "Deck 1 loader-bot diagnostics shift",
+  "employer_id": "emeka-sorensen",
+  "location_id": "old-company-decks-1",
+  "pay": 66,
+  "duration_hours": 4,
+  "job_kind": "shift",
+  "repeatable": true,
+  "slot": "bench",
+  "max_per_day": 1,
+  "includes_meal": false,
+  "open_hours_required": true,
+  "skill_id": "bot-maintenance",
+  "difficulty": 2,
+  "requires": {
+    "certificate": "bot-operator-check"
+  },
+  "notes": "Bench diagnostics on servo harnesses, battery buses, and brake cutoffs on Old Company Decks, deck 1. Requires a valid Loader-Bot Operator Check. Four hours while open, 66 scrip."
+}

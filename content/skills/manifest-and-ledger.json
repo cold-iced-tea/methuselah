@@ -1,0 +1,81 @@
+{
+  "id": "manifest-and-ledger",
+  "name": "Manifests & Freight Accounting",
+  "family": "ledgers-and-port",
+  "supports": [
+    "brokerage-and-escrow",
+    "civic-records"
+  ],
+  "apprentice_fee": 250,
+  "description": "Sorting cargo manifests, reconciling crate weights, catching short-tallies, and balancing port freight sheets.",
+  "masters": [
+    {
+      "person_id": "chidi-okonkwo",
+      "level": 880,
+      "reputation": "Hiring Hall broker and freight agent; spots a padded weight slip from across the counter."
+    },
+    {
+      "person_id": "meera-bhatt",
+      "level": 850,
+      "reputation": "Port Office manifest clerk; knows every stamp, tariff code, and carrier bay on Ceres."
+    }
+  ],
+  "practitioners": [
+    {
+      "person_id": "daria-osei",
+      "level": 440
+    },
+    {
+      "person_id": "helena-kwame",
+      "level": 490
+    },
+    {
+      "person_id": "naomi-keller",
+      "level": 460
+    }
+  ],
+  "noticed_cues": {
+    "novice": [
+      "You match barcode strips line by line and still lose your place twice."
+    ],
+    "hand": [
+      "You spot mismatched bay tags before the crate even leaves the sorting rack."
+    ],
+    "competent": [
+      "You cross-check gross mass against unit counts in your head as you stamp."
+    ],
+    "seasoned": [
+      "You catch back-dated customs stamps and duplicate waybills at a glance."
+    ],
+    "expert": [
+      "Brokers ask you to audit disputed carrier manifests before escrow closes."
+    ],
+    "master": [
+      "One sweep down a fifty-page manifest tells you every missing gram and quiet fiddle."
+    ]
+  },
+  "improvement_cues": {
+    "hand": [
+      "Your stacks stay sorted by berth and zero slips go into the wrong tray."
+    ],
+    "competent": [
+      "You reconcile full freight sheets in half the time with zero arithmetic slips."
+    ],
+    "seasoned": [
+      "Hiring Hall clerks trust you with carrier discrepancy audits."
+    ],
+    "expert": [
+      "Disputed cargo tallies settle on your sign-off alone."
+    ],
+    "master": [
+      "Not a single misplaced crate or phantom charge slips past your desk."
+    ]
+  },
+  "coworker_remarks": {
+    "hand": "Every slip in the right berth slot\u2014you're picking up the pace.",
+    "competent": "Sharp catch on that weight mismatch; that would have cost us at the dock.",
+    "seasoned": "You reconcile manifests cleaner than half the Port Office juniors.",
+    "expert": "Chidi lets you touch the carrier audit ledger now\u2014that says enough.",
+    "master": "If your tally balances, nobody bothers recounting."
+  }
+}
