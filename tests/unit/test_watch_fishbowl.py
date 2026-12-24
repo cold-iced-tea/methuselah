@@ -291,6 +291,14 @@ class TestRealSocietyStation(unittest.TestCase):
         self.assertIn("Kofi Venkataraman", out)
         self.assertIn("Ishaan Okafor", out)
         self.assertNotIn("None", out)
+
+        # Choices depend on how the economy went, so ask about someone who made one.
+        chooser = next(
+            p["id"] for p in station.snapshot()["people"]
+            if (station.person(p["id"]) or {}).get("recent_choices")
+        )
+        rc, out = bowl.execute(["person", chooser])
+        self.assertEqual(rc, 0)
         self.assertIn("[day ", out)
         self.assertNotIn("Decision", out)
 
