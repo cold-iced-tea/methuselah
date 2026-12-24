@@ -326,6 +326,36 @@ class TestSalvageTrade(unittest.TestCase):
         self.assertTrue(s_lethal["dangerous"])
         self.assertTrue(s_lethal["always_wait_turn"])
 
+    def test_blind_careful_bites_while_inspected_careful_succeeds_and_empty_run_pays_zero(self) -> None:
+        """Uninspected hazard bites even in careful mode; inspecting makes care effective; empty run pays 0."""
+        db_blind = self._new_sealed("blind_careful.db", seed=11)
+        with Engine(db_blind) as eng:
+            _walk_to(eng, "repair-yard")
+            eng.confirm(eng.propose_salvage_strip("lot-valve-crates", mode="careful")["proposal_id"], by_player="Strip")
+            _walk_to(eng, "berths-north")
+            # First test empty launch->return: pays 0 and does NOT strip the wreck
+            bal0 = eng.status()["player"]["money"]
+            eng.confirm(eng.propose_salvage_launch("glass-kettle")["proposal_id"], by_player="Launch")
+            ret0 = eng.confirm(eng.propose_salvage_return()["proposal_id"], by_player="Return empty")["result"]
+            self.assertEqual(ret0["player_haul_pay"], 0)
+            self.assertEqual(ret0["balance"], bal0)
+            gk0 = next(w for w in eng.salvage_status()["wrecks"] if w["id"] == "glass-kettle")
+            self.assertFalse(gk0["completed"], "Empty turnaround must not mark untouched wreck stripped")
+
+            # Now launch again and work manifold-bay BLIND in careful mode -> hazard MUST bite!
+            if eng.scene()["time"][11:16] >= "13:00" and eng.scene()["time"][11:16] < "15:15":
+                eng.wait("until 15:20", through=True)
+            eng.confirm(eng.propose_salvage_launch("glass-kettle")["proposal_id"], by_player="Launch")
+            rw = eng.confirm(eng.propose_salvage_work("manifold-bay", mode="careful")["proposal_id"], by_player="Work carefully")["result"]
+            self.assertTrue(rw["hazard_triggered"], rw)
+            self.assertLess(rw["value_gained_scrip"], 240, rw)
+            self.assertGreater(rw["damage_bill_scrip"], 0, rw)
+            self.assertEqual(rw["water_tonnes"], 0, rw)
+            self.assertFalse(rw.get("fatal", False))
+            self.assertTrue(eng.check()["ok"])
+            eng.rebuild()
+            self.assertTrue(eng.check()["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

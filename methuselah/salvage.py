@@ -417,18 +417,26 @@ def yard_lots_done_today(conn: sqlite3.Connection, player_id: str, sim_time: str
 
 def completed_salvage_runs_count(conn: sqlite3.Connection, player_id: str) -> int:
     row = conn.execute(
-        "SELECT COUNT(*) AS n FROM salvage_runs WHERE player_id = ? AND status = 'completed'",
+        """
+        SELECT COUNT(*) AS n FROM salvage_runs
+        WHERE player_id = ? AND status = 'completed'
+          AND (worked_json != '{}' OR haul_value > 0 OR water_tonnes > 0)
+        """,
         (player_id,),
     ).fetchone()
     return int(row["n"]) if row else 0
 
 
-def completed_wreck_ids(conn: sqlite3.Connection, player_id: str) -> set[str]:
+def completed_wreck_ids(conn: sqlite3.Connection, player_id: str | None = None) -> set[str]:
+    """Wrecks stripped by any player are stripped for good across the whole world (including heirs)."""
     return {
         str(r["wreck_id"])
         for r in conn.execute(
-            "SELECT wreck_id FROM salvage_runs WHERE player_id = ? AND status = 'completed'",
-            (player_id,),
+            """
+            SELECT DISTINCT wreck_id FROM salvage_runs
+            WHERE status = 'completed'
+              AND (worked_json != '{}' OR haul_value > 0 OR water_tonnes > 0)
+            """
         ).fetchall()
     }
 
@@ -765,8 +773,8 @@ def salvage_available_here(
                 g_label = str(g_act.get("label") or f"Strip {c['name']} fast")
                 if not c["inspected"]:
                     # Before inspection, keep labels purely exterior/method-based so no secret leaks!
-                    c_label = f"Work {c['name']} carefully and slowly"
-                    g_label = f"Cut into {c['name']} fast (without inspecting first)"
+                    c_label = f"Work {c['name']} carefully (blind — uninspected)"
+                    g_label = f"Cut into {c['name']} fast (blind — uninspected)"
                 items.append({
                     "kind": "salvage",
                     "id": f"work:{cid}:careful",
@@ -1267,7 +1275,7 @@ def validate_buy_ticket(
     wreck = _resolve_wreck(conn, wreck_query)
     player_id = str(player_row["id"])
     if wreck["id"] in completed_wreck_ids(conn, player_id):
-        raise RefusalError(f"You already salvaged {wreck['name']}.")
+        raise RefusalError(f"{wreck['name']} has already been stripped.")
     existing = conn.execute(
         "SELECT status FROM salvage_tickets WHERE player_id = ? AND wreck_id = ?",
         (player_id, wreck["id"]),
@@ -1356,7 +1364,7 @@ def validate_launch_run(
     wreck = _resolve_wreck(conn, wreck_query)
     wid = str(wreck["id"])
     if wid in completed_wreck_ids(conn, player_id):
-        raise RefusalError(f"Second Thought already stripped {wreck['name']}.")
+        raise RefusalError(f"{wreck['name']} has already been stripped.")
     ladder = _player_salvage_ladder(conn, player_id, sim_time)
     if not ladder["crew_ready"]:
         raise RefusalError(
@@ -1557,14 +1565,19 @@ def execute_work_compartment(
     advance_fn(add_duration(sim_time, minutes=mins), reason=f"salvage_work:{cid}:{mode_norm}")
     after_time = get_meta(conn, "current_time") or add_duration(sim_time, minutes=mins)
 
+    inspected = set(json.loads(run["inspected_json"] or "[]"))
+    was_inspected = cid in inspected
     warnings = dict(json.loads(run["warnings_json"] or "{}"))
     already_warned = cid in warnings
     already_damaged = bool(run["suit_damaged"])
     hazard = comp.get("hazard")
-    triggers_hazard = bool(mode_norm == "fast" and act_cfg.get("triggers_hazard") and isinstance(hazard, dict))
+    has_hazard = isinstance(hazard, dict)
+    fast_triggers = bool(mode_norm == "fast" and act_cfg.get("triggers_hazard") and has_hazard)
+    blind_careful_triggers = bool(mode_norm == "careful" and not was_inspected and has_hazard)
+    triggers_hazard = fast_triggers or blind_careful_triggers
 
-    # Fair danger: lethal ONLY if player ignored an explicit spotted hazard warning OR pushed a second hazard while already suit-damaged!
-    if triggers_hazard and bool(hazard.get("lethal_if_ignored", False)) and (already_warned or already_damaged):
+    # Fair danger: lethal ONLY if player ignored an explicit spotted hazard warning OR pushed a fast hazard while already suit-damaged!
+    if fast_triggers and bool(hazard.get("lethal_if_ignored", False)) and (already_warned or already_damaged):
         lethal_text = str(hazard.get("lethal_result") or "A catastrophic hull blowback breaches your suit.")
         event_log.append(
             sim_time=after_time,
@@ -1618,13 +1631,27 @@ def execute_work_compartment(
     damage_scrip = 0
     hazard_tell = ""
     if triggers_hazard:
-        frac = float(hazard.get("blind_loot_fraction", 0.25))
-        val_gained = int(round(int(act_cfg.get("base_value", 0)) * frac))
-        water_t = 0
-        damage_scrip = int(hazard.get("blind_damage_scrip", 90))
-        hazard_tell = str(hazard.get("tell") or "")
-        summary_text = str(hazard.get("blind_result") or act_cfg.get("summary") or "")
-        tdelta = int(hazard.get("blind_trust_delta", -10))
+        base_frac = float(hazard.get("blind_loot_fraction", 0.25))
+        if blind_careful_triggers:
+            # Going slowly without looking first still walks into an unspotted hazard:
+            # non-lethal blowback, damaged suit, lost water, and less than half the haul.
+            frac = min(0.45, max(base_frac, 0.4))
+            val_gained = int(round(int(act_cfg.get("base_value", 0)) * frac))
+            water_t = 0
+            damage_scrip = max(15, int(round(int(hazard.get("blind_damage_scrip", 90)) * 0.7)))
+            hazard_tell = str(hazard.get("tell") or "")
+            raw_res = str(hazard.get("blind_result") or act_cfg.get("summary") or "")
+            summary_text = (
+                f"Working blind without inspecting first, moving slowly did not keep you clear of an unspotted hazard: {raw_res}"
+            )
+            tdelta = int(round(int(hazard.get("blind_trust_delta", -10)) * 0.6))
+        else:
+            val_gained = int(round(int(act_cfg.get("base_value", 0)) * base_frac))
+            water_t = 0
+            damage_scrip = int(hazard.get("blind_damage_scrip", 90))
+            hazard_tell = str(hazard.get("tell") or "")
+            summary_text = str(hazard.get("blind_result") or act_cfg.get("summary") or "")
+            tdelta = int(hazard.get("blind_trust_delta", -10))
         if tdelta != 0:
             apply_capped_trust_gain(
                 conn,
@@ -1833,15 +1860,17 @@ def execute_return_from_wreck(
     after_time = get_meta(conn, "current_time") or add_duration(sim_time, minutes=transit_h * 60)
 
     wm = water_market_snapshot(conn, after_time)
+    worked = dict(json.loads(run["worked_json"] or "{}"))
     hw_val = int(run["haul_value"])
     water_t = int(run["water_tonnes"])
     water_val = water_t * int(wm["propellant_price_scrip_per_t"])
     gross_haul = hw_val + water_val
+    did_work = bool(worked) or gross_haul > 0
 
     share_pct = int(run["share_pct"])
     role = str(run["role"])
-    player_haul_share = int(round(gross_haul * (share_pct / 100.0)))
-    stipend = SPARE_HAND_STIPEND if role == "spare_hand" else 0
+    player_haul_share = int(round(gross_haul * (share_pct / 100.0))) if did_work else 0
+    stipend = SPARE_HAND_STIPEND if (role == "spare_hand" and did_work) else 0
     sanaa_share = max(0, gross_haul - player_haul_share)
 
     # Settle haul shares via external:cargo-settlement (real market clearing, conservation preserved)
@@ -1926,7 +1955,6 @@ def execute_return_from_wreck(
         })
 
     # If Marigold Seven's probate cabin was left sealed, reward clean chain of custody!
-    worked = dict(json.loads(run["worked_json"] or "{}"))
     probate_note = ""
     if wreck["id"] == "marigold-seven" and "cabin-bulkhead" not in worked and len(worked) > 0:
         apply_capped_trust_gain(
@@ -1990,17 +2018,24 @@ def execute_return_from_wreck(
             },
         )
 
-    summary_parts = [
-        f"Second Thought docks at North Berths from {wreck['name']}.",
-        f"Gross haul: {gross_haul} scrip ({hw_val} hardware + {water_t}t water at {wm['propellant_price_scrip_per_t']} scrip/t).",
-        f"Your share ({share_pct}%{f' + {stipend} stipend' if stipend else ''}): {total_haul_pay} scrip.",
-    ]
+    if not did_work:
+        summary_parts = [
+            f"Second Thought docks at North Berths from {wreck['name']}.",
+            "No compartments were worked and nothing was hauled; no share or stipend was paid.",
+        ]
+    else:
+        summary_parts = [
+            f"Second Thought docks at North Berths from {wreck['name']}.",
+            f"Gross haul: {gross_haul} scrip ({hw_val} hardware + {water_t}t water at {wm['propellant_price_scrip_per_t']} scrip/t).",
+            f"Your share ({share_pct}%{f' + {stipend} stipend' if stipend else ''}): {total_haul_pay} scrip.",
+        ]
     if damage_paid > 0:
         summary_parts.append(f"Suit repair & clinic patch cost {damage_paid} scrip.")
     if probate_note:
         summary_parts.append(probate_note)
     summary_text = " ".join(summary_parts)
 
+    run_status = "completed" if did_work else "returned_empty"
     event_log.append(
         sim_time=after_time,
         event_type="salvage_run_completed",
@@ -2012,7 +2047,7 @@ def execute_return_from_wreck(
             "player_id": player_id,
             "wreck_id": wreck["id"],
             "wreck_name": wreck["name"],
-            "status": "completed",
+            "status": run_status,
             "gross_haul": gross_haul,
             "player_haul_pay": total_haul_pay,
             "sanaa_share": sanaa_share,
