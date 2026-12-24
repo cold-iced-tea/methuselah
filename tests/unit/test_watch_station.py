@@ -99,10 +99,20 @@ class TestFakeStation(unittest.TestCase):
         self.assertIsNotNone(detail)
         assert detail is not None
         self.assertEqual(detail["id"], pid)
-        self.assertIn("savings", detail)
+        self.assertIn("money", detail)
+        self.assertIn("deposit", detail)
+        self.assertIn("health", detail)
+        self.assertGreaterEqual(detail["health"], 0)
+        self.assertLessEqual(detail["health"], 100)
         self.assertIn("ties", detail)
+        self.assertIn("loans", detail)
         self.assertIn("recent_choices", detail)
         self.assertGreaterEqual(len(detail["recent_choices"]), 1)
+        self.assertIn("day", detail["recent_choices"][0])
+        self.assertIn("reason", detail["recent_choices"][0])
+        if detail["ties"]:
+            self.assertIn("to", detail["ties"][0])
+            self.assertIn("trust", detail["ties"][0])
         self.assertIsNone(st.person("missing-person-id"))
 
     def test_events_since_filters_and_caps(self) -> None:
@@ -152,6 +162,11 @@ class TestFakeStation(unittest.TestCase):
         snap = st.snapshot()
         self.assertEqual(snap["totals"]["population"], 5000)
         self.assertEqual(snap["cost"]["sim_minutes"], 43200)
+
+    def test_no_duplicate_names_with_written_residents(self) -> None:
+        st = Station.new(seed=1, residents=500, start=DEFAULT_START)
+        names = [p["name"].lower() for p in st.snapshot()["people"]]
+        self.assertEqual(names.count("tunde bhatt"), 1)
 
 
 if __name__ == "__main__":

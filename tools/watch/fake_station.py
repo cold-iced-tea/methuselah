@@ -363,21 +363,22 @@ class Station:
                 "savings": raw["savings"],
                 "shift_start": shift_start,
                 "shift_len": 8,
-                "health": round(rng.uniform(0.78, 0.99), 2),
+                "health": rng.randint(78, 100),
                 "ambition": rng.choice(AMBITIONS),
-                "skills": raw["skills"] or {rng.choice(SKILLS): rng.randint(1, 3)},
+                "skills": raw["skills"] or {rng.choice(SKILLS): rng.randint(250, 700)},
                 "ties": raw["ties"],
                 "leisure_place": rng.choice([p for p in LEISURE_PLACES if p in valid_places]),
                 "rent": next((r for hp, _, r in HOME_PLACES if hp == raw["home"]), 20),
                 "loan": 0,
+                "age": rng.randint(20, 62),
+                "written": True,
                 "reasons": [
                     {
-                        "time": start,
-                        "choice": "Kept current post" if emp_id else "Watching the Hiring Hall",
+                        "day": 0,
                         "reason": (
-                            f"Steady shift at {work_place} covers deck rent."
+                            f"Kept current post at {work_place}; steady shift covers deck rent."
                             if emp_id
-                            else "No matching opening yet; keeping savings tight."
+                            else "Watching the Hiring Hall; no matching opening yet."
                         ),
                     }
                 ],
@@ -392,6 +393,7 @@ class Station:
         emp_weights = [e["target_staff"] for e in employers]
         emp_map = {e["id"]: e for e in employers}
         valid_leisure = [p for p in LEISURE_PLACES if p in valid_places]
+        used_names = {p["name"].lower() for p in people}
 
         remaining = residents - len(people)
         for i in range(remaining):
@@ -400,6 +402,11 @@ class Station:
                 pid = f"{pid}x"
             used_ids.add(pid)
             name = f"{rng.choice(GIVEN_NAMES)} {rng.choice(FAMILY_NAMES)}"
+            for _ in range(12):
+                if name.lower() not in used_names:
+                    break
+                name = f"{rng.choice(GIVEN_NAMES)} {rng.choice(FAMILY_NAMES)}"
+            used_names.add(name.lower())
             home = rng.choices(home_choices, weights=home_weights, k=1)[0]
             rent = next((r for hp, _, r in HOME_PLACES if hp == home), 20)
             employed = rng.random() < 0.86
@@ -433,21 +440,22 @@ class Station:
                 "savings": savings,
                 "shift_start": shift_start,
                 "shift_len": 8,
-                "health": round(rng.uniform(0.68, 1.0), 2),
+                "health": rng.randint(68, 100),
                 "ambition": rng.choice(AMBITIONS),
-                "skills": {rng.choice(SKILLS): rng.randint(1, 4)},
+                "skills": {rng.choice(SKILLS): rng.randint(150, 800)},
                 "ties": [],
                 "leisure_place": rng.choice(valid_leisure),
                 "rent": rent,
                 "loan": loan,
+                "age": rng.randint(18, 58),
+                "written": False,
                 "reasons": [
                     {
-                        "time": start,
-                        "choice": f"Working at {emp_map[emp_id]['name']}" if emp_id else "Checking Hiring Hall boards",
+                        "day": 0,
                         "reason": (
-                            f"Pays {emp_map[emp_id]['wage']} scrip/day against {rent} scrip rent."
+                            f"Working at {emp_map[emp_id]['name']} ({emp_map[emp_id]['wage']} scrip/day vs {rent} rent)."
                             if emp_id
-                            else f"Savings cover {max(1, savings // max(1, rent + 10))} days without work."
+                            else f"Checking Hiring Hall boards; savings cover {max(1, savings // max(1, rent + 10))} days."
                         ),
                     }
                 ],
@@ -553,7 +561,7 @@ class Station:
             "money_out": 0,
             "initial_money": money_on_station,
             "defaults": 0,
-            "air_health": 0.94,
+            "air_health": 94.0,
             "events": events,
             "next_seq": 2,
             "cpu_seconds": 0.0,
@@ -645,9 +653,9 @@ class Station:
         if hour_idx % 6 == 0:
             parts = next((g for g in st["goods"] if g["id"] == "parts"), None)
             if parts and parts["stock"] > 500:
-                st["air_health"] = round(min(1.0, st["air_health"] + 0.004 - (0.006 if hour_idx % 24 == 0 else 0.0)), 3)
+                st["air_health"] = round(min(100.0, st["air_health"] + 0.4 - (0.6 if hour_idx % 24 == 0 else 0.0)), 1)
             else:
-                st["air_health"] = round(max(0.42, st["air_health"] - 0.015), 3)
+                st["air_health"] = round(max(42.0, st["air_health"] - 1.5), 1)
 
     def _daily_tick(self, at_minutes: int) -> None:
         st = self._state
@@ -720,9 +728,8 @@ class Station:
                         emp["staff"] = max(0, emp["staff"] - 1)
                         emp["openings"] = max(0, emp["target_staff"] - emp["staff"])
                         self._record_reason(
-                            p, time_iso,
-                            f"Left {emp['name']}",
-                            f"{emp['name']} missed payroll on day {day}.",
+                            p, day,
+                            f"Left {emp['name']}: missed payroll on day {day}.",
                         )
 
             # Rent transfer to landlord (or civic reserve).
@@ -735,9 +742,8 @@ class Station:
                 p["savings"] += rent * 5
                 p["loan"] += rent * 5
                 self._record_reason(
-                    p, time_iso,
-                    "Took a rent loan",
-                    f"Savings fell below {rent} scrip/day rent.",
+                    p, day,
+                    f"Took a rent loan of {rent * 5} scrip; savings fell below {rent} rent.",
                 )
 
             # Food transfer.
@@ -757,9 +763,8 @@ class Station:
                     st["defaults"] += 1
                     defaults_today += 1
                     self._record_reason(
-                        p, time_iso,
-                        "Defaulted on loan",
-                        "Could not meet the daily payment after covering food and rent.",
+                        p, day,
+                        "Defaulted on loan after covering food and rent.",
                     )
 
         # 3. Hiring & wage movement for employers with openings.
@@ -782,9 +787,8 @@ class Station:
                 choice["openings"] = max(0, choice["target_staff"] - choice["staff"])
                 hires_today += 1
                 self._record_reason(
-                    p, time_iso,
-                    f"Hired by {choice['name']}",
-                    f"Best open wage at {choice['wage']} scrip/day near {self._place_by_id[choice['place']]['name']}.",
+                    p, day,
+                    f"Hired by {choice['name']} at {choice['wage']} scrip/day near {self._place_by_id[choice['place']]['name']}.",
                 )
                 if hires_today <= 2:
                     self._add_event(
@@ -806,8 +810,8 @@ class Station:
             )
 
     @staticmethod
-    def _record_reason(person: dict[str, Any], time_iso: str, choice: str, reason: str) -> None:
-        person["reasons"].append({"time": time_iso, "choice": choice, "reason": reason})
+    def _record_reason(person: dict[str, Any], day: int, reason: str) -> None:
+        person["reasons"].append({"day": int(day), "reason": reason})
         if len(person["reasons"]) > 8:
             del person["reasons"][:-8]
 
@@ -1037,38 +1041,45 @@ class Station:
         ship_states = {s["id"]: self._ship_status(s, sim_minutes) for s in self._state["ships"]}
         live = self._person_live_state(p, sim_minutes, ship_states)
         emp = self._employer_by_id.get(p["employer"]) if p["employer"] else None
-        tie_info = []
-        for tid in p["ties"]:
-            tidx = self._person_index.get(tid)
-            if tidx is not None:
-                tp = self._state["people"][tidx]
-                tie_info.append({"id": tp["id"], "name": tp["name"], "relation": "tie"})
+        tie_info = [
+            {"to": tid, "kind": "tie", "trust": 25}
+            for tid in p["ties"]
+            if tid in self._person_index
+        ]
+        loans_info = (
+            [{"id": idx + 1, "remaining": p["loan"], "daily_payment": min(p["loan"], 12), "missed_days": 0}]
+            if p["loan"] > 0
+            else []
+        )
+        health_val = p["health"]
+        if isinstance(health_val, float) and health_val <= 1.5:
+            health_val = round(health_val * 100)
         return {
             "id": p["id"],
             "name": p["name"],
+            "age": p.get("age", 30),
+            "written": bool(p.get("written", False)),
             "home": p["home"],
-            "home_name": self._place_by_id.get(p["home"], {}).get("name", p["home"]),
             "place": live["place"],
             "to": live["to"],
             "arrives": live["arrives"],
             "doing": live["doing"],
             "employer": p["employer"],
-            "employer_name": emp["name"] if emp else None,
             "job_title": p["job_title"],
             "wage": emp["wage"] if emp else 0,
-            "savings": p["savings"],
-            "rent": p["rent"],
-            "loan": p["loan"],
-            "health": p["health"],
+            "money": p["savings"],
+            "deposit": 0,
+            "health": int(health_val),
+            "sick_days": 0,
+            "seeking": p["employer"] is None,
             "ambition": p["ambition"],
             "skills": dict(p["skills"]),
             "ties": tie_info,
-            "schedule": {
-                "shift_start_hour": p["shift_start"],
-                "shift_hours": p["shift_len"],
-                "work_place": p["work_place"],
-                "leisure_place": p["leisure_place"],
-            },
+            "owns_bot": False,
+            "bot_payments_left": 0,
+            "rent_arrears": 0,
+            "credit_score": 100 if p["loan"] == 0 else 75,
+            "loans": loans_info,
             "recent_choices": list(reversed(p["reasons"])),
         }
 
