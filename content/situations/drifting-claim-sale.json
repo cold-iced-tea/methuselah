@@ -73,6 +73,8 @@
     {
       "id": "inspect-prospectus",
       "label": "Check the orbital chart and prospectus for $claim with $broker at $exchange",
+      "talk_ask": ["prospectus", "orbital chart", "drift", "chart", "claim"],
+      "talk_says": "The prospectus and orbital chart for $claim are right up on the wall—ask if you want me to walk through the dates.",
       "lead_topics": ["prospectus", "drift", "orbital", "orbit", "chart"],
       "at": "$exchange",
       "with": "$broker",
@@ -89,6 +91,8 @@
     {
       "id": "pull-telemetry-docket",
       "label": "Ask $port_clerk at $port_office for the telemetry log on $claim",
+      "talk_ask": ["telemetry", "log", "docket", "rig", "ping", "gap"],
+      "talk_says": "I can pull the public telemetry log on $claim right here at the terminal if you want the exact outage date.",
       "lead_topics": ["telemetry", "rig", "uptime", "transmitting", "beacon"],
       "at": "$port_office",
       "with": "$port_clerk",
@@ -104,6 +108,8 @@
     {
       "id": "talk-holder-debt",
       "label": "Ask $holder at $bunks about selling the $claim stake",
+      "talk_ask": ["stake", "selling", "debt", "note", "escrow", "claim"],
+      "talk_says": "Ask straight if you want to know why I'm selling my stake in $claim before the end of the month.",
       "lead_topics": ["debt", "seizure", "receipts", "selling", "quick sale", "note due"],
       "at": "$bunks",
       "with": "$holder",
@@ -119,6 +125,8 @@
     {
       "id": "ask-berth-concession",
       "label": "Ask $liaison at $hiring_hall about dock capacity inquiries",
+      "talk_ask": ["concession", "dock capacity", "north berth", "off-world", "sale"],
+      "talk_says": "Keep your voice down—if you want to hear what off-world buyers are asking about dock capacity, ask me here.",
       "lead_topics": ["concession", "patrol", "off-world", "dock sale", "capacity"],
       "at": "$hiring_hall",
       "with": "$liaison",
@@ -150,6 +158,8 @@
     {
       "id": "file-claim-disclosure",
       "label": "File the drift cutoff and silent $rig notice with $escrow_clerk at $exchange",
+      "talk_ask": ["disclosure", "file notice", "drift cutoff", "silent rig", "amend", "escrow"],
+      "talk_says": "If you're filing the drift cutoff and silent $rig notice on $claim before escrow closes, put the disclosure on the desk and I'll attach it to the folder.",
       "at": "$exchange",
       "with": "$escrow_clerk",
       "if": [
@@ -167,6 +177,8 @@
     {
       "id": "publish-concession-inquiry",
       "label": "Post a public inquiry about the berth concession talk at $hiring_hall",
+      "talk_ask": ["inquiry", "publish", "public inquiry", "post", "concession", "patrol"],
+      "talk_says": "If you want to post a public inquiry on the berth concession talk here at $hiring_hall, say the word and I'll pin it to the board.",
       "at": "$hiring_hall",
       "with": "$liaison",
       "if": [
