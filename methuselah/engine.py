@@ -261,6 +261,34 @@ def _act_effects_are_irreversible(act_def: dict[str, Any], *, cost_money: int = 
     return False
 
 
+def _act_is_free_short_undoable(
+    act_def: dict[str, Any],
+    *,
+    cost_money: int = 0,
+    cost_minutes: int = 0,
+    notice: str | None = None,
+) -> bool:
+    """Return True ONLY when an action is genuinely free, short (<30m), has no warning,
+    and its effects only let the player observe/learn a fact without mutating world state,
+    ending a situation, or disclosing anything to another person.
+    """
+    if int(cost_money or 0) > 0 or int(cost_minutes or 0) >= 30 or bool(notice):
+        return False
+    if _act_effects_are_irreversible(act_def, cost_money=cost_money):
+        return False
+    effects = act_def.get("effects") or []
+    if not effects:
+        return False
+    for ef in effects:
+        if not isinstance(ef, dict):
+            return False
+        etype = str(ef.get("type") or "").replace("-", "_")
+        who = str(ef.get("who") or "$player")
+        if etype not in ("learn_fact", "fact_learned") or who != "$player":
+            return False
+    return True
+
+
 def _slugify_player_id(name: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", name.strip().lower()).strip("-")
     return slug or "player"
@@ -2261,6 +2289,8 @@ class Engine:
         improvised: bool = False,
         notice: str | None = None,
         irreversible: bool = False,
+        free_short_undoable: bool = False,
+        extra_fields: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         next_num = int(get_meta(self.conn, "next_proposal_num", "1") or "1")
         pid = f"prop-{next_num:04d}"
@@ -2294,6 +2324,12 @@ class Engine:
             out["notice"] = notice
         if irreversible:
             out["irreversible"] = True
+        if free_short_undoable:
+            out["free_short_undoable"] = True
+        if extra_fields:
+            for k, v in extra_fields.items():
+                if k not in out and v is not None:
+                    out[k] = v
         return project_output_for_viewer(self.conn, player_id, out, storyteller=False)
 
     def propose_pay(
@@ -2348,6 +2384,7 @@ class Engine:
                 summary=f"Pay {amount} scrip to {target_ref} for: {protect_player_text(reason)}",
                 params=pay_params,
                 cost={"money": amount, "minutes": 0},
+                extra_fields={"to": target_ref, "reason": protect_player_text(reason)},
             )
 
     def _validate_tell_live(
@@ -3596,6 +3633,7 @@ class Engine:
                 if berth_act is None:
                     raise
                 self._validate_berth_inspection_live(berth_act["ship_id"], player)
+                berth_mins = int(berth_act["cost"]["minutes"])
                 return self._create_proposal(
                     action_type="act",
                     summary=berth_act["label"],
@@ -3604,17 +3642,24 @@ class Engine:
                         "action_id": berth_act["id"],
                         "berth_ship_id": berth_act["ship_id"],
                         "label": berth_act["label"],
-                        "cost_minutes": int(berth_act["cost"]["minutes"]),
+                        "cost_minutes": berth_mins,
                     },
-                    cost={"money": 0, "minutes": int(berth_act["cost"]["minutes"])},
+                    cost={"money": 0, "minutes": berth_mins},
+                    free_short_undoable=(berth_mins < 30),
                 )
             label = render_prose(act.get("label", act["id"]), bindings, self.conn, player["id"])
+            fsu = _act_is_free_short_undoable(
+                act,
+                cost_money=cost_money,
+                cost_minutes=cost_minutes,
+            )
             return self._create_proposal(
                 action_type="act",
                 summary=label,
                 params={"situation_id": sit["id"], "action_id": act["id"]},
                 cost={"money": cost_money, "minutes": cost_minutes},
                 irreversible=_act_effects_are_irreversible(act, cost_money=cost_money),
+                free_short_undoable=fsu,
             )
 
     def propose_attempt(self, *, text: str, acts: list[dict[str, Any]]) -> dict[str, Any]:

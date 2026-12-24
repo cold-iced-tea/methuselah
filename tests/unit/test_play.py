@@ -136,18 +136,32 @@ class TestPlayHelpers(unittest.TestCase):
         self.assertFalse(quote_in_player_line(None, "Yes"))
 
     def test_stakes_classification_uses_only_proposal_data_never_words(self) -> None:
-        # Read-only act with scary English words in its ID/summary is STILL safe when irreversible=False!
+        # Read-only act with scary English words in its ID/summary is safe ONLY when engine sets free_short_undoable=True!
         safe_read = {
             "action": "act",
             "action_id": "inspect-report-audit-ethics-loan",
             "summary": "Read public ethics report and audit loan filing",
             "cost": {"money": 0, "minutes": 15},
             "irreversible": False,
+            "free_short_undoable": True,
         }
         s_safe = classify_proposal_stakes(safe_read)
         self.assertFalse(s_safe["irreversible"])
         self.assertFalse(s_safe["needs_agreement"])
         self.assertFalse(s_safe["always_wait_turn"])
+
+        # Without engine-set free_short_undoable=True, an act defaults to guarded & irreversible (inverted rule)!
+        unmarked_act = {
+            "action": "act",
+            "action_id": "file-ethics-audit",
+            "summary": "Submit the altered entry",
+            "cost": {"money": 0, "minutes": 15},
+        }
+        s_unmarked = classify_proposal_stakes(unmarked_act)
+        self.assertTrue(s_unmarked["irreversible"])
+        self.assertTrue(s_unmarked["needs_agreement"])
+        self.assertTrue(s_unmarked["needs_verifier"])
+        self.assertTrue(s_unmarked["always_wait_turn"])
 
         # Benign-worded act with irreversible=True IS flagged risky and always_wait_turn!
         mutating_act = {
@@ -972,6 +986,94 @@ class TestPlaySession(unittest.TestCase):
         self.assertTrue(r_ref.ok)
         self.assertIn("<ENGINE_REFUSAL>", ref_model.prompts[1])
         self.assertIn("Insufficient funds", ref_model.prompts[1])
+
+    def test_seventh_review_finding_02_inverted_consent_and_two_gaps(self) -> None:
+        """Finding 2: default-guarded consent, Gap 1 (verifier sees last storyteller line), Gap 2 (per-payee pay keys)."""
+        from tools.play import proposal_key
+
+        # Gap 1: build_verifier_prompt includes storyteller's last message
+        pay_dov = {
+            "action": "pay",
+            "to": "Dov Amadi",
+            "summary": "Pay 6 scrip to Dov Amadi for: tool deposit",
+            "cost": {"money": 6, "minutes": 0},
+        }
+        pay_wanjiru = {
+            "action": "pay",
+            "to": "Wanjiru Lindqvist",
+            "summary": "Pay 6 scrip to Wanjiru Lindqvist for: bowl of noodles",
+            "cost": {"money": 6, "minutes": 0},
+        }
+        vp = build_verifier_prompt(
+            pay_dov,
+            "Sure, sounds good!",
+            last_storyteller_line="Wanjiru asks whether you want extra chili oil on your noodles.",
+        )
+        self.assertIn("STORYTELLER'S LAST MESSAGE TO THE PLAYER:", vp)
+        self.assertIn("extra chili oil", vp)
+
+        # Gap 2: Two payments of the same size to different people have DIFFERENT proposal_key and diff cleanly!
+        self.assertNotEqual(proposal_key(pay_wanjiru), proposal_key(pay_dov))
+        self.assertEqual(proposal_key(pay_wanjiru), "pay:wanjiru-lindqvist:6")
+        self.assertEqual(proposal_key(pay_dov), "pay:dov-amadi:6")
+        diffs = diff_proposal_terms(proposal_terms_snapshot(pay_wanjiru), proposal_terms_snapshot(pay_dov))
+        self.assertTrue(any("recipient changed" in d for d in diffs), diffs)
+
+        # Opening 6-scrip Wanjiru terms MUST NOT unlock an unshown 6-scrip payment to Tunde in PlaySession!
+        v_rec = ScriptedVerifier(default="yes")
+        save2 = self.scratch / "finding-02-gaps.db"
+        m2 = ScriptedModel([
+            {"commands": [], "narration": "Tunde asks if you like the morning broth here."},
+            {
+                "commands": [
+                    ["pay", "tunde-bhatt", "6", "--for", "mystery fee"],
+                    ["confirm", "prop-0001", "--agree", "Sure, sounds good"],
+                ],
+                "narration": None,
+            },
+            {"commands": [], "narration": "That would cost six scrip to Tunde—want to pay him?"},
+        ])
+        sess2 = PlaySession(save2, model_fn=m2, verifier_fn=v_rec)
+        sess2.start_new(seed=1, player_name="Alex", clock_mode="test")
+        sess2.bridge.run_narrator_command(["talk", "loader", "--act", "ask", "--topic", "hello"])
+        r1 = sess2.run_turn("I nod at Tunde.")
+        self.assertTrue(r1.ok)
+        r2 = sess2.run_turn("Sure, sounds good.")
+        self.assertTrue(r2.ok)
+        # Confirm was blocked because Tunde's 6-scrip price was NEVER shown (Wanjiru's 6-scrip bowl doesn't match Tunde!)
+        self.assertTrue(
+            any(cr.get("blocked_by_runner") and cr.get("command", [""])[0] == "confirm" for cr in r2.commands_run),
+            r2.commands_run,
+        )
+
+        # When verifying a real pending proposal on Turn 3, verifier receives `last_storyteller_line` from Turn 2!
+        m3 = ScriptedModel([
+            {"commands": [["confirm", "prop-0001", "--agree", "Yes, pay Tunde"]], "narration": None},
+            {"commands": [], "narration": "Paid Tunde six scrip."},
+        ])
+        sess2.model_fn = m3
+        r3 = sess2.run_turn("Yes, pay Tunde.")
+        self.assertTrue(r3.ok)
+        self.assertEqual(len(v_rec.calls), 1)
+        self.assertIn("six scrip to Tunde", v_rec.calls[0]["proposal"].get("last_storyteller_line", ""))
+
+        # Direct commands: newly guarded commands + unknown commands fail closed; read-only commands pass
+        for cmd in (
+            ["promise", "break", "prom-0001"],
+            ["promise", "keep", "prom-0001"],
+            ["request", "fail", "req-1"],
+            ["request", "refuse", "req-1"],
+            ["apprentice", "end", "appr-1"],
+            ["apprentice", "train", "appr-1"],
+            ["course", "drill", "vacuum-safety-cert"],
+            ["course", "exam", "vacuum-safety-cert"],
+            ["future_mutating_cmd", "do_thing"],
+        ):
+            ok_d, _ = check_direct_command_allowed(cmd, "No, wait.", agree_quote=None, verifier_fn=v_rec)
+            self.assertFalse(ok_d, f"Expected direct command {cmd} to fail closed")
+        for safe_cmd in (["look"], ["people"], ["job", "list"], ["course", "list"], ["request", "list"], ["wait", "15m"]):
+            ok_s, _ = check_direct_command_allowed(safe_cmd, "Just checking.", agree_quote=None, verifier_fn=None)
+            self.assertTrue(ok_s, f"Expected safe command {safe_cmd} allowed without verifier")
 
 
 if __name__ == "__main__":
