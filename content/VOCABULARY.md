@@ -261,15 +261,18 @@ berths auto-exposed from `content/ships/*.json`):
   - `gossip`: list of `>= 1` entries `{"ask": [...], "says": "...",
     "accurate": <bool>, "trust_min": <int>}` — harmless, may be wrong, never
     hints at a situation or hidden fact.
-- `requests`: list of `>= 1` small personal requests or offers tied to the
-  resident's life and schedule that a player can do, refuse, or fail:
+- `requests`: list of `>= 0` small personal favours tied to the resident's life
+  and schedule (most residents keep `requests: []` — strangers are not offered
+  errands by everyone). Pay stays a modest favour (`reward.money <= 12`, net
+  `reward.money - cost.money <= 8`); trust and later scenes carry the value:
   - `id`: unique kebab-case ID.
   - `title`: short player-facing title.
   - `when_active`: `{"days": [...], "from": "HH:MM", "to": "HH:MM", "place": "<place_id>"}`.
   - `pitch`: how they raise it themselves.
-  - `ask_player`: a question they ask the player (remembered if answered).
+  - `ask_player`: optional question they ask the player (`""` allowed; avoid
+    formulaic binary questions).
   - `cost`: `{"money": <int >= 0>, "minutes": <int >= 0>}`.
-  - `reward`: `{"money": <int >= 0>, "trust_delta": <int>}`.
+  - `reward`: `{"money": <int >= 0, <= 12>, "trust_delta": <int>}`.
   - `outcomes`: `{"done": "...", "refused": "...", "failed": "..."}` in voice.
 - **Safe invention subjects (`free`)**: `talk` may return the same fixed list
   for every resident (so it reveals nothing):
