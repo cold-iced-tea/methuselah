@@ -555,6 +555,67 @@ def on_person_boards_ship_shifts(
     )
 
 
+def _player_committed_to_request(
+    conn: sqlite3.Connection,
+    *,
+    player_id: str,
+    npc_id: str,
+    request_id: str,
+    rd: dict[str, Any],
+) -> bool:
+    """Return True only when this player has actually accepted/committed to a raised errand.
+
+    Merely hearing an NPC mention an errand in passing must NEVER trigger bedtime/wait warnings.
+    Counts as committed if:
+      - a pending `request_do` proposal exists for this request_id, OR
+      - the player holds an open promise to this NPC, OR
+      - this is step >= 2 of a thread where the player already completed/failed an earlier step.
+    """
+    exp = conn.execute(
+        """
+        SELECT status, seen_via FROM player_request_log
+        WHERE player_id = ? AND request_id = ? LIMIT 1
+        """,
+        (player_id, request_id),
+    ).fetchone()
+    if exp is None or str(exp["status"]) != "raised":
+        return False
+
+    # 1. Pending proposal for this request_id
+    for prow in conn.execute(
+        "SELECT params_json FROM proposals WHERE status = 'pending' AND action_type = 'request_do'"
+    ).fetchall():
+        try:
+            pp = json.loads(prow["params_json"] or "{}")
+            if str(pp.get("request_id") or "") == request_id:
+                return True
+        except (ValueError, TypeError):
+            continue
+
+    # 2. Open promise from player to this NPC
+    prom = conn.execute(
+        "SELECT 1 FROM promises WHERE promiser_id = ? AND promisee_id = ? AND status = 'open' LIMIT 1",
+        (player_id, npc_id),
+    ).fetchone()
+    if prom is not None:
+        return True
+
+    # 3. Step >= 2 of a thread where this player actively engaged in an earlier step
+    if int(rd.get("step", 1) or 1) >= 2:
+        prior = conn.execute(
+            """
+            SELECT 1 FROM player_request_log
+            WHERE player_id = ? AND person_id = ? AND status IN ('done', 'failed')
+            LIMIT 1
+            """,
+            (player_id, npc_id),
+        ).fetchone()
+        if prior is not None:
+            return True
+
+    return False
+
+
 def active_commitments_summary(
     conn: sqlite3.Connection,
     player_id: str,
@@ -683,7 +744,7 @@ def active_commitments_summary(
             }
         )
 
-    # 4. Raised life-thread steps in progress
+    # 4. Raised life-thread steps in progress (ONLY when actually accepted/committed by this player!)
     from methuselah.details_and_requests import find_request_by_id, is_request_active_now
 
     for rrow in conn.execute(
@@ -695,6 +756,10 @@ def active_commitments_summary(
             continue
         npc_row, rd = found
         if npc_row["status"] != "alive":
+            continue
+        if not _player_committed_to_request(
+            conn, player_id=player_id, npc_id=str(npc_row["id"]), request_id=rid, rd=rd
+        ):
             continue
         drift_ev = conn.execute(
             "SELECT due_time FROM due_events WHERE id = ? AND status = 'pending' LIMIT 1",
@@ -973,7 +1038,7 @@ def commitments_at_risk(
                 }
             )
 
-    # 4. Raised life-thread step in progress (drift timer OR active schedule window)
+    # 4. Raised life-thread step in progress (ONLY when actually accepted/committed by this player!)
     from methuselah.details_and_requests import find_request_by_id, is_request_active_now
 
     for rrow in conn.execute(
@@ -985,6 +1050,10 @@ def commitments_at_risk(
             continue
         npc_row, rd = found
         if npc_row["status"] != "alive":
+            continue
+        if not _player_committed_to_request(
+            conn, player_id=player_id, npc_id=str(npc_row["id"]), request_id=rid, rd=rd
+        ):
             continue
         npc_tok = person_ref_token(str(npc_row["id"]))
         title = str(rd.get("title") or rid)

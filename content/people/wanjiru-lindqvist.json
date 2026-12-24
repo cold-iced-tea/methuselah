@@ -64,7 +64,7 @@
         "sun"
       ],
       "from": "00:00",
-      "to": "05:30",
+      "to": "05:00",
       "place": "middle-rings-plaza",
       "activity": "Sleeping at home"
     },
@@ -78,8 +78,8 @@
         "sat",
         "sun"
       ],
-      "from": "05:30",
-      "to": "06:00",
+      "from": "05:00",
+      "to": "05:30",
       "place": "middle-rings-plaza",
       "activity": "Transit to Wanjiru's Counter"
     },
@@ -93,7 +93,7 @@
         "sat",
         "sun"
       ],
-      "from": "06:00",
+      "from": "05:30",
       "to": "15:00",
       "place": "wanjiru-counter",
       "activity": "Running the noodle counter and credit slate",
@@ -110,7 +110,7 @@
         "sun"
       ],
       "from": "15:00",
-      "to": "19:30",
+      "to": "21:30",
       "place": "wanjiru-counter",
       "activity": "Evening counter service and bookkeeping",
       "seen_as": "Wiping the counter and totaling a small slate"
@@ -125,9 +125,9 @@
         "sat",
         "sun"
       ],
-      "from": "19:30",
-      "to": "20:00",
-      "place": "wanjiru-counter",
+      "from": "21:30",
+      "to": "22:00",
+      "place": "middle-rings-plaza",
       "activity": "Transit to Middle Rings Plaza"
     },
     {
@@ -140,10 +140,10 @@
         "sat",
         "sun"
       ],
-      "from": "20:00",
+      "from": "22:00",
       "to": "24:00",
       "place": "middle-rings-plaza",
-      "activity": "Off shift at home"
+      "activity": "Evening rest at home"
     }
   ],
   "knows": [],

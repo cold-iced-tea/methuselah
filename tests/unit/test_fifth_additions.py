@@ -40,8 +40,8 @@ class FifthAdditionsTests(unittest.TestCase):
             am_ids = {p["id"] for p in look_am["people"]}
             self.assertIn("wanjiru-lindqvist", am_ids)
 
-            # Wait 14h -> 20:50: Wanjiru is off shift at middle-rings-plaza (computed, no routine move event logged)
-            eng.wait("14h", through=True)
+            # Wait 15h -> 21:50: Wanjiru is off shift at middle-rings-plaza (computed, no routine move event logged)
+            eng.wait("15h", through=True)
             look_pm = eng.look(storyteller=True)
             pm_ids = {p["id"] for p in look_pm["people"]}
             self.assertNotIn("wanjiru-lindqvist", pm_ids)

@@ -34,7 +34,9 @@ from methuselah.clock import (
     weekday_and_minutes,
 )
 from methuselah.events import EventLog
+from methuselah.gateways import pay_or_charge
 from methuselah.knowledge import get_attribute
+from methuselah.ledger import account_balance
 from methuselah.operations import RefusalError
 from methuselah.records import all_active_public_record_board_entries
 from methuselah.world import get_meta
@@ -182,7 +184,9 @@ def _evaluate_posting_state(
                 "status": "happening_now" if happening else "active",
                 "active": True,
                 "happening_now": happening,
-                "claimable": False,
+                "claimable": bool(spec.get("claimable")),
+                "price_scrip": int(spec.get("price_scrip", 0) or 0),
+                "repeatable": bool(spec.get("repeatable")),
                 "target_place": target_place,
                 "at_place_cue": str(spec.get("at_place_cue") or ""),
                 "text": str(spec.get("text") or ""),
@@ -223,6 +227,8 @@ def _evaluate_posting_state(
             "active": True,
             "happening_now": bool(spec.get("at_place_cue")),
             "claimable": bool(spec.get("claimable")),
+            "price_scrip": int(spec.get("price_scrip", 0) or 0),
+            "repeatable": bool(spec.get("repeatable")),
             "target_place": target_place,
             "at_place_cue": str(spec.get("at_place_cue") or ""),
             "text": str(spec.get("text") or ""),
@@ -375,6 +381,8 @@ def build_board_for_place(
             card["target_place"] = str(it["target_place"])
         if it.get("claimable"):
             card["claimable"] = True
+            if int(it.get("price_scrip") or 0) > 0:
+                card["price_scrip"] = int(it["price_scrip"])
         return card
 
     for it in claimed_or_resolved:
@@ -466,6 +474,8 @@ def visible_board_items_at_place(
         }
         if ev.get("claimable"):
             item["claimable"] = True
+            if int(ev.get("price_scrip") or 0) > 0:
+                item["price_scrip"] = int(ev["price_scrip"])
         out.append(item)
     return out
 
@@ -496,15 +506,51 @@ def claim_board_item(
         raise RefusalError(ev["text"])
     if not ev.get("claimable"):
         raise RefusalError(f"'{spec.get('title')}' cannot be taken directly off the shelf here.")
+    if spec.get("schedule_kind") in ("daily", "weekly", "once") and not ev.get("happening_now"):
+        raise RefusalError(f"'{spec.get('title')}' is not set out right now; check its posted hours.")
+
+    price = int(spec.get("price_scrip", 0) or 0)
+    if price > 0:
+        bal = account_balance(conn, str(player_row["id"]))
+        if bal < price:
+            raise RefusalError(f"Insufficient funds: have {bal} scrip, need {price} scrip")
+        pay_or_charge(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            from_account=str(player_row["id"]),
+            to_account="civic:treasury",
+            amount=price,
+            description=f"Board listing: {spec.get('title') or spec['id']}",
+            entry_type="payment",
+            actor_id=str(player_row["id"]),
+            location_id=target_place,
+        )
 
     player_name = str(player_row["name"])
+    item_label = str(spec.get("item_label") or spec.get("title") or spec["id"])
     claim_val = {
         "claimed_by": player_name,
         "claimed_by_id": str(player_row["id"]),
         "claimed_at": sim_time,
         "place_id": target_place,
         "place_name": target_name,
+        "paid": price,
+        "item_label": item_label,
     }
+    if not bool(spec.get("repeatable")):
+        event_log.append(
+            sim_time=sim_time,
+            event_type="attribute_set",
+            actor_id=str(player_row["id"]),
+            location_id=target_place,
+            visibility="public",
+            payload={
+                "subject_id": "world",
+                "key": f"board_claim:{spec['id']}",
+                "value": claim_val,
+            },
+        )
     event_log.append(
         sim_time=sim_time,
         event_type="attribute_set",
@@ -512,11 +558,19 @@ def claim_board_item(
         location_id=target_place,
         visibility="public",
         payload={
-            "subject_id": "world",
-            "key": f"board_claim:{spec['id']}",
-            "value": claim_val,
+            "subject_id": str(player_row["id"]),
+            "key": f"board_owned:{spec['id']}",
+            "value": {
+                "id": str(spec["id"]),
+                "title": str(spec.get("title") or spec["id"]),
+                "item_label": item_label,
+                "paid": price,
+                "claimed_at": sim_time,
+                "place_id": target_place,
+            },
         },
     )
+    paid_bit = f" for {price} scrip" if price > 0 else ""
     event_log.append(
         sim_time=sim_time,
         event_type="notice_observed",
@@ -524,16 +578,24 @@ def claim_board_item(
         location_id=target_place,
         visibility="public",
         payload={
-            "text": f"Picked up '{spec['title']}' at {target_name}.",
+            "text": f"Claimed '{item_label}' at {target_name}{paid_bit}.",
             "board_item_id": str(spec["id"]),
         },
+    )
+    card_bit = (
+        " The shelf remains stocked for other readers."
+        if bool(spec.get("repeatable"))
+        else " The board card now notes you took it."
     )
     return {
         "claimed": True,
         "id": str(spec["id"]),
         "title": str(spec["title"]),
+        "item_label": item_label,
+        "paid": price,
+        "balance": account_balance(conn, str(player_row["id"])),
         "place": target_place,
         "place_name": target_name,
         "time": sim_time,
-        "summary": f"You picked up '{spec['title']}' at {target_name}. The board card now notes you took it.",
+        "summary": f"You claimed '{item_label}' at {target_name}{paid_bit}.{card_bit}",
     }

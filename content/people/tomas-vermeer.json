@@ -80,7 +80,7 @@
         "sun"
       ],
       "from": "07:30",
-      "to": "17:00",
+      "to": "19:00",
       "place": "port-office",
       "activity": "Reviewing safety inspections and berth clearances",
       "seen_as": "Flipping through carbon dockets behind the glass"
@@ -95,9 +95,9 @@
         "sat",
         "sun"
       ],
-      "from": "17:00",
-      "to": "17:30",
-      "place": "port-office",
+      "from": "19:00",
+      "to": "19:30",
+      "place": "middle-rings-plaza",
       "activity": "Transit to Middle Rings Plaza"
     },
     {
@@ -110,7 +110,7 @@
         "sat",
         "sun"
       ],
-      "from": "17:30",
+      "from": "19:30",
       "to": "24:00",
       "place": "middle-rings-plaza",
       "activity": "Evening at home"

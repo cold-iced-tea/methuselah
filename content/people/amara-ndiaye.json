@@ -500,7 +500,7 @@
       "ask_player": "What's the oddest thing you hauled across a port before landing here?",
       "cost": {
         "money": 0,
-        "minutes": 15
+        "minutes": 10
       },
       "reward": {
         "money": 4,

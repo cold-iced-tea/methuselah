@@ -293,8 +293,9 @@ class TestCommitmentsProtection(unittest.TestCase):
             eng.new_campaign(seed=1, player_name="Nora", clock_mode="test", sealed=True)
             eng.wait("90m", through=True)  # 08:20
             eng.move("docks-concourse")
-            # Talk to Amara Ndiaye to raise amara-lift-parcel-swap (active until 18:30 at docks-concourse, drift timer pending)
+            # Talk to Amara Ndiaye to raise amara-lift-parcel-swap and commit to it via a promise/proposal
             eng.talk("satchel", act="ask", topic="need any help?")
+            eng.propose_request_do("amara-lift-parcel-swap")
             # Waiting 11h jumps from ~08:25 to ~19:25 -> misses her open window, which closes at 18:30!
             w_risk = eng.commitments(for_wait="11h")
             self.assertTrue(
@@ -302,10 +303,12 @@ class TestCommitmentsProtection(unittest.TestCase):
                 w_risk,
             )
 
-            # Also check drift timer warning for a raised root life-thread step (e.g. wanjiru-dried-chili or petra-chalk-sticks)
+            # Also check drift timer warning for an accepted root life-thread step (petra-chalk-sticks)
             eng.move("repair-yard")
             eng.talk("petra-solis", act="ask", topic="need any help?")
-            # Raised favours drift after 38 days, so waiting 45 days loses them.
+            pp_petra = eng.propose_promise_add(to_person="petra-solis", text="Fetch chalk sticks for Repair Yard")
+            eng.confirm(pp_petra["proposal_id"], by_player="promised to help Petra with chalk sticks")
+            # Accepted favours drift after 38 days, so waiting 45 days loses them.
             d_risk = eng.commitments(for_wait="45d")
             self.assertTrue(
                 any(r["kind"] == "life_thread" for r in d_risk["at_risk"]),

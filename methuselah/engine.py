@@ -2677,26 +2677,37 @@ class Engine:
                         f"Bunk lodging costs {rate} scrip per night; pay an exact multiple of {rate} with --nights (e.g. {rate} for 1 night)."
                     )
 
+            # 1b. Deck 1 bot-rental kiosk rentals & battery swaps (22/40/4 scrip) — check BEFORE course matcher
+            # so paying Emeka 22 scrip for a 4h loader-bot shift is not mistaken for bot-operator-check enrollment.
+            from methuselah.lodging import resolve_kiosk_purchase
+
+            kiosk_plan = (
+                resolve_kiosk_purchase(self.conn, to_account=acc_id, amount=amount, reason=reason)
+                if lodging_plan is None
+                else None
+            )
+
             # 2. Course / certificate payment -> convert to real `course enroll` or refuse with the right command.
             reason_low = (reason or "").strip().lower()
             matched_course: dict[str, Any] | None = None
-            for cid, cdef in courses_mod.course_catalog(self.conn).items():
-                cname_low = str(cdef.get("name") or "").lower()
-                c_tokens = [
-                    cid.replace("-", " "),
-                    cname_low,
-                ]
-                if cid == "vacuum-safety-cert":
-                    c_tokens.extend(["vacuum safety", "vacuum cert", "suit drill", "safety certificate"])
-                elif cid == "bot-operator-check":
-                    c_tokens.extend(["bot operator", "loader-bot", "bot check"])
-                elif cid == "medical-fitness-stamp":
-                    c_tokens.extend(["medical fitness", "medical stamp", "fitness stamp"])
-                elif cid == "piloting-ticket":
-                    c_tokens.extend(["piloting ticket", "pilot ticket"])
-                if any(tok and tok in reason_low for tok in c_tokens):
-                    matched_course = cdef
-                    break
+            if kiosk_plan is None:
+                for cid, cdef in courses_mod.course_catalog(self.conn).items():
+                    cname_low = str(cdef.get("name") or "").lower()
+                    c_tokens = [
+                        cid.replace("-", " "),
+                        cname_low,
+                    ]
+                    if cid == "vacuum-safety-cert":
+                        c_tokens.extend(["vacuum safety", "vacuum cert", "suit drill", "safety certificate"])
+                    elif cid == "bot-operator-check":
+                        c_tokens.extend(["bot operator", "loader-bot", "bot check"])
+                    elif cid == "medical-fitness-stamp":
+                        c_tokens.extend(["medical fitness", "medical stamp", "fitness stamp"])
+                    elif cid == "piloting-ticket":
+                        c_tokens.extend(["piloting ticket", "pilot ticket"])
+                    if any(tok and tok in reason_low for tok in c_tokens):
+                        matched_course = cdef
+                        break
             if matched_course is not None:
                 cid = str(matched_course["id"])
                 c_price = int(matched_course["price"])
@@ -2781,12 +2792,12 @@ class Engine:
             if bal < amount:
                 raise RefusalError(f"Insufficient funds: have {bal} scrip, need {amount}")
 
-            # 5. If this is neither lodging nor a meal/drink from a food vendor, warn clearly that it buys only goodwill!
+            # 5. If this is neither lodging, kiosk rental/swap, nor a meal/drink from a food vendor, warn clearly that it buys only goodwill!
             is_food_purchase = _is_food_vendor(self.conn, acc_id) and bool(
                 _MEAL_FOOD_RE.search(reason or "") or _DRINK_ONLY_RE.search(reason or "")
             )
             goodwill_notice: str | None = None
-            if lodging_plan is None and not is_food_purchase:
+            if lodging_plan is None and kiosk_plan is None and not is_food_purchase:
                 goodwill_notice = (
                     "Goodwill transfer only: this payment buys no course, lodging, lesson, repair, passage, "
                     "or engine service—only goodwill. Tell the player plainly before confirming."
@@ -2802,6 +2813,8 @@ class Engine:
                 pay_params["product"] = product
             elif lodging_plan is not None:
                 pay_params["product"] = "lodging"
+            elif kiosk_plan is not None:
+                pay_params["product"] = kiosk_plan["product"]
             if nights is not None:
                 pay_params["nights"] = nights
             target_ref = person_ref_token(_person["id"]) if _person is not None else target_label
@@ -4390,13 +4403,43 @@ class Engine:
 
     def _match_berth_inspection(self, query: str, player_id: str, place_id: str, sim_time: str) -> dict[str, Any] | None:
         q_low = query.strip().lower()
+        cands = list_berth_inspection_actions(self.conn, player_id=player_id, place_id=place_id, sim_time=sim_time)
+        # 1. Exact action ID match first
+        for cand in cands:
+            if cand["id"].lower() == q_low:
+                return cand
+        # Never fuzzy-match a specific inspect-hull-<ship> ID onto a different ship!
+        if q_low.startswith("inspect-hull-"):
+            return None
+
+        # 2. If the player named a specific ship from the world, ONLY allow matching that ship
+        all_ships = self.conn.execute("SELECT id, name FROM ships").fetchall()
+        named_ship_ids: set[str] = set()
+        for sr in all_ships:
+            sid = str(sr["id"]).lower()
+            sname = str(sr["name"] or "").strip().lower()
+            if sid in q_low or (sname and sname in q_low):
+                named_ship_ids.add(sid)
+        if named_ship_ids:
+            for cand in cands:
+                if str(cand.get("ship_id") or "").lower() in named_ship_ids:
+                    return cand
+            return None
+
+        # 3. General hull check without naming another ship (strip generic words before fuzzy match)
+        generic_hull = {"inspect", "hull", "cargo", "door", "ship", "berth", "check", "seal", "look", "over", "the", "for"}
         q_toks = _normalize_action_tokens(q_low)
-        for cand in list_berth_inspection_actions(self.conn, player_id=player_id, place_id=place_id, sim_time=sim_time):
-            if cand["id"].lower() == q_low or q_low in cand["label"].lower():
+        q_specific = q_toks - generic_hull
+        for cand in cands:
+            if q_low in cand["label"].lower():
                 return cand
-            hay_toks = _normalize_action_tokens(f"{cand['id']} {cand['label']} cargo door hull")
-            if q_toks and (len(q_toks & hay_toks) >= 2 or (q_toks <= hay_toks and len(q_toks) >= 1)):
-                return cand
+            if q_specific:
+                ship_toks = _normalize_action_tokens(f"{cand['id']} {cand['label']}") - generic_hull
+                if q_specific <= ship_toks or len(q_specific & ship_toks) >= 2:
+                    return cand
+        # Single berthed ship at this berth and pure generic "inspect hull" / "inspect" query
+        if len(cands) == 1 and q_toks and not q_specific and (q_toks & {"inspect", "hull", "door", "seal"}):
+            return cands[0]
         return None
 
     def _validate_berth_inspection_live(
@@ -5204,13 +5247,19 @@ class Engine:
                 )
 
             elif atype == "request_do":
+                from methuselah.details_and_requests import request_action_places
+
                 req_id = str(params["request_id"])
                 found = find_request_by_id(self.conn, req_id)
                 if found is None:
                     raise RefusalError("Unknown request")
                 npc_row, rd = found
                 npc_loc, _ = effective_person_location(self.conn, npc_row, now)
-                if npc_row["status"] != "alive" or npc_loc != player["location_id"]:
+                fetch_places = request_action_places(self.conn, rd)
+                at_fetch_place = str(player["location_id"]) in fetch_places
+                if npc_row["status"] != "alive" or npc_row["ship_id"] is not None:
+                    raise RefusalError("The person who made that request is no longer here")
+                if npc_loc != player["location_id"] and not at_fetch_place:
                     raise RefusalError("The person who made that request is no longer here")
                 exp = player_request_exposure(self.conn, player["id"], req_id)
                 if exp is None or exp["seen_via"] not in ("raised", "noticed"):
@@ -5772,7 +5821,7 @@ class Engine:
             if wst is not None and wst["status"] in TERMINAL_REQUEST_STATUSES:
                 raise RefusalError(f"That favour is already {wst['status']}.")
             npc_loc, _ = effective_person_location(self.conn, npc_row, now)
-            if npc_row["status"] != "alive":
+            if npc_row["status"] != "alive" or npc_row["ship_id"] is not None:
                 raise RefusalError(
                     resolve_person_tokens(
                         self.conn,
@@ -5780,7 +5829,11 @@ class Engine:
                         f"{person_ref_token(str(npc_row['id']))} is no longer here to take that back.",
                     )
                 )
-            if npc_loc != player["location_id"]:
+            from methuselah.details_and_requests import request_action_places
+
+            fetch_places = request_action_places(self.conn, rd)
+            at_fetch_place = str(player["location_id"]) in fetch_places
+            if npc_loc != player["location_id"] and not at_fetch_place:
                 pl_row = self.conn.execute("SELECT name FROM places WHERE id = ?", (npc_loc,)).fetchone()
                 npc_place_name = str(pl_row["name"]) if pl_row is not None else str(npc_loc)
                 walk_hint = ""

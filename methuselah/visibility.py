@@ -1286,6 +1286,9 @@ def _check_action_visibility_and_preconditions(
 
     # Never allow an unpointed hidden-fact lead to be confirmed or discovered by guessing a lucky
     # action search phrase or action ID before anything in play has pointed to it.
+    # For public wall-boards/terminals (`with_id is None`, like Repair Yard's board or Port Office's
+    # terminal), they are never LISTED in `scene.actions` until pointed, but explicit inspection is
+    # allowed once the player already knows any fact about that ship/entity (e.g. the public berth ad).
     if not at_confirm and is_lead_action(act, bindings, viewer_id):
         if not is_lead_pointed(conn, action=act, bindings=bindings, player_id=viewer_id, place_id=place_id):
             target_fids = _extract_unlearned_target_facts(act.get("if", []), bindings, viewer_id)
@@ -1300,7 +1303,29 @@ def _check_action_visibility_and_preconditions(
                 for fid in target_fids
             )
             if has_hidden_target:
-                raise RefusalError("Unknown action")
+                allow_public_board = False
+                if with_id is None:
+                    place_ids = {str(r["id"]) for r in conn.execute("SELECT id FROM places").fetchall()}
+                    target_entities: set[str] = set()
+                    for fid in target_fids:
+                        fr = conn.execute("SELECT about_json FROM facts WHERE id = ?", (fid,)).fetchone()
+                        if fr is not None:
+                            target_entities.update(set(json.loads(fr["about_json"] or "[]")) - place_ids)
+                    if target_entities:
+                        for kr in conn.execute(
+                            """
+                            SELECT f.about_json FROM knowledge_claims c
+                            JOIN facts f ON f.id = c.fact_id
+                            WHERE c.person_id = ?
+                            """,
+                            (viewer_id,),
+                        ).fetchall():
+                            k_ents = set(json.loads(kr["about_json"] or "[]")) - place_ids
+                            if k_ents & target_entities:
+                                allow_public_board = True
+                                break
+                if not allow_public_board:
+                    raise RefusalError("Unknown action")
 
     # Finding 13: One disclosure rule across talk and equivalent actions.
     if not _action_disclosure_allowed(conn, act, bindings, viewer_id=viewer_id):
@@ -3102,6 +3127,60 @@ def _build_available_here(
                 }
             )
 
+    # 4b. Deck 1 bot-rental kiosk rentals & suit battery swaps (when clerk is on duty)
+    from methuselah.lodging import _is_kiosk_clerk
+
+    for pid, prow in sorted(present_rows.items()):
+        if _is_kiosk_clerk(conn, pid) and str(prow["job_place_id"] or "") == place_id:
+            _, k_act = effective_person_location(conn, prow, sim_time)
+            if "sleeping" in str(k_act or "").lower():
+                continue
+            target = _cmd_person(pid)
+            items.append(
+                {
+                    "kind": "rental",
+                    "name": "4-hour loader-bot shift rental",
+                    "with": person_ref_token(pid),
+                    "price_scrip": 22,
+                    "duration": "4h",
+                    "command": ["pay", target, "22", "--for", "4-hour loader-bot shift rental"],
+                }
+            )
+            items.append(
+                {
+                    "kind": "rental",
+                    "name": "8-hour full-day loader-bot rental",
+                    "with": person_ref_token(pid),
+                    "price_scrip": 40,
+                    "duration": "8h",
+                    "command": ["pay", target, "40", "--for", "8-hour full-day loader-bot rental"],
+                }
+            )
+            items.append(
+                {
+                    "kind": "rental",
+                    "name": "Suit battery pack swap",
+                    "with": person_ref_token(pid),
+                    "price_scrip": 4,
+                    "command": ["pay", target, "4", "--for", "suit battery swap"],
+                }
+            )
+
+    # 4c. Live claimable station noticeboard items right here (e.g. Locker 18, swap shelf, items for sale)
+    from methuselah.boards import visible_board_items_at_place
+
+    for b_item in visible_board_items_at_place(conn, place_id=place_id, sim_time=sim_time):
+        if not b_item.get("claimable"):
+            continue
+        b_entry: dict[str, Any] = {
+            "kind": "board_item",
+            "id": str(b_item["id"]),
+            "name": str(b_item.get("title") or b_item["id"]),
+            "price_scrip": int(b_item.get("price_scrip") or 0),
+            "command": ["board", "claim", str(b_item["id"])],
+        }
+        items.append(b_entry)
+
     # 5. Repairs: discovered unrepaired ship faults berthed right here (strictly gated by viewer knowledge!)
     ship_rows = conn.execute(
         "SELECT id, name, berth_place_id, status FROM ships WHERE berth_place_id = ? AND status IN ('berthed', 'docked') ORDER BY id ASC",
@@ -3189,7 +3268,10 @@ def _build_available_here(
                 }
             )
 
-    # 7. Already-raised personal requests of people present here (never unraised!)
+    # 7. Already-raised personal requests of people present here, OR fetch errands whose stall/bin is right here
+    from methuselah.details_and_requests import find_request_by_id, request_action_places
+
+    seen_req_ids: set[str] = set()
     for pid, prow in sorted(present_rows.items()):
         reqs = person_visible_requests(
             conn, prow, viewer_id=viewer_id, place_id=place_id, sim_time=sim_time, include_unraised=False
@@ -3197,19 +3279,56 @@ def _build_available_here(
         for rq in reqs:
             if str(rq.get("status") or "") != "raised":
                 continue
+            rid = str(rq["id"])
+            seen_req_ids.add(rid)
             rcost = rq.get("cost") if isinstance(rq.get("cost"), dict) else {}
             rrew = rq.get("reward") if isinstance(rq.get("reward"), dict) else {}
             entry = {
                 "kind": "request",
-                "id": str(rq["id"]),
-                "name": str(rq.get("title") or rq["id"]),
+                "id": rid,
+                "name": str(rq.get("title") or rid),
                 "with": person_ref_token(pid),
                 "price_scrip": int(rcost.get("money") or 0),
                 "pay_scrip": int(rrew.get("money") or 0),
                 "duration": f"{int(rcost.get('minutes') or 0)}m",
-                "command": ["request", "do", str(rq["id"])],
+                "command": ["request", "do", rid],
             }
             items.append(entry)
+
+    for exp_row in conn.execute(
+        """
+        SELECT request_id, person_id FROM player_request_log
+        WHERE player_id = ? AND seen_via IN ('raised', 'noticed') AND status = 'raised'
+        ORDER BY updated_event_seq ASC
+        """,
+        (viewer_id,),
+    ).fetchall():
+        rid = str(exp_row["request_id"])
+        if rid in seen_req_ids:
+            continue
+        found = find_request_by_id(conn, rid)
+        if found is None:
+            continue
+        npc_r, rd = found
+        if npc_r["status"] != "alive" or npc_r["ship_id"] is not None:
+            continue
+        if place_id not in request_action_places(conn, rd):
+            continue
+        seen_req_ids.add(rid)
+        rcost = rd.get("cost") if isinstance(rd.get("cost"), dict) else {}
+        rrew = rd.get("reward") if isinstance(rd.get("reward"), dict) else {}
+        items.append(
+            {
+                "kind": "request",
+                "id": rid,
+                "name": str(rd.get("title") or rid),
+                "with": person_ref_token(str(npc_r["id"])),
+                "price_scrip": int(rcost.get("money") or 0),
+                "pay_scrip": int(rrew.get("money") or 0),
+                "duration": f"{int(rcost.get('minutes') or 0)}m",
+                "command": ["request", "do", rid],
+            }
+        )
 
     # 8. Visible situation actions at this place (repair-tagged if repair action, else action)
     for act_item in act_data.get("actions") or []:

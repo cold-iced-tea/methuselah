@@ -358,6 +358,49 @@ def validate_all_named_people_and_places(content_dir: Path) -> tuple[list[str], 
             f"{b_stats['requests_checked']} resident requests, and {b_stats['appointment_places_checked']} appointment place checks verified."
         )
 
+    # 5. Validate that every non-24h staffed place has assigned living staff scheduled across 100% of its posted open_hours
+    def _hm_mins(hhmm: str) -> int:
+        hh, mm = str(hhmm).strip().split(":")
+        return int(hh) * 60 + int(mm)
+
+    staffed_checked = 0
+    for pid, pl in sorted(places.items()):
+        oh = pl.get("open_hours") or {}
+        fr_s = str(oh.get("from") or "00:00")
+        to_s = str(oh.get("to") or "24:00")
+        if fr_s == "00:00" and to_s == "24:00":
+            continue
+        staff = [nd for nd in people.values() if (nd.get("job") or {}).get("place") == pid]
+        if not staff:
+            continue
+        staffed_checked += 1
+        st_m, en_m = _hm_mins(fr_s), _hm_mins(to_s)
+        for day in oh.get("days") or []:
+            for m in range(st_m, en_m, 15):
+                covered = False
+                for nd in staff:
+                    for seg in nd.get("schedule") or []:
+                        if day not in (seg.get("days") or []):
+                            continue
+                        if seg.get("place") != pid:
+                            continue
+                        al = str(seg.get("activity") or "").lower()
+                        if "transit" in al or "sleeping" in al:
+                            continue
+                        if _hm_mins(seg["from"]) <= m < _hm_mins(seg["to"]):
+                            covered = True
+                            break
+                    if covered:
+                        break
+                if not covered:
+                    errors.append(
+                        f"staffing: place '{pid}' is posted open {fr_s}-{to_s} on {day} "
+                        f"but unstaffed at {m // 60:02d}:{m % 60:02d}"
+                    )
+                    break
+    if staffed_checked > 0 and not any(e.startswith("staffing:") for e in errors):
+        notes.append(f"PASS staffing & hours: {staffed_checked} staffed service places match posted open_hours.")
+
     return errors, notes
 
 
@@ -447,6 +490,13 @@ def validate_board_and_appointment_places(content_dir: Path) -> tuple[list[str],
                         errors.append(f"board '{bid}' places entry '{pl_s}' does not exist in content/places")
                     elif not _is_reachable_from_all(pl_s):
                         errors.append(f"board '{bid}' places entry '{pl_s}' is not reachable from all places")
+
+                # Every posting that invites claiming, renting, or buying an item MUST be claimable
+                bcat = str(item.get("category") or "")
+                if (bcat in ("for_sale", "rooms") or bid.startswith("found-")) and not bool(item.get("claimable")):
+                    errors.append(
+                        f"board '{bid}' (category '{bcat}') advertises a claimable/buyable item but has claimable=false"
+                    )
 
                 blob = " ".join(
                     str(item.get(k) or "") for k in ("title", "text", "signed", "at_place_cue")

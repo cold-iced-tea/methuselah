@@ -58,7 +58,7 @@
         "sun"
       ],
       "from": "00:00",
-      "to": "06:30",
+      "to": "05:30",
       "place": "middle-rings-plaza",
       "activity": "Sleeping at home"
     },
@@ -72,8 +72,8 @@
         "sat",
         "sun"
       ],
-      "from": "06:30",
-      "to": "07:00",
+      "from": "05:30",
+      "to": "06:00",
       "place": "middle-rings-plaza",
       "activity": "Transit to Hiring Hall"
     },
@@ -87,8 +87,8 @@
         "sat",
         "sun"
       ],
-      "from": "07:00",
-      "to": "17:30",
+      "from": "06:00",
+      "to": "20:00",
       "place": "hiring-hall",
       "activity": "Posting berths, checking certificates, and brokering freight"
     },
@@ -102,9 +102,9 @@
         "sat",
         "sun"
       ],
-      "from": "17:30",
-      "to": "18:00",
-      "place": "hiring-hall",
+      "from": "20:00",
+      "to": "20:30",
+      "place": "middle-rings-plaza",
       "activity": "Transit to Middle Rings Plaza"
     },
     {
@@ -117,7 +117,7 @@
         "sat",
         "sun"
       ],
-      "from": "18:00",
+      "from": "20:30",
       "to": "24:00",
       "place": "middle-rings-plaza",
       "activity": "Evening at home"
