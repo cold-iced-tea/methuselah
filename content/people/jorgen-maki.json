@@ -137,30 +137,7 @@
       "activity": "Reading and keeping watch on Deck 3"
     }
   ],
-  "knows": [
-    {
-      "fact": "pm-dov-holds-readings",
-      "belief": true,
-      "source": "overheard:old-company-decks-3",
-      "learned_at": "2260-08-13T21:30",
-      "keep_source_private": true,
-      "willing_when": [
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "asked_about",
-              "topic": "dov"
-            },
-            {
-              "type": "asked_about",
-              "topic": "patient-margin"
-            }
-          ]
-        }
-      ]
-    }
-  ],
+  "knows": [],
   "appearance": "A stocky older man past sixty in a frayed flannel vest, carrying a folded paper book.",
   "topics": [
     {
@@ -179,76 +156,6 @@
         }
       ],
       "reveals": null
-    },
-    {
-      "ask": [
-        "dov",
-        "readings",
-        "patient margin",
-        "patient-margin",
-        "door"
-      ],
-      "says": "Folks on Deck 3 buy privacy along with the pad. If you want someone down the corridor, knock yourself.",
-      "when": [
-        {
-          "type": "not",
-          "cond": {
-            "type": "any",
-            "conds": [
-              {
-                "type": "trust_at_least",
-                "person": "jorgen-maki",
-                "other": "$player",
-                "min": 15
-              },
-              {
-                "type": "asked_about",
-                "topic": "wanjiru"
-              },
-              {
-                "type": "person_knows",
-                "person": "$player",
-                "fact": "pm-dov-holds-readings"
-              }
-            ]
-          }
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "dov",
-        "readings",
-        "patient margin",
-        "patient-margin",
-        "door"
-      ],
-      "says": "Dov keeps to himself down the row. Heard him mention gauge readings off his last ship—told him anyone taking that berth deserves to see them.",
-      "when": [
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "jorgen-maki",
-              "other": "$player",
-              "min": 15
-            },
-            {
-              "type": "asked_about",
-              "topic": "wanjiru"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "pm-dov-holds-readings"
-            }
-          ]
-        }
-      ],
-      "reveals": "pm-dov-holds-readings",
-      "conveys": "Jorgen Maki heard Dov mention gauge readings off his last ship."
     },
     {
       "ask": [

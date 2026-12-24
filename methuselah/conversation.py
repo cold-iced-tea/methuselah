@@ -2201,6 +2201,7 @@ def execute_talk(
                 "reveals_unlearned": reveals_unlearned,
                 "already_said": already_said,
                 "suppressed_by_refusal": suppressed,
+                "has_when_guard": not _is_always_willing(entry.get("when", [{"type": "always"}])),
                 "score": score,
             }
         )
@@ -2292,6 +2293,7 @@ def execute_talk(
             1 if (item["substantive_hits"] > 0 or item["syn_hits"] > 0) else 0,
             1 if item["reveals_unlearned"] else 0,
             item["score"],
+            1 if item["has_when_guard"] else 0,
             len(item["matched_triggers"]),
         ),
         reverse=True,

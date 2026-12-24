@@ -1147,15 +1147,33 @@ class Engine:
 
             # 6. Routine NPC schedules are computed on read via effective_person_location (not logged on due_events).
 
-            # 7. Instantiate situations
-            for sit_tpl in bundle["situations"]:
-                instantiate_situation(
-                    self.conn,
-                    self.log,
-                    sit_tpl,
-                    sim_time=start_time,
-                    seed=int(seed),
-                    recast=recast,
+            # 7. Instantiate situations (on --recast, skip any situation with no valid cast
+            # rather than forcing an absurd place or failing the whole campaign).
+            instantiated_sits: list[dict[str, Any]] = []
+            cast_failures: list[str] = []
+            for sit_idx, sit_tpl in enumerate(bundle["situations"]):
+                sp = f"sp_inst_sit_{sit_idx}"
+                self.conn.execute(f"SAVEPOINT {sp}")
+                try:
+                    inst = instantiate_situation(
+                        self.conn,
+                        self.log,
+                        sit_tpl,
+                        sim_time=start_time,
+                        seed=int(seed),
+                        recast=recast,
+                    )
+                    self.conn.execute(f"RELEASE SAVEPOINT {sp}")
+                    instantiated_sits.append(inst)
+                except ValueError as exc:
+                    self.conn.execute(f"ROLLBACK TO SAVEPOINT {sp}")
+                    self.conn.execute(f"RELEASE SAVEPOINT {sp}")
+                    if not recast:
+                        raise
+                    cast_failures.append(f"{sit_tpl.get('id')}: {exc}")
+            if recast and bundle["situations"] and not instantiated_sits:
+                raise RefusalError(
+                    "No situation could be validly cast for this seed: " + "; ".join(cast_failures)
                 )
 
             # On --recast, retire obsolete default-cast situation facts (and their stale default-cast
@@ -1192,6 +1210,32 @@ class Engine:
                         payload={"fact_ids": retired},
                     )
 
+            # Build cast-aware opening text so recast worlds never reference uncast ships/pay/people.
+            opening_text = str(opening.get("text", ""))
+            if recast and opening_text:
+                lcs_row = self.conn.execute(
+                    "SELECT bindings_json FROM situations WHERE id = 'leaking-cargo-seal'"
+                ).fetchone()
+                if lcs_row is not None:
+                    lcs_bindings = json.loads(lcs_row["bindings_json"] or "{}")
+                    bound_ship = (lcs_bindings.get("ship") or {}).get("id")
+                    bound_app = (lcs_bindings.get("applicant") or {}).get("id")
+                    if bound_ship:
+                        from methuselah.situations import _ship_berth_display
+                        pay_str, weeks_str = _ship_berth_display(self.conn, str(bound_ship))
+                        opening_text = re.sub(
+                            r"(?:nine|six|three|eleven|\d+)\s+weeks\s+for\s+[\d,]+\s+on\s+return",
+                            f"{weeks_str} for {pay_str} on return",
+                            opening_text,
+                        )
+                    present_at_start = {
+                        p[0]["id"] for p in people_at_place(self.conn, start_place, start_time, exclude_id=player_id)
+                    }
+                    if not bound_app or bound_app not in present_at_start:
+                        opening_text = opening_text.replace("\n\nAt the last one, the loader goes still.", "")
+                else:
+                    opening_text = opening_text.replace("\n\nAt the last one, the loader goes still.", "")
+
             self._update_real_clock_anchor()
 
         out_new: dict[str, Any] = {
@@ -1202,7 +1246,7 @@ class Engine:
             "player": player_id,
             "player_name": display_name,
             "place": start_place,
-            "opening": opening.get("text", ""),
+            "opening": opening_text,
         }
         if sealed:
             out_new["sealed"] = True

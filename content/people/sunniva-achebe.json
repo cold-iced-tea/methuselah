@@ -121,30 +121,7 @@
       "activity": "Off shift at home"
     }
   ],
-  "knows": [
-    {
-      "fact": "sunniva-scan-witness",
-      "belief": true,
-      "source": "witnessed:clinic-spinning-ward",
-      "learned_at": "2259-12-14T10:20",
-      "keep_source_private": true,
-      "willing_when": [
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "asked_about",
-              "topic": "leocadia"
-            },
-            {
-              "type": "asked_about",
-              "topic": "copy"
-            }
-          ]
-        }
-      ]
-    }
-  ],
+  "knows": [],
   "appearance": "A quiet young woman in pale clinic scrubs, a clean clipboard clipped to her hip, hair pulled back under a soft band.",
   "topics": [
     {
@@ -191,80 +168,6 @@
         }
       ],
       "reveals": null
-    },
-    {
-      "ask": [
-        "leocadia",
-        "wake",
-        "waking",
-        "naomi",
-        "intake",
-        "copy",
-        "copies"
-      ],
-      "says": "Intake logs are private. I don't talk about patients at the desk.",
-      "when": [
-        {
-          "type": "not",
-          "cond": {
-            "type": "any",
-            "conds": [
-              {
-                "type": "trust_at_least",
-                "person": "sunniva-achebe",
-                "other": "$player",
-                "min": 15
-              },
-              {
-                "type": "asked_about",
-                "topic": "leocadia"
-              },
-              {
-                "type": "person_knows",
-                "person": "$player",
-                "fact": "leocadia-estate-frozen"
-              }
-            ]
-          }
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "leocadia",
-        "wake",
-        "waking",
-        "naomi",
-        "intake",
-        "copy",
-        "copies"
-      ],
-      "says": "I logged Leocadia's intake the morning she woke in the fresh body. First thing she did was ask for Naomi by a childhood name. Some days I hate this desk.",
-      "when": [
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "trust_at_least",
-              "person": "sunniva-achebe",
-              "other": "$player",
-              "min": 15
-            },
-            {
-              "type": "asked_about",
-              "topic": "leocadia"
-            },
-            {
-              "type": "person_knows",
-              "person": "$player",
-              "fact": "leocadia-estate-frozen"
-            }
-          ]
-        }
-      ],
-      "reveals": "sunniva-scan-witness",
-      "conveys": "Sunniva Achebe logged Leocadia's intake the morning she woke in a fresh body and heard her ask for Naomi by a childhood name."
     },
     {
       "ask": [

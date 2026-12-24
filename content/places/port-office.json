@@ -5,13 +5,35 @@
   "gravity_g": 0.03,
   "description": "Glass-fronted desks where manifests, berth assignments, and public safety inspections are filed and stamped. Terminals give read-only access to older filings and telemetry logs if you know which docket number to ask for.",
   "exits": [
-    {"to": "docks-concourse", "minutes": 5},
-    {"to": "berths-north", "minutes": 8},
-    {"to": "claims-exchange", "minutes": 4}
+    {
+      "to": "docks-concourse",
+      "minutes": 5
+    },
+    {
+      "to": "berths-north",
+      "minutes": 8
+    },
+    {
+      "to": "claims-exchange",
+      "minutes": 4
+    }
   ],
   "open_hours": {
-    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    "days": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri",
+      "sat",
+      "sun"
+    ],
     "from": "07:00",
     "to": "19:00"
-  }
+  },
+  "tags": [
+    "port-office",
+    "civic-office",
+    "records"
+  ]
 }

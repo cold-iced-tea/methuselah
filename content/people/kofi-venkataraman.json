@@ -138,32 +138,7 @@
       "activity": "Evening correspondence and home"
     }
   ],
-  "knows": [
-    {
-      "fact": "dock-sale-proposal",
-      "belief": true,
-      "source": "personal:draft-negotiation",
-      "learned_at": "2260-07-28T16:00",
-      "keep_source_private": true,
-      "willing_when": [
-        {
-          "type": "any",
-          "conds": [
-            {
-              "type": "asked_about",
-              "topic": "concession"
-            },
-            {
-              "type": "trust_at_least",
-              "person": "kofi-venkataraman",
-              "other": "$player",
-              "min": 35
-            }
-          ]
-        }
-      ]
-    }
-  ],
+  "knows": [],
   "appearance": "A tall, silver-templed man in a tailored slate coat, carrying a slim folder under one arm with unhurried posture.",
   "topics": [
     {
@@ -176,39 +151,6 @@
         "council"
       ],
       "says": "Kofi Venkataraman. Elected to the terrace seat four years ago. My father helped organize the Air Strike; people still expect me to keep the air bill quiet.",
-      "when": [
-        {
-          "type": "always"
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "air",
-        "subsidy",
-        "prices",
-        "election",
-        "politics"
-      ],
-      "says": "Breathable air is free since the Strike, and the bill gets fought over every election. Revenue has to come from dock capacity, water, or concessions.",
-      "when": [
-        {
-          "type": "always"
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "concession",
-        "dock",
-        "sale",
-        "north berths",
-        "berth",
-        "lease"
-      ],
-      "says": "We review infrastructure leases every quarter. Nothing has gone before the public floor yet.",
       "when": [
         {
           "type": "always"
@@ -236,22 +178,6 @@
         "rent"
       ],
       "says": "Outer Rings run at 0.85 g—high rents, steady water, quiet walkways. Twelve minutes down to the Middle Rings Plaza.",
-      "when": [
-        {
-          "type": "always"
-        }
-      ],
-      "reveals": null
-    },
-    {
-      "ask": [
-        "neighbours",
-        "neighbors",
-        "mirembe",
-        "adaeze",
-        "chidi"
-      ],
-      "says": "Mirembe runs a spotless registry. Adaeze keeps Occator hitting quota. Chidi hears what berth holders actually want before a vote.",
       "when": [
         {
           "type": "always"
@@ -300,10 +226,40 @@
     },
     {
       "ask": [
+        "air",
+        "subsidy",
+        "prices",
+        "election",
+        "politics"
+      ],
+      "says": "Breathable air is free since the Strike, and the bill gets fought over every election. Revenue has to come from dock capacity, water, or concessions.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
         "ships",
         "dock"
       ],
       "says": "Scheduled carriers pay for the bulk of our port upkeep; independents keep the relay depots supplied.",
+      "when": [
+        {
+          "type": "always"
+        }
+      ],
+      "reveals": null
+    },
+    {
+      "ask": [
+        "neighbours",
+        "neighbors",
+        "adaeze"
+      ],
+      "says": "Adaeze keeps the Occator tram shifts hitting quota. Good neighbor on the terrace.",
       "when": [
         {
           "type": "always"

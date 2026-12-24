@@ -5,11 +5,26 @@
   "gravity_g": 0.4,
   "description": "An intake lobby smelling of antiseptic and hot bearings. Behind the sealed corridor sits a 1 g centrifuge drum where wealthy long-life patients wait out months of treatment and stored-body transfers.",
   "exits": [
-    {"to": "middle-rings-plaza", "minutes": 6}
+    {
+      "to": "middle-rings-plaza",
+      "minutes": 6
+    }
   ],
   "open_hours": {
-    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    "days": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri",
+      "sat",
+      "sun"
+    ],
     "from": "00:00",
     "to": "24:00"
-  }
+  },
+  "tags": [
+    "clinic",
+    "medical"
+  ]
 }

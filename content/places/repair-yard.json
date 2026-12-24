@@ -5,13 +5,34 @@
   "gravity_g": 0.03,
   "description": "Pressurized work bays tucked between the berths, hung with spare door gaskets, weld rigs, and pressure-test manifolds. Quotes are chalked on a steel board along the back wall.",
   "exits": [
-    {"to": "docks-concourse", "minutes": 7},
-    {"to": "berth-14", "minutes": 5},
-    {"to": "berths-north", "minutes": 6}
+    {
+      "to": "docks-concourse",
+      "minutes": 7
+    },
+    {
+      "to": "berth-14",
+      "minutes": 5
+    },
+    {
+      "to": "berths-north",
+      "minutes": 6
+    }
   ],
   "open_hours": {
-    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+    "days": [
+      "mon",
+      "tue",
+      "wed",
+      "thu",
+      "fri",
+      "sat",
+      "sun"
+    ],
     "from": "06:00",
     "to": "22:00"
-  }
+  },
+  "tags": [
+    "yard",
+    "repair"
+  ]
 }

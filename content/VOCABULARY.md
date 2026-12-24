@@ -1,6 +1,6 @@
 # Methuselah Content Vocabulary
 
-Version: 10 (2026-12-23, aligned with Fourteenth additions)
+Version: 11 (2026-12-23, aligned with Fourteenth additions and Sixth review)
 
 This file defines the exact JSON conventions, condition predicates, and effect
 verbs used under `content/`. The engine implements this vocabulary; content
@@ -95,6 +95,7 @@ boots, or wait for the player to ask).
   "id": "wanjiru-counter",
   "name": "Wanjiru's Counter",
   "district": "docks",
+  "tags": ["counter", "food", "eatery"],
   "gravity_g": 0.03,
   "description": "...",
   "exits": [{"to": "docks-concourse", "minutes": 4}],
@@ -106,6 +107,7 @@ boots, or wait for the player to ask).
 }
 ```
 Exits are symmetric (every edge `A -> B` of `m` minutes has `B -> A` of `m` minutes).
+`tags` is a list of functional place tags (e.g. `clinic`, `registry`, `civic-office`, `port-office`, `public-square`, `desk`, `bunks`, `berth`, `yard`) used by situation place role `requires.tags` so recasts only bind places that truthfully fit the role.
 
 ### `content/jobs/<id>.json`
 Explicit work offers available from world start (in addition to open ship
@@ -325,7 +327,7 @@ berths auto-exposed from `content/ships/*.json`):
 - `knows[].learned_at`: ISO timestamp (`<=` campaign epoch for initial claims).
 - `knows[].keep_source_private`: boolean; when `true`, the engine must not
   reveal this claim's `source` in player-facing `talk` or `why` output.
-- `knows[].willing_when`: list of condition objects (implicit AND).
+- **Resident-line isolation**: Resident files under `content/people/` must only hold permanent character knowledge and non-plot conversation topics. Plot-dependent knowledge claims and dialogue belong in `content/situations/*.json` under `role_claims` and `role_topics`, written against `$role` variables so whoever fills the role holds them and nobody else does. A resident line may not mention a situation-only fact, object, ship, person, or place.
 
 ### `content/common/<id>.json`
 Public knowledge shared by residents across Ceres, drawn from
@@ -486,6 +488,15 @@ and `departure_conditions` to `null`.
   - `about`: list of `$role` variables (resolved to bound entity IDs).
   For recasts, the engine creates distinct rendered fact records so default-cast
   fact IDs and statements never leak into a recast story.
+- **Role claims (`role_claims`)**: list of knowledge claims attached to bound
+  `$person` roles at situation instantiation time (`who`, `fact`, `source`,
+  `belief`, `learned_at`, `keep_source_private`, `willing_when`, all using
+  `$role` variables).
+- **Role topics (`role_topics`)**: object keyed by `person` role name (without
+  `$`) mapping to topic lists (`ask`, `says`, `when`, `reveals`, `conveys`)
+  using `$role` variables (plus `$<ship_role>.berth_pay` and
+  `$<ship_role>.berth_weeks` for open-berth pay and duration). Rendered at
+  situation instantiation time and appended to the bound person's dialogue.
 - **Action rules**:
   - `cost.money` is what the player must be able to afford; it is never charged
     by itself. Only `money_transfer` effects move money.

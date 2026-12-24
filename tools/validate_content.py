@@ -35,7 +35,7 @@ from typing import Any
 ID_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 DUR_RE = re.compile(r"^[0-9]+[mhdw]$")
 TIME_RE = re.compile(r"^([0-9]{2}):([0-9]{2})$")
-VAR_RE = re.compile(r"\$([a-z][a-z0-9_]*)")
+VAR_RE = re.compile(r"\$([a-z][a-z0-9_]*(?:\.(?:first_name|berth_pay|berth_weeks))?)")
 ISO_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$")
 
 DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
@@ -80,8 +80,9 @@ EFFECT_TYPES = {
 }
 
 # Recast cases omit roles derived via `from` (captain, first_mate, junior_hand,
-# berth, yard for leaking-cargo-seal; charter_pilot for drifting-claim-sale) so
-# the validator proves grouped bindings come directly from the ship file.
+# berth, yard, counter, bunks, port_office for leaking-cargo-seal; registry for
+# altered-death-record) so the validator proves grouped bindings come directly
+# from the bound ship or person.
 RECAST_CASES = [
     {
         "name": "leaking-cargo-seal recast (Iron Lantern)",
@@ -93,9 +94,6 @@ RECAST_CASES = [
             "applicant": "ravi-deshmukh",
             "fitter": "ishaan-okafor",
             "inspector": "meera-bhatt",
-            "counter": "hiring-hall",
-            "bunks": "old-company-decks-1",
-            "port_office": "docks-concourse",
         },
         "forbidden_terms": [
             "patient-margin",
@@ -124,10 +122,6 @@ RECAST_CASES = [
             "Berth 14",
             "wanjiru-counter",
             "Wanjiru's Counter",
-            "old-company-decks-3",
-            "Old Company Decks, Deck 3",
-            "port-office",
-            "Port Office",
         ],
     },
     {
@@ -140,9 +134,8 @@ RECAST_CASES = [
             "oversight": "adaeze-rao",
             "witness": "wanjiru-lindqvist",
             "courier": "jorgen-maki",
-            "registry": "port-office",
             "plaza": "docks-concourse",
-            "clinic": "inner-rings-commons",
+            "clinic": "clinic-spinning-ward",
             "heir_desk": "hiring-hall",
         },
         "forbidden_terms": [
@@ -150,6 +143,7 @@ RECAST_CASES = [
             "Mirembe",
             "leocadia-nwosu",
             "Leocadia",
+            "Nwosu",
             "naomi-keller",
             "Naomi",
             "kofi-venkataraman",
@@ -162,8 +156,6 @@ RECAST_CASES = [
             "Civic Registry",
             "middle-rings-plaza",
             "Middle Rings Plaza",
-            "clinic-spinning-ward",
-            "Spinning Ward Clinic",
             "claims-exchange",
             "Claims Exchange",
         ],
@@ -276,6 +268,9 @@ def check_role_match(
         pl = places[candidate_id]
         if "district" in req and pl.get("district") != req["district"]:
             errs.append(f"{candidate_id} district '{pl.get('district')}' != '{req['district']}'")
+        for tag in req.get("tags", []):
+            if tag not in pl.get("tags", []):
+                errs.append(f"{candidate_id} missing tag '{tag}'")
     elif rtype == "fact":
         if candidate_id not in facts:
             return [f"candidate '{candidate_id}' is not a fact"]
@@ -718,11 +713,55 @@ def validate_vocabulary_doc(
         errors.append(f"effect '{e}' listed in VOCABULARY.md but never used in content")
 
 
-def render_with_bindings(text: str, bindings: dict[str, str], display: dict[str, str]) -> str:
+def _ship_berth_display(ship_obj: dict[str, Any] | None) -> tuple[str, str]:
+    if not ship_obj:
+        return "1,400", "nine weeks"
+    berths = ship_obj.get("berths") or []
+    berth = next((b for b in berths if isinstance(b, dict) and b.get("status") == "open"), None)
+    if berth is None and berths and isinstance(berths[0], dict):
+        berth = berths[0]
+    pay = int(berth.get("pay", 1400)) if berth else 1400
+    dur = str(berth.get("voyage_duration", "9w") or "9w") if berth else "9w"
+    words = {
+        1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six",
+        7: "seven", 8: "eight", 9: "nine", 10: "ten", 11: "eleven", 12: "twelve",
+    }
+    m = re.match(r"^(\d+)([wd])$", dur)
+    if m:
+        n = int(m.group(1))
+        unit = "week" if m.group(2) == "w" else "day"
+        num_s = words.get(n, str(n))
+        weeks_s = f"{num_s} {unit}" if n == 1 else f"{num_s} {unit}s"
+    else:
+        weeks_s = dur
+    return f"{pay:,}", weeks_s
+
+
+def render_with_bindings(
+    text: str,
+    bindings: dict[str, str],
+    display: dict[str, str],
+    ships: dict[str, dict[str, Any]] | None = None,
+) -> str:
     def repl(m: re.Match[str]) -> str:
         key = m.group(1)
         if key == "player":
             return "Player"
+        if "." in key:
+            rname, prop = key.split(".", 1)
+            if prop == "first_name" and rname in bindings:
+                full = display.get(bindings[rname], bindings[rname])
+                parts = full.split()
+                if len(parts) >= 2 and parts[0].lower() == "captain":
+                    return parts[1]
+                return parts[0] if parts else full
+            if rname in bindings and ships and bindings[rname] in ships:
+                pay_s, weeks_s = _ship_berth_display(ships[bindings[rname]])
+                if prop == "berth_pay":
+                    return pay_s
+                if prop == "berth_weeks":
+                    return weeks_s
+            return m.group(0)
         if key in bindings:
             val = bindings[key]
             return display.get(val, val)
@@ -1006,7 +1045,7 @@ def validate_recasts(
         recast_errs: list[str] = []
         sit_payload = {k: v for k, v in sit.items() if k != "roles"}
         for raw in walk_strings(sit_payload):
-            rendered = render_with_bindings(raw, render_map, display)
+            rendered = render_with_bindings(raw, render_map, display, ships)
             leftover = [m.group(0) for m in VAR_RE.finditer(rendered) if m.group(1) != "player"]
             if leftover:
                 recast_errs.append(f"unresolved variables in rendered text: {leftover} ({raw})")
@@ -1026,7 +1065,7 @@ def validate_recasts(
             for e in recast_errs:
                 errors.append(f"recast '{case['name']}': {e}")
         else:
-            sample = render_with_bindings(sit["summary"], render_map, display)
+            sample = render_with_bindings(sit["summary"], render_map, display, ships)
             grouped = [
                 f"{r['role']}={bindings[r['role']]}" for r in sit["roles"] if r.get("from")
             ]
@@ -1059,6 +1098,450 @@ APPEARANCE_TITLE_WORDS = {
     "fitter",
     "owner",
 }
+
+
+def _resolve_role_condition(
+    cond: dict[str, Any],
+    bindings: dict[str, str],
+) -> dict[str, Any]:
+    """Resolve $role variables in a situation role_topic condition against bindings."""
+    out = dict(cond)
+    ctype = out.get("type")
+    if ctype == "not" and isinstance(out.get("cond"), dict):
+        out["cond"] = _resolve_role_condition(out["cond"], bindings)
+        return out
+    if ctype == "any" and isinstance(out.get("conds"), list):
+        out["conds"] = [_resolve_role_condition(c, bindings) for c in out["conds"] if isinstance(c, dict)]
+        return out
+    for key in ("person", "other", "fact", "ship", "subject", "contract"):
+        val = out.get(key)
+        if isinstance(val, str) and val.startswith("$") and val != "$player":
+            rname = val[1:]
+            if rname in bindings:
+                out[key] = bindings[rname]
+    return out
+
+
+def validate_no_situation_leaks_in_residents(
+    situations: dict[str, dict[str, Any]],
+    people: dict[str, dict[str, Any]],
+    places: dict[str, dict[str, Any]],
+    ships: dict[str, dict[str, Any]],
+    jobs: dict[str, dict[str, Any]],
+    errors: list[str],
+    notes: list[str],
+) -> None:
+    """Enforce that no resident line in content/people/ mentions a situation-only fact, person, or place."""
+    sit_fact_ids: set[str] = set()
+    sit_objects: set[str] = set()
+    sit_people: set[str] = set()
+    sit_ships: set[str] = set()
+    sit_places: set[str] = set()
+    sit_co_stars: dict[str, set[str]] = {}
+
+    for sit in situations.values():
+        cast_people = {
+            str(r["cast"]) for r in sit.get("roles", []) if r.get("type") == "person" and r.get("cast")
+        }
+        for cp in cast_people:
+            sit_co_stars.setdefault(cp, set()).update(cast_people - {cp})
+        for r in sit.get("roles", []):
+            rtype = r.get("type")
+            cast = r.get("cast")
+            if rtype == "fact" and isinstance(cast, str) and cast:
+                sit_fact_ids.add(cast)
+            elif rtype == "object":
+                if isinstance(cast, str) and cast:
+                    sit_objects.add(cast)
+                lbl = r.get("label")
+                if isinstance(lbl, str) and lbl:
+                    sit_objects.add(lbl)
+            elif rtype == "person" and isinstance(cast, str) and cast:
+                sit_people.add(cast)
+            elif rtype == "ship" and isinstance(cast, str) and cast:
+                sit_ships.add(cast)
+            elif rtype == "place" and isinstance(cast, str) and cast:
+                sit_places.add(cast)
+
+    job_people: set[str] = set()
+    for job in jobs.values():
+        if job.get("employer_id"):
+            job_people.add(str(job["employer_id"]))
+        if job.get("recipient_id"):
+            job_people.add(str(job["recipient_id"]))
+
+    crew_by_person: dict[str, set[str]] = {}
+    ship_by_person: dict[str, str] = {}
+    for shid, sh in ships.items():
+        members = {str(m["person"]) for m in sh.get("crew", []) if m.get("person")}
+        for m in members:
+            crew_by_person[m] = members
+            ship_by_person[m] = shid
+
+    # Places that are situation-specific rather than general public/civic/job landmarks:
+    # private ship berths (tags include "berth") and private brokerage desks (tags include "exchange").
+    restricted_sit_places: set[str] = set()
+    for plid in sit_places:
+        pl = places.get(plid, {})
+        tags = set(pl.get("tags", []))
+        if tags & {"berth", "exchange"}:
+            restricted_sit_places.add(plid)
+
+    def _matches_term(term: str, text: str) -> bool:
+        if len(term) <= 3 and term.isalpha():
+            return re.search(rf"\b{re.escape(term)}\b", text) is not None
+        return re.search(rf"\b{re.escape(term)}\b", text, re.IGNORECASE) is not None
+
+    checked_lines = 0
+    for pid, pe in sorted(people.items()):
+        # 1. Static knows must never carry situation-only facts.
+        for kidx, claim in enumerate(pe.get("knows", [])):
+            fid = claim.get("fact")
+            if fid in sit_fact_ids:
+                errors.append(
+                    f"person '{pid}': knows[{kidx}] carries situation-only fact '{fid}' (move to situation role_claims)"
+                )
+
+        own_rels = {str(r["to"]) for r in pe.get("relationships", []) if r.get("to")}
+        own_crew = crew_by_person.get(pid, set())
+        own_ship = ship_by_person.get(pid)
+        own_places = {pe.get("home"), pe.get("job", {}).get("place")}
+        co_stars = sit_co_stars.get(pid, set())
+
+        # Determine which situation-cast people are allowed to be named in this resident's static lines.
+        allowed_people: set[str] = {pid} | own_crew | job_people
+        for rel_id in own_rels:
+            if rel_id not in co_stars:
+                allowed_people.add(rel_id)
+        # Allow permanent workplace colleagues who share a public station desk even if co-cast.
+        own_job_place = pe.get("job", {}).get("place")
+        if own_job_place:
+            for other_pid, other_pe in people.items():
+                if other_pid in own_rels and other_pe.get("job", {}).get("place") == own_job_place:
+                    allowed_people.add(other_pid)
+
+        # Build allowed full names so shared surnames (e.g. Meera Bhatt vs Tunde Bhatt) do not false-positive.
+        allowed_full_names = [
+            str(people[ap].get("name") or "")
+            for ap in allowed_people
+            if ap in people and people[ap].get("name")
+        ]
+
+        lines: list[tuple[str, str]] = [
+            (field, str(pe.get(field) or ""))
+            for field in ("greeting", "refusal_reply", "repeat_reply", "wake_reply")
+        ]
+        for tidx, topic in enumerate(pe.get("topics", [])):
+            if not isinstance(topic, dict):
+                continue
+            rev = topic.get("reveals")
+            if rev in sit_fact_ids:
+                errors.append(
+                    f"person '{pid}': topics[{tidx}] reveals situation-only fact '{rev}' (move to situation role_topics)"
+                )
+            for widx, wcond in enumerate(topic.get("when", [])):
+                wstr = json.dumps(wcond)
+                for sf in sit_fact_ids:
+                    if sf in wstr:
+                        errors.append(
+                            f"person '{pid}': topics[{tidx}].when[{widx}] references situation-only fact '{sf}'"
+                        )
+            lines.append((f"topics[{tidx}].says", str(topic.get("says") or "")))
+            if isinstance(topic.get("conveys"), str):
+                lines.append((f"topics[{tidx}].conveys", topic["conveys"]))
+
+        for label, raw_text in lines:
+            if not raw_text:
+                continue
+            checked_lines += 1
+            for sf in sit_fact_ids:
+                if sf in raw_text:
+                    errors.append(
+                        f"person '{pid}': {label} mentions situation-only fact '{sf}'"
+                    )
+            for obj_term in sit_objects:
+                if _matches_term(obj_term, raw_text):
+                    errors.append(
+                        f"person '{pid}': {label} mentions situation-only object '{obj_term}'"
+                    )
+            for shid in sit_ships:
+                if shid == own_ship:
+                    continue
+                sh_name = str(ships[shid].get("name") or "")
+                for term in (shid, sh_name):
+                    if term and _matches_term(term, raw_text):
+                        errors.append(
+                            f"person '{pid}': {label} mentions situation-only ship '{term}'"
+                        )
+            for plid in restricted_sit_places:
+                if plid in own_places:
+                    continue
+                pl_name = str(places[plid].get("name") or "")
+                for term in (plid, pl_name):
+                    if term and _matches_term(term, raw_text):
+                        errors.append(
+                            f"person '{pid}': {label} mentions situation-only place '{term}'"
+                        )
+            # Strip allowed full names before checking forbidden situation-cast person names.
+            scrubbed = raw_text
+            for aname in sorted(allowed_full_names, key=len, reverse=True):
+                scrubbed = re.sub(rf"\b{re.escape(aname)}\b", "", scrubbed, flags=re.IGNORECASE)
+            for spid in sit_people:
+                if spid in allowed_people or spid not in people:
+                    continue
+                sp_name = str(people[spid].get("name") or "")
+                terms = [spid, sp_name] + [
+                    w for w in sp_name.split() if len(w) >= 3 and w.lower() not in {"captain", "the"}
+                ]
+                for term in terms:
+                    if term and _matches_term(term, scrubbed):
+                        errors.append(
+                            f"person '{pid}': {label} mentions situation-only person '{term}' ({spid})"
+                        )
+                        break
+
+    notes.append(f"PASS resident-line isolation: {checked_lines} resident lines checked for situation-only leaks.")
+
+
+def validate_situation_role_claims_and_topics(
+    sid: str,
+    sit: dict[str, Any],
+    role_map: dict[str, dict[str, Any]],
+    default_bindings: dict[str, str],
+    people: dict[str, dict[str, Any]],
+    places: dict[str, dict[str, Any]],
+    ships: dict[str, dict[str, Any]],
+    facts: dict[str, dict[str, Any]],
+    known_by_person: dict[str, set[str]],
+    used_conditions: set[str],
+    errors: list[str],
+) -> dict[str, list[dict[str, Any]]]:
+    """Validate situation role_claims and role_topics and return rendered default-cast topics per person."""
+    rendered_topics_by_person: dict[str, list[dict[str, Any]]] = {}
+    role_knows: dict[str, set[str]] = {}
+    told_edges: list[tuple[str, str, str]] = []
+    seen_claims: set[tuple[str, str, str]] = set()
+    belief_by_role_fact: dict[tuple[str, str], bool] = {}
+
+    for cidx, claim in enumerate(sit.get("role_claims", [])):
+        ctx = f"situation '{sid}'.role_claims[{cidx}]"
+        if not isinstance(claim, dict):
+            errors.append(f"{ctx}: must be an object")
+            continue
+        who = claim.get("who", "")
+        fact_ref = claim.get("fact", "")
+        src = claim.get("source", "")
+        if not isinstance(who, str) or not who.startswith("$") or who[1:] not in role_map or role_map[who[1:]]["type"] != "person":
+            errors.append(f"{ctx}: who '{who}' must be a $person role variable")
+            continue
+        if not isinstance(fact_ref, str) or not fact_ref.startswith("$") or fact_ref[1:] not in role_map or role_map[fact_ref[1:]]["type"] != "fact":
+            errors.append(f"{ctx}: fact '{fact_ref}' must be a $fact role variable")
+            continue
+        if not isinstance(src, str) or ":" not in src:
+            errors.append(f"{ctx}: invalid source '{src}'")
+            continue
+        who_role = who[1:]
+        fact_role = fact_ref[1:]
+        if (who_role, fact_role, src) in seen_claims:
+            errors.append(f"{ctx}: duplicate role claim ({who}, {fact_ref}, {src})")
+        seen_claims.add((who_role, fact_role, src))
+        role_knows.setdefault(who_role, set()).add(fact_role)
+        belief_by_role_fact[(who_role, fact_role)] = bool(claim.get("belief", True))
+
+        learned_at = claim.get("learned_at", EPOCH)
+        if not isinstance(learned_at, str) or not ISO_RE.match(learned_at) or learned_at > EPOCH:
+            errors.append(f"{ctx}: invalid learned_at '{learned_at}'")
+
+        prefix, rest = src.split(":", 1)
+        if prefix == "witnessed":
+            if not rest.startswith("$") or rest[1:] not in role_map or role_map[rest[1:]]["type"] not in {"place", "ship"}:
+                errors.append(f"{ctx}: witnessed source '{src}' must reference a $place or $ship role")
+        elif prefix == "told_by":
+            if not rest.startswith("$") or rest[1:] not in role_map or role_map[rest[1:]]["type"] != "person" or rest[1:] == who_role:
+                errors.append(f"{ctx}: told_by source '{src}' must reference another $person role")
+            else:
+                told_edges.append((who_role, rest[1:], fact_role))
+        elif prefix == "document":
+            parts = rest.split(":", 1)
+            if len(parts) != 2 or not parts[0].startswith("$") or parts[0][1:] not in role_map or role_map[parts[0][1:]]["type"] != "place" or not parts[1]:
+                errors.append(f"{ctx}: document source '{src}' must use document:$place:label")
+        elif prefix in {"overheard", "public"}:
+            if not rest.startswith("$") or rest[1:] not in role_map or role_map[rest[1:]]["type"] != "place":
+                errors.append(f"{ctx}: {prefix} source '{src}' must reference a $place role")
+        elif prefix == "personal":
+            if not rest:
+                errors.append(f"{ctx}: personal source '{src}' needs label")
+        else:
+            errors.append(f"{ctx}: unknown source prefix '{prefix}' in '{src}'")
+
+        for widx, wcond in enumerate(claim.get("willing_when", [])):
+            validate_condition(
+                wcond,
+                f"{ctx}.willing_when[{widx}]",
+                errors,
+                used_conditions,
+                people,
+                places,
+                ships,
+                facts,
+                role_map,
+            )
+
+        if who_role in default_bindings and fact_role in default_bindings:
+            known_by_person.setdefault(default_bindings[who_role], set()).add(default_bindings[fact_role])
+
+    for listener, speaker, frole in told_edges:
+        if frole not in role_knows.get(speaker, set()):
+            errors.append(
+                f"situation '{sid}'.role_claims: '${listener}' told '${frole}' by '${speaker}', who does not know it"
+            )
+    adj: dict[tuple[str, str], list[str]] = {}
+    for listener, speaker, frole in told_edges:
+        adj.setdefault((listener, frole), []).append(speaker)
+    for listener, _, frole in told_edges:
+        visiting: set[str] = set()
+        visited: set[str] = set()
+
+        def _dfs(node: str) -> None:
+            if node in visiting:
+                errors.append(f"situation '{sid}'.role_claims: cycle for '${frole}' involving '${node}'")
+                return
+            if node in visited:
+                return
+            visiting.add(node)
+            for nxt in adj.get((node, frole), []):
+                _dfs(nxt)
+            visiting.remove(node)
+            visited.add(node)
+
+        _dfs(listener)
+
+    display: dict[str, str] = {}
+    for k, v in people.items():
+        display[k] = v["name"]
+    for k, v in places.items():
+        display[k] = v["name"]
+    for k, v in ships.items():
+        display[k] = v["name"]
+    for k in facts:
+        display[k] = k
+    render_map = dict(default_bindings)
+    for rname, rspec in role_map.items():
+        if rspec["type"] == "object" and rspec.get("label"):
+            render_map[rname] = rspec["label"]
+
+    role_topics = sit.get("role_topics", {})
+    if role_topics and not isinstance(role_topics, dict):
+        errors.append(f"situation '{sid}': role_topics must be an object")
+        return rendered_topics_by_person
+
+    ftemplates = sit.get("fact_templates", {})
+    for rname, tlist in sorted(role_topics.items()):
+        if rname not in role_map or role_map[rname]["type"] != "person":
+            errors.append(f"situation '{sid}'.role_topics: '{rname}' is not a person role")
+            continue
+        if not isinstance(tlist, list):
+            errors.append(f"situation '{sid}'.role_topics.{rname}: must be a list")
+            continue
+        default_pid = default_bindings.get(rname)
+        for tidx, topic in enumerate(tlist):
+            ctx = f"situation '{sid}'.role_topics.{rname}[{tidx}]"
+            if not isinstance(topic, dict):
+                errors.append(f"{ctx}: must be an object")
+                continue
+            ask = topic.get("ask")
+            if not isinstance(ask, list) or not ask or not all(isinstance(w, str) and w.strip() for w in ask):
+                errors.append(f"{ctx}.ask: must be a non-empty list of strings")
+            else:
+                ask_low = {w.strip().lower() for w in ask}
+                matched_domains = sorted(d for d, keys in _TOPIC_DOMAINS.items() if ask_low & keys)
+                if len(matched_domains) > 1:
+                    errors.append(f"{ctx}.ask: bundles multiple domains {matched_domains}")
+            says = topic.get("says")
+            if not isinstance(says, str) or not says.strip():
+                errors.append(f"{ctx}.says: must be a non-empty string")
+            when = topic.get("when", [])
+            if not isinstance(when, list):
+                errors.append(f"{ctx}.when: must be a list")
+            else:
+                for widx, wcond in enumerate(when):
+                    validate_condition(
+                        wcond,
+                        f"{ctx}.when[{widx}]",
+                        errors,
+                        used_conditions,
+                        people,
+                        places,
+                        ships,
+                        facts,
+                        role_map,
+                    )
+            rev = topic.get("reveals")
+            conveys = topic.get("conveys")
+            if rev is not None:
+                if not isinstance(rev, str) or not rev.startswith("$") or rev[1:] not in role_map or role_map[rev[1:]]["type"] != "fact":
+                    errors.append(f"{ctx}.reveals: '{rev}' must be a $fact role variable")
+                else:
+                    frole = rev[1:]
+                    if frole not in role_knows.get(rname, set()):
+                        errors.append(f"{ctx}: reveals '{rev}' that '${rname}' does not know in role_claims")
+                    ft = ftemplates.get(frole, {})
+                    if ft.get("hidden") is True:
+                        if not when or all(isinstance(c, dict) and c.get("type") == "always" for c in when):
+                            errors.append(f"{ctx}: reveals hidden fact '{rev}' unconditionally")
+                    if not isinstance(conveys, str) or not conveys.strip():
+                        errors.append(f"{ctx}: reveals '{rev}' without non-empty 'conveys' string")
+                    elif default_pid and isinstance(says, str) and says.strip():
+                        r_says = render_with_bindings(says, render_map, display, ships)
+                        r_conveys = render_with_bindings(conveys, render_map, display, ships)
+                        c_low = r_conveys.lower()
+                        s_low = r_says.lower()
+                        if "believes false" in c_low:
+                            errors.append(f"{ctx}.conveys: must not contain 'Believes false'")
+                        says_nums = set(re.findall(r"\b\d[\d,\.]*\b", r_says))
+                        for num in re.findall(r"\b\d[\d,\.]*\b", r_conveys):
+                            if num not in says_nums:
+                                errors.append(f"{ctx}.conveys: mentions number '{num}' not spoken in says")
+                        for word_num in ("twelve", "nineteen", "thirteen", "thirty-three", "forty-one"):
+                            if re.search(rf"\b{re.escape(word_num)}\b", c_low) and not re.search(
+                                rf"\b{re.escape(word_num)}\b", s_low
+                            ):
+                                errors.append(f"{ctx}.conveys: mentions '{word_num}' not spoken in says")
+                        speaker_name = str(people.get(default_pid, {}).get("name") or "")
+                        c_no_speaker = (
+                            re.sub(rf"\b{re.escape(speaker_name)}\b", "", r_conveys, flags=re.IGNORECASE)
+                            if speaker_name
+                            else r_conveys
+                        )
+                        for other_pid, other_pe in people.items():
+                            if other_pid == default_pid:
+                                continue
+                            other_name = str(other_pe.get("name") or "")
+                            if not other_name:
+                                continue
+                            for part in [other_name] + [w for w in other_name.split() if len(w) >= 3 and w.lower() != "captain"]:
+                                if re.search(rf"\b{re.escape(part)}\b", c_no_speaker, re.IGNORECASE) and not re.search(
+                                    rf"\b{re.escape(part)}\b", r_says, re.IGNORECASE
+                                ):
+                                    errors.append(
+                                        f"{ctx}.conveys: names '{part}' ({other_pid}) not spoken in says"
+                                    )
+                        if belief_by_role_fact.get((rname, frole)) is False:
+                            if c_low.startswith(("does not think", "doesn't think")):
+                                errors.append(f"{ctx}.conveys: exposes private belief instead of spoken claim")
+            elif conveys is not None:
+                errors.append(f"{ctx}: sets 'conveys' without 'reveals'")
+
+            if default_pid and isinstance(says, str):
+                rendered_topics_by_person.setdefault(default_pid, []).append(
+                    {
+                        "ask": [render_with_bindings(a, render_map, display, ships) for a in (ask or []) if isinstance(a, str)],
+                        "says": render_with_bindings(says, render_map, display, ships),
+                        "when": [_resolve_role_condition(c, default_bindings) for c in (when or []) if isinstance(c, dict)],
+                        "reveals": default_bindings.get(rev[1:]) if isinstance(rev, str) and rev.startswith("$") else rev,
+                    }
+                )
+    return rendered_topics_by_person
 
 
 def validate_jobs(
@@ -1799,9 +2282,13 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
 
     # 5. Situations.
     forbidden_literals: set[str] = set()
+    forbidden_name_parts: set[str] = set()
     for oid, obj in people.items():
         forbidden_literals.add(oid)
         forbidden_literals.add(obj["name"])
+        for w in str(obj["name"]).split():
+            if len(w) >= 3 and w.lower() not in {"captain", "the"}:
+                forbidden_name_parts.add(w.lower())
     for oid, obj in ships.items():
         forbidden_literals.add(oid)
         forbidden_literals.add(obj["name"])
@@ -1809,8 +2296,11 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
         forbidden_literals.add(oid)
         forbidden_literals.add(obj["name"])
 
+    jobs = load_dir(content_dir / "jobs", errors) if (content_dir / "jobs").is_dir() else {}
     player_start = validate_opening(content_dir, places, people, errors, notes)
     validate_jobs(content_dir, places, people, errors, notes, facts)
+    validate_no_situation_leaks_in_residents(situations, people, places, ships, jobs, errors, notes)
+    extra_topics_by_person: dict[str, list[dict[str, Any]]] = {}
 
     for sid, sit in sorted(situations.items()):
         roles = sit.get("roles", [])
@@ -1978,11 +2468,38 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
         for s in walk_strings(sit_without_roles):
             for m in VAR_RE.finditer(s):
                 vname = m.group(1)
-                if vname != "player" and vname not in role_map:
+                if "." in vname:
+                    base_role, prop = vname.split(".", 1)
+                    if prop == "first_name":
+                        if base_role not in role_map or role_map[base_role]["type"] != "person":
+                            errors.append(f"situation '{sid}': invalid person property variable '${vname}' in '{s}'")
+                    elif base_role not in role_map or role_map[base_role]["type"] != "ship":
+                        errors.append(f"situation '{sid}': invalid ship property variable '${vname}' in '{s}'")
+                elif vname != "player" and vname not in role_map:
                     errors.append(f"situation '{sid}': undeclared variable '${vname}' in '{s}'")
             for lit in forbidden_literals:
                 if _check_term_leak(lit, s):
                     errors.append(f"situation '{sid}': literal entity '{lit}' found in '{s}'")
+            s_low = s.lower()
+            for npart in forbidden_name_parts:
+                if re.search(rf"\b{re.escape(npart)}\b", s_low):
+                    errors.append(f"situation '{sid}': literal resident name token '{npart}' found in '{s}'")
+
+        sit_rendered_topics = validate_situation_role_claims_and_topics(
+            sid,
+            sit,
+            role_map,
+            default_bindings,
+            people,
+            places,
+            ships,
+            facts,
+            known_by_person,
+            used_conditions,
+            errors,
+        )
+        for tpid, tlist in sit_rendered_topics.items():
+            extra_topics_by_person.setdefault(tpid, []).extend(tlist)
 
         if not bind_errs:
             _check_reachability_for_binding(
@@ -1992,7 +2509,7 @@ def validate_content(content_dir: Path) -> tuple[list[str], list[str]]:
 
     validate_vocabulary_doc(content_dir, used_conditions, used_effects, errors)
     validate_common_knowledge(content_dir, situations, facts, ships, errors, notes)
-    _validate_topic_freshness(people, ships, facts, errors, notes)
+    _validate_topic_freshness(people, ships, facts, errors, notes, extra_topics_by_person)
     notes.extend(validate_recasts(situations, people, places, ships, facts, player_start, errors))
     notes.insert(
         0,
@@ -2397,6 +2914,7 @@ def _validate_topic_freshness(
     facts: dict[str, dict[str, Any]],
     errors: list[str],
     notes: list[str],
+    extra_topics_by_person: dict[str, list[dict[str, Any]]] | None = None,
 ) -> None:
     """Ninth additions: verify people's topics carry `when` guards and do not contradict post-ending / 12w states."""
     unconditional_stale_phrases = (
@@ -2420,8 +2938,15 @@ def _validate_topic_freshness(
         "cargo-hand berth open",
     )
 
+    combined_topics: dict[str, list[dict[str, Any]]] = {}
     for pid, pe in sorted(people.items()):
-        for tidx, topic in enumerate(pe.get("topics", [])):
+        tlist = list(pe.get("topics", []))
+        if extra_topics_by_person and pid in extra_topics_by_person:
+            tlist.extend(extra_topics_by_person[pid])
+        combined_topics[pid] = tlist
+
+    for pid, tlist in sorted(combined_topics.items()):
+        for tidx, topic in enumerate(tlist):
             when = topic.get("when", [])
             is_uncond = not when or all(isinstance(c, dict) and c.get("type") == "always" for c in when)
             if not is_uncond:
@@ -2534,8 +3059,8 @@ def _validate_topic_freshness(
 
     checked = 0
     for sc_name, state, forbidden in scenarios:
-        for pid, pe in sorted(people.items()):
-            for tidx, topic in enumerate(pe.get("topics", [])):
+        for pid, tlist in sorted(combined_topics.items()):
+            for tidx, topic in enumerate(tlist):
                 when = topic.get("when", [])
                 if not all(_eval_topic_cond(c, state) for c in when):
                     continue
