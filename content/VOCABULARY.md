@@ -1,6 +1,6 @@
 # Methuselah Content Vocabulary
 
-Version: 9 (2026-12-23, aligned with Eleventh additions)
+Version: 10 (2026-12-23, aligned with Fourteenth additions)
 
 This file defines the exact JSON conventions, condition predicates, and effect
 verbs used under `content/`. The engine implements this vocabulary; content
@@ -244,6 +244,36 @@ berths auto-exposed from `content/ships/*.json`):
   - `named_heir`: `{"accepts", "trust_delta", "says"}` where `accepts` is a
     boolean (whether they are willing to take on being named heir),
     `trust_delta` is an integer, and `says` is what they say on hearing it.
+- `life`: required object describing the resident as a person (independent of
+  any plot or secret; people with secrets have as much to say as people without):
+  - `origin`: non-empty string saying where they come from.
+  - `likes`: non-empty list of resident IDs they like (excluding self).
+  - `dislikes`: non-empty list of resident IDs they cannot stand (excluding self,
+    disjoint from `likes`).
+  - `complaint`: non-empty string (everyday annoyance).
+  - `pleasure`: non-empty string (small joy).
+  - `ambition`: non-empty string (personal goal; never a hidden plot).
+  - `proud_of`: non-empty string (concrete small achievement).
+  - `opinions`: list of `>= 2` entries `{"about": "<person_id>", "says": "...",
+    "trust_min": <int>}` about other residents.
+  - `gossip`: list of `>= 1` entries `{"ask": [...], "says": "...",
+    "accurate": <bool>, "trust_min": <int>}` — harmless, may be wrong, never
+    hints at a situation or hidden fact.
+- `requests`: list of `>= 1` small personal requests or offers tied to the
+  resident's life and schedule that a player can do, refuse, or fail:
+  - `id`: unique kebab-case ID.
+  - `title`: short player-facing title.
+  - `when_active`: `{"days": [...], "from": "HH:MM", "to": "HH:MM", "place": "<place_id>"}`.
+  - `pitch`: how they raise it themselves.
+  - `ask_player`: a question they ask the player (remembered if answered).
+  - `cost`: `{"money": <int >= 0>, "minutes": <int >= 0>}`.
+  - `reward`: `{"money": <int >= 0>, "trust_delta": <int>}`.
+  - `outcomes`: `{"done": "...", "refused": "...", "failed": "..."}` in voice.
+- **Safe invention subjects (`free`)**: `talk` may return the same fixed list
+  for every resident (so it reveals nothing):
+  `["tastes", "habits", "minor_memories", "small_talk", "ordinary_objects"]`.
+  The storyteller may invent only inside these subjects — never about money,
+  law, ships, crimes, deaths, other people's conduct, or active investigations.
 - `topics`: list of conversational topic entries (`>= 6` for main/`named`
   residents, `>= 3` for minor residents):
   - `ask`: non-empty list of lowercase trigger words/phrases matched against
@@ -296,6 +326,34 @@ berths auto-exposed from `content/ships/*.json`):
 - `knows[].keep_source_private`: boolean; when `true`, the engine must not
   reveal this claim's `source` in player-facing `talk` or `why` output.
 - `knows[].willing_when`: list of condition objects (implicit AND).
+
+### `content/common/<id>.json`
+Public knowledge shared by residents across Ceres, drawn from
+`docs/world-bible.md`. Nothing in `content/common/` may reference or hint at a
+situation or a hidden fact.
+```json
+{
+  "id": "air-strike-2140s",
+  "category": "air-strike",
+  "ask": ["air strike", "air-strike", "strike", "free air", "2140s", "breathing fee"],
+  "account": "In the 2140s, the first-generation companies still charged dock and deck workers by the litre for breathable air. A station-wide strike shut down the ice lifts and freight collars until the charter made breathable air a public right.",
+  "opinions": [
+    {
+      "stance": "pro-public-right",
+      "held_by": ["traits:pragmatic,observant,tired,retired-hand", "districts:docks,company-decks,inner-rings"],
+      "says": "You don't put a meter on the thing keeping your lungs open. Everything decent on this rock grew out of that strike."
+    }
+  ]
+}
+```
+- `category`: one of `"air-strike"`, `"copies-law"`, `"companies"`, `"rent"`,
+  `"work"`, `"certificates"`, `"ships-routes"`, `"places"`, `"food"`,
+  `"religion-funerals"`, `"earth"`, `"scandals"`.
+- `ask`: non-empty list of lowercase trigger words/phrases for loose matching.
+- `account`: plain factual public account.
+- `opinions`: 2 to 3 opposed stances, each with `stance` (kebab-case),
+  `held_by` (non-empty list of `"traits:<csv>"`, `"skills:<csv>"`, or
+  `"districts:<csv>"` selectors), and `says` (short opinionated line).
 
 ### `content/facts/<id>.json`
 Static baseline facts for the default campaign (referenced by `people/*.json`

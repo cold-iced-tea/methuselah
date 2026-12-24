@@ -1,0 +1,40 @@
+{
+  "id": "air-strike-2140s",
+  "category": "air-strike",
+  "ask": [
+    "air strike",
+    "air-strike",
+    "strike",
+    "free air",
+    "2140s",
+    "breathing fee",
+    "breath tax"
+  ],
+  "account": "In the 2140s, the first-generation companies still charged dock and deck workers for breathable air. A station-wide strike shut the ice lifts and freight collars until the charter made breathable air a public right; the bill is still argued over in every election.",
+  "opinions": [
+    {
+      "stance": "pro-public-right",
+      "held_by": [
+        "traits:pragmatic,observant,tired,retired-hand,light-boned,calm",
+        "districts:docks,company-decks,inner-rings"
+      ],
+      "says": "You don't put a meter on the thing keeping your lungs open. Everything decent on this rock grew out of that strike."
+    },
+    {
+      "stance": "budget-realist",
+      "held_by": [
+        "traits:broker,careful,fair-lender,lender",
+        "districts:outer-rings,middle-rings"
+      ],
+      "says": "Free air isn't free—it's paid out of port dues and scrubber taxes, and every election pretends the bill vanishes."
+    },
+    {
+      "stance": "company-credit",
+      "held_by": [
+        "traits:proud,guarded",
+        "skills:politics,claims-law"
+      ],
+      "says": "The companies overreached with the meter, sure, though half the air trunks they built before the strike still carry our breath today."
+    }
+  ]
+}

@@ -304,5 +304,98 @@
       "says": "Oh—wow, yeah, okay. I'll take care of it seriously, promise. Just—maybe stay alive instead, huh?"
     }
   },
-  "referred_as": "the air-plant tech"
+  "referred_as": "the air-plant tech",
+  "life": {
+    "origin": "Born on Inner Rings, deck 6, to a valve fitter and a laundry sorter. Never spent a day above 0.2 g.",
+    "likes": [
+      "sunniva-achebe",
+      "meera-bhatt"
+    ],
+    "dislikes": [
+      "farid-mensah"
+    ],
+    "complaint": "The Outer Rings vent their warm scrubber return down through our ducts like the inner decks are a drainpipe.",
+    "pleasure": "Pre-2150 rain recordings with the lights killed after a twelve-hour filter run, headphones pressed tight enough to drown the fans.",
+    "ambition": "Find one clean, unedited recording of coastal thunder before the last archive drives turn to static.",
+    "proud_of": "Balanced the whole C-trunk humidity flap by ear when the gauge board went dark during last winter's brownout.",
+    "opinions": [
+      {
+        "about": "sunniva-achebe",
+        "says": "Only person up in the spinning ward who doesn't talk to inner-deckers like we're made of chalk.",
+        "trust_min": 0
+      },
+      {
+        "about": "meera-bhatt",
+        "says": "Never locks her door. Leaves ginger biscuits clipped to the hall rail when my late shift runs past midnight.",
+        "trust_min": 0
+      },
+      {
+        "about": "farid-mensah",
+        "says": "Nice waistcoat, zero calluses. Prices air rights like he's never smelled a damp scrubber cartridge.",
+        "trust_min": 10
+      }
+    ],
+    "gossip": [
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "news",
+          "heard",
+          "tank"
+        ],
+        "says": "Someone on Deck 2 swears there's a frog living behind the water tank at the noodle rail. Probably a sticking check-valve, though I've been meaning to press a cup to the wall.",
+        "accurate": false,
+        "trust_min": 0
+      },
+      {
+        "ask": [
+          "gossip",
+          "rumour",
+          "rumor",
+          "choir",
+          "inner rings"
+        ],
+        "says": "The Inner Rings choir rehearses Thursday nights in the dry-filter loft because the echo holds for four seconds. Half of them sing flat and nobody cares.",
+        "accurate": true,
+        "trust_min": 10
+      }
+    ]
+  },
+  "requests": [
+    {
+      "id": "ishaan-find-rain-tape",
+      "title": "Trade for a clean weather recording",
+      "when_active": {
+        "days": [
+          "mon",
+          "tue",
+          "wed",
+          "thu",
+          "fri",
+          "sat",
+          "sun"
+        ],
+        "from": "07:00",
+        "to": "15:30",
+        "place": "air-plant-annex"
+      },
+      "pitch": "If you come across an old audio chip up in the Rings or off a carrier crew, grab it for me? I'll pay 35 scrip if it's real weather and not synthetic hiss.",
+      "ask_player": "You ever hear real rain before you came up here?",
+      "cost": {
+        "money": 0,
+        "minutes": 45
+      },
+      "reward": {
+        "money": 35,
+        "trust_delta": 15
+      },
+      "outcomes": {
+        "done": "He holds the tiny chip up to the duct light like glass. 'Wait—is that gravel underneath it? Real gravel? Take the 35 before I change my mind and keep your boots dry.'",
+        "refused": "He shrugs one narrow shoulder, headphones sliding. 'Yeah, fair enough. Figured you had enough to carry without chasing old clouds.'",
+        "failed": "He plays three seconds of flat white noise and grins crookedly. 'Nah, that's a fan loop from a ship dorm. Thanks for looking, though.'"
+      }
+    }
+  ]
 }
