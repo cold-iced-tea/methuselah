@@ -293,10 +293,10 @@ class TestCommitmentsProtection(unittest.TestCase):
             eng.new_campaign(seed=1, player_name="Nora", clock_mode="test", sealed=True)
             eng.wait("90m", through=True)  # 08:20
             eng.move("docks-concourse")
-            # Talk to Amara Ndiaye to raise amara-lift-parcel-swap (active 08:00-11:00 at docks-concourse, drift timer pending)
+            # Talk to Amara Ndiaye to raise amara-lift-parcel-swap (active until 18:30 at docks-concourse, drift timer pending)
             eng.talk("satchel", act="ask", topic="need any help?")
-            # Waiting 4h jumps from ~08:25 to ~12:25 -> misses 08:00-11:00 open window!
-            w_risk = eng.commitments(for_wait="4h")
+            # Waiting 11h jumps from ~08:25 to ~19:25 -> misses her open window, which closes at 18:30!
+            w_risk = eng.commitments(for_wait="11h")
             self.assertTrue(
                 any(r["kind"] == "life_thread" and r["request_id"] == "amara-lift-parcel-swap" for r in w_risk["at_risk"]),
                 w_risk,
