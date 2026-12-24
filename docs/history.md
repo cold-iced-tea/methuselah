@@ -88,6 +88,17 @@ Roughly 12 million people live off Earth.
 
 Ceres and Vesta drift between close neighbors and opposite sides of the Sun about every 17 years, Ceres and Mars about every 3.
 
+## Starting on Earth, for the general release
+
+(Kash, exploring) Most or all players might begin on Earth, set down somewhere almost at random, such as Madagascar. Billions of people are known only as groups until someone meets them. Getting off the planet is the first real achievement, because there is no work, or because leaving is a Byzantine business. Ceres remains the first place built, since it is self-contained.
+
+Proposed:
+- Young people are scarce and old countries do not want to lose them. There is an allowance to live on, little real work, and a maze of permits to leave.
+- How a player leaves shapes them: a company contract, a family debt, an exam, an African crew share, a lottery, a false name.
+- The player is dealt a few births and picks one. Staying on Earth is allowed to be a whole life.
+- The first step off is orbit or the Moon, days away. Ceres is months away in real time, so a first voyage has to be worth playing.
+- Build this last. Start with one region of Earth, done well.
+
 ## Staying and leaving
 
 (Kash) Not every player starts on Ceres, and every place has its own situation. Ceres alone should hold years of play for someone drawn to it. Someone who thinks its family politics are rotten should be able to get a ship, leave, and find or build something better. Opportunity should feel boundless within a place and across places, and leaving is never the losing choice.
