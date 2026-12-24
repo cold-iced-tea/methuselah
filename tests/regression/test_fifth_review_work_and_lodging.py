@@ -24,7 +24,7 @@ class TestFifthReviewWorkAndLodging(ReviewCase):
         """Finding 4 (HIGH): Returning from a ship voyage must restart daily bunk charges instead of freezing at 4 forever."""
         self.start(seed=1)
         self.do("job", "take", HAND)
-        self.wait("70d")
+        self.wait("63d")
 
         bunk_at_return = self.ok("status")["bunk"]
         self.assertEqual(bunk_at_return["nights_left"], 4)

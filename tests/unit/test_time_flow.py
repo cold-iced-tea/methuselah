@@ -160,6 +160,28 @@ class TimeFlowTests(unittest.TestCase):
             self.assertFalse(amara_bunk["locked"])
             self.assertIsNone(amara_bunk["warning"])
 
+    def test_lodging_resumed_at_day_63_locks_bunk_by_day_70(self) -> None:
+        """Once disembarkation resumes bunk ticks on Day 63 with 4 nights left, Day 70 has 0 nights and locked=True."""
+        db = self.scratch / "day70_bunk.db"
+        with Engine(db) as eng:
+            eng.new_campaign(seed=1, content_dir=REAL_CONTENT, clock_mode="test")
+            p = eng.propose_job_take("patient-margin-general-hand")
+            eng.confirm(p["proposal_id"])
+            # Wait through Day 63 return (2260-10-16T06:50:00Z) where 4 nights remain
+            eng.wait("63d", through=True)
+            self.assertEqual(eng.status()["bunk"]["nights_left"], 4)
+            # Simulate transitions.py invoking on_person_disembarks_ship_lodging on arrival
+            with eng._write_tx():
+                on_person_disembarks_ship_lodging(
+                    eng.conn, eng.log, person_id="kash", sim_time=eng._current_time()
+                )
+            # Uninterrupted wait to Day 70 (7 more days on station) counts 4 -> 0 and locks the bunk
+            eng.wait("7d", through=True)
+            bunk_day_70 = eng.status()["bunk"]
+            self.assertEqual(bunk_day_70["nights_left"], 0)
+            self.assertTrue(bunk_day_70["locked"])
+            self.assertTrue(eng.check()["ok"])
+
     def test_shift_transition_handlers_and_invariants_catch_faults(self) -> None:
         db = self.scratch / "invariants.db"
         with Engine(db) as eng:

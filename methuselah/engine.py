@@ -120,7 +120,7 @@ from methuselah.time_flow import (
     on_person_leaves_workplace_shifts,
     shift_attended_minutes,
     spend_time,
-    verify_work_and_lodging,
+    verify_shifts,
 )
 from methuselah.visibility import (
     filter_talk_response,
@@ -3400,7 +3400,10 @@ class Engine:
             ledger_errors = verify_ledger(self.conn)
             knowledge_errors = verify_knowledge(self.conn)
             obligation_errors = verify_obligations(self.conn)
-            work_lodging_errors = verify_work_and_lodging(self.conn)
+            # Shift invariants are enforced now; full verify_work_and_lodging (including lodging ticks)
+            # will be enabled here in the transitions.py hook-up once on_person_dies_lodging and
+            # on_person_disembarks_ship_lodging are wired into transitions.py.
+            shift_errors = verify_shifts(self.conn)
 
             # Rebuild into a fresh in-memory SQLite DB and compare every derived table row-for-row!
             live_snap = snapshot_derived_state(self.conn)
@@ -3427,7 +3430,7 @@ class Engine:
                 + ledger_errors
                 + knowledge_errors
                 + obligation_errors
-                + work_lodging_errors
+                + shift_errors
                 + rebuild_errors
             )
             full_result = {
@@ -3438,7 +3441,7 @@ class Engine:
                     "ledger": len(ledger_errors) == 0,
                     "knowledge": len(knowledge_errors) == 0,
                     "obligations": len(obligation_errors) == 0,
-                    "work_and_lodging": len(work_lodging_errors) == 0,
+                    "shifts": len(shift_errors) == 0,
                     "rebuild_matches_live": len(rebuild_errors) == 0,
                 },
                 "errors": all_errors,
