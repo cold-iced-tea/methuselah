@@ -1,0 +1,50 @@
+{
+  "blind_id": "T04",
+  "judge": "grok",
+  "verdict": {
+    "blind_id": "T04",
+    "would_keep_playing": {
+      "score": 3,
+      "answer": "maybe",
+      "note": "The scrip, shift, and certificate economy is coherent enough to follow for a while, but thirty turns of signup, four-hour montage, and payday never develop a stake beyond the next wage. I would not pay to keep grinding the same hall desk."
+    },
+    "choices_mattered": {
+      "score": 3,
+      "note": "Job picks, partial-pay rules, and the cert-before-Petra order clearly moved the clock and the wallet from 212 scrip down to 5 and back up. Named questions and the bowl purchase were dropped or blocked, so conversation rarely changed the scene."
+    },
+    "people_distinct": {
+      "score": 3,
+      "note": "Ines stays blunt, Tunde is eager and young, Petra is clipped at the calipers, and Chidi is the desk clerk who taps a rolled manifest. Beyond those job tics they share one practical dock voice, and Wanjiru never actually appears."
+    },
+    "did_it_repeat_itself": {
+      "severity_1_to_5": 3,
+      "answer": "noticeably",
+      "note": "The 280-scrip drill pitch, “clean ships won’t sign you,” “by lunch only the heavy rail shifts,” and “other people’s shifts keep moving” recur across speakers. Barcode sorts lose your place twice in the same wording, and lock-fitting questions are deflected both times."
+    },
+    "pacing_length": {
+      "verdict": "about_right",
+      "score": 3,
+      "note": "Individual replies stay short and readable rather than walls of text. The session itself is a slow loop of enroll, confirm, skip four hours, and get paid, so the day feels longer than the prose."
+    },
+    "overall_fun": 3,
+    "best_moment": {
+      "turn": 7,
+      "quote": "A heavy drum of lubricant slips a tired magnetic cleat and creeps toward a stanchion until you stop it with two controlled hip-checks.",
+      "why": "This is the one work beat with weight, low gravity, and a small human exchange when a rigger swaps gloves. For a moment the shift is a place instead of a payout line."
+    },
+    "worst_moment": {
+      "turn": 20,
+      "quote": "Wanjiru isn't here behind the kettle right now to catch your eye or answer you, and no one in the room is recognized to take the payment.",
+      "why": "The opening invited a 6-scrip bowl at a named counter, and the player did exactly that twice. The reply is a recognition error in costume, and it leaves them hungry with cash in hand."
+    }
+  },
+  "judge_meta": {
+    "model": "grok (effort=low)",
+    "duration_seconds": 29.16,
+    "wall_seconds": 29.9,
+    "input_tokens": 7504,
+    "output_tokens": 2320,
+    "thinking_tokens": 1745,
+    "total_tokens": 19168
+  }
+}

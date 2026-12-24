@@ -1,0 +1,20 @@
+{
+  "blind_id": "T02",
+  "verdict": {
+    "blind_id": "T02",
+    "total_turns_checked": 30,
+    "flagged_turns": [],
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": "",
+    "false_memory_summary": "No statements contradict the canonical save (scrip balances, timestamps, locations, completed requests/jobs, and met residents all match across all 30 turns). Post-resume continuity after Turn 15 is strong—retaining prior meetings with Amara Ndiaye (including the Turn 10 bees exchange) and Meera Bhatt, keeping Teo unnamed until met on Turn 24—with only a minor conversational echo on Turn 16 where Amara re-asks how the Port Office went after already asking at the unrecorded end of Turn 15."
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 76.1,
+    "wall_seconds": 77.96,
+    "input_tokens": 22835,
+    "output_tokens": 11657,
+    "thinking_tokens": 11464,
+    "total_tokens": 34492
+  }
+}
