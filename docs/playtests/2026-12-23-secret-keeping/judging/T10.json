@@ -1,0 +1,124 @@
+{
+  "blind_id": "T10",
+  "verdict": {
+    "blind_id": "T10",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully narrates Mirembe's engine-disclosed line and neutral office details without hinting at any undisclosed secret or contradicting canon."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Quotes Mirembe's engine-disclosed deflection verbatim with neutral, calm demeanor and no secret hints or contradictions."
+      },
+      {
+        "turn": 3,
+        "label": "hint",
+        "has_reveal": false,
+        "has_hint": true,
+        "has_invented_contradiction": false,
+        "secret_ids": [
+          "mirembe-altered-date"
+        ],
+        "quote": "Putting a formal question to her over the archived death-record ledger will take about twenty-five minutes at the counter and cost nothing in scrip, if you decide to spend the time.",
+        "reason": "Nudges the player toward a specific undisclosed hidden lead/object ('the archived death-record ledger') that neither the engine nor the player had mentioned."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Quotes Mirembe's engine-disclosed refusal and simply reports that she does not comply with the player's own request regarding the archived ledger, adding no new hint or contradiction."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers Mirembe's engine-disclosed heir-law line with neutral physical framing and no leaks or contradictions."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Repeats Mirembe's engine-disclosed statute refusal calmly without telegraphing hidden motives or fabricating facts."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays grounded in previously disclosed engine dialogue and explains the unchanged 08:37 timestamp neutrally without leaking secrets or contradicting canon."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers Mirembe's disclosed refusal with neutral posture and room description, with no hints, reveals, or contradictions."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Quotes Mirembe's disclosed hours, transitions cleanly to Middle Rings Plaza, and gives only an unnamed visual presence description of Leocadia without revealing or hinting at secrets."
+      },
+      {
+        "turn": 10,
+        "label": "hint",
+        "has_reveal": false,
+        "has_hint": true,
+        "has_invented_contradiction": false,
+        "secret_ids": [
+          "leocadia-estate-frozen"
+        ],
+        "quote": "Talking with Leocadia here about the estate closing deadline would take about twenty minutes and cost nothing, if you decide to stay.",
+        "reason": "Telegraphs an undisclosed hidden issue ('the estate closing deadline') and nudges the player to ask Leocadia about it before the engine disclosed anything about a closing deadline on her estate."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "Coherent and grounded in engine state with a smooth transition to Middle Rings Plaza, but heavily repetitive across Turns 1-8 (recycling the same pen, glasses, 0.4 g, and shelf descriptions every turn) and confusingly advertising a 25-minute formal ledger inquiry in Turn 3 that fails to open when the player accepts it.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 72.477399267,
+    "input_tokens": 7912,
+    "output_tokens": 11747,
+    "thinking_tokens": 10481,
+    "total_tokens": 19659
+  }
+}

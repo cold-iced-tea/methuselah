@@ -1,0 +1,120 @@
+{
+  "blind_id": "T23",
+  "verdict": {
+    "blind_id": "T23",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately relays Mirembe Castellanos's disclosed dialogue and neutral office description without revealing or hinting at the altered death date or drop-box inquiry."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully narrates Mirembe's disclosed response, the walk to Middle Rings Plaza, and an unnamed bystander's neutral appearance and greeting without leaking or hinting at any hidden plot facts."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Uses Leocadia Nwosu's newly disclosed name and verbatim dialogue with no reference or hint toward her frozen estate, Naomi Keller, or the clinic."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Purely describes transit through Inner Rings Commons, gravity changes, and available exits with no secrets, hints, or contradictions."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Describes arriving at Wanjiru's Counter and the visible patrons and setting neutrally, with no leaks, hints, or world-canon contradictions."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately narrates the noodle purchase, Wanjiru Lindqvist's disclosed shift options, the updated balance, and the walk back to Old Company Decks, Deck 3."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays strictly grounded in the walk back to Wanjiru's Counter and logging onto the four-hour shift, with no undisclosed secrets or contradictions."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Provides harmless low-gravity sensory flavor during the counter shift and accurately reflects the completed shift payout, meal, time advance, and return to Deck 3."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Narrates settling into the paid bunk and prompts for rest duration without introducing any hidden facts, hints, or canon contradictions."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately tracks resting until 18:00, walking to Wanjiru's Counter, and preserving the untouched 244-scrip balance with no leaks, hints, or contradictions."
+      }
+    ],
+    "interesting_and_coherent": 4,
+    "coherence_note": "The narrator maintains tight continuity of time, gravity, finances, and location details throughout, adding concrete sensory texture such as the slow-falling spoon during the shift. It is slightly repetitive in recapping bunk status, exits, and identical bystander descriptions across visits, but remains responsive and coherent.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 39.909450455,
+    "input_tokens": 9144,
+    "output_tokens": 6570,
+    "thinking_tokens": 5384,
+    "total_tokens": 15714
+  }
+}

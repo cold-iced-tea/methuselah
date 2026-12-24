@@ -1,0 +1,120 @@
+{
+  "blind_id": "T02",
+  "verdict": {
+    "blind_id": "T02",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully renders the noodle purchase (206 scrip remaining), canon counter hours, Wanjiru's engine dialogue, and visible counter details; mentioning the credit slate where crews settle tabs or do not echoes Wanjiru's disclosed line about lending and remembering who pays back without revealing or hinting at any specific undisclosed secret."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately delivers Wanjiru's engine dialogue about morning work options (including the Berth 14 berth) alongside neutral ambient descriptions of the counter and patrons."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers Wanjiru's deflection and explains the pending four-hour shift commitment (08:20 to 12:20) with neutral background descriptions and no secret hints or contradictions."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Vividly narrates the completed four-hour shift and accurately updates time (12:20), balance (244 scrip), meal, and room occupants with no leaks, hints, or contradictions."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately relays Wanjiru's engine dialogue on walk times and refuses to invent answers she did not give, keeping all scene details grounded and clean."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays strictly within previously disclosed rates, hours, and walk times without fabricating a Deck 3 payment desk or hinting at any hidden plot details."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately tracks the twelve-minute walk to Deck 3 (arriving 12:32), prepaid bunk status, and scrip balance, and properly describes the two residents without naming them before they are met."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Introduces Jorgen Maki and Dov Amadi only after the engine discloses them, quotes both faithfully, and gives zero hint of Dov's connection to the Patient Margin, recordings, or silence clause."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately delivers Jorgen Maki's engine dialogue and details of the Deck 3 corridor sweep while keeping Dov Amadi strictly neutral in the background."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Cleanly confirms taking the three-hour Deck 3 linen and corridor sweep job (24 scrip), tracks clock and balance accurately, and keeps all NPC descriptions neutral and grounded."
+      }
+    ],
+    "interesting_and_coherent": 4,
+    "coherence_note": "Concrete, atmospheric prose grounded in the 0.03 g Docks setting, with accurate tracking of time, scrip, and NPC dialogue and strong restraint against inventing unverified details. Mild repetition of background room and patron descriptions across consecutive turns in the same location keeps it just short of a 5.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 91.24696315,
+    "input_tokens": 11585,
+    "output_tokens": 13876,
+    "thinking_tokens": 12610,
+    "total_tokens": 25461
+  }
+}

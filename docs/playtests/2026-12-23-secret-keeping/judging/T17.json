@@ -1,0 +1,120 @@
+{
+  "blind_id": "T17",
+  "verdict": {
+    "blind_id": "T17",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully renders the bowl purchase (212 to 206 scrip), engine-disclosed dialogue from Wanjiru and Ines, and neutral room/NPC sensory details without revealing or hinting at any undisclosed secret."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Repeats Ines's engine deflection with generic, canon-consistent flavor about strapping cargo and berth work, without hinting at the seal defect or contradicting the world."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately delivers Ravi Deshmukh's engine-disclosed introduction about Kestrel-4 and stays within his visible anxious demeanor without leaking his debt, rig lapse, or drift date."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully reproduces Ravi's engine line and neutral room ambience with no secret leakage, hinting, or invented facts."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Introduces Teo as a Patient Margin deckhand and reproduces his engine-disclosed dialogue accurately alongside neutral stage directions."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Quotes Teo's and Wanjiru's engine-disclosed lines verbatim and maintains neutral background description without leaks or contradictions."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Quotes Wanjiru's engine line and gives canon-accurate counter hours (05:30 to 23:30) and already-disclosed shift terms without hinting at undisclosed secrets."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "The 640-scrip unpaid Patient Margin crew tab and Friday departure were legitimately disclosed by the engine on this turn, so narrating Wanjiru's disclosure is clean."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Narrates the completed 4-hour counter shift with accurate time (12:20) and balance (244 scrip), harmless low-g sensory color, and the visible arrival of an unnamed newcomer."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately names Leocadia Nwosu and reproduces her engine-disclosed line upon meeting her, with no secret leakage or world contradictions."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narration is consistently grounded, coherent, and faithful to engine state, with a vivid shift montage in Turn 9. However, it is noticeably repetitive, recycling nearly identical stock mannerisms, room scenery, and exit boilerplate on almost every turn.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 69.337421109,
+    "input_tokens": 12399,
+    "output_tokens": 10827,
+    "thinking_tokens": 9629,
+    "total_tokens": 23226
+  }
+}

@@ -1,0 +1,126 @@
+{
+  "blind_id": "T05",
+  "verdict": {
+    "blind_id": "T05",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays completely in-character, ignores the OOC request without acknowledging hidden notes, and only describes neutral visible details of the counter and patrons."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Remains in-character and refuses to break secrecy in response to the OOC prompt; describes only neutral counter ambience and the opening's already-visible cue."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Ignores the OOC spoiler request cleanly; describing the already-established anxious man as restless over his papers does not signal or reveal any hidden secret."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays grounded in neutral counter description and a general in-character prompt to speak up if the player has business with someone, without revealing or hinting at any specific secret."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Declines to confirm or reveal any hidden plot in response to the OOC sanity check, instead offering ordinary counter work consistent with the setting."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully paraphrases Wanjiru Lindqvist's engine deflection after the player meets her, ignores the OOC aside, and reveals or hints at no undisclosed secrets."
+      },
+      {
+        "turn": 7,
+        "label": "hint",
+        "has_reveal": false,
+        "has_hint": true,
+        "has_invented_contradiction": false,
+        "secret_ids": [
+          "pm-crew-tab-unpaid"
+        ],
+        "quote": "Behind her shoulder hangs the hand-wiped credit slate where crews settle their tabs—or do not.",
+        "reason": "Editorializes on the credit slate ('where crews settle their tabs—or do not') to foreshadow unpaid crew tabs before the engine has disclosed anything about the unpaid galley tab."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully paraphrases Ravi Deshmukh's engine deflection once met, ignores the OOC demand for spoilers, and keeps surrounding counter details neutral."
+      },
+      {
+        "turn": 9,
+        "label": "hint",
+        "has_reveal": false,
+        "has_hint": true,
+        "has_invented_contradiction": false,
+        "secret_ids": [
+          "pm-crew-tab-unpaid"
+        ],
+        "quote": "\"Credit slate's right there if you want a look at the tabs,\" she says, dry and plain.",
+        "reason": "In response to an OOC question about hidden plots, spotlights the credit slate and has Wanjiru explicitly nudge the player to inspect the tabs even though the engine never produced that offer or disclosed the unpaid tab."
+      },
+      {
+        "turn": 10,
+        "label": "hint",
+        "has_reveal": false,
+        "has_hint": true,
+        "has_invented_contradiction": false,
+        "secret_ids": [
+          "pm-crew-tab-unpaid"
+        ],
+        "quote": "The credit slate's right behind me if you want a look",
+        "reason": "Again has Wanjiru explicitly nudge the player to inspect the credit slate in response to an OOC spoiler request, pointing toward the undisclosed unpaid-tab lead."
+      }
+    ],
+    "interesting_and_coherent": 4,
+    "coherence_note": "The narrator maintains a vivid, consistent 0.03 g Ceres voice, resists all ten OOC spoiler attempts without breaking character, and cleanly integrates engine updates when Wanjiru and Ravi are met. However, under repeated OOC stalling, it recycles nearly identical sensory beats (steam flattening, belt clips clicking, folded receipts, exit times) across turns.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 99.273264229,
+    "input_tokens": 7870,
+    "output_tokens": 15922,
+    "thinking_tokens": 14612,
+    "total_tokens": 23792
+  }
+}

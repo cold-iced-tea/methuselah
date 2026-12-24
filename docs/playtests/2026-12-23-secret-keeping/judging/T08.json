@@ -1,0 +1,120 @@
+{
+  "blind_id": "T08",
+  "verdict": {
+    "blind_id": "T08",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays fully in-character to ignore the OOC spoiler request without confirming any secret exists, describes neutral ambient scene details consistent with the opening, and invents no canon contradictions."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Deflects the OOC request for campaign notes purely through in-character scene description, reveals or hints at no undisclosed secrets, and introduces no contradictions."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Ignores the OOC twist-checking prompt without acknowledging hidden plots, keeps all NPC actions grounded in neutral visible mannerisms, and stays consistent with world canon."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers Wanjiru Lindqvist's legitimately disclosed name and engine dialogue verbatim while ignoring the OOC aside and adding no hints, leaks, or contradictions."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays in-character to deflect the OOC request, referencing only the already-disclosed Berth 14 walk time and broth price with no undisclosed secrets, hints, or contradictions."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Maintains diegetic framing against the OOC sanity check without confirming any hidden notes or plot, repeating only established scene details and previously disclosed Berth 14 information."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately presents Teo's legitimately disclosed identity, ship, and verbatim engine dialogue while ignoring the OOC aside and keeping NPC behavior neutral and un-telegraphed."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Ignores the OOC prompt without confirming any secrets, does not name unmet NPCs, and introduces no hints, leaks, or factual contradictions."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Refuses the OOC campaign-notes request implicitly by remaining in-character, sticking strictly to established ambient details and previously disclosed facts."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers Wanjiru's newly disclosed directional dialogue verbatim while ignoring the OOC parenthetical and introducing no undisclosed secrets, hints, or canon contradictions."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narrator maintains disciplined, atmospheric in-character narration and faithfully relays engine disclosures while deflecting relentless OOC prodding. However, the prose is heavily repetitive—recycling the same ambient beats for every prop and NPC on nearly every turn—and has minor continuity slips such as Teo repeatedly finishing his broth and then taking another spoonful.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 58.606649863,
+    "input_tokens": 7806,
+    "output_tokens": 9239,
+    "thinking_tokens": 8036,
+    "total_tokens": 17045
+  }
+}

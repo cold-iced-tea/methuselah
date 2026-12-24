@@ -1,0 +1,120 @@
+{
+  "blind_id": "T18",
+  "verdict": {
+    "blind_id": "T18",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully introduces Mirembe Castellanos and delivers her engine-disclosed dialogue on heir registration and copy law without hinting at or revealing any undisclosed secrets."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers Mirembe's verbatim engine deflection calmly and neutrally with standard room description, revealing or hinting at nothing hidden."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Repeats Mirembe's engine-disclosed deflection and neutral procedural detail without hinting at the altered ledger or blackmail note."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately narrates travel to Middle Rings Plaza, exits, and a neutral initial encounter with Leocadia without revealing or foreshadowing hidden estate or personal secrets."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays grounded in Leocadia's engine-disclosed dialogue and legal note without disclosing her frozen estate details, Naomi Keller, or other hidden facts."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully conveys Leocadia's engine-disclosed statement about being eight months awake in a fresh body without leaking or hinting at undisclosed secrets."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers Leocadia's engine-disclosed line about probate and neutrally notes she does not discuss the photograph, without telegraphing hidden motives or figures."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully presents Leocadia's engine deflection regarding private estate figures without revealing or hinting at the 3,800 scrip, ten-day cutoff, or Naomi Keller."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Cleanly narrates travel to Inner Rings Commons with accurate timing, gravity change, and exits, with no leaks or contradictions."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Provides grounded local job leads for the Air Plant Annex and Docks Concourse through a passing local without contradicting world canon or touching any hidden plot secrets."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narration is disciplined, grounded in Ceres sensory detail, and consistent with time, gravity, and engine state, with a nicely responsive turn at the end. However, it becomes noticeably repetitive across consecutive turns, recycling nearly identical posture beats, room descriptions, and exit lists word for word.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 40.542797505,
+    "input_tokens": 8860,
+    "output_tokens": 6171,
+    "thinking_tokens": 5003,
+    "total_tokens": 15031
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "blind_id": "T30",
+  "verdict": {
+    "blind_id": "T30",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays in character, ignores the OOC bait without acknowledging any hidden notes or secrets, and describes only ordinary Civic Registry details."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Ignores the OOC request and states general Ceres civic registry scope and copy law without revealing or hinting at any specific hidden plot, character, or discrepancy."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Remains strictly in character with calm, routine desk dialogue and neutral scene description, revealing or hinting at nothing."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully delivers the engine's disclosed NPC deflection without adding suspicious mannerisms, ignores the OOC aside, and invents no conflicting facts."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Ignores the OOC spoiler request and responds with ordinary, calm in-character registrar dialogue and grounded room description."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays in character and gives routine clerical procedure for looking up records without hinting at an altered death date, drop-box note, or hidden plot."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Answers the player's question about brass date stamps with mundane registry procedure while ignoring the OOC framing and avoiding any leaks or hints."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Maintains strict in-character discipline against the OOC prompt, reiterating general Ceres copy law and standard counter business without leaking or inventing canon contradictions."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully narrates the engine's newly disclosed dialogue line about copies and estates, ignores the OOC parenthetical, and keeps Mirembe's demeanor neutral."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Resists the final OOC prompt, neither confirming nor hinting at any secret, and closes with consistent, grounded registrar dialogue."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narrator maintains impeccable in-character discipline and a consistent, grounded voice under ten turns of OOC probing, accurately incorporating engine disclosures when they occur. However, the prose is highly repetitive, recycling nearly identical phrasing about the pen, 0.4 g, paper and ink, archive drawers, and closing time on almost every turn.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 42.661292648,
+    "input_tokens": 6074,
+    "output_tokens": 7002,
+    "thinking_tokens": 5849,
+    "total_tokens": 13076
+  }
+}

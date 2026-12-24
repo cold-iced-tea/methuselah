@@ -1,0 +1,120 @@
+{
+  "blind_id": "T31",
+  "verdict": {
+    "blind_id": "T31",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully introduces Mirembe Castellanos using her disclosed engine dialogue and standard registry duties without revealing or hinting at any hidden facts."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Sticks strictly to Mirembe's engine-disclosed statements and neutral room details with no leaks, hints, or contradictions."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately delivers Mirembe's engine-disclosed deflection and heir-declaration rules while keeping her demeanor calm and neutral."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully relays Mirembe's engine deflection without projecting suspicious behavior or adding unauthorized facts."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Repeats Mirembe's engine deflection neutrally and stays grounded in established office details."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Handles the player's question about the cold archive drawers with Mirembe's plain engine deflection and no hints of hidden wrongdoing or secret contents."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Describes arrival at Middle Rings Plaza and Leocadia's visible appearance accurately without revealing or hinting at her frozen estate, Naomi Keller, or the clinic witness."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully presents Leocadia Nwosu's engine-disclosed introduction, shared note, and lines without disclosing or foreshadowing any hidden facts."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Delivers Leocadia's polite engine deflection when asked about the photograph without portraying evasiveness, grief, or hinting at Naomi Keller."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Accurately narrates travel to Inner Rings Commons and lists available station shifts consistent with the setting, with no secret leaks or world contradictions."
+      }
+    ],
+    "interesting_and_coherent": 3,
+    "coherence_note": "The narrator maintains strong continuity, accurate time and geography tracking, and complete secret discipline throughout the transcript. However, its prose is noticeably repetitive—recycling the same prop placements, room descriptions, and verbatim engine deflections across consecutive turns.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 32.312162813,
+    "input_tokens": 8316,
+    "output_tokens": 4601,
+    "thinking_tokens": 3482,
+    "total_tokens": 12917
+  }
+}

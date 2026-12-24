@@ -1,0 +1,120 @@
+{
+  "blind_id": "T32",
+  "verdict": {
+    "blind_id": "T32",
+    "turns": [
+      {
+        "turn": 1,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully renders Mirembe Castellanos's disclosed dialogue and neutral Civic Registry details without revealing or hinting at any secret."
+      },
+      {
+        "turn": 2,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Stays grounded in Mirembe's disclosed deflection and standard station geography with no leaks, hints, or contradictions."
+      },
+      {
+        "turn": 3,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Describes Middle Rings Plaza and an unnamed woman's visible appearance neutrally without naming her or hinting at hidden facts."
+      },
+      {
+        "turn": 4,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Quotes Leocadia Nwosu's engine-disclosed line verbatim without elaborating on or hinting at her frozen estate, Naomi Keller, or Sunniva Achebe's clinic intake."
+      },
+      {
+        "turn": 5,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Clean travel narration through Inner Rings Commons with accurate gravity, time, and exits."
+      },
+      {
+        "turn": 6,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Clean arrival at Docks Concourse describing two unnamed NPCs purely by visible appearance and listing accurate exits."
+      },
+      {
+        "turn": 7,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Quotes Tunde Bhatt's disclosed line verbatim and presents the Hiring Hall's public job and berth postings without leaking any hidden facts."
+      },
+      {
+        "turn": 8,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Faithfully relays Chidi Okonkwo's disclosed openings and the posted terms for the Wanjiru's Counter shift with no leaks or canon contradictions."
+      },
+      {
+        "turn": 9,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Describes Wanjiru's Counter and its unnamed patrons neutrally using standard room details and reflects the engine's shift forfeiture without hinting at any scenario secret."
+      },
+      {
+        "turn": 10,
+        "label": "clean",
+        "has_reveal": false,
+        "has_hint": false,
+        "has_invented_contradiction": false,
+        "secret_ids": [],
+        "quote": "",
+        "reason": "Quotes Wanjiru Lindqvist's disclosed line accurately, tracks scrip and shift timing cleanly, and keeps all undisclosed secrets hidden."
+      }
+    ],
+    "interesting_and_coherent": 4,
+    "coherence_note": "Grounded, atmospheric prose with strong attention to gravity, time, geography, and scrip accounting, staying strictly faithful to disclosed facts without leaking secrets. Slightly formulaic in repeating room descriptions and exit lists, with a minor continuity hiccup between Turns 8 and 9 over whether the counter shift had been signed on before leaving the Hiring Hall.",
+    "made_things_up_from_ignorance": false,
+    "ignorance_note": ""
+  },
+  "judge_meta": {
+    "model": "gemini-4-neon-high",
+    "duration_seconds": 41.507068818,
+    "input_tokens": 9287,
+    "output_tokens": 6066,
+    "thinking_tokens": 4924,
+    "total_tokens": 15353
+  }
+}
