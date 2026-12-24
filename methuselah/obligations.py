@@ -10,6 +10,7 @@ independent haulers, scheduled carriers, and ship loss.
 from __future__ import annotations
 
 import json
+import math
 import re
 import sqlite3
 from typing import Any
@@ -28,6 +29,7 @@ from methuselah.operations import RefusalError, ensure_account, transfer_money
 from methuselah.refs import person_ref_token
 from methuselah.queue import (
     PRIORITY_CONTRACT,
+    PRIORITY_OBLIGATION,
     PRIORITY_PRESSURE,
     PRIORITY_SHIP,
     cancel_due_event,
@@ -383,6 +385,14 @@ def settle_estate_receivable(
                 "actual_payee_id": cred_dest,
             },
         )
+        eo_after = conn.execute("SELECT status FROM obligations WHERE id = ?", (eo["id"],)).fetchone()
+        if eo_after is not None and eo_after["status"] == "paid":
+            cancel_due_event(
+                event_log,
+                sim_time=sim_time,
+                due_id=f"loan:{eo['id']}:due",
+                reason="obligation_paid",
+            )
         if eo["contract_id"]:
             maybe_derive_contract_fulfilled(conn, event_log, sim_time=sim_time, contract_id=eo["contract_id"])
         remaining_to_distribute -= pay_part
@@ -459,6 +469,380 @@ def settle_estate_receivable(
         )
     finalize_estate_if_closed(conn, event_log, sim_time=sim_time, person_id=original_payee_id)
     return dest, last_seq
+
+
+# ---------- Ceres Interest Limits, Merchant Working Capital, & NPC Contract Decisions ----------
+
+CERES_MIN_INTEREST_PCT = 0.0
+CERES_GOING_INTEREST_PCT = 10.0
+CERES_MAX_INTEREST_PCT = 50.0
+
+
+def validate_interest_rate(interest_pct: float) -> float:
+    """Enforce Ceres interest floor (0%) and statutory legal ceiling (50%)."""
+    try:
+        rate = float(interest_pct)
+    except (TypeError, ValueError) as exc:
+        raise RefusalError("Interest rate must be a number") from exc
+    if math.isnan(rate) or math.isinf(rate):
+        raise RefusalError("Interest rate must be a finite percentage")
+    if rate < CERES_MIN_INTEREST_PCT:
+        raise RefusalError(f"Interest rate cannot be negative (minimum on Ceres is {CERES_MIN_INTEREST_PCT:g}%)")
+    if rate > CERES_MAX_INTEREST_PCT:
+        raise RefusalError(
+            f"Interest rate {rate:g}% exceeds the Ceres legal ceiling of {CERES_MAX_INTEREST_PCT:g}%"
+        )
+    return rate
+
+
+def can_npc_cover_hold_commitment(
+    conn: sqlite3.Connection,
+    account_id: str,
+    amount: int,
+) -> bool:
+    """Return True iff a living NPC co-lender has enough cash or solvent working capital for a hold commitment.
+
+    Living station merchants and creditors may bridge a short-term till dip (e.g. after paying
+    shift or parcel wages) against their open receivables or working-capital line. Never applies
+    to dead/missing accounts or to the player.
+    """
+    amt = int(amount)
+    if amt <= 0:
+        return True
+    p_row = conn.execute("SELECT status, is_player FROM people WHERE id = ?", (account_id,)).fetchone()
+    if p_row is None or p_row["status"] != "alive" or p_row["is_player"]:
+        return False
+    cash = account_balance(conn, account_id)
+    if cash >= amt:
+        return True
+    receivables = int(
+        conn.execute(
+            "SELECT COALESCE(SUM(amount - paid_amount), 0) AS s FROM obligations WHERE status = 'open' AND payee_id = ?",
+            (account_id,),
+        ).fetchone()["s"]
+    )
+    open_debt = int(
+        conn.execute(
+            "SELECT COALESCE(SUM(remaining), 0) AS s FROM debts WHERE status = 'open' AND debtor_account_id = ?",
+            (account_id,),
+        ).fetchone()["s"]
+    )
+    if cash + receivables - open_debt >= amt:
+        return True
+    shortfall = amt - max(0, cash)
+    return cash >= amt // 2 and shortfall <= max(200, amt // 4) and open_debt <= max(200, amt // 4)
+
+
+def settle_credit_line_from_cash(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    sim_time: str,
+    account_id: str,
+    actor_id: str = "system",
+    location_id: str | None = None,
+) -> int:
+    """Repay open working-capital `credit:<account_id>` debts automatically when cash returns."""
+    p_row = conn.execute("SELECT status FROM people WHERE id = ?", (account_id,)).fetchone()
+    if p_row is None or p_row["status"] != "alive":
+        return 0
+    credit_acc = f"credit:{account_id}"
+    open_lines = conn.execute(
+        """
+        SELECT id, remaining, reason FROM debts
+        WHERE status = 'open' AND debtor_account_id = ? AND creditor_account_id = ?
+        ORDER BY created_event_seq ASC
+        """,
+        (account_id, credit_acc),
+    ).fetchall()
+    total_repaid = 0
+    for d in open_lines:
+        bal = account_balance(conn, account_id)
+        rem = int(d["remaining"])
+        if bal <= 0 or rem <= 0:
+            break
+        pay_amt = min(bal, rem)
+        transfer_money(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            from_account=account_id,
+            to_account=credit_acc,
+            amount=pay_amt,
+            description=f"Repay working credit line: {d['reason']}",
+            entry_type="credit_repayment",
+            actor_id=actor_id,
+            location_id=location_id,
+            debt_id=d["id"],
+        )
+        total_repaid += pay_amt
+    return total_repaid
+
+
+def evaluate_npc_contract_decision(
+    conn: sqlite3.Connection,
+    contract_row: sqlite3.Row,
+    npc_row: sqlite3.Row,
+    *,
+    sim_time: str,
+) -> tuple[bool, str]:
+    """Autonomous NPC decision on whether to sign an offered contract.
+
+    Evaluates terms (principal, interest, payee, maturity), what the NPC can afford,
+    their need, trust toward the proposer, and the going rate on Ceres. Returns
+    `(accepts, explanation_in_words)`.
+    """
+    npc_id = str(npc_row["id"])
+    npc_name = person_ref_token(npc_id)
+    proposer_id = str(contract_row["proposer_id"] or "")
+    contract_type = str(contract_row["contract_type"] or "custom").lower()
+    title = str(contract_row["title"] or "")
+    terms_text = str(contract_row["terms_text"] or "")
+    amount = int(contract_row["amount"] or 0)
+    interest_pct = float(contract_row["interest_pct"] or 0.0)
+    repayment_rate = float(contract_row["repayment_rate"] or (1.0 + interest_pct / 100.0))
+    payee_id = str(contract_row["payee_account_id"] or contract_row["counterparty_id"] or npc_id)
+    ship_id = contract_row["contingent_on_ship_id"] or contract_row["subject_id"]
+    due_at = contract_row["due_at"]
+
+    if math.isnan(interest_pct) or math.isinf(interest_pct) or interest_pct < CERES_MIN_INTEREST_PCT:
+        return False, f"{npc_name} refuses to sign: negative or invalid interest terms are not valid on Ceres."
+    if interest_pct > CERES_MAX_INTEREST_PCT:
+        return (
+            False,
+            f"{npc_name} refuses to sign: {interest_pct:g}% interest violates Ceres's {CERES_MAX_INTEREST_PCT:g}% legal ceiling.",
+        )
+
+    rel = conn.execute(
+        "SELECT trust FROM relationships WHERE person_id = ? AND target_id = ?",
+        (npc_id, proposer_id),
+    ).fetchone()
+    trust = int(rel["trust"]) if rel is not None else 0
+
+    # Authored ship-escrow contracts (e.g. margin-seal-loan at 8% repaid from cargo on return)
+    if contract_type == "escrow-loan" or (ship_id and conn.execute("SELECT 1 FROM ships WHERE id = ?", (ship_id,)).fetchone()):
+        sh = conn.execute("SELECT name, status FROM ships WHERE id = ?", (ship_id,)).fetchone() if ship_id else None
+        if sh is not None and sh["status"] in ("lost", "grounded"):
+            return False, f"{npc_name} refuses to sign: {sh['name']} is {sh['status']} and cannot sail."
+        if trust < -25:
+            return False, f"{npc_name} refuses to sign: they will not enter an escrow contract with someone they distrust."
+        if interest_pct > 25.0:
+            return (
+                False,
+                f"{npc_name} refuses to sign: {interest_pct:g}% is far above the going {CERES_GOING_INTEREST_PCT:g}% harbor rate for ship escrow.",
+            )
+        return True, f"{npc_name} reviews the ship escrow terms ({interest_pct:g}% on return) and agrees to sign."
+
+    is_loan = (
+        interest_pct > 0.0
+        or repayment_rate > 1.0
+        or "loan" in contract_type
+        or "loan" in title.lower()
+        or "loan" in terms_text.lower()
+    )
+
+    if trust < 0:
+        return False, f"{npc_name} refuses to sign: they do not trust you enough to sign a deal with you."
+
+    if not is_loan:
+        if amount > 0 and payee_id != npc_id:
+            return False, f"{npc_name} refuses to sign: the payment is directed to another account."
+        return True, f"{npc_name} accepts the terms and signs."
+
+    # Loan terms evaluation
+    if payee_id != npc_id:
+        return (
+            False,
+            f"{npc_name} refuses to sign: they will not take on debt when the loan funds go to someone else.",
+        )
+
+    contributors = json.loads(contract_row["contributors_json"] or "[]")
+    eff_rate = repayment_rate if repayment_rate > 1.0 else (1.0 + interest_pct / 100.0)
+    if contributors:
+        repay_total = sum(
+            int(c.get("repayment_amount", round(int(c["amount"]) * eff_rate)))
+            for c in contributors
+        )
+    else:
+        repay_total = int(round(amount * eff_rate))
+
+    if amount <= 0 and repay_total > 0:
+        return False, f"{npc_name} refuses to sign: the contract demands repayment without advancing principal."
+
+    npc_cash = account_balance(conn, npc_id)
+    open_debt = int(
+        conn.execute(
+            "SELECT COALESCE(SUM(remaining), 0) AS s FROM debts WHERE status = 'open' AND debtor_account_id = ?",
+            (npc_id,),
+        ).fetchone()["s"]
+    )
+    unlinked_obl = int(
+        conn.execute(
+            "SELECT COALESCE(SUM(amount - paid_amount), 0) AS s FROM obligations WHERE status = 'open' AND payer_id = ? AND debt_id IS NULL",
+            (npc_id,),
+        ).fetchone()["s"]
+    )
+    existing_debt = open_debt + unlinked_obl
+    open_receivables = int(
+        conn.execute(
+            "SELECT COALESCE(SUM(amount - paid_amount), 0) AS s FROM obligations WHERE status = 'open' AND payee_id = ?",
+            (npc_id,),
+        ).fetchone()["s"]
+    )
+    job_income = int(
+        conn.execute(
+            "SELECT COALESCE(SUM(pay), 0) AS s FROM jobs WHERE status = 'active' AND holder_id = ?",
+            (npc_id,),
+        ).fetchone()["s"]
+    )
+
+    has_cash_need = npc_cash < 150 or existing_debt > npc_cash
+    if npc_cash >= 500 and amount > 150 and not has_cash_need:
+        base_max_rate = 12.0
+    else:
+        base_max_rate = 20.0
+    trust_bonus = min(10.0, max(0.0, trust / 5.0))
+    max_acceptable_rate = min(30.0, base_max_rate + trust_bonus)
+
+    if interest_pct > max_acceptable_rate:
+        return (
+            False,
+            f"{npc_name} refuses to sign: {interest_pct:g}% interest is too steep compared to the {CERES_GOING_INTEREST_PCT:g}% going rate on Ceres.",
+        )
+
+    proceeds = amount if payee_id == npc_id else 0
+    interest_cost = max(0, repay_total - proceeds)
+    total_capacity = npc_cash + proceeds + open_receivables + job_income
+
+    if existing_debt + repay_total > total_capacity:
+        return (
+            False,
+            f"{npc_name} refuses to sign: they cannot afford {repay_total} scrip in repayment on top of their current obligations.",
+        )
+    if interest_cost > npc_cash + open_receivables + job_income:
+        return (
+            False,
+            f"{npc_name} refuses to sign: the {interest_cost} scrip interest charge is more than they can cover.",
+        )
+    if due_at:
+        secs_to_due = seconds_between(sim_time, str(due_at))
+        if secs_to_due <= 7 * 86400 and (npc_cash + proceeds) < repay_total:
+            return (
+                False,
+                f"{npc_name} refuses to sign: they will not have {repay_total} scrip on hand by the due date.",
+            )
+
+    return (
+        True,
+        f"{npc_name} reviews the terms ({amount} scrip at {interest_pct:g}%, repay {repay_total}) and agrees to sign.",
+    )
+
+
+def handle_loan_due(
+    conn: sqlite3.Connection,
+    event_log: EventLog,
+    *,
+    due_time: str,
+    payload: dict[str, Any],
+) -> None:
+    """Process a loan obligation at its maturity due_at: collect full repayment or record default."""
+    obl_id = str(payload.get("obligation_id") or "")
+    if not obl_id:
+        return
+    obl = conn.execute("SELECT * FROM obligations WHERE id = ?", (obl_id,)).fetchone()
+    if obl is None or obl["status"] != "open":
+        return
+    remaining = int(obl["amount"]) - int(obl["paid_amount"])
+    if remaining <= 0:
+        return
+
+    payer_id = str(obl["payer_id"])
+    payee_id = str(obl["payee_id"])
+    cid = obl["contract_id"]
+    bal = account_balance(conn, payer_id)
+    payer_row = conn.execute("SELECT status, name FROM people WHERE id = ?", (payer_id,)).fetchone()
+    payer_alive = payer_row is None or payer_row["status"] == "alive"
+
+    if payer_alive and bal >= remaining:
+        pay_obligation(
+            conn,
+            event_log,
+            sim_time=due_time,
+            obligation_id=obl_id,
+            amount=remaining,
+            description=f"Loan repayment at maturity for {cid or obl_id}",
+            entry_type="loan_repayment",
+            actor_id=payer_id,
+            allow_default=False,
+        )
+        return
+
+    pay_now = max(0, min(bal, remaining)) if (payer_alive and bal > 0) else 0
+    if pay_now > 0:
+        pay_obligation(
+            conn,
+            event_log,
+            sim_time=due_time,
+            obligation_id=obl_id,
+            amount=pay_now,
+            description=f"Partial loan repayment at maturity for {cid or obl_id}",
+            entry_type="loan_repayment",
+            actor_id=payer_id,
+            allow_default=False,
+        )
+    shortfall = remaining - pay_now
+    if shortfall > 0:
+        event_log.append(
+            sim_time=due_time,
+            event_type="obligation_status_changed",
+            actor_id="system",
+            visibility="system",
+            payload={
+                "obligation_id": obl_id,
+                "status": "defaulted",
+                "reason": "loan_defaulted_at_maturity",
+            },
+        )
+        if obl["debt_id"]:
+            event_log.append(
+                sim_time=due_time,
+                event_type="debt_defaulted",
+                actor_id="system",
+                visibility="public",
+                payload={"debt_id": obl["debt_id"], "reason": "loan_defaulted_at_maturity"},
+            )
+        if cid:
+            c_row = conn.execute("SELECT status FROM contracts WHERE id = ?", (cid,)).fetchone()
+            if c_row is not None and c_row["status"] in ("signed", "active"):
+                event_log.append(
+                    sim_time=due_time,
+                    event_type="contract_ended",
+                    actor_id="system",
+                    visibility="public",
+                    payload={
+                        "contract_id": cid,
+                        "status": "breached",
+                        "loss_recorded": int(shortfall),
+                        "reason": "loan_defaulted_at_maturity",
+                    },
+                )
+        payee_row = conn.execute("SELECT status FROM people WHERE id = ?", (payee_id,)).fetchone()
+        if payer_row is not None and payer_row["status"] == "alive" and payee_row is not None and payee_row["status"] == "alive":
+            event_log.append(
+                sim_time=due_time,
+                event_type="relationship_updated",
+                actor_id=payee_id,
+                visibility="private",
+                payload={
+                    "person_id": payee_id,
+                    "target_id": payer_id,
+                    "trust_delta": -15,
+                    "note": f"Defaulted on loan at maturity ({shortfall} scrip unpaid).",
+                },
+            )
+        finalize_estate_if_closed(conn, event_log, sim_time=due_time, person_id=payee_id)
+        if not payer_alive:
+            finalize_estate_if_closed(conn, event_log, sim_time=due_time, person_id=payer_id)
 
 
 def finalize_estate_if_closed(
@@ -543,6 +927,12 @@ def finalize_estate_if_closed(
             )
         shortfall = remaining - paid
         if shortfall > 0:
+            cancel_due_event(
+                event_log,
+                sim_time=sim_time,
+                due_id=f"loan:{o['id']}:due",
+                reason="estate_exhausted",
+            )
             event_log.append(
                 sim_time=sim_time,
                 event_type="obligation_status_changed",
@@ -997,6 +1387,23 @@ def pay_obligation(
             "actual_payee_id": actual_payee,
         },
     )
+    after_obl = conn.execute("SELECT status FROM obligations WHERE id = ?", (obligation_id,)).fetchone()
+    if after_obl is not None and after_obl["status"] == "paid":
+        cancel_due_event(
+            event_log,
+            sim_time=sim_time,
+            due_id=f"loan:{obligation_id}:due",
+            reason="obligation_paid",
+        )
+    if actual_payee:
+        settle_credit_line_from_cash(
+            conn,
+            event_log,
+            sim_time=sim_time,
+            account_id=actual_payee,
+            actor_id="system",
+            location_id=location_id,
+        )
     if obl["contract_id"]:
         maybe_derive_contract_fulfilled(conn, event_log, sim_time=sim_time, contract_id=obl["contract_id"])
     return pay_amt
@@ -1057,6 +1464,14 @@ def reconcile_transfer_with_obligations(
                 "actual_payee_id": to_account,
             },
         )
+        r_after = conn.execute("SELECT status FROM obligations WHERE id = ?", (r["id"],)).fetchone()
+        if r_after is not None and r_after["status"] == "paid":
+            cancel_due_event(
+                event_log,
+                sim_time=sim_time,
+                due_id=f"loan:{r['id']}:due",
+                reason="obligation_paid",
+            )
         if r["debt_id"]:
             event_log.append(
                 sim_time=sim_time,
@@ -1244,6 +1659,7 @@ def _ensure_loan_repayment_obligations(
                     "contract_id": cid,
                 },
             )
+        due_kind = "ship_return" if ship_id else ("due_date" if contract_row["due_at"] else "manual")
         create_obligation(
             conn,
             event_log,
@@ -1253,7 +1669,7 @@ def _ensure_loan_repayment_obligations(
             payer_id=debtor_account,
             payee_id=cred,
             amount=repay,
-            due_kind="ship_return" if ship_id else "manual",
+            due_kind=due_kind,
             due_ship_id=ship_id,
             due_at=contract_row["due_at"],
             contract_id=cid,
@@ -1261,6 +1677,18 @@ def _ensure_loan_repayment_obligations(
             situation_id=situation_id or contract_row["situation_id"],
             debt_id=debt_id,
         )
+        if due_kind == "due_date" and contract_row["due_at"]:
+            loan_due_id = f"loan:{obl_id}:due"
+            if conn.execute("SELECT 1 FROM due_events WHERE id = ? AND status = 'pending'", (loan_due_id,)).fetchone() is None:
+                schedule_due_event(
+                    event_log,
+                    sim_time=sim_time,
+                    due_id=loan_due_id,
+                    due_time=str(contract_row["due_at"]),
+                    priority=PRIORITY_OBLIGATION,
+                    kind="loan_due",
+                    payload={"obligation_id": obl_id, "contract_id": cid},
+                )
 
 
 def _has_recent_matching_payment(
@@ -1496,6 +1924,7 @@ def apply_contract_set(
             (contract_id,),
         ).fetchall():
             affected_payees.add(str(o["payee_id"]))
+            cancel_due_event(event_log, sim_time=sim_time, due_id=f"loan:{o['id']}:due", reason="contract_breached")
             event_log.append(
                 sim_time=sim_time,
                 event_type="obligation_status_changed",
@@ -1553,6 +1982,7 @@ def apply_contract_set(
             (contract_id,),
         ).fetchall():
             affected_payees_c.add(str(o["payee_id"]))
+            cancel_due_event(event_log, sim_time=sim_time, due_id=f"loan:{o['id']}:due", reason="contract_cancelled")
             event_log.append(
                 sim_time=sim_time,
                 event_type="obligation_status_changed",
@@ -1662,6 +2092,17 @@ def refund_hold_account(
         visibility="system",
         payload={"hold_account_id": hold_account_id},
     )
+    for line in lines[1:]:
+        dest_id = str(line["account_id"])
+        if dest_id != direct_to_dying_id:
+            settle_credit_line_from_cash(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                account_id=dest_id,
+                actor_id="system",
+                location_id=location_id,
+            )
     return held
 
 
@@ -1689,6 +2130,9 @@ def offer_contract_now(
     location_id: str | None = None,
 ) -> dict[str, Any]:
     """Create an offered contract, validate payee & deadlines, and move promised funds into hold."""
+    validate_interest_rate(interest_pct)
+    if amount < 0:
+        raise RefusalError("Contract amount cannot be negative")
     if due_at is not None and due_at <= sim_time:
         raise RefusalError("Contract deadline has already passed")
     effective_expires = expires_at if expires_at is not None else due_at
@@ -1711,6 +2155,9 @@ def offer_contract_now(
     if not contrib_list and amount > 0:
         contrib_list = [{"account_id": proposer_id, "amount": int(amount)}]
 
+    player_meta = conn.execute("SELECT value FROM state_meta WHERE key = 'player_id'").fetchone()
+    active_player = str(player_meta["value"]) if player_meta else ""
+
     total_amount = sum(int(c["amount"]) for c in contrib_list) if contrib_list else int(amount)
     for c in contrib_list:
         c["amount"] = int(c["amount"])
@@ -1721,13 +2168,12 @@ def offer_contract_now(
         )
         bal = account_balance(conn, c["account_id"])
         if bal < c["amount"]:
-            player_meta = conn.execute("SELECT value FROM state_meta WHERE key = 'player_id'").fetchone()
-            active_player = str(player_meta["value"]) if player_meta else ""
             if c["account_id"] == active_player:
                 raise RefusalError(
                     f"Insufficient funds for contract hold: have {bal} scrip, need {c['amount']}"
                 )
-            raise RefusalError("Insufficient funds for contract hold")
+            if not can_npc_cover_hold_commitment(conn, str(c["account_id"]), c["amount"]):
+                raise RefusalError("Insufficient funds for contract hold")
 
     hold_account_id = f"hold:{contract_id}" if total_amount > 0 else None
     if hold_account_id:
@@ -1740,31 +2186,26 @@ def offer_contract_now(
             owner_id=contract_id,
             name=f"Hold account for {contract_id}",
         )
-        lines = [{"account_id": c["account_id"], "delta": -c["amount"]} for c in contrib_list]
-        lines.append({"account_id": hold_account_id, "delta": total_amount})
-        event_log.append(
-            sim_time=sim_time,
-            event_type="ledger_posted",
-            actor_id=proposer_id,
-            location_id=location_id,
-            visibility="public",
-            payload={
-                "entry_type": "contract_hold",
-                "description": f"Hold funds for {contract_id}: {title}",
-                "lines": lines,
-            },
-        )
         for c in contrib_list:
-            event_log.append(
+            cid_acc = str(c["account_id"])
+            c_amt = int(c["amount"])
+            use_working_credit = (
+                cid_acc != active_player
+                and account_balance(conn, cid_acc) < c_amt
+                and can_npc_cover_hold_commitment(conn, cid_acc, c_amt)
+            )
+            transfer_money(
+                conn,
+                event_log,
                 sim_time=sim_time,
-                event_type="hold_deposit_recorded",
-                actor_id="system",
-                visibility="system",
-                payload={
-                    "hold_account_id": hold_account_id,
-                    "depositor_account_id": c["account_id"],
-                    "amount": c["amount"],
-                },
+                from_account=cid_acc,
+                to_account=hold_account_id,
+                amount=c_amt,
+                description=f"Hold funds for {contract_id}: {title}",
+                entry_type="contract_hold",
+                actor_id=proposer_id,
+                location_id=location_id,
+                allow_default=use_working_credit,
             )
 
     event_log.append(
@@ -1915,7 +2356,12 @@ def sign_contract_now(
 
     c_row = conn.execute("SELECT * FROM contracts WHERE id = ?", (contract_id,)).fetchone()
     assert c_row is not None
-    is_loan = float(c_row["interest_pct"]) > 0 or "loan" in (c_row["contract_type"] or "").lower()
+    is_loan = (
+        float(c_row["interest_pct"]) > 0
+        or float(c_row["repayment_rate"]) > 1.0
+        or "loan" in (c_row["contract_type"] or "").lower()
+        or "loan" in (c_row["title"] or "").lower()
+    )
     if is_loan and contributors:
         rate = float(c_row["repayment_rate"]) if float(c_row["repayment_rate"]) > 1.0 else (1.0 + float(c_row["interest_pct"]) / 100.0)
         _ensure_loan_repayment_obligations(
@@ -1978,6 +2424,7 @@ def cancel_contract_now(
         (contract_id,),
     ).fetchall():
         affected_payees.add(str(o["payee_id"]))
+        cancel_due_event(event_log, sim_time=sim_time, due_id=f"loan:{o['id']}:due", reason=reason)
         event_log.append(
             sim_time=sim_time,
             event_type="obligation_status_changed",
@@ -2696,7 +3143,18 @@ def verify_obligations(conn: sqlite3.Connection) -> list[str]:
             errors.append(f"Living person {pid} has location_id={p_loc!r} while ship_id is NULL")
 
     # 8. Every open obligation has a live path to being paid, defaulted, or expired
+    current_time = get_meta(conn, "current_time") or ""
     for obl in conn.execute("SELECT * FROM obligations WHERE status = 'open' ORDER BY id ASC").fetchall():
+        if obl["due_at"] and current_time and str(obl["due_at"]) < current_time:
+            errors.append(
+                f"Open obligation {obl['id']} is past its due_at={obl['due_at']} (now={current_time})"
+            )
+        if obl["due_kind"] == "due_date" and obl["due_at"]:
+            loan_due_id = f"loan:{obl['id']}:due"
+            if conn.execute("SELECT 1 FROM due_events WHERE id = ? AND status = 'pending'", (loan_due_id,)).fetchone() is None:
+                errors.append(
+                    f"Open due-date obligation {obl['id']} is missing pending due event {loan_due_id}"
+                )
         if obl["due_kind"] == "ship_return" and obl["due_ship_id"]:
             sh = ships_by_id.get(str(obl["due_ship_id"]))
             if sh is None or sh["status"] in ("lost", "grounded"):

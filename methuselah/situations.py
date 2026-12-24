@@ -21,8 +21,10 @@ from methuselah.knowledge import get_attribute, person_knows, topic_matches
 from methuselah.ledger import account_balance
 from methuselah.obligations import (
     apply_contract_set,
+    can_npc_cover_hold_commitment,
     create_obligation,
     reconcile_transfer_with_obligations,
+    settle_credit_line_from_cash,
     settle_estate_receivable,
     sign_contract_now,
 )
@@ -1716,6 +1718,18 @@ def execute_effect(
                     )
                 return
 
+        # Living NPC co-lender committing funds to a contract hold/escrow may bridge a short-term
+        # till dip (e.g. after paying shift/parcel wages) through their merchant credit line.
+        if (
+            not allow_debt
+            and not outcome_mode
+            and from_acc != player_id
+            and to_acc.startswith(("hold:", "escrow:"))
+            and account_balance(conn, from_acc) < amt
+            and can_npc_cover_hold_commitment(conn, from_acc, amt)
+        ):
+            allow_debt = True
+
         actual_to, ledger_seq = settle_estate_receivable(
             conn,
             event_log,
@@ -1728,6 +1742,14 @@ def execute_effect(
             actor_id=from_acc,
             allow_default=allow_debt,
         )
+        if from_acc.startswith(("hold:", "escrow:")) and actual_to:
+            settle_credit_line_from_cash(
+                conn,
+                event_log,
+                sim_time=sim_time,
+                account_id=actual_to,
+                actor_id="system",
+            )
         reconcile_transfer_with_obligations(
             conn,
             event_log,

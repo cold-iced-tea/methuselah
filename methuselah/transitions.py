@@ -1278,6 +1278,9 @@ def person_dies(
             continue
         if estate_bal <= 0:
             if not has_open_receivables:
+                cancel_due_event(
+                    event_log, sim_time=sim_time, due_id=f"loan:{o['id']}:due", reason="estate_exhausted"
+                )
                 event_log.append(
                     sim_time=sim_time,
                     event_type="obligation_status_changed",
@@ -1314,6 +1317,9 @@ def person_dies(
         debts_paid += paid
         shortfall = remaining - paid
         if shortfall > 0 and not has_open_receivables:
+            cancel_due_event(
+                event_log, sim_time=sim_time, due_id=f"loan:{o['id']}:due", reason="estate_shortfall"
+            )
             event_log.append(
                 sim_time=sim_time,
                 event_type="obligation_status_changed",
