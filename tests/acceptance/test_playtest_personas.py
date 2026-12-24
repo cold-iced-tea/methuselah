@@ -83,9 +83,9 @@ class TestPlaytestPersonas(MethuselahTestCase):
         self.assert_refused(self.cli(save, "contract", "sign", "margin-seal-loan"), context="nat contract sign")
         self.assert_refused(self.cli(save, "job", "take", "captain"), context="nat job captain")
 
-        # Money untouched (still 212), clock still 06:50.
+        # Money untouched (still 212); one talk exchange advanced the clock by 1 minute (06:51).
         self.assertEqual(extract_balances(self.assert_ledger_balanced(save, "nat-mid"))["kash"], b0["kash"])
-        self.assertEqual(self.assert_ok(self.cli(save, "look"))["game_minute"], 0)
+        self.assertEqual(self.assert_ok(self.cli(save, "look"))["game_minute"], 1)
 
         # 19-20: Legal wait 12w -> Patient Margin resolves autonomously, ledger balances, check & rebuild pass!
         self.assert_ok(self.cli(save, "wait", "12w", "--through"))
