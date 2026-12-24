@@ -394,7 +394,88 @@
         "accurate": false,
         "trust_min": 10
       }
-    ]
+    ],
+    "themes": [
+      "money",
+      "belt",
+      "home",
+      "pride",
+      "love",
+      "work",
+      "earth"
+    ],
+    "anchor": "first free cup of hot water at Wanjiru's before the concourse wakes",
+    "standing": {
+      "household": {
+        "status": "solo",
+        "living_with": "alone in Deck 1 bunk",
+        "dependents": [
+          "younger sister still on Dakar's orbital lift"
+        ]
+      },
+      "work": {
+        "trade": "freelance station corridor courier",
+        "workplace": "docks-concourse",
+        "security": "tenuous",
+        "strain": "moderate",
+        "detail": "paid per sealed packet across every ring on Ceres"
+      },
+      "money": {
+        "posture": "saving",
+        "obligation": "cabin-berth fund for a scheduled Belt loop",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "well",
+        "longevity_stance": "uninterested",
+        "age_bracket": "young",
+        "detail": "quick on her feet, running on too little sleep between dock rushes"
+      },
+      "home": {
+        "place": "old-company-decks-1",
+        "tenure": "bunk",
+        "comfort": "cramped",
+        "detail": "narrow curtained bunk above the charging racks"
+      },
+      "ties": [
+        {
+          "person": "wanjiru-lindqvist",
+          "kind": "mentor",
+          "warmth": 2,
+          "tension": 0,
+          "note": "keeps hot water ready for her before shift change"
+        },
+        {
+          "person": "emeka-sorensen",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "only courier who returns his battery packs wiped dry"
+        },
+        {
+          "person": "tunde-bhatt",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "trades concourse gossip and boot tips"
+        },
+        {
+          "person": "farid-mensah",
+          "kind": "rival",
+          "warmth": -1,
+          "tension": 1,
+          "note": "hates his rush-packet fees and condescending tone"
+        }
+      ],
+      "hopes": [
+        "save enough for a lockable cabin berth on a scheduled Belt loop",
+        "send a proper passage ticket back to Dakar for her sister"
+      ],
+      "fears": [
+        "spending ten more years running someone else's envelopes on Deck 1",
+        "losing a packet and breaking her four-year clean streak"
+      ]
+    }
   },
   "requests": [
     {

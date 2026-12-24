@@ -388,7 +388,81 @@
         "accurate": true,
         "trust_min": 10
       }
-    ]
+    ],
+    "themes": [
+      "work",
+      "pride",
+      "quarrel",
+      "civic",
+      "love",
+      "home",
+      "aging"
+    ],
+    "anchor": "quiet ten minutes on the Outer Rings terrace watching the hub shaft turn",
+    "standing": {
+      "household": {
+        "status": "solo",
+        "living_with": "alone on Outer Rings",
+        "dependents": [
+          "retired tram-engineer parents on Outer Rings"
+        ]
+      },
+      "work": {
+        "trade": "Occator surface-tram shift supervisor",
+        "workplace": "tram-gate-occator",
+        "security": "steady",
+        "strain": "high",
+        "detail": "fighting maintenance budgets for her crater-shift crew's thermal gear"
+      },
+      "money": {
+        "posture": "comfortable",
+        "obligation": "helping her retired parents keep their Outer Rings lease",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "well",
+        "longevity_stance": "considering_drum",
+        "age_bracket": "prime",
+        "detail": "stiff shoulders from crater-gate cold snaps"
+      },
+      "home": {
+        "place": "outer-rings-terrace",
+        "tenure": "leased_room",
+        "comfort": "settled",
+        "detail": "bright two-room flat near the tram stairhead"
+      },
+      "ties": [
+        {
+          "person": "ishaan-okafor",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 1,
+          "note": "respects his ear for machinery even when their shifts clash"
+        },
+        {
+          "person": "kofi-venkataraman",
+          "kind": "ally",
+          "warmth": 1,
+          "tension": 0,
+          "note": "backs her tram heating petitions on the Council floor"
+        },
+        {
+          "person": "harun-taleb",
+          "kind": "rival",
+          "warmth": -1,
+          "tension": 1,
+          "note": "clashed over freight priority at the gate"
+        }
+      ],
+      "hopes": [
+        "replace every worn thermal glove on her tram crew without begging twice",
+        "move her parents to a warmer lower-draft corridor"
+      ],
+      "fears": [
+        "a crew member losing fingers to a skipped heater repair",
+        "turning into the management she argues against"
+      ]
+    }
   },
   "requests": [
     {

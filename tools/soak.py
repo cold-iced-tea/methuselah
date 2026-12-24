@@ -795,19 +795,14 @@ def check_db_invariants(db_path: Path) -> list[Violation]:
                             f"pending thread_drift {d['id']} targets already-{req_status_by_id[drid]} request {drid}",
                         )
                     )
-            elif d["kind"] == "life_thread_next":
-                try:
-                    pl = json.loads(d["payload_json"] or "{}")
-                except ValueError:
-                    pl = {}
-                dpid = str(pl.get("person_id") or "")
-                if dpid in non_living_ids:
-                    violations.append(
-                        Violation(
-                            "INV_DEAD_PENDING_LIFE_NEXT",
-                            f"non-living {dpid} still has pending life_thread_next {d['id']}",
-                        )
+        for lt_row in conn.execute("SELECT turn_id, person_id FROM resident_life_turns WHERE status = 'active'").fetchall():
+            if str(lt_row["person_id"]) in non_living_ids:
+                violations.append(
+                    Violation(
+                        "INV_DEAD_ACTIVE_LIFE_TURN",
+                        f"non-living {lt_row['person_id']} still has active life turn {lt_row['turn_id']}",
                     )
+                )
         for pn_row in conn.execute("SELECT place_id, notice_key FROM place_notices").fetchall():
             if str(pn_row["place_id"]) not in places:
                 violations.append(
@@ -2238,7 +2233,9 @@ _DERIVED_TABLES = (
     "due_events",
     "person_requests",
     "player_request_log",
-    "generated_requests",
+    "resident_life_state",
+    "resident_life_turns",
+    "life_turn_shared",
     "person_player_answers",
     "place_notices",
     "player_items",

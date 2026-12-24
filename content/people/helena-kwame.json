@@ -399,7 +399,81 @@
         "accurate": false,
         "trust_min": 10
       }
-    ]
+    ],
+    "themes": [
+      "earth",
+      "aging",
+      "home",
+      "belt",
+      "pride",
+      "love",
+      "faith"
+    ],
+    "anchor": "one slow cup of real Darjeeling after locking the last brass mail strap",
+    "standing": {
+      "household": {
+        "status": "solo",
+        "living_with": "shipboard between Earth and Ceres",
+        "dependents": [
+          "elder sister in Accra's port quarter on Earth"
+        ]
+      },
+      "work": {
+        "trade": "Cinnabar Express senior carrier purser",
+        "workplace": "berths-north",
+        "security": "retiring",
+        "strain": "moderate",
+        "detail": "thirty years on the Earth–Ceres run, approaching her fortieth voyage"
+      },
+      "money": {
+        "posture": "comfortable",
+        "obligation": "retirement flat fund and Earth family remittances",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "bone_thinning",
+        "longevity_stance": "considering_drum",
+        "age_bracket": "middle",
+        "detail": "fifty-four, weighing Earth 1 g return against staying on Ceres"
+      },
+      "home": {
+        "place": "berths-north",
+        "tenure": "berth",
+        "comfort": "restless",
+        "detail": "purser's cabin packed with real paper books"
+      },
+      "ties": [
+        {
+          "person": "ibrahim-soro",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "quiet comradeship between long-run officers"
+        },
+        {
+          "person": "meera-bhatt",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "trades tea and manifests at Port Office"
+        },
+        {
+          "person": "tunde-bhatt",
+          "kind": "rival",
+          "warmth": -1,
+          "tension": 0,
+          "note": "thinks dock kids are too reckless near carrier pouches"
+        }
+      ],
+      "hopes": [
+        "finish her fortieth Earth run cleanly and retire to a Middle Rings room with real books",
+        "see her sister in Accra one more time before deciding on Ceres"
+      ],
+      "fears": [
+        "becoming a stranger on both Earth and Ceres",
+        "her bones making an Earth landing unbearable"
+      ]
+    }
   },
   "requests": []
 }

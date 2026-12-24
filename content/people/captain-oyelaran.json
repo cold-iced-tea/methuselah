@@ -351,7 +351,79 @@
         "accurate": true,
         "trust_min": 0
       }
-    ]
+    ],
+    "themes": [
+      "aging",
+      "health",
+      "pride",
+      "debt",
+      "belt",
+      "mentorship",
+      "quarrel"
+    ],
+    "anchor": "dark unsweetened tea from a battered tin mug after clamps lock square",
+    "standing": {
+      "household": {
+        "status": "shared_berths",
+        "living_with": "lives aboard his own hull",
+        "dependents": []
+      },
+      "work": {
+        "trade": "independent tramp freighter captain",
+        "workplace": "berth-14",
+        "security": "strained",
+        "strain": "high",
+        "detail": "keeping an ageing small hauler earning against carrier rates"
+      },
+      "money": {
+        "posture": "tight",
+        "obligation": "berth dues, crew shares, and yard upkeep",
+        "debt_pressure": 2
+      },
+      "health": {
+        "state": "bad_knees",
+        "longevity_stance": "refuses_drum",
+        "age_bracket": "elder",
+        "detail": "sixty years old, knees aching after decades off 1 g"
+      },
+      "home": {
+        "place": "berth-14",
+        "tenure": "berth",
+        "comfort": "modest",
+        "detail": "master's cabin aboard his freighter, hasn't slept under 1 g since age nine"
+      },
+      "ties": [
+        {
+          "person": "ines-barrow",
+          "kind": "colleague",
+          "warmth": 2,
+          "tension": 1,
+          "note": "first mate who keeps his crew steady and tells him blunt truths"
+        },
+        {
+          "person": "petra-solis",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 1,
+          "note": "old yard trust strained whenever cash runs thin"
+        },
+        {
+          "person": "farid-mensah",
+          "kind": "rival",
+          "warmth": -2,
+          "tension": 1,
+          "note": "refuses to hand his hull paper to middle-ring factors"
+        }
+      ],
+      "hopes": [
+        "fly his own hull until his knees give out",
+        "leave the ship debt-free to a captain who knows steel"
+      ],
+      "fears": [
+        "being forced onto someone else's leased steel",
+        "having his knees fail before one last clean season"
+      ]
+    }
   },
   "requests": []
 }

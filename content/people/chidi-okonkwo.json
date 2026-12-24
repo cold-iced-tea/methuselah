@@ -408,7 +408,81 @@
         "accurate": false,
         "trust_min": 0
       }
-    ]
+    ],
+    "themes": [
+      "work",
+      "health",
+      "aging",
+      "civic",
+      "pride",
+      "quarrel",
+      "mentorship"
+    ],
+    "anchor": "a loud fair morning at the board followed by spicy groundnut stew",
+    "standing": {
+      "household": {
+        "status": "solo",
+        "living_with": "widower on Middle Rings",
+        "dependents": [
+          "niece studying logistics on Inner Rings"
+        ]
+      },
+      "work": {
+        "trade": "Hiring Hall berth broker",
+        "workplace": "hiring-hall",
+        "security": "steady",
+        "strain": "moderate",
+        "detail": "matching green hands to safe ships since a crushed collarbone ended his lifting days"
+      },
+      "money": {
+        "posture": "comfortable",
+        "obligation": "supporting his niece's trade exams",
+        "debt_pressure": 0
+      },
+      "health": {
+        "state": "chronic_ache",
+        "longevity_stance": "considering_drum",
+        "age_bracket": "middle",
+        "detail": "old crushed collarbone aches whenever the hall drafts turn cold"
+      },
+      "home": {
+        "place": "middle-rings-plaza",
+        "tenure": "owned_flat",
+        "comfort": "settled",
+        "detail": "quiet flat off the plaza with framed ship manifests"
+      },
+      "ties": [
+        {
+          "person": "kofi-venkataraman",
+          "kind": "friend",
+          "warmth": 2,
+          "tension": 0,
+          "note": "old union-era solidarity going back twenty years"
+        },
+        {
+          "person": "wanjiru-lindqvist",
+          "kind": "friend",
+          "warmth": 1,
+          "tension": 0,
+          "note": "sends fresh arrivals straight to her counter for honest food"
+        },
+        {
+          "person": "tomas-vermeer",
+          "kind": "rival",
+          "warmth": -1,
+          "tension": 1,
+          "note": "argues constantly over slow port paperwork holding up crews"
+        }
+      ],
+      "hopes": [
+        "place another generation of green hands on honest hulls",
+        "watch his niece pass her broker's exam without taking dock debt"
+      ],
+      "fears": [
+        "putting a kid on a bad ship he should have caught",
+        "growing too stiff to work the hall floor"
+      ]
+    }
   },
   "requests": [
     {
