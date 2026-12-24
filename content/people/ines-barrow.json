@@ -476,7 +476,7 @@
         "neighbours",
         "neighbors"
       ],
-      "says": "Teo's young, keeps his head down, learns fast. The captain's been hauling this arm longer than half the dock has been alive. We run tight and we come home.",
+      "says": "Teo keeps his head down and learns fast. The captain's been hauling this arm longer than half the dock has been alive. We run tight and we come home.",
       "when": [
         {
           "type": "always"
@@ -582,5 +582,6 @@
       "trust_delta": 5,
       "says": "I barely manage our own galley list. Name someone ashore who actually likes filling out registry forms."
     }
-  }
+  },
+  "referred_as": "the first mate"
 }

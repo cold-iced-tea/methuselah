@@ -1166,6 +1166,24 @@ def validate_person_topics(
         val = pe.get(field)
         if not isinstance(val, str) or not val.strip():
             errors.append(f"person '{pid}': missing non-empty '{field}' string")
+
+    referred_as = pe.get("referred_as")
+    if not isinstance(referred_as, str) or not referred_as.strip():
+        errors.append(f"person '{pid}': missing non-empty 'referred_as' string")
+    else:
+        ra_low = referred_as.lower()
+        if re.search(r"\bperson-\d+\b", ra_low):
+            errors.append(f"person '{pid}': referred_as must not contain opaque ref")
+        pname_own = str(pe.get("name") or "").strip()
+        if pname_own and pname_own.lower() in ra_low:
+            errors.append(f"person '{pid}': referred_as must not contain resident's own name '{pname_own}'")
+        for sh in ships.values():
+            sname = sh.get("name", "")
+            if sname and sname.lower() in ra_low:
+                errors.append(f"person '{pid}': referred_as leaks ship name '{sname}'")
+        for bad_term in SENSITIVE_ACTIVITY_TERMS:
+            if bad_term in ra_low:
+                errors.append(f"person '{pid}': referred_as leaks sensitive term '{bad_term}'")
     wake = pe.get("wake_reply")
     if wake_seen is not None and isinstance(wake, str) and wake.strip():
         norm_wake = " ".join(wake.lower().split())

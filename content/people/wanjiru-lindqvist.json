@@ -1023,7 +1023,7 @@
         "walked",
         "door"
       ],
-      "says": "Their last hand walked off—name's Dov Amadi, been bunking on Deck 3 since. He's not a man who quits a berth for nothing. Tell him I sent you if he tries to shut the curtain.",
+      "says": "Their last hand walked off—Dov Amadi, been bunking on Deck 3 since. He's not a man who quits a berth for nothing. Tell him I sent you if he tries to shut the curtain.",
       "when": [
         {
           "type": "any",
@@ -1236,5 +1236,6 @@
       "trust_delta": 15,
       "says": "That's a sober thing to put on a stranger's counter. I'll keep it fair—settle your debts first, hand the rest over clean—though I'd rather keep serving you noodles."
     }
-  }
+  },
+  "referred_as": "the counter woman"
 }

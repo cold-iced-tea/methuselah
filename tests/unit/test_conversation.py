@@ -652,6 +652,101 @@ class ConversationTests(unittest.TestCase):
         r_scene = self._cli(db, "scene", json_mode=True)
         self.assertNotIn("does not think", r_scene.stdout.lower())
 
+    def test_every_spoken_line_of_every_resident_has_no_refs_with_nobody_introduced(self) -> None:
+        """Spoken lines never contain opaque person-N refs; unmet people use authored natural descriptions."""
+        import re
+        from methuselah.visibility import project_output_for_viewer
+
+        db = self.scratch / "referred-as.db"
+        self.assertEqual(
+            self._cli(db, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        # 1. End-to-end check on the exact reported line: wait 90m --through, talk Ines about the captain
+        self.assertEqual(self._cli(db, "wait", "90m", "--through").returncode, 0)
+        r_cap = self._cli(db, "talk", "Ines Barrow", "--topic", "How is the captain to work for?", json_mode=True)
+        self.assertEqual(r_cap.returncode, 0, r_cap.stdout)
+        d_cap = json.loads(r_cap.stdout)["data"]
+        cap_line = d_cap["topics"][0]["says"]
+        self.assertNotRegex(cap_line, r"\bperson-\d+\b")
+        self.assertIn("The young one keeps his head down", cap_line)
+        self.assertNotIn("The young one's young", cap_line)
+
+        # 2. Exhaustive sweep over EVERY spoken line of EVERY resident with NOBODY introduced
+        db_fresh = self.scratch / "referred-as-fresh.db"
+        self.assertEqual(
+            self._cli(db_fresh, "new", "--sealed", "--seed", "1", "--content", "content", "--clock", "test", "--player", "Sam").returncode,
+            0,
+        )
+        ref_re = re.compile(r"\bperson-\d+\b", re.IGNORECASE)
+        with Engine(db_fresh) as eng:
+            player_id = str(
+                eng.conn.execute("SELECT value FROM state_meta WHERE key = 'player_id'").fetchone()["value"]
+            )
+            # Verify nobody has been introduced
+            self.assertEqual(
+                eng.conn.execute("SELECT COUNT(*) FROM met_people WHERE player_id = ?", (player_id,)).fetchone()[0],
+                0,
+            )
+            people_files = sorted((REAL_CONTENT / "people").glob("*.json"))
+            self.assertGreaterEqual(len(people_files), 29)
+            all_residents = [json.loads(p.read_text(encoding="utf-8")) for p in people_files]
+            all_ids = [r["id"] for r in all_residents]
+            all_names = [r["name"] for r in all_residents]
+
+            checked_lines = 0
+            for res in all_residents:
+                pid = res["id"]
+                spoken_entries: list[tuple[str, str]] = []
+                for field in ("greeting", "refusal_reply", "repeat_reply", "wake_reply"):
+                    if res.get(field):
+                        spoken_entries.append((field, str(res[field])))
+                for tidx, t in enumerate(res.get("topics") or []):
+                    if t.get("says"):
+                        spoken_entries.append((f"topics[{tidx}].says", str(t["says"])))
+                    if t.get("conveys"):
+                        spoken_entries.append((f"topics[{tidx}].conveys", str(t["conveys"])))
+                for rkey, rentry in (res.get("reactions") or {}).items():
+                    if isinstance(rentry, dict) and rentry.get("says"):
+                        spoken_entries.append((f"reactions.{rkey}.says", str(rentry["says"])))
+
+                for label, raw_line in spoken_entries:
+                    checked_lines += 1
+                    key = "statement" if label.endswith(".conveys") else "says"
+                    projected = project_output_for_viewer(
+                        eng.conn,
+                        player_id,
+                        {key: raw_line},
+                        storyteller=False,
+                    )[key]
+                    self.assertIsNone(
+                        ref_re.search(projected),
+                        f"{pid} {label} leaked opaque ref: {projected!r}",
+                    )
+                    self.assertNotIn(
+                        "name's the ",
+                        projected.lower(),
+                        f"{pid} {label} awkward 'name's the': {projected!r}",
+                    )
+                    self.assertNotIn(
+                        "the young one's young",
+                        projected.lower(),
+                        f"{pid} {label} awkward repetition: {projected!r}",
+                    )
+                    for other_id in all_ids:
+                        self.assertNotRegex(
+                            projected,
+                            rf"(?<![a-zA-Z0-9_\-]){re.escape(other_id)}(?![a-zA-Z0-9_\-])",
+                            f"{pid} {label} leaked unmet id {other_id!r}: {projected!r}",
+                        )
+                    for other_name in all_names:
+                        self.assertNotRegex(
+                            projected,
+                            rf"(?i)\b{re.escape(other_name)}\b",
+                            f"{pid} {label} leaked unmet full name {other_name!r}: {projected!r}",
+                        )
+            self.assertGreater(checked_lines, 400)
+
 
 if __name__ == "__main__":
     unittest.main()
