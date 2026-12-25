@@ -4,9 +4,9 @@
 
 **One world engine, three ways in:** browser, Steam app, and a connection for a player's own AI. All use the same actions and rules.
 
-1. **Free, in the browser:** the Earth opening. Three dealt lives, a career, a debt, and passage off Earth. It ends at the dock. A public page also follows a live Ceres: news, prices, people.
-2. **Paid once, on Steam and the website:** your own Ceres, running on your computer. It catches up on the hours you were away. No server bill for us. The player's AI is optional and theirs to pay for.
-3. **Subscription, later:** the shared world. Only after the solo game holds people and the cost per player is known.
+**(Kash, 2026-12-24) The vision is a full MMO.** A single-player product is not the plan. AI in the game is openly part of what it is. The rest of this subject is set aside for now.
+
+Still useful later (proposed): a free browser opening on Earth that leads into the shared world, and a public page following a live Ceres.
 
 **Never sell power.** No paid money, skills or ships.
 
