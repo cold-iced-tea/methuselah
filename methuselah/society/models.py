@@ -189,5 +189,10 @@ class Person:
     debt: int = 0
     drug_coverage: float = 1.0     # 0..1 coverage for long-life maintenance doses
     on_drugs: bool = False
+    # Certificates are separate from skill level (earned through long apprenticeships alongside work)
+    certs: list[str] = field(default_factory=list)
+    missed_debt_months: int = 0
+    dependents: int = 0
+    choices_total: int = 0
     # Compact ring buffer of recent choices: [day, reason_text]
     choices: list[list[object]] = field(default_factory=list)

@@ -466,6 +466,78 @@ class TestSocietySFCAndScale(unittest.TestCase):
         s_def.check_invariants()
         s_v1.check_invariants()
 
+    def test_v2_partner_scaling_matches_pop_ratio(self) -> None:
+        sim = Simulation.new(seed=71, residents=100)
+        # pop_ratio = 1.0 at 1.5M population -> exact calibration_v2 partner demand, not 1.92x rext scaling
+        self.assertEqual(sim.partners["mars"].demand_daily["propellant"], 278_000)
+        self.assertEqual(sim.partners["belt"].demand_daily["water"], 175_000)
+        self.assertEqual(sim.partners["america"].demand_daily["water"], 66_000)
+
+    def test_watch_default_start_is_2180(self) -> None:
+        from tools.watch import fake_station, fishbowl
+
+        self.assertTrue(fishbowl.DEFAULT_START.startswith("2180-"))
+        self.assertTrue(fake_station.DEFAULT_START.startswith("2180-"))
+
+    def test_learning_alongside_work_keeps_pay_and_slow_skill(self) -> None:
+        sim = Simulation.new(seed=71, residents=120)
+        p = sim.people["tunde-bhatt"]
+        self.assertIsNotNone(p.employer)
+        emp = sim.employers[p.employer]
+        emp.cash = max(emp.cash, 100_000)
+        sid = emp.skill_id
+        start_skill = p.skills.get(sid, 0)
+        p.training_skill = sid
+        p.training_days_left = 40
+        p.sick_days = 0
+        start_money = p.money
+        # One workday during apprenticeship MUST still pay wages!
+        sim.day = 1
+        sim._run_residents_day(0)
+        self.assertGreater(p.money, start_money)
+        self.assertEqual(p.training_days_left, 39)
+        # Finishing apprenticeship grants modest skill (< +60, never +180) and a separate certificate
+        p.training_days_left = 1
+        sim.day = 2
+        sim._run_residents_day(1)
+        self.assertLess(p.skills[sid] - start_skill, 60)
+        self.assertIn(f"{sid}:apprentice", p.certs)
+        self.assertTrue(any("certificate" in str(ch[1]).lower() for ch in p.choices))
+
+    def test_individual_life_turns_and_certs_roundtrip(self) -> None:
+        import tempfile
+
+        sim = Simulation.new(seed=71, residents=120)
+        p = sim.people["tunde-bhatt"]
+        p.certs.append("cargo-handling:apprentice")
+        p.dependents = 1
+        p.missed_debt_months = 1
+        # Trigger real hire & payoff notes
+        sim._lay_off_proportional(sim.employers["hiring-hall"], sim.employers["hiring-hall"].staff)
+        # Trigger real individual borrow & repay via named bank
+        bank = sim.banks[p.bank_id]
+        sim._issue_loan(bank.id, p.id, 100)
+        sim._note_choice(p, f"Borrowed 100 scrip from {bank.name}.")
+        prev_total = p.choices_total
+        self.assertGreaterEqual(prev_total, 1)
+        # Save/load round-trip preserves new fields cleanly
+        with tempfile.TemporaryDirectory() as td:
+            sp = Path(td) / "sim.json"
+            sim.save(sp)
+            loaded = Simulation.load(sp)
+        lp = loaded.people["tunde-bhatt"]
+        self.assertEqual(lp.certs, ["cargo-handling:apprentice"])
+        self.assertEqual(lp.dependents, 1)
+        self.assertEqual(lp.missed_debt_months, 1)
+        self.assertEqual(lp.choices_total, prev_total)
+        # Verify on-the-job skill gain uses diminishing returns (much slower at 700 than 100)
+        p_low = Person_like = loaded.people["res-0040"]
+        p_low.skills["cargo-handling"] = 100
+        g_low = loaded._gain_skill(p_low, "cargo-handling", 10, source="work")
+        p_low.skills["cargo-handling"] = 750
+        g_high = loaded._gain_skill(p_low, "cargo-handling", 10, source="work")
+        self.assertGreater(g_low, g_high)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -68,8 +68,13 @@ _CAL = load_calibration()
 DEFAULT_START = str(cal_val("macro", "start_date"))
 CONTENT_SHIP_EPOCH = "2260-08-14T00:00:00+00:00"
 EVENT_HISTORY_LIMIT = 5000
-MAX_CHOICES_PER_PERSON = 16
+MAX_CHOICES_PER_PERSON = 32
 MINUTES_PER_DAY = 1440
+
+_FAMILY_TIE_KINDS = frozenset({"mother", "father", "son", "daughter", "sibling", "partner", "spouse"})
+_PATRON_TIE_KINDS = frozenset({"patron", "liaison", "broker", "supervisor", "official", "registrar", "captain", "first-mate"})
+_DEBT_TIE_KINDS = frozenset({"creditor", "vendor", "client"})
+_SKILL_MILESTONES = (200, 400, 600, 800)
 
 RENT_BY_PLACE = {k: int(v["value"]) for k, v in _CAL["rents_by_place"].items()}
 HOUSING_LADDER = (
@@ -689,7 +694,37 @@ class Simulation:
             if emp:
                 emp.staff += 1
 
-        # 6. Cohorts holding the remaining population + all 60,000 founding shares
+        # 6. Seed lightweight deterministic family/neighbor/coworker ties for generated residents
+        # (written residents keep their authored ties intact; O(N) ring/employer bucketing)
+        if self.is_v2:
+            by_home: dict[str, list[str]] = {}
+            by_emp: dict[str, list[str]] = {}
+            for p in self.people.values():
+                if not p.written:
+                    by_home.setdefault(p.home, []).append(p.id)
+                    if p.employer:
+                        by_emp.setdefault(p.employer, []).append(p.id)
+            for pid_list in by_home.values():
+                ln = len(pid_list)
+                if ln >= 2:
+                    for j, pid in enumerate(pid_list):
+                        if len(self.people[pid].ties) == 0:
+                            nb = pid_list[(j + 1) % ln]
+                            kind = "sibling" if (j % 5 == 0) else ("partner" if (j % 7 == 0 and self.people[pid].age >= 22) else "neighbor")
+                            trust = 48 if kind in ("sibling", "partner") else self.rng.randint(15, 42)
+                            self.people[pid].ties.append([nb, kind, trust])
+            for eid, pid_list in by_emp.items():
+                ln = len(pid_list)
+                if ln >= 2:
+                    for j, pid in enumerate(pid_list):
+                        if len(self.people[pid].ties) < 2 and j % 3 != 0:
+                            cw = pid_list[(j + 1) % ln]
+                            if all(t[0] != cw for t in self.people[pid].ties):
+                                kind = "rival" if (j % 11 == 0) else "colleague"
+                                trust = -5 if kind == "rival" else self.rng.randint(15, 40)
+                                self.people[pid].ties.append([cw, kind, trust])
+
+        # 7. Cohorts holding the remaining population + all 60,000 founding shares
         group_pop = max(0, self.total_population - len(self.people))
         self.cohorts = build_cohorts(group_pop, TOTAL_SHARES, self.rng, cal=self.cal if self.is_v2 else None)
         for c in self.cohorts.values():
@@ -1190,11 +1225,62 @@ class Simulation:
         })
 
     def _note_choice(self, p: Person, reason: str, tag: str = "") -> None:
+        p.choices_total += 1
         p.choices.append([self.day, reason])
         if len(p.choices) > MAX_CHOICES_PER_PERSON:
             del p.choices[0]
-        if p.id in self.tracked_logs and tag != "owner-draw" and len(self.tracked_logs[p.id]) < 24:
+        if p.id in self.tracked_logs and tag != "owner-draw" and len(self.tracked_logs[p.id]) < 32:
             self.tracked_logs[p.id].append(f"Day {self.day}: {reason}")
+
+    def _gain_skill(self, p: Person, sid: str, base_gain: int, mentor_name: str | None = None, source: str = "work") -> int:
+        """EVE/RuneScape-style slow diminishing-return skill climb (months to learn, years to master)."""
+        cur = p.skills.get(sid, 0)
+        if cur >= 1000 or base_gain <= 0:
+            return 0
+        # Diminishing returns: fast at low skill, hard grind past 500, years to reach 800-1000
+        factor = max(0.08, (1.0 - cur / 1060.0) ** 1.45)
+        gain = max(1, int(round(base_gain * factor))) if (cur < 850 or self.rng.random() < factor * 3.0) else 0
+        if gain <= 0:
+            return 0
+        nxt = min(1000, cur + gain)
+        p.skills[sid] = nxt
+        for m in _SKILL_MILESTONES:
+            if cur < m <= nxt:
+                sname = self.content.skills[sid].name if sid in self.content.skills else sid
+                tail = f", guided by {mentor_name}" if mentor_name else ""
+                self._note_choice(p, f"Reached {m} in {sname} through {source}{tail}.", tag="skill")
+                break
+        return nxt - cur
+
+    def _pick_training_skill(self, p: Person) -> tuple[str | None, str]:
+        """Choose a trade for a real reason (job, tied person's trade, existing craft, or best opening)."""
+        # 1. Deepen current job's trade (if not yet certified or below mastery)
+        if p.employer and p.employer in self.employers:
+            esid = self.employers[p.employer].skill_id
+            if esid and esid in self.content.skills and (p.skills.get(esid, 0) < 650 or f"{esid}:journeyman" not in p.certs):
+                return esid, f"current job at {self.employers[p.employer].name}"
+        # 2. A tied family member/patron/mentor's trade
+        for t in p.ties:
+            tid = str(t[0])
+            other = self.people.get(tid)
+            if other and other.employer and other.employer in self.employers and int(t[2]) >= 20:
+                osid = self.employers[other.employer].skill_id
+                if osid and osid in self.content.skills and p.skills.get(osid, 0) < 420:
+                    return osid, f"{other.name}'s trade ({t[1]})"
+        # 3. Stick with strongest existing trade (avoid cycling through unrelated trades)
+        if p.skills:
+            best_sid, best_lvl = max(p.skills.items(), key=lambda kv: kv[1])
+            if best_sid in self.content.skills and best_lvl < 750:
+                return best_sid, "existing trade"
+        # 4. Otherwise pick the best-paying open employer's trade
+        open_best = [
+            e for e in self.employers.values()
+            if e.status == "open" and not e.is_bank and e.staff < e.target_staff and e.skill_id in self.content.skills
+        ]
+        if open_best:
+            e = max(open_best, key=lambda x: x.wage)
+            return e.skill_id, f"openings at {e.name} ({e.wage} scrip/shift)"
+        return None, ""
 
     def promote_from_cohort(self, cohort_id: str, person_id: str) -> Person | None:
         if person_id in self.people:
@@ -2262,10 +2348,29 @@ class Simulation:
         wtb = max(1, self.goods["water"].price // 4)
         tax_bps = self.tax_rate_income_bps
         do_util, do_wk = (self.day % 3 == 0), (self.day % 7 == 0)
-        owned_open = {e.owner_id for e in self.employers.values() if e.owner_id and e.status != "failed"} if do_wk else set()
+        slot = self.day % 7
+        owned_open = {e.owner_id for e in self.employers.values() if e.owner_id and e.status != "failed"}
         air_pen = (82.0 - self.air_health) * 0.0009 if self.air_health < 82.0 else 0.0
+        # Pre-index highest-skilled coworker per employer once per day (O(N), zero O(N^2))
+        mentor_by_emp: dict[str, tuple[str, str, int]] = {}
+        open_emps_sorted: list[Employer] = []
+        if self.is_v2:
+            for q in self.people.values():
+                if q.employer and q.doing != "away" and q.sick_days == 0:
+                    e_q = self.employers.get(q.employer)
+                    if e_q and e_q.skill_id:
+                        lv = q.skills.get(e_q.skill_id, 0)
+                        prev = mentor_by_emp.get(q.employer)
+                        if prev is None or lv > prev[2]:
+                            mentor_by_emp[q.employer] = (q.id, q.name, lv)
+            open_emps_sorted = sorted(
+                (e for e in self.employers.values()
+                 if e.status == "open" and not e.is_bank and not e.hours_cut and e.staff < e.target_staff
+                 and e.cash > max(e.wage * 14, e.staff * e.wage * 10)),
+                key=lambda x: x.wage, reverse=True,
+            )
 
-        for p in self.people.values():
+        for idx, p in enumerate(self.people.values()):
             p.fed_today = 0
             if p.sick_days > 0:
                 p.sick_days -= 1
@@ -2278,16 +2383,31 @@ class Simulation:
                 self.illness_month += 1
                 self._note_choice(p, f"Fell ill (air {self.air_health:.0f}%) and took {p.sick_days} days off.")
 
+            # Learning alongside work: slow apprenticeship (35-56d) grants modest skill + separate certificate
             if p.training_days_left > 0:
                 p.training_days_left -= 1
                 if p.training_days_left == 0 and p.training_skill:
                     sid = p.training_skill
-                    p.skills[sid] = min(1000, p.skills.get(sid, 0) + 180)
+                    sname = self.content.skills[sid].name if sid in self.content.skills else sid
+                    if self.is_v2:
+                        self._gain_skill(p, sid, self.rng.randint(28, 42), source="apprenticeship")
+                        lvl = p.skills.get(sid, 0)
+                        cert = f"{sid}:journeyman" if (lvl >= 450 and f"{sid}:apprentice" in p.certs) else f"{sid}:apprentice"
+                        if cert not in p.certs:
+                            p.certs.append(cert)
+                            tier = "journeyman" if cert.endswith("journeyman") else "apprentice"
+                            self._note_choice(p, f"Earned {tier} certificate in {sname} (skill {lvl}).", tag="cert")
+                        else:
+                            self._note_choice(p, f"Completed evening study in {sname} (skill {lvl}).", tag="cert")
+                    else:
+                        p.skills[sid] = min(1000, p.skills.get(sid, 0) + 180)
+                        self._note_choice(p, f"Finished apprenticeship in {sname}.")
                     p.training_skill = None
-                    self._note_choice(p, f"Finished apprenticeship in {self.content.skills[sid].name}.")
 
             mi = False
-            if p.employer and p.doing != "away" and p.sick_days == 0 and p.training_days_left == 0:
+            # In v2, apprenticeships run alongside work and do NOT cut off pay!
+            can_work = (p.training_days_left == 0) if not self.is_v2 else True
+            if p.employer and p.doing != "away" and p.sick_days == 0 and can_work:
                 e = self.employers[p.employer]
                 if e.status != "failed" and (p.routine.days_mask & (1 << dow)):
                     paid = self._transfer(e.id, p.id, int(p.wage * (0.75 if e.hours_cut else 1.0)), "payroll")
@@ -2298,6 +2418,13 @@ class Simulation:
                         if tax > 0:
                             self._transfer(p.id, "ceres-council", tax, "income-tax")
                         mi = e.includes_meal
+                        # Weekly on-the-job skill gain (most skill comes from working, helped by a mentor!)
+                        if self.is_v2 and (idx % 7 == slot) and e.skill_id:
+                            m_info = mentor_by_emp.get(e.id)
+                            cur_lv = p.skills.get(e.skill_id, 0)
+                            has_mentor = m_info is not None and m_info[0] != p.id and m_info[2] >= cur_lv + 60
+                            base_xp = 5 if has_mentor else 3
+                            self._gain_skill(p, e.skill_id, base_xp, mentor_name=m_info[1] if has_mentor else None, source=f"work at {e.name}")
                     else:
                         e.loss_days += 1
 
@@ -2341,8 +2468,10 @@ class Simulation:
                     if p.money >= wtb and self._consume_good("water", 1) > 0:
                         self._transfer(p.id, "occator-refinery", wtb, "water-buy")
 
-            if do_wk and p.doing != "away":
+            if (idx % 7 == slot) and p.doing != "away":
                 self._pursue_ambition(p, owned_open)
+                if self.is_v2:
+                    self._run_person_life_turns(p, owned_open, open_emps_sorted)
                 # Rich individual owners (not only cohorts!) spend surplus wealth into Ceres & imports
                 if self.is_v2 and (p.money + p.deposit) > 15_000:
                     if p.money < 6_000 and p.deposit > 10_000:
@@ -2396,13 +2525,145 @@ class Simulation:
                     self._note_choice(p, f"Upgraded housing to {self.places[nh].name}.")
                     return
         if p.id not in owned_open and p.ambition == "learn-trade" and p.training_days_left == 0 and p.sick_days == 0:
-            for sid, sdef in self.content.skills.items():
-                if p.skills.get(sid, 0) < 320 and p.money >= sdef.apprentice_fee + 260:
-                    me = SKILL_EMPLOYER.get(sid, "hiring-hall")
-                    if self._transfer(p.id, me, sdef.apprentice_fee, "training-fee") == sdef.apprentice_fee:
-                        p.training_skill, p.training_days_left = sid, 7
-                        self._note_choice(p, f"Paid {sdef.apprentice_fee} scrip to apprentice in {sdef.name}.")
+            if self.is_v2:
+                sid, why = self._pick_training_skill(p)
+                if sid and sid in self.content.skills:
+                    sdef = self.content.skills[sid]
+                    need_cert = (f"{sid}:apprentice" not in p.certs) or (p.skills.get(sid, 0) >= 450 and f"{sid}:journeyman" not in p.certs)
+                    if need_cert and p.money >= sdef.apprentice_fee + 260 and self.rng.random() < 0.08:
+                        me = SKILL_EMPLOYER.get(sid, "hiring-hall")
+                        if self._transfer(p.id, me, sdef.apprentice_fee, "training-fee") == sdef.apprentice_fee:
+                            dur = self.rng.randint(35, 56)
+                            p.training_skill, p.training_days_left = sid, dur
+                            self._note_choice(p, f"Enrolled in {dur}-day evening {sdef.name} study ({sdef.apprentice_fee} scrip) for {why}.")
+                            return
+            else:
+                for sid, sdef in self.content.skills.items():
+                    if p.skills.get(sid, 0) < 320 and p.money >= sdef.apprentice_fee + 260:
+                        me = SKILL_EMPLOYER.get(sid, "hiring-hall")
+                        if self._transfer(p.id, me, sdef.apprentice_fee, "training-fee") == sdef.apprentice_fee:
+                            p.training_skill, p.training_days_left = sid, 7
+                            self._note_choice(p, f"Paid {sdef.apprentice_fee} scrip to apprentice in {sdef.name}.")
+                            return
+
+    def _run_person_life_turns(self, p: Person, owned_open: set[str], open_emps: list[Employer]) -> None:
+        """Real state-changing weekly life turns: raises, quits, borrowing, ties, partnerships, dependents."""
+        # 1. Voluntary quit or move to higher-paying open post (never owners/written captains mid-voyage)
+        if p.employer and not p.written and p.id not in owned_open and p.sick_days == 0:
+            cur_e = self.employers.get(p.employer)
+            if cur_e and cur_e.status != "failed" and not cur_e.is_bank:
+                # Quit strained/hours-cut job if savings can cushion a search or better opening exists
+                if cur_e.hours_cut and p.money + p.deposit > 450 and self.rng.random() < 0.025:
+                    cur_e.staff = max(0, cur_e.staff - 1)
+                    old_name = cur_e.name
+                    p.employer, p.wage, p.job_title, p.seeking, p.routine.work_place = None, 0, None, True, None
+                    self.quits_total += 1
+                    self._note_choice(p, f"Quit {old_name} after cut shifts and reduced pay.")
+                    return
+                # Switch to meaningfully better-paying open job (skill match or >= +8 scrip/shift)
+                if open_emps and self.rng.random() < 0.008:
+                    cand = open_emps[0]
+                    if cand.id != cur_e.id and cand.wage >= p.wage + 8 and cand.staff < cand.target_staff:
+                        old_name, old_w = cur_e.name, p.wage
+                        cur_e.staff = max(0, cur_e.staff - 1)
+                        p.employer, p.wage, p.job_title, p.routine.work_place = cand.id, cand.wage, f"{cand.name} staff", cand.place
+                        cand.staff += 1
+                        self.quits_total += 1
+                        self.hires_month += 1
+                        self._note_choice(p, f"Left {old_name} ({old_w}/shift) for {cand.name} ({cand.wage}/shift).")
                         return
+                # Merit/tenure raise when skilled & employer has cash headroom
+                skill_lv = p.skills.get(cur_e.skill_id, 0) if cur_e.skill_id else 0
+                if cur_e.status == "open" and not cur_e.hours_cut and skill_lv >= 450 and p.wage < int(cur_e.base_wage * 1.35) and cur_e.cash > cur_e.staff * cur_e.wage * 20 and self.rng.random() < 0.006:
+                    old_w = p.wage
+                    p.wage += max(2, min(6, (cur_e.base_wage // 12)))
+                    self._note_choice(p, f"Promoted with a raise at {cur_e.name} ({old_w} -> {p.wage} scrip/shift, skill {skill_lv}).")
+                    return
+
+        # 2. Emergency individual borrowing from named bank when cash & savings run dry
+        if p.debt < 2400 and (p.money + p.deposit) < 120 and p.credit_score >= 45 and p.missed_debt_months == 0 and self.rng.random() < 0.08:
+            bank = self.banks.get(p.bank_id)
+            if bank and bank.status != "receivership" and bank.credit_multiplier() > 0.0:
+                amt = 320 if p.employer else 180
+                if self._issue_loan(bank.id, p.id, amt) == amt:
+                    self._note_choice(p, f"Borrowed {amt} scrip from {bank.name} while short of cash ({p.money} on hand).")
+                    return
+
+        # 3. Tie pressures (family support, patron vouch/favour, creditor repayment, peer help, rivalry, partnerships)
+        if p.ties and self.rng.random() < 0.14:
+            ti = self.rng.randrange(len(p.ties))
+            tie = p.ties[ti]
+            tid, kind, trust = str(tie[0]), str(tie[1]), int(tie[2])
+            other = self.people.get(tid)
+            if other and other.doing != "away":
+                # Patron vouches an unemployed resident into an open job at patron's employer
+                if kind in _PATRON_TIE_KINDS and not p.employer and p.seeking and other.employer in self.employers:
+                    pe = self.employers[other.employer]
+                    if pe.status == "open" and not pe.is_bank and pe.staff < pe.target_staff and trust >= 15:
+                        p.employer, p.wage, p.job_title, p.seeking, p.routine.work_place = pe.id, pe.wage, f"{pe.name} staff", False, pe.place
+                        pe.staff += 1
+                        self.hires_month += 1
+                        tie[2] = min(100, trust + 6)
+                        self._note_choice(p, f"Hired at {pe.name} ({pe.wage}/shift) after {other.name} ({kind}) vouched.")
+                        return
+                # Family help when kin is short of cash
+                if kind in _FAMILY_TIE_KINDS and other.money < 220 and p.money > 480:
+                    amt = min(160, (p.money - 320) // 2)
+                    if amt >= 30 and self._transfer(p.id, other.id, amt, "family-help") == amt:
+                        tie[2] = min(100, trust + 4)
+                        self._note_choice(p, f"Sent {amt} scrip to {other.name} ({kind}) who was down to {other.money - amt} scrip.")
+                        self._note_choice(other, f"Received {amt} scrip help from {p.name} while short of cash.")
+                        return
+                # Unable to help family in need -> real trust friction
+                if kind in _FAMILY_TIE_KINDS and other.money < 120 and p.money < 180 and trust > -20 and self.rng.random() < 0.25:
+                    tie[2] = trust - 6
+                    self._note_choice(p, f"Could not help {other.name} ({kind}) with rent money; trust fell to {tie[2]}.")
+                    return
+                # Patron/creditor calls in a small owed favour or payment
+                if kind in (_PATRON_TIE_KINDS | _DEBT_TIE_KINDS) and trust >= 0 and other.money < 550 and p.money > 360 and self.rng.random() < 0.30:
+                    amt = min(90, (p.money - 260) // 3)
+                    if amt >= 25 and self._transfer(p.id, other.id, amt, "tie-favor") == amt:
+                        tie[2] = min(100, trust + 4)
+                        self._note_choice(p, f"Returned a {amt}-scrip favour to {other.name} ({kind}).")
+                        self._note_choice(other, f"Collected {amt} scrip on a favour owed by {p.name}.")
+                        return
+                # Creditor friction when short of cash -> falling out
+                if kind in _DEBT_TIE_KINDS and p.money < 160 and self.rng.random() < 0.25:
+                    tie[2] = max(-50, trust - 8)
+                    if tie[2] <= -10:
+                        self._note_choice(p, f"Fell out with {other.name} ({kind}) over unpaid favours (trust {tie[2]}).")
+                    else:
+                        self._note_choice(p, f"Put off {other.name} ({kind}) while short on cash (trust {tie[2]}).")
+                    return
+                # Neighbor / colleague small peer loan / help
+                if kind in ("neighbor", "colleague", "crewmate", "regular", "acquaintance") and other.money < 180 and p.money > 420 and trust >= 20 and self.rng.random() < 0.25:
+                    amt = min(60, (p.money - 340) // 2)
+                    if amt >= 20 and self._transfer(p.id, other.id, amt, "neighbor-help") == amt:
+                        tie[2] = min(100, trust + 5)
+                        self._note_choice(p, f"Lent {amt} scrip to {other.name} ({kind}).")
+                        self._note_choice(other, f"Borrowed {amt} scrip from {p.name} ({kind}).")
+                        return
+                # Rival / former-crew clash at same employer or dock
+                if kind in ("rival", "former-crew", "former-captain") and self.rng.random() < 0.20:
+                    tie[2] = max(-60, trust - 6)
+                    self._note_choice(p, f"Clashed with {other.name} ({kind}) over standing (trust {tie[2]}).")
+                    return
+                # Partnership formed with trusted neighbor/colleague (real tie mutation!)
+                if kind in ("neighbor", "colleague") and trust >= 50 and p.age >= 20 and all(t[1] != "partner" for t in p.ties) and self.rng.random() < 0.15:
+                    tie[1] = "partner"
+                    tie[2] = min(100, trust + 10)
+                    self._note_choice(p, f"Formed a partnership with {other.name}.")
+                    return
+                # Partnership ended if trust collapses
+                if kind == "partner" and trust <= -10:
+                    p.ties.pop(ti)
+                    self._note_choice(p, f"Ended partnership with {other.name} (trust {trust}).")
+                    return
+                # Rare child/dependent added for partnered working-age adults (max 3)
+                if kind == "partner" and 22 <= p.age <= 42 and p.dependents < 3 and (p.money + p.deposit) > 400 and self.rng.random() < 0.008:
+                    p.dependents += 1
+                    self._note_choice(p, f"Had a child with {other.name} (now {p.dependents} dependent(s) in household).")
+                    return
 
     # ------------------------------------------------------------------
     # Monthly Accounting, Banking, Europe Credit Line & Share Foreclosure
@@ -2596,14 +2857,31 @@ class Simulation:
             else:
                 e.debt_defaults = max(0, e.debt_defaults - 1)
 
-        # 6. Individual loan service
+        # 6. Individual loan service (real missed payment / default / payoff recorded with named bank)
         for p in self.people.values():
             if p.debt <= 0:
                 continue
             bank = self.banks[p.bank_id]
             intr = max(1, int(p.debt * (bank.apr_loan_bps / 120000.0)))
-            bank.interest_income_total += self._transfer(p.id, bank.id, intr, "loan-interest")
-            self._repay_loan_principal(p.id, bank.id, max(1, p.debt // 18), allow_savings=True)
+            paid_i = self._transfer(p.id, bank.id, intr, "loan-interest")
+            bank.interest_income_total += paid_i
+            if paid_i < intr:
+                p.missed_debt_months += 1
+                p.credit_score = max(10, p.credit_score - 8)
+                self._note_choice(p, f"Missed interest payment ({paid_i}/{intr}) to {bank.name}; credit fell to {p.credit_score}.")
+                if p.missed_debt_months >= 3:
+                    wo = min(p.debt, max(1, p.debt // 2))
+                    self._write_off_loan(p.id, bank.id, wo)
+                    p.missed_debt_months = 0
+                    p.credit_score = max(10, p.credit_score - 15)
+                    self._note_choice(p, f"Defaulted on {bank.name} loan; {wo} scrip written off.")
+            else:
+                p.missed_debt_months = max(0, p.missed_debt_months - 1)
+                prev_d = p.debt
+                self._repay_loan_principal(p.id, bank.id, max(1, p.debt // 18), allow_savings=True)
+                if prev_d > 0 and p.debt == 0:
+                    p.credit_score = min(100, p.credit_score + 6)
+                    self._note_choice(p, f"Repaid final debt balance to {bank.name}.")
 
         # 7. Bank CAR, APR spreads, receivership & recapitalization
         fam_cohorts = [c for c in self.cohorts.values() if c.shareholder and c.shares > 0]
@@ -3488,13 +3766,14 @@ class Simulation:
         if open_emps:
             open_emps.sort(key=lambda e: e.wage, reverse=True)
             for p in self.people.values():
-                if not p.seeking or p.doing == "away" or p.sick_days > 0 or p.training_days_left > 0:
+                if not p.seeking or p.doing == "away" or p.sick_days > 0 or (not self.is_v2 and p.training_days_left > 0):
                     continue
                 chosen = open_emps[0]
                 if chosen.staff < chosen.target_staff and not (chosen.id == p.last_layoff_emp and (self.day - p.last_layoff_day) < 21):
                     p.employer, p.wage, p.job_title, p.seeking, p.routine.work_place = chosen.id, chosen.wage, f"{chosen.name} staff", False, chosen.place
                     chosen.staff += 1
                     self.hires_month += 1
+                    self._note_choice(p, f"Hired at {chosen.name} for {chosen.wage} scrip/shift.")
 
     def _lay_off_proportional(self, e: Employer, count: int) -> int:
         rem = min(count, max(0, e.staff - e.min_staff))
@@ -3524,6 +3803,7 @@ class Simulation:
                     e.staff = max(0, e.staff - 1)
                     rem -= 1
                     cut += 1
+                    self._note_choice(p, f"Laid off from {e.name} while the firm was short of cash.")
         if cut > 0:
             e.last_layoff_day = self.day
             e.target_staff = max(e.min_staff, min(e.target_staff, e.staff))
@@ -3571,6 +3851,7 @@ class Simulation:
                 p.employer, p.wage, p.job_title, p.seeking, p.routine.work_place = None, 0, None, True, None
                 if e.founded_day > 0 and e.owner_id == p.id:
                     p.last_layoff_emp, p.last_layoff_day = e.id, self.day
+                self._note_choice(p, f"Lost work when {e.name} closed after insolvency.")
         for c in list(self.cohorts.values()):
             if TRADE_TO_EMPLOYER.get(c.trade) == e.id and c.count > 0:
                 dst = self._ensure_cohort(c.ring, "unemployed", c.age_band, c.means_band, c.shareholder, serious=c.serious, bank_id=c.bank_id)
@@ -3898,7 +4179,8 @@ class Simulation:
                     "fed_today", "seeking", "job_title", "wage", "ship_id", "sick_days", "missed_meals",
                     "unemployed_days", "bot_payments_left", "owns_bot", "training_skill", "training_days_left",
                     "rent_arrears", "credit_score", "last_layoff_emp", "last_layoff_day",
-                    "goal_peak_savings", "goal_missed_logged", "bank_id", "debt", "drug_coverage", "on_drugs", "choices",
+                    "goal_peak_savings", "goal_missed_logged", "bank_id", "debt", "drug_coverage", "on_drugs",
+                    "certs", "missed_debt_months", "dependents", "choices_total", "choices",
                 )},
                 "routine": asdict(v.routine),
             } for k, v in self.people.items()},
@@ -3968,6 +4250,10 @@ class Simulation:
         for k, pd in data["people"].items():
             rt = Routine(**pd["routine"])
             kw = {fk: fv for fk, fv in pd.items() if fk != "routine"}
+            kw.setdefault("certs", [])
+            kw.setdefault("missed_debt_months", 0)
+            kw.setdefault("dependents", 0)
+            kw.setdefault("choices_total", len(kw.get("choices", [])))
             sim.people[k] = Person(**kw, routine=rt)
         sim.shares = ShareRegistry.from_dict(data["shares"])
         sim.v2_trailing_cost_day = {k: int(v) for k, v in data.get("v2_trailing_cost_day", {}).items()}
