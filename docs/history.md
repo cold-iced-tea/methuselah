@@ -90,9 +90,19 @@ Ceres and Vesta drift between close neighbors and opposite sides of the Sun abou
 
 ### The wider map and its tone
 
-(Kash) The major places are Earth, the Moon, Mars and the Lagrange points around Earth and the Moon, and Kash likes Vesta. There must be room for many small independents. Asteroids with extraordinary minerals should be powerful independents run as company towns. Something near the Sun may exist if it is reasonable. The tone is "believable but insane": wild governments and ideologies, grounded in real politics, such as a fully digitized mechanist society or old-school communists on the Moon at war with ex-European fascists. Inspirations are Hearts of Iron IV, Terra Invicta for which places matter strategically, and a game Kash calls "Solar Nations 2" (title not confirmed).
+(Kash) The major places are Earth, the Moon, Mars and the Lagrange points around Earth and the Moon, and Kash likes Vesta. There must be room for many small independents. Asteroids with extraordinary minerals should be powerful independents run as company towns. Something near the Sun may exist if it is reasonable. The tone is "believable but insane": wild governments and ideologies, grounded in real politics, such as a fully digitized mechanist society or old-school communists on the Moon at war with ex-European fascists. Inspirations are Hearts of Iron IV, Terra Invicta for which places matter strategically, and Solar Nations 2 (Flomgus Games, Steam app 2275440), whose 2092 scenario has rival ideologies across the planets.
 
 Proposed: Mercury's shadowed polar craters are the settlement near the Sun, since they hold ice beside strong sunlight. Research questions are in research-questions.md.
+
+Proposed rule for inventing a government: start from a real idea, remove whatever held it back, then let it control the air. It must also earn its living from something other places need.
+
+Proposed first set, none approved:
+- **The Audit** (Mercury). Descends from the Technocracy movement. Energy is the only money, and people are ranked by how little they waste. Sells power and refined metal.
+- **The Tranquility Commune** (Moon). Real communists who began as a dockworkers' strike and never gave the port back.
+- **The Regency** (a station near the Moon). Heirs of an expelled European far-right movement, with old titles, uniforms and hired soldiers. The Commune's enemy.
+- **The Common Task** (Callisto). Descends from Russian cosmism. Believes it is a duty to bring back every person who ever died, and keeps the records to do it.
+- **The Quorum** (a rich asteroid). A company whose shareholders are mostly dead and still vote through their models.
+- **The Long Table** (Venus's clouds). Billionaires who meant to stay a season. Servants outnumber them and have started to notice.
 
 ### Mars
 
