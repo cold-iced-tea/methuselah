@@ -3311,7 +3311,7 @@ def _build_available_here(
                 "name": f"Pay bunk nights ({unit_label})",
                 "with": person_ref_token(pid),
                 "price_scrip": rate,
-                "note": f"{rate} scrip per night ({nights_left} paid nights left)",
+                "note": f"{rate} scrip per night ({nights_left} paid night{'' if nights_left == 1 else 's'} left)",
                 "command": ["pay", _cmd_person(pid), str(rate), "--for", "1 bunk night", "--nights", "1"],
             }
         )

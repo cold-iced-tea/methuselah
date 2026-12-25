@@ -273,8 +273,10 @@ def handle_due_event_living_costs_tick(
     nights_left = int(person["bunk_nights_left"] or 0)
 
     meals_today = int(st["meals_today"] or 0) if st["meals_day"] == today else 0
-    ration_due = max(0, DAILY_MEALS_TARGET - meals_today) * MEAL_COST
-    utility_due = DAILY_UTILITIES_COST
+    refused = refusals(conn, person_id)
+    ration_wanted = max(0, DAILY_MEALS_TARGET - meals_today) * MEAL_COST
+    ration_due = 0 if "food" in refused else ration_wanted
+    utility_due = 0 if "utilities" in refused else DAILY_UTILITIES_COST
 
     bal = account_balance(conn, person_id)
 
@@ -299,13 +301,14 @@ def handle_due_event_living_costs_tick(
         housing_due = 0 if nights_left > 0 else bunk_rate
     else:
         housing_due = RESIDENT_DAILY_RENT
+    rent_refused = "rent" in refused and housing_due > 0
 
     # Pay from real cash in priority order: food -> water/power -> rent.
     paid_rations = min(bal, ration_due)
     bal -= paid_rations
     paid_utilities = min(bal, utility_due)
     bal -= paid_utilities
-    paid_housing = housing_due if (housing_due > 0 and bal >= housing_due) else 0
+    paid_housing = housing_due if (housing_due > 0 and bal >= housing_due and not rent_refused) else 0
     bal -= paid_housing
 
     total_paid = paid_rations + paid_utilities + paid_housing
@@ -430,7 +433,7 @@ def handle_due_event_living_costs_tick(
                 )
                 st["totals"]["counter_tab"] = int(st["totals"]["counter_tab"]) + tab_added
 
-    unmet_food = food_short - tab_added
+    unmet_food = food_short - tab_added + (ration_wanted - ration_due)
     if unmet_food > 0:
         st["charity_days"] = int(st["charity_days"] or 0) + span_days
         st["totals"]["charity_days"] = int(st["totals"]["charity_days"]) + span_days
@@ -477,6 +480,9 @@ def handle_due_event_living_costs_tick(
                 payload={"subject_id": person_id, "key": "bunk_locked", "value": False},
             )
 
+    if "utilities" in refused:
+        withhold_utilities(conn, event_log, person_id=person_id, due_time=due_time, refused=refused, days=span_days)
+
     if json.dumps(st, sort_keys=True) != st_snapshot:
         event_log.append(
             sim_time=due_time,
@@ -485,6 +491,10 @@ def handle_due_event_living_costs_tick(
             visibility="system",
             payload={"subject_id": person_id, "key": "living_state", "value": st},
         )
+    if paid_housing > 0 and bunk_place_id:
+        # The rent just taken is for tonight, so tonight the pod opens. One charge, one night.
+        credit_bunk_nights(conn, event_log, person_id=person_id, nights_added=1, sim_time=due_time,
+                           location_id=str(person["location_id"]), bunk_place_id=str(bunk_place_id), nightly=True)
     # When already at steady-state destitution (0 cash, maxed tab, gaunt, in shelter),
     # tick weekly instead of logging 7 redundant daily no-op events; earning wages or eating
     # immediately resumes daily ticks.
@@ -501,6 +511,43 @@ def handle_due_event_living_costs_tick(
         sim_time=due_time,
         days_ahead=7 if at_steady_floor else 1,
     )
+
+
+REFUSABLE = ("rent", "food", "utilities")
+WITHHOLD_LIMIT_DAYS = 3
+WITHHOLD_COST = 15
+
+
+def refusals(conn: sqlite3.Connection, person_id: str) -> dict[str, Any]:
+    """The living costs this person has said they will not pay, and since when."""
+    raw = get_attribute(conn, person_id, "refuses", None)
+    return dict(raw) if isinstance(raw, dict) else {}
+
+
+def set_refusals(conn: sqlite3.Connection, event_log: EventLog, *, person_id: str, sim_time: str, value: dict[str, Any]) -> None:
+    event_log.append(sim_time=sim_time, event_type="attribute_set", actor_id="system", visibility="system",
+                     payload={"subject_id": person_id, "key": "refuses", "value": value})
+
+
+def withhold_utilities(
+    conn: sqlite3.Connection, event_log: EventLog, *, person_id: str, due_time: str, refused: dict[str, Any], days: int,
+) -> None:
+    """Water and power nobody paid for add up. After three days the Port Office collects, with a charge on top."""
+    entry = dict(refused["utilities"])
+    entry["days"] = int(entry.get("days") or 0) + days
+    left = {**refused, "utilities": entry}
+    if entry["days"] >= WITHHOLD_LIMIT_DAYS:
+        ensure_account(conn, event_log, sim_time=due_time, account_id="civic:port-authority", owner_type="civic",
+                       owner_id="civic:port-authority", name="Ceres Port Office", allow_negative=True)
+        amount = entry["days"] * DAILY_UTILITIES_COST + WITHHOLD_COST
+        pay_or_charge(conn, event_log, from_account=person_id, to_account="civic:port-authority", amount=amount, sim_time=due_time,
+                      description=f"Water and power for {entry['days']} days, and {WITHHOLD_COST} for collecting it", entry_type="fine",
+                      actor_id=person_id, visibility="private", allow_default=True)
+        left.pop("utilities")
+        event_log.append(sim_time=due_time, event_type="attribute_set", actor_id="system", visibility="system",
+                         payload={"subject_id": person_id, "key": "utilities_collected",
+                                  "value": {"at": due_time, "amount": amount, "days": entry["days"]}})
+    set_refusals(conn, event_log, person_id=person_id, sim_time=due_time, value=left)
 
 
 def next_morning_0600(sim_time: str) -> str:
@@ -547,7 +594,7 @@ def default_opening_lodging(
         bunk_unit = f"Pod 3-{14 + int(arrival_num)}"
     else:
         bunk_unit = base_unit
-    paid_until = add_duration(sim_time, days=nights) if nights > 0 else None
+    paid_until = nights_end(sim_time, nights) if nights > 0 else None
     return {
         "bunk_place_id": bunk_place,
         "bunk_unit": bunk_unit,
@@ -556,6 +603,11 @@ def default_opening_lodging(
         "bunk_paid_until": paid_until,
         "bunk_overdue_nights": 0,
     }
+
+
+def nights_end(sim_time: str, nights: int) -> str:
+    """The morning the last paid night is used up. A night always ends at 06:00."""
+    return add_duration(next_morning_0600(sim_time), days=max(1, nights) - 1)
 
 
 def schedule_initial_bunk_tick(
@@ -681,7 +733,7 @@ def on_person_disembarks_ship_lodging(
     nights_left = int(person["bunk_nights_left"] or 0)
     if not bunk_place_id or nights_left <= 0:
         return
-    new_until = add_duration(sim_time, days=nights_left)
+    new_until = nights_end(sim_time, nights_left)
     event_log.append(
         sim_time=sim_time,
         event_type="bunk_lodging_synced",
@@ -1005,6 +1057,7 @@ def credit_bunk_nights(
     sim_time: str,
     location_id: str,
     bunk_place_id: str | None = None,
+    nightly: bool = False,
 ) -> int:
     """Credit paid bunk nights, clear lockout, and schedule the next 06:00 nightly charge."""
     p_row = conn.execute(
@@ -1013,7 +1066,7 @@ def credit_bunk_nights(
     ).fetchone()
     cur_nights = int(p_row["bunk_nights_left"] or 0) if p_row is not None else 0
     nights_after = cur_nights + int(nights_added)
-    new_until = add_duration(sim_time, days=nights_after)
+    new_until = nights_end(sim_time, nights_after)
     event_log.append(
         sim_time=sim_time,
         event_type="bunk_nights_added",
@@ -1035,6 +1088,13 @@ def credit_bunk_nights(
         visibility="system",
         payload={"subject_id": person_id, "key": "bunk_locked", "value": False},
     )
+    if bool(get_attribute(conn, person_id, "rent_nightly", False)) != nightly:
+        event_log.append(sim_time=sim_time, event_type="attribute_set", actor_id="system", visibility="system",
+                         payload={"subject_id": person_id, "key": "rent_nightly", "value": nightly})
+    refused = refusals(conn, person_id)
+    if "rent" in refused and not nightly:
+        refused.pop("rent")
+        set_refusals(conn, event_log, person_id=person_id, sim_time=sim_time, value=refused)
     # Restore bunk housing status cleanly if returning from overdue or public shelter.
     st = get_living_state(conn, person_id)
     if st["housing"] != "bunk" or int(st["unpaid_housing_days"] or 0) > 0:
@@ -1056,9 +1116,10 @@ def credit_bunk_nights(
         nights_left=nights_after,
         sim_time=sim_time,
     )
-    resume_daily_living_tick_if_needed(
-        conn, event_log, person_id=person_id, sim_time=sim_time
-    )
+    if not nightly:  # taken by the evening's own tick, which books the next one itself
+        resume_daily_living_tick_if_needed(
+            conn, event_log, person_id=person_id, sim_time=sim_time
+        )
     return nights_after
 
 

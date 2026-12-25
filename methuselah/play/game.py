@@ -17,12 +17,13 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+from methuselah import deeds
 from methuselah.clock import add_duration, parse_duration_seconds, parse_sim_time, seconds_between
 from methuselah.engine import Engine
 from methuselah.operations import RefusalError
-from methuselah.play import view, voice
+from methuselah.play import view, voice, waits
 from methuselah.play.view import People, engine_id, safe
-from methuselah.play.words import clock, day_clock, minutes, plain, stop, upper_first
+from methuselah.play.words import clock, count, day_clock, hours_inline, minutes, plain, stop, upper_first
 from methuselah.queue import next_due_event
 from methuselah.time_flow import commitments_at_risk
 from methuselah.visibility import known_facts_for_viewer, sanitize_error_for_viewer
@@ -33,6 +34,7 @@ CONFIRM_WAIT_SECONDS = 2 * 3600
 IDLE_STEP_SECONDS = 600
 SKIP_LIMIT_SECONDS = 24 * 3600
 KEEP_LOG = 400
+LONG_WAIT_SECONDS = 4 * 3600  # a longer wait goes on past things that are not about the player
 
 
 def buying(title: str) -> str:
@@ -42,6 +44,16 @@ def buying(title: str) -> str:
     low = title[:1].lower() + title[1:]
     many = re.match(r"^\w+s\b", low) or low.split()[-1].endswith("s") and " of " not in low
     return "Buy " + ("" if many else "an " if low[:1] in "aeiou" else "a ") + low
+
+
+def words_and(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+DEED_TITLES = {
+    "rummage": "Go through somebody else's things", "stow": "Try to stow away", "open_parcel": "Open the parcel", "force_pod": "Break the lock on your pod",
+    "squat": "Sleep in somebody else's pod",
+}
 
 
 class Refused(Exception):
@@ -78,6 +90,8 @@ class Game:
         self.leads: list[tuple[str, str, str]] = []
         self.asked: set[tuple[str, str]] = set()
         self.reminded: set[str] = set()
+        self.sailed = False  # a ship the player had heard of left during the last stretch of waiting
+        self.look: dict[str, Any] | None = None  # the room as the player last saw it, while they wait in it
         self._closed: set[str] | None = None
         self.recent: list[str] = []
         self.state: dict[str, Any] = {}
@@ -115,6 +129,8 @@ class Game:
     def _commit(self, row: dict[str, Any]) -> None:
         row["id"] = self.next_id
         self.next_id += 1
+        heard = self.meta.setdefault("ships", [])
+        heard += [s for s in waits.ships_heard(self.eng, str(row.get("text") or "")) if s not in heard]
         self.log.append(row)
         with self._log_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(row, ensure_ascii=False) + "\n")
@@ -190,33 +206,28 @@ class Game:
             moved = True
         if call and self.engine_now() >= call[0]:
             self._remind(call)
+            if self.resting and self.engine_now() < self.resting["until"]:
+                self._end_rest(early=True)
         if self.resting and self.engine_now() >= self.resting["until"]:
             self._end_rest()
         if moved:
             self.refresh()
         return moved
 
-    def _next_call(self) -> tuple[str, dict[str, Any]] | None:
-        """The next moment the player should set off for something they agreed to."""
-        best: tuple[str, dict[str, Any]] | None = None
-        now = self.engine_now()
-        for item in self.state.get("due") or []:
-            if item["kind"] not in ("meet", "job", "promise") or item["id"] in self.reminded or item["at"] <= now:
-                continue
-            early = 30 if item["kind"] == "promise" else int(item.get("walk") or 0) + 2
-            leave = add_duration(item["at"], minutes=-early)
-            if leave <= now and item["at"] > now:
-                leave = add_duration(now, seconds=1)
-            if best is None or leave < best[0]:
-                best = (leave, item)
-        return best
+    def _calls(self) -> list[waits.Call]:
+        mine = [str(r["subject_id"]) for r in self.eng.conn.execute(
+            "SELECT subject_id FROM jobs WHERE status = 'active' AND job_kind = 'berth' AND holder_id = ? AND subject_id IS NOT NULL", (self.eng._player_id(),))]
+        return waits.calls(self.eng, self.state.get("due") or [], self.engine_now(), reminded=self.reminded,
+                           ships=sorted({*self.meta.get("ships", []), *mine}), money=int(self.state["me"]["money"]),
+                           asleep=bool(self.resting and self.resting["kind"] == "sleep"))
 
-    def _remind(self, call: tuple[str, dict[str, Any]]) -> None:
-        item = call[1]
-        self.reminded.add(item["id"])
-        walk = int(item.get("walk") or 0)
-        tail = f" It is {minutes(walk)} away, so go now." if walk else ""
-        self.write({"t": "need", "text": f"{upper_first(item['text'])}{' at' if item['when'][:1].isdigit() else ','} {item['when']}.{tail}"})
+    def _next_call(self) -> waits.Call | None:
+        """The next moment the player should set off for something they agreed to, paid for or were told about."""
+        return next(iter(self._calls()), None) if self.state.get("me", {}).get("alive", True) else None
+
+    def _remind(self, call: waits.Call) -> None:
+        self.reminded.add(call[1]["id"])
+        self.write({"t": "need", "text": call[1]["text"]})
         self._slow()
 
     def _slow(self) -> None:
@@ -226,11 +237,17 @@ class Game:
 
     def _advance(self, target: str, *, live: bool, through: bool = False) -> bool:
         """Run the world to `target`. False when something stopped it first."""
+        awake = not (self.resting and self.resting["kind"] == "sleep") and not self.state.get("shift")
         while self.engine_now() < target:
             start = self.engine_now()
-            secs = seconds_between(start, target)
+            shut = waits.shuts(self.eng) if awake and not through else None
+            leg = min(target, shut) if shut else target
+            if awake:
+                leg = min(leg, self._glance(target))
+            secs = seconds_between(start, leg)
             before = self.eng.log.last_seq()
             res = safe(self.eng, self.eng.wait(f"{secs}s", through=through))
+            self.sailed = False
             told = self._what_happened(res, before)
             self.write(*told)
             if res.get("stopped_for_decision"):
@@ -238,18 +255,57 @@ class Game:
                 self.set_now(self.engine_now())
                 self.write({"t": "need", "text": self.gate})
                 return False
+            if shut and self.engine_now() >= shut:
+                self._shown_out()
+                if not live and not self.resting:
+                    return False
             if res.get("stopped_for_notice"):
                 self.set_now(self.engine_now())
                 self._slow()
                 if not live:
                     return False
                 return True
-            if self.engine_now() <= start:
+            if self.engine_now() <= start or self.sailed and awake and not through and self.engine_now() < target and not live:
+                self.set_now(self.engine_now())
                 return False
         self.gate = None
         if self.engine_now() > self.now() or not live:
             self.set_now(self.engine_now())
         return True
+
+    def _glance(self, target: str) -> str:
+        """Look up from what you are doing now and then. Says who came and went, and gives the time of the next look."""
+        now, room = self.engine_now(), waits.around(self.eng)
+        if self.look is None or self.look["room"]["place"] != room["place"]:
+            self.look = {"at": now, "room": room, "said": {room["crowd"]}, "n": 0, "from": now}
+        far = seconds_between(now, target)
+        every = waits.LOOK_EVERY_MINUTES * (1 if far <= 86400 else 3 if far <= 4 * 86400 else 8)
+        if now >= add_duration(self.look["at"], minutes=waits.LOOK_EVERY_MINUTES):
+            days = seconds_between(self.look["from"], now) // 86400
+            text = waits.changes(self.eng, self.look["room"], room, said=self.look["said"]) if self.look["n"] < 6 + 2 * days else ""
+            if text:
+                self.look["n"] += 1
+                self.write({"t": "act", "text": text})
+            self.look.update(at=now, room=room)
+        return add_duration(max(now, self.look["at"]), minutes=every)
+
+    def _shown_out(self) -> None:
+        """The place has shut around the player."""
+        out = safe(self.eng, self.eng.turned_out())
+        self.write({"t": "event", "text": People(self.eng).text(out["text"])}, {"t": "place", "name": out["to_name"], "text": ""})
+        self.partner, self.awaiting, self.leads, self.look = None, None, [], None
+        self.set_now(self.engine_now())
+
+    def _shut_behind(self, was_open: bool) -> None:
+        """Work that ran past closing ends with the player on the right side of the door."""
+        row = self.eng._player_row()
+        place = self.eng.conn.execute("SELECT * FROM places WHERE id = ?", (row["location_id"],)).fetchone() if row["ship_id"] is None else None
+        if not was_open or place is None or view.is_place_open(place, self.engine_now())[0]:
+            return
+        try:
+            self._shown_out()
+        except RefusalError:
+            pass  # home, or still at work
 
     def _what_happened(self, res: dict[str, Any], before_seq: int) -> list[dict[str, Any]]:
         """Lines for everything the player would have noticed while time passed."""
@@ -257,6 +313,8 @@ class Game:
         out: list[dict[str, Any]] = []
         seen: set[str] = set()
         for n in res.get("notices") or []:
+            if re.search(r"only 1 paid night|paid bunk nights have run out", str(n.get("text"))):
+                continue  # said once, below
             text = stop(upper_first(who.text(n.get("text"))))
             if text not in seen:
                 seen.add(text)
@@ -271,7 +329,7 @@ class Game:
             raw = re.sub(r"^Notice \([^)]*\): ", "", raw)
             raw = re.sub(r" on (\w+ \d+ \w+), (\d\d:\d\d)\.$", r", \1 at \2.", raw)
             text = stop(upper_first(who.text(raw)))
-            if text not in seen:
+            if text not in seen and not any(x[-45:] == text[-45:] for x in seen):
                 seen.add(text)
                 out.append({"t": "news", "text": text})
         rows = self.eng.conn.execute(
@@ -284,20 +342,56 @@ class Game:
             if r["event_type"] == "job_worked":
                 out.extend({**x, "at": r["sim_time"]} for x in self._shift_done(p, who))
             elif r["event_type"] == "bunk_night_charged":
-                left = int(p.get("nights_after") or 0)
-                if left <= 1:
+                left, rate = int(p.get("nights_after") or 0), self.state["me"]["bunk"]["rate"]
+                if left <= 1 and not deeds.attr(self.eng.conn, who.viewer, "rent_nightly", False):
                     out.append({"t": "need", "at": r["sim_time"], "text": (
-                        "Your paid nights have run out. Your pod is locked until you pay." if left == 0
-                        else "You have one paid night left on your bunk.")})
+                        f"Your paid nights have run out. From here it is {rate} scrip a night. Pay when you go to bed, or it is taken at 23:55."
+                        if left == 0 else "You have one paid night left on your bunk.")})
         for c in res.get("living_costs_taken") or []:
             d = str(c.get("description") or "")
             m = re.search(r"\((.+)\)", d)
             what = f" for {m.group(1)}" if m else ""
             what = re.sub(r"rations (\d+)", r"food (\1)", what)
             what = re.sub(r"water/power (\d+)", r"water and power (\1)", what).replace(", ", " and ", 1)
+            what = re.sub(r"(?: and|,) rent (\d+)", r", and rent (\1), which opens your pod for tonight", what).replace(" and water and power", ", water and power")
             out.append({"t": "money", "at": c.get("time"), "text": f"The day's living costs: {c['amount']} scrip{what}."})
+        out += self._living_news(before_seq, who.viewer)
+        for r in self.eng.conn.execute(
+            "SELECT e.sim_time, s.id, s.name FROM events e JOIN ships s ON s.id = json_extract(e.payload_json, '$.ship_id')"
+            " WHERE e.seq > ? AND e.event_type = 'ship_departed' ORDER BY e.seq", (before_seq,)).fetchall():
+            if r["id"] not in self.meta.get("ships", []):
+                continue
+            out = [x for x in out if not (x["t"] == "news" and f"{r['name']} departed" in x["text"])]
+            aboard = str(self.eng._player_row()["ship_id"] or "") == str(r["id"])
+            self.sailed = True
+            out.append({"t": "news", "at": r["sim_time"], "text": f"{r['name']} casts off at {clock(r['sim_time'])}" + (", with you aboard." if aboard else ". She is gone.")})
         out.sort(key=lambda x: str(x.get("at") or self.engine_now()))
         return out
+
+    def _living_news(self, before_seq: int, me: str) -> list[dict[str, Any]]:
+        """Hunger, a lost pod and a collected bill: each said when it changes, and not again."""
+        out: list[dict[str, Any]] = []
+        last = self.meta.setdefault("living", {"hunger": "fed", "housing": "bunk"})
+        for r in self.eng.conn.execute(
+            "SELECT sim_time, payload_json FROM events WHERE seq > ? AND event_type = 'attribute_set' AND json_extract(payload_json, '$.subject_id') = ?"
+            " AND json_extract(payload_json, '$.key') IN ('living_state', 'utilities_collected') ORDER BY seq", (before_seq, me)).fetchall():
+            p = json.loads(r["payload_json"])
+            v = p["value"]
+            if p["key"] == "utilities_collected":
+                out.append({"t": "money", "at": r["sim_time"], "text": f"The Port Office takes {v['amount']} scrip for the water and power you would not pay for: {v['days']} days, and 15 for its trouble."})
+                continue
+            if v.get("hunger") != last["hunger"]:
+                text = {"hungry": "You have not eaten properly today. You are hungry, and it will slow your work.",
+                        "gaunt": "You have been hungry for days. Your hands shake.", "fed": ""}.get(str(v.get("hunger")), "")
+                out.append({"t": "need", "at": r["sim_time"], "text": text})
+                last["hunger"] = v.get("hunger")
+            if v.get("housing") != last["housing"]:
+                text = {"overdue": "Tonight's rent was not paid. Your pod is locked.",
+                        "shelter": "Three nights unpaid. Your pod goes to somebody else, and there is a mat for you in the public shelter until you can pay again."
+                        }.get(str(v.get("housing")), "")
+                out.append({"t": "need", "at": r["sim_time"], "text": text})
+                last["housing"] = v.get("housing")
+        return [x for x in out if x["text"]]
 
     def _shift_done(self, p: dict[str, Any], who: People) -> list[dict[str, Any]]:
         out: list[dict[str, Any]] = []
@@ -371,16 +465,12 @@ class Game:
         if to == "hour":
             target, reached = add_duration(start, hours=1), "An hour passes."
         elif to == "next":
-            items = [d for d in self.state["due"] if d["kind"] in ("meet", "job", "promise") and d["at"] > start]
             if shift.get("ends_at"):
                 target, reached = shift["ends_at"], "Your shift ends."
-            elif not items:
+            elif not call:
                 raise Refused("Nothing is arranged. Take a job or promise to meet someone, and it will show up under Due.")
             else:
-                target = max(add_duration(items[0]["at"], minutes=-int(items[0].get("walk") or 0) - 5), add_duration(start, seconds=1))
-                reached = f"Coming up: {items[0]['text']}, {items[0]['when']}."
-                self.reminded.add(items[0]["id"])
-                call = None
+                target, reached = add_duration(call[0], seconds=1), ""
         elif to == "need":
             target = add_duration(start, seconds=SKIP_LIMIT_SECONDS)
             reached = "A whole day passes and nothing needs you."
@@ -410,21 +500,35 @@ class Game:
         """Skip to the end of a wait. Sleep runs on past small noises; a wait stops for them."""
         rest = self.resting
         assert rest is not None
-        for _ in range(40):
-            ok = self._advance(rest["until"], live=False)
-            if ok or self.gate:
+        first = last = self.log[-1]["id"] if self.log else 0
+        for _ in range(200):
+            call = self._next_call()
+            called = call if call and call[0] < rest["until"] else None
+            ok = self._advance(called[0] if called else rest["until"], live=False)
+            if self.gate:
+                self.resting = None
+                return
+            if ok and called:
+                self._remind(called)
+                self._end_rest(early=True)
+                return
+            if ok:
                 break
+            told = [x for x in self.log if x["id"] > last and x["t"] in ("event", "need")]
+            last = self.log[-1]["id"]
+            if seconds_between(rest["from"], rest["until"]) > LONG_WAIT_SECONDS and not self.sailed and not any(re.search(r"\byou(?:r|rs)?\b", x["text"], re.IGNORECASE) for x in told):
+                continue  # they said Friday; other people's business does not change that
             if rest["kind"] != "sleep":
                 self.resting = None
                 self.write({"t": "skip", "text": f"You stop waiting at {clock(self.engine_now())}, because something happened."})
                 return
-        if self.gate:
-            self.resting = None
-            return
+        if rest["kind"] == "wait" and not any(x["id"] > first for x in self.log):
+            self.write({"t": "act", "text": "Nobody comes or goes, and nothing happens that concerns you."})
         self._end_rest()
 
     def _run_shift(self) -> None:
         shift = self.state["shift"]
+        was_open = self.state["place"]["open"]
         before = self.eng.log.last_seq()
         res = safe(self.eng, self.eng.job_work(shift["id"]))
         who = People(self.eng)
@@ -437,6 +541,7 @@ class Game:
             self.write({"t": "skip", "text": f"It is {clock(self.engine_now())}. {minutes(int(res.get('minutes_remaining') or 0))} of your shift left."})
         elif res.get("completed"):
             self.write(*self._what_happened(res, before))
+            self._shut_behind(was_open)
         else:
             self.write({"t": "act", "text": plain(who.text(res.get("summary")))})
 
@@ -444,6 +549,9 @@ class Game:
 
     def refresh(self) -> None:
         self.state = view.state(self.eng)
+        for p in self.state["people"]:
+            if p["met"] and self.state["place"]["id"]:
+                self.meta.setdefault("seen", {})[p["ref"]] = {"at": self.engine_now(), "place": self.state["place"]["id"]}
         here = {p["ref"] for p in self.state["people"]}
         if self.partner and self.partner not in here:
             self.partner, self.awaiting, self.leads = None, None, []
@@ -647,7 +755,7 @@ class Game:
 
     def _ask(
         self, title: str, *, yes: str, fn: Callable[[str], None], cost: int = 0, pay: int = 0, mins: int = 0,
-        lines: list[list[str]] | None = None, warn: list[str] | None = None, prop: str | None = None,
+        lines: list[list[str]] | None = None, warn: list[str] | None = None, prop: str | None = None, until: str | None = None,
     ) -> None:
         """Put one question to the player, with everything it will cost."""
         rows: list[list[str]] = []
@@ -657,7 +765,7 @@ class Game:
         if pay:
             rows.append(["Pays", f"{pay} scrip"])
         if mins:
-            end = add_duration(self.engine_now(), minutes=mins)
+            end = until or add_duration(self.engine_now(), minutes=mins)
             rows.append(["Takes", f"{minutes(mins)}, until {day_clock(end, self.engine_now())}"])
         self._drop_pending()
         self.pending = {"title": title, "lines": rows + (lines or []), "warn": warn or [], "yes": yes, "_fn": fn, "_prop": prop}
@@ -678,6 +786,9 @@ class Game:
                 if text not in out:
                     out.append(text)
                 continue
+            if r.get("kind") in ("appointment", "meeting") or "scheduled meeting" in text:
+                if out and "You would miss this" in " ".join(out):
+                    continue
             if str(r.get("kind")).startswith("course"):
                 text = f"You could still do {'a drill' if r['kind'] == 'course_drill' else 'the exam'} for {r.get('course_name')} today."
             if r.get("kind") == "shift" and move:
@@ -705,22 +816,23 @@ class Game:
         line = view.place_line(self.eng, dest, here, self.engine_now())
         if not line["open"]:
             raise Refused(
-                f"{line['name']} would be shut when you got there. Its hours: {line['hours'].lower()}."
-                + (f" It opens {line['opens']}." if line.get("opens") else "")
+                f"{line['name']} would be shut when you got there. Its hours: {hours_inline(line['hours'])}."
+                + (f" It opens {line['opens']}." if line.get("opens") else ""),
+                [{"text": f"Wait until {line['opens']}", "cmd": {"do": "wait", "for": f"{seconds_between(self.engine_now(), line['opens_at']) // 60}m"}}] if line.get("opens_at") else [],
             )
         target = add_duration(self.engine_now(), minutes=int(line["walk"] or 0))
         risks = self._risks(move=dest, target=target)
         if risks and not cmd.get("sure"):
-            self._ask(f"Leave for {line['name']}?", yes="Leave", fn=lambda _s: self._walk(dest, line), mins=int(line["walk"] or 0), warn=risks)
+            self._ask(f"Leave for {line['name']}?", yes="Leave", fn=lambda _s: self._walk(dest, line, str(cmd.get("then") or "")), mins=int(line["walk"] or 0), warn=risks)
             return
-        self._walk(dest, line)
+        self._walk(dest, line, str(cmd.get("then") or ""))
 
-    def _walk(self, dest: str, line: dict[str, Any]) -> None:
+    def _walk(self, dest: str, line: dict[str, Any], then: str = "") -> None:
         before = self.engine_now()
         seen = self.public()
         res = safe(self.eng, self.eng.move(dest))
         who = People(self.eng)
-        self.resting = None
+        self.resting = self.look = None
         self.partner, self.awaiting, self.leads = None, None, []
         self._did("move")
         for left in res.get("shift_left_early") or []:
@@ -749,6 +861,8 @@ class Game:
                 self.meta["read"].append(n["text"])
                 lines.append({"t": "event", "text": n["text"]})
         self._play_out(f"Walking to {line['name']}", before, "walk", lines, seen)
+        if then:
+            self.queued.append({"do": "say", "text": then, "echo": False})
 
     def _play_out(self, label: str, before: str, kind: str, lines: list[dict[str, Any]], seen: dict[str, Any]) -> None:
         """Show `lines` now, or once the player's clock reaches the moment they happen."""
@@ -786,17 +900,19 @@ class Game:
                 f"Your bunk is {bunk['unit']} at {bunk['place']}.",
                 [{"text": f"Walk to {bunk['place']}", "cmd": {"do": "move", "place": bunk["place_id"]}}] if bunk["place_id"] else [],
             )
-        if bunk["here"] and bunk["locked"]:
-            raise Refused("Your pod is locked because no nights are paid. Pay for a night first.")
+        rent = bunk["rate"] if bunk["here"] and bunk["nights"] < 1 else 0
+        if rent > self.state["me"]["money"]:
+            raise Refused(f"Your pod is locked. A night costs {rent} scrip and you have {self.state['me']['money']}.",
+                          [{"text": "Sleep in the aisle", "cmd": {"do": "deed", "kind": "rough", "verb": "sleep"}}])
         now = self.engine_now()
         until = str(cmd.get("until") or "06:30")
         try:
             target = add_duration(now, seconds=parse_duration_seconds(until if until.startswith("tomorrow") else "until " + until, now_iso=now))
         except ValueError as exc:
             raise Refused("I need a time to wake, such as 06:30.") from exc
-        self._rest("sleep", target, sure=bool(cmd.get("sure")))
+        self._rest("sleep", target, sure=bool(cmd.get("sure")), rent=rent)
 
-    def _rest(self, kind: str, target: str, *, sure: bool) -> None:
+    def _rest(self, kind: str, target: str, *, sure: bool, rent: int = 0) -> None:
         now = self.engine_now()
         secs = seconds_between(now, target)
         if secs > 90 * 86400:
@@ -805,15 +921,22 @@ class Game:
 
         def start(_said: str) -> None:
             t0 = self.engine_now()
+            if rent:
+                self.eng.pay_tonight()
+                self.write({"t": "money", "text": f"You pay {rent} scrip at the slot by the door, and your pod unlocks."})
+            for d in self.state["due"] if risks else []:
+                if d["kind"] in ("meet", "promise", "job") and d["at"] <= target:
+                    self.reminded.add(d["id"])  # they have just said they will miss it
+            self.look = None
             self.resting = {"kind": kind, "label": "Asleep" if kind == "sleep" else "Waiting", "from": t0, "until": target}
             self.write({"t": "act", "text": "You pull the pod shut and sleep." if kind == "sleep" else f"You settle in to wait until {end}."})
             if self.prefs.get("skip_ahead"):
                 self._run_rest()
 
         risks = [] if self.state.get("shift") and kind == "wait" else self._risks(target=target)
-        if not sure and (secs > CONFIRM_WAIT_SECONDS or risks):
+        if rent or not sure and (secs > CONFIRM_WAIT_SECONDS or risks):
             verb = "Sleep" if kind == "sleep" else "Wait"
-            self._ask(f"{verb} until {end}?", yes=verb, fn=start, mins=secs // 60, warn=risks)
+            self._ask(f"{verb} until {end}?", yes=f"Pay {rent} scrip and sleep" if rent else verb, fn=start, mins=round(secs / 60), warn=risks, cost=rent, until=target)
         else:
             start("")
 
@@ -895,15 +1018,18 @@ class Game:
         was_met = p["met"]
         if self.partner != ref:
             self.partner, self.awaiting, self.leads = ref, None, []
-        if self.awaiting and self.awaiting["ref"] == ref and topic and not cmd.get("chip"):
+        if self.awaiting and self.awaiting["ref"] == ref and topic and not cmd.get("chip") and not act and not voice.is_question(topic):
             ans, self.awaiting = self.awaiting, None
-            self.write({"t": "you", "text": topic, "to": p["label"]})
-            self.eng.answer_person_question(ref, text=topic[:300], request_id=ans.get("request"))
+            if not cmd.get("said"):
+                self.write({"t": "you", "text": topic, "to": p["label"]})
+            res = safe(self.eng, self.eng.answer_person_question(ref, text=topic[:300], request_id=ans.get("request")))
             who = People(self.eng)
-            self.write({"t": "act", "text": f"{upper_first(who.first(ref))} takes that in, and will remember it."})
+            line = who.text(res.get("reaction"), spoken=True)
+            self.write({"t": "act", "text": stop(upper_first(line.replace(who.label(ref), who.first(ref)) if who.is_met(ref) else line))})
             self.set_now(self.engine_now())
             return
-        self.write({"t": "you", "text": topic or "Hello.", "to": p["label"]})
+        if not cmd.get("said"):  # typed words are already in the log, as typed
+            self.write({"t": "you", "text": topic or "Hello.", "to": p["label"]})
         res = safe(self.eng, self.eng.talk(ref, topic=voice.heard(topic) if topic and not act else topic or "hello", act=act))
         self.set_now(self.engine_now())
         who = People(self.eng)
@@ -942,7 +1068,7 @@ class Game:
         self.leads = (fresh + self.leads + rather)[:8]
         beat = res.get("refusal_beat") or {}
         rq = res.get("request") or {}
-        question = beat.get("question") or (rq.get("ask_player") if rq.get("status") in ("raised", "open") else None)
+        question = (res.get("asks") or {}).get("question") or (not res.get("company") and beat.get("question")) or (rq.get("ask_player") if rq.get("status") in ("raised", "open") else None)
         self.awaiting = {"ref": ref, "question": str(question), "request": beat.get("request_id") or rq.get("id")} if question else None
 
     def do_tell(self, cmd: dict[str, Any]) -> None:
@@ -1020,7 +1146,29 @@ class Game:
         lines.extend(x for x in self._what_happened(r, seq) if x["t"] != "news" or x["text"] not in [y["text"] for y in lines])
         if not lines:
             lines.append({"t": "act", "text": f"Done: {label[:1].lower() + label[1:]}."})
+        if isinstance(r.get("terms"), dict):
+            t = r["terms"]
+            lines.append({"t": "money", "text": f"You are paid {t['pay']} scrip: {t['base']}" + (
+                f", and {t['bonus']} for clean parts." if t["bonus"] else f", less {t['docked']} docked for spoiled parts." if t["docked"] else ".")})
+        lines.extend(self._paid(seq, lines))
+        was_open = bool(seen["place"].get("open"))
         self._play_out(label, before, "do", lines, seen)
+        if seconds_between(before, self.eng._current_time()) >= 1800:
+            self._shut_behind(was_open)
+
+    def _paid(self, seq: int, lines: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Every payment since `seq` that the story has not already given a figure for."""
+        said = " ".join(x["text"] for x in lines)
+        out: list[dict[str, Any]] = []
+        me = self.eng._player_id()
+        for r in self.eng.conn.execute("SELECT payload_json FROM events WHERE seq > ? AND event_type = 'ledger_posted' ORDER BY seq", (seq,)).fetchall():
+            p = json.loads(r["payload_json"])
+            n = sum(int(x.get("delta") or 0) for x in p.get("lines") or [] if str(x.get("account_id")) == me)
+            if not n or p.get("entry_type") == "living_costs" or re.search(rf"\b{abs(n)}\b", said):
+                continue
+            what = view.ledger_words(plain(People(self.eng).text(p.get("description") or ""))).rstrip(".")
+            out.append({"t": "money", "text": f"You {'are paid' if n > 0 else 'pay'} {abs(n)} scrip" + (f": {what[:1].lower() + what[1:]}." if what else ".")})
+        return out
 
     def do_offer(self, cmd: dict[str, Any]) -> None:
         """Take up something listed in this room."""
@@ -1035,7 +1183,9 @@ class Game:
         title, pay = o["title"], o["pay"]
         with_p = next((p for p in self.state["people"] if p["ref"] == o.get("with")), None)
         name = (with_p["label"] if with_p["met"] else with_p["label"][:1].lower() + with_p["label"][1:]) if with_p else ""
-        if a[0] == "job":
+        if a[0] == "deed":
+            self.do_deed({"kind": a[1]})
+        elif a[0] == "job":
             self._job_offer(o, a[2])
         elif a[0] == "pay":
             opts = {a[i]: a[i + 1] for i in range(3, len(a) - 1) if a[i].startswith("--")}
@@ -1043,7 +1193,7 @@ class Game:
                 n = max(1, min(30, int(cmd.get("nights") or 1)))
                 self._from_prop(e.propose_pay(a[1], o["cost"] * n, reason=f"{n} bunk night" + ("s" if n > 1 else ""), nights=n),
                                 title=f"Pay for {n} night" + ("s" if n > 1 else "") + "?", yes=f"Pay {o['cost'] * n} scrip",
-                                lines=[["Bunk", f"{self.state['me']['bunk']['unit']}, {self.state['me']['bunk']['nights'] + n} nights paid after this"]])
+                                lines=[["Bunk", f"{self.state['me']['bunk']['unit']}, {count(self.state['me']['bunk']['nights'] + n, 'night')} paid after this"]])
             else:
                 self._from_prop(e.propose_pay(a[1], int(a[2]), reason=opts.get("--for", title)), title=f"{buying(title)}?", yes=f"Pay {o['cost']} scrip", label=("Having" + buying(title)[3:]) if o["kind"] == "food" and buying(title).startswith("Buy") else title)
         elif a[0] == "request":
@@ -1085,6 +1235,8 @@ class Game:
             warn.append("You can leave early and be paid for whole hours worked." if o.get("partial")
                         else "Leave early and you are paid nothing.")
         prop = safe(self.eng, prop)
+        if o["kind"] == "ship" and "%" in f"{o['title']} {o['note']}":
+            warn.append("A share is only worth what comes back in the hold. Nobody can tell you the figure before that.")
         due = o.get("due")
         if due:
             prop = {**prop, "cost": {**(prop.get("cost") or {}), "minutes": 0}}
@@ -1136,6 +1288,84 @@ class Game:
     def do_cancel(self, cmd: dict[str, Any]) -> None:
         self._drop_pending(tell=False)
 
+    # --- acts nobody wrote a scene for ---
+
+    def sore(self, ref: str) -> bool:
+        """Whether this person has something against the player that an apology is for."""
+        row = People(self.eng).row(ref)
+        return bool(row is not None and deeds.grievance(self.eng.conn, str(row["id"]), self.eng._player_id()))
+
+    def do_deed(self, cmd: dict[str, Any]) -> None:
+        kind = str(cmd.get("kind") or "odd")
+        ref = str(cmd.get("ref") or "")
+        if ref:
+            self._present(ref)
+        place = str(cmd.get("place") or "")
+        if place and place not in view.known_place_ids(self.eng):
+            raise Refused("You do not know a place by that name.")
+        prop = safe(self.eng, self.eng.propose_deed(deed={
+            "kind": kind, "person": ref, "place": place, **{k: str(cmd.get(k) or "") for k in deeds.FIELDS if k not in ("kind", "person", "place")}}))
+        pid = str(prop["proposal_id"])
+
+        def go(_words: str) -> None:
+            before, seq, seen = self.engine_now(), self.eng.log.last_seq(), self.public()
+            res = safe(self.eng, self.eng.confirm(pid, by_player="yes")).get("result") or {}
+            self._after_deed(res, ref, before, seq, seen)
+
+        if prop.get("free_short_undoable"):
+            go("yes")
+            return
+        who = People(self.eng)
+        title = upper_first(re.sub(r"^You ", "", who.text(prop["summary"])))
+        if kind == "sneak":
+            title = f"Sneak into {view.place_name(self.eng, place)}"
+        elif kind == "refuse_pay" and cmd.get("style") == "dash":
+            title = "Eat, and leave without paying"
+        elif kind == "refuse_pay":
+            title = "Refuse to pay what you owe"
+        elif cmd.get("style") == "till":
+            title = "Take money out of the till"
+        elif kind == "claim":
+            title = f"Tell {who.label(ref)} that"
+        elif kind in DEED_TITLES:
+            title = DEED_TITLES[kind]
+        elif kind == "steal" and ref and not cmd.get("thing"):
+            title = f"Pick {who.label(ref)}\u2019s pocket"
+        elif kind == "steal":
+            title = "Steal the " + re.sub(r"^(?:the|an?|some) ", "", str(cmd.get("thing") or "")) + (f" from {who.label(ref)}" if ref else "")
+        self._ask(f"{title}?", yes="Do it", fn=go, mins=int((prop.get("cost") or {}).get("minutes") or 0),
+                  lines=[["You say", str(cmd["claim"])]] if kind == "claim" and cmd.get("claim") else None,
+                  warn=[plain(who.text(x)) for x in prop.get("stakes") or []], prop=pid)
+
+    def _after_deed(self, res: dict[str, Any], ref: str, before: str, seq: int, seen: dict[str, Any]) -> None:
+        who = People(self.eng)
+        lines: list[dict[str, Any]] = []
+        for x in res.get("lines") or []:
+            text = str(x.get("text") or "")
+            if x.get("t") == "said":
+                body, spoken = voice.speech(who.text(text, spoken=True))
+                lines.append({"t": "say", "ref": x["ref"], "who": upper_first(who.first(x["ref"])), "text": body} if spoken else {"t": "act", "text": stop(body)})
+            else:
+                lines.append({"t": str(x.get("t") or "act"), "text": stop(upper_first(who.text(text)))})
+        moved = res.get("moved")
+        if moved:
+            self.resting = None
+            self.partner, self.awaiting, self.leads = None, None, []
+            new = view.state(self.eng)["place"]
+            lines += [{"t": "place", "name": new["name"], "text": ""}, {"t": "act", "text": new["crowd"]}]
+        elif ref:
+            self.partner = ref
+            self.awaiting = None
+        for p in self.state["people"]:  # nobody uses a full name six times in a paragraph
+            full, short = who.label(p["ref"]), who.first(p["ref"])
+            if who.is_met(p["ref"]) and full != short:
+                for x in lines:
+                    if x["t"] != "place":
+                        x["text"] = str(x["text"]).replace(full, short)
+        lines += [x for x in self._what_happened({}, seq) if x["t"] != "news"]
+        self._did("deed")
+        self._play_out("Doing it", before, "walk" if moved else "do", [x for x in lines if x["text"] or x["t"] == "place"], seen)
+
     # --- commitments ---
 
     def do_quit(self, cmd: dict[str, Any]) -> None:
@@ -1147,7 +1377,59 @@ class Game:
         warn = []
         if sh.get("id") == job["id"]:
             warn.append(f"You have {minutes(sh['left'])} left. You will be paid {sh['leave_pay'] or 'nothing'} instead of {sh['pay']}.")
-        self._direct(f"Give up {job['title'][:1].lower() + job['title'][1:]}", lambda: self.eng.job_quit(job["id"]), yes="Give it up", warn=warn)
+        elif job["kind"] == "delivery":
+            warn.append("The parcel goes back, and you are paid nothing. Whoever gave it to you will mind.")
+
+        def go(_said: str) -> None:
+            res = safe(self.eng, self.eng.job_quit(job["id"]))
+            left = (res.get("shift_left_early") or [None])[0]
+            if left is None:
+                self.write({"t": "act", "text": "You send the parcel back with a runner. You are paid nothing." if job["kind"] == "delivery" else f"You give up {job['title'][:1].lower() + job['title'][1:]}."})
+                return
+            pay, done = int(left.get("partial_pay") or 0), int(left.get("worked_minutes") or 0)
+            self.write({"t": "money", "text": f"You stop work after {minutes(done)} and are paid {pay} scrip for the whole hours." if pay
+                        else f"You stop work after {minutes(done) if done else 'no time at all'}. You are paid nothing."})
+            boss = deeds.person(self.eng.conn, engine_id(str(left.get("employer_id") or ""), People(self.eng)))
+            if boss is not None and any(p["ref"] == str(boss["opaque_ref"]) for p in self.state["people"]):
+                self._voiced(deeds.WALKED_OUT[deeds.temper(boss)][0], boss)
+            elif boss is not None:
+                self.write({"t": "act", "text": f"Word of it will reach {People(self.eng).label(str(boss['opaque_ref']))} before you do."})
+
+        self._ask(f"Give up {job['title'][:1].lower() + job['title'][1:]}?", yes="Give it up", fn=go, warn=warn)
+
+    def _voiced(self, template: str, row: Any) -> None:
+        """A line from the engine's pools, as speech or as something seen."""
+        who = People(self.eng)
+        self.write({"t": "act", "text": stop(upper_first(who.text(deeds.voice(template, row))))})
+
+    BILLS = {"rent": "your bunk", "food": "food", "utilities": "water and power"}
+
+    def do_refuse_bills(self, cmd: dict[str, Any]) -> None:
+        """Stop paying for something the station charges for every day."""
+        what = [w for w in self.BILLS if w in (cmd.get("what") or [])]
+        if not what:
+            raise Refused("Say what you will not pay for: your bunk, food, or water and power.")
+        nights = self.state["me"]["bunk"]["nights"]
+        warn = {
+            "rent": (f"You keep the {count(nights, 'night')} you have paid for. After that your pod stays locked." if nights else "Your pod stays locked.")
+            + " After three unpaid nights it goes to somebody else.",
+            "food": "The ration dispenser shuts to you. If you do not buy a meal somewhere, you go hungry.",
+            "utilities": "It adds up at 3 scrip a day. After three days the Port Office collects it, with 15 on top.",
+        }
+
+        names = words_and([x for w in what for x in (["water", "power"] if w == "utilities" else [self.BILLS[w]])])
+
+        def go(_said: str) -> None:
+            self.eng.set_paying(refuse=what)
+            self.write({"t": "act", "text": f"You will not be charged for {names} from tonight. Say \u201cpay my bills\u201d if you change your mind."})
+
+        self._ask(f"Refuse to pay for {names}?", yes="Refuse", fn=go, warn=[warn[w] for w in what])
+
+    def do_pay_bills(self, cmd: dict[str, Any]) -> None:
+        if not self.state["me"].get("refusing"):
+            raise Refused("You are paying them already. They come out of your account at 23:55 every night.")
+        self.eng.set_paying(resume=True)
+        self.write({"t": "act", "text": "You go back to paying your way. The next bill is at 23:55."})
 
     def do_deliver(self, cmd: dict[str, Any]) -> None:
         here = self.state["place"]["id"]
@@ -1166,7 +1448,18 @@ class Game:
         due = str(cmd.get("due") or "").strip() or None
         prop = self.eng.propose_promise_add(to_person=p["ref"], text=text, due=due)
         self._from_prop(prop, title=f"Promise {p['label'] if p['met'] else p['label'][:1].lower() + p['label'][1:]} this?", yes="Promise",
-                        lines=[["Your word", text]] + ([["By", due]] if due else []), warn=["People remember a broken promise."])
+                        lines=[["Your word", text]] + ([["By", self._date_of(due)]] if due else []), warn=["People remember a broken promise."])
+
+    def _date_of(self, due: str) -> str:
+        """'18:00' typed in the evening means tomorrow's, and the card says so."""
+        now = self.engine_now()
+        spec = due if due.startswith(("tomorrow", "until", "in ")) else "until " + due
+        try:
+            at = add_duration(now, seconds=parse_duration_seconds(spec, now_iso=now))
+        except ValueError:
+            return due
+        said = day_clock(at, now)
+        return "today " + said if said[:1].isdigit() else said
 
     def do_promise_end(self, cmd: dict[str, Any]) -> None:
         pid, how = str(cmd.get("id") or ""), str(cmd.get("as") or "")
@@ -1214,6 +1507,10 @@ class Game:
     def do_life(self, cmd: dict[str, Any]) -> None:
         self._from_prop(self.eng.propose_life_choice(str(cmd.get("turn") or ""), str(cmd.get("choice") or "")), title="Step in?", yes="Step in")
 
+    def do_note(self, cmd: dict[str, Any]) -> None:
+        """Something the player can see for themselves, answered without time passing."""
+        self.write({"t": "act", "text": str(cmd.get("text") or "")[:1200]})
+
     def do_look(self, cmd: dict[str, Any]) -> None:
         pl = self.state["place"]
         lines = [{"t": "place", "name": pl["name"], "text": ""}, {"t": "act", "text": pl["about"]}, {"t": "act", "text": pl["crowd"]}]
@@ -1237,7 +1534,10 @@ class Game:
             return {"open": got["open"]}
         inner = dict(got["cmd"])
         inner["said"] = text
-        if inner["do"] not in ("confirm", "cancel"):
+        if inner["do"] not in ("confirm", "cancel") and cmd.get("echo", True):
             self._drop_pending()
+            spoken = inner["do"] in ("talk", "tell", "promise") or inner["do"] == "deed" and inner.get("kind") in ("claim", "threaten", "apologise", "refuse_pay", "tab")
+            to = next((p["label"] for p in self.state["people"] if p["ref"] == (inner.get("ref") or self.partner)), "") if spoken else ""
+            self.write({"t": "you", "text": text, **({"to": to} if to else {"act": True})})
         fn = getattr(self, "do_" + inner["do"])
         return fn(inner)

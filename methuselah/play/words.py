@@ -86,6 +86,10 @@ def minutes(n: int | float) -> str:
     return f"{round(n / 10080)} weeks"
 
 
+def count(n: int, noun: str) -> str:
+    return f"{n} {noun}" + ("" if n == 1 else "s")
+
+
 def clock(iso: str | None) -> str:
     return parse_sim_time(iso).strftime("%H:%M") if iso else ""
 
@@ -115,6 +119,11 @@ def hours(spec: str | None) -> str:
         return "Always open"
     s = s.replace("mon,tue,wed,thu,fri,sat ", "Mon to Sat, ").replace("mon,tue,wed,thu,fri ", "Mon to Fri, ")
     return s.replace("-", " to ")
+
+
+def hours_inline(text: str) -> str:
+    """Opening hours in the middle of a sentence. Day names keep their capitals."""
+    return "always open" if text == "Always open" else text
 
 
 def plain(text: Any) -> str:

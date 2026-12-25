@@ -90,7 +90,7 @@ class Host:
         return self.call(run)
 
     def view(self, name: str) -> dict[str, Any]:
-        return self.call(lambda game: VIEWS[name](game.eng))
+        return self.call(lambda game: VIEWS[name](game.eng, game.meta.get("seen")) if name == "people" else VIEWS[name](game.eng))
 
     def snapshot(self) -> dict[str, Any]:
         return self.call(lambda game: {"state": self._publish(game), "log": game.log[-200:]})

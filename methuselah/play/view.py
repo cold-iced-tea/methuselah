@@ -17,11 +17,14 @@ from methuselah.clock import add_duration, parse_sim_time, seconds_between, week
 from methuselah.courses import list_courses
 from methuselah.engine import Engine
 from methuselah.ledger import account_balance
+from methuselah.lodging import next_evening_2355, nights_end, refusals
 from methuselah.play import words
 from methuselah.play.words import clock, day_clock, hours, lower_first, minutes, plain, short_look, stop, upper_first
 from methuselah.operations import RefusalError
 from methuselah.visibility import known_facts_for_viewer, met_person_ids, project_output_for_viewer
 from methuselah.navigation import find_route_plan
+from methuselah.skills import SKILL_RANKS, _check_single_proof_clause, effective_skill_rank, next_rank_progress, skill_pay_multiplier
+from methuselah.time_flow import check_place_open_for_span
 from methuselah.world import is_place_open
 
 DISTRICTS = {
@@ -51,7 +54,7 @@ MAP_TALL = {
     "middle-rings-plaza": (46, 95), "civic-registry": (18, 105), "clinic-spinning-ward": (52, 114), "outer-rings-terrace": (26, 123),
 }
 
-RANK_WORDS = ("novice", "hand", "competent", "expert", "master")
+RANK_WORDS = tuple(name for name, _least, _floor in SKILL_RANKS)
 
 
 class People:
@@ -191,6 +194,8 @@ def known_place_ids(eng: Engine) -> set[str]:
     known |= {str(c["location_id"]) for c in list_courses(conn, eng._player_id(), eng._current_time()) if c.get("location_id")}  # public lists
     visited = visited_place_ids(eng)
     known |= visited
+    if "hiring-hall" in visited:  # its walls list every open station shift and where to report for it
+        known |= {str(r["location_id"]) for r in conn.execute("SELECT DISTINCT location_id FROM jobs WHERE status = 'open' AND job_kind = 'shift'")}
     for r in conn.execute("SELECT from_place_id, to_place_id FROM routes").fetchall():
         if str(r["from_place_id"]) in visited:
             known.add(str(r["to_place_id"]))
@@ -252,6 +257,7 @@ def place_line(eng: Engine, place_id: str, here: str | None, now: str) -> dict[s
     if not ok:
         nxt = next_opening(r, arrive)
         out["opens"] = day_clock(nxt, now) if nxt else None
+        out["opens_at"] = nxt
     return out
 
 
@@ -342,12 +348,18 @@ def offers_here(scene: dict[str, Any], jobs: dict[str, Any], who: People, now: s
         spot = (scene.get("place") or {}).get("name")
         if spot and kind not in ("job", "passage"):
             item["title"] = item["title"].replace(f" at {spot}", "")
+        if a.get("terms"):
+            t = a["terms"]
+            item["pay"], item["base"], item["place_id"] = int(t["pay"]), int(t["base"]), (scene.get("place") or {}).get("id")
+            item["note"] = (f"{t['base']}, and {t['bonus']} for clean parts" if t["bonus"] else f"{t['base']}, less {t['docked']} for the parts a fast strip spoils")
         if kind in ("job", "passage"):
             j = info.get(str(a.get("id"))) or {}
             item["kind"] = "work" if kind == "job" else "ship"
             item["job"] = str(a.get("id"))
             item["note"] = plain(who.text(j.get("notes") or a.get("note") or ""))
             item["meal"] = bool(j.get("includes_meal"))
+            if kind == "job":
+                item["pay"] = pay_now(who.eng, str(a.get("id")), item["pay"], now)
             item["partial"] = bool(j.get("partial_pay_allowed", True))
             if not j.get("qualified", True):
                 item["ok"] = False
@@ -364,6 +376,9 @@ def offers_here(scene: dict[str, Any], jobs: dict[str, Any], who: People, now: s
                 else:
                     item["note"] += " The fee can be waived if they trust you."
         elif kind == "course":
+            shut = lesson_shut(who.eng, str(a.get("id")), now)
+            if shut:
+                item["ok"], item["why"] = False, shut
             bits = []
             if a.get("drills_required") and not a.get("drills_done"):
                 bits.append(f"{a['drills_required']} drill days of {a.get('drill_hours', 4)} hours")
@@ -378,7 +393,7 @@ def offers_here(scene: dict[str, Any], jobs: dict[str, Any], who: People, now: s
             item["title"] = "Pay for a night in " + str(a.get("name") or "").split("(")[-1].rstrip(")")
         purse = int((scene.get("player") or {}).get("money") or 0)
         if item["ok"] and item["cost"] > purse and kind != "teacher":  # a teacher may waive the fee
-            item["ok"], item["why"] = False, f"You have {purse} scrip."
+            item["ok"], item["why"] = False, f"It costs {item['cost']} scrip, and you have {purse}."
         out.append(item)
     order = {"request": 0, "action": 1, "repair": 1, "work": 2, "food": 3, "lodging": 4, "salvage": 5, "board_item": 6,
              "rental": 7, "course": 8, "teacher": 9, "ship": 10}
@@ -386,8 +401,57 @@ def offers_here(scene: dict[str, Any], jobs: dict[str, Any], who: People, now: s
     return out
 
 
+def pay_now(eng: Engine, job_id: str, base: int, now: str) -> int:
+    """What a shift pays this player today, skill and all: the figure the ledger will show."""
+    r = eng.conn.execute("SELECT skill_id, job_kind FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    if r is None or not r["skill_id"] or r["job_kind"] == "berth":
+        return base
+    return int(round(base * skill_pay_multiplier(effective_skill_rank(eng.conn, eng._player_id(), str(r["skill_id"]), now))))
+
+
+def lesson_shut(eng: Engine, course_id: str, now: str) -> str:
+    """Why a paid drill or exam cannot start this minute. Empty when it can, or when the player has not enrolled."""
+    c = next((x for x in list_courses(eng.conn, eng._player_id(), now) if x["id"] == course_id), None)
+    if c is None or not c["enrollment"]:
+        return ""
+    row = eng.conn.execute("SELECT last_drill_day FROM course_enrollments WHERE id = ?", (c["enrollment"]["id"],)).fetchone()
+    drilling = c["enrollment"]["drills_done"] < c["enrollment"]["drills_required"]
+    if drilling and str(row["last_drill_day"] or "") == now[:10]:
+        return "You have done today's drill. The next is tomorrow."
+    place = eng.conn.execute("SELECT * FROM places WHERE id = ?", (c["location_id"],)).fetchone()
+    span = c["drill_hours"] * 60 if drilling else c["exam_minutes"]
+    if not check_place_open_for_span(place, now, span)[0]:
+        shut = closes_at(place, now)
+        return f"It takes {minutes(span)}, and {place['name']} closes at {clock(shut)}." if shut else f"{place['name']} is shut."
+    return ""
+
+
+def proof_held(eng: Engine, job_id: str, now: str) -> str:
+    """Which of the player's papers opens a job that asks for some."""
+    r = eng.conn.execute("SELECT requires_json FROM jobs WHERE id = ?", (job_id,)).fetchone()
+    req = json.loads(r["requires_json"] or "{}") if r else {}
+    me, out, who = eng._player_id(), [], People(eng)
+    if req.get("certificate"):
+        out.append("your " + next((c["name"] for c in list_courses(eng.conn, me, now) if c["id"] == req["certificate"]), "certificate"))
+    for clause in req.get("or_proof") or []:
+        if not _check_single_proof_clause(eng.conn, clause, me, now)[0]:
+            continue
+        if clause.get("reference_from"):
+            out.append(f"{who.label(clause['reference_from'])}'s written reference")
+        elif clause.get("skill"):
+            out.append("your skill")
+        elif clause.get("min_completed_jobs"):
+            out.append("the shifts you have done")
+        elif clause.get("apprentice_of"):
+            out.append(f"your apprenticeship with {who.label(clause['apprentice_of'])}")
+        break
+    return "Open to you by " + " and ".join(out) + "." if out else ""
+
+
 def needs(missing: Any, who: People) -> str:
     items = [re.sub(r"\s*\((?:currently|you are)[^)]*\)", "", who.text(m)) for m in missing or []]
+    for c in list_courses(who.eng.conn, who.viewer, who.eng._current_time()):
+        items = [x.replace(f"a valid {c['id'].replace('-', ' ')}", f"the {c['name']}") for x in items]
     return "Needs " + "; ".join(items) + "." if items else "You do not qualify for this yet."
 
 
@@ -483,7 +547,7 @@ def state(eng: Engine) -> dict[str, Any]:
             "unit": bunk.get("unit"),
             "nights": int(bunk.get("nights_left") or 0),
             "rate": int(bunk.get("nightly_rate") or 0),
-            "locked": bool(bunk.get("locked")),
+            "locked": int(bunk.get("nights_left") or 0) < 1 and (str(living.get("housing") or "bunk") != "bunk" or "rent" in refusals(eng.conn, str(row["id"]))),
             "here": bool(here and bunk.get("place_id") == here),
         },
         "food": {
@@ -496,6 +560,21 @@ def state(eng: Engine) -> dict[str, Any]:
         "items": [str(x.get("name") or x.get("label") or x) if isinstance(x, dict) else str(x)
                   for x in (scene.get("player") or {}).get("items") or []],
     }
+
+    state_of = safe(eng, eng.standing())
+    me["refusing"] = [w for w in ("rent", "food", "utilities") if w in refusals(eng.conn, str(row["id"]))]
+    me["body"] = str(state_of.get("body") or "")
+    me["drunk"] = str(state_of.get("drunk") or "")
+    me["carrying"] = [str(x) for x in state_of.get("carrying") or []]
+    me["items"] = me["items"] + [x for x in me["carrying"] if x not in me["items"]]
+    if state_of.get("flag"):
+        why = plain(who.text(state_of["flag"].get("why"))).rstrip(".")
+        me["flag"] = {"until": day_clock(state_of["flag"].get("until"), now), "why": why[:1].lower() + why[1:]}
+    me["barred"] = [{"place": place_name(eng, b["place"]), "until": day_clock(b["until"], now)} for b in state_of.get("barred") or []]
+    for e in place["exits"]:
+        shut_out = next((b for b in state_of.get("barred") or [] if b["place"] == e["id"]), None)
+        if shut_out:
+            e["barred"] = day_clock(shut_out["until"], now)
 
     shift = None
     active: list[dict[str, Any]] = []
@@ -537,12 +616,18 @@ def state(eng: Engine) -> dict[str, Any]:
         for n in known_facts_for_viewer(eng.conn, who.viewer)
     ]
 
+    offers = offers_here(scene, jobs, who, now) if not aboard or scene.get("active_salvage") else []
+    if state_of.get("treat"):
+        fee = int(state_of["treat"])
+        ok = fee <= me["money"]
+        offers.insert(0, {"key": "deed|mend", "kind": "action", "title": "Have your cuts seen to", "cost": fee, "pay": 0, "mins": 40, "with": None, "ok": ok,
+                          "why": "" if ok else f"You have {me['money']} scrip.", "note": ""})
     return {
         "time": now,
         "me": me,
         "place": place,
         "people": [person_card(p, who) for p in scene.get("people") or []],
-        "offers": offers_here(scene, jobs, who, now) if not aboard or scene.get("active_salvage") else [],
+        "offers": offers,
         "ships": [
             {"name": str(s.get("name")), "run": str(s.get("destination") or "").replace(" - ", " to "),
              "kind": str(s.get("ship_kind") or "")}
@@ -696,11 +781,16 @@ def due_items(
                         "text": f"Pay back {d['remaining']} scrip"})
     for item in status.get("due_next") or []:
         if str(item.get("label", "")).startswith("Bunk paid"):
-            out.append({"kind": "bunk", "id": "bunk", "at": item["at"], "when": day_clock(item["at"], now),
+            at = nights_end(now, int((status.get("bunk") or {}).get("nights_left") or 1))
+            out.append({"kind": "bunk", "id": "bunk", "at": at, "when": day_clock(at, now),
                         "text": "Your paid bunk nights run out"})
         elif str(item.get("label", "")).startswith("Contract"):
             out.append({"kind": "contract", "id": item["label"], "at": item["at"], "when": day_clock(item["at"], now),
                         "text": who.text(re.sub(r"\s*\((offered|active)\)$", "", item["label"]))})
+    bunk = status.get("bunk") or {}
+    if bunk.get("place_id") and not int(bunk.get("nights_left") or 0) and "rent" not in refusals(eng.conn, who.viewer):
+        at = next_evening_2355(now)
+        out.append({"kind": "bunk", "id": "rent", "at": at, "when": day_clock(at, now), "text": f"Tonight's bunk, {int(bunk.get('nightly_rate') or 18)} scrip"})
     out.sort(key=lambda x: str(x["at"]))
     return out
 
@@ -711,10 +801,9 @@ def owed(eng: Engine, status: dict[str, Any], scene: dict[str, Any], who: People
     tab = int((status.get("living") or {}).get("counter_tab") or 0)
     if tab:
         out.append({"dir": "out", "amount": tab, "text": "Your tab at the counter"})
-    over = int((status.get("bunk") or {}).get("overdue_nights") or 0)
-    if over:
-        rate = int((status.get("bunk") or {}).get("nightly_rate") or 0)
-        out.append({"dir": "out", "amount": over * rate, "text": f"{over} unpaid bunk nights"})
+    held = refusals(eng.conn, who.viewer).get("utilities")
+    if held and held.get("days"):
+        out.append({"dir": "out", "amount": 3 * int(held["days"]), "text": "Water and power you will not pay for"})
     for d in status.get("debts") or []:
         mine = str(d.get("debtor") or d.get("debtor_id") or who.viewer) == who.viewer
         out.append({"dir": "out" if mine else "in", "amount": int(d.get("remaining") or 0),
@@ -764,7 +853,7 @@ def day_view(eng: Engine, now: str, place_row: Any, shift: Any, status: dict[str
 # ---------- the other pages ----------
 
 
-def people_view(eng: Engine) -> dict[str, Any]:
+def people_view(eng: Engine, seen_at: dict[str, Any] | None = None) -> dict[str, Any]:
     """Everyone the player has met, and only what the player has seen or been told."""
     from methuselah.details_and_requests import person_details_list, person_memory_for_viewer
 
@@ -784,6 +873,9 @@ def people_view(eng: Engine) -> dict[str, Any]:
             " AND json_extract(payload_json, '$.person_id') = ? ORDER BY seq DESC LIMIT 1",
             (who.viewer, r["id"]),
         ).fetchone()
+        room = (seen_at or {}).get(ref)
+        if room and (seen is None or str(room["at"]) > str(seen["sim_time"])):  # being in one room counts, whether or not you spoke
+            seen = {"sim_time": room["at"], "location_id": room["place"]}
         card = person_card(p, who) if p.get("here") else {
             "ref": ref, "met": True, "name": str(r["name"]), "label": str(r["name"]), "about": who.looks(ref), "doing": "",
         }
@@ -839,9 +931,8 @@ def work_view(eng: Engine) -> dict[str, Any]:
                 "id": str(j["id"]),
                 "title": job_title(j.get("title") or ""),
                 "kind": kind,
-                "pay": int(j.get("pay") or 0),
+                "pay": pay_now(eng, str(j["id"]), int(j.get("pay") or 0), now),
                 "mins": int(j.get("duration_hours") or 0) * 60,
-                "hourly": round(int(j.get("pay") or 0) / max(1, int(j.get("duration_hours") or 1)), 1) if kind != "berth" else None,
                 "place": pl["name"],
                 "place_id": pid,
                 "walk": pl["walk"],
@@ -851,13 +942,16 @@ def work_view(eng: Engine) -> dict[str, Any]:
                 "meal": bool(j.get("includes_meal")),
                 "partial": bool(j.get("partial_pay_allowed", True)),
                 "ok": bool(j.get("qualified", True)),
-                "why": "" if j.get("qualified", True) else needs(j.get("missing_proof"), who),
+                "why": proof_held(eng, str(j["id"]), now) if j.get("qualified", True) else needs(j.get("missing_proof"), who),
                 "note": plain(who.text(j.get("notes"))) if j.get("notes") else "",
                 "here": pid == here,
                 "due": day_clock(j.get("due_at"), now) if j.get("due_at") else None,
                 "leaves": day_clock(j.get("departs_at"), now) if j.get("departs_at") else None,
             }
         )
+    out_jobs += yard_lots(eng, known, here, now)
+    for x in out_jobs:
+        x["hourly"] = round(x["pay"] * 60 / x["mins"], 1) if x["mins"] and x["kind"] != "delivery" else None
     out_jobs.sort(key=lambda x: (not x["ok"], x["kind"] == "berth", x["walk"] if x["walk"] is not None else 999))
     courses = []
     for c in (safe(eng, eng.course_list()).get("courses") or []):
@@ -884,7 +978,7 @@ def work_view(eng: Engine) -> dict[str, Any]:
             "name": str(s.get("name")),
             "rank": str(s.get("rank")),
             "step": RANK_WORDS.index(str(s.get("rank"))) if str(s.get("rank")) in RANK_WORDS else 0,
-            "note": plain(s.get("next_step") or s.get("note") or "") if (s.get("next_step") or s.get("note")) else "",
+            "note": next_rank_words(eng, str(s.get("id")), now),
             "rusty": bool(s.get("staleness") and s.get("staleness") != "sharp"),
         }
         for s in sk.get("skills") or []
@@ -927,6 +1021,63 @@ def work_view(eng: Engine) -> dict[str, Any]:
         ],
         "teachers": teachers,
     }
+
+
+def yard_lots(eng: Engine, known: set[str], here: str | None, now: str) -> list[dict[str, Any]]:
+    """Salvage lots waiting at the yard, as rows for the work table."""
+    from methuselah.salvage import SALVAGE_YARD_PLACE_ID, _player_salvage_ladder, _yard_lots_list, strip_pay, yard_lots_done_today
+
+    if SALVAGE_YARD_PLACE_ID not in visited_place_ids(eng) or SALVAGE_YARD_PLACE_ID not in known:
+        return []
+    me, pl = eng._player_id(), place_line(eng, SALVAGE_YARD_PLACE_ID, here, now)
+    done, ladder = yard_lots_done_today(eng.conn, me, now), _player_salvage_ladder(eng.conn, me, now)
+    out = []
+    for lot in _yard_lots_list(eng.conn):
+        if lot["id"] in done or ladder["yard_lots_done"] < int(lot.get("requires_lots_done", 0)):
+            continue
+        for mode in ("careful", "fast"):
+            t = strip_pay(eng.conn, me, lot, mode, now)
+            out.append({"id": f"lot:{lot['id']}:{mode}", "title": f"{'Careful' if mode == 'careful' else 'Fast'} strip: {lot['name']}", "kind": "salvage", "pay": t["pay"],
+                        "mins": int(lot[mode]["minutes"]), "place": pl["name"], "place_id": SALVAGE_YARD_PLACE_ID, "walk": pl["walk"], "open": pl["open"], "hours": pl["hours"],
+                        "opens": pl.get("opens"), "meal": False, "partial": False, "ok": True,
+                        "why": f"{t['base']}, and {t['bonus']} for clean parts" if t["bonus"] else f"{t['base']}, less {t['docked']} for spoiled parts",
+                        "note": "", "here": here == SALVAGE_YARD_PLACE_ID, "due": None, "leaves": None})
+    return out
+
+
+def trades(eng: Engine) -> dict[str, str]:
+    """Every trade the station has, by name."""
+    from methuselah.skills import skill_catalog
+
+    return {str(v.get("name", k)): str(k) for k, v in sorted(skill_catalog(eng.conn).items())}
+
+
+def hours_to(eng: Engine, skill_id: str, name: str, goals: list[str]) -> str:
+    """How much real work lies between the player and a rank, by the same sums the work itself uses."""
+    from methuselah.skills import effective_skill_state, compute_practice_gain
+
+    st = effective_skill_state(eng.conn, eng._player_id(), skill_id, eng._current_time())
+    level, peak, at = float(st["level"]), float(st["peak_level"]), RANK_WORDS.index(str(st["rank"]))
+    least = {n: float(m) for n, m, _ in SKILL_RANKS}
+    want = [g for g in goals if RANK_WORDS.index(g) > at] or list(RANK_WORDS[at + 1: at + 2])
+    if not want:
+        return f"You are a {st['rank']} at {name}, and there is nothing above that."
+    hours_, out = 0, []
+    for g in want:
+        while level < least[g] and hours_ < 2000:
+            level += compute_practice_gain(current_level=level, peak_level=max(peak, level), difficulty=3, hours=4.0)
+            hours_ += 4
+        out.append(f"{hours_} hours to {g}" if hours_ < 2000 else f"years to {g}")
+    return f"{name}: you are {'an' if str(st['rank'])[0] in 'aeiou' else 'a'} {st['rank']}, step {at + 1} of {len(RANK_WORDS)}. In ordinary shifts, about {' and '.join(out)}. A teacher makes it quicker, and easy work makes it slower."
+
+
+def next_rank_words(eng: Engine, skill_id: str, now: str) -> str:
+    """'About 24 hours of work to competent.'"""
+    p = next_rank_progress(eng.conn, eng._player_id(), skill_id, now)
+    if not p["next_rank"]:
+        return "There is nothing above this."
+    n = int(p["estimated_hours_to_next_rank"])
+    return f"Next is {p['next_rank']}: about {n} hours of real work at it, less with a teacher."
 
 
 def money_view(eng: Engine) -> dict[str, Any]:
@@ -1064,7 +1215,11 @@ def history_view(eng: Engine) -> dict[str, Any]:
     talked: dict[tuple[str, str], dict[str, Any]] = {}
     skip = {"proposal_confirmed", "transcript_recorded", "job_progress", "person_exchange_recorded", "bunk_night_charged"}
     titles = {str(r["id"]): str(r["title"]) for r in eng.conn.execute("SELECT id, title FROM jobs").fetchall()}
-    for ev in safe(eng, eng.history(limit=100000)).get("events") or []:
+    papers = ("course_enrolled", "course_drill_completed", "course_exam_recorded", "certificate_issued", "skill_practiced", "reference_granted")
+    told = [x for x in safe(eng, eng.history(limit=100000)).get("events") or [] if x.get("type") not in papers]
+    own = [{"seq": int(r["seq"]), "type": r["event_type"], "time": r["sim_time"], "actor": r["actor_id"], "place": r["location_id"], "payload": json.loads(r["payload_json"])}
+           for r in eng.conn.execute(f"SELECT * FROM events WHERE event_type IN ({','.join('?' for _ in papers)}) AND ? IN (actor_id, json_extract(payload_json, '$.person_id')) ORDER BY seq", (*papers, who.viewer))]
+    for ev in sorted(told + own, key=lambda x: int(x.get("seq") or 0)):
         et = str(ev.get("type"))
         if et in skip:
             continue
@@ -1098,6 +1253,11 @@ def history_view(eng: Engine) -> dict[str, Any]:
                 text = f"Left before the end: {title}" if int(p.get("remaining_minutes") or 0) else f"Gave up: {title}"
             lines.append({"at": clock(ev.get("time")), "kind": "work", "text": text, "n": 1})
             continue
+        if et in papers:
+            text = learned_line(eng, et, p, who)
+            if text:
+                lines.append({"at": clock(ev.get("time")), "kind": "learned", "text": text, "n": 1})
+            continue
         if et == "ledger_posted":
             delta = sum(int(x.get("delta") or 0) for x in p.get("lines") or [] if str(x.get("account")) in (who.viewer, "you"))
             desc = ledger_words(plain(who.text(p.get("description") or p.get("type") or "")))
@@ -1110,7 +1270,43 @@ def history_view(eng: Engine) -> dict[str, Any]:
             continue
         s = plain(who.text(s))
         lines.append({"at": clock(ev.get("time")), "kind": "money" if et == "ledger_posted" else "event", "text": s, "n": 1})
-    return {"days": list(reversed(days))}
+    return {"days": list(reversed(with_empty_days(days, eng)))}
+
+
+def learned_line(eng: Engine, et: str, p: dict[str, Any], who: People) -> str:
+    """A drill, an exam, a certificate or a new rank, for the journal."""
+    course = next((c["name"] for c in list_courses(eng.conn, who.viewer, eng._current_time()) if c["id"] == p.get("course_id")), "a course")
+    if et == "course_enrolled":
+        return f"Signed up: {course}"
+    if et == "course_drill_completed":
+        return f"Drill day {p.get('drill_number')} of the {course}"
+    if et == "course_exam_recorded":
+        return "" if p.get("passed") else f"Sat the exam for the {course}, and did not pass"
+    if et == "certificate_issued":
+        return f"Passed: {course}" + (f". Card {p['card_number']}" if p.get("card_number") else "")
+    if et == "reference_granted":
+        return f"Given a written reference by {who.label(p.get('issuer_id') or p.get('from'))}"
+    if et == "skill_practiced" and p.get("rank_after") != p.get("rank_before"):
+        name = next((str(s.get("name")) for s in eng.skills_view().get("skills") or [] if s.get("id") == p.get("skill_id")), "a trade")
+        return f"Became {'an' if str(p['rank_after'])[:1] in 'aeiou' else 'a'} {p['rank_after']} at {name.lower()}"
+    return ""
+
+
+def with_empty_days(days: list[dict[str, Any]], eng: Engine) -> list[dict[str, Any]]:
+    """Every day from the first to today, so a day that was let go by is still a day."""
+    if not days:
+        return days
+    have = {d["day"]: d for d in days}
+    first = eng.conn.execute("SELECT MIN(sim_time) AS t FROM events").fetchone()["t"]
+    out, t, now = [], str(first), eng._current_time()
+    while t[:10] <= now[:10]:
+        label = day_label(t)
+        d = have.pop(label, None) or {"day": label, "lines": []}
+        if not any(x["kind"] != "money" for x in d["lines"]) and t[:10] < now[:10]:
+            d["lines"].append({"at": "", "kind": "event", "text": "You let this day go by.", "n": 1})
+        out.append(d)
+        t = add_duration(t, days=1)
+    return out
 
 
 def eng_job_title(eng: Engine, job_id: Any) -> str | None:

@@ -501,7 +501,7 @@ def greeting_for_person(
         return f"{salutation} Good to see you again."
     custom = str(npc_row["greeting"] or "").strip() if "greeting" in npc_row.keys() else ""
     if custom:
-        return custom
+        return re.sub(r"^((?:[^'\"\u201c]*['\"\u201c])?)(?:Good )?(?:[Mm]orning|[Aa]fternoon|[Ee]vening)\b", lambda m: m.group(1) + salutation[:-1], custom, count=1)
     first = str(npc_row["name"]).split()[0]
     return f"{salutation} {first}. What can I do for you?"
 

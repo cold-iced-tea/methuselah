@@ -127,7 +127,7 @@ from methuselah.queue import (
     register_queue_handlers,
     schedule_due_event,
 )
-from methuselah import improvise, saves
+from methuselah import company, deeds, improvise, saves
 from methuselah.recap import build_recap, world_changes_since
 from methuselah.refs import format_belief_for_player, person_ref_token, protect_player_text, resolve_person_tokens
 from methuselah.situations import (
@@ -154,14 +154,18 @@ from methuselah.situations import (
 from methuselah.conversation import execute_talk, resolve_person_query
 from methuselah.lodging import (
     _is_food_vendor,
+    REFUSABLE,
     bunk_status_for_person,
+    credit_bunk_nights,
     execute_payment,
     handle_due_event_living_costs_tick,
     living_status_for_person,
+    refusals,
     register_lodging_handlers,
     resolve_lodging_purchase,
     schedule_initial_bunk_tick,
     schedule_initial_living_costs_tick,
+    set_refusals,
 )
 from methuselah import courses as courses_mod
 from methuselah import skills as skills_mod
@@ -325,6 +329,11 @@ def build_event_log(conn: sqlite3.Connection) -> EventLog:
     skills_mod.register_skill_handlers(log)
     courses_mod.register_course_handlers(log)
     return log
+
+
+def berth_requires(berth: dict[str, Any]) -> dict[str, Any]:
+    """What a berth asks for, as the rule that is checked."""
+    return dict(berth["requires"]) if isinstance(berth.get("requires"), dict) else {}
 
 
 class Engine:
@@ -1283,6 +1292,7 @@ class Engine:
                                 "job_kind": "berth",
                                 "subject_id": ship["id"],
                                 "notes": b.get("note", ""),
+                                **({"requires": berth_requires(b)} if berth_requires(b) else {}),
                             },
                         )
                         seeded_job_ids.add(jid)
@@ -1580,6 +1590,9 @@ class Engine:
                 payload={"person_id": pid, "to_place_id": loc, "activity": act},
             )
             self._schedule_next_npc_move(pid, due_time)
+            return
+
+        if deeds.due(self, kind, due_time, p, notices_out):
             return
 
         if kind == "ship_carrier_depart":
@@ -1991,8 +2004,8 @@ class Engine:
                 storyteller=storyteller,
             )
 
-    def _execute_move_in_tx(self, destination_query: str, *, reason_prefix: str = "move") -> dict[str, Any]:
-        """Single shared movement path used by both `move` and improvised `walk`."""
+    def _execute_move_in_tx(self, destination_query: str, *, reason_prefix: str = "move", uninvited: bool = False) -> dict[str, Any]:
+        """Single shared movement path used by `move`, improvised `walk`, and following or sneaking (`uninvited`)."""
         player = self._player_row()
         if player["status"] != "alive":
             raise RefusalError("Cannot move while deceased")
@@ -2005,6 +2018,8 @@ class Engine:
         dest = self._resolve_place(destination_query)
         if dest["id"] == player["location_id"]:
             raise RefusalError(f"You are already at {dest['name']}")
+        if not uninvited:
+            deeds.check_door(self.conn, str(player["id"]), dest, self._current_time())
 
         from methuselah.navigation import find_route_plan
         route_plan = find_route_plan(
@@ -2012,7 +2027,7 @@ class Engine:
             str(player["location_id"]),
             str(dest["id"]),
             at_time=self._current_time(),
-            check_open=True,
+            check_open=not uninvited,
         )
         minutes = int(route_plan["total_minutes"])
         arrival_time = str(route_plan["arrival_time"])
@@ -2048,7 +2063,7 @@ class Engine:
             raise RefusalError(adv.get("recheck_reason") or "Cannot complete move")
         now = adv["time"]
         open_ok_after, open_reason_after = is_place_open(dest, now)
-        if not open_ok_after:
+        if not open_ok_after and not uninvited:
             raise RefusalError(open_reason_after)
 
         self.log.append(
@@ -2352,6 +2367,17 @@ class Engine:
                     (player["id"],),
                 ).fetchall()
             }
+            cold = deeds.cold_shoulder(self.conn, self.log, npc=npc, player_id=str(player["id"]), now=start_time) if str(npc["id"]) in present_before else None
+            if cold is not None:
+                spend_player_hours(self, activity="talk", target_time=add_duration(start_time, minutes=1), check_body=False, allow_aboard_ship=True,
+                                   allow_on_salvage=True, reason=f"talk:{npc['id']}")
+                return project_output_for_viewer(
+                    self.conn, str(player["id"]),
+                    {"person": {"ref": str(npc["opaque_ref"])}, "outcome": "cold", "topic": topic, "cold": cold, "topics": [], "time": self._current_time(),
+                     "minutes_spent": 1},
+                    storyteller=False,
+                )
+            heard_say = deeds.remark(self.conn, self.log, npc=npc, player_id=str(player["id"]), now=start_time) if str(npc["id"]) in present_before else None
             resp = execute_talk(
                 self.conn,
                 self.log,
@@ -2365,6 +2391,8 @@ class Engine:
                 mark_person_met=self._mark_person_met,
                 mark_lead_pointed=self._mark_lead_pointed,
             )
+            if heard_say:
+                resp["remark"] = project_output_for_viewer(self.conn, str(player["id"]), {"says": heard_say}, storyteller=False)["says"]
             from methuselah.records import contradiction_talk_context, on_fact_shown, on_talk_about_known_facts
             told_fids = [
                 str(json.loads(r["payload_json"]).get("fact_id") or "")
@@ -2460,6 +2488,14 @@ class Engine:
             if missed_reply is not None:
                 resp.setdefault("topics", []).insert(0, missed_reply)
                 resp["missed_appointment"] = missed_reply
+
+            place_row = self.conn.execute("SELECT * FROM places WHERE id = ?", (player["location_id"],)).fetchone()
+            if str(npc["id"]) in present_before and str(act or "").strip().lower() not in ("threaten", "insult"):
+                resp.update(project_output_for_viewer(
+                    self.conn, str(player["id"]),
+                    company.after_talk(self.conn, self.log, npc=npc, player_id=str(player["id"]), place=place_row, resp=resp, topic=topic or subject, now=start_time),
+                    storyteller=False,
+                ))
 
             # Fifteenth Part 5: Talk takes time (1m ordinary exchange; 3m for a longer story / quiet sit / comfort)
             norm_act_s = re.sub(r"[\s-]+", "_", str(act or "").strip().lower())
@@ -3171,6 +3207,12 @@ class Engine:
             if row is None:
                 raise RefusalError("You have no active job to quit")
             now = self._current_time()
+            if row["job_kind"] == "shift":
+                # Giving up a shift and walking out of the door are the same act, and are paid the same.
+                left: list[dict[str, Any]] = []
+                forfeit_unattended_shifts(self.conn, self.log, person_id=player["id"], new_place_id="", sim_time=now, details_out=left, reason="quit")
+                return project_output_for_viewer(
+                    self.conn, player["id"], {"job_id": row["id"], "status": "quit", "time": now, "shift_left_early": left}, storyteller=False)
             cancel_pending_by_prefix(
                 self.conn, self.log, sim_time=now, prefix=f"job:{row['id']}:shift:", reason="job_quit"
             )
@@ -3205,7 +3247,59 @@ class Engine:
                     visibility="public",
                     payload={"person_id": player["id"], "title": None, "place_id": None, "pay": 0},
                 )
+                deeds.let_down(
+                    self.conn, self.log, npc_id=str(row["employer_id"] or ""), player_id=str(player["id"]), now=now, kind="gave up", delta=-4,
+                    did="gave back a parcel you had said you would carry" if row["job_kind"] == "delivery" else "gave up a job you had taken",
+                    place=str(row["location_id"]))
             return {"job_id": row["id"], "status": "quit", "time": now}
+
+    def pay_tonight(self) -> dict[str, Any]:
+        """Pay for tonight at the slot by the pod door. The bunk keeper need not be there."""
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="pay for a bunk")
+            if not player["bunk_place_id"] or player["location_id"] != player["bunk_place_id"]:
+                raise RefusalError("You pay for your pod where your pod is")
+            if int(player["bunk_nights_left"] or 0) > 0:
+                raise RefusalError("Tonight is already paid for")
+            now, rate = self._current_time(), int(player["bunk_nightly_rate"] or 18)
+            if account_balance(self.conn, str(player["id"])) < rate:
+                raise RefusalError(f"A night costs {rate} scrip, and you do not have it")
+            keeper = self.conn.execute("SELECT status, is_player FROM people WHERE id = 'jorgen-maki'").fetchone()
+            payee = "jorgen-maki" if keeper is not None and keeper["status"] == "alive" and not keeper["is_player"] else "civic:station-housing"
+            if payee.startswith("civic:"):
+                ensure_account(self.conn, self.log, sim_time=now, account_id=payee, owner_type="civic", owner_id=payee, name="Ceres Station Housing Office",
+                               allow_negative=False)
+            pay_or_charge(self.conn, self.log, from_account=str(player["id"]), to_account=payee, amount=rate, sim_time=now, description="One bunk night",
+                          entry_type="payment", actor_id=str(player["id"]), location_id=player["location_id"])
+            credit_bunk_nights(self.conn, self.log, person_id=str(player["id"]), nights_added=1, sim_time=now, location_id=str(player["location_id"]),
+                               bunk_place_id=str(player["bunk_place_id"]))
+            return {"paid": rate, "nights": 1, "time": now}
+
+    def turned_out(self) -> dict[str, Any]:
+        """Leave a place that has just shut, because you are asked to."""
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            assert_on_station_for_action(self.conn, self._player_id(), action_label="be asked to leave")
+            return deeds.turned_out(self)
+
+    def set_paying(self, *, refuse: list[str] | None = None, resume: bool = False) -> dict[str, Any]:
+        """Say which living costs you will not pay, or go back to paying them."""
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player, now = self._player_row(), self._current_time()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="argue about bills")
+            cur = {} if resume else refusals(self.conn, str(player["id"]))
+            for item in refuse or []:
+                if item not in REFUSABLE:
+                    raise RefusalError("There is no such bill")
+                cur.setdefault(item, {"at": now})
+            set_refusals(self.conn, self.log, person_id=str(player["id"]), sim_time=now, value=cur)
+            return {"refusing": sorted(cur), "time": now}
 
     def job_work(self, job_id: str | None = None) -> dict[str, Any]:
         with self._write_tx():
@@ -4534,6 +4628,30 @@ class Engine:
     def propose_attempt(self, *, text: str, acts: list[dict[str, Any]]) -> dict[str, Any]:
         return improvise.propose_attempt(self, text=text, acts=acts)
 
+    def propose_deed(self, *, deed: dict[str, Any]) -> dict[str, Any]:
+        """Put a physical act to the player with its likely cost. Small harmless ones need no second yes."""
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="do that")
+            clean = {k: str(deed[k])[:200] for k in deeds.FIELDS if deed.get(k)}
+            room, plan = deeds.plan(self, clean, player, self._current_time())
+            kind = deeds.KINDS[plan["kind"]]
+            serious = kind.ask and int(plan["weight"]) >= 8
+            return self._create_proposal(
+                action_type="deed",
+                summary=deeds.tell_act(plan),
+                params={"deed": clean},
+                cost={"money": 0, "minutes": deeds.minutes_for(room, plan)},
+                free_short_undoable=not serious,
+                extra_fields={"stakes": deeds.forecast(room, plan) if serious else None, "deed": plan["kind"]},
+            )
+
+    def standing(self) -> dict[str, Any]:
+        """The player's own condition: health, drink, conduct flag, and doors shut to them."""
+        return project_output_for_viewer(self.conn, self._player_id(), deeds.standing(self), storyteller=False)
+
     def propose_unseal(self) -> dict[str, Any]:
         """Propose permanently unsealing a sealed save (requires `confirm`)."""
         with self._write_tx():
@@ -5176,6 +5294,9 @@ class Engine:
                     player=player,
                     now=now,
                 )
+
+            elif atype == "deed":
+                result = deeds.perform_deed(self, deed=params["deed"], player=player, now=now)
 
             elif atype == "course_enroll":
                 result = courses_mod.enroll_in_course(
@@ -6054,7 +6175,10 @@ class Engine:
             )
             if request_id and chosen_req is None:
                 raise RefusalError("Unknown request")
-            question_text = str((chosen_req or {}).get("ask_player") or "A question they asked you")
+            asked = company.BY_ID.get(str(company.book(self.conn, str(npc["id"]), str(player["id"])).get("open") or "")) if chosen_req is None or not request_id else None
+            if asked:
+                chosen_req = None
+            question_text = asked[1] if asked else str((chosen_req or {}).get("ask_player") or "A question they asked you")
             req_id_val = str(chosen_req["id"]) if chosen_req else None
             next_ans_num = int(get_meta(self.conn, "next_answer_num", "1") or "1")
             ans_id = f"ans-{next_ans_num}"
@@ -6073,6 +6197,8 @@ class Engine:
                     "answer": encode_stored_detail(cleaned),
                 },
             )
+            place_row = self.conn.execute("SELECT * FROM places WHERE id = ?", (player["location_id"],)).fetchone()
+            taken = company.answered(self.conn, self.log, npc=npc, player_id=str(player["id"]), place=place_row, text=cleaned, now=now)
             self._update_real_clock_anchor()
             met_ids = met_person_ids(self.conn, player["id"])
             person_out = (
@@ -6091,6 +6217,7 @@ class Engine:
                 "request_id": req_id_val,
                 "question": question_text,
                 "answer": cleaned,
+                "reaction": taken["does"],
                 "time": now,
             }
             return project_output_for_viewer(self.conn, player["id"], out, storyteller=False)

@@ -199,7 +199,7 @@ class Handler(BaseHTTPRequestHandler):
     def _get_api(self, p: list[str]) -> None:
         app = self.server.app
         if p == ["games"]:
-            self._json({"games": app.saves.listing(), "folder": str(app.saves.root)})
+            self._json({"games": app.saves.listing()})
         elif len(p) == 2 and p[0] == "sessions":
             self._json(app.host(p[1]).snapshot())
         elif len(p) == 4 and p[0] == "sessions" and p[2] == "view" and p[3] in VIEWS:

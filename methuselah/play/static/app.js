@@ -101,7 +101,7 @@ async function send(cmd, opts = {}) {
     const out = await api(`sessions/${G.sid}/command`, cmd);
     take(out);
     if (!out.ok) sorry(out.reason, out.choices || []);
-    if (out.open) out.open === "feedback" ? feedback() : out.open === "help" ? help() : go(out.open === "journal" ? "history" : out.open);
+    if (out.open) show(out.open);
     return out;
   } catch (e) {
     if (e.status === 404) return start("That game was closed. Open it again to carry on.");
@@ -176,8 +176,7 @@ async function start(message) {
     h("h2", {}, games.length ? "Start another life" : "Start a life"),
     games.length ? h("p", { cls: "soft" }, "The games above stay as they are.") : null,
     h("form", { onsubmit: make }, name, h("button", { cls: games.length ? "btn" : "btn main" }, "Start")),
-    h("div", { cls: "look" }, h("h2", {}, "Appearance"), looks()),
-    h("p", { cls: "soft", style: null }, h("br"), `Games are kept in ${data.folder}`))));
+    h("div", { cls: "look" }, h("h2", {}, "Appearance"), looks()))));
   if (!games.length) name.focus();
 }
 
@@ -294,7 +293,8 @@ function draw(old) {
   if (!p.moving) {
     if (p.closes) facts.push(`open until ${p.closes}`);
     else if (p.open === false) facts.push("closed");
-    if (st.me.food.state !== "fed") facts.push(`you are ${st.me.food.state}`);
+    const me = [st.me.food.state !== "fed" && st.me.food.state, st.me.body, st.me.drunk].filter(Boolean);
+    if (me.length) facts.push(`you are ${me.join(" and ")}`);
   }
   el.sub.textContent = facts.filter(Boolean).join(", ");
   el.cash.textContent = `${st.me.money} scrip`;
@@ -375,7 +375,7 @@ function line(r) {
   const body = h("div", { cls: "body" });
   if (r.t === "place") body.append(h("h2", {}, r.name));
   else if (r.t === "say") body.append(h("b", {}, r.who), `\u201c${r.text}\u201d`);
-  else if (r.t === "you") body.append(`\u201c${r.text[0].toUpperCase()}${r.text.slice(1)}\u201d`);
+  else if (r.t === "you") body.append(r.act ? r.text : `\u201c${r.text}\u201d`);
   else if (r.t === "learned") body.append(h("i", {}, "Noted. "), r.text);
   else if (r.t === "news") body.append(h("i", {}, "News. "), r.text);
   else body.append(r.text);
@@ -386,7 +386,7 @@ function line(r) {
 function sorry(reason, choices) {
   if (G.page !== "now") go("now");
   const node = h("div", { cls: "row sorry" }, h("span", {}), h("div", { cls: "body" }, reason,
-    choices.length ? h("div", { cls: "chips" }, choices.map((c) => h("button", { cls: "chip", onclick: () => (c.open ? go(c.open) : send(c.cmd)) }, c.text))) : null));
+    choices.length ? h("div", { cls: "chips" }, choices.map((c) => h("button", { cls: "chip", onclick: () => (c.open ? show(c.open) : send(c.cmd)) }, c.text))) : null));
   if (phone.matches) node.firstElementChild.remove();
   el.sorry = node;
   el.story.append(node);
@@ -480,13 +480,16 @@ function redrawHere() {
 function exits() {
   const p = G.st.place;
   if (!p.exits.length) return [h("p", { cls: "soft" }, p.aboard ? "You are aboard until the ship docks." : "You are on your way.")];
-  return [...p.exits.map((e) => item(e.name, mins(e.walk), e.open ? "" : `Closed${e.opens ? `, opens ${e.opens}` : ""}`, { disabled: !e.open, onclick: () => send({ do: "move", place: e.id }) })),
+  return [...p.exits.map((e) => item(e.name, mins(e.walk), e.barred ? `They will not have you back before ${e.barred}` : e.open ? "" : `Closed${e.opens ? `, opens ${e.opens}` : ""}`, { disabled: !e.open, onclick: () => send({ do: "move", place: e.id }) })),
     h("button", { cls: "more", onclick: () => { closeSheets(); go("map"); } }, "Open the map")];
 }
 function dues() {
   const st = G.st, b = st.me.bunk, out = [];
   for (const d of st.due) out.push(item(d.text, d.when, d.leave_by ? `${mins(d.walk)} away, leave by ${d.leave_by}` : "", d.place_id && d.place_id !== st.place.id ? { cls: "need", onclick: () => send({ do: "move", place: d.place_id }) } : { cls: "need" }));
   for (const o of st.owed) out.push(item(o.text, o.dir === "out" ? `you owe ${o.amount}` : `owed ${o.amount}`, o.when ? upper(o.when) : ""));
+  if (st.me.flag) out.push(item("Conduct flag on your dock pass", `until ${st.me.flag.until}`, `You ${st.me.flag.why}. Nobody hires past a flag; parcels are still open to you.`, { cls: "need" }));
+  for (const x of st.me.barred || []) out.push(item(`Not welcome at ${x.place}`, `until ${x.until}`));
+  if (st.me.carrying?.length) out.push(item("Carrying", "", upper(st.me.carrying.join(", "))));
   if (b.place && !st.due.some((d) => d.kind === "bunk")) out.push(item(`Bunk, ${b.unit}`, count(b.nights, "night"), `${b.rate} a night at ${b.place}`));
   if (st.me.food.daily) out.push(item("Food, water and power", `${st.me.food.daily} a day`, "Taken at 23:55"));
   return out;
@@ -494,10 +497,12 @@ function dues() {
 const upper = (t) => t[0].toUpperCase() + t.slice(1);
 function here() {
   const st = G.st, out = [group("People here", peopleHere())];
+  if (st.due.length) out.push(group("Owed and due", dues()));
   if (st.posted.length) out.push(group("To see", st.posted.map((n) => h("p", { cls: "soft seen" }, n.text))));
   out.push(group("What you can do", offersHere()));
   if (st.ships.length) out.push(group("In port", st.ships.map((x) => item(x.name, x.run, x.kind))));
-  out.push(group("Ways out", exits()), group("Owed and due", dues()));
+  out.push(group("Ways out", exits()));
+  if (!st.due.length) out.push(group("Owed and due", dues()));
   return out;
 }
 
@@ -568,17 +573,20 @@ const VIEWS = {
   },
 
   work(d) {
+    const by = { pay: (j) => -j.pay, hourly: (j) => -(j.hourly ?? -1), mins: (j) => j.mins, place: (j) => j.walk ?? 999 }, key = G.sort || "place";
     const row = (j) => h("tr", { cls: j.ok ? "" : "off" },
-      h("td", {}, h("span", { cls: "t" }, j.title), h("div", { cls: "d" }, j.ok ? [j.kind === "berth" && `${mins(j.mins)} aboard, paid on return`, j.meal && "Hot meal", j.due && `due ${j.due}`, j.leaves && `leaves ${j.leaves}`, !j.partial && j.kind === "shift" && "no pay if you leave early"].filter(Boolean).join(", ") : j.why)),
-      h("td", { cls: "num" }, `${j.pay} scrip`), h("td", { cls: "num" }, mins(j.mins)),
+      h("td", {}, h("span", { cls: "t" }, j.title), h("div", { cls: "d" }, j.ok ? [j.kind === "berth" && `${mins(j.mins)} aboard, paid on return`, j.meal && "Hot meal", j.due && `due ${j.due}`, j.leaves && `leaves ${j.leaves}`, !j.partial && j.kind === "shift" && "no pay if you leave early", j.why].filter(Boolean).join(", ") : j.why)),
+      h("td", { cls: "num" }, `${j.pay} scrip`), h("td", { cls: "num" }, j.hourly == null ? "" : j.hourly), h("td", { cls: "num" }, mins(j.mins)),
       h("td", {}, j.place, h("div", { cls: "d" }, [j.here ? "you are here" : mins(j.walk) + " away", !j.open && `closed${j.opens ? `, opens ${j.opens}` : ""}`].filter(Boolean).join(", "))),
       h("td", { cls: "num" }, j.here ? null : j.ok && j.open ? goBtn(j.place_id, "Go") : null));
-    const table = (xs) => h("table", { cls: "jobs" }, h("thead", {}, h("tr", {}, h("th", {}, "Job"), h("th", { cls: "num" }, "Pays"), h("th", { cls: "num" }, "Takes"), h("th", {}, "Where"), h("th", {}))), h("tbody", {}, xs.map(row)));
+    const head = (k, name, num) => h("th", { cls: num ? "num" : "", "aria-sort": key === k ? "ascending" : null }, h("button", { cls: "sort", title: "Sort by this", onclick: () => { G.sort = k; fill(el.page, VIEWS.work(d)); } }, name));
+    const table = (xs) => h("table", { cls: "jobs" }, h("thead", {}, h("tr", {}, h("th", {}, "Job"), head("pay", "Pays", 1), head("hourly", "An hour", 1), head("mins", "Takes", 1), head("place", "Where"), h("th", {}))),
+      h("tbody", {}, [...xs].sort((a, b) => by[key](a) - by[key](b)).map(row)));
     const can = d.jobs.filter((j) => j.ok), not = d.jobs.filter((j) => !j.ok);
     return [title("Work"),
       sect("Open to you", can.length ? table(can) : h("p", {}, "Nothing right now. New work is posted through the day.")),
       d.skills.length || d.certificates.length || d.references.length ? sect("What you can prove", h("div", { cls: "two" },
-        d.skills.map((k) => h("div", {}, h("div", { cls: "t" }, k.name), h("div", { cls: "steps", role: "img", "aria-label": `${k.rank}, step ${k.step + 1} of 5` }, d.ranks.map((_, i) => h("i", { cls: i <= k.step ? "on" : "" }))), h("div", { cls: "soft" }, upper(k.rank) + (k.rusty ? ", out of practice" : "")), k.note && h("div", { cls: "soft" }, k.note))),
+        d.skills.map((k) => h("div", {}, h("div", { cls: "t" }, k.name), h("div", { cls: "steps", role: "img", "aria-hidden": "true" }, d.ranks.map((_, i) => h("i", { cls: i <= k.step ? "on" : "" }))), h("div", {}, `${upper(k.rank)}, ${k.step + 1} of ${d.ranks.length}` + (k.rusty ? ", out of practice" : "")), k.note && h("div", { cls: "soft" }, k.note))),
         d.certificates.map((c) => h("div", {}, h("div", { cls: "t" }, c.name), h("div", { cls: "soft" }, `Certificate, issued ${c.issued}`))),
         d.references.map((r) => h("div", {}, h("div", { cls: "t" }, `Reference from ${r.from}`), h("div", { cls: "soft" }, r.text))))) :
         sect("What you can prove", h("p", { cls: "soft" }, "Nothing on paper yet. Skill comes from doing the work, and certificates from the courses below.")),
@@ -703,7 +711,7 @@ function timeSheet() {
       h("button", { cls: "btn", onclick: set({ do: "skip", to: "next" }) }, "To my next appointment"),
       h("button", { cls: "btn", onclick: set({ do: "skip", to: "hour" }) }, "An hour")),
     h("label", { cls: "check" }, h("input", { type: "checkbox", checked: c.skip_ahead || null, onchange: (e) => send({ do: "prefs", skip_ahead: e.target.checked }, { stay: true }) }), h("span", {}, "Always skip walks, shifts and waits")),
-    h("h3", {}, "Clock speed, for testing"),
+    h("h3", {}, "Clock speed"),
     h("div", { cls: "seg" }, h("button", { cls: "btn", "aria-pressed": String(c.paused), onclick: set({ do: "clock", paused: !c.paused }) }, "Pause"), speed(1), speed(10), speed(60)),
   ], "sheet");
 }
@@ -712,19 +720,21 @@ function feedback() {
   if (!G.sid || document.querySelector("dialog.note")) return;
   const box = h("textarea", { placeholder: "This is boring because\u2026", "aria-label": "Your note" });
   const d = dialog("Leave a note about the game", [
-    h("p", { cls: "soft" }, "Saved to a file on this computer with the moment, the place and your last actions."), h("br"), box,
+    h("p", { cls: "soft" }, "What was boring, confusing or good. The time, the place and your last few actions are kept with it."), h("br"), box,
     h("div", { cls: "acts" }, h("button", { cls: "btn main", onclick: () => save() }, "Save note"), h("button", { cls: "btn", onclick: () => d.close() }, "Cancel")),
   ], "sheet note");
   const save = async () => {
     if (!box.value.trim()) return box.focus();
-    try { const r = await api(`sessions/${G.sid}/feedback`, { text: box.value }); d.close(); toast(`Saved in ${r.file}`); } catch (e) { toast(e.message); }
+    try { await api(`sessions/${G.sid}/feedback`, { text: box.value }); d.close(); toast("Note saved"); } catch (e) { toast(e.message); }
   };
   box.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) save(); });
   box.focus();
 }
 
+const show = (page) => page === "feedback" ? feedback() : page === "help" ? help() : go(page === "journal" ? "history" : page);
+
 function help() {
-  const eg = ["ask her about work", "go to the docks", "wait until 18:00", "pay for 2 nights", "promise to be back by 14:00", "look around", "sleep"];
+  const eg = ["ask her about work", "go to the repair yard and strip a lot", "wait until 18:00", "pay for 2 nights", "promise to be back by 14:00", "look around", "sleep"];
   dialog("Things you can type", [h("p", { cls: "soft" }, "Ordinary words work. Everything here can also be clicked."), h("br"),
     h("div", { cls: "stack" }, eg.map((t) => h("button", { cls: "btn", onclick: () => { closeSheets(); el.input.value = t; el.input.focus(); } }, t))),
     h("h3", {}, "Keys"), h("p", {}, "F2 leaves a note about the game. Slash jumps to the typing line. Escape says not now.")], "sheet");
