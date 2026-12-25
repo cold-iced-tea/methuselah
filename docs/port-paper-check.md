@@ -55,3 +55,15 @@ Paper check v2 — incorporates coordinator review of v1 (`task_065694b54d66`). 
   - `belt-crews`: `60,000 → 62,000` (`+2,000`)
   - `claims-houses`: `51,000 → 53,000` (`+2,000`)
 - Traffic (`port_calls_scale`) and population (`total_population`) remain **separate settings** in `calibration_v2.json`.
+- `water_tonnes_per_worker_day` (`48.0`) stays a standalone input in `calibration_v2.json` so a deposit's Aurora 4X `accessibility` modifier (`0.1–1.0`) can multiply it directly in a future round (not built this round).
+
+## 6. Power Cost of Making Fuel (`docs/minerals.md` Check)
+- **Energy required for `20.07M t/yr` (`55,000 t/d`) of H₂/O₂ propellant:**
+  - Melting cold ice (`0.16 MWh/t`) + practical electrolysis (`6.0 MWh/t`; theoretical best `4.4 MWh/t`) = **`6.16 MWh/t`** → **`123.6 TWh/yr` = `14.1 GW` continuous** (`338,800 MWh/day`).
+  - *(Using plain water-thermal/nuclear-thermal or hydrogen-only propulsion would change these numbers sharply.)*
+- **What 1 power unit is today & whether `21 scrip/t` covers it:**
+  - Currently `engine.py` bills `occator-refinery` `0.5` power units per tonne of propellant (`27,500` units/day) at `5 scrip/unit` = **`2.5 scrip/t`**, leaving `4.5 scrip/t` margin between water (`14`) and propellant (`21`). That implicitly equates **`1 power unit ≈ 12.3 MWh`** (i.e., **`0.41 scrip/MWh`** — ultra-cheap 2180 fusion).
+  - If instead **`1 power unit = 1 MWh`** at `5 scrip/MWh`, electrolysis power alone would cost **`30.8 scrip/t`**, forcing propellant to **`~48–50 scrip/t`** (`963M–1,004M/yr` across the calling fleet instead of `421.4M/yr`). Note that even at `48 scrip/t`, prospectors (`220 t × 27 extra = +5,940`) still net `+18,766/call`, though bulkers/freighters take a steeper fuel hit.
+- **Reactors & staffing (`0.5–1.2 workers/MW`, `docs/research/04-work-and-robots.md`):**
+  - `14.1 GW` for electrolysis (plus `~2 GW` station/port load ≈ **`16 GW` total**) needs roughly **`16 × 1 GW` fusion/fission reactors** and **`8,000–19,200` workers** at Earth nuclear O&M ratios (or **`~6,000–8,000`** with automated 2180 plants near `0.4–0.5/MW`, versus `ceres-power`'s current `6,000` target).
+  - **Bottom line:** Either `1 power unit` must be explicitly documented as `~12 MWh` of cheap fusion electricity (`~0.4 scrip/MWh`), OR `ceres-power` must be enlarged and `propellant` raised near `~48–50 scrip/t` in the next calibration pass. This is recorded here honestly and **not** papered over.
