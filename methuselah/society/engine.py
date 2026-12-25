@@ -4409,10 +4409,26 @@ class Simulation:
         e.restructures += 1
         self.restructures_total += 1
         if e.debt > 0:
-            # Write down enough debt to restore balance-sheet solvency (<= 70% of fixed capital)
+            # Write down only excess debt above sustainable book solvency (<= 70% of fixed capital)
+            # instead of wiping 50% of bank equity every 32 days in a restructuring loop.
             target_debt = int(e.fixed_capital * 0.70)
-            wo = max(1, max(e.debt // 2, e.debt - target_debt))
-            self._write_off_loan(e.id, e.bank_id, min(e.debt, wo))
+            wo = max(0, e.debt - target_debt)
+            if wo > 0:
+                self._write_off_loan(e.id, e.bank_id, min(e.debt, wo))
+            elif e.debt > e.staff * e.wage * 60:
+                self._write_off_loan(e.id, e.bank_id, min(e.debt, max(1, e.debt // 10)))
+        # Raise markups on the restructured firm's own goods so it stops selling below cost
+        if self.is_v2:
+            firm_goods = {
+                "occator-refinery": ("water", "propellant"),
+                "ceres-power": ("power",),
+                "ceres-vats": ("food",),
+                "repair-yard": ("parts",),
+            }.get(e.id, ())
+            for gid in firm_goods:
+                gg = self.goods.get(gid)
+                if gg:
+                    gg.markup_bps = max(gg.markup_bps + 300, 1800)
         if e.staff > e.min_staff:
             # Restructure cuts excess payroll toward sustainable floor immediately
             self._lay_off_proportional(e, (e.staff - e.min_staff) // 2 + 1)
