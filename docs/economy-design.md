@@ -528,41 +528,50 @@ Current `PARTNER_VOYAGE` times remain **unchanged** in code pending Kash's decis
 
 *(Staggered 7-day ordinary-trade billing + O(W+D) ring household-support pooling cut `v2` `groups` CPU from `8.488s` down to `3.392s`.)*
 
-### E. Final Round (`calibration_v2.json` as Default, `residents=5,000`, 6 Seeds × 10 Years)
+### E. Council Budget, Capacity-Bounded Shops & Rolling Power Contract (`residents=5,000`, 6 Seeds × 10 Years)
 
 #### Diagnostic Answers
-1. **Failure count mismatch (`42–85` vs `683–690`):** Both read the same counter (`failures_total == ventures_failed_total`). The earlier script ran `residents=150` (`max_new = 1/mo`, `120` opened in 10 yrs), while the coordinator ran default `residents=5,000` (`max_new = 6/mo`, `720` opened in 10 yrs, `688` failed on seed 2). Fixed by routing `repair-yard` subcontracting to `"yard"` (`Seal Bench`) ventures, raising startup capital to `7,200` (`~100d` runway, `founder_savings_min = 9,000`), and gating entry on existing ventures' average profit (`>= 0` once `>= 3` open).
-2. **Why both banks failed in Year 1 (`~1.3B`):** Both literally **opened insolvent at Day 0** under the old `calibration_v2.json` (`ceres-credit: -481M, -12.5% CAR`; `usna-finance: -148M, -7.9% CAR`) because dependents carry `0` debt (`5,710M` loans vs `8,403M` deposits). `audit.py` missed it by charging `debt_pc=600` to dependents too. Fixed `audit.py` and set `rext_share_ceres_credit_bps=440`, `bank_k_ceres_credit_bps=39`, `rext_share_usna_bps=370`, `bank_k_usna_bps=40` → **Day-0 CAR = `14.9%` / `14.0%`**, **Y1 CAR = `13.7–14.0%` / `12.2–12.3%`**, **`0` Year-1 bank rescues across all 6 seeds**.
-3. **Who holds the money at Year 10 & why `top10` reaches `0.95–0.96`:** Total firm cash = **`19.4–23.9B`**, 7 rich owner `Person` records = **`7.8–8.7B`**, founding families = **`3.9–5.3B`** (`67k–91k/person`), non-shareholder cohorts = **`0.9–1.3B`** (`685–931/person`, `MedSav = 20–32`). Rich `Person` spending now runs alongside cohort spending, and profit-sharing raises wages at cash-flush firms (`repair-yard: 72 → 94–102`), **but** `occator-refinery` (`53`), `ceres-vats` (`40`), and `retail-guild` (`38`) drift down under unemployment while `capex-expansion` credit pushes `Loans` from `5.56B → 14.3–17.0B` and deposits/firm cash higher.
-4. **Refinery opening & treaty:** Fixed `occator-refinery` v2 full-cost formula to track current `power` cost directly (stopping Y1 `W=11, Pr=13` underpricing) and gave it a `950M` prudent reserve for the final treaty year (`0` rescues on seeds `31, 53`; `8–16` on seeds `2, 3, 5, 47`).
-5. **Default & fishbowl:** `data/society/calibration_v2.json` is now the default (`calibration.json` remains selectable via `--calibration`). Fixed `emp_pool` so generated residents spawn in the 9 new ordinary trades (`59/120` in a 120-resident check). All 7 fishbowl commands (`run`, `follow`, `person`, `odd`, `cost`, `ships`, `goods`) verified `[OK]`, including `follow` on `ring-builders`.
+1. **Why `ceres-council` held `16.4B–19.7B` & why jobs fell `850k → 713–723k`:** In `1718f70`, Council collected `~7.0B/yr` (`income-tax 3.2B + corp-tax 2.6B + council-dividend 1.2B`) against `~3.5B/yr` fixed outlays with no spending rule, hoarding `~18B` out of circulation. Adding `_run_monthly_council_budget()` (3-month reserve target; influence-weighted choices across founding families, proxy companies, and pressure from below: tax cuts/hikes, unemployment relief, public works/hiring, founding-share grants, corporate patronage contracts, bank backstop, debt repayment, and logged `"council"` events) brought Council cash to **`627M–1,036M`** (`66–118` decisions/decade) and **eliminated the Y6–Y10 job collapse** (`713–723k` → **`829–842k`**, `776k` on seed 2).
+2. **Petra Solis (`2.6–2.9B`) & Wanjiru Lindqvist (`755–816M`):** Petra held **`35%`** of the entire `21,000`-worker `repair-yard` monopoly, and Wanjiru's `2`-staff noodle counter absorbed the whole station's food-stall demand (`~100M/yr`) via `_route_local_spending` with no capacity cap and a `2.5×` incumbent bonus. Separated station monopolies to `1%` operator stakes (`repair-yard`, `hiring-hall`, `claims-exchange`) and added physical daily sales caps per staff (`food: 240/staff/d`, `bots: 520`, etc.) with overflow routed to the matching full-scale sector firm (`retail-guild`, `belt-works`, `ring-transit`, `belt-crews`, `claims-houses`, `repair-yard`). Result at Y10: **Wanjiru = `0.02–0.07M`**, **Petra = `115–162M`**.
+3. **Refinery (`0–17` rescues → `0` on all 6 seeds):** Added a **180-day rolling industrial power contract** between `occator-refinery` and `ceres-power` (renegotiating gradually toward spot instead of jumping `5 → 12` overnight) with cost pass-through in `w_g` / `pr_g`. Result: **`0` vital-firm rescues and `0` bank rescues across all 60 simulated station-years** (`endCAR = 0.190–0.199`).
+4. **Small-firm `2.5×` incumbent bonus:** Replaced with price, quality, distance, and gradual habit (`min(1.35, 1 + age_days / 900)`) plus per-staff seat capacity. Failures fell from `343–402` (`84–89%` Y1) to **`5–9` (`3–8%` Y1, `70` open)** — now below BLS `20.4%` because `7,200` startup capital and `240/staff/d` revenue make most stalls easily profitable.
+5. **Default & fishbowl:** `data/society/calibration_v2.json` remains default (`calibration.json` selectable via `--calibration`). All 7 fishbowl commands pass on it (`follow` verified on `ring-builders`).
 
 #### Six-Seed × Ten-Year Results (`residents=5,000`, Exact SFC+GIT Balance)
-| Seed | Pop | Emp% | MedSav | Top10 | Air | Loans | Fail | Open | V_Y1/Y5 | **VitalR** | **BankR** | In/Out (B) | y1CAR (bc/bu) |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 2 | 1,438,909 | 49.8% | 26 | 0.96 | 100.0 | 14.27B | 382 | 65 | 87%/76% | **10** (`occ:9,hh:1`) | **1** (`bc:1`) | 84.3/64.1 | 0.138/0.123 |
-| 3 | 1,414,400 | 50.3% | 20 | 0.96 | 100.0 | 14.82B | 401 | 59 | 88%/78% | **18** (`occ:16,hh:2`) | **1** (`bc:1`) | 80.2/63.8 | 0.138/0.123 |
-| 5 | 1,451,500 | 49.8% | 29 | 0.95 | 100.0 | 14.84B | 402 | 60 | 88%/78% | **8** (`occ:8`) | **1** (`bc:1`) | 86.0/65.1 | 0.138/0.122 |
-| 31 | 1,453,661 | 51.7% | 32 | 0.95 | 100.0 | 16.95B | 343 | 65 | 84%/74% | **0** | **0** | 85.8/64.8 | 0.140/0.122 |
-| 47 | 1,434,545 | 50.0% | 26 | 0.96 | 100.0 | 14.98B | 401 | 59 | 89%/79% | **15** (`occ:14,hh:1`) | **1** (`bc:1`) | 82.5/64.2 | 0.139/0.123 |
-| 53 | 1,438,052 | 51.4% | 27 | 0.95 | 100.0 | 16.47B | 396 | 63 | 87%/79% | **1** (`hh:1`) | **0** | 76.4/61.7 | 0.137/0.123 |
+| Seed | Pop | Emp% | Jobs Y1→Y10 | MedSav | Top10 | Air | Loans | Fail/Open | V_Y1/Y5 | **VitalR** | **BankR** | Council | In/Out (B) | Petra / Wanjiru |
+|---:|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 2 | 1,457,486 | 53.3% | `874k→776k` | 39 | 0.91 | 100.0 | 23.56B | 5/70 | 3%/3% | **0** | **0** | 627M | 63.9/73.1 | 115.4M / 0.07M |
+| 3 | 1,507,108 | 55.8% | `870k→841k` | 382 | 0.93 | 100.0 | 29.69B | 9/70 | 8%/9% | **0** | **0** | 1,035M | 92.5/90.6 | 161.9M / 0.07M |
+| 5 | 1,500,468 | 56.0% | `869k→840k` | 491 | 0.92 | 100.0 | 28.17B | 6/70 | 4%/5% | **0** | **0** | 1,026M | 88.4/87.5 | 146.3M / 0.03M |
+| 61 | 1,496,681 | 55.4% | `862k→829k` | 437 | 0.93 | 100.0 | 28.47B | 6/70 | 4%/5% | **0** | **0** | 996M | 89.7/88.9 | 153.4M / 0.02M |
+| 62 | 1,510,030 | 55.3% | `869k→834k` | 541 | 0.92 | 100.0 | 28.87B | 6/70 | 4%/5% | **0** | **0** | 1,036M | 88.1/87.2 | 150.0M / 0.03M |
+| 67 | 1,506,845 | 55.9% | `870k→842k` | 544 | 0.92 | 100.0 | 29.13B | 6/70 | 4%/5% | **0** | **0** | 1,027M | 91.4/89.9 | 155.5M / 0.02M |
+
+#### Top 10 Cash Holders by Name at Year 10 (M scrip; incl. Council, Banks Equity & Individuals)
+- **seed 2:** `bank:ceres-credit(eq): 2,674M`, `bank:usna-finance(eq): 1,892M`, `ring-builders: 1,388M`, `ceres-council: 627M`, `ceres-academy: 301M`, `belt-crews: 300M`, `ring-housing: 269M`, `clinic-spinning-ward: 202M`, `ceres-comms: 187M`, `commons-guild: 159M`.
+- **seed 3:** `ring-builders: 4,080M`, `bank:ceres-credit(eq): 3,346M`, `bank:usna-finance(eq): 2,366M`, `ceres-council: 1,035M`, `ring-housing: 611M`, `clinic-spinning-ward: 557M`, `ceres-vats: 352M`, `ceres-academy: 310M`, `retail-guild: 308M`, `belt-works: 299M`.
+- **seed 5:** `ring-builders: 3,358M`, `bank:ceres-credit(eq): 3,179M`, `bank:usna-finance(eq): 2,260M`, `ceres-council: 1,026M`, `ring-housing: 585M`, `clinic-spinning-ward: 469M`, `ceres-vats: 398M`, `ceres-academy: 308M`, `belt-works: 274M`, `ceres-comms: 246M`.
+- **seed 61:** `ring-builders: 3,578M`, `bank:ceres-credit(eq): 3,199M`, `bank:usna-finance(eq): 2,323M`, `ceres-council: 996M`, `ring-housing: 571M`, `clinic-spinning-ward: 443M`, `ceres-academy: 309M`, `retail-guild: 294M`, `ceres-vats: 292M`, `belt-works: 270M`.
+- **seed 62:** `ring-builders: 3,985M`, `bank:ceres-credit(eq): 3,202M`, `bank:usna-finance(eq): 2,276M`, `ceres-council: 1,036M`, `ring-housing: 558M`, `clinic-spinning-ward: 490M`, `ceres-academy: 308M`, `retail-guild: 295M`, `ceres-comms: 246M`, `claims-houses: 230M`.
+- **seed 67:** `ring-builders: 4,022M`, `bank:ceres-credit(eq): 3,290M`, `bank:usna-finance(eq): 2,363M`, `ceres-council: 1,027M`, `ring-housing: 562M`, `clinic-spinning-ward: 491M`, `ceres-vats: 380M`, `ceres-academy: 307M`, `ceres-comms: 246M`, `claims-houses: 222M`.
 
 ### F. Realism Tests (`docs/research/05-money-and-trade.md`, After Year 1, `residents=5,000`)
 | Test / Benchmark | Observed (6 Seeds) | Status |
 |---|---|---|
-| 1. `vol(I) > vol(Y) > vol(C)` | `0.60–0.72 > 0.23–0.31 > 0.06–0.10` across all 6 seeds | **PASS (6/6)** |
-| 2. Output memory `ac1(Y)` | `0.857–0.925` (close to FRED `~0.80`) | **PASS (6/6)** |
-| 3. Uneven firm sizes | `max/min = 71,766×–74,776×`; `77.9–79.3%` of open firms `<= 10` staff | **PASS (6/6)** |
-| 4. Clustered defaults & failures | Defaults Fano `4.44–8.01 >> 1` (**PASS**); small-firm failures Fano `0.38–0.49 < 1` (**MISS**) | **PARTIAL** |
-| 5. Seeds differ in slump timing/depth | Troughs `Q35–Q40`, depth `-40%` to `-48%` (late-cycle clustering on CapEx boom) | **PARTIAL** |
-| Small-business failure rate | `343–402` failed / `408–462` founded (`V_Y1 = 84–89%` vs BLS `20.4%`, `V_Y5 = 74–79%`) | **MISS (high Y1 churn)** |
-| Monthly job turnover (layoff / quit) | `0.12–0.17%/mo` layoffs; `0.18–0.21%/mo` quits (vs U.S. `1.1%` / `2.0%`) | **MISS (quits capped by open seats)** |
-| Budget shares (`rent` / `food`) | `rent 21.0–21.6%`, `food 32.6–34.0%` (food above U.S. `13%`, rent below U.S. `34%` due to shared bunks) | **MIXED** |
+| 1. `vol(I) > vol(Y) > vol(C)` | `0.30–0.65 > 0.10–0.29 > 0.02–0.06` across all 6 seeds | **PASS (6/6)** |
+| 2. Output memory `ac1(Y)` | `0.615–0.882` (close to FRED `~0.80`) | **PASS (6/6)** |
+| 3. Uneven firm sizes | `max/min = 83,585×–85,266×`; `79.8%` of open firms `<= 10` staff | **PASS (6/6)** |
+| 4. Clustered defaults & failures | Defaults Fano `3.57–6.51 >> 1` (**PASS 6/6**); failures Fano `1.28–2.25` on 5/6 (`0.95` on seed 2) | **PASS (5/6)** |
+| 5. Seeds differ in slump timing/depth | Troughs `Q28(-28%)`, `Q36(-20%)`, `Q36(-22%)`, `Q39(-21%)`, `Q39(-24%)`, `Q40(-21%)` | **PASS (6/6)** |
+| Small-business failure rate | `5–9` failed / `72–76` founded (`V_Y1 = 3–8%` vs BLS `20.4%`, `V_Y5 = 3–9%`) | **MISS (too low now)** |
+| Monthly job turnover (layoff / quit) | `0.02–0.10%/mo` layoffs; `0.20–0.26%/mo` quits (vs U.S. `1.1%` / `2.0%`) | **MISS (open-seat filter)** |
+| Budget shares (`rent` / `food`) | `rent 20.8–21.4%`, `food 33.0–33.5%` (food above U.S. `13%`, rent below U.S. `34%` due to shared bunks) | **MIXED** |
 | Host export share decline | Not yet measured as a separate series | **Cannot measure yet** |
 
 ### G. What Still Misses
-- **Small-business failure rate & clustering (`84–89%` Y1, Fano `0.38–0.49`):** Down sharply from `683–690` (`688` on seed 2) to `343–402`, but still far above BLS `20.4%` Y1 because `2.5×` incumbent weighting starves new stalls sharing the same local pool.
-- **Extreme wealth concentration (`top10 = 0.95–0.96`, `MedSav = 20–32`):** Firms (`19–24B`), 7 rich owners (`7.8–8.7B`), and founding families (`3.9–5.3B`) absorb the `+14.7–20.9B` clearing surplus + CapEx credit while working-sector wages (`occator 53, vats 40, retail 38`) lag.
-- **Partner clearing drift:** `america = -10.2 to -11.8B`, `earth_rest = -8.1B`, `belt = -6.2 to -6.5B`, `mars = -0.8 to +4.8B` as exports outpace multilateral clearing.
-- **Refinery (`occator: 0–16`):** Clean on seeds `31, 53`, still `8–16` rescues on seeds `2, 3, 5, 47` when `power` climbs to `11–12`.
-- **Cohort quits (`0.18–0.21%/mo`):** Most quits only count when a higher-paying firm has open headcount (`staff < target_staff`), limiting voluntary turnover below the `2.0%/mo` target.
+- **`ring-builders` cash (`1.4–4.1B`):** `capex-expansion` loans plus Council public-works/patronage contracts all flow into `ring-builders` without matching materials/equipment imports or payout rate.
+- **Credit & bank equity growth (`Loans = 23.6–29.7B`, `bc/bu eq = 2.7–3.3B / 1.9–2.4B`):** Profitable firms take `capex-expansion` loans every month with near-zero defaults.
+- **Small-business failure rate (`3–8%` Y1 vs BLS `20.4%`):** Removing `2.5×` incumbent weighting with `7,200` startup capital and `240/staff/d` revenue swung churn from too high (`84–89%`) to too low (`3–8%`, hitting `kind_room` at `70` open).
+- **Wealth concentration (`top10 = 0.91–0.93`, `sh_avg = 135k–316k` vs `ns_avg = 982–1,542`):** Founding families collect dividends, water royalties, and civic share grants while corporate profit tax drops to `8.5%` under proxy-company patronage.
+- **Bilateral partner clearing:** Total `In/Out` nearly balances (`88–92B / 87–91B`), but individual pairs still drift (`america +4.2 to +14.8B`, `earth_rest -8.0 to -8.2B`, `belt -5.6 to -6.6B`, `mars -7.3B to +14.9B`).
+- **Cohort quits (`0.20–0.26%/mo`):** Limited by requiring an open higher-paying seat (`staff < target_staff`).

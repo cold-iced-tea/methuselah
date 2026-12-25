@@ -96,10 +96,10 @@ FIRM_OWNERS: dict[str, dict[str, int]] = {
     "ishaan-air-plant":       {"ceres-council": 100},
     "ceres-council":          {"ceres-council": 100},
     "civic-registry":         {"ceres-council": 100},
-    "repair-yard":            {"person:petra-solis": 35, "families": 45, "america": 20},
+    "repair-yard":            {"person:petra-solis": 1, "families": 79, "america": 20},
     "port-office":            {"america": 35, "ceres-council": 45, "families": 20},
-    "hiring-hall":            {"person:chidi-okonkwo": 40, "families": 40, "america": 20},
-    "claims-exchange":        {"person:farid-mensah": 40, "america": 30, "families": 30},
+    "hiring-hall":            {"person:chidi-okonkwo": 1, "families": 79, "america": 20},
+    "claims-exchange":        {"person:farid-mensah": 1, "america": 30, "families": 69},
     "clinic-spinning-ward":   {"families": 60, "ceres-council": 25, "america": 15},
     "deck-housing":           {"america": 40, "families": 60},
     "ring-housing":           {"america": 25, "families": 75},
@@ -441,6 +441,10 @@ class Simulation:
         self.v2_exports_month: int = 0
         self.v2_imports_month: int = 0
         self.v2_venture_log: dict[str, list[int]] = {}  # vid -> [founded_day, failed_day_or_0]
+        self.v2_power_contract_price: int = 5
+        self.v2_power_contract_renew_day: int = 180
+        self.v2_shop_sales_today: dict[str, int] = {}
+        self.v2_council_decisions: int = 0
         self.tracked_ids: list[str] = []
         self.tracked_logs: dict[str, list[str]] = {}
         self.scale = 1.0
@@ -1388,6 +1392,7 @@ class Simulation:
         for e in self.employers.values():
             e.revenue_today = e.payroll_today = 0
         self.hh_cargo_day = 0.0
+        self.v2_shop_sales_today.clear()
 
         if self.day % 30 == 0:
             # Persistent AR(1) random walk so seeds diverge in real Belt boom/slump cycles
@@ -1441,6 +1446,8 @@ class Simulation:
         if self.day % 30 == 0:
             self._run_monthly_accounting_and_dividends()
             self._run_monthly_credit_and_banks()
+            if self.is_v2:
+                self._run_monthly_council_budget()
             self._run_monthly_cohort_life()
             self._run_monthly_shares_and_proxies()
             self._run_monthly_drugs_and_health()
@@ -1710,7 +1717,19 @@ class Simulation:
                 pw_need = max(1, w_made // 2)
                 pw_got = self._consume_good("power", pw_need)
                 if pw_got > 0 and pw_emp.status != "failed":
-                    pb = self._transfer("occator-refinery", "ceres-power", pw_got * pw_g.price, "industrial-power")
+                    if self.is_v2:
+                        # 180-day rolling industrial power contract (renegotiated gradually toward market)
+                        if self.day >= self.v2_power_contract_renew_day:
+                            mkt = pw_g.price
+                            if mkt > self.v2_power_contract_price:
+                                self.v2_power_contract_price = min(mkt, self.v2_power_contract_price + max(1, (mkt - self.v2_power_contract_price) // 3))
+                            elif mkt < self.v2_power_contract_price:
+                                self.v2_power_contract_price = max(mkt, self.v2_power_contract_price - max(1, (self.v2_power_contract_price - mkt) // 3))
+                            self.v2_power_contract_renew_day = self.day + 180
+                        bill_pw_price = self.v2_power_contract_price
+                    else:
+                        bill_pw_price = pw_g.price
+                    pb = self._transfer("occator-refinery", "ceres-power", pw_got * bill_pw_price, "industrial-power")
                     pw_emp.revenue_month += pb
                     ref.cost_month += pb
                 w_actual = w_made if pw_got >= pw_need else int(w_made * (pw_got / max(1, pw_need)))
@@ -1722,7 +1741,7 @@ class Simulation:
                         tc = self.v2_trailing_cost_day.get("occator-refinery", 0)
                         w_norm = max(norm_w, int(w_g.expected_used_per_day * 1.10))
                         w_tc = (tc * 70) // 100
-                        pw_adj = max(0, pw_g.price - 5) // 2
+                        pw_adj = max(0, self.v2_power_contract_price - 5) // 2
                         w_g.unit_cost = max(11, (w_tc + w_norm // 2) // w_norm + pw_adj) if w_tc > 0 else w_g.unit_cost
                     else:
                         w_g.unit_cost = max(1, (pw_got * pw_g.price + ref.staff * ref.wage * 7 // 10 + ref.depreciation_per_day + ref.overhead_per_day) // norm_w + 8)
@@ -1738,7 +1757,7 @@ class Simulation:
                         tc = self.v2_trailing_cost_day.get("occator-refinery", 0)
                         pr_norm = max(pr_made, pr_g.expected_used_per_day)
                         pr_tc = (tc * 30) // 100
-                        pw_adj = max(0, pw_g.price - 5)
+                        pw_adj = max(0, self.v2_power_contract_price - 5)
                         pr_g.unit_cost = max(16, (pr_tc + pr_norm // 2) // pr_norm + pw_adj) if pr_tc > 0 else pr_g.unit_cost
                     else:
                         pr_g.unit_cost = max(1, (w_in * w_g.unit_cost + pw_in * pw_g.price) // max(1, pr_made) + 8)
@@ -2967,6 +2986,174 @@ class Simulation:
 
         self._recount_staff()
 
+    def _run_monthly_council_budget(self) -> None:
+        """Merchant-republic Council budget policy (rules only, zero model calls).
+
+        Keeps a 3-month operating reserve target. Above that, chooses among tax cuts,
+        public hiring/works, repairs, unemployment relief, founding-share grants,
+        corporate patronage contracts, and local bank capital support according to who
+        holds influence (founding families, proxy companies, and pressure from below).
+        """
+        council = self.employers["ceres-council"]
+        if council.status == "failed":
+            return
+        sc_cfg = self.cal["sector_contracts"]
+        pop = max(1, self.expected_population)
+        monthly_air = int(pop * float(self.cal["macro"]["air_tariff_per_resident_day"]["value"]) * 30)
+        monthly_ctr = int(pop * (
+            float(sc_cfg["education_council_daily_per_res"]["value"])
+            + float(sc_cfg["culture_council_daily_per_res"]["value"])
+            + float(sc_cfg["comms_council_daily_per_res"]["value"])
+            + float(sc_cfg["construction_council_daily_per_res"]["value"])
+        ) * 30)
+        monthly_ops = council.staff * council.wage * 26 + council.overhead_per_day * 30 + monthly_air + monthly_ctr
+        reserve_target = max(150_000_000, monthly_ops * 3)
+
+        # 1. Always repay Council's own debt before distributing surplus
+        if council.debt > 0 and council.cash > reserve_target:
+            repay = min(council.debt, council.cash - reserve_target)
+            if repay > 0:
+                self._repay_loan_principal(council.id, council.bank_id, repay)
+
+        # 2. Measure influence from world state
+        vt = self.shares.vote_tally()
+        tot_sh = max(1, vt["total"])
+        w_fam = (vt["serious_direct"] + vt.get("non_serious_direct", max(0, tot_sh - vt["proxied_total"] - vt["serious_direct"]))) / tot_sh
+        w_corp = vt["proxied_total"] / tot_sh + 0.18
+        emp_pop = sum(c.employed for c in self.cohorts.values()) + sum(1 for p in self.people.values() if p.employer)
+        unemp_pop = sum(c.count for c in self.cohorts.values() if c.trade == "unemployed")
+        unemp_rate = unemp_pop / max(1, emp_pop + unemp_pop)
+        med_sav = self._compute_totals()["median_savings"]
+        w_below = max(0.0, (unemp_rate - 0.06) * 4.5) + max(0.0, (500 - med_sav) / 700.0)
+
+        # 3. Deficit response: raise taxes gently when treasury drops below 65% of reserve
+        if council.cash < (reserve_target * 65) // 100:
+            if self.tax_rate_income_bps < 2400 or self.tax_rate_profit_bps < 2200:
+                self.tax_rate_income_bps = min(2400, self.tax_rate_income_bps + 50)
+                self.tax_rate_profit_bps = min(2200, self.tax_rate_profit_bps + 50)
+                self.v2_council_decisions += 1
+                self._emit(
+                    "council", "ceres-council", [], ["ceres-council"],
+                    f"Council raised taxes ({self.tax_rate_income_bps/100:.1f}% income, {self.tax_rate_profit_bps/100:.1f}% profit) with reserve at {council.cash/1e6:.0f}M vs {reserve_target/1e6:.0f}M target.",
+                )
+            return
+
+        # 4. Surplus allocation when treasury exceeds 115% of reserve
+        surplus = council.cash - (reserve_target * 115) // 100
+        if surplus < 40_000_000:
+            return
+        budget = min(surplus, surplus // 2 + 50_000_000)
+
+        # Local bank backstop if Ceres Credit is tight (<11% CAR)
+        bc = self.banks["ceres-credit"]
+        if bc.status != "receivership" and bc.car() < 0.11 and budget >= 50_000_000:
+            inj = min(budget // 2, max(20_000_000, int(bc.loans * 0.12) - bc.equity))
+            if inj > 0:
+                paid = self._transfer(council.id, bc.id, inj, "council-bank-support")
+                if paid > 0:
+                    budget -= paid
+                    self.v2_council_decisions += 1
+                    self._emit(
+                        "council", "ceres-council", [], ["ceres-council", "ceres-credit"],
+                        f"Council injected {paid/1e6:.0f}M into Ceres Credit Union (CAR {bc.car()*100:.1f}%) to steady local lending.",
+                    )
+
+        # Determine dominant bloc for this month's budget choice
+        if w_below >= max(w_fam, w_corp):
+            bloc = "pressure from below"
+            # Cut income tax slowly toward 10% floor when treasury is abundant
+            if self.tax_rate_income_bps > 1000 and self.emergency_levy == 0:
+                cut = 50 if council.cash > reserve_target * 2 else 25
+                self.tax_rate_income_bps = max(1000, self.tax_rate_income_bps - cut)
+                self.base_tax_rate_income_bps = min(self.base_tax_rate_income_bps, self.tax_rate_income_bps)
+            # Pay unemployment relief directly to seeking non-shareholder cohorts
+            unemp_cs = [c for c in self.cohorts.values() if c.trade == "unemployed" and not c.shareholder and c.count > 0]
+            if unemp_cs and budget > 0:
+                rel_pool = (budget * 45) // 100
+                u_tot = sum(c.count for c in unemp_cs)
+                paid_rel = 0
+                for c in unemp_cs:
+                    amt = (rel_pool * c.count) // max(1, u_tot)
+                    if amt > 0:
+                        paid_rel += self._transfer(council.id, c.account_id, amt, "council-relief")
+                budget -= paid_rel
+                if paid_rel >= 50_000_000:
+                    self.v2_council_decisions += 1
+                    self._emit(
+                        "council", "ceres-council", [], ["ceres-council"],
+                        f"Council cut income tax to {self.tax_rate_income_bps/100:.1f}% and paid {paid_rel/1e6:.0f}M in relief (driven by {bloc}; {unemp_rate*100:.1f}% jobless, median {med_sav:,}).",
+                    )
+            # Public works & school hiring
+            if budget > 0:
+                for fid, pct in (("ring-builders", 45), ("ceres-academy", 35), ("commons-guild", 20)):
+                    fe = self.employers.get(fid)
+                    if fe and fe.status != "failed":
+                        got = self._transfer(council.id, fid, (budget * pct) // 100, "council-public-works")
+                        fe.revenue_month += got
+                        fe.target_staff = min(int(fe.target_staff * 1.015) + 50, int(self.expected_population * 0.08))
+                        self.v2_inv_month += (got if fid == "ring-builders" else 0)
+        elif w_fam >= w_corp:
+            bloc = "founding families"
+            # Founding-share civic dividend + repairs contract
+            fam_pool = (budget * 55) // 100
+            per_sh = fam_pool // tot_sh
+            paid_sh = 0
+            if per_sh > 0:
+                for r in self.shares.ranges:
+                    payee = r.proxy if (r.proxy and r.proxy in self.employers and not self.employers[r.proxy].is_bank) else r.holder
+                    paid_sh += self._transfer(council.id, payee, r.count * per_sh, "council-share-grant")
+            rep_pool = budget - paid_sh
+            paid_rep = 0
+            for fid, pct in (("repair-yard", 50), ("ring-builders", 35), ("ishaan-air-plant", 15)):
+                fe = self.employers.get(fid)
+                if fe and fe.status != "failed":
+                    got = self._transfer(council.id, fid, (rep_pool * pct) // 100, "council-repairs")
+                    fe.revenue_month += got
+                    paid_rep += got
+                    if fe.equipment_health < 100:
+                        fe.equipment_health = min(100, fe.equipment_health + 2)
+            if self.tax_rate_income_bps > 1100 and self.emergency_levy == 0:
+                self.tax_rate_income_bps = max(1100, self.tax_rate_income_bps - 25)
+                self.base_tax_rate_income_bps = min(self.base_tax_rate_income_bps, self.tax_rate_income_bps)
+            if paid_sh + paid_rep >= 50_000_000:
+                self.v2_council_decisions += 1
+                self._emit(
+                    "council", "ceres-council", [], ["ceres-council", "repair-yard", "ring-builders"],
+                    f"Council distributed {paid_sh/1e6:.0f}M to founding shares and {paid_rep/1e6:.0f}M to repairs (driven by {bloc}).",
+                )
+        else:
+            bloc = "proxy companies"
+            # Patronage contracts favor companies holding proxy votes + profit-tax cut
+            if self.tax_rate_profit_bps > 850:
+                self.tax_rate_profit_bps = max(850, self.tax_rate_profit_bps - 50)
+            pat_pool = (budget * 65) // 100
+            proxy_cands = ("occator-refinery", "ceres-power", "port-office", "repair-yard", "ring-builders")
+            proxy_weights = [
+                1 + (self.shares.vote_tally().get("by_proxy", {}).get(fid, 0) // 500)
+                for fid in proxy_cands
+            ]
+            pw_sum = max(1, sum(proxy_weights))
+            paid_pat = 0
+            for fid, wt in zip(proxy_cands, proxy_weights):
+                fe = self.employers.get(fid)
+                if fe and fe.status != "failed":
+                    got = self._transfer(council.id, fid, (pat_pool * wt) // pw_sum, "council-patronage")
+                    fe.revenue_month += got
+                    paid_pat += got
+            # Small civic dividend with remainder
+            rem_pool = budget - paid_pat
+            per_sh = rem_pool // tot_sh
+            if per_sh > 0:
+                for r in self.shares.ranges:
+                    payee = r.proxy if (r.proxy and r.proxy in self.employers and not self.employers[r.proxy].is_bank) else r.holder
+                    self._transfer(council.id, payee, r.count * per_sh, "council-share-grant")
+            if paid_pat >= 50_000_000:
+                self.v2_council_decisions += 1
+                self._emit(
+                    "council", "ceres-council", [], list(proxy_cands),
+                    f"Council awarded {paid_pat/1e6:.0f}M in patronage contracts and trimmed profit tax to {self.tax_rate_profit_bps/100:.1f}% (driven by {bloc}).",
+                )
+
     def _route_local_spending(
         self,
         payer_id: str,
@@ -2976,7 +3163,12 @@ class Simulation:
         reason: str,
         fallback_id: str | None = None,
     ) -> int:
-        """Route a buyer's EXISTING budget across competing open firms/ventures by price, quality & location."""
+        """Route a buyer's EXISTING budget across competing open firms/ventures by price, quality, distance & habit.
+
+        In v2, NO 2.5x incumbent bonus exists and small shops have physical seat/staff/hour
+        capacity limits; overflow goes to the matching station-wide sector employer so a
+        single 2-staff noodle counter never absorbs a 1.5M-person city's demand.
+        """
         if budget <= 0:
             return 0
         cands = [
@@ -2987,8 +3179,23 @@ class Simulation:
             return 0
         avg_w = sum(max(1, e.wage) for e in cands) / len(cands)
         buyer_idx = RING_LADDER.index(buyer_ring) if buyer_ring in RING_LADDER else 1
+        # Physical daily sales capacity per staff member (seats * turns * hours * modest price)
+        cap_per_staff = {
+            "food": 240, "bots": 520, "courier": 260, "yard": 450,
+            "salvage": 600, "claims": 650, "shipping": 900, "registry": 450,
+        }.get(kind, 350)
+        # Matching full-scale v2 sector employer receiving demand above small-shop seat capacity
+        sector_overflow = {
+            "food": "retail-guild", "bots": "belt-works", "courier": "ring-transit",
+            "salvage": "belt-crews", "claims": "claims-houses", "yard": "repair-yard",
+        }.get(kind)
         scored: list[tuple[Employer, float]] = []
         for e in cands:
+            if self.is_v2 and e.owner_id is not None and e.founded_day >= 0:
+                max_day = max(1, e.staff) * cap_per_staff
+                sold_today = self.v2_shop_sales_today.get(e.id, 0)
+                if sold_today >= max_day:
+                    continue
             ering = PLACE_RING.get(e.place, "inner")
             e_idx = RING_LADDER.index(ering) if ering in RING_LADDER else 1
             dist = abs(buyer_idx - e_idx)
@@ -2998,28 +3205,42 @@ class Simulation:
             quality = max(0.3, skill_lvl / 420.0) * (0.5 + 0.5 * e.equipment_health / 100.0)
             price_f = max(0.55, e.wage / max(1.0, avg_w))
             score = (quality * loc_w) / (price_f ** 1.2)
-            # Incumbent named anchor has larger physical footprint than a brand-new 1-person stall
-            if e.founded_day == 0:
+            if self.is_v2:
+                # Gradual customer habit instead of an instant 2.5x incumbent wall
+                age_d = max(0, self.day - e.founded_day)
+                habit = min(1.35, 1.0 + age_d / 900.0)
+                score *= habit
+            elif e.founded_day == 0:
                 score *= 2.5
             if score > 0.0:
                 scored.append((e, score))
-        if not scored:
-            return 0
-        tot_s = sum(sc for _, sc in scored)
-        # Keep transfers fast & integer-exact: pick top 4 competitors + fallback if needed
-        scored.sort(key=lambda t: -t[1])
-        picked = scored[:6]
-        picked_s = sum(sc for _, sc in picked)
         rem = budget
         paid_tot = 0
-        for idx, (e, sc) in enumerate(picked):
-            share = rem if idx == len(picked) - 1 else (budget * int(round(sc * 1000 / max(1e-6, picked_s)))) // 1000
-            share = min(rem, max(0, share))
-            if share > 0:
-                got = self._transfer(payer_id, e.id, share, reason)
-                e.revenue_month += got
+        if scored:
+            scored.sort(key=lambda t: -t[1])
+            picked = scored[:8] if self.is_v2 else scored[:6]
+            picked_s = sum(sc for _, sc in picked)
+            for idx, (e, sc) in enumerate(picked):
+                if rem <= 0:
+                    break
+                share = rem if (not self.is_v2 and idx == len(picked) - 1) else (budget * int(round(sc * 1000 / max(1e-6, picked_s)))) // 1000
+                if self.is_v2 and e.owner_id is not None:
+                    cap_left = max(0, max(1, e.staff) * cap_per_staff - self.v2_shop_sales_today.get(e.id, 0))
+                    share = min(share, cap_left)
+                share = min(rem, max(0, share))
+                if share > 0:
+                    got = self._transfer(payer_id, e.id, share, reason)
+                    e.revenue_month += got
+                    if self.is_v2:
+                        self.v2_shop_sales_today[e.id] = self.v2_shop_sales_today.get(e.id, 0) + got
+                    paid_tot += got
+                    rem -= got
+        if self.is_v2 and rem > 0 and sector_overflow and sector_overflow in self.employers:
+            se = self.employers[sector_overflow]
+            if se.status != "failed":
+                got = self._transfer(payer_id, se.id, rem, reason)
+                se.revenue_month += got
                 paid_tot += got
-                rem -= share
         return paid_tot
 
     def _recount_staff(self) -> None:
@@ -3663,6 +3884,9 @@ class Simulation:
             "v2_monthly_inv": list(self.v2_monthly_inv),
             "v2_monthly_cons": list(self.v2_monthly_cons),
             "v2_venture_log": {k: list(v) for k, v in self.v2_venture_log.items()},
+            "v2_power_contract_price": self.v2_power_contract_price,
+            "v2_power_contract_renew_day": self.v2_power_contract_renew_day,
+            "v2_council_decisions": self.v2_council_decisions,
         }
 
     def save(self, path: str | Path) -> None:
@@ -3728,5 +3952,8 @@ class Simulation:
         sim.v2_monthly_cons = list(data.get("v2_monthly_cons", []))
         sim.quits_total = int(data.get("quits_total", 0))
         sim.v2_venture_log = {k: list(v) for k, v in data.get("v2_venture_log", {}).items()}
+        sim.v2_power_contract_price = int(data.get("v2_power_contract_price", 5))
+        sim.v2_power_contract_renew_day = int(data.get("v2_power_contract_renew_day", 180))
+        sim.v2_council_decisions = int(data.get("v2_council_decisions", 0))
         sim._pick_tracked_residents()
         return sim
