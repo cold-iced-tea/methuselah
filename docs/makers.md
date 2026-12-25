@@ -33,3 +33,11 @@ Kash's events in history.md are the skeleton: the second space race, the Walkout
 1. The rules: submission form, test house, tenders, buyers, books.
 2. Pilot: four Earth companies, three rounds, 2030 to 2060. Read it and ask if it is interesting.
 3. All the Earth companies. Then the Moon, once somebody has a reason to pay for it. Then Mars and the Belt.
+
+## A free market with real limits
+
+(Kash, 2026-12-24) A free market with room for many companies, inside the boundaries we care about.
+
+**Free:** anyone with money or a backer can start a firm, enter any product, set any price, copy, license, merge, sell out, collude or quit. No number of firms is set. Monopolies may form.
+
+**Limits:** physics, what a decade could build, money, time, skilled people, materials, and each place's law. No rescue without a named payer. No agent can write its own results.
