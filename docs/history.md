@@ -154,6 +154,20 @@ Also proposed: The merging of American and stranded Chinese towns becomes one lo
 
 (Kash) Japan is to robots what Switzerland is to migrant workers. A visitor almost never sees a Japanese person at work, except perhaps a manager or an executive. Robots do everything else, because so few Japanese are left. The country has turned inward and closed up. It is friendly with America and hates China. Dealing with Japan rarely means dealing with a human being.
 
+### How the outposts of Mars work (proposed)
+
+From research/07b-crews-and-camps.md.
+
+- **Claims are kept by working them.** Real camps took a claim back if it went unworked, such as one day in three. That suits a real-time game. The argument splitting the outposts is whether a robot's work counts, or an AI's.
+- **No jails.** Camps had only whipping, banishment and death. In an outpost, banishment is measured in air: the town votes on how many hours to send you out with.
+- **Two bosses.** Pirates gave the captain full command only in a chase or fight. An elected quartermaster held the food, the loot and daily discipline. Independent ships and some outposts follow this, and either can be voted out.
+- **Shares and injuries are written down.** Officers took 1.25 to 2 shares against one for the crew, and a lost limb had a price. New crew sign articles.
+- **Shared chores hide rank.** Antarctic officers and laborers washed the same dishes. Refusing your turn at the filters is a serious insult.
+- **Shunning is the usual punishment.** People who endanger rescuers are frozen out. Nobody hits them. Nobody sits with them either.
+- **The clean-up is as dangerous as the crime.** Vigilance committees hanged people, let nearly half go, and in San Francisco took over the city. A posse that will not disband is a good story.
+- **A year in the store.** Svalbard's employers had to keep a year's supplies, and police could send workers away if stocks ran short. Company campuses on Mars and the council on Ceres could both hold that power.
+- **Who gets left out.** Real camps drove out and killed people they did not count as members. The outposts should have that ugliness too.
+
 ### Places may decline
 
 (Kash) A place may decline because it is disadvantaged, and some places will be taken advantage of and sucked dry. A decline caused by a fault in the simulation must be fixed.
