@@ -157,6 +157,16 @@ From research/07d-designed-societies.md, societies somebody designed on purpose:
 - **The founder is bypassed (charter cities).** In Honduras the president signed a private deal around the commission meant to keep the rules honest. A new town's charter is only as good as whoever can sign around it.
 - **Voting by leaving (seasteading).** If homes can undock, a bad government loses people without a revolt. But work, family and friends hold people in place far more than the cost of moving. This is the tug between staying and leaving, and the great powers still reach past their own borders.
 
+From research/07e-comparison.md, answers that very different societies reached for the same problem. Use these as the starting set when building any new place:
+
+- **Whoever leads in danger must not also hold the stores.** Pirates, the Oromo and Genoa all split the two. Where a settlement has not, ask who gave up the split, and why.
+- **What everyone needs cannot be sold, or is lost if unused.** Mining claims, Siinqee cattle and Bali's water all worked this way. On Ceres the water rights can be hoarded, which is a cause of its trouble.
+- **People sent far away leave something behind.** Hanseatic captains needed a family and land at home. Ship crews in 2180 are months out of reach, so owners will want a hold on them: a house, a child in school, a debt.
+- **A safe way to fight.** Where nobody can leave, quarrels need songs, jokes, compensation or a neutral audience.
+- **Leaving is the thing to control.** Moving away is the oldest check on a bad ruler, and in a sealed station it depends on a berth. Whoever controls the berths can weaken that check without passing a law. This may matter as much as the water on Ceres.
+- **Coordinated is not the same as commanded.** Bali's water ran through temples that were central and did not rule. So water does not force a tyranny on Ceres. Someone chose the current arrangement, and players could choose another.
+- **Ruler and people against the elite (Jia, Roland and Xie on China, from the abstract only).** A strong ruler may gain by raising ordinary people, because it weakens the great families. This is a road to power on Ceres: a player who wins over the voteless majority against the founding families. The danger is what that player becomes.
+
 ### Mars
 
 (Kash) Mars is the natural focus of the space race, so even small powers tried to get in, and it is the most multicultural place off Earth. India is there in a big way. Kash wants a fusion of Indian and southern Texan culture, in the spirit of The Expanse. Arabs, Indians, Americans, Chinese and Indonesians all have a real presence. The Japanese keep a few sparse, autonomous stations of their own.
