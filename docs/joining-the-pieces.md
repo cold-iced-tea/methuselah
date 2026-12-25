@@ -1,6 +1,6 @@
 # How the pieces become one game
 
-Written 24 December 2026 from the code in the sibling workspaces, while most of it was still being built. "Settled" means the coordinator has decided it and the builders have been told. "Proposed" means it is my recommendation. "Measured" means I ran it on this computer.
+Written 24 December 2026 and checked again just after midnight on the 25th, from the code in the sibling workspaces. Most of it was still being built. "Settled" means the coordinator has decided it and the builders have been told. "Proposed" means it is my recommendation. "Measured" means I ran it on this computer.
 
 ## In two minutes
 
@@ -43,11 +43,13 @@ Written 24 December 2026 from the code in the sibling workspaces, while most of 
 
 Makers works in US cents and converts once, on opening day. That 1 scrip is about 1 US dollar of 2025 is a proposal for Kash.
 
-**Ids** are text that never changes: `person:`, `firm:`, `body:`, `site:`, `claim:`, `thing:`, `design:`, `loan:`, `page:`. They stay on the server, because `person:adaeze-rao` gives away a name. Players, pages, messages and AIs only get `ref(viewer, id)`.
+**Prices, wages and rents** come only from the station, in one table with the columns `name, amount_scrip, per, unit, day`. Meals are 3,000 scrip per 1,000, so they can move in small steps. A markup is stated and paid to somebody named. The station does not yet model much of what people buy, so its figures will change, and every package must still work if they halve or double.
+
+**Ids** are text that never changes: `person:`, `firm:`, `body:`, `site:`, `claim:`, `thing:`, `design:`, `loan:`, `page:`. They stay on the server, because `person:adaeze-rao` gives away a name. Players, pages, messages and AIs only get `ref(viewer, id)`, which is a random token kept in a table for each viewer.
 
 | Shape | Fields |
 |---|---|
-| Action | `actor, action_id, sent_at, kind, details`, and `via` when an AI sent it |
+| Action | `actor_id, action_id, sent_at_s, kind, details`, and `via` when an AI sent it |
 | Answer | `action_id, accepted, reason, at, changes` |
 | Transfer | `from, to, amount_scrip, reason, ref`. It happens completely or not at all, and the same `ref` pays once |
 | Event | `seq, at, kind, place, about, details, who_may_know` |
@@ -121,7 +123,7 @@ Do not split Ceres across servers until a test shows one writer is too slow. If 
 
 Four rules of the current game cannot survive other players:
 
-- **The world waits for you.** The clock stops when nobody is watching (`play/host.py:144`), and time stops for a decision. In a shared world a decision needs a deadline and an ordinary outcome if nobody answers.
+- **The world waits for you.** The clock stops when nobody is watching (`play/host.py:129`), and time stops for a decision. In a shared world a decision needs a deadline and an ordinary outcome if nobody answers.
 - **You can skip ahead.** Not in a shared world. A walk takes as long as it takes, and a character left alone follows their standing routine.
 - **There is one player.** `_player_id()` (`engine.py:400`) returns a single name for the whole save. Every command has to take the actor instead.
 - **29 written people for everybody.** Five thousand players cannot all befriend Wanjiru. Each person has limited hours, and folk supplies the rest of the city. A mystery such as the leaking door happens once in the world. Later players find what it left behind.
@@ -139,6 +141,45 @@ The server listens only on this computer and has no accounts. Real sign-in, limi
 **When the rules change**, the package upgrades its own data one version at a time, at midnight, after a copy is made. If it cannot, the world does not open. Station-core currently refuses any save from another version (`station/world.py`, `from_state_dict`). That is safe for tests and would end a live world.
 
 **Old games stay playable.** A save carries its own content, so a life begun in 2260 stays there with its fixed prices and no station under it. Do not move old characters into the shared world: their money came from accounts that are allowed to go below zero. The older `society` saves have no player in them and can go.
+
+## What clashes today
+
+Ten builders took up the settled rules within the hour. These are what is left, read in the working files early on 25 December. Civics and folk had committed nothing yet, so their line numbers will move. Paths are inside each package unless they say otherwise.
+
+### Cheap to fix now: the same thing under different names
+
+| Thing | Today | Use (proposed) |
+|---|---|---|
+| **Rent: a real error, not only a name** | Yard's `rent_inner_ring` is 14 scrip (`yard/interfaces.py:192`). Everybody else's is 9, and 14 is the middle ring | Yard's 9 row becomes `rent_inner_ring`, its 14 row `rent_middle_ring` |
+| Rent in the middle ring | `rent_mid_ring` (`voyages/interfaces.py:349`, `claims/parameters.py:669`, `craft/interfaces.py:186`), `rent_middle_ring` (`origins/schemas.py:166` and four others), `rent_middle_rings` (`folk/contracts.py:130`) | `rent_company_deck`, `rent_inner_ring`, `rent_middle_ring`, `rent_outer_ring` |
+| Pay for a shift | `shift_wage` (`voyages/interfaces.py:346`), `shift_wage_low` (`finance/interfaces.py:109`), `wage_shift_low` (`civics/interfaces.py:64`), `wage_labor` (`folk/contracts.py:134`), `shift_general` (`yard/interfaces.py:124`) | `shift_wage_` and the station employer, such as `shift_wage_port-yard` |
+| When the sender acted | `sender_time_s` (`voyages/interfaces.py:385`), `time_s` (`yard/interfaces.py:62`, `folk/contracts.py:154`), `claimed_time_s` (`craft/interfaces.py:256`, `civics/interfaces.py:321`, `ceresnet/integration.py:33`), `client_time_s` (`origins/schemas.py:120`, `claims/contracts.py:262`), `time_seconds` (`finance/interfaces.py:32`), `claimed_sim_seconds` (`agents/contracts.py:234`) | `sent_at_s` |
+| Ceres | `body:ceres` in voyages, `body:1-ceres` in claims (`claims/engine.py:100`) | voyages' names |
+| A ship's power and fuel | `power_gen_kw`, `exhaust_velocity_m_s`, `LOX_LH2` in yard (`interfaces.py:334`), `power_w`, `exhaust_speed_m_s`, `lox_lh2` in voyages (`interfaces.py:144`) | voyages' names, since it does the sums |
+| Wiring | `wiring_and_switchgear` in ceresnet (`constants.py:258`) | `wiring_switchgear` |
+| Skills | folk has its own, such as `skill:ledger_audit` (`social.py:41`) | craft's ids |
+| The council | `ceres-council` in the station, `firm:ceres-council` in civics | realm adds the prefix at the edge |
+
+### Two packages still doing the same work
+
+- **Generating claims.** `voyages/claims.py:53` makes its own, and `claims/worldgen.py` makes thousands. Keep the second. Claims starts from a stand-in orbit for Ceres (`claims/orbits.py:46`, mean anomaly 178.4), so its bodies must be generated from voyages' real one, or the wrong rocks will be near.
+- **Where people live.** Folk has six districts with 19% of people on the old company decks (`folk/ports.py`). The station has four rings with 44% there, and no docks or works (`station/world.py:128`). The station owns the crowd, so folk maps its districts onto the rings, and the station has to say how many live at the docks.
+- **Loans and share lots.** Civics keeps its own (`civics/models.py:23` and `57`) beside finance and the station. It values a founding share as security at 450 scrip (`models.py:67`). The station uses 12,000 (`config.py:275`). Finance should be the only one to answer.
+- **Message delay.** Agents works out its own (`network.py:88`), to be replaced by voyages. Voyages answers with fractions of a second (`comms.py:171`) where agents and finance expect whole seconds, so round up.
+- **What people do about a bad deed.** The client has a new `methuselah/deeds.py`, not committed yet, with injuries, grudges, bans, fines and talk that travels. Folk also does grudges and talk, and civics does fines. Keep `deeds.py` as the place that decides what the act was. At step 3 its grudges and talk move to folk, and at step 6 its fines move to civics.
+- **Money.** Nine of the ten packages have a stand-in ledger behind the same `transfer` call. That is fine, and all of them go at the join.
+
+### Faults that would hurt when joined
+
+- **Running the station in moves the calendar.** Half a year of it opens Ceres on 10 February 2181, not 14 August 2180 (`station/world.py:248`). Those days must count as before day 0.
+- **Opaque references can be guessed.** Yard (`interfaces.py:52`) and agents (`contracts.py:36`) hash the viewer and the id with no secret. Anyone could hash likely names and compare. The current engine hands out `person-40`, `person-41` and so on, the same for every player (`passersby.py:317`), so players could compare notes and count people. Realm gives out random tokens instead.
+- **A whole-scrip meal price is too coarse.** In my one-year run it went from 3 to 4, a jump of a third (`station/config.py:236`). The station should hold it per 1,000 meals.
+- **Prices are written into speech.** The bowl is a constant (`lodging.py:33`), and Wanjiru says her shift pays 38 (`content/people/wanjiru-lindqvist.json:180`). If the station moves the pay, Wanjiru is wrong. Speech needs blanks such as `{pay:counter-shift}`.
+- **One stream of luck.** The station draws every random number from one stream (`station/world.py:155`), so one extra action changes everything after it. This matters from step 2, when the player acts on the station.
+- **The station remembers every action forever** (`station/world.py:210`). It is copied into every save. Keep the last few days, and refuse anything older.
+- **Makers is on hold.** Its review found that a company can sell the same production line several times over by naming variants. It was being fixed when I read it. Until that passes review, use yard's hand-written parts, not a generated history.
+
+Another workspace, `part-cast`, now holds 28 company profiles and private notes for the AIs that play them. It is outside this plan. It adds content for makers and agents, and no new owner of anything.
 
 ## The first version Kash could play (agreed)
 
@@ -163,9 +204,9 @@ Today's client and town, one player, with `methuselah/station` running underneat
 
 **Swapping in a corrected station.** Only one file, `realm/station_feed.py`, reads the station, through `report()` and `events_since()`. The town never sees anything else. The feed is stored in the town's log, so replaying a town needs no station.
 
-**It is done when** Kash can play ten days, notice something change at the docks, ask why, and get a true answer that he can trace back to the station. A station fault he did not know about in advance must reach the noodle counter within a day.
+**It is done when** Kash can play ten days, notice something change at the docks, ask why, and get a true answer that can be traced back to the station. A station fault nobody told Kash about must reach the noodle counter within a day.
 
-It waits for two things: station-core passing its independent review, and prices written into speech becoming blanks the game fills in (see the clashes below).
+It waits for two things: station-core passing its independent review, and prices written into speech becoming blanks the game fills in (see the clashes above). Station-core's fixes for its first review are in, at 4844576, and the second review has not happened yet.
 
 ## The steps after it
 
@@ -182,8 +223,24 @@ Each step ends in something to play, and nothing starts before the one above it 
 9. **Strangers.** Accounts, moderation, backups restored for real, then invitations.
 10. **The outside world moves.** Makers takes a slow yearly step with Ceres's real orders and prices.
 
+## What to throw away
+
+| What | When | Why |
+|---|---|---|
+| `methuselah/society`, 6,800 lines | now | Station-core replaces it. Move `tools/watch` to the station first, because it reads society |
+| The station's 20 numbered people and its name lists | step 3 | Folk supplies people |
+| The stand-in ledgers, and the station's own loans and share register | step 4 | One book |
+| The town's `skills.py`, `courses.py`, `lives.py` and `passersby.py`, 5,800 lines | step 3 | Craft and folk. Keep what people say in `content/` |
+| The town's `salvage.py`, 2,700 lines | step 5 | Yard and claims |
+| Claim generation in voyages, the crowd in folk, loans and share lots in civics | at each one's join | Another package owns them |
+| Rebuilding a world from its first event | step 1 | Nightly saves |
+| The `belt-workshop-placeholder`, 630,000 invented jobs | after step 10 | Real shipbuilding, once yard and makers can carry it |
+
+Keep the town's conversation, hidden-knowledge rules, places and written people. They are the best part of what exists, and no other package has them.
+
 ## Decisions for Kash
 
 1. **How long does one written person belong to everyone?** I recommend one shared Wanjiru with limited hours. The alternative, a private copy for each player, breaks the rule that nothing you do is wasted.
 2. **May a new player arrive at any time?** I recommend yes, with a ship arriving every day.
-3. **Is 1 scrip about 1 US dollar of 2025?** I recommend yes, because every sourced number is in dollars.
+3. **Is 1 scrip about 1 US dollar of 2025?** I recommend yes, because the sourced numbers are mostly in dollars.
+4. **How far is the climb from casual work to certified work?** Town jobs come to about 130 scrip for eight hours, and the station pays 225 to 305. For now this stays, read as a newcomer's pay against a certified worker's, since a bowl costs about 38 minutes at the counter and Kash wants the start to be tight. Decide the final level once the station models what a household really buys. No single certificate should multiply anybody's pay several times.
