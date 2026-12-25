@@ -301,7 +301,7 @@ Crowded and littered. In 2025 there were already 1.2 million pieces of junk larg
 
 Power stations that beam electricity down, and the vaults where European banks time-stamp payments between worlds. The Quiet Week ran through here in 2151. Moving money or steering a beam takes several signatures in different cities, and one lost key stops nothing.
 
-- **Soraia Neves, 23, auditor.** Rotates through on 180-day tours for three Ceres wages. Auditors are rotated so that they form no loyalties. She has found that rotation also resets the clock on their pensions, and that 900 former auditors have never been paid one. They are the only people who understand the whole system.
+- **Imelda Quaresma, 23, auditor.** Rotates through on 180-day tours for three Ceres wages. Auditors are rotated so that they form no loyalties. She has found that rotation also resets the clock on their pensions, and that 900 former auditors have never been paid one. They are the only people who understand the whole system.
 - **Staying.** Those 900 could become the most trusted, or most feared, association in finance.
 - **Leaving.** About 120 shifts, and a five-year ban on working for a rival.
 - **Wants from Ceres.** Fees on settlements, and no surprises. Merchants may build rivals **(assumed)**, and some are trying.
