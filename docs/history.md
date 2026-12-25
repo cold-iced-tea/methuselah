@@ -180,6 +180,18 @@ From research/07f-imperial-china.md. Kash named China as the example of a struct
 - **The drum.** Anyone could beat a drum at the palace gate to reach the emperor. One clerk got no answer about a flood and hanged himself beneath it, and his district's tax was cut. Ceres should have one public way to be heard that nobody can quietly close, and people desperate enough to use it.
 - **What the state leaves to families.** The Ming state ran few schools and was thin on the ground, so wealthy lineages taught, settled disputes and kept the deeds. Whoever does this on Ceres is owed something by everyone.
 
+### What the body and the air demand (proposed)
+
+From research/03-air-water-food-body.md, with my calculations.
+
+- **Bad air is slow, and it is unequal.** If the scrubbers stop, a crowded deck passes the safe limit in about 10 hours, and a roomy ring in about 40. The poor get headaches while the rich are still at dinner. Failures last long enough for politics: rationing, blame, sealing a door, deciding who moves where.
+- **A leak or a fire is the fast death.** That is where drills, locks and the duty shift matter.
+- **Weight is worth paying for.** A ring that gives full Earth weight at a comfortable two turns a minute is about 450 metres across. A cheap, small ring spins faster and makes newcomers sick when they turn their heads. This fits the light, cheap inner decks already in the world bible.
+- **Pregnancy is the great unknown.** No human pregnancy has happened in space, and nobody knows whether a third of Earth's weight is enough for a child. By 2180 the answer is known, and it was learned on real families. Who took that risk, and who paid them, belongs in the history.
+- **Pumps break.** On the space station, plain water pumps failed more than expected, and most faults were between systems and took long to track down. Good repairers are worth more than new machines, which is a strong living for a player.
+- **Boredom is a hazard.** Repeated food and too little real work wear crews down. Fresh lettuce is a morale supply, and a good noodle counter matters.
+- **Food needs land Ceres would have to build.** Feeding 1.5 million people from crops takes 60 to 75 square kilometres of lit growing area. That is why most people eat from the vats, and why a real vegetable shows money.
+
 ### Mars
 
 (Kash) Mars is the natural focus of the space race, so even small powers tried to get in, and it is the most multicultural place off Earth. India is there in a big way. Kash wants a fusion of Indian and southern Texan culture, in the spirit of The Expanse. Arabs, Indians, Americans, Chinese and Indonesians all have a real presence. The Japanese keep a few sparse, autonomous stations of their own.
