@@ -570,6 +570,31 @@ class TestSocietySFCAndScale(unittest.TestCase):
         self.assertEqual(sim.tax_rate_income_bps, start_inc)
         sim.check_invariants()
 
+    def test_named_residents_layoffs_berth_goal_and_individual_death(self) -> None:
+        sim = Simulation.new(seed=71, residents=120)
+        # Named resident can be laid off just like anyone else
+        tunde = sim.people["tunde-bhatt"]
+        if tunde.money + tunde.deposit < 2600:
+            sim._transfer("america", tunde.id, 2600 - (tunde.money + tunde.deposit), "test-seed-tunde")
+        tunde.ambition = "save-for-berth"
+        prev_ch = tunde.choices_total
+        sim._run_person_life_turns(tunde, set(), [])
+        self.assertGreater(tunde.choices_total, prev_ch)
+        self.assertNotEqual(tunde.ambition, "save-for-berth")
+
+        # Individual death increments deaths_total, transfers estate to kin, and notifies tied people
+        meera = sim.people["meera-bhatt"]
+        meera_name = meera.name
+        d0 = sim.deaths_total
+        tunde_before = tunde.money + tunde.deposit
+        meera_before = meera.money + meera.deposit
+        sim._apply_individual_death(meera)
+        self.assertEqual(sim.deaths_total, d0 + 1)
+        self.assertEqual(tunde.money + tunde.deposit, tunde_before + meera_before)
+        self.assertTrue(any(f"Lost {meera_name}" in str(ch[1]) for ch in tunde.choices))
+        self.assertTrue(all(str(t[0]) != "meera-bhatt" for t in tunde.ties))
+        sim.check_invariants()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2558,8 +2558,8 @@ class Simulation:
 
     def _run_person_life_turns(self, p: Person, owned_open: set[str], open_emps: list[Employer]) -> None:
         """Real state-changing weekly life turns: raises, quits, borrowing, ties, partnerships, dependents."""
-        # 1. Voluntary quit or move to higher-paying open post (never owners/written captains mid-voyage)
-        if p.employer and not p.written and p.id not in owned_open and p.sick_days == 0:
+        # 1. Voluntary quit or move to higher-paying open post (named residents live by the same rules!)
+        if p.employer and p.id not in owned_open and p.sick_days == 0 and p.doing != "away":
             cur_e = self.employers.get(p.employer)
             if cur_e and cur_e.status != "failed" and not cur_e.is_bank:
                 # Quit strained/hours-cut job if savings can cushion a search or better opening exists
@@ -2588,6 +2588,57 @@ class Simulation:
                     old_w = p.wage
                     p.wage += max(2, min(6, (cur_e.base_wage // 12)))
                     self._note_choice(p, f"Promoted with a raise at {cur_e.name} ({old_w} -> {p.wage} scrip/shift, skill {skill_lv}).")
+                    return
+
+        # 1b. Stated ambitions act (berth deposit or staying for ties, buying a bot, extra debt payoff)
+        wealth_now = p.money + p.deposit
+        if wealth_now > p.goal_peak_savings:
+            p.goal_peak_savings = wealth_now
+            p.goal_missed_logged = False
+        if p.ambition == "save-for-berth":
+            if wealth_now >= 2400:
+                anchor = next(((t, self.people.get(str(t[0]))) for t in p.ties if str(t[1]) in (_FAMILY_TIE_KINDS | _PATRON_TIE_KINDS) and int(t[2]) >= 25 and self.people.get(str(t[0])) is not None), None)
+                if anchor and self.rng.random() < 0.55:
+                    t, anc_p = anchor
+                    p.ambition = "move-up-ring"
+                    self._note_choice(p, f"Saved {wealth_now:,} scrip for a berth, but stayed on Ceres for {anc_p.name} ({t[1]}).")
+                    return
+                if p.money < 600 and p.deposit >= 600:
+                    p.deposit -= 600
+                    p.money += 600
+                po = self.employers.get("port-office")
+                if po and po.status != "failed" and self._transfer(p.id, "port-office", 600, "berth-deposit") == 600:
+                    po.revenue_month += 600
+                    p.ambition = "steady-living"
+                    self._note_choice(p, f"Paid a 600-scrip berth deposit at Port Office (savings {wealth_now:,}).")
+                    return
+            elif p.goal_peak_savings >= 600 and wealth_now < p.goal_peak_savings // 2 and not p.goal_missed_logged:
+                p.goal_missed_logged = True
+                self._note_choice(p, f"Fell back on berth savings ({wealth_now:,} vs {p.goal_peak_savings:,} peak).")
+                return
+        elif p.ambition == "buy-bot" and not p.owns_bot and wealth_now >= 1200:
+            if p.money < 900 and p.deposit >= 900:
+                p.deposit -= 900
+                p.money += 900
+            if p.money >= 900:
+                pring = PLACE_RING.get(p.home, "inner")
+                paid_b = self._route_local_spending(p.id, pring, 900, "bots", "bot-purchase", fallback_id="emeka-bots")
+                if paid_b >= 450:
+                    p.owns_bot = True
+                    p.ambition = "steady-living"
+                    self._note_choice(p, f"Bought a helper bot for {paid_b} scrip.")
+                    return
+        elif p.ambition == "pay-off-debt" and p.debt > 0 and wealth_now >= 400 and self.rng.random() < 0.25:
+            bank = self.banks.get(p.bank_id)
+            if bank and bank.status != "receivership":
+                paid_d = self._repay_loan_principal(p.id, bank.id, min(p.debt, 200), allow_savings=True)
+                if paid_d > 0:
+                    if p.debt == 0:
+                        p.ambition = "save-for-berth"
+                        p.credit_score = min(100, p.credit_score + 5)
+                        self._note_choice(p, f"Cleared final {paid_d} scrip debt to {bank.name}.")
+                    else:
+                        self._note_choice(p, f"Paid down {paid_d} scrip extra toward {bank.name} debt ({p.debt} left).")
                     return
 
         # 2. Emergency individual borrowing from named bank when cash & savings run dry
@@ -3780,6 +3831,55 @@ class Simulation:
                 self.departures_total += dep
                 self.expected_population -= dep
 
+        # Individual mortality (consistent with cohort aging & drug coverage; notifies every tied person)
+        for p in list(self.people.values()):
+            if p.age < 55 and not (p.on_drugs and p.drug_coverage < 0.6):
+                continue
+            base_m = 0.0004 if p.age < 65 else (0.0018 if p.age < 75 else 0.0055)
+            if p.on_drugs and p.drug_coverage < 0.6:
+                base_m += (0.6 - p.drug_coverage) * 0.003
+            if self.rng.random() < base_m:
+                self._apply_individual_death(p)
+
+    def _apply_individual_death(self, dead: Person) -> None:
+        old_name = dead.name
+        old_id = dead.id
+        self.deaths_total += 1
+        # Transfer estate to a living tied family member when present, else pass to heir keeping slot
+        kin = next(
+            (self.people.get(str(t[0])) for t in dead.ties if str(t[1]) in _FAMILY_TIE_KINDS and self.people.get(str(t[0])) is not None and str(t[0]) != old_id),
+            None,
+        )
+        if kin is not None and (dead.money + dead.deposit) > 0:
+            if dead.deposit > 0:
+                dead.money += dead.deposit
+                dead.deposit = 0
+            estate = dead.money
+            self._transfer(old_id, kin.id, estate, "estate-inheritance")
+            self._note_choice(kin, f"Inherited {estate:,} scrip from {old_name}.")
+        # Notify every living resident tied to the deceased and remove dead tie
+        for q in self.people.values():
+            if q.id == old_id or not q.ties:
+                continue
+            for idx_t in range(len(q.ties) - 1, -1, -1):
+                if str(q.ties[idx_t][0]) == old_id:
+                    tkind = str(q.ties[idx_t][1])
+                    q.ties.pop(idx_t)
+                    self._note_choice(q, f"Lost {old_name} ({tkind}).")
+        # Lease/household passes whole to a young heir (keeps total_population exact with len(people) + cohorts)
+        self.births_total += 1
+        dead.name = generate_name(self.rng)
+        dead.age = self.rng.randint(20, 25)
+        dead.health = 92
+        dead.sick_days = 0
+        dead.missed_meals = 0
+        dead.certs = []
+        dead.ties = []
+        dead.training_skill = None
+        dead.training_days_left = 0
+        dead.dependents = 0
+        self._emit("death", dead.home, [old_id], [], f"{old_name} died; household lease passed to {dead.name}.")
+
     def _run_yearly_aging_and_inheritance(self) -> None:
         for p in self.people.values():
             p.age += 1
@@ -3795,12 +3895,6 @@ class Simulation:
                     step = int(inh * (0.05 + self.rng.random() * 0.23))
                     if step > 0:
                         self.shares.flip_seriousness(c.account_id, step, to_serious=True)
-        older = [p for p in self.people.values() if not p.written and p.age >= 72]
-        if older and self.rng.random() < 0.25:
-            dead = older[0]
-            dead.age, dead.health = 22, 92
-            self._note_choice(dead, "Estate settled and passed whole to a young heir.")
-            self._emit("death", dead.home, [dead.id], [], f"{dead.name}'s household passed the lease to a young heir.")
 
     # ------------------------------------------------------------------
     # Labor Market, Dual Insolvency & Vital Monopoly Restructuring
@@ -3872,12 +3966,12 @@ class Simulation:
                     e.staff = max(0, e.staff - moved)
                     rem -= moved
                     cut += moved
-        # 2. Lay off individual non-written staff if more remains
+        # 2. Lay off individual staff if more remains (named residents follow the same rules as everyone else)
         if rem > 0:
             for p in self.people.values():
                 if rem <= 0:
                     break
-                if p.employer == e.id and not p.written and e.owner_id != p.id:
+                if p.employer == e.id and e.owner_id != p.id:
                     p.employer, p.wage, p.job_title, p.seeking, p.routine.work_place = None, 0, None, True, None
                     p.last_layoff_emp, p.last_layoff_day = e.id, self.day
                     e.staff = max(0, e.staff - 1)
