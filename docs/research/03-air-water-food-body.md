@@ -84,6 +84,6 @@ Growing all food from crops at 40-50 m2 each needs 60-75 km2. Plants for oxygen 
 | 100 m3 | 20 hours | 5 days |
 | 200 m3 (roomy ring) | 40 hours | 10 days |
 
-Carbon dioxide becomes the danger before low oxygen does. A pressure leak or fire is a different and much faster emergency. The 3% level is my marker for serious trouble, and needs a source.
+Carbon dioxide becomes the danger before low oxygen does. A pressure leak or fire is a different and much faster emergency. The US "immediately dangerous" level is 4%; see 03b for that and times to reach it.
 
 **Radiation.** At the planetary-surface limit of 0.9 mSv a day, a person reaches the 600 mSv career limit in under two years. Nobody can live a life near those limits, so homes must be buried or heavily shielded.

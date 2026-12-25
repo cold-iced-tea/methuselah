@@ -55,6 +55,19 @@ Earth is not one country (proposed; Kash undecided). The powers share a treaty p
 - A share is a **physical thing**, an old-fashioned certificate you can hold (Kash). It can change hands, and some have been gamed or lost, but parting with one is nearly unthinkable. A family would have to have lost everything (Kash).
 - **The duty clause** (Kash: keep it disputed, and let players settle it). In 2105 every share came with a duty: one shift a month keeping the station alive. It is still law. Checked-out families pay newcomers to work it for them. An old line says whoever does the duty holds the share, and nobody has settled what that means.
 
+### Water built it, the port keeps it
+
+(Kash agreed, 2026-12-24.) Ceres was settled for its ice and grew into the Belt's great port. Water matters as fuel. It is not scarce for drinking.
+
+- **Why ships stop.** Lifting water off Ceres costs very little, because its gravity is so weak. Dry places such as Vesta have no good source nearby.
+- **Why 1.5 million people live here.** Digging ice is mostly machine work. People live from what a port needs: repairs, crews, cargo, credit, insurance, contracts, news, clinics, lodging, and somewhere to spend pay.
+- **Who does not need it.** Mars has its own ice. By my calculation, lifting water from Mars to low orbit takes about 3.6 km/s, and sending it from Ceres to Mars takes about 2.9 km/s and 19 months, before slowing down at the other end. So Mars buys port services, ships and some cargo here, and little water.
+
+What follows (proposed):
+- **The fear.** Other asteroids have ice. If a rival opens a cheaper fuel stop, traffic can move, and Ceres can decline naturally.
+- **The water agreement** is about who fuels the Belt and on what terms, and whether America builds its own stop when it ends in 2181.
+- **Two kinds of rich.** The old families live off water. Newer money lives off the port. High fuel prices suit the first and drive ships away from the second, so they want different things from the council.
+
 ## A merchant republic
 
 (Kash) What's old is new again. Ceres is close to a Florence or a Venice: a merchant republic that runs on patronage, on who you know and how you climb.
@@ -79,17 +92,19 @@ From research/07c-trade-and-company-rule.md.
 - **An embargo fails at its weakest member.** Prussian towns stayed out of the 1388 embargo and won special trading terms. If Ceres ever cuts off water, somebody will be offered a private deal.
 - **Paying people to leave.** Norilsk's renewal plan has money set aside for moving citizens away. A company that offers you a ticket out is telling you something about the future.
 
-### The families pay for the games
+### Why the families might pay for the games
 
-(Kash) The ultra-wealthy families splurge, and Ceres needs them to. They are close to Roman senators: they sponsor big events and games, and that spending keeps the economy moving.
+(Kash) The ultra-wealthy families should splurge, and Ceres needs them to, much as Roman senators sponsored games and events. But this should not be hard-coded. If the families hoard, that may be a sign the simulation is too coarse to give them any pressure to spend.
 
-Proposed ways this works:
-- **They spend because their rivals do.** Giving is how a family gets a name, a following and weight in the council. A family that stops giving is talked about, then forgotten.
-- **The crowd expects it.** A generous year sets next year's floor. Cutting back is read as weakness or contempt.
-- **Some ruin themselves.** A family can borrow to put on games it cannot afford. When it fails, a company buys the debt and gets the vote with it. This is one way serious families turn into checked-out ones.
-- **The money lands on real people.** Riggers, cooks, performers, athletes, costume makers, bookmakers, medics, cleaners and the noodle counter by the arena all get paid. A festival is the best week of the year for a newcomer looking for work.
-- **It buys quiet.** Games in a hungry year can calm people, or insult them. Both should be able to happen.
-- **Players can use it.** Compete, cater, bet, fix a match, build the stage, or sponsor one small event and be noticed by people who matter.
+So the world models the pressures, and the spending has to come out of them. Proposed pressures:
+- **Followers can leave.** People stay with a house because it gives work, help and occasions. If it gives little, they and their votes drift to a rival.
+- **Standing fades.** It rests on what people have seen a house do. It affects marriages, credit, posts and who takes its side.
+- **Rivals keep moving.** A house can lose ground by standing still.
+- **Heirs want things.** The young are bored, and long-lived elders keep hold of the money.
+- **Being visibly rich among hungry people is dangerous.** It brings anger, strikes and talk of taxes.
+- **Money has uses.** Homes, staff, grown food, drugs, ventures, buying debts and votes, public works, games, or leaving. Hoarding is allowed, and carries its own risks.
+
+Games may appear as one answer among several. Misers, builders and gamblers should all exist. If games never appear, we learn why, and do not force them.
 
 ## How the world starts
 
@@ -203,6 +218,9 @@ From research/03-air-water-food-body.md, with my calculations.
 - **Pumps break.** On the space station, plain water pumps failed more than expected, and most faults were between systems and took long to track down. Good repairers are worth more than new machines, which is a strong living for a player.
 - **Boredom is a hazard.** Repeated food and too little real work wear crews down. Fresh lettuce is a morale supply, and a good noodle counter matters.
 - **Food needs land Ceres would have to build.** Feeding 1.5 million people from crops takes 60 to 75 square kilometres of lit growing area. That is why most people eat from the vats, and why a real vegetable shows money.
+- **Water is not scarce on Ceres for living.** Good recycling loses very little. The fight over water is about propellant, exports and who decides, so nobody is thirsty and everyone still depends on the people who hold it.
+- **Seven metres of ice is a roof.** That is roughly what a lifetime of safety from radiation takes. A window on the sky is therefore the most expensive thing a house can own.
+- **Biosphere 2 is the warning about people.** Eight volunteers split into two camps, reportedly within six months, over whether to keep to the plan or let in outside food. Every sealed outpost should have its version of that argument.
 
 ### Mars
 
