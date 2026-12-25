@@ -167,12 +167,18 @@ From research/07e-comparison.md, answers that very different societies reached f
 - **Coordinated is not the same as commanded.** Bali's water ran through temples that were central and did not rule. So water does not force a tyranny on Ceres. Someone chose the current arrangement, and players could choose another.
 - **Ruler and people against the elite (Jia, Roland and Xie on China, from the abstract only).** A strong ruler may gain by raising ordinary people, because it weakens the great families. This is a road to power on Ceres: a player who wins over the voteless majority against the founding families. The danger is what that player becomes.
 
-From research/07f-imperial-china.md, part one (more to come):
+From research/07f-imperial-china.md. Kash named China as the example of a structure outlasting its rulers:
 
 - **Failure is a sign anyone can read.** Floods and strange stars were taken as warnings that a ruler was slipping, and officials used them to argue for change. On a station the signs would be practical: stale air, short water, a lock that fails. A council that lets the air go bad loses more than comfort. Who gets to say what a failure means is a power of its own.
 - **Whoever sets the calendar claims the world.** Using the Ming calendar was a test of loyalty. Shift clocks, dates and launch windows can do the same between Ceres, Mars and Earth.
 - **An open door can make its winners weak.** Exams let commoners in and broke the great families' hold. On one study's account the new officials were also easier to replace, and were purged more often. If Ceres opens its posts by certificate, able newcomers rise, and each of them can be swapped out by whoever does the hiring. Old families are corrupt, and also harder to push around.
 - **The failed candidates.** Licensed scholars far outnumbered the posts. A certificate system on Ceres would leave many trained, proud people with nowhere to go.
+- **The great families always grow back.** On Jia, Roland and Xie's account each dynasty began steady. Then over generations the ruler weakened, the elite grew, land gathered in few hands, government stopped working, and it fell. Ceres in 2180 is late in that cycle. A player who takes over starts a new turn of it, and has to face the same drift.
+- **What survives is the clerks, the law and the teachers.** The Ming denounced the Mongols in public and quietly kept much of their legal practice. So a takeover of Ceres changes who sits on the council. The people who run the air rota, the share register and the certificates are still there next morning, and the new ruler needs them.
+- **How to hold a distant place.** Move officials every three or four years. Keep more trained people than posts. Forbid officials to buy land or take gifts where they serve. Send inspectors who are punished harder than those they inspect. Let ordinary people go over an official's head. Each rule names the cheating it was meant to stop, and each is a way in for a player.
+- **Our distance is a different kind.** A message crosses the solar system in minutes or hours, and a person takes months. The center can know everything and still be unable to act. Expect orders that are heard and ignored, and officials who say they are complying.
+- **The drum.** Anyone could beat a drum at the palace gate to reach the emperor. One clerk got no answer about a flood and hanged himself beneath it, and his district's tax was cut. Ceres should have one public way to be heard that nobody can quietly close, and people desperate enough to use it.
+- **What the state leaves to families.** The Ming state ran few schools and was thin on the ground, so wealthy lineages taught, settled disputes and kept the deeds. Whoever does this on Ceres is owed something by everyone.
 
 ### Mars
 
