@@ -1,0 +1,596 @@
+"""Plain English to commands, by rules. No AI.
+
+`parse` returns one of
+    {"cmd": {...}}                 a command for Game
+    {"open": "map"}                a page to show
+    {"fail": "...", "choices": []} what was not understood, with the nearest things that would work
+
+It only looks at the state the client already has, so a failure cannot hint at anything hidden.
+"""
+
+from __future__ import annotations
+
+import difflib
+import re
+from typing import TYPE_CHECKING, Any
+
+from methuselah.play import view, voice
+
+if TYPE_CHECKING:
+    from methuselah.play.game import Game
+
+YES = {"yes", "y", "ok", "okay", "sure", "do it", "yes please", "agreed", "deal", "confirm", "go ahead", "fine", "yep", "yeah", "i do", "i agree"}
+NO = {"no", "n", "nope", "cancel", "never mind", "nevermind", "no thanks", "not now", "don't", "stop"}
+PAGES = {
+    "map": "map", "people": "people", "who do i know": "people", "contacts": "people", "work": "work", "jobs": "work", "skills": "work",
+    "courses": "work", "money": "money", "ledger": "money", "board": "boards", "boards": "boards", "notices": "boards",
+    "read the board": "boards", "noticeboard": "boards", "promises": "promises", "contracts": "promises", "journal": "journal",
+    "history": "journal", "notes": "journal", "what do i know": "journal", "help": "help", "feedback": "feedback",
+}
+STOPWORDS = set("a an the to at in on of for from my me i some and with that this it is are up over please now then go into".split())
+QUESTION = re.compile(
+    r"^(?:who|what|whats|what's|where|wheres|where's|when|why|how|how's|hows|is|are|am|do|does|did|can|could|would|will|any|heard|have|has|should|got)\b")
+LEADIN = re.compile(
+    r"^(?:(?:ok|okay|well|so|then|now|and|please|just)\b[ ,]*)*"
+    r"(?:(?:i(?:'d| would)? (?:want|like|need|wish) to|i(?:'ll| will| shall)|i(?:'m| am) going to|let(?:'s| us| me)|can i|could i|may i|try to|i)\s+)?")
+NUM = {"a": 1, "an": 1, "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+       "twelve": 12, "half": 0.5}
+TOPICS = {
+    "work": "is there any work going?", "jobs": "is there any work going?", "a job": "is there any work going?", "job": "is there any work going?",
+    "themselves": "who are you?", "herself": "who are you?", "himself": "who are you?", "her": "who are you?", "him": "who are you?",
+    "them": "who are you?", "gossip": "heard any gossip?", "news": "heard any gossip?", "prices": "what do things cost here?",
+    "food": "what do things cost here?", "ships": "what ships are in port?", "bunks": "how much is a bunk?", "earth": "what do you know about Earth?",
+    "copies": "what do you think about copies?", "home": "where are you from?", "heirs": "how do I register an heir?",
+}
+PLACE_WORDS = {
+    "docks": "docks-concourse", "dock": "docks-concourse", "concourse": "docks-concourse", "counter": "wanjiru-counter",
+    "noodle counter": "wanjiru-counter", "noodles": "wanjiru-counter", "hall": "hiring-hall", "yard": "repair-yard", "clinic": "clinic-spinning-ward",
+    "ward": "clinic-spinning-ward", "registry": "civic-registry", "plaza": "middle-rings-plaza", "exchange": "claims-exchange",
+    "claims": "claims-exchange", "berth": "berth-14", "tram": "tram-gate-occator", "port office": "port-office",
+}
+
+
+def words_of(text: str) -> list[str]:
+    return [w for w in re.findall(r"[a-z0-9']+", text.lower().replace("\u2019", "'")) if w not in STOPWORDS]
+
+
+def _score(asked: list[str], have: str) -> float:
+    """How much of what was typed is found in `have`, allowing plurals and small typing slips."""
+    pool = {re.sub(r"'s$", "", w) for w in words_of(have)}
+    hits = 0.0
+    for w in asked:
+        w = re.sub(r"'s$", "", w)
+        if w in pool or w.rstrip("s") in pool or w + "s" in pool:
+            hits += 1
+        elif len(w) > 3 and any(p.startswith(w) or w.startswith(p) for p in pool if len(p) > 3):
+            hits += 0.8
+        elif len(w) > 3 and difflib.get_close_matches(w, pool, 1, 0.84):
+            hits += 0.7
+    return hits / max(1, len(asked))
+
+
+def minutes_in(text: str) -> int | None:
+    """'2 hours', 'half an hour', 'an hour and a half', '90m'."""
+    t = text.lower().strip()
+    if re.search(r"\bhalf an? hour\b", t) and not re.search(r"\d", t):
+        return 30
+    total = 0.0
+    for num, unit in re.findall(r"(\d+(?:\.\d+)?(?=\s*[a-z])|\b(?:" + "|".join(NUM) + r")(?=\s))\s*(d(?:ays?)?|h(?:ours?|rs?)?|m(?:in(?:ute)?s?)?)\b", t):
+        n = float(num) if num[0].isdigit() else float(NUM[num])
+        total += n * {"d": 1440, "h": 60, "m": 1}[unit[0]]
+    if total and re.search(r"\band a half\b", t):
+        total += 30
+    return int(total) or None
+
+
+def clock_in(text: str) -> str | None:
+    """A time of day as HH:MM, with 'tomorrow' kept in front."""
+    t = text.lower()
+    for word, at in (("midnight", "00:00"), ("noon", "12:00"), ("midday", "12:00"), ("lunch", "12:00"), ("this evening", "18:00"),
+                     ("evening", "18:00"), ("tonight", "20:00"), ("afternoon", "14:00"), ("morning", "07:00")):
+        if re.search(rf"\b{word}\b", t):
+            return ("tomorrow " if "tomorrow" in t else "") + at
+    m = re.search(r"\b(\d{1,2})(?::(\d\d))?\s*(am|pm|o'clock)?\b", t)
+    if not m:
+        return "tomorrow 07:00" if "tomorrow" in t else None
+    h, mi = int(m.group(1)), int(m.group(2) or 0)
+    if m.group(3) == "pm" and h < 12:
+        h += 12
+    if m.group(3) == "am" and h == 12:
+        h = 0
+    if h > 23 or mi > 59:
+        return None
+    return ("tomorrow " if "tomorrow" in t else "") + f"{h:02d}:{mi:02d}"
+
+
+class Parser:
+    def __init__(self, text: str, game: Game) -> None:
+        self.raw = text.strip()
+        self.g = game
+        self.s = game.state
+        self.low = re.sub(r"\s+", " ", self.raw.lower().replace("\u2019", "'")).strip()
+        self.bare = self.low.rstrip(" .!?")
+        self.t = LEADIN.sub("", self.bare, count=1).strip() or self.bare
+
+    # ---------- finding things ----------
+
+    def person(self, text: str) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+        """(the one meant, everyone it could be)."""
+        who = text.strip().lower()
+        folk = self.s["people"]
+        if who in ("her", "she", "him", "he", "them", "they", "it", "someone", "somebody", "anyone"):
+            now = next((p for p in folk if p["ref"] == self.g.partner), None)
+            if now:
+                return now, [now]
+            want = {"her": "she", "she": "she", "him": "he", "he": "he"}.get(who)
+            from methuselah.play.words import pronouns
+
+            fits = [p for p in folk if want is None or pronouns(p["about"])[0] == want]
+            return (fits[0] if len(fits) == 1 else None), fits
+        ask = words_of(who)
+        if not ask:
+            return None, []
+        ranked = []
+        for p in folk:
+            sc = _score(ask, " ".join([p["label"], p.get("job") or "", p.get("aka") or ""])) + 0.3 * _score(ask, p["about"])
+            if sc >= 0.29:
+                ranked.append((sc, p))
+        ranked.sort(key=lambda x: -x[0])
+        if not ranked:
+            return None, []
+        best = ranked[0][0]
+        top = [p for sc, p in ranked if sc >= best - 0.05]
+        return (top[0] if len(top) == 1 else None), top
+
+    def split_person(self, text: str) -> tuple[dict[str, Any] | None, str]:
+        """Find a person at the start of `text` and return the rest."""
+        toks = text.split()
+        for n in range(min(6, len(toks)), 0, -1):
+            head = " ".join(toks[:n]).strip(",:")
+            if n > 1 and toks[n - 1] in ("about", "if", "whether", "that", "what", "where", "how", "for", "to", "who", "when", "why", "is"):
+                continue
+            if head in ("the", "a", "an", "about", "for", "to") or not words_of(head):
+                continue
+            p, many = self.person(head)
+            if p is None and len(many) > 1 and n == 1:
+                continue
+            if p and _score(words_of(head), " ".join([p["label"], p.get("job") or "", p.get("aka") or "", p["about"], "her him them she he they it"])) >= 0.75:
+                return p, " ".join(toks[n:]).strip(" ,:")
+        return None, text
+
+    def places(self) -> list[dict[str, Any]]:
+        if not hasattr(self, "_places"):
+            here = self.s["place"]["id"]
+            self._places = [view.place_line(self.g.eng, p, here, self.g.engine_now()) for p in sorted(view.known_place_ids(self.g.eng))]
+        return self._places
+
+    def place(self, text: str) -> tuple[str | None, list[dict[str, Any]]]:
+        t = re.sub(r"^(?:the|my|to|over to|back to)\s+", "", text.strip().lower())
+        bunk = self.s["me"]["bunk"]["place_id"]
+        if re.fullmatch(r"(?:home|bunk|pod|bed|room|my (?:bunk|pod|bed|room)|back home)", t):
+            return bunk, []
+        known = {p["id"]: p for p in self.places()}
+        ask = words_of(t)
+        if not ask:
+            return None, []
+        ranked = sorted(((_score(ask, p["name"]), p) for p in known.values()), key=lambda x: (-x[0], x[1]["walk"] or 0))
+        best = ranked[0][0]
+        top = [p for sc, p in ranked if sc == best and sc >= 0.6]
+        if len(top) == 1:
+            return top[0]["id"], []
+        if t in PLACE_WORDS and PLACE_WORDS[t] in known:
+            return PLACE_WORDS[t], []
+        for w in ask:
+            if w in PLACE_WORDS and PLACE_WORDS[w] in known and (not top or PLACE_WORDS[w] in {p["id"] for p in top}):
+                return PLACE_WORDS[w], []
+        return None, top
+
+    def offer(self, text: str, kinds: tuple[str, ...] | None = None, floor: float = 0.6) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+        pool = [o for o in self.s["offers"] if kinds is None or o["kind"] in kinds]
+        ask = [w for w in words_of(text) if w not in ("take", "job", "work", "shift", "buy", "order", "do", "start", "something", "one")]
+        if not ask:
+            return (pool[0] if len(pool) == 1 else None), pool
+        ranked = sorted(((_score(ask, o["title"] + " " + o["note"][:80]), o) for o in pool), key=lambda x: -x[0])
+        top = [o for sc, o in ranked if sc >= floor and sc >= ranked[0][0] - 0.05]
+        return (top[0] if len(top) == 1 else None), top
+
+    # ---------- answers ----------
+
+    @staticmethod
+    def do(verb: str, **kw: Any) -> dict[str, Any]:
+        return {"cmd": {"do": verb, **kw}}
+
+    def go_choice(self, p: dict[str, Any]) -> dict[str, Any]:
+        return {"text": f"Go to {p['name']}", "cmd": {"do": "move", "place": p["id"]}}
+
+    def offer_choice(self, o: dict[str, Any]) -> dict[str, Any]:
+        return {"text": o["title"], "cmd": {"do": "offer", "key": o["key"]}}
+
+    def talk_choice(self, p: dict[str, Any], topic: str = "hello", text: str | None = None) -> dict[str, Any]:
+        name = p["label"] if p["met"] else p["label"][:1].lower() + p["label"][1:]
+        return {"text": text or f"Talk to {name}", "cmd": {"do": "talk", "ref": p["ref"], "topic": topic}}
+
+    def fail(self, why: str, choices: list[dict[str, Any]] | None = None) -> dict[str, Any]:
+        return {"fail": why, "choices": (choices if choices is not None else self.nearest())[:5]}
+
+    def nearest(self) -> list[dict[str, Any]]:
+        """The things that would work, closest to what was typed first."""
+        pool = [self.offer_choice(o) for o in self.s["offers"] if o["ok"]]
+        pool += [self.go_choice(p) for p in self.places() if not p["id"] == self.s["place"]["id"]]
+        pool += [self.talk_choice(p) for p in self.s["people"]]
+        pool += [{"text": "Wait an hour", "cmd": {"do": "wait", "for": "1h"}}, {"text": "Look around", "cmd": {"do": "look"}}]
+        ask = words_of(self.t)
+        ranked = sorted(pool, key=lambda c: -(_score(ask, c["text"]) + 0.4 * difflib.SequenceMatcher(None, self.t, c["text"].lower()).ratio()))
+        return ranked[:4]
+
+    def talk(self, p: dict[str, Any], topic: str, act: str | None = None) -> dict[str, Any]:
+        cmd = {"do": "talk", "ref": p["ref"], "topic": topic}
+        if act:
+            cmd["act"] = act
+        return {"cmd": cmd}
+
+    def partner(self) -> dict[str, Any] | None:
+        p = next((x for x in self.s["people"] if x["ref"] == self.g.partner), None)
+        return p or (self.s["people"][0] if len(self.s["people"]) == 1 else None)
+
+    def no_one(self, name: str, many: list[dict[str, Any]], topic: str = "hello") -> dict[str, Any]:
+        if many:
+            return self.fail("Who do you mean?", [self.talk_choice(p, topic) for p in many])
+        if not self.s["people"]:
+            return self.fail("There is nobody here to talk to.", [self.go_choice(p) for p in self.s["place"]["exits"]])
+        return self.fail(f"I do not see \u201c{name}\u201d here." if name else "Who do you want to talk to?",
+                         [self.talk_choice(p, topic) for p in self.s["people"]])
+
+    # ---------- the rules ----------
+
+    def parse(self) -> dict[str, Any]:
+        t, g = self.t, self.g
+        if g.pending:
+            if self.bare in YES or t in YES:
+                return self.do("confirm", said=self.raw)
+            if self.bare in NO or t in NO:
+                return self.do("cancel")
+        if g.resting and re.match(r"^(?:stop|get up|wake|stop waiting|stop sleeping)\b", t):
+            return self.do("stop")
+        quoted = re.match(r"^(?:say\s+)?[\"\u201c'](.+?)[\"\u201d']?$", self.raw, re.IGNORECASE)
+        if quoted and self.raw[:1] in "\"\u201c's":
+            return self._speak(quoted.group(1))
+        if t in PAGES:
+            return {"open": PAGES[t]}
+        for rule in (self.r_look, self.r_page, self.r_skip, self.r_sleep, self.r_wait, self.r_end_talk, self.r_ask, self.r_promise, self.r_pay,
+                     self.r_deliver, self.r_quit, self.r_go, self.r_work, self.r_buy, self.r_do):
+            out = rule(t)
+            if out is not None:
+                return out
+        return self.r_rest(t)
+
+    def r_look(self, t: str) -> dict[str, Any] | None:
+        if re.fullmatch(r"(?:l|look|look around(?: here)?|where am i|look about|who(?: is|'s) (?:here|around)|examine (?:the )?(?:room|place))", t):
+            return self.do("look")
+        return None
+
+    def r_page(self, t: str) -> dict[str, Any] | None:
+        m = re.fullmatch(r"(?:open|show|see|check|read|view|look at)(?: me)?(?: the| my)? (.+)", t)
+        if m and m.group(1) in PAGES:
+            return {"open": PAGES[m.group(1)]}
+        if re.match(r"^how much (?:money|scrip) do i", self.bare) or self.bare in ("am i broke",):
+            return {"open": "money"}
+        return None
+
+    def r_skip(self, t: str) -> dict[str, Any] | None:
+        if not re.match(r"^(?:skip|fast forward)\b", t):
+            return None
+        if "need" in t or "something" in t:
+            return self.do("skip", to="need")
+        if re.search(r"appoint|next|meeting", t):
+            return self.do("skip", to="next")
+        if "hour" in t:
+            return self.do("skip", to="hour")
+        return self.do("skip", to="end")
+
+    def r_sleep(self, t: str) -> dict[str, Any] | None:
+        m = re.match(r"^(?:go (?:back )?to (?:sleep|bed)|sleep|get some (?:sleep|rest)|turn in|nap|rest)\b(.*)$", t)
+        if not m or "wait" in t:
+            return None
+        rest = m.group(1)
+        n = minutes_in(rest)
+        if n:
+            from methuselah.clock import add_duration, parse_sim_time
+
+            until = parse_sim_time(add_duration(self.g.engine_now(), minutes=n)).strftime("%H:%M")
+            return self.do("sleep", until=until)
+        at = clock_in(rest) if rest.strip() else None
+        return self.do("sleep", **({"until": at.replace("tomorrow ", "")} if at else {}))
+
+    def r_wait(self, t: str) -> dict[str, Any] | None:
+        m = re.match(r"^(?:wait|pass (?:the |some )?time|kill (?:some )?time|hang (?:around|about)|sit (?:here|around|a while)|stay(?: here)?|do nothing)\b(.*)$", t)
+        if not m:
+            return None
+        rest = m.group(1).strip()
+        if re.search(r"\bwith\b", rest) and self.partner():
+            return None
+        if re.search(r"\b(?:shift|work)\b", rest):
+            if self.s.get("shift"):
+                return self.do("wait", **{"for": "shift"})
+            due = next((d for d in self.s["due"] if d["kind"] == "job"), None)
+            if due:
+                return self.do("skip", to="next")
+            jobs = [self.offer_choice(o) for o in self.s["offers"] if o["kind"] == "work" and o["ok"]]
+            return self.fail("You have no shift to wait for. A shift starts when you take it.", jobs or None)
+        if re.search(r"\b(?:appointment|meeting|promise|she comes|he comes|they come)\b", rest):
+            return self.do("skip", to="next")
+        if "something" in rest or "needed" in rest:
+            return self.do("skip", to="need")
+        n = minutes_in(rest)
+        if n:
+            return self.do("wait", **{"for": f"{n}m"})
+        if rest:
+            opens = re.search(r"\bopens?\b", rest)
+            at = clock_in(rest)
+            if at:
+                return self.do("wait", until=at)
+            if re.fullmatch(r"(?:a (?:bit|while|moment|minute)|here|around)", rest):
+                return self.do("wait", **{"for": "15m"})
+            why = "I can wait for a length of time or until a time of day."
+            if opens:
+                why = "I can wait until a time of day. Opening hours are on the map."
+            return self.fail(why, self.wait_choices())
+        return self.fail("How long?", self.wait_choices())
+
+    def wait_choices(self) -> list[dict[str, Any]]:
+        out = [{"text": x, "cmd": {"do": "wait", "for": y}} for x, y in (("Wait 15 minutes", "15m"), ("Wait an hour", "1h"), ("Wait 3 hours", "3h"))]
+        if self.s["due"]:
+            out.append({"text": "Wait until my next appointment", "cmd": {"do": "skip", "to": "next"}})
+        return out
+
+    def r_end_talk(self, t: str) -> dict[str, Any] | None:
+        if re.match(r"^(?:bye|goodbye|good night|farewell|see you|say (?:good)?bye|say good night|end (?:the )?(?:talk|conversation))\b", t):
+            p = self.partner()
+            return self.talk(p, "goodbye", "say_goodbye") if p else self.no_one("", [])
+        return None
+
+    def r_ask(self, t: str) -> dict[str, Any] | None:
+        m = re.match(r"^(ask|tell|talk|speak|chat|greet|say hello|say hi|hello|hi|hey|good morning|good evening|thank|thanks|joke|comfort|sit with|sit quietly|"
+                     r"invite|threaten|insult|question|say)\b(.*)$", t)
+        if not m:
+            return None
+        verb, rest = m.group(1), m.group(2).strip(" ,")
+        rest = re.sub(r"^(?:to|with)\s+", "", rest)
+        if verb == "say":
+            said = re.sub(r"^\s*say\s+", "", self.raw, flags=re.IGNORECASE)
+            to = re.search(r"\s+to\s+([\w' ]+)$", said)
+            if to:
+                p, _ = self.person(to.group(1))
+                if p:
+                    return self.talk(p, said[: to.start()])
+            return self._speak(said)
+        if verb == "joke" or t.startswith(("tell a joke", "make a joke")):
+            p = self.split_person(rest)[0] or self.partner()
+            return self.talk(p, "", "joke") if p else self.no_one("", [])
+        p, tail = self.split_person(rest)
+        if p is None:
+            now = self.partner()
+            name = re.split(r"\b(?:about|if|whether|that|what|where|how|for|to|who|when|why)\b", rest)[0].strip()
+            if name and name not in ("me",) and not (now and verb in ("tell", "say")):
+                one, many = self.person(name)
+                if one is None and (many or verb in ("ask", "talk", "speak", "chat", "greet")):
+                    topic = rest[len(name):].strip()
+                    return self.no_one(name, many, self.topic(topic) if topic else "hello")
+                p, tail = one or now, rest[len(name):].strip()
+            else:
+                p, tail = now, rest
+        if p is None:
+            return self.no_one("", self.s["people"] if len(self.s["people"]) > 1 else [])
+        acts = {"comfort": "comfort", "sit with": "sit_quietly", "sit quietly": "sit_quietly", "invite": "invite", "threaten": "threaten", "insult": "insult"}
+        if verb in acts:
+            return self.talk(p, self._tail_raw(tail), acts[verb])
+        if verb in ("greet", "say hello", "say hi", "hello", "hi", "hey", "good morning", "good evening", "thank", "thanks"):
+            return self.talk(p, self._tail_raw(tail) if len(tail) > 3 else ("Thank you." if verb.startswith("thank") else "hello"))
+        if verb == "tell":
+            if re.match(r"^(?:a |the )?joke", tail):
+                return self.talk(p, "", "joke")
+            note = self.note(tail)
+            if note:
+                return self.do("tell", ref=p["ref"], note=note)
+            body = re.sub(r"^(?:that|about)\s+", "", self._tail_raw(tail))
+            return self.talk(p, body, "tell") if body else self.fail(f"What do you want to tell {p['label']}?", [])
+        if not tail:
+            return self.talk(p, "hello")
+        return self.talk(p, self.topic(tail), "ask")
+
+    def note(self, tail: str) -> str | None:
+        ask = words_of(re.sub(r"^(?:that|about)\s+", "", tail))
+        if len(ask) < 2:
+            return None
+        best = max(((_score(ask, n["text"]), n["id"]) for n in self.s["notes"]), default=(0, ""))
+        return best[1] if best[0] >= 0.75 else None
+
+    def topic(self, tail: str) -> str:
+        m = re.match(r"^about\s+((?:the |a |any |some )?(.+))$", tail)
+        if m:
+            key = m.group(2).strip()
+            for label, ask, _ in voice.ASK_ALWAYS:
+                if key == label.lower():
+                    return ask
+            return TOPICS.get(key) or TOPICS.get(key.rstrip("s")) or f"tell me about {self._tail_raw(m.group(1))}"
+        if re.match(r"^who (?:s?he|they) (?:is|are)$", tail):
+            return "who are you?"
+        m = re.match(r"^for\s+(.+)$", tail)
+        if m:
+            key = re.sub(r"^(?:a|some|any)\s+", "", m.group(1))
+            return TOPICS.get(key) or f"can I get {self._tail_raw(m.group(1))}?"
+        body = self._tail_raw(re.sub(r"^(?:if|whether)\s+", "", tail))
+        return body if body.endswith("?") else body + "?"
+
+    def _tail_raw(self, tail: str) -> str:
+        """The end of what was typed, in the player's own capitals."""
+        if tail and self.bare.endswith(tail):
+            stop = len(self.raw.rstrip(" .!?"))
+            return re.sub(r"\s+", " ", self.raw)[stop - len(tail): stop] if "  " not in self.raw else tail
+        return tail
+
+    def r_promise(self, t: str) -> dict[str, Any] | None:
+        m = re.match(r"^promise\s+(.+)$", t)
+        if not m:
+            return None
+        p, tail = self.split_person(m.group(1))
+        p = p or self.partner()
+        if p is None:
+            return self.no_one("", [])
+        tail = re.sub(r"^(?:to|that|i will|i'll)\s+", "", tail)
+        due = None
+        d = re.search(r"\s+(?:by|before|at)\s+(tomorrow.*|\d{1,2}(?::\d\d)?\s*(?:am|pm)?|noon|midnight|tonight)$", tail)
+        if d:
+            due = clock_in(d.group(1))
+        return self.do("promise", ref=p["ref"], text=self._tail_raw(tail), **({"due": due} if due else {}))
+
+    def r_pay(self, t: str) -> dict[str, Any] | None:
+        m = re.match(r"^(?:pay|give|lend|tip|hand)\b\s*(.*)$", t)
+        if not m:
+            m2 = re.match(r"^(?:rent|book|get|buy)\b.*\b(?:bunk|bed|pod|nights?)\b", t)
+            if not m2:
+                return None
+            rest = t
+        else:
+            rest = m.group(1)
+        if re.search(r"\b(?:bunk|nights?|rent|pod|lodging|bed)\b", rest):
+            o = next((x for x in self.s["offers"] if x["kind"] == "lodging"), None)
+            if o is None:
+                b = self.s["me"]["bunk"]
+                return self.fail(f"You pay for your bunk at {b['place']}.", [{"text": f"Go to {b['place']}", "cmd": {"do": "move", "place": b["place_id"]}}])
+            n = re.search(r"\b(\d+|" + "|".join(k for k in NUM if k != "half") + r")\b(?= nights?| more)", rest)
+            nights = (int(n.group(1)) if n.group(1).isdigit() else int(NUM[n.group(1)])) if n else 1
+            return self.do("offer", key=o["key"], nights=max(1, nights))
+        if re.search(r"\bparcel|package\b", rest):
+            return self.do("deliver")
+        n = re.search(r"\b(\d+)\b(?:\s*scrip)?", rest)
+        if not n:
+            one, many = self.offer(rest)
+            if one and one["cost"]:
+                return self.do("offer", key=one["key"])
+            return self.fail("Pay whom, and how much? For example: give her 10 scrip.", [self.offer_choice(o) for o in many if o["cost"]] or None)
+        reason = re.search(r"\bfor\s+(.+)$", rest)
+        name = re.sub(r"\b(?:for\s+.+|scrip|to|\d+)\b", " ", rest).strip()
+        p, many = self.person(name) if name else (self.partner(), [])
+        if p is None:
+            return self.no_one(name, many)
+        return self.do("pay", ref=p["ref"], amount=int(n.group(1)), **({"for": self._tail_raw(reason.group(1))} if reason else {}))
+
+    def r_deliver(self, t: str) -> dict[str, Any] | None:
+        if not re.match(r"^(?:deliver|hand over|drop off|drop)\b", t):
+            return None
+        here = self.s["place"]["id"]
+        jobs = [j for j in self.s["jobs"] if j["kind"] == "delivery"]
+        if any(j["to_id"] == here for j in jobs):
+            return self.do("deliver")
+        if jobs and jobs[0]["to_id"]:
+            return self.fail(f"It goes to {jobs[0]['to']}.", [{"text": f"Go to {jobs[0]['to']}", "cmd": {"do": "move", "place": jobs[0]["to_id"]}}])
+        one, _ = self.offer("parcel delivery", ("work",), 0.4)
+        return self.do("offer", key=one["key"]) if one else self.fail("You have nothing to deliver.")
+
+    def r_quit(self, t: str) -> dict[str, Any] | None:
+        if re.match(r"^(?:quit|resign|give up|leave (?:my |the )?(?:shift|job|work)|stop work|walk off|clock off|finish early)\b", t):
+            return self.do("quit") if self.s["jobs"] else self.fail("You have no job to give up.")
+        return None
+
+    def r_go(self, t: str) -> dict[str, Any] | None:
+        m = re.match(r"^(?:go|walk|head|travel|run|move|return|visit|get to|take me|leave for|come|make my way|enter|follow the way)\b\s*(.*)$", t)
+        if m:
+            dest = re.sub(r"^(?:on |over |back |down |up |across )*(?:to |into |for |toward |towards )?", "", m.group(1)).strip()
+            if not dest or dest in ("out", "outside", "somewhere", "away"):
+                return self.fail("Where to?", [self.go_choice(p) for p in self.s["place"]["exits"]])
+            pid, many = self.place(dest)
+            if pid:
+                return self.do("move", place=pid)
+            p, _ = self.person(dest)
+            if p:
+                return self.talk(p, "hello")
+            if many:
+                return self.fail("Which one?", [self.go_choice(x) for x in many])
+            return self.fail(f"I do not know a place called \u201c{dest}\u201d.", self._near_places(dest))
+        if re.fullmatch(r"(?:leave|exit|go out|home)", t):
+            if t == "home":
+                return self.do("move", place=self.s["me"]["bunk"]["place_id"])
+            return self.fail("Where to?", [self.go_choice(p) for p in self.s["place"]["exits"]])
+        return None
+
+    def _near_places(self, dest: str) -> list[dict[str, Any]]:
+        rows = sorted((p for p in self.places() if p["id"] != self.s["place"]["id"]),
+                      key=lambda p: (-difflib.SequenceMatcher(None, dest, p["name"].lower()).ratio(), p["walk"] or 0))
+        return [self.go_choice(p) for p in rows[:4]]
+
+    def r_work(self, t: str) -> dict[str, Any] | None:
+        if not re.match(r"^(?:work|start work|get to work|take|accept|do the|sign up|sign on|apply|pick up|start)\b", t):
+            return None
+        jobs = ("work", "ship")
+        if self.s.get("shift") and re.fullmatch(r"(?:work|start work|get to work|keep working|work my shift)", t):
+            return self.do("wait", **{"for": "shift"})
+        ask = re.sub(r"^(?:work|start work|get to work|take|accept|do the|sign up|sign on|apply|pick up|start)\b(?: for| as| on| to)?", "", t).strip()
+        one, many = self.offer(ask, jobs, 0.5)
+        if one is None and ask:
+            one, more = self.offer(ask, None, 0.6)
+            many = many or more
+        if one:
+            return self.do("offer", key=one["key"])
+        ok = [o for o in many if o["ok"]]
+        if ok:
+            return self.fail("Which one?", [self.offer_choice(o) for o in ok])
+        if t.startswith(("take", "start", "do the", "pick up")) and ask:
+            return self.fail(f"I do not see \u201c{ask}\u201d here.")
+        return self.fail("There is no work going here.", [{"text": "See all open work", "open": "work"}, *self._near_places("hiring hall")[:1]])
+
+    def r_buy(self, t: str) -> dict[str, Any] | None:
+        m = re.match(r"^(?:buy|order|eat|have|drink|get|purchase|grab)\b\s*(.*)$", t)
+        if not m:
+            return None
+        ask = re.sub(r"^(?:some|a|an|the|bowl of|something to)\s+", "", m.group(1)).strip()
+        food = ("food",) if t.startswith(("eat", "drink", "have")) or ask in ("food", "eat", "breakfast", "lunch", "dinner", "meal", "bite", "a bite", "") else None
+        one, many = self.offer("" if food and ask in ("food", "eat", "breakfast", "lunch", "dinner", "meal", "bite", "a bite", "") else ask, food, 0.5)
+        if one:
+            return self.do("offer", key=one["key"])
+        if many:
+            return self.fail("Which one?", [self.offer_choice(o) for o in many])
+        return self.fail(f"Nobody here sells \u201c{ask}\u201d." if ask else "There is nothing to buy here.")
+
+    def r_do(self, t: str) -> dict[str, Any] | None:
+        """Anything else on offer in the room, by its own words."""
+        p, tail = self.split_person(t)
+        if p and (tail or t in (p["label"].lower(), str(p.get("name") or "").lower().split(" ")[0])):
+            if "," in self.raw or not tail or QUESTION.match(tail):
+                return self.talk(p, self._tail_raw(tail) if tail else "hello")
+        if QUESTION.match(self.bare) and self.s["people"]:
+            return None
+        pid, _ = self.place(t)
+        if pid and _score(words_of(t), " ".join(x["name"] for x in self.places() if x["id"] == pid) + " " + " ".join(PLACE_WORDS)) >= 0.99:
+            return self.do("move", place=pid)
+        one, many = self.offer(t, None, 0.6)
+        if one and words_of(t):
+            return self.do("offer", key=one["key"])
+        if len(many) > 1 and words_of(t) and len(many) < 6:
+            return self.fail("Which one?", [self.offer_choice(o) for o in many])
+        return None
+
+    def _speak(self, said: str) -> dict[str, Any]:
+        p = self.partner()
+        if p is None:
+            return self.no_one("", self.s["people"], said)
+        return self.talk(p, said)
+
+    def r_rest(self, t: str) -> dict[str, Any]:
+        now = next((p for p in self.s["people"] if p["ref"] == self.g.partner), None)
+        if now and (self.g.awaiting or QUESTION.match(self.bare) or self.raw.endswith("?") or re.match(r"^(?:i|you|my|your|it|that|we)\b", self.bare)
+                    or len(self.bare.split()) > 2):
+            return self.talk(now, self.raw)
+        if QUESTION.match(self.bare) or self.raw.endswith("?"):
+            p = self.partner()
+            if p:
+                return self.talk(p, self.raw)
+            if self.s["people"]:
+                return self.fail("Who are you asking?", [self.talk_choice(p, self.raw, f"Ask {p['label'] if p['met'] else p['label'][:1].lower() + p['label'][1:]}")
+                                                      for p in self.s["people"]])
+            return self.fail("There is nobody here to ask.", [self.go_choice(p) for p in self.s["place"]["exits"]])
+        return self.fail(f"I did not understand \u201c{self.raw}\u201d. Did you mean one of these?")
+
+
+def parse(text: str, game: Game) -> dict[str, Any]:
+    return Parser(text, game).parse()
