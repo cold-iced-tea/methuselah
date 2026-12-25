@@ -66,12 +66,12 @@ Earth is not one country (proposed; Kash undecided). The powers share a treaty p
 What follows (proposed):
 - **The fear.** Other asteroids have ice. If a rival opens a cheaper fuel stop, traffic can move, and Ceres can decline naturally.
 - **The water agreement** is about who fuels the Belt and on what terms, and whether America's small pilot at Themis grows into a real rival after it ends in 2181.
-- **Two kinds of rich.** The old families live off water. Newer money lives off the port. High fuel prices suit the first and drive ships away from the second, so they want different things from the council.
+- **Two kinds of rich.** The old families live off water. Newer money lives off the port. High fuel prices suit the first and drive ships away from the second, so they want different things from the council. The count in [port-ledger.md](places/port-ledger.md) finds that ships buy far too little water to keep the old families. Its smallest fix is that the city's own water bill keeps them (proposed; needs Kash's yes).
 
 ### What the fact checks changed (2026-12-24)
 
 Facts, from research/checks/:
-- **The port is too small for the city.** About 63 ships a day call here. On Rotterdam's and Singapore's figures, that supports roughly 150,000 to 400,000 people, not 1.5 million.
+- **The port is too small for the city.** About 63 ships a day call here. On Rotterdam's and Singapore's figures, that supports roughly 150,000 to 400,000 people, not 1.5 million. Counted from the bottom, large ships make nearer 280 calls a **year** ([port-ledger.md](places/port-ledger.md)), so the workshop, ship building and finance must carry even more.
 - **Ceres has almost no uranium.** Its rock holds about 8 parts per billion, far too lean to mine for power. With breeder reactors the whole station needs only about 15 to 45 tonnes a year, but all of it comes from somewhere else.
 - **Occator is salt, not ice.** The bright spots are dried salts, rich in ammonia. Easy ice is nearer the poles.
 - **Our voyages are too fast.** Ships at 126 days to Earth would need about 45 km/s at the best moment and far more at other times. Vesta lines up with Ceres only about every 17 years, and Pallas's orbit is steeply tilted.
@@ -137,10 +137,10 @@ About 10.7 million people live off Earth. The places are described in [places/](
 | Place | People | Who | How someone with nothing gets ahead |
 |---|---|---|---|
 | Earth orbit and the Moon | 3 million | America and China, side by side | Know a company or a ministry |
-| Mars | 5 million | The center of the space race: Indians, Americans, Arabs, Chinese and Indonesians, with a few sparse Japanese stations (Kash). See below | Claim land, keep it alive ten years, own it |
+| Mars | 5 million | The center of the space race: Indians, Americans, Arabs, Chinese and Indonesians, with a few sparse Japanese stations (Kash). See below | Differs by town: a water turn, a trade, a claim you work |
 | Ceres | 1.5 million | Descendants of Indian and African workers | Who vouches for you |
 | Vesta | 1 million | The African bloc. Settlers owned shares from the first day | Join a crew and earn a share |
-| Psyche | 50,000 | An American metal company, mostly robots | What you produce |
+| Psyche | 50,000 | A local metal company with a local board, American shareholders, mostly robots | What you produce |
 | China's unstaffed stations | A few thousand each, or nobody | Whoever stayed | Whatever you can get running |
 | Themis | 3,000 | A small working water port that America is backing against Ceres. Players can help it grow or fail (Kash, 2026-12-25) | Be early |
 | Callisto and beyond | A few thousand | Science, exiles, big bets | Survive |
@@ -173,7 +173,7 @@ Worked example, proposed and unnamed, at one of Mercury's poles: the ice lies in
 ### Vesta (proposed, unnamed)
 
 - **What kills them:** thirst. Vesta has metal and stone but very little water. Ceres sells it.
-- **The rhythm:** Ceres and Vesta come close about every 17 years, then drift to opposite sides of the Sun. The cheap crossing opens once per cycle and takes about two years. A fast ship can cross at other times, at a high price. Water is cheap in the near years and dear in the far ones. Everything depends on filling the store before the far years begin.
+- **The rhythm:** Ceres and Vesta come close about every 17 years, then drift to opposite sides of the Sun. The cheap crossing opens once per cycle and takes nearly three years (about 1,040 days). It brings more ice than the store can hold at once, so the last of it waits in orbit. A fast ship can cross at other times, at a high price. Water is cheap in the near years and dear in the far ones. Everything depends on filling the store before the far years begin.
 - **What the founders brought:** crew shares, and age-set traditions from East Africa, above all the Oromo gadaa, in which whole generation sets take office in turn and then must leave it.
 - **What grew:** people have children mostly in the near years, so generations arrive in waves. Each wave trains, works, governs and retires together. The set that will live through the far years takes charge of the store before they begin. Nobody holds the store twice.
 - **What is mixed:** crews compete hard and own their ships and mines. Water in the store belongs to everyone and cannot be sold or borrowed against. Inside a set, people are close to equal. Between sets they are not.
@@ -238,7 +238,7 @@ From research/03-air-water-food-body.md, with my calculations.
 - **Pregnancy is the great unknown.** No human pregnancy has happened in space, and nobody knows whether a third of Earth's weight is enough for a child. By 2180 the answer is known: **children grow up healthy on Mars, and on Ceres they need spinning rings** (Kash, 2026-12-25). It was learned on real families. Who took that risk, and who paid them, belongs in the history.
 - **Pumps break.** On the space station, plain water pumps failed more than expected, and most faults were between systems and took long to track down. Good repairers are worth more than new machines, which is a strong living for a player.
 - **Boredom is a hazard.** Repeated food and too little real work wear crews down. Fresh lettuce is a morale supply, and a good noodle counter matters.
-- **Food needs land Ceres would have to build.** Feeding 1.5 million people from crops takes 60 to 75 square kilometres of lit growing area. That is why most people eat from the vats, and why a real vegetable shows money.
+- **Food needs land Ceres would have to build.** Feeding 1.5 million people from crops takes 60 to 75 square kilometres of lit growing area on the most productive crops, or nearer 90 at the yield the Mars page uses. That is why most people eat from the vats, and why a real vegetable shows money.
 - **Water is not scarce on Ceres for living.** Good recycling loses very little. The fight over water is about propellant, exports and who decides, so nobody is thirsty and everyone still depends on the people who hold it.
 - **Seven metres of ice is a roof.** That is roughly what a lifetime of safety from radiation takes. A window on the sky is therefore the most expensive thing a house can own.
 - **Biosphere 2 is the warning about people.** Eight volunteers split into two camps, reportedly within six months, over whether to keep to the plan or let in outside food. Every sealed outpost should have its version of that argument.
@@ -342,11 +342,12 @@ Kash was told about these on 2026-12-25 and has not objected. They are not Kash'
 - Most trade between worlds settles through European banks, and merchants can build rivals.
 - New players can arrive on any day.
 - Independent AIs at Hygiea vote if they do their share of public repairs.
-- Europa has simple life of unknown value. (That it has simple life is Kash's.)
+- Europa has simple life of unknown value. (Kash's notes put simple alien life in the setting and name Europa as a **possible** place, perhaps with aquatic organisms. **To confirm with Kash:** that Europa is where it is. The biology is proposed.)
 
 ## Open
 
-- Who buys most of Ceres's water? The named buyers use far less than the station model sells.
+- How does Ceres earn its living? The counted customers buy about 0.9 million tonnes of water a year, not 45, and the middle case is 2.6 billion scrip a year short ([port-ledger.md](places/port-ledger.md)).
+- Should the city's own water bill keep the old families?
 - Which small asteroids are near Ceres in August 2180, for the first family ship to visit?
 - What do the peoples of Mars fight over?
 - What became of China's other stations?

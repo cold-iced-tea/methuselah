@@ -13,6 +13,7 @@ Every name that is new, or that replaces an old one, in [earth-moon.md](earth-mo
 | **Modaomen**, Pearl River delta trader | Pearl River Holdings | A real company | A river mouth. No company found |
 | **Sarysu**, Kazakh reactor fuel | Steppe Resources | A real company in the same trade | A river. No company found. "Chu-Sarysu" is the real uranium basin, so it is close to home. Spares, unchecked: Zhem, Talas |
 | **Reindeer Lake**, Saskatchewan reactor fuel | General Fuel | Too near a real company | A lake. No company found, though real uranium firms work in the region. Spares, unchecked: Wollaston Lake, Qu'Appelle |
+| **Suame**, Kumasi maker of open robot joints | – | Kept from `docs/companies.md` | A real district of car mechanics in Kumasi. Not searched further |
 | **Densu**, Ghanaian builder | Volta Group | A real company | A river. No company found |
 | **Itacaiúnas**, Brazilian digger maker | Unnamed Carajás toolmaker | Carajás is Vale's real mine | A river and a national forest. No company found |
 | "The Saguenay pension fund" | Hydro-Québec | A real company as a character | Left generic on purpose. A real electric company once used the Saguenay name |
@@ -23,6 +24,7 @@ The profiles in `docs/companies/` still use General Fuel, Steppe Resources and o
 
 | Now | Before | Why |
 |---|---|---|
+| Calder's Rock and Lamplight, Hungaria | Unnamed | Two of the fifteen rocks needed names. Not searched |
 | Avellino and the southern hills | Southern Empty | Sounded like a design note |
 | Kitakyushu and the Inland Sea | Seto Inland Shell | The same |
 | Kumasi, Lagos and the Congo | Repair & Cobalt Axis | The same |
@@ -97,6 +99,7 @@ Ordinary names, with nothing borrowed from the real person.
 
 - **Anselm-2** at Caliche was Sora-2, which is a real product.
 - **Old Pascoe**, the recorder at Lobo, is a nickname.
+- **Ilario Petrosino** at Avellino, **Mbuyi Kalonji** in the Congo and **Ngozi Adeyemi-Cole** in Lagos are new and unsearched.
 - **The Fung family** of Guangzhou and the **Kruger-Banda family** of L4 are new surnames.
 
 ### Tried and rejected
@@ -118,6 +121,8 @@ Leadville, Great Lakes General, Alster, Elbe. They come from `docs/companies.md`
 
 ## Kash's own choices, unchanged
 
-Halloran-Reyes, Liaodong Heavy ("Plant 9"), Salt River, Kitamura Motion, Vishwakarma Works, East Gate, Kipevu, Copper Cliff, Töss, Bhagirath Industries.
+Halloran-Reyes, Liaodong Heavy, Salt River, Kitamura Motion, Vishwakarma Works, Kipevu, Copper Cliff, Töss, Bhagirath Industries.
+
+"Plant 9" and **East Gate** are proposals. Kash decided that the pump maker splits in two, and chose Vishwakarma. [family-ship.md](family-ship.md) spells it "Eastgate"; it should be East Gate.
 
 **Kitamura Motion needs one decision from Kash.** Kitamura Machinery is a real machine-tool maker in Toyama, Japan. No "Kitamura Motion" was found. It is Kash's favourite, so it stays until Kash says otherwise.

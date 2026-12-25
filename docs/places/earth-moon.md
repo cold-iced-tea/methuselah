@@ -1,12 +1,12 @@
 # Earth, the Moon and the space between, in 2180
 
-**(Kash)** marks Kash's decisions. **(assumed)** marks things he was told about and has not objected to. Everything else is **proposed**, and every 2180 number is a guess.
+**(Kash)** marks Kash's decisions. **(assumed)** marks things Kash was told about and has not objected to. Everything else is **proposed**, and every 2180 number is a guess.
 
 Distances, delays and departures come from [where-things-are.md](where-things-are.md). People, food, water, fuel and prices come from [ledger.md](ledger.md). New names are listed in [names.md](names.md). Costs are in **paid shifts**: how many days of local pay something takes.
 
 ## In short
 
-- **Earth is old and shrinking.** It peaked near 9.7 billion around 2055 and holds 7.5 to 9.2 billion now. The drug that adds many years is American and very expensive **(Kash)**. A few hundred thousand rich people well past 100 hold offices, land and shares they would once have left to somebody.
+- **Earth is old and shrinking.** It peaked near 9.7 billion around 2055 and holds 7.5 to 9.2 billion now (proposed). The drug that adds many years is American and very expensive **(Kash)**. A few hundred thousand rich people well past 100 hold offices, land and shares they would once have left to somebody.
 - **The young are bored, not starving (Kash).** There is an allowance, little real work, and a long queue behind people who no longer retire.
 - **Leaving is one good answer. Staying is another (Kash).** Every place below has people who stay and win.
 - **The Moon and the orbits hold 3 million people.** The rivals there are under a ceasefire when the game opens.
@@ -15,7 +15,7 @@ Distances, delays and departures come from [where-things-are.md](where-things-ar
 | Place | People | How the old keep hold | One way to stay and win |
 |---|---:|---|---|
 | Gulf coast to Monterrey | 85–110M | Family trusts that never pass on | Own the fix everybody needs |
-| Saguenay and the north | 32–44M | Pensions tied to staying put | Use the witness's right to stop a dam |
+| Saguenay and the north | 32–44M | Pensions tied to staying put | Use the witness's right to be heard |
 | Zurich and the Rhine | 48–62M | Citizenship by birth | Build a care company across the cantons |
 | Avellino and the southern hills | 28–40M | Councils that protect rents | Fill the empty houses |
 | Kitakyushu and the Inland Sea | 35–55M | Owning the robots | Lend out the idle ones |
@@ -29,7 +29,7 @@ Distances, delays and departures come from [where-things-are.md](where-things-ar
 | Antofagasta | 35–50M | Titles to water | Sell what the mirrors hear |
 | Biak, Nusantara and Singapore | 380–500M | Passage loans and port licences | Hold the land under the pads |
 
-These fourteen are a selection. Another 4 to 6 billion people live in places not yet written.
+These fourteen are a selection, 2.4 to 3.3 billion people. The rest of the total, about 5.1 to 5.9 billion, live in places not yet written.
 
 ## What the real world gives us
 
@@ -50,7 +50,7 @@ These fourteen are a selection. Another 4 to 6 billion people live in places not
 
 These are mid-year figures. The UN's world peak is about 10.3 billion in the 2080s. Another study puts it at 9.7 billion in 2064. Our 2055 peak is fiction close to the second. The projections stop at 2100, so everything after that is ours.
 
-**Surprises worth keeping.** Chile ends the century older than Japan. Brazil starts shrinking in the 2040s. China more than halves, which grounds the Recount **(Kash)**.
+**Surprises worth keeping.** Chile ends the century older than Japan. Brazil starts shrinking in the 2040s. China more than halves, which grounds Kash's idea of a China that turns out half empty.
 
 **Launching from the equator** helps, but less than the old draft said. Earth's spin gives 56 m/s more at the equator than at Cape Canaveral. The larger saving is in not having to tilt the orbit, and it depends on where the ship is going. Biak, at 1.1° south, is slightly better placed than Alcântara at 2.4° and Malindi at 2.9°.
 
@@ -74,7 +74,7 @@ The loud workshop of the United States of North America **(Kash)**, from Monterr
 - **What goes well.** Cheap power, plenty of food, superb emergency medicine. If your fix works, nobody asks who your grandfather was.
 - **Staying.** The trusts own old designs and hate downtime. A mechanic who can prove a cheaper repair is paid within the week, and three such mechanics together can refuse to sell.
 - **Leaving.** 677 local shifts for a slow berth to Ceres. Or nothing down and five years under contract, with 40% of wages held back.
-- **Wants from Ceres.** Water on known terms after 14 August 2181. Some of its shippers have money in the small Themis pilot **(Kash)**. Others think a second port is a waste.
+- **Wants from Ceres.** Water on known terms after 14 August 2181. Some of its shippers have money in the small Themis pilot. (America's backing is Kash's. Who invested is open.) Others think a second port is a waste.
 
 ### 2. Saguenay and the north
 
@@ -83,7 +83,7 @@ Quebec, Ontario and Saskatchewan joined the union on paper and have sued over th
 - **Chloé Tremblay, 19, Chicoutimi.** She is a compliance witness. An old labour law says a person must watch every robot inspect a dam and sign for it. She works 16 hours a week for a full Ceres wage, and nothing has ever gone wrong.
 - **How the old keep hold.** Dam and mine royalties pay pensions that vest after thirty years of living there. Older voters keep housing scarce and newcomers few. Her uncle chairs the fund.
 - **What goes well.** Clean water, mild summers, good trains, safe streets.
-- **Staying.** The law that made her job pointless also lets her sign a **stop order**. This spring she saw a crack the robot had passed. Stopping the dam would cost the Saguenay pension fund a season's income, including her mother's pension. If she signs and is right, she is the most powerful 19-year-old in the province. If she is wrong, the witnesses lose their jobs. She has told one person.
+- **Staying.** The law that made her job pointless also lets her sign a **stop order**. This spring one gauge read differently from the robot's, by a little, on two visits. It may be the gauge. She has written both numbers down and told one person. If it ever came to an order, the Saguenay pension fund would lose a season's income, her mother's pension with it, and the witnesses would be either heroes or out of work. Nothing says it will.
 - **Leaving.** 460 local shifts, plus 170 to repay schooling if you go before 30. The fuel and mining companies also send bonded apprentices to the Moon and Ceres for about 140 down.
 - **Wants from Ceres.** A steady fuel customer. Kazakhstan sells too, so politeness matters.
 
@@ -93,10 +93,10 @@ The bank of the solar system **(Kash)**, and the workshop for anything invented 
 
 - **Lukas Frei, 19, citizen.** Lives in an apartment owned by his great-grandfather's foundation, on a stipend half again a Ceres wage. He may study law or music. Opening a business takes six approvals and about four years.
 - **Amina Diallo, 19, born in Basel to Senegalese parents.** Cleans a clinic and pushes very old people along the river for a Ceres wage. She pays into a pension she can only collect in Dakar. If she loses her sponsor she has 30 days to leave.
-- **How the old keep hold.** Citizenship passes by birth. Any canton can block a reform. New drugs and designs wait ten to thirty years for approval **(Kash)**, in the name of prudence.
+- **How the old keep hold.** Citizenship passes by birth. Any canton can block a reform. There is no room for anything new **(Kash)**. A new drug or design can wait ten years or more for a factory willing to make it (proposed).
 - **What goes well.** Everything works, the streets are safe, and nobody goes hungry.
 - **Staying.** The old cannot get dressed without people like Amina. She is signing carers in five cantons into one **care cooperative**. A sponsor can dismiss a carer, but not all of them on a Monday. If it registers as an employer it can sponsor its own members. Lukas could put his name on the form, and it would cost him his stipend.
-- **Leaving.** 292 shifts for Lukas, 429 for Amina. He could also sell his inheritance to a lender and arrive on Ceres owing 60,000 **(Kash)**, secured on a death that may not come.
+- **Leaving.** 460 shifts for Amina, at one Ceres wage. Lukas would need 307 at his stipend, or 292 on ordinary citizen's pay (1.57). He could also sell his inheritance to a lender and arrive on Ceres owing 60,000. (The possible debt is Kash's. Securing it on a death that may not come is a proposal.)
 - **Wants from Ceres.** Repayment, and courts that will honour a pledged founding share. European money sits under much of America's 30 percent. That gives it influence, and no votes.
 
 ### 4. Avellino and the southern hills
@@ -105,8 +105,9 @@ Campania, inland Spain, Sicily and rural Greece. Hill towns kept beautiful for n
 
 - **Marco Esposito, 19, near Avellino.** One of eleven people under 25 in his town. The high school closed long ago and the clinic is a nurse and a screen. He repairs irrigation drones and helps his grandfather let rooms, for about 60% of a Ceres wage.
 - **How the old keep hold.** Town councils exist to keep the clinic open and the rents steady. Heritage rules forbid tearing anything down.
-- **What goes well.** It is warm, cheap, slow and lovely. For somebody without ambition it is paradise.
+- **What goes well.** It is warm, cheap, slow and lovely. Many who stay could have gone.
 - **Staying.** A stone house costs nothing if you mend the neighbour's roof. Twenty young people who move in together are a majority on some councils. Marco knows which town has the fewest voters.
+- **The argument.** One protected building, the old high school, has a sound roof. **Ilario Petrosino**'s vineyard cooperative wants it for a school again, because pickers with children will not stay. Eight **doctors and nurses who came home** from the north want it for a clinic. The council would let either have it, and is waiting to see who can fix the drains.
 - **Leaving.** 757 local shifts. Recruiters for the lava-tube city on the Moon ask for nothing but ten years.
 - **Wants from Ceres.** Buyers for plain medicines, and money sent home.
 
@@ -118,7 +119,7 @@ Japan turned inward **(Kash)**. Robots cook, pave, weld, nurse and guard, and vi
 - **How the old keep hold.** Whoever owns the robots owns the economy, and old family foundations own the robots.
 - **What goes well.** Safety, clean rivers, extraordinary craft, and enough of everything.
 - **Staying.** Many families hold small shares in the same fleets, and thousands of repair robots stand idle in case of need. Chihiro's cousins want to **lend the idle ones** to a flooded district, against the board's advice. The minority owners have the votes if anyone ever counted them. Counting them is her new hobby.
-- **Leaving.** 268 local shifts, the cheapest anywhere for the traveller. The real price is losing her family's dividends and sitting through a year of interviews about who will care for her grandparents.
+- **Leaving.** 268 local shifts, the cheapest of these fourteen places. The real price is losing her family's dividends and sitting through a year of interviews about who will care for her grandparents.
 - **Wants from Ceres.** Metals that do not pass through China, and buyers who respect the locks on its joints.
 
 ### 6. Dalian and the north China coast
@@ -145,7 +146,7 @@ The other China. The delta lives behind a sea wall and lives by trade. **Modaome
 
 ### 8. Coimbatore and the Deccan
 
-India after the Walkout **(Kash)**, when people held to the dirtiest work stopped at once and robots took the work. Industry has climbed to the cooler plateau. **Vishwakarma Works** and its Dalit-founded rival **East Gate** make pumps on opposite sides of one road **(Kash)**. **Bhagirath Industries** builds nearly everything else.
+India after the Walkout, when people held to the dirtiest work stopped at once and robots took the work. (Caste, the robots and the trap are Kash's; the strike is proposed.) Industry has climbed to the cooler plateau. **Vishwakarma Works** and its Dalit-founded rival **East Gate** make pumps on opposite sides of one road. (The split is Kash's; the name East Gate is proposed.) **Bhagirath Industries** builds nearly everything else.
 
 - **Karthik, 19, Coimbatore.** He gives his family name only on forms. His grandmother walked off the Vishwakarma floor. He mends heat pumps for just under half a Ceres wage and crams for an off-world machinist's ticket.
 - **How the old keep hold.** Caste is illegal and still decides who lends to you, who vouches for you and who marries you.
@@ -162,7 +163,7 @@ The heart of the African bloc. Malindi launches over the Indian Ocean. **Kipevu*
 - **How the old keep hold.** The boards that trade crews for shares are run by veterans, who were teenagers in the rail war. They keep raising the age and service needed for a full share.
 - **What goes well.** New bridges, power from the Rift, and real bargaining strength: our people, for shares.
 - **Staying.** The boards are elected, and a third of voters are under 35. Zawadi's age group could put up its own list. The seat pays badly and decides who flies.
-- **Leaving.** Nothing down on a **crew share**, one of the good ways off Earth **(Kash)**. In return you owe your home district 20% of your dividends for seven years. Paying your own way costs 858 local shifts and a levy of 160.
+- **Leaving.** Nothing down on a **crew share**, one of the good ways off Earth **(Kash)**. In return you owe your home district 20% of your dividends for seven years (proposed). Paying your own way costs 858 local shifts and a levy of 160.
 - **Wants from Ceres.** A fair hearing for its workers there. The "Ceres share" a crew earns is a stake in a business venture. It is not one of the founding shares and carries no vote.
 
 ### 10. Kumasi, Lagos and the Congo
@@ -172,19 +173,19 @@ Three places that argue with each other. **Suame**, in Kumasi, grew out of a rea
 - **Kwadwo Amponsem, 19, Kumasi.** Rebuilding actuators since he was 13. He earns 60% of a Ceres wage and pays more than half his shop's takings for a bay.
 - **How the old keep hold.** Dry land behind the Lagos wall, workshop bays and export licences each belong to somebody who got there early.
 - **What goes well.** The only robot industry with no locks, music heard on every world, and money from cobalt.
-- **Staying.** Three parties are fighting over one question: **who owns a rebuilt machine?** A Lagos flood insurer paid out on 4,000 drowned digging robots and says the wrecks are its own. The Congo miners' unions say their members' tools were never the insurer's to sell. The Kumasi shops say they bought scrap and made machines. Kwadwo rebuilt 60 of them and has kept notes on every one. His notes are the best evidence anybody has.
+- **Staying.** Three parties are fighting over one question: **who owns a rebuilt machine?** A Lagos flood insurer paid out on 4,000 drowned digging robots, and **Ngozi Adeyemi-Cole**, whose policy paid for them, thinks the wrecks are hers to sell. **Mbuyi Kalonji**, a repair foreman in Kolwezi, says his crew's tools were bolted inside and were never insured. The Kumasi shops say they bought scrap and made machines. Nobody has filed anything. Kwadwo rebuilt 60 of them and **has the invoices and notes for every one**, and all three have begun to be friendly to him.
 - **Leaving.** 785 local shifts, or nothing down for three years running a repair bay on Ceres or Mars, with a quarter of the profit going home.
 - **Wants from Ceres.** Repair rules that do not ban open joints.
 
 ### 11. Toamasina, Madagascar
 
-The hard start: somewhere almost at random **(Kash)**. Nickel and cobalt leave on empty-decked ships. Mine leases signed a century ago pay a few hundred highland families.
+The hard start. Kash is exploring starts almost anywhere on Earth, with Madagascar as an example. Nickel and cobalt leave on empty-decked ships. Mine leases signed a century ago pay a few hundred highland families.
 
 - **Ravo Andriana, 19.** Mends solar inverters on fishing boats and runs errands for a customs clerk, for a fifth of a Ceres wage. The mainland ferry takes **eleven stamps**. Launches from Malindi are far over the horizon, so he follows them on a public feed, with the volume off.
 - **How the old keep hold.** Every stamp belongs to a family, and a cheap workforce suits them.
 - **What goes well.** Vanilla, rice, forests, and neighbours who turn up.
 - **Staying.** After the last cyclone the **repair mutual** Ravo belongs to had the port's cranes running in nine days. The leaseholder's own contractor had quoted four months. A small dock lease comes up next year, and the mutual can bid. Winning would make a customs clerk's errand boy into one of the people who sell stamps.
-- **Leaving.** 2,476 local shifts, ten years of every coin, and about as much again in fees and forged papers. So almost nobody pays cash. A sponsor in the opening can offer a debt of 60,000 **(Kash)**, a place in a Kenyan crew, or a job.
+- **Leaving.** 2,476 local shifts, ten years of every coin, and about as much again in fees and forged papers. So almost nobody pays cash. In the opening a character is dealt three lives **(Kash)**. Here they might be a debt of 60,000, a place in a Kenyan crew, or a job with a sponsor (examples).
 - **Wants from Ceres.** Buyers for real spice.
 
 ### 12. Alcântara and São Luís
@@ -206,6 +207,7 @@ Copper, lithium, and the clearest sky on Earth. Robot pits, brine fields, and mi
 - **How the old keep hold.** In the driest desert on Earth, a few families hold the water titles, and rent to mines, farms and towns.
 - **What goes well.** Steady demand, good wine, and the stars.
 - **Staying.** Traders pay to hear prices from the Belt seconds before anyone else. The mirror crews know exactly which messages arrive first. A **crew-owned news service** would be legal. Its owners would also be the people everyone tries to bribe.
+- **The bargain.** The mirrors need cooling water, and the water families sell it dear. The crews have offered **public observing hours** in exchange for a lower price: schools and pilgrims on the mountain, in the water families' own buses and hotels. One family likes it. Its cousin thinks it is a way to find out what the water costs.
 - **Leaving.** 515 local shifts, though the mining bank freezes your savings if you break a housing contract.
 - **Wants from Ceres.** Message fees, and warning of any large metal shipment.
 
@@ -232,9 +234,9 @@ Indonesia's new capital, its nickel, and the best-placed launch island on Earth,
 
 ### Shackleton: two towns on one ridge (720,000)
 
-America and China, side by side **(Kash)**, 1,800 metres apart.
+America and China, side by side **(Kash)**, here on one ridge 1,800 metres apart (proposed).
 
-**Ridgeway** is a federation of company towns that lives by leasing sunlight. **Guanghan** was cut off when Beijing stopped sending crews in the Recount. Its people kept breathing by sharing everything, and became the old-school communists everyone else finds baffling **(Kash: communists on the Moon)**. Nobody there buys air, water or food. They are earned by the shift and written in a book.
+**Ridgeway** is a federation of company towns that lives by leasing sunlight. **Guanghan** was cut off when Beijing stopped sending crews in the Recount. Its people kept breathing by sharing everything, and became old-school communists everyone else finds baffling. (Communists on the Moon was one of Kash's examples of tone.) Nobody there buys air, water or food. They are earned by the shift and written in a book.
 
 - **Zhou Jian, 19, Guanghan.** Drives an ice scraper from a warm booth. He has never held cash. He goes to an evening class that is half politics and half a very good leak drill.
 - **Devon Brooks, 19, Ridgeway.** Sweeps dust off mirrors for nearly two Ceres wages, and pays 73% of it for a room and gym time.
@@ -246,7 +248,7 @@ America and China, side by side **(Kash)**, 1,800 metres apart.
 
 ### Città della Quiete: the caves of Tranquillitatis (380,000)
 
-Exiles from Europe who thought it was being given away bought an old cave lease and built a city of polished basalt under the plain. They are the fascists of Kash's example **(Kash: ex-European fascists)**. The real cave is short as far as anyone has measured, so most of the city was dug.
+Exiles from Europe who thought it was being given away bought an old cave lease and built a city of polished basalt under the plain. They come from another of Kash's examples, ex-European fascists. The real cave is short as far as anyone has measured, so most of the city was dug.
 
 Residents are citizens by descent, contract workers, or guests. A senate of founding families approves marriages and rover trips. They say that in a sealed cave you must know whose word is good. It is not only a pretext, and it is also how the founders keep everything.
 
@@ -260,7 +262,7 @@ Residents are citizens by descent, contract workers, or guests. A senate of foun
 
 ### The ceasefire
 
-Guanghan and Quiete have fought over the line that carries polar water and power north. The two are nearly 3,000 km apart, so what they fight over is one place: the **shared pumping station at the polar railhead**, where both have crews. It has been quiet for two years. Each side repairs the other's cables there under a **repair truce**, and they are arguing over whose engineers may hold the keys on Sundays. On opening day each has drafted its own transit bill. Both towns contain people who need the enemy and people who are tired of them.
+Guanghan and Quiete have fought over the line that carries polar water and power north. The two are nearly 3,000 km apart, so what they fight over is one place: the **shared pumping station at the polar railhead**, where both have crews. It has been quiet for two years. Each side repairs the other's cables there under a **repair truce**, and they are arguing over whose engineers may hold the keys on Sundays. Both towns contain people who need the enemy and people who are tired of them.
 
 ### Procellarum (210,000)
 
@@ -274,16 +276,16 @@ The western plain, where the ground is richer in titanium, rare metals and a lit
 
 ### Daedalus and Tsiolkovskiy: the far side (140,000)
 
-The Moon blocks Earth's radio noise, so astronomers built here. A real recommendation of the International Telecommunication Union asks everyone to keep the far side quiet. It is advice, not law. Local contracts made it law. Over a century, people who had to account for every transmitter began to run everything that way. This is Kash's fully digitized, mechanist society **(Kash)**.
+The Moon blocks Earth's radio noise, so astronomers built here. A real recommendation of the International Telecommunication Union asks everyone to keep the far side quiet. It is advice, not law. Local contracts made it law. Over a century, people who had to account for every transmitter began to run everything that way. It grew from Kash's example of a fully digitized, mechanist society.
 
 Work, food, repairs and housing are assigned by a scheduler everyone calls **the registrar**. Any citizen may read its rules and propose a change. Disputes are argued in writing. Only a few **key holders** can alter its oldest rules, and those rules favour the founders.
 
 - **Yuki Vance, 19.** Has never heard a live broadcast. She lives for the **shift-end theatre**, two hours a night of drums and shouting in a hall where noise is the point. Sound cannot trouble a telescope, and everyone needs it.
-- **The case everyone is following.** A school wants eleven nights on the great dish. The registrar gave them to a university that pays. **May a schedule be appealed?** No rule says so, and no rule says not. Yuki wrote the school's filing.
+- **A question nobody has asked aloud.** A school was refused eleven nights on the great dish, which went to a university that pays. It has booked next year instead. **May a schedule be appealed?** No rule says so, and no rule says not. Yuki has drafted a filing, for practice.
 - **What goes well.** Little petty corruption, superb science, and safe archives.
 - **Staying.** Learn the rules better than the key holders. They are few, and the job of explaining the registrar to ordinary people is not taken.
 - **Leaving.** 272 shifts, by the shuttle to the relay station beyond the Moon, after handing back your keys.
-- **Wants from Ceres.** A second archive far from Earth. It may lawfully store one scan of a person. A second running copy is the taboo.
+- **Wants from Ceres.** A second archive far from Earth. It may lawfully store one scan of a person. A second running copy is the taboo (proposed).
 
 ## Around Earth: 1.55 million people
 
@@ -313,6 +315,7 @@ Two balance points either side of the Moon. L1 is a cheap place to change ships 
 - **Ebo Dadzie, 19.** Works the cargo arms for not quite two Ceres wages and sleeps in a small fast drum that makes visitors sick. Every day he meets people straight off real ships.
 - **How the old keep hold.** Berths go to firms with a history, and customs keeps the history.
 - **Staying.** Bonded cargo sits for weeks waiting for its season. Someone who matches half-loads across owners would be paid by all of them.
+- **L2 is another town.** Four thousand relay mechanics keep the far side's messages moving. The astronomers of Daedalus want them silent for six hours a night. The mechanics say a silent relay cannot be tested, and that the last man lost outside was lost in quiet time. They have proposed **quiet hours sold by the hour**, and the astronomers are insulted and doing the sums.
 - **Leaving.** About 190 shifts, or free if a captain takes you as a hand. The next good season for Ceres is April to May 2181.
 - **Wants from Ceres.** Steady traffic. A ship refuelled elsewhere still pays customs here.
 
