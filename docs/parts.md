@@ -47,6 +47,7 @@ Few numbers, each used by the simulation:
 ## Who can make what
 
 - **Ceres makes the heavy and simple:** tanks, plate, pipe, frames, seals, many pumps.
+- **Where it does the heavy work (proposed).** Hulls and welding in the yards at 0.03 g. Casting, grinding and powders in small, fast works drums, 30 to 40 metres across, where nobody lives. The biggest iron castings come from Mars.
 - **It buys the difficult:** chips, control boards, precision bearings, reactor cores, medical equipment.
 - **European parts** are old designs, dull and slow, and last a century. Anyone may copy them.
 - **American parts** do more for their weight. They are licensed, locked, and somebody can stop supporting them.

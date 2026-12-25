@@ -58,7 +58,7 @@ The cliff: once lifespans stop improving, Earth loses about 2.2bn people in the 
 ## Copies
 - (Kash) The rich can move into new bodies, but it is a copy. The new person has the memories; the original still dies.
 - (proposed) A copy needs a full scan and a grown body. The scan destroys the brain, so nobody can run two of themselves from one scan by accident. Doing it on purpose from a stored scan is the great taboo.
-- A stored scan is only as fresh as its date. Dying unexpectedly loses everything since.
+- (proposed) The scan ends the life, so each person has at most one, taken at the end. The copy knows nothing of what happened while its body was grown. Someone who dies before reaching a scanner leaves none.
 - Bodies take years to grow, so the rich order ahead. Everyone else uses long-life treatment, cold sleep, or neither.
 - Beliefs split: Continuers say the copy is you. Mourners hold a funeral for the original. Many families do both.
 

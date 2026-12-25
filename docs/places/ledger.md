@@ -16,7 +16,7 @@ Everything is **(proposed)** except what is marked **(Kash)**. Populations and t
 | Psyche | 50,000 |
 | Hygiea, plus about 400 independent AIs | 14,000 |
 | Family ships, about 150 of them | 9,000 |
-| Crews of freighters, passenger ships and the Roads boats ([port-ledger.md](port-ledger.md)) | 5,785 |
+| Crews of freighters, passenger ships and the Roads boats ([port-ledger.md](port-ledger.md)) | 5,673 |
 | Pallas | 6,500 |
 | Kleopatra | 3,200 |
 | Callisto | 3,100 |
@@ -29,7 +29,7 @@ Everything is **(proposed)** except what is marked **(Kash)**. Populations and t
 | Patroclus, plus about 1,520 asleep | 60 |
 | Passengers on their way to or from Ceres | 47,000 |
 | Unlisted claims, China's other stations, and other journeys | 60,000 |
-| **Total** | **10,709,265** |
+| **Total** | **10,709,153** |
 
 Call it **10.7 million**. The old "roughly 12 million" had 1.4 million people in no place at all.
 
@@ -43,7 +43,7 @@ The measure is 0.8 kg of dry food a person each day.
 |---|---:|---|---|---|
 | Moon and orbit | 876,000 | Vats and lit farms on the Moon and at L4 and L5, about 85% | About 131,000 t lifted from Earth | Launch companies; employers and residents |
 | Mars | 1,460,000 | Its own buried farms and vats, nearly all | Seed stock and a few luxuries | Regional traders; buyers |
-| Ceres | 438,000 | Vats about 90%, lit farms about 5.5% | At most 19,800 t of Mars crops, 4.5% or 16 days a year | Bulk freighters, one wave every 3.18 years; grocers |
+| Ceres | 438,000 | Vats about 90%, which make starch and sugar as well as protein (proposed), lit farms about 5.5% | At most 19,800 t of Mars crops, 4.5% or 16 days a year | Bulk freighters, one wave every 3.18 years; grocers |
 | Vesta | 292,000 | Vats about three quarters of the protein, plus millet, sorghum, greens and tilapia | Nitrogen salts, and very little food | Crews' shops |
 | Psyche | 14,600 | Vats, about half | Mars grain and beans, 7,300 t a year. Two years' worth, 14,600 t, must be in store when a season closes | Mars freighters; the company, charged to wages |
 | Everywhere else, 159,265 people | 46,500 | Vats, and whatever each place grows | Not counted place by place | Family ships; whoever lives there |
@@ -65,7 +65,7 @@ Living on ice, nobody is thirsty for lack of water. What matters is what leaks, 
 
 Losses use 9.12 litres of **essential** use a person each day (drinking, cooking, a wash) and 98.5% recovery. That is 50 kg a person a year. Three other flows are separate and must never be folded into it:
 
-- **Washing and laundry.** The station prototype gives Ceres 333 litres a day at 98% recovery, which loses 3.65 million t a year. [old-money.md](old-money.md) assumes about 50 litres and careful recovery, near 0.4 million t. Nobody has measured it. The city's bill does not depend on losses: it is a charge for metered use above a free 40 litres a day, about 365 scrip a resident a year. Vesta cannot: at that use and its own 98.5% recovery it would lose 1.8 million t a year and empty its store in five months. Vesta washes by the cupful.
+- **Washing and laundry.** The station prototype gives Ceres 333 litres a day at 98% recovery, which loses 3.65 million t a year. [old-money.md](old-money.md) assumes about 60 litres, homes and businesses together, and careful recovery, near 0.5 million t. **Use that one (proposed).** The 333 belongs to the prototype. Nobody has measured it. The city's bill does not depend on losses: it is a charge for water drawn above a free 40 litres a day, about 365 scrip a resident a year. Vesta cannot: at that use and its own 98.5% recovery it would lose 1.8 million t a year and empty its store in five months. Vesta washes by the cupful.
 - **Industry**, counted above only for Vesta.
 - **Ships**, counted in [port-ledger.md](port-ledger.md).
 
@@ -75,7 +75,7 @@ Losses use 9.12 litres of **essential** use a person each day (drinking, cooking
 
 Vesta can also buy from **Themis**, but the timing is poor. Cheap ice leaves Themis only until 3 October 2180 and lands about **10 July 2183** (4.9 km/s). Landing it in May 2182 takes 9.2 km/s, leaving in December. (The cheap crossing that lands in May 2182 runs the other way, from Vesta to Themis.) One 25,000 t load covers four months. It is worth buying as insurance and to have a second seller, not to fill a gap.
 
-**Who buys Ceres's water is now counted**, in [port-ledger.md](port-ledger.md): about 0.25, 0.55 or 1.4 million t a year, against the 45 million of fuel and water the station prototype sells. New mines or building could need more, and one Vesta sailing wave alone takes 1.36 million. An earlier version of this page said the named buyers came to 0.4 million. That was wrong: it added up what the Moon, the orbits and Mars lose by living, and Mars digs its own. Quotas, orders, tank sizes, ice dug and water sold are five different numbers. Older test files (a 100 million t quota, 2,107 tankers) are no guide to the opening.
+**Who buys Ceres's water is now counted**, in [port-ledger.md](port-ledger.md): about 0.24, 0.53 or 1.3 million t a year, against the 45 million of fuel and water the station prototype sells. New mines or building could need more, and one Vesta sailing wave alone takes 1.36 million. An earlier version of this page said the named buyers came to 0.4 million. That was wrong: it added up what the Moon, the orbits and Mars lose by living, and Mars digs its own. Quotas, orders, tank sizes, ice dug and water sold are five different numbers. Older test files (a 100 million t quota, 2,107 tankers) are no guide to the opening.
 
 ### The water agreement
 
@@ -125,10 +125,12 @@ Tonnes a year, averaged over the 3.18-year cycle.
 - **Loads.** Each wave is 224,794 t toward Ceres and 425,484 t toward Mars. Nine full bulk freighters carry the first. Seventeen carry the second with 484 t left over for a smaller ship.
 - **One fleet cannot serve both waves.** Ships leaving Ceres in October 2180 reach Mars in February 2183, eleven months after the season for going back has closed. A round trip takes at least 1,460 days and the waves come every 1,161. So it takes at least 23 ships, or two separate fleets, and somebody pays for the waiting and the storage. A return berth is cheap only when a hull really is there.
 - **Metal goes direct.** Psyche to Ceres is cheap only for metal that can wait five or six years on the way. Psyche to Mars is a good one from August 2181, though the cheapest departure, in May 2182, lands in 2184. Until then Mars lives on stock and on cargo already in flight. So Mars buys 40,000 t a year straight from Psyche, and Ceres sells only metal it makes itself.
-- **Why buy and sell metal at once.** Mars sends iron castings and Plant 9 doors, which are heavy foundry work that weak gravity makes awkward. Ceres sends light alloys, scrap and finished machines.
+- **Why buy and sell metal at once.** Mars sends iron castings and Plant 9 doors, which are heavy foundry work that weak gravity makes awkward. Ceres casts and grinds smaller things in spinning works drums (proposed). Ceres sends light alloys, scrap and finished machines.
 - **Goods passing through** are listed once, under the town that owns them. Eridania's cargo landing at Gal-Hai is Eridania's.
 - **Trade need not balance.** Ships, insurance, interest, drugs and wages sent home make up the difference, and each needs a named payer.
 - That Ceres sends about twice what it receives is a choice, not something the physics proves.
+
+**Cloth (proposed).** Straw from the lit farms becomes rayon, and the plastics works make polyester. Cotton is imported and shows money.
 
 Copper is the clearest real dependence. Ceres rock has very little, and Eridania is its best seller.
 
@@ -222,6 +224,8 @@ Nobody saves every shift. Most people who leave do it on a contract, a debt or a
 ## Who clears the money
 
 Most trade between worlds settles through European banks. Local money works at home, and merchants can build rivals **(assumed)**. When a seller in one place and a buyer in another both have accounts with the same trader, they can settle without Europe. It is slower and it depends on trust.
+
+**Messages (proposed).** Words go by light and cost almost nothing: a page is free, a film about 5 scrip (G). Libraries, scans and secrets go by ship, because a carrier can read or stop a signal.
 
 ## Still unsure
 
