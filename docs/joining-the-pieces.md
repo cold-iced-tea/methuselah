@@ -148,7 +148,7 @@ Ten builders took up the settled rules within the hour. These are what is left, 
 
 ### Cheap to fix now: the same thing under different names
 
-| Thing | Today | Use (proposed) |
+| Thing | Today | Use (settled) |
 |---|---|---|
 | **Rent: a real error, not only a name** | Yard's `rent_inner_ring` is 14 scrip (`yard/interfaces.py:192`). Everybody else's is 9, and 14 is the middle ring | Yard's 9 row becomes `rent_inner_ring`, its 14 row `rent_middle_ring` |
 | Rent in the middle ring | `rent_mid_ring` (`voyages/interfaces.py:349`, `claims/parameters.py:669`, `craft/interfaces.py:186`), `rent_middle_ring` (`origins/schemas.py:166` and four others), `rent_middle_rings` (`folk/contracts.py:130`) | `rent_company_deck`, `rent_inner_ring`, `rent_middle_ring`, `rent_outer_ring` |
