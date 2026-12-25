@@ -51,6 +51,16 @@ class Good:
     shortage_today: bool = False
     pending_import_qty: int = 0
     pending_import_day: int = -1
+    ordered_import_total: int = 0
+    shipped_export_total: int = 0
+    produced_total: int = 0
+    consumed_total: int = 0
+    start_stock: int = 0
+    in_transit_in: int = 0
+    unit_cost: int = 0
+    markup_bps: int = 1800        # 18.0% adaptive markup (NO 65% cap!)
+    peak_markup_bps: int = 1800
+    expected_used_per_day: int = 0
 
 
 @dataclass(slots=True)
@@ -79,6 +89,22 @@ class Employer:
     productivity_bonus: float = 1.0  # grows from capital imports
     last_layoff_day: int = -999
     founded_day: int = 0
+    bank_id: str = "ceres-credit"  # primary bank holding cash deposit & debt
+    debt: int = 0                  # exact loan liability owed to bank_id
+    fixed_capital: int = 0         # book value of plant/rigs/ships (depreciated daily)
+    overhead_per_day: int = 0      # fixed lease/upkeep paid even at staff == 0
+    depreciation_per_day: int = 0
+    receivables: int = 0           # unpaid export invoices in transit
+    payables: int = 0              # unpaid import invoices in transit
+    markup_bps: int = 1800         # adaptive markup (no 65% cap)
+    peak_markup_bps: int = 1800
+    revenue_month: int = 0
+    cost_month: int = 0
+    profit_month: int = 0
+    debt_defaults: int = 0
+    restructures: int = 0
+    vital: bool = False
+    is_bank: bool = False
 
 
 @dataclass(slots=True)
@@ -159,5 +185,9 @@ class Person:
     last_layoff_day: int = -999
     goal_peak_savings: int = 0
     goal_missed_logged: bool = False
+    bank_id: str = "ceres-credit"
+    debt: int = 0
+    drug_coverage: float = 1.0     # 0..1 coverage for long-life maintenance doses
+    on_drugs: bool = False
     # Compact ring buffer of recent choices: [day, reason_text]
     choices: list[list[object]] = field(default_factory=list)

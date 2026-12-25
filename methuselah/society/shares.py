@@ -20,7 +20,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-TOTAL_SHARES = 60_000
+from .calibration import val
+
+TOTAL_SHARES = int(val("macro", "total_founding_shares"))
 
 
 @dataclass(slots=True)
