@@ -2325,10 +2325,18 @@ class Simulation:
                     self.v2_cons_month += wr
 
             if (idx % 7 == slot) and c.trade != "unemployed":
-                mult_disc = 3.0 if c.shareholder else (0.55 if c.trade == "dependent" else 1.0)
+                pc_now = (c.money + c.deposit) // n
+                if c.shareholder:
+                    mult_disc, mult_ess = 3.0, 1.0
+                elif c.trade == "dependent":
+                    mult_disc, mult_ess = (0.35 if pc_now < 350 else 0.55), (0.80 if pc_now < 200 else 1.0)
+                else:
+                    # Workers pull back optional spending as savings shrink to rebuild a cushion
+                    mult_disc = 0.35 if pc_now < 350 else (0.70 if pc_now < 900 else 1.0)
+                    mult_ess = 0.75 if pc_now < 200 else 1.0
                 want_tot = 0
                 for _oid, rate, is_disc in hh_ord_items:
-                    want_tot += int(n * rate * 7.0 * (mult_disc if is_disc else 1.0))
+                    want_tot += int(n * rate * 7.0 * (mult_disc if is_disc else mult_ess))
                 if c.money < want_tot and c.deposit > 0:
                     pull = min(c.deposit, want_tot - c.money)
                     c.deposit -= pull
@@ -2336,7 +2344,7 @@ class Simulation:
                 for oid, rate, is_disc in hh_ord_items:
                     emp_o = self.employers.get(oid)
                     if emp_o and emp_o.status != "failed":
-                        amt = int(n * rate * 7.0 * (mult_disc if is_disc else 1.0))
+                        amt = int(n * rate * 7.0 * (mult_disc if is_disc else mult_ess))
                         if amt > 0:
                             paid_o = self._transfer(c.account_id, oid, amt, "hh-service")
                             emp_o.revenue_month += paid_o
@@ -3247,7 +3255,7 @@ class Simulation:
 
         # Surplus wealth spending routed through real competing local firms/ventures (NO 12k cap, NO subsidy!)
         for c in self.cohorts.values():
-            if c.count <= 0:
+            if c.count <= 0 or c.trade == "dependent":
                 continue
             pc = (c.money + c.deposit) // c.count
             if pc > 4500 and c.money > c.count * 1200:

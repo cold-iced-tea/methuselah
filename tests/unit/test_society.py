@@ -538,6 +538,25 @@ class TestSocietySFCAndScale(unittest.TestCase):
         g_high = loaded._gain_skill(p_low, "cargo-handling", 10, source="work")
         self.assertGreater(g_low, g_high)
 
+    def test_household_cuts_discretionary_spending_when_poor(self) -> None:
+        sim = Simulation.new(seed=71, residents=100)
+        ns = [c for c in sim.cohorts.values() if not c.shareholder and c.trade not in ("unemployed", "dependent") and c.count >= 100]
+        self.assertTrue(ns)
+        c_rich, c_poor = ns[0], ns[1]
+        c_rich.money, c_rich.deposit = c_rich.count * 1500, 0
+        c_poor.money, c_poor.deposit = c_poor.count * 200, 0
+        # Run 7 days so staggered slot hits both cohorts once
+        sim.advance(7 * MINUTES_PER_DAY)
+        # Re-check via per-cohort spend ratio on direct call
+        base_r = sim.ledger_by_reason.get("hh-service", 0)
+        sim2 = Simulation.new(seed=71, residents=100)
+        for c in sim2.cohorts.values():
+            if not c.shareholder and c.trade not in ("unemployed", "dependent"):
+                c.money, c.deposit = c.count * 150, 0
+        sim2.advance(7 * MINUTES_PER_DAY)
+        poor_r = sim2.ledger_by_reason.get("hh-service", 0)
+        self.assertLess(poor_r, base_r)
+
 
 if __name__ == "__main__":
     unittest.main()
