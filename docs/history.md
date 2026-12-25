@@ -109,6 +109,20 @@ Proposed order of work for each place:
 
 Worked example, proposed and unnamed, at one of Mercury's poles: the ice lies in craters that never see the Sun, and the power is on the ridges above. Neither half lives a week without the other. After an early dispute in which one side cut off the other, every family began raising some of its children on the opposite side. Outsiders call it hostage-taking. Inside, it is why nobody has touched a valve since. Water and power are never sold between the halves, but metal is traded freely and hard. The rich now pay other families to send a child in place of theirs, and that is the quarrel of the present day.
 
+(Kash) Approved this way of working. Politics is partly opinion but largely structural: Kash's example is China, whose size and population make strong central rule hard to avoid, so the communists kept something like the Mandate of Heaven. Working rule (proposed): place and survival set the pressure, and what the founders brought decides the answer.
+
+### Vesta (proposed, unnamed)
+
+- **What kills them:** thirst. Vesta has metal and stone but very little water. Ceres sells it.
+- **The rhythm:** Ceres and Vesta come close about every 17 years, then drift to opposite sides of the Sun. Water is cheap in the near years and dear in the far ones. Everything depends on filling the store before the far years begin.
+- **What the founders brought:** crew shares, and age-set traditions from East Africa, above all the Oromo gadaa, in which whole generation sets take office in turn and then must leave it.
+- **What grew:** people have children mostly in the near years, so generations arrive in waves. Each wave trains, works, governs and retires together. The set that will live through the far years takes charge of the store before they begin. Nobody holds the store twice.
+- **What is mixed:** crews compete hard and own their ships and mines. Water in the store belongs to everyone and cannot be sold or borrowed against. Inside a set, people are close to equal. Between sets they are not.
+- **Who cheats:** hidden private tanks, and Ceres traders who lend water in far years against crew shares.
+- **Who does not fit:** children born out of turn, who belong to no set and have no seat at the store. Many become pilots, smugglers and go-betweens.
+- **The quarrel now:** long life. Sets that have already governed no longer die. They are rich, bored and numerous, and want a second turn.
+- **What outsiders get wrong:** they see experienced leaders thrown out all at once. On Vesta, letting the people who filled the store also decide who drinks from it is what looks insane.
+
 ### Mars
 
 (Kash) Mars is the natural focus of the space race, so even small powers tried to get in, and it is the most multicultural place off Earth. India is there in a big way. Kash wants a fusion of Indian and southern Texan culture, in the spirit of The Expanse. Arabs, Indians, Americans, Chinese and Indonesians all have a real presence. The Japanese keep a few sparse, autonomous stations of their own.
