@@ -61,8 +61,10 @@ from .groups import (
     cohort_key,
 )
 from .houses import (
+    DEFAULT_EVENT_WEIGHTS,
     DEFAULT_HOUSE_COUNT,
     DEFAULT_SHARES_PER_HOUSE,
+    EVENT_STANDING_GAIN,
     House,
     choose_house_action,
     default_pressure_flags,
@@ -450,6 +452,8 @@ class Simulation:
         self.cohorts: dict[str, Cohort] = {}
         self.houses: dict[str, House] = {}
         self.house_pressures: dict[str, bool] = default_pressure_flags()
+        self.house_event_weights: dict[str, float] = dict(DEFAULT_EVENT_WEIGHTS)
+        self.house_event_standing_gain: float = EVENT_STANDING_GAIN
         self.sponsored_events: list[dict[str, Any]] = []
         self.port_state: PortTrafficState = PortTrafficState()
         self.shares: ShareRegistry = ShareRegistry()
@@ -3775,6 +3779,7 @@ class Simulation:
                 europe_open=europe_open,
                 pressures=pressures,
                 rng=self.rng,
+                event_weights=self.house_event_weights,
             )
 
             if choice == "hoard" or budget <= 0:
@@ -3887,7 +3892,7 @@ class Simulation:
                         paid_tot += got
                 if paid_tot > 0:
                     h.events_sponsored += 1
-                    h.standing = min(100.0, h.standing + 4.2)
+                    h.standing = min(100.0, h.standing + self.house_event_standing_gain)
                     h.clients = min(600, h.clients + max(2, temp_jobs // 15))
                     h.threat = max(0.0, h.threat - 8.0)
                     reason = "rival standing" if h.standing < peer_st_avg else ("calming unrest" if h.threat > 30.0 else "client patronage")

@@ -640,6 +640,12 @@ class TestSocietySFCAndScale(unittest.TestCase):
         self.assertEqual(len(loaded.houses), 60)
         self.assertEqual(loaded.house_pressures, {k: True for k in ALL_HOUSE_PRESSURES})
         loaded.check_invariants()
+        # Sponsored events carry real dates spread across the upcoming month (not clustered on day % 30 == 0)
+        sim.advance(120 * MINUTES_PER_DAY)
+        if sim.sponsored_events:
+            ev_days = [int(ev["day"]) for ev in sim.sponsored_events]
+            self.assertTrue(any(d % 30 != 0 for d in ev_days), f"all events clustered on day%30==0: {ev_days}")
+            self.assertTrue(all("announced_day" in ev and ev["day"] > ev["announced_day"] for ev in sim.sponsored_events))
         # Ensure houses.py code never reads evaluation metrics or _compute_totals
         import ast
         src = (Path(__file__).resolve().parents[2] / "methuselah" / "society" / "houses.py").read_text(encoding="utf-8")

@@ -29,6 +29,15 @@ ALL_HOUSE_PRESSURES = (
     "hoarding_risk",
 )
 
+DEFAULT_EVENT_WEIGHTS: dict[str, float] = {
+    "base": 0.10,
+    "ambition_standing": 0.46,
+    "client": 0.40,
+    "threat": 0.30,
+    "heir": 0.18,
+}
+EVENT_STANDING_GAIN = 4.2
+
 HOUSE_SPEND_CATEGORIES = (
     "living_staff",
     "grown_food",
@@ -135,6 +144,7 @@ def choose_house_action(
     europe_open: bool,
     pressures: dict[str, bool],
     rng: random.Random,
+    event_weights: dict[str, float] | None = None,
 ) -> tuple[str, int]:
     """Return (chosen_option, budget_scrip) from expected marginal value of the house's own state.
 
@@ -167,6 +177,7 @@ def choose_house_action(
     apr_pct = bank_apr_bps / 100.0
 
     # Marginal value scores for each option (all normalized near 0..2.5; noise lets temperaments diverge)
+    ew = event_weights if event_weights is not None else DEFAULT_EVENT_WEIGHTS
     scores: dict[str, float] = {
         "hoard": 0.48 + h.miserliness * 0.95 + (0.04 * apr_pct) - 0.22 * hoard_exposure - 0.30 * threat_lvl,
         "living_staff": 0.22 + (1.0 - h.miserliness) * 0.55 + 0.45 * heir_push - 0.12 * threat_lvl,
@@ -178,7 +189,13 @@ def choose_house_action(
         "gifts_clients": 0.15 + 0.65 * h.civic_sense * client_need + 0.52 * threat_lvl * (0.35 + local_unemp_rate),
         "public_works": 0.12 + 0.62 * h.civic_sense * (0.2 + (100.0 - air_health) / 40.0) + 0.45 * threat_lvl + 0.28 * h.ambition * standing_need,
         # Public events compete on equal footing with no bonus forcing them above other uses
-        "event_sponsorship": 0.10 + 0.46 * h.ambition * standing_need + 0.40 * client_need + 0.30 * threat_lvl + 0.18 * heir_push,
+        "event_sponsorship": (
+            ew["base"]
+            + ew["ambition_standing"] * h.ambition * standing_need
+            + ew["client"] * client_need
+            + ew["threat"] * threat_lvl
+            + ew["heir"] * heir_push
+        ),
         "europe_transfer": (0.05 + 0.65 * (1.0 - h.patience) * (threat_lvl + 0.45 * hoard_exposure)) if europe_open else -9.0,
         "left_ceres": (0.02 + 0.85 * (1.0 - h.patience) * max(0.0, threat_lvl - 0.55) * (1.0 if h.debt < h.wealth else 0.4)) if europe_open else -9.0,
     }
@@ -226,8 +243,10 @@ def make_event_record(
     temp_jobs: int,
     rng: random.Random,
 ) -> dict[str, Any]:
+    event_day = day + rng.randint(1, 29)
     return {
-        "day": day,
+        "day": event_day,
+        "announced_day": day,
         "sponsor_id": house.id,
         "sponsor_name": house.name,
         "kind": rng.choice(_EVENT_KINDS),
