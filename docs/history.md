@@ -114,7 +114,7 @@ Worked example, proposed and unnamed, at one of Mercury's poles: the ice lies in
 ### Vesta (proposed, unnamed)
 
 - **What kills them:** thirst. Vesta has metal and stone but very little water. Ceres sells it.
-- **The rhythm:** Ceres and Vesta come close about every 17 years, then drift to opposite sides of the Sun. Water is cheap in the near years and dear in the far ones. Everything depends on filling the store before the far years begin.
+- **The rhythm:** Ceres and Vesta come close about every 17 years, then drift to opposite sides of the Sun. The cheap crossing opens once per cycle and takes about two years. A fast ship can cross at other times, at a high price. Water is cheap in the near years and dear in the far ones. Everything depends on filling the store before the far years begin.
 - **What the founders brought:** crew shares, and age-set traditions from East Africa, above all the Oromo gadaa, in which whole generation sets take office in turn and then must leave it.
 - **What grew:** people have children mostly in the near years, so generations arrive in waves. Each wave trains, works, governs and retires together. The set that will live through the far years takes charge of the store before they begin. Nobody holds the store twice.
 - **What is mixed:** crews compete hard and own their ships and mines. Water in the store belongs to everyone and cannot be sold or borrowed against. Inside a set, people are close to equal. Between sets they are not.
