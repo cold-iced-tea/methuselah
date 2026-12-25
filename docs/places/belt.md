@@ -267,7 +267,7 @@ Europa's ocean has **simple life in the water** (the setting has simple alien li
 
 **A life here without Europa.** Children need the ring, and it has places for 190. **The families run the waiting list themselves**, by lot, and refuse to let the wardens or the employers see it. They are now bargaining with the Japanese lander bay: two apprenticeships a year for local teenagers, in return for ring time for the bay's three managers. The bay has never let anyone in. It has not said no.
 
-**Staying.** For the work, or for the ring. **Getting there.** An employer pays, almost always: a fast berth is about 1,350 shifts.
+**Staying.** For the work, or for the ring. **Getting there.** An employer pays, almost always: a fast berth is about 1,350 shifts from L1. A fare from Ceres is not set.
 
 ## 14. Patroclus
 

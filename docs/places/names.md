@@ -123,6 +123,6 @@ Leadville, Great Lakes General, Alster, Elbe. They come from `docs/companies.md`
 
 Halloran-Reyes, Liaodong Heavy, Salt River, Kitamura Motion, Vishwakarma Works, Kipevu, Copper Cliff, Töss, Bhagirath Industries.
 
-"Plant 9" and **East Gate** are proposals. Kash decided that the pump maker splits in two, and chose Vishwakarma. [family-ship.md](family-ship.md) spells it "Eastgate"; it should be East Gate.
+"Plant 9" and **East Gate** are proposals. Kash decided that the pump maker splits in two, and chose Vishwakarma.
 
 **Kitamura Motion needs one decision from Kash.** Kitamura Machinery is a real machine-tool maker in Toyama, Japan. No "Kitamura Motion" was found. It is Kash's favourite, so it stays until Kash says otherwise.

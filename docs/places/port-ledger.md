@@ -1,37 +1,35 @@
 # Who really calls at Ceres
 
-A count of the port's customers from the bottom up. Everything is **(proposed)** unless marked **(Kash)**. Almost every count here is a guess, and the guesses are marked G. The sums are in `tools/port_ledger.py`; change a guess there and everything below moves.
+A count of the port's customers from the bottom up, corrected after an [independent review](../reviews/port-ledger-astra.md). Everything is **(proposed)** unless marked **(Kash)**. Nearly every count is a guess; the shakiest are marked G. The sums are in `tools/port_ledger.py`.
 
-Money is in **yard shifts** of 275 scrip, the station prototype's port-yard pay, unless a line says town shifts (130 scrip). The two pay figures are not yet reconciled.
+A **yard shift** is 275 scrip, from the station prototype. A **town shift** is 130. The two are not yet reconciled.
 
 ## The answers
 
-1. **Water and fuel.** Ceres can honestly sell ships about **0.33 million tonnes a year at the low end, 0.88 in the middle and 2.4 at the high end**. The prototype sells 45. About a fifth of the middle figure is split into fuel.
-2. **Can 1.5 million people live on it?** Not in the middle case. The port, the workshop and the city's other sales bring in about 4.6 billion scrip a year. Paying for imports takes about 7.2 billion (G: 15% of all pay). That carries about 960,000 people. Low carries 380,000 and high about 2 million.
-3. **Water's share of outside income is about 1%.** With berths, repairs and lodging it is 4 to 6%.
-4. **Kash's decisions hold.** Old families cannot live off water sold to ships. They live off the city's own water bill **(Kash, 2026-12-25)**. See the end.
+1. **Water and fuel.** Start from **0.55 million tonnes a year** sold to ships. The low case is 0.25 and the high one 1.4. New mines or building sites could need more, and nobody has ordered it yet. The prototype's 45 million is wrong either way.
+2. **Can 1.5 million people live here? Not settled.** The middle case earns 2.9 billion scrip a year before finance. Imports cost somewhere from 4.0 to 8.2 billion. So finance, insurance and design must earn 1.1 to 5.3 billion. **This count does not prove that 1.5 million is too many.** It shows what the workshop and the banks have to do.
+3. **Water, fuel and lightering are about 1% of outside income** in every case, before finance.
+4. **Kash's decisions hold.** The old families own the water and live, some of them, off the city's bill. Most of them cannot live off it alone. See [old-money.md](old-money.md).
 
 ## The ships
 
-| Class (middle case) | Ships | Crew each | People | Owned by | Engine | Calls a year | Why they come |
-|---|---:|---:|---:|---|---|---:|---|
-| Mars freighters | 23 | 20 G | 460 | Leasing companies, Mars traders | Electric, 200 MW | 5.7 (18 every 3.18 years) | The trade in [ledger.md](ledger.md) |
-| Earth freighters | 6 G | 20 G | 120 | American and European lines | Electric, with a tug's push | 1.6 | 40,000 t a year of drugs, chips and machines G |
-| Passenger ships | 144 G | 25 G | 3,600 | American, Indian and African lines | Electric, about 100 MW G | 38 | 15,000 arrivals a year G, 400 to a ship |
-| Fast ships | 24 G | 30 G | 720 | American firms, great houses | Fusion, burning hydrogen | 12 | People in a hurry, mail, drugs |
-| Large family ships | 150 | 60 | 9,000, already counted | The families aboard | Electric, 40 MW | 225 G | Small freight, tows, refits |
-| Outer-system ships | 10 G | 25 G | 250 | Employers at Callisto, sleepers' trusts | Electric | 2 | Stores, relief crews |
-| Roads boats, like *Good Measure* | 100 G | 8 | 800 | Families, crews, a few lenders | Steam, 2 MW | 6,000 jobs | Repair and serve ships that are waiting |
-| **New people for the census** | | | **5,950** | | | | |
+| Class (middle case) | Ships | People | Owned by | Engine | Calls a year |
+|---|---:|---:|---|---|---:|
+| Mars freighters | 23 at least | 460 | Leasing companies, Mars traders | Electric, 200 MW | 5.7 |
+| Vesta ice carriers | Chartered | – | Whoever wins the refill | Electric | 2.8 on average, really 48 in one season |
+| Earth freighters | 7 G | 140 | American and European lines | Electric, with a tug's push | 1.6 |
+| Passenger ships | 144 G | 3,600 | American, Indian and African lines | Electric, about 100 MW G | 38 |
+| Fast ships | 24 G | 720 | American firms, great houses | Fusion, burning hydrogen | 12 |
+| Large family ships | 150 | 9,000, already counted | The families aboard, half of them from Ceres G | Electric, 40 MW | 225 G |
+| Outer-system ships | 17 at least | 425 | Employers at Callisto, sleepers' trusts | Electric | 2 |
+| Roads boats | 55 | 440 | Families, crews, a few lenders | Steam, 2 MW | See below |
+| **New crew for the census** | | **5,785** | | | |
 
-About **284 large ships call in a year, fewer than one a day**. The prototype has 63 a day, eighty times as many. At 20 days a stay they fill about 16 berths, not 243.
+That is about **287 big calls a year**, not 63 a day. At 20 days a stay they fill 16 berths on average, and more in season.
 
-- Passenger and Earth freighter numbers are calls a year times 3.84 years, three Earth seasons, for a round trip.
-- About 27,000 passengers are under way at any time. They sit inside the ledger's unlisted 60,000.
-- Vesta's ice needs 48 loads once in 17 years. Those hulls are chartered, and are not a standing fleet.
-- Port tugs and lighters have local crews who already live on Ceres.
-
-**A Roads boat is not a customer in its own right.** It lives off the ship it repairs. Yard's own model (`part-yard` at 9ad12e6) finds that an old refitted boat breaks even at about 58 jobs a year on the near anchorage, a new one never does, and nobody profits on the far one. At 58 jobs, 6,000 a year feed about 100 boats; the low case feeds 34 and the high one 400. Even 6,000 is 21 jobs, large and small, for every big ship that calls, which is generous. If each ship gives only five, the Roads feed about 25 boats. The prototype's 2,712 prospectors would need 157,000 jobs. Mining nearby rocks will not feed them: claims (`part-claims` at 0ce7a2c) puts hauling ore to Ceres at about 1,126 scrip a tonne, seventy times the price of water.
+- About 47,000 passengers are under way at any time, 15,000 a year arriving and as many leaving G. They now have their own row in [ledger.md](ledger.md).
+- **The family ships' 225 calls are doubtful.** That is one call every eight months, and hardly any named place can be reached and left in that time. They need real short routes. At one call a year the total falls to 212.
+- Fast ships are counted at 20 km/s. The express that takes 210 days from Earth needs 31, and would burn about two thirds more.
 
 ## What they buy
 
@@ -39,93 +37,81 @@ Tonnes of water a year, or its equivalent.
 
 | Buyer | Low | Middle | High | The sum |
 |---|---:|---:|---:|---|
-| Mars freighters, own burn | 26,000 | 52,000 | 62,400 | (425,484 t cargo + 18 × 6,000 t ship) × (e^(8.1/30) − 1) ÷ 3.18. Low: half filled elsewhere |
+| Mars freighters | 26,000 | 52,000 | 62,400 | (425,484 t cargo + 18 × 6,000 t ship) × (e^(8.1/30) − 1) ÷ 3.18 |
 | Mars orbit depot | 0 | 10,500 | 10,500 | Lost if Mars lifts its own |
-| Vesta's store | 34,900 | 69,800 | 69,800 | 1.2 million t ÷ 17.2 years. Low: Themis wins half |
-| Vesta tankers, own burn | 4,500 | 9,100 | 9,100 | 3 km/s |
-| Earth freighters | 5,000 | 10,100 | 20,200 | 13.6 km/s on 11,000 t, going home light |
-| Passenger ships | 68,800 | 129,000 | 286,800 | 13.6 km/s on 6,000 t; 20, 38 and 63 calls |
-| Fast ships | 15,800 | 47,500 | 95,000 | 443 t of hydrogen a call, 8.94 t of water for each |
-| Large family ships | 13,700 | 34,200 | 82,000 | 10, 25 and 40% of the year under thrust; half to three quarters bought here |
+| Vesta's store and its carriers | 39,400 | 78,900 | 78,900 | 1.2 million t ÷ 17.2 years, plus 3 km/s of burn. **One sailing wave takes 1.36 million t** |
+| Earth freighters | 5,000 | 10,100 | 20,200 | 13.6 km/s, carrying 5,000 t home |
+| Passenger ships | 68,800 | 129,000 | 286,800 | 13.6 km/s on 6,000 t |
+| Fast ships | 15,800 | 47,500 | 95,000 | 443 t of hydrogen a call × 8.94 |
+| Large family ships | 13,700 | 34,200 | 82,000 | 10, 25, 40% of the year under thrust |
 | Outer-system ships | 3,000 | 6,000 | 12,000 | 3,000 t each G |
-| Roads boats | 84,000 | 367,200 | 1,407,600 | 2,000, 6,000 and 23,000 trips. Middle trip 61 t |
-| Lighters lifting all this and the cargo | 71,500 | 144,200 | 346,600 | 15% of what they move, burned as fuel |
-| **Total** | **327,000** | **880,000** | **2,402,000** | |
+| Roads boats | 15,500 | 87,700 | 246,100 | 2, 5 or 10 trips a big call, 42 to 61 t each |
+| Lighters | 58,300 | 95,800 | 161,200 | 15% of what goes up, 13% of what comes down |
+| Tugs for mines and building | 0 | 0 | 330,700 | A million tonnes moved by 1 km/s G |
+| **Total sold** | **245,600** | **551,600** | **1,385,700** | |
 
-- **The Roads boats decide the answer**, and are the biggest guess. If all 23,000 trips went the full 400,000 km out they alone would drink 3.9 million t. That is a ceiling, not a forecast.
-- **Fuel** is 87,000, 192,000 and 442,000 t of the total. Splitting it takes about 65, 140 and 330 megawatts. The prototype sets aside power for 20 million.
-- **To reach 20 million tonnes** electric ships would need 439 gigawatts of engines firing all year. Keep it as a stress test, not a starting account.
+- **Ice dug is a little more**, 579,000 t in the middle case, because engines burn six parts oxygen to one of hydrogen and water holds eight. About 70,000 t of oxygen is left to sell or vent.
+- **One-off orders sit outside this.** A new habitat shell of a tenth of a square kilometre would take 300,000 t once.
 
-## What they pay
+**What would settle it:** one year's log of filled tanks at the port, each with a ship, an owner and a destination.
 
-A bill for one call, without water:
+## The Roads boats
 
-| Class | Port's bill G | Crew ashore, one shift a head a day G |
-|---|---:|---:|
-| Freighter | 3,381 | 120 |
-| Passenger or fast ship | 2,401 | 150 |
-| Large family ship | 1,241 | 360 |
-| Outer-system ship | 4,615 | 300 |
-| Roads boat, a job | 49 | – |
+Five trips for each big call is 1,433 trips a year. A trip averages 11.3 days: 7 near, 10 far, 44 for the long tow. With four days in five sold, that is work for **about 55 boats** (9 low, 156 high).
 
-The bills come from the older port check: berth, repair hours, parts, storage and cargo handling. Water is the small line. Filling a passenger ship costs 55,000 scrip, a third of one percent of the fares it carries.
+A boat like *Good Measure* spends about 2,250 yard shifts a year ([family-ship.md](family-ship.md)). So it must charge **7.7 shifts for every day away**: 54 for a near job, 77 for a far one, 339 for the long tow. The customer's other choice, a berth and the port's own yard, costs about 49.
 
-**Money from outside, million scrip a year**
+**So most do not live on repairs at 49 a job.** Near jobs alone earn 2,044, and mixed work earns 1,266. The ones that last do several jobs on one trip, charge by the day where no berth can compete, or sell a second skill such as surveys, crew changes or salvage. The yard package finds the same: an old boat just breaks even on near work, and a new one never does. Mining will not save them, because hauling ore to Ceres costs about 1,126 scrip a tonne (claims package). Someone must also explain why a ship waits in the Roads when berths stand empty. Avoiding berth fees, or an inspector, are the likely reasons.
+
+**What would settle it:** paid boat trips per big call, over one season.
+
+## What outsiders pay
+
+Million scrip a year. Work for people who live on Ceres is left out. A boat's or lighter's fuel is inside what the visiting ship pays, and is counted once.
 
 | | Low | Middle | High |
 |---|---:|---:|---:|
-| Water and fuel, at 16 and 145 a tonne | 16 | 39 | 95 |
-| Berths, repairs, cargo, stores, lodging | 97 | 164 | 284 |
-| Machines to Mars: 31,080 t at 20, 40 or 80 scrip a kilo | 622 | 1,243 | 2,486 |
-| Plastics, fertilizer and alloys to Mars | 111 | 222 | 333 |
+| Water, fuel and lightering | 13 | 26 | 51 |
+| Calls: berth, call repairs, stores, lodging | 60 | 97 | 143 |
+| Machines and joints to Mars, at 20, 40, 80 scrip a kilo G | 622 | 1,243 | 2,486 |
+| Plastics, fertilizer, metal to Mars G | 111 | 222 | 333 |
 | Machines to Vesta and the small places G | 100 | 400 | 800 |
-| New hulls: 4, 12 or 24 a year at 70 million G | 280 | 840 | 1,680 |
-| Overhauls: 1, 2 or 4% of the value of about 370 hulls | 259 | 518 | 1,036 |
+| New hulls for outsiders: 2, 5 or 8 at 70 million G | 140 | 350 | 560 |
+| Yearly overhauls of outsiders' 280 hulls, 1, 2, 4% of value G | 196 | 392 | 784 |
 | Ceres's shares in ships G | 50 | 200 | 500 |
-| Credit, insurance, courts, designs G | 300 | 1,000 | 2,500 |
-| **Total** | **1,835** | **4,626** | **9,715** |
-| Needed for imports, at 8, 15 or 25% of pay | 3,839 | 7,198 | 11,997 |
+| **Total before finance** | **1,292** | **2,929** | **5,657** |
+| Finance, insurance, courts, design | open | open | open |
 
-Pay is the prototype's: 816,800 jobs, 250 shifts, 235 scrip, about 48 billion a year. The prototype balances because a placeholder workshop sells 42.5 billion a year to nobody in particular. Even there, water and fuel were 3.3 billion, about 7%.
+- **Hulls.** The whole listed fleet of 365, replaced every 30 years, orders 12 hulls a year. Ceres does not win them all, and a hull sold to a Ceres family brings in nothing from outside.
+- **Who the financial customers would be:** Vesta's crews borrowing for the ice wave and its barges; Mars importers buying on credit for two years at a time; ship owners from Mars and Vesta insuring hulls; Psyche's lenders in 2182; captains who bring disputes to a Ceres court; small places paying for designs and inspections. Count fees and interest after losses, not sums lent.
 
-**What Ceres would have to do.** The middle case is 2.6 billion short. It closes if the city makes so much for itself that imports fall to about 10% of pay. Or it can sell more:
+**What would settle it:** a year of Ceres invoices, sorted by whether the payer lives here.
 
-- ships: build 24 hulls a year and win most of the Belt's overhauls (adds about 1.4 billion);
-- machines worth 80 scrip a kilo where it now sells at 40 (1.2 billion);
-- credit, insurance, arbitration and design for the whole Belt (up to 1.5 billion).
+## What Ceres must import
 
-Two of the three would do it. Clinics and schooling for the small places would help and are not counted. **Ceres is a workshop and a bank with a port attached (proposed; Kash has not answered this).** That fits Kash's workshop decision and the Venice it is modelled on.
+| Million scrip a year | Low | Middle | High |
+|---|---:|---:|---:|
+| From Mars, 70,690 t: crops at 3 a kilo, castings 12, copper and glass 4, chips and drugs 200 | 1,354 | 1,354 | 1,354 |
+| Reactor fuel, 31 to 44 t at 30 a gram | 924 | 1,320 | 1,320 |
+| Earth's best chips, 1,000 to 3,000 t at 500 a kilo | 500 | 1,000 | 1,500 |
+| Medicines, 500 to 1,500 t at 800 | 400 | 800 | 1,200 |
+| Tools, bearings, robots, 27,000 t at 25, 60, 90 | 675 | 1,620 | 2,430 |
+| Everything else, 10,000 t at 15, 30, 40 | 150 | 300 | 400 |
+| **Total** | **4,003** | **6,394** | **8,204** |
+
+All prices are G. This is 8 to 17% of all pay. Licences and foreign services are not in it, and neither are the parts a larger workshop would need.
+
+**The verdict as a range.** Before finance, the middle receipts pay the imports of 0.5 to 1.1 million people. Low receipts cover 0.3 million at the middle import bill, and high receipts 1.3 million. That is a gap to fill, not a proof. More people also make more things.
+
+**What would settle it:** the landed price per kilo of what comes from Earth.
 
 ## What this does to Kash's decisions
 
-**The old families own all the water on Ceres, and the city's water bill, about 100 scrip a tonne, is how they collect their income (Kash, 2026-12-25).** It is a mild grievance, and nobody is hurting for water **(Kash)**. The sums show why it must be the city. If ships were the only customers, a founding share would earn half a town shift a year. But the city itself is the big customer. The prototype's households lose 3.65 million tonnes a year, so ships take only 19% of the water sold.
+- **The old families own all the water, and the city's bill, about 100 scrip a tonne, is how they collect their income (Kash, 2026-12-25).** It is a mild grievance and nobody is hurting for water **(Kash)**. How the bill works, and how few can live on it, is in [old-money.md](old-money.md).
+- **New money, new families and cadet branches are in the port (Kash).** Holds if "the port" means yards, machines, overhauls, cargo, credit and insurance. Calls alone are worth 97 million.
+- **Ceres earns most of its living from ships, repairs, machines, banking and insurance (proposed; Kash has not answered this).** The table agrees, once somebody finds the bank's customers.
+- **America's first call on water (Kash).** Ships that leave for Earth buy about 187,000 t a year, worth some 9 million scrip. Nobody has counted how many are American. Loading comes in one season, about 2,100 t a day over 90 days before lighters. Full tanks prepared in advance could remove the squeeze. So first call is worth most to a ship in a hurry when the tanks are low.
+- **Water built it (Kash agreed).** Water is a small business that everything else stands on.
+- **Themis.** Its 300 megawatts could make 400,000 t of fuel. But most of Ceres's fuel goes to its own lighters, which Themis cannot take. It can win ships, not all of a market.
 
-Ships still pay 16, and the basic ration stays free (both proposed).
-
-| City price, scrip a tonne | A share earns, town shifts a year | A resident pays, town shifts a year | Shares that make a year's pay |
-|---:|---:|---:|---:|
-| 16 | 2.3 | 0.3 | 103 |
-| 50 | 18 | 0.9 | 13 |
-| **100** | **42** | **1.9** | **6** |
-| 200 | 88 | 3.7 | 3 |
-
-(G: water costs 12 scrip a tonne to make, and all the margin is paid out.) One share is then two months' pay a year. Six are a living, before staff and custom. How the shares are spread, and why some families are going broke, is in [old-money.md](old-money.md). It only works if homes lose water as the prototype says, 2% of 333 litres a day. On this ledger's essential use alone, 75,000 t a year, it does not, and the shares would have to be paid from rents or port dues.
-
-**New money, new families and cadet branches of old ones are in the port (Kash): holds**, if "the port" means yards, overhauls, cargo, credit and insurance. Berths and repairs alone would support about 34,000 people. Some old families work the port too. Most do not, because of their own idea of proper work **(Kash)**.
-
-**America's first call on water (Kash): holds, and it is about order, not tonnes.** Ships bound for Earth draw about 187,000 t a year, a fifth of all sales to ships, and cost about 3 million scrip at the plain water price. But they load in one season. Squeezed into 90 days, with lighter fuel, that is about 2,650 t a day, more than the plant's average sales of 2,400. In those weeks first call decides who sails and who misses the window. That is worth fighting over in 2181. An American owner can use the right by refuelling here. No water has to go to Earth.
-
-**Water built it (Kash agreed): holds.** Water is a small business that everything else stands on. Without a cheap full tank the ships would not wait here, and without waiting ships there are no yards, lodgings or lenders.
-
-**Themis: a real threat, for a different reason.** All 300 megawatts could make at most about 400,000 t of fuel a year, twice what Ceres sells in the middle case. A small port really can take the fuel trade. It cannot take the workshop.
-
-## Weakest guesses, worst first
-
-1. How many jobs the Roads really offer. This sets the boats, their crews and two fifths of the water. Yard's boat also burns 18 to 27 t a job on chemical engines, where *Good Measure* boils off 42 to 75.
-2. Credit, insurance and design income. I found no way to count it from below.
-3. The value of a kilo of machinery, and how much the city must import.
-4. 15,000 arrivals a year, which sets the passenger fleet.
-5. Whether the Belt can order 12 hulls a year. The ships above, replaced every 30 years, need about 12. Every one would have to be built on Ceres.
-6. Each electric ship is assumed to use plain water. If engines need hydrogen, each tonne burned takes about nine tonnes of water, and the port must sell or dump the oxygen.
-
-The next test is one continuous run through a Mars season and a Vesta refill, with every draw given a ship, owner, engine, destination and price.
+The next test is one season's manifest: owners, paired loads, storage, paid jobs and real return dates.

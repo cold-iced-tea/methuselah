@@ -62,7 +62,7 @@ Earth is not one country (proposed; Kash undecided). The powers share a treaty p
 
 - **Why ships stop.** Lifting water off Ceres costs very little, because its gravity is so weak. Dry places such as Vesta have no good source nearby.
 - **Why 1.5 million people live here.** Digging ice is mostly machine work. People live from what a port needs: repairs, crews, cargo, credit, insurance, contracts, news, clinics, lodging, and somewhere to spend pay.
-- **Who does not need it.** Mars has its own ice. By my calculation, lifting water from Mars to low orbit takes about 3.6 km/s, and sending it from Ceres to Mars takes about 2.9 km/s and 19 months, before slowing down at the other end. So Mars buys port services, ships and some cargo here, and little water.
+- **Who does not need it.** Mars has its own ice. By my calculation, lifting water from Mars to low orbit takes about 3.6 km/s, and sending it from Ceres to Mars takes about 2.9 km/s and 19 months in the ideal case, before slowing down at the other end. The real first season takes 3.9 km/s to leave and 28 months. So Mars buys port services, ships and some cargo here, and little water.
 
 What follows (proposed):
 - **The fear.** Other asteroids have ice. If a rival opens a cheaper fuel stop, traffic can move, and Ceres can decline naturally.
@@ -73,7 +73,7 @@ What follows (proposed):
 ### What the fact checks changed (2026-12-24)
 
 Facts, from research/checks/:
-- **The port is too small for the city.** About 63 ships a day call here. On Rotterdam's and Singapore's figures, that supports roughly 150,000 to 400,000 people, not 1.5 million. Counted from the bottom, large ships make nearer 280 calls a **year** ([port-ledger.md](places/port-ledger.md)), so the workshop, ship building and finance must carry even more.
+- **The port is too small for the city.** The first model had 63 ships a day calling. On Rotterdam's and Singapore's figures, that supports roughly 150,000 to 400,000 people, not 1.5 million. Counted from the bottom, large ships make nearer 290 calls a **year** ([port-ledger.md](places/port-ledger.md)), so the workshop, ship building and finance must carry even more.
 - **Ceres has almost no uranium.** Its rock holds about 8 parts per billion, far too lean to mine for power. With breeder reactors the whole station needs only about 15 to 45 tonnes a year, but all of it comes from somewhere else.
 - **Occator is salt, not ice.** The bright spots are dried salts, rich in ammonia. Easy ice is nearer the poles.
 - **Our voyages are too fast.** Ships at 126 days to Earth would need about 45 km/s at the best moment and far more at other times. Vesta lines up with Ceres only about every 17 years, and Pallas's orbit is steeply tilted.
@@ -348,7 +348,7 @@ Kash was told about these on 2026-12-25 and has not objected. They are not Kash'
 
 ## Open
 
-- How does Ceres earn its living? The counted customers buy about 0.9 million tonnes of water a year, not 45, and the middle case is 2.6 billion scrip a year short ([port-ledger.md](places/port-ledger.md)).
+- How does Ceres earn its living? The counted customers buy about 0.55 million tonnes of water a year, not 45. Finance, insurance and design have to earn 1.1 to 5.3 billion scrip a year. That 1.5 million people is too many is not proved ([port-ledger.md](places/port-ledger.md)).
 - Does Ceres earn most of its living from ships, repairs, machines, banking and insurance? (Proposed. Kash has not answered.)
 - Which small asteroids are near Ceres in August 2180, for the first family ship to visit?
 - What do the peoples of Mars fight over?

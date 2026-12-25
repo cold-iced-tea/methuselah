@@ -16,7 +16,7 @@ Everything is **(proposed)** except what is marked **(Kash)**. Populations and t
 | Psyche | 50,000 |
 | Hygiea, plus about 400 independent AIs | 14,000 |
 | Family ships, about 150 of them | 9,000 |
-| Crews of freighters, passenger ships and the Roads boats ([port-ledger.md](port-ledger.md)) | 5,950 |
+| Crews of freighters, passenger ships and the Roads boats ([port-ledger.md](port-ledger.md)) | 5,785 |
 | Pallas | 6,500 |
 | Kleopatra | 3,200 |
 | Callisto | 3,100 |
@@ -27,8 +27,9 @@ Everything is **(proposed)** except what is marked **(Kash)**. Populations and t
 | Alinda | 900 |
 | *Haiyan* | 420 |
 | Patroclus, plus about 1,520 asleep | 60 |
-| Unlisted claims, China's other stations, and people in passage | 60,000 |
-| **Total** | **10,662,430** |
+| Passengers on their way to or from Ceres | 47,000 |
+| Unlisted claims, China's other stations, and other journeys | 60,000 |
+| **Total** | **10,709,265** |
 
 Call it **10.7 million**. The old "roughly 12 million" had 1.4 million people in no place at all.
 
@@ -45,7 +46,7 @@ The measure is 0.8 kg of dry food a person each day.
 | Ceres | 438,000 | Vats about 90%, lit farms about 5.5% | At most 19,800 t of Mars crops, 4.5% or 16 days a year | Bulk freighters, one wave every 3.18 years; grocers |
 | Vesta | 292,000 | Vats about three quarters of the protein, plus millet, sorghum, greens and tilapia | Nitrogen salts, and very little food | Crews' shops |
 | Psyche | 14,600 | Vats, about half | Mars grain and beans, 7,300 t a year. Two years' worth, 14,600 t, must be in store when a season closes | Mars freighters; the company, charged to wages |
-| Everywhere else, 112,430 people | 32,800 | Vats, and whatever each place grows | Not counted place by place | Family ships; whoever lives there |
+| Everywhere else, 159,265 people | 46,500 | Vats, and whatever each place grows | Not counted place by place | Family ships; whoever lives there |
 
 **A Mars crop wave is about 63,000 t** and must be stored for three years. On Ceres that makes warehouse space a business and a real tomato a luxury. It also means Mars cannot starve Ceres.
 
@@ -64,7 +65,7 @@ Living on ice, nobody is thirsty for lack of water. What matters is what leaks, 
 
 Losses use 9.12 litres of **essential** use a person each day (drinking, cooking, a wash) and 98.5% recovery. That is 50 kg a person a year. Three other flows are separate and must never be folded into it:
 
-- **Washing and laundry.** The station prototype gives Ceres 333 litres a day at 98% recovery, which loses 3.65 million t a year. Ceres can afford that. This is the water the city's bill is charged on, about 243 scrip a resident a year, and it is the old families' income ([old-money.md](old-money.md)). Vesta cannot: at that use and its own 98.5% recovery it would lose 1.8 million t a year and empty its store in five months. Vesta washes by the cupful.
+- **Washing and laundry.** The station prototype gives Ceres 333 litres a day at 98% recovery, which loses 3.65 million t a year. [old-money.md](old-money.md) assumes about 50 litres and careful recovery, near 0.4 million t. Nobody has measured it. The city's bill does not depend on losses: it is a charge for metered use above a free 40 litres a day, about 365 scrip a resident a year. Vesta cannot: at that use and its own 98.5% recovery it would lose 1.8 million t a year and empty its store in five months. Vesta washes by the cupful.
 - **Industry**, counted above only for Vesta.
 - **Ships**, counted in [port-ledger.md](port-ledger.md).
 
@@ -74,7 +75,7 @@ Losses use 9.12 litres of **essential** use a person each day (drinking, cooking
 
 Vesta can also buy from **Themis**, but the timing is poor. Cheap ice leaves Themis only until 3 October 2180 and lands about **10 July 2183** (4.9 km/s). Landing it in May 2182 takes 9.2 km/s, leaving in December. (The cheap crossing that lands in May 2182 runs the other way, from Vesta to Themis.) One 25,000 t load covers four months. It is worth buying as insurance and to have a second seller, not to fill a gap.
 
-**Who buys Ceres's water is now counted**, in [port-ledger.md](port-ledger.md): about 0.33, 0.88 or 2.4 million t a year, against the 45 million of fuel and water the station prototype sells. The biggest guess is how many small boats work the Roads. An earlier version of this page said the named buyers came to 0.4 million. That was wrong: it added up what the Moon, the orbits and Mars lose by living, and Mars digs its own. Quotas, orders, tank sizes, ice dug and water sold are five different numbers. Older test files (a 100 million t quota, 2,107 tankers) are no guide to the opening.
+**Who buys Ceres's water is now counted**, in [port-ledger.md](port-ledger.md): about 0.25, 0.55 or 1.4 million t a year, against the 45 million of fuel and water the station prototype sells. New mines or building could need more, and one Vesta sailing wave alone takes 1.36 million. An earlier version of this page said the named buyers came to 0.4 million. That was wrong: it added up what the Moon, the orbits and Mars lose by living, and Mars digs its own. Quotas, orders, tank sizes, ice dug and water sold are five different numbers. Older test files (a 100 million t quota, 2,107 tankers) are no guide to the opening.
 
 ### The water agreement
 
@@ -150,7 +151,7 @@ About 1.1 t of new fuel a year for each gigawatt of electricity, with breeder re
 | Antiope | 0.12 GW | 0.13 | Kazakhstan |
 | **Listed total** | | **104.85** | |
 
-This is fuel at full output; a reactor run at 70%, like Antiope's, uses less. The freighters, the Roads boats and the smallest places (Alinda, *Haiyan*, Patroclus, Pallas, Kleopatra: perhaps 0.4 GW together) are extra and uncounted. Hungaria runs on sunlight.
+This is fuel at full output, and the station prototype gives Ceres 28 GW, which needs 31 t, not 44. Which is right is open. A reactor at full output is the ceiling; a reactor run at 70%, like Antiope's, uses less. The freighters, the Roads boats and the smallest places (Alinda, *Haiyan*, Patroclus, Pallas, Kleopatra: perhaps 0.4 GW together) are extra and uncounted. Hungaria runs on sunlight.
 
 - **There are two separate sellers.** Reindeer Lake in Saskatchewan and Sarysu in Kazakhstan are rivals. Both have proposed new names, explained in [names.md](names.md).
 - **Six different jobs.** Someone mines uranium, someone refines it, someone makes the fuel, someone builds the reactor, someone leases it and someone runs it. Owning one does not mean controlling the rest.
@@ -223,8 +224,8 @@ Most trade between worlds settles through European banks. Local money works at h
 
 ## Still unsure
 
-1. How Ceres earns the 2.6 billion scrip a year that the middle case in [port-ledger.md](port-ledger.md) lacks.
-2. How many small boats work the Roads.
+1. What finance, insurance and design earn for Ceres. [port-ledger.md](port-ledger.md) needs 1.1 to 5.3 billion scrip a year from them.
+2. What Ceres's imports cost, and how many metered litres each resident uses.
 3. Which pay scale is right, 130 or 275 scrip a shift.
 4. Mars's and Vesta's power, which I estimated from population.
 5. Every population outside Kash's decisions.

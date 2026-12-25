@@ -37,7 +37,7 @@ She is yard's existing **Long Hauler** design, bought second-hand, with two addi
 
 **The nearest rocks are not near.** I carried 136,000 catalogued asteroids (not all of them) forward to 14 August 2180 and checked five of the best against JPL Horizons. Leaving at any time in the first year, this ship reaches none of them in under about 150 days.
 
-2006 WV163 is the best to come home from. It starts 0.121 AU away and drifts beside Ceres at 0.6 km/s. Leave the Docks 21 October 2180, spiral out for 12 days, arrive 1 May 2181, work 20 days, and be home about 29 November. The crossings need 1.93 km/s each. The engine just manages that at 346 t, leaving 15 t for cargo and no room for the tug. **The water agreement ends while you are away.** Smaller rocks nobody has catalogued should exist about three months off (a scaling estimate).
+2006 WV163 is the best to come home from. It starts 0.121 AU away and drifts beside Ceres at 0.6 km/s. Leave the Docks 21 October 2180, spiral out for 12 days, arrive 1 May 2181, work 20 days, and be home about 29 November. The crossings need 1.93 km/s each. The engine just manages that at 346 t, leaving 15 t for cargo and no room for the tug. **The water agreement ends while you are away.** From 21 October to 29 November of the next year is **404 days and 606 to 929 mSv**, so even someone who has never flown before passes the 600 limit. As she is, nobody may lawfully make this trip. It needs a real shelter, a relief crew met on the way, or robots sent instead. Smaller rocks nobody has catalogued should exist about three months off (a scaling estimate).
 
 **Shielding she can afford.** Seven tonnes per square metre around even a 6 × 3 × 2.2 m bunkroom takes about 5,500 t of water. She has a 15 t shelter instead, with 22 g/cm² of cover, enough for a solar storm. It does little against cosmic rays. At 1.5 to 2.3 mSv a day:
 
@@ -45,7 +45,7 @@ She is yard's existing **Long Hauler** design, bought second-hand, with two addi
 |---|---|
 | One week | 11 to 16 mSv |
 | 44 days | 66 to 101 mSv |
-| 400-day rock trip | 600 to 920 mSv |
+| The 404-day rock trip | 606 to 929 mSv, over the limit |
 
 The career limit used in craft is 600. **The only real shield is time at home**, so everybody has a dose book and the family argues over whose turn it is.
 
@@ -55,7 +55,7 @@ The career limit used in craft is 600. **The only real shield is time at home**,
 
 ## 2. Earning a living
 
-**The customer** is a ship waiting to dock. The port charges about five shifts a day for a berth (an assumed tariff). A ship that must spend six extra days in a berth, plus 18 yard shifts of work, pays 31 + 18 = 49 shifts. If the family does the work in the Roads, anything below 49 is a bargain.
+**The customer** is a ship waiting to dock. The port charges about five shifts a day for a berth (an assumed tariff). A ship that must spend six extra days in a berth, plus 18 yard shifts of work, pays 31 + 18 = 49 shifts. If the family does the work in the Roads, anything below 49 is a bargain. At 49 a job she does not cover the costs below on mixed work: she needs 7.7 shifts for each day away, so 54 for a near job and 77 for a far one. She lives by doing several jobs on one trip.
 
 They also move parked hulls, bring relief crews, and carry the salvage tug to wrecks. Upkeep takes 113 hours a week by yard's figures. That leaves roughly 25 shifts a week to sell, some of it rebuilding pumps on the bench.
 
@@ -148,7 +148,7 @@ Each road stays open afterward:
 - **Thief:** copy a customer's fault report, sell a spare, forge a service record. Parts carry their history, so it can surface years later.
 - **In-law:** ordinary courtship with somebody who may say no. Marriage gives a seat at supper and no parts.
 
-**What helps from Ceres:** seals, life support, rigging, welding, bookkeeping, cooking; your own suit; a spare Eastgate pump; knowing Petra, Sanaa, Dov, Chidi or Wanjiru.
+**What helps from Ceres:** seals, life support, rigging, welding, bookkeeping, cooking; your own suit; a spare East Gate pump; knowing Petra, Sanaa, Dov, Chidi or Wanjiru.
 
 **What is worth something back there:** certified hours, a letter from Selvi, rebuilt parts, salvage, and **knowing which ships are in poor shape before they dock**. Brokers and insurers will pay for that. Telling them breaks a confidence.
 
@@ -156,7 +156,7 @@ Each road stays open afterward:
 
 The family uses the same actions as a player: takes jobs, wears out pumps, votes, pays, quarrels, hires. If you never come, somebody else gets the bunk. Ilan may leave. The note may be paid or called in.
 
-**There is one *Good Measure*, with ten bunks.** The station already counts small ships in groups. When somebody looks for a berth, realm draws one ship out of the count, with its own people, parts, debts and quarrel, and it stays real, as folk does with persons. If 5,000 players play and one in ten wants this life, 250 ships with two players each are enough. There are 2,712 prospector ships in that count, so there are enough.
+**There is one *Good Measure*, with ten bunks.** The station already counts small ships in groups. When somebody looks for a berth, realm draws one ship out of the count, with its own people, parts, debts and quarrel, and it stays real, as folk does with persons. If 5,000 players play and one in ten wants this life, 250 ships with two players each are enough. The prototype counts 2,712 prospector ships, but [port-ledger.md](port-ledger.md) finds paid work for about 55 boats, so 250 of them would need other work or more ships calling.
 
 - Two player hands on a ship at most, unless its own people vote otherwise.
 - Each person aboard has limited hours. Confidence comes from things done together.
@@ -195,7 +195,7 @@ You set the steel rod against each casing and put your ear to it. A hums. B hums
 
 `> look for a spare`
 
-One Eastgate pump, boxed. The label says SALT LEDGER, PAID. It goes into their loop at eight.
+One East Gate pump, boxed. The label says SALT LEDGER, PAID. It goes into their loop at eight.
 
 `> wake meron`
 
