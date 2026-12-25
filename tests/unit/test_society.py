@@ -623,6 +623,19 @@ class TestSocietySFCAndScale(unittest.TestCase):
         self.assertNotIn("top_tenth_share", code_names)
         self.assertNotIn("_compute_totals", code_names)
 
+    def test_firm_idle_cash_returns_to_owners_and_air_plant_funds_council(self) -> None:
+        sim = Simulation.new(seed=71, residents=120)
+        air = sim.employers["ishaan-air-plant"]
+        council = sim.employers["ceres-council"]
+        # Give air plant huge idle cash far above 3 months payroll with zero net profit
+        sim._transfer("america", air.id, 400_000_000, "test-air-excess")
+        c_before = council.cash
+        air.revenue_month = air.cost_month = 0
+        sim._run_monthly_accounting_and_dividends()
+        # Council (100% owner of air plant) receives returned idle cash instead of leaving it trapped
+        self.assertGreater(council.cash, c_before)
+        sim.check_invariants()
+
 
 if __name__ == "__main__":
     unittest.main()

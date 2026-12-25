@@ -2814,12 +2814,38 @@ class Simulation:
             net = e.revenue_month - e.cost_month
             if self.is_v2:
                 # Deduct real monthly capital depreciation before profit tax & cash dividends
-                net -= e.depreciation_per_day * 30
+                depr_mo = e.depreciation_per_day * 30
+                net -= depr_mo
+                # Real depreciation reserve funds replacement capital & debt retirement (never traps cash idle forever!)
+                payroll_mo = max(1, e.staff * e.wage * 26)
+                reserve_cash = max(e.overhead_per_day * 45, (payroll_mo * 3) // 2)
+                if depr_mo > 0 and e.cash > reserve_cash and e.kind not in ("council", "registry") and e.id != "ring-builders":
+                    rep_budget = min(depr_mo, (e.cash - reserve_cash) // 2)
+                    if rep_budget >= 50_000 and (e.equipment_health < 98 or e.fixed_capital < max(1, e.staff * 12_000)):
+                        rep_dst = "repair-yard" if e.id != "repair-yard" else "ring-builders"
+                        if self.employers[rep_dst].status != "failed":
+                            spent_r = self._transfer(e.id, rep_dst, rep_budget, "capex-replacement")
+                            if spent_r > 0:
+                                e.fixed_capital += spent_r
+                                e.equipment_health = min(100, e.equipment_health + 2)
+                                self.employers[rep_dst].revenue_month += spent_r
+                                self.v2_inv_month += spent_r
+                # Retire debt out of idle cash well above 2 months payroll
+                if e.debt > 0 and e.cash > payroll_mo * 2 and e.kind != "council":
+                    pay_d = min(e.debt, (e.cash - payroll_mo * 2) // 4)
+                    if pay_d > 0:
+                        self._repay_loan_principal(e.id, e.bank_id, pay_d)
             e.profit_month = net
             e.revenue_month = e.cost_month = 0
-            if net <= 0:
+            # Owners also return truly idle cash above 3 months payroll (stops 900M dead cash at air plant/schools/comms!)
+            excess_cash_div = 0
+            if self.is_v2 and e.kind not in ("council", "registry") and e.staff > 0:
+                three_mo = e.staff * e.wage * 78 + e.overhead_per_day * 90
+                if e.cash > three_mo:
+                    excess_cash_div = (e.cash - three_mo) // 8
+            if net <= 0 and excess_cash_div <= 0:
                 continue
-            if e.kind not in ("council", "registry", "air"):
+            if net > 0 and e.kind not in ("council", "registry", "air"):
                 tax = (net * self.tax_rate_profit_bps) // 10000
                 if tax > 0:
                     self._transfer(e.id, "ceres-council", tax, "corp-tax")
@@ -2831,7 +2857,8 @@ class Simulation:
                 payout_pct, reserve_days = 86, 18
             else:
                 payout_pct, reserve_days = 68, 20
-            div_pool = min((net * payout_pct) // 100, max(0, e.cash - e.staff * e.wage * reserve_days))
+            net_div = (max(0, net) * payout_pct) // 100
+            div_pool = min(net_div + excess_cash_div, max(0, e.cash - e.staff * e.wage * reserve_days))
             if div_pool <= 0:
                 continue
             for ok, pct in self.owners.get(e.id, {}).items():
@@ -4427,15 +4454,17 @@ class Simulation:
         self._emit("failure", e.place, [], [e.id], f"{e.name} closed after insolvency.")
 
     def _run_monthly_business_dynamics(self) -> None:
-        # Demand- and profit-gated entry (no blind clock, no hardcoded cap of 8, no grace period!).
+        # Demand-, premises-, labor- and credit-gated entry (no hardcoded kind_room ceiling!)
         max_new = max(1, min(4, len(self.people) // 1200 + 1)) if self.is_v2 else max(1, min(6, len(self.people) // 800 + 1))
         opened = 0
         owned_open = {e.owner_id for e in self.employers.values() if e.owner_id and e.status != "failed"}
-        # Estimate demand headroom per ring from active households vs open ventures of each kind
         ring_pop: dict[str, int] = {}
+        unemp_avail = 0
         for c in self.cohorts.values():
             if c.count > 0:
                 ring_pop[c.ring] = ring_pop.get(c.ring, 0) + c.count
+                if c.trade == "unemployed":
+                    unemp_avail += c.count
         for p in self.people.values():
             if opened >= max_new:
                 break
@@ -4444,6 +4473,7 @@ class Simulation:
             # Failed founder takes a 1-year cooldown before risking another startup
             if p.last_layoff_emp and p.last_layoff_emp.startswith("venture-") and (self.day - p.last_layoff_day) < int(self.cal["demographics_and_dynamics"]["founder_cooldown_days"]["value"]):
                 continue
+            cap = int(self.cal["demographics_and_dynamics"]["founder_startup_capital"]["value"])
             if (p.money + p.deposit) < int(self.cal["demographics_and_dynamics"]["founder_savings_min"]["value"]):
                 continue
             best_sid = next((sid for sid, lvl in p.skills.items() if sid in SKILL_TO_VENTURE and lvl >= 380), None)
@@ -4452,22 +4482,35 @@ class Simulation:
             kind, suffix, place, wage, meal = SKILL_TO_VENTURE[best_sid]
             open_same = [e for e in self.employers.values() if e.founded_day > 0 and e.status != "failed" and e.kind == kind]
             existing = len(open_same)
-            # Demand-based room: 1 venture per ~65k residents in food/bots, ~220k in niche trades
-            kind_room = max(2, sum(ring_pop.values()) // 65_000) if kind in ("food", "bots") else max(2, sum(ring_pop.values()) // 220_000)
-            if existing >= kind_room:
-                continue
-            # In v2, only enter a trade when unmet demand exists (existing ventures averaging profit or < 3 open)
-            if self.is_v2 and existing >= 3:
-                avg_prof = sum(e.profit_month for e in open_same) / existing
-                if avg_prof < 0:
+            if self.is_v2:
+                # Real limits: premises rent affordability, available workers, bank credit, and live custom/profit
+                if unemp_avail < 50:
                     continue
+                ring_name = PLACE_RING.get(place, "inner")
+                ring_rent_mo = self.rent_by_ring.get(ring_name, 5) * 30
+                if (p.money + p.deposit) < cap + ring_rent_mo:
+                    continue
+                same_in_ring = sum(1 for e in open_same if PLACE_RING.get(e.place, "inner") == ring_name)
+                if existing >= 2:
+                    avg_prof = sum(e.profit_month for e in open_same) / existing
+                    # Only enter if existing peers earn positive profit OR this ring still has unmet crowd demand
+                    if avg_prof <= 0 and ring_pop.get(ring_name, 0) // max(1, same_in_ring) < 35_000:
+                        continue
+                    # Crowding discourages blind copies even when peers break even
+                    crowd_factor = max(0.08, min(1.0, 22_000.0 / max(1.0, (same_in_ring + 1) * 1800.0)))
+                else:
+                    crowd_factor = 1.0
+            else:
+                kind_room = max(2, sum(ring_pop.values()) // 65_000) if kind in ("food", "bots") else max(2, sum(ring_pop.values()) // 220_000)
+                if existing >= kind_room:
+                    continue
+                crowd_factor = 1.0
             bank = self.banks.get(p.bank_id)
             if bank and bank.status == "receivership":
                 continue
-            chance = (0.20 if self.is_v2 else 0.28) * (bank.credit_multiplier() if bank else 1.0)
+            chance = (0.20 if self.is_v2 else 0.28) * crowd_factor * (bank.credit_multiplier() if bank else 1.0)
             if self.rng.random() > chance:
                 continue
-            cap = int(self.cal["demographics_and_dynamics"]["founder_startup_capital"]["value"])
             if p.money < cap and p.deposit > 0:
                 pull = min(p.deposit, cap - p.money)
                 p.deposit -= pull
