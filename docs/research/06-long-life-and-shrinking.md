@@ -164,4 +164,6 @@ So the long-lived die of accidents, violence, new diseases and failed treatment.
 
 **Gap filled by search: selling an inheritance early.** English heirs did this with post-obit bonds: cash now, a much larger sum when the father died. One case turned 1,600 pounds into 3,200. Judges called it "an extortioning post-obit, but no usury", and courts of Chancery sometimes rescued young heirs. Found in summaries, not read in full: https://sas-space.sas.ac.uk/2301/1/Amicus78_SwainFairweather.pdf
 
+**Corrected by the fact check:** those bonds were fixed sums that paid only if the heir outlived the parent. They did not grow. See checks/societies.md.
+
 **Still open:** the mind and memory over centuries, fertility, how expecting a long life changes behaviour, whether any country has reversed very low birth rates, and what happens to parents left behind.

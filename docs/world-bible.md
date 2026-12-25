@@ -85,7 +85,7 @@ Consequences: the rich keep money under Earth law and avoid dying on Ceres. Cred
 ## Chapter 3. Living on Ceres (proposal)
 - The Rings: spinning residential districts. Outer decks have the most weight and the highest rents. Inner decks are light, cheap and bad for growing children.
 - The Docks: near-weightless port. Hiring halls, crews, cargo brokers, bars, clinics.
-- The Works: ice mines and refineries at Occator, mostly machines with human supervisors.
+- The Works: salt and ammonia works at Occator, with the ice mines nearer the poles, mostly machines with human supervisors. (Moved 2026-12-24: Occator's bright ground is salt, not ice.)
 - The Old Company Decks: first-generation housing, still company-owned, cheapest beds on Ceres.
 - Air is free. Rent, food, power, water beyond a basic ration, and compute are not.
 - Class shows in the body: people raised on inner decks are tall and light-boned and struggle in full gravity, which closes Earth to them.

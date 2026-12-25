@@ -41,7 +41,7 @@ Earth is not one country (proposed; Kash undecided). The powers share a treaty p
 - Americans hold about 30 percent of its finance. They say they do not own the place, and could stop its economy (Kash). Their ships drink Ceres water, so doing it hurts them too (proposed).
 - Hatches and manuals are in Chinese, money speaks English, corridors speak Hindi and Swahili (proposed).
 - Asking a stranger's family name is rude, because of what it can say about caste (proposed).
-- About 1.5 million people (proposed): roughly 60,000 at the takeover, then 75 years of a boomtown growing about 4 percent a year.
+- About 1.5 million people (proposed): roughly 60,000 at the takeover, then 75 years of a boomtown growing about 4.4 percent a year.
 - A few people who took the station are still alive and disagree about what happened (proposed).
 
 ## Who runs Ceres
@@ -67,6 +67,19 @@ What follows (proposed):
 - **The fear.** Other asteroids have ice. If a rival opens a cheaper fuel stop, traffic can move, and Ceres can decline naturally.
 - **The water agreement** is about who fuels the Belt and on what terms, and whether America builds its own stop when it ends in 2181.
 - **Two kinds of rich.** The old families live off water. Newer money lives off the port. High fuel prices suit the first and drive ships away from the second, so they want different things from the council.
+
+### What the fact checks changed (2026-12-24)
+
+Facts, from research/checks/:
+- **The port is too small for the city.** About 63 ships a day call here. On Rotterdam's and Singapore's figures, that supports roughly 150,000 to 400,000 people, not 1.5 million.
+- **Ceres has almost no uranium.** Its rock holds about 8 parts per billion, far too lean to mine for power. With breeder reactors the whole station needs only about 15 to 45 tonnes a year, but all of it comes from somewhere else.
+- **Occator is salt, not ice.** The bright spots are dried salts, rich in ammonia. Easy ice is nearer the poles.
+- **Our voyages are too fast.** Ships at 126 days to Earth would need about 45 km/s at the best moment and far more at other times. Vesta lines up with Ceres only about every 17 years, and Pallas's orbit is steeply tilted.
+
+What could follow (proposed, not tested in the simulation):
+- **Ceres is also the Belt's workshop.** It builds and refits ships, and makes the stock parts everyone uses, as Venice did at its Arsenal. Black, carbon-rich soil gives it plastics and fertilizer as well.
+- **Reactor fuel is the leash.** One small cargo a year keeps the lights on. Whoever sells it has a grip on Ceres, and whoever stockpiles it loosens that grip. The alternative is fusion on deuterium from Ceres's own ice.
+- **Trade has seasons.** Good departures for Earth come about every 15 months, and for Mars about every 38. Prices, hiring and gossip would follow that calendar.
 
 ## A merchant republic
 
@@ -284,12 +297,12 @@ Proposed:
 
 From research/06-long-life-and-shrinking.md (proposed):
 - **The heir who never inherits.** A British millennial already inherits at about 61, too late to buy a first home. If parents live another two centuries, an heir may be 150. Money comes only as gifts, and gifts come with conditions.
-- **Selling your father's death.** English heirs once took cash now against a far larger sum when a parent died. In 2180 the parent keeps not dying and the debt keeps growing. This is a strong dealt life for the opening: you owe 60,000, secured on a death that will not come. The lender also now has a reason to want it to.
+- **Selling your father's death.** English heirs once took cash now against a far larger sum when a parent died. The real bonds were a fixed sum, and the lender lost everything if the heir died first (checks/societies.md). In 2180 the parent keeps not dying, so lenders would write bonds that grow every year (proposed). This is a strong dealt life for the opening: you owe 60,000, secured on a death that will not come. The lender also now has a reason to want it to.
 - **The old are afraid of accidents.** If ageing no longer kills you, accidents and violence do. Someone with 300 years to lose does not board a rocket. So the long-lived stay on Earth and send the young, and space belongs to people with less to lose. A great-house head who does travel is making a statement.
 - **What old voters protect.** Studies find they punish inflation and pension cuts, and care little about unemployment or low growth. A country run this way is safe, slow, and has nothing for a 20-year-old to do. It fits the boredom better than cruelty would.
 - **It is the rules as much as the voters.** Voters say they prefer leaders in their 40s and 50s. Old leaders come from the way elections, donors and party ladders work. So Earth's gerontocracy survives even though most people dislike it, and somebody could break it.
-- **The best educated leave first.** The town loses its taxpayers, then its schools, and more people leave. Some of Earth is already empty: 164 Japanese villages lost their last resident in seven years.
-- **One copy is not cheap.** With a single generic, a drug's price barely falls (to about 94%). With two it halves, and with many it collapses. So when an American patent ends, one slow European copy will not bring the pharmacy price. It takes rivals. American firms can also buy the only maker of an old treatment and raise the price fiftyfold, as happened with Daraprim. Who opens the second factory is a story, and a business for a player.
+- **The best educated leave first.** The town loses its taxpayers, then its schools, and more people leave. Some of Earth is already empty. One source says 164 Japanese villages lost their last resident in seven years; the fact check could not open the original.
+- **One copy is not cheap.** With a single generic, the generic costs about 61% of the old brand price. With two it is about 46%, with four 21%, and with six or more under 5% (FDA, 2019). So when an American patent ends, one slow European copy helps but does not bring the pharmacy price. That takes several rivals. A company can also refuse to sell anyone the samples a copy has to be tested against. American firms can also buy the only maker of an old treatment and raise the price fiftyfold, as happened with Daraprim. Who opens the second factory is a story, and a business for a player.
 
 ## Staying and leaving
 

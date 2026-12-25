@@ -33,6 +33,8 @@ From a fan-made manual (https://erikevenson.github.io/aurora-manual/6-economy-an
 | Hygiea, ice | Large, uncertain | Unknown | Its surface looks much like Ceres's. |
 | Psyche, metal | Vast | Low to medium | Thought to be 30-60% metal by volume, mixed with rock. |
 | Near-Earth asteroids, platinum metals | Small | High when found | About ten good ones expected. |
+| Ceres, salts and ammonia at Occator | Large | High at the surface | Dried from deep brine. Not ice. |
+| Ceres, uranium and thorium | Tiny concentrations | Practically none | About 8 and 30 parts per billion. Reactor fuel has to be imported. |
 | Titan, hydrocarbons and nitrogen | Vast | High | Lies on the surface. Metals nearly absent. |
 
 ## Power may be the real limit
@@ -40,6 +42,8 @@ From a fan-made manual (https://erikevenson.github.io/aurora-manual/6-economy-an
 Making fuel from water is mostly a power problem. By my calculation:
 - Melting a tonne of cold ice takes about 0.16 MWh.
 - Splitting a tonne of water into hydrogen and oxygen takes about 4.4 MWh at best, and nearer 6 in practice.
-- The port plan's 20 million tonnes of fuel a year needs about 13 to 14 gigawatts, running all the time.
+- Chilling the gases into liquid fuel takes about 1.2 to 1.9 more. A total of about 6 to 7.5 MWh per tonne is fair for 2180 (checks/ships.md); today it would be 8 or more (checks/work.md).
+- The port plan's 20 million tonnes of fuel a year needs about 14 to 17 gigawatts, running all the time.
+- Each gigawatt of electricity leaves about 2 gigawatts of waste heat, which needs roughly 0.3 to 0.6 square kilometres of hot radiators.
 
 So Ceres in truth sells **energy stored as fuel**. Sunlight there is about an eighth of Earth's, so this means reactors, and whoever owns the reactors matters as much as whoever owns the ice. Ships that heat plain water or carry hydrogen would change these numbers, so the choice of engine matters.

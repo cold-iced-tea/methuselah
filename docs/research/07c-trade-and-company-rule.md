@@ -98,3 +98,5 @@ Pasted by Kash on 2026-12-24. The bracketed numbers are notebook citations. Unti
 - **One figure does not add up.** LKAB's 4,624 workers would be about 26% of Kiruna's 18,000 people, not 10%. The headcount may cover the whole company. Do not use either until checked.
 - Nornickel's figures come from its own report, and the Mondragon account leans on one critical study. Both are useful, and neither is neutral.
 - The Venetian section covers trade and the closing of the council. It has little on bribery, marriages or what the state did with its surplus. The Hanseatic section stands in for "a bribe or favor".
+
+Added by Ozymandias: the 1617 dates above are wrong. Directors took on joint liability in October and November 1617, and rejected personal liability in 1622-1623. See checks/money.md and checks/societies.md.
