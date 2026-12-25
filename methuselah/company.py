@@ -313,7 +313,7 @@ def after_talk(conn: sqlite3.Connection, log: EventLog, *, npc: Any, player_id: 
     if gap > 3600:
         b["done"] = 0
     b["spent"] = spent_now(b, now)
-    out: dict[str, Any] = {}
+    out: dict[str, Any] = {"company": None, "asks": None, "recall": None}  # the same keys whatever was asked: a gap would be a tell
     outcome = str(resp.get("outcome") or "")
     if gap > 6 * 3600 and outcome != "goodbye":
         line = recall(conn, log, m)

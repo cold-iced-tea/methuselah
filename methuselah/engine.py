@@ -332,10 +332,8 @@ def build_event_log(conn: sqlite3.Connection) -> EventLog:
 
 
 def berth_requires(berth: dict[str, Any]) -> dict[str, Any]:
-    """What a berth asks for, as the rule that is checked. A posting that says it in words means it."""
-    if isinstance(berth.get("requires"), dict):
-        return dict(berth["requires"])
-    return {"certificate": "vacuum-safety-cert"} if re.search(r"(?i)\brequires\b.*\bvacuum safety certificate\b", str(berth.get("note") or "")) else {}
+    """What a berth asks for, as the rule that is checked."""
+    return dict(berth["requires"]) if isinstance(berth.get("requires"), dict) else {}
 
 
 class Engine:

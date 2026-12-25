@@ -1116,9 +1116,10 @@ def credit_bunk_nights(
         nights_left=nights_after,
         sim_time=sim_time,
     )
-    resume_daily_living_tick_if_needed(
-        conn, event_log, person_id=person_id, sim_time=sim_time
-    )
+    if not nightly:  # taken by the evening's own tick, which books the next one itself
+        resume_daily_living_tick_if_needed(
+            conn, event_log, person_id=person_id, sim_time=sim_time
+        )
     return nights_after
 
 

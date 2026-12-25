@@ -349,12 +349,15 @@ class PageTests(PlayCase):
     def test_requirements_are_the_rule_that_opens_the_button(self) -> None:
         self.go("go to the hiring hall")
         rows = view.work_view(self.g.eng)["jobs"]
-        loop = [j for j in rows if "Veridian" in j["title"]]
-        for j in loop:
-            self.assertFalse(j["ok"])
-            self.assertIn("ertificate", j["why"])
-        req = self.g.eng.conn.execute("SELECT requires_json FROM jobs WHERE id LIKE 'veridian-loop%'").fetchone()
-        self.assertEqual({"certificate": "vacuum-safety-cert"}, json.loads(req["requires_json"]))
+        for j in (j for j in rows if j["kind"] == "ship"):
+            row = self.g.eng.conn.execute("SELECT requires_json FROM jobs WHERE id = ?", (j["job"] if "job" in j else j["id"],)).fetchone()
+            asks = json.loads(row["requires_json"] or "{}")
+            self.assertEqual(not asks, j["ok"], j)
+            if not asks:
+                self.assertNotRegex(json.dumps(j), r"(?i)requires")
+        from methuselah.engine import berth_requires
+
+        self.assertEqual({"certificate": "vacuum-safety-cert"}, berth_requires({"requires": {"certificate": "vacuum-safety-cert"}}))
         self.assertTrue(any("filter scrubbing" in j["title"].lower() for j in rows))  # a job people name can be found
 
     def test_one_table_with_salvage_and_an_hourly_rate(self) -> None:
@@ -483,3 +486,39 @@ class WaitsUnitTests(PlayCase):
         text = waits.changes(self.g.eng, room, gone, said=set())
         self.assertNotIn("Wanjiru", text)
         self.assertRegex(text, r"leaves?\.")
+
+
+class RentTests(PlayCase):
+    def test_every_night_past_the_paid_ones_is_charged_once(self) -> None:
+        """Ten nights and more past the prepaid six, closing and opening the save on the way."""
+        from methuselah.engine import Engine
+
+        self.fund(2000)
+        e = self.g.eng
+        me, path = e._player_id(), e.save_path
+        start = e._current_time()
+
+        def rents(x: Engine) -> dict[str, list[int]]:
+            out: dict[str, list[int]] = {}
+            for r in x.conn.execute("SELECT sim_time, payload_json FROM events WHERE event_type = 'ledger_posted' AND actor_id = ? AND sim_time > ? ORDER BY seq", (me, start)):
+                for line in json.loads(r["payload_json"])["lines"]:
+                    if line["account_id"] == me and int(line["delta"]) < 0:
+                        out.setdefault(str(r["sim_time"])[:10], []).append(-int(line["delta"]))
+            return out
+
+        for day in range(18):
+            with Engine(path) as other:  # a fresh process every day
+                other.wait("24h", through=True)
+                self.assertFalse(other.conn.execute("SELECT 1 FROM events WHERE event_type = 'due_event_failed'").fetchone(), f"day {day}")
+                self.assertEqual(1, other.conn.execute("SELECT COUNT(*) AS n FROM due_events WHERE kind = 'living_costs_tick' AND status = 'pending'").fetchone()["n"])
+        with Engine(path) as other:
+            self.assertTrue(other.rebuild()["ok"])
+            days = rents(other)
+            totals = [sum(v) for _d, v in sorted(days.items())]
+            self.assertEqual(18, len(totals))
+            paid, unpaid = totals[0], totals[-1]
+            self.assertEqual(18, unpaid - paid, totals)  # the one difference is one night at 18
+            self.assertEqual([paid] * totals.count(paid) + [unpaid] * totals.count(unpaid), totals)
+            self.assertGreaterEqual(totals.count(unpaid), 10)
+            row = other.conn.execute("SELECT bunk_nights_left FROM people WHERE id = ?", (me,)).fetchone()
+            self.assertGreaterEqual(int(row["bunk_nights_left"]), 0)

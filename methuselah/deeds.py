@@ -497,8 +497,6 @@ def check_hire(conn: sqlite3.Connection, player_id: str, job: Any, now: str) -> 
     g = grievance(conn, boss, player_id) if boss else None
     if g and int(g.get("weight") or 0) >= 12:
         raise RefusalError(f"{tok(boss)} will not take you on after what you did. Put it right between you first.")
-    if g and g.get("kind") in ("walked out", "lost parcel", "never did it", "gave up") and seconds_between(str(g["at"]), now) < 20 * 3600:
-        raise RefusalError(f"{tok(boss)} is not giving you more work today, after you {g['did']}. An apology might help, or a night\u2019s sleep.")
     if job["job_kind"] == "delivery":
         return
     f = flag(conn, player_id, now)
