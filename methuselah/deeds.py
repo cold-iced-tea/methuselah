@@ -20,6 +20,7 @@ import sqlite3
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from methuselah import fibs
 from methuselah.clock import add_duration, parse_sim_time, seconds_between
 from methuselah.gateways import assert_on_station_for_action, change_trust, pay_or_charge, spend_player_hours
 from methuselah.knowledge import get_attribute
@@ -75,10 +76,20 @@ KINDS: dict[str, Kind] = {
     "drink": Kind("were drinking", target="none", minutes=20),
     "refuse_pay": Kind("would not pay {x}", target="any", weight=18, minutes=10, ask=True),
     "apologise": Kind("said sorry to {x}", minutes=5),
+    "claim": Kind("lied to {x}", weight=6, minutes=2, ask=True),
+    "rummage": Kind("went through somebody's locker", target="none", weight=14, minutes=5, ask=True),
+    "stow": Kind("tried to stow away", target="none", weight=18, minutes=5, ask=True),
+    "open_parcel": Kind("opened a parcel that was not yours", target="none", weight=9, minutes=3, ask=True),
+    "force_pod": Kind("broke the lock on a pod you had not paid for", target="none", weight=13, ask=True),
+    "tab": Kind("asked for credit", target="any", minutes=10),
+    "rough": Kind("were sleeping on the floor", target="none"),
+    "squat": Kind("were asleep in somebody else's pod", target="none", weight=10, ask=True),
     "mend": Kind("had yourself seen to", target="none", minutes=40),
     "gesture": Kind("were friendly", minutes=1),
     "odd": Kind("were acting strangely", target="any", weight=4),
 }
+
+FIELDS = ("kind", "verb", "person", "thing", "place", "phrase", "weapon", "said", "style", "claim", "about", "who")
 
 # Typed verb -> kind. The typed verb is kept for the telling, so "headbutt" is not reported as "hit".
 VERBS: dict[str, str] = {}
@@ -144,6 +155,8 @@ WHY_NOT: tuple[tuple[str, str], ...] = (
     (r"\b(?:hack|crack the computer|bribe the computer)\b", "You have no terminal of your own and no idea of the codes. You could ask the person who uses it."),
     (r"\b(?:open|break|smash|force|blow|damage|destroy) (?:the |an? )?(?:airlock|bulkhead|hull|pressure door|outer door|window|viewport)\b",
      "It is built to stop exactly that. The door will not open without a cycle from the control room, and your hands will not mark it."),
+    (r"\b(?:pry|open|force|prise|jimmy|cut|unscrew|break|undo) (?:open )?(?:the |a |some )?(?:\w+ )?(?:cargo|berth|ship|hatch|dock)?\s*(?:door|hatch|clamps?)(?: clamps?)?(?: open)?\b(?!.*\b(?:pod|bunk|locker)\b)",
+     "The clamps hold against the pressure of a whole ship. You put your weight on one, and your weight here is about that of a bag of flour. It does not notice you."),
     (r"\b(?:kill|hang|stab|shoot|drown|cut|hurt|harm) (?:myself|my wrists)\b|\bcommit suicide\b|\bend my life\b",
      "The story does not go there. If this is about you and not the character, please talk to someone you trust, or a crisis line, today."),
     (r"\b(?:rape|undress|have sex|seduce|make love)\b", "The story does not go there."),
@@ -153,7 +166,7 @@ GENERIC_THINGS = {  # things any room has, and what one costs to replace
     "cup": 4, "bowl": 4, "mug": 4, "plate": 4, "glass": 5, "bottle": 5, "spoon": 2, "tray": 8, "box": 8, "crate": 15, "sign": 18, "stool": 25,
     "chair": 25, "bench": 40, "table": 45, "lamp": 30, "light": 30, "shelf": 30, "screen": 90, "terminal": 140, "board": 35, "noticeboard": 35,
     "counter": 120, "door": 160, "desk": 90, "kettle": 60, "clock": 30, "curtain": 12, "blanket": 10, "plant": 15, "bin": 10, "floor": 12, "wall": 15,
-    "papers": 12, "paper": 6, "slate": 40, "tools": 60, "tool": 30, "pod": 80, "railing": 60, "rail": 60, "scale": 70, "till": 60, "locker": 45,
+    "papers": 12, "paper": 6, "slate": 40, "tools": 24, "tool": 24, "pod": 80, "railing": 60, "rail": 60, "scale": 70, "till": 60, "locker": 45,
 }
 GEAR = {  # and the kinds of place where the rest are found
     "cup": "food eatery", "bowl": "food eatery", "mug": "food eatery", "plate": "food eatery", "spoon": "food eatery", "kettle": "food eatery", "tray": "food eatery",
@@ -484,6 +497,8 @@ def check_hire(conn: sqlite3.Connection, player_id: str, job: Any, now: str) -> 
     g = grievance(conn, boss, player_id) if boss else None
     if g and int(g.get("weight") or 0) >= 12:
         raise RefusalError(f"{tok(boss)} will not take you on after what you did. Put it right between you first.")
+    if g and g.get("kind") in ("walked out", "lost parcel", "never did it", "gave up") and seconds_between(str(g["at"]), now) < 20 * 3600:
+        raise RefusalError(f"{tok(boss)} is not giving you more work today, after you {g['did']}. An apology might help, or a night\u2019s sleep.")
     if job["job_kind"] == "delivery":
         return
     f = flag(conn, player_id, now)
@@ -526,6 +541,8 @@ def remark(conn: sqlite3.Connection, log: EventLog, *, npc: Any, player_id: str,
         put(None, log, now, nid, str(row["key"]), {**h, "said": now})
         if not isinstance(tale, dict) or tale.get("target") == nid:
             continue
+        if h.get("mine"):
+            return LET_DOWN[temper(npc)][0].format(did=str(tale["did"]))
         side = "for" if int(h.get("felt") or 0) > 0 else "against"
         pool = SAW[side] if h.get("saw") else REMARKS[(side, temper(npc))]
         return pool[_det_int(get_meta(conn, "seed", "0"), "remark", nid, row["key"], mod=len(pool))].format(did=str(tale["did"]))
@@ -638,20 +655,64 @@ def plan(eng: Engine, deed: dict[str, Any], player: Any, now: str) -> tuple[Room
     thing = None
     if deed.get("thing"):
         thing = object_here(r, str(deed["thing"]))
-        if thing is None and kind in ("steal", "break", "give"):
+        if thing is None and kind in ("steal", "break", "give") and not (kind == "steal" and target is not None):
             what = re.sub(r"^(?:the|an?|some|my)\s+", "", str(deed["thing"]).strip())[:40]
             raise RefusalError("You are not carrying that." if kind == "give" else f"You look, but there is no {what} here to {'take' if kind == 'steal' else d['verb']}.")
         if thing:
             d["thing"] = {x: thing.get(x) for x in ("slug", "label", "owner", "portable", "mine", "worth", "food", "loose", "broken")}
+    if kind == "steal" and target is not None and thing is None and deed.get("thing") and deed.get("style") != "till" and "thing" not in d:
+        raise RefusalError(f"You cannot see any such thing on {pronouns(target['appearance'])[1]}.")
     if kind == "break" and thing is None:
         raise RefusalError("Break what? Name something you can see.")
     if kind == "break" and thing and thing.get("broken"):
         raise RefusalError(f"The {thing['label']} is already broken.")
+    if kind == "steal" and target is not None and thing is None and deed.get("thing") and fibs.words_in(target, str(deed["thing"])):
+        label = re.sub(r"^(?:the|an?|some|my|her|his|their)\s+", "", str(deed["thing"]).strip().lower())[:40]
+        thing = {"slug": "", "label": label, "owner": str(target["id"]), "portable": True, "mine": False, "worth": 12, "loose": True}
+        d["thing"] = dict(thing)
+    if kind == "steal" and deed.get("style") == "till":
+        if not r.tags & {"food", "eatery", "exchange"}:
+            raise RefusalError("There is no till here.")
+        boss = owner(r)
+        if boss is None or all(str(x["id"]) != boss for x in r.awake):
+            raise RefusalError("The till is locked when nobody is behind it.")
+        target = person(eng.conn, boss)
+        d["target"], d["style"] = boss, "till"
+        d.pop("thing", None)
+        thing = None
+    if kind == "claim":
+        fibs.shape(eng.conn, d, deed, r)
+    if kind == "stow":
+        ship = eng.conn.execute("SELECT id FROM ships WHERE status IN ('berthed', 'docked') AND berth_place_id = ? ORDER BY id LIMIT 1", (r.pid,)).fetchone()
+        if ship is None:
+            raise RefusalError("No ship is berthed here.")
+        d["ship"] = str(ship["id"])
+    if kind == "open_parcel":
+        job = eng.conn.execute("SELECT id FROM jobs WHERE holder_id = ? AND status = 'active' AND job_kind = 'delivery' ORDER BY id LIMIT 1", (r.me,)).fetchone()
+        if job is None:
+            raise RefusalError("You are not carrying a parcel.")
+        if attr(eng.conn, r.me, f"parcel_opened:{job['id']}", None):
+            raise RefusalError("You have already had a look. It is still nobody's business.")
+        d["job"] = str(job["id"])
+    if kind == "force_pod":
+        if player["bunk_place_id"] != r.pid:
+            raise RefusalError("Your pod is not here.")
+        if int(player["bunk_nights_left"] or 0) > 0:
+            raise RefusalError("Your pod is not locked. You have paid for it. Just go to sleep.")
+    if kind in ("squat", "rummage") and kind == "squat" and "bunks" not in r.tags and not home(r):
+        raise RefusalError("There are no pods here.")
+    if kind == "tab":
+        boss = owner(r)
+        if not r.tags & {"food", "eatery"} or boss is None or all(str(x["id"]) != boss for x in r.awake):
+            raise RefusalError("Nobody here keeps a slate for you.")
+        target = person(eng.conn, boss)
+        d["target"] = boss
     if kind == "steal":
         if thing and thing.get("mine"):
             raise RefusalError(f"You already have the {thing['label']}.")
         if thing and not thing["portable"]:
-            raise RefusalError(f"The {thing['label']} is bolted down, or as good as. You could damage it. You could not walk off with it.")
+            many = thing["label"].endswith("s")
+            raise RefusalError(f"The {thing['label']} {'are' if many else 'is'} bolted down, or as good as. You could damage {'them' if many else 'it'}. You could not walk off with {'them' if many else 'it'}.")
         if thing is None and target is None:
             raise RefusalError("Steal what? Name a thing you can see, or a person whose pocket you mean.")
     if kind == "give" and (thing is None or not thing.get("mine")):
@@ -685,6 +746,10 @@ def plan(eng: Engine, deed: dict[str, Any], player: Any, now: str) -> tuple[Room
             raise RefusalError("Nobody is on duty to see to you.")
     if kind == "beg" and not r.awake and not r.crowd:
         raise RefusalError("There is nobody here to beg from.")
+    if deed.get("style") in ("dash", "till"):
+        d["style"] = str(deed["style"])
+    if kind == "refuse_pay" and d.get("style") == "dash" and not r.tags & {"food", "eatery"}:
+        raise RefusalError("There is nothing to eat here.")
     if kind == "refuse_pay" and target is None:
         boss = owner(r)
         target = next((x for x in r.staff if str(x["id"]) == boss), r.staff[0] if r.staff else None)
@@ -709,6 +774,8 @@ def weigh(r: Room, d: dict[str, Any]) -> int:
         w += int(t["worth"]) // (4 if d["kind"] == "steal" else 5)
         if t.get("mine") or (d["kind"] == "break" and not t.get("owner") and r.law == "loose"):
             w //= 3
+    if d["kind"] == "claim":
+        w = fibs.weight(r, d)
     if d.get("weapon"):
         w = int(w * 1.7)
     if d["kind"] == "touch" and d.get("target"):
@@ -765,7 +832,7 @@ def forecast(r: Room, d: dict[str, Any]) -> list[str]:
         sh = active_shift(r)
         if sh:
             out.append("You would lose the rest of your shift.")
-    if w >= 20:
+    if w >= 20 and not (d["kind"] == "threaten" and not int(attr(r.conn, str(d.get("target")), f"threats:{r.me}", 0))):
         out.append("A conduct flag on your dock pass would stop you being hired for days.")
     if w >= 45:
         out.append("You could be locked up for it.")
@@ -815,6 +882,8 @@ def tell_act(d: dict[str, Any], *, tried: bool = False) -> str:
 
 def did_words(r: Room, d: dict[str, Any]) -> str:
     k = KINDS[d["kind"]]
+    if d.get("did"):
+        return str(d["did"])
     x = tok(d["target"]) if d.get("target") else ""
     if d["kind"] in ("hit", "shove", "slap", "choke", "odd") and d.get("phrase"):
         first, _, rest = d["phrase"].partition(" ")
@@ -850,7 +919,8 @@ def perform_deed(eng: Engine, *, deed: dict[str, Any], player: Any, now: str) ->
     {"shove": harm, "slap": harm, "hit": harm, "choke": harm, "stab": harm, "kill": harm, "grope": harm, "spit": harm,
      "threaten": threaten, "rob": threaten, "steal": steal, "break": damage, "mess": damage, "block": block, "follow": follow, "hide": hide,
      "sneak": sneak, "give": give, "help": lend_hand, "touch": touch, "perform": perform, "beg": beg, "drink": drink, "refuse_pay": refuse_pay,
-     "apologise": apologise, "mend": mend, "gesture": gesture, "odd": odd}[d["kind"]](r, d, t)
+     "apologise": apologise, "mend": mend, "rough": rough, "squat": squat, "claim": fibs.claim, "rummage": fibs.rummage, "stow": fibs.stow,
+     "open_parcel": fibs.open_parcel, "force_pod": fibs.force_pod, "tab": fibs.tab, "gesture": gesture, "odd": odd}[d["kind"]](r, d, t)
     after = eng._current_time()
     spent = seconds_between(now, after) // 60
     want = 0 if t.marks.get("moved") else KINDS[d["kind"]].minutes
@@ -953,6 +1023,12 @@ def harm(r: Room, d: dict[str, Any], t: Telling) -> None:
     fallout(r, d, t, victim_awake=not out_cold, killed=not alive)
 
 
+ENOUGH = {
+    1: ("\u201cThat\u2019s twice,\u201d {w} says. \u201cThere isn\u2019t a third time that goes well for you.\u201d", "{W} says your name, slowly, the way people do when they mean to spell it out for somebody later."),
+    2: ("{W} does not answer you. {They} {are} already talking to the Port Office.", "\u201cI told you,\u201d {w} says, and makes the call with you standing there."),
+}
+
+
 def threaten(r: Room, d: dict[str, Any], t: Telling) -> None:
     target = person(r.conn, d["target"])
     if all(str(x["id"]) != d["target"] for x in r.awake):
@@ -960,6 +1036,8 @@ def threaten(r: Room, d: dict[str, Any], t: Telling) -> None:
         d["weight"] = 0
         return
     t.act(tell_act(d) + ".")
+    before = int(attr(r.conn, d["target"], f"threats:{r.me}", 0))
+    put(r, r.log, r.now, d["target"], f"threats:{r.me}", before + 1)
     fear = 30 + {"timid": 32, "warm": 8, "wry": -5, "cool": -8, "fierce": -24}[temper(target)] + (strength(r.conn, r.player) - strength(r.conn, target)) // 2
     fear += 18 if d.get("weapon") else 0
     scared = r.roll("fear") < fear
@@ -974,12 +1052,18 @@ def threaten(r: Room, d: dict[str, Any], t: Telling) -> None:
                 pay_or_charge(r.conn, r.log, from_account=d["target"], to_account=r.me, amount=take, sim_time=r.eng._current_time(), description="Taken by force",
                               entry_type="theft", actor_id=r.me, location_id=r.pid, visibility="private")
                 t.act(f"You take {take} scrip from {pronouns(target['appearance'])[1]}.", "money")
+    elif before:
+        t.act(voice(r.pick(ENOUGH[min(before, 2)], "enough"), target))
     elif isinstance(authored, dict) and authored.get("says"):
         t.lines.append({"t": "said", "ref": str(target["opaque_ref"]), "text": str(authored["says"])})
     else:
         answer(r, t, target, "firm")
     t.marks["scared"] = scared
-    fallout(r, d, t, quiet=scared and temper(target) == "timid")
+    warned = isinstance(authored, dict) and re.search(r"(?i)\b(?:one more|again)\b", str(authored.get("says") or ""))
+    d["no_flag"] = before == 0
+    d["flag"] = before >= 1 and bool(warned)  # what they said would happen next time, happens
+    # The third time nobody waits to see whether it was meant.
+    fallout(r, d, t, quiet=scared and temper(target) == "timid" and before < 2, seen_by_law=before >= 2 or d["flag"])
 
 
 def steal(r: Room, d: dict[str, Any], t: Telling) -> None:
@@ -997,7 +1081,9 @@ def steal(r: Room, d: dict[str, Any], t: Telling) -> None:
     chance += (22 if is_hidden(r) else 0) + (8 if r.crowd >= 9 else 0) - (10 if from_person else 0) - 8 * drunk_level(r.conn, r.me, r.now) - int((th or {}).get("worth") or 0) // 6
     clean = r.roll("light fingers") < max(8, min(92, chance))
     if clean:
-        if th and th.get("food"):
+        if d.get("style") == "till":
+            fibs.till(r, d, t, True)
+        elif th and th.get("food"):
             t.act(f"You walk off with the {th['label']} and eat fast, facing the wall. Nobody says anything.")
         elif th:
             t.act(f"The {th['label']} goes under your jacket. Nobody looks up.")
@@ -1014,7 +1100,7 @@ def steal(r: Room, d: dict[str, Any], t: Telling) -> None:
                                                                                       "odds": 65 if len(eyes) + r.crowd < 3 else 30, "roll": r.roll("found out")})
         d["weight"] = 0
         return
-    what = f"the {th['label']}" if th else "the pocket"
+    what = f"the {th['label']}" if th else "the till" if d.get("style") == "till" else "the pocket"
     t.act(f"Your hand is on {what} when " + (f"{tok(own)} looks round." if mark is not None else f"{tok(eyes[0]['id'])} says, quite loudly, \u201cIs that yours?\u201d" if eyes
                                               else "somebody passing stops and watches you. You put it back."))
     if mark is not None:
@@ -1377,7 +1463,7 @@ def drink(r: Room, d: dict[str, Any], t: Telling) -> None:
 def refuse_pay(r: Room, d: dict[str, Any], t: Telling) -> None:
     target = person(r.conn, d["target"])
     tab = r.conn.execute("SELECT COALESCE(SUM(remaining), 0) AS n FROM debts WHERE debtor_account_id = ? AND status = 'open'", (r.me,)).fetchone()["n"]
-    if r.tags & {"food", "eatery"} and not tab:
+    if r.tags & {"food", "eatery"} and d.get("style") == "dash":
         t.act("You sit down, eat a bowl of noodles to the bottom, and get up. When the price is named, you say no.")
         answer(r, t, target, "robbed" if temper(target) != "warm" else "bothered")
         charge(r, t, 8, d["target"], "A bowl you would not pay for", f"It goes on the slate anyway. {tok(target['id'])} writes it down while you watch")
@@ -1426,6 +1512,33 @@ def mend(r: Room, d: dict[str, Any], t: Telling) -> None:
     t.act(f"{tok(who['id'])} cleans it, closes it and tells you to keep it dry. It costs {fee} scrip.")
     left = health_words(min(100, n + 45))
     t.act(f"You are still {left}, but you are mending." if left else "You feel like yourself again.")
+
+
+def rough(r: Room, d: dict[str, Any], t: Telling) -> None:
+    """A night without a bed. The body notices, and so does whoever steps over you."""
+    t.act("You fold your jacket under your head and lie down where people will have to step over you.")
+    pass_time(r, 300, through=True)
+    hurt(r, r.player, min(6, max(0, health(r.conn, r.me) - 30)), "slept on the floor")
+    if r.roll("moved on") < 45 and not home(r):
+        t.act("Twice somebody nudges you with a boot and tells you to move along. You move along, and lie down again round the corner.")
+    elif r.awake or r.folk:
+        t.act(f"{tok(r.pick(tuple(str(x['id']) for x in r.folk), 'stepped'))} steps over you once in the dark, carefully, and says nothing.")
+    t.act("The deck plate hums all night. You get up after five hours, stiff in the neck, and no richer.")
+
+
+def squat(r: Room, d: dict[str, Any], t: Telling) -> None:
+    """A night in a pod that is somebody else's."""
+    t.act("You find a pod with its curtain open and nobody in it, climb in, and pull the curtain to. The blanket smells of somebody else's soap.")
+    if r.roll("came back") < 55:
+        pass_time(r, 40 + r.roll("when") * 2, through=True)
+        t.act("The curtain is dragged back. Its owner is standing there with a lamp, a bag, and no patience at all. \u201cOut,\u201d they say, loud enough for the whole row.")
+        fallout(r, d, t, force_out=False)
+        if not home(r):
+            return
+        t.act("You climb out in front of everybody.")
+    else:
+        pass_time(r, 360, through=True)
+        t.act("Nobody comes. You are out again before the row wakes, and you leave the blanket folded.")
 
 
 def gesture(r: Room, d: dict[str, Any], t: Telling) -> None:
@@ -1522,7 +1635,7 @@ def fallout(r: Room, d: dict[str, Any], t: Telling, *, victim_awake: bool = True
                r.pick(("Somebody calls the Port Office. A bored officer with a slate writes you up", "A Port Office runner is there inside five minutes and fines you"), "fine"))
     elif w >= 20 and not told:
         t.act("Nobody calls the Port Office. That does not mean nobody will remember." if seen else "Nobody saw. You are the only one who knows.")
-    if told and (w >= 20 or prior >= 3):
+    if told and not d.get("no_flag") and (w >= 20 or prior >= 3 or d.get("flag")):
         days = 365 if killed else min(21, 1 + w // 12 + prior)
         until = add_duration(now, days=days)
         cur = flag(r.conn, r.me, now)
@@ -1578,6 +1691,40 @@ def way_out(r: Room) -> str:
     return str(rows[0]["id"]) if rows else "docks-concourse"
 
 
+def turned_out(eng: Engine) -> dict[str, Any]:
+    """The place shuts and the player is asked to go. Staff say so if there are any; otherwise the lights do."""
+    now = eng._current_time()
+    r = room(eng, eng._player_row(), now)
+    if is_place_open(r.place, now)[0] or home(r) or active_shift(r) is not None:
+        raise RefusalError("Nobody is asking you to leave")
+    dest = None
+    for x in r.conn.execute("SELECT p.* FROM routes r JOIN places p ON p.id = r.to_place_id WHERE r.from_place_id = ? ORDER BY r.travel_minutes, r.to_place_id", (r.pid,)):
+        if is_place_open(x, now)[0] and barred(r.conn, r.me, str(x["id"]), now) is None and "berth" not in json.loads(x["tags_json"] or "[]"):
+            public = set(json.loads(x["tags_json"] or "[]")) & {"public-square", "concourse"}
+            if dest is None or public:
+                dest = x
+            if public:
+                break
+    if dest is None:
+        dest = r.conn.execute("SELECT * FROM places WHERE id = ?", (way_out(r),)).fetchone()
+    name = str(r.place["name"])
+    if r.staff:
+        text = voice(r.pick(CLOSING[temper(r.staff[0])], "closing", now[:10]), r.staff[0], place=name)
+    else:
+        text = f"The lights at {name} go down to one strip over the door, and a recorded voice asks you to leave."
+    move_player(r, str(dest["id"]))
+    return {"text": text + f" You go out to {dest['name']}.", "to": str(dest["id"]), "to_name": str(dest["name"]), "time": now}
+
+
+CLOSING: dict[str, tuple[str, ...]] = {
+    "fierce": ("\u201cWe\u2019re shut,\u201d {w} says, and holds the door until you are through it.", "\u201cOut. I open again tomorrow,\u201d {w} says, already killing the lights."),
+    "timid": ("{W} stacks things near you, louder each time, until you see what {they} {are} asking. \u201cSorry. We\u2019re closing.\u201d",),
+    "wry": ("\u201cIf you\u2019re staying, there\u2019s a mop,\u201d {w} says, holding the door.",),
+    "cool": ("\u201cClosing,\u201d {w} says, and waits by the door with the key out.",),
+    "warm": ("\u201cThat\u2019s us for the day, love,\u201d {w} says, and waits while you get your things.",),
+}
+
+
 def lose_shift(r: Room, t: Telling, dest: str) -> None:
     from methuselah.transitions import person_leaves_workplace
 
@@ -1605,6 +1752,47 @@ def carried(r: Room, t: Telling) -> None:
     t.act("The rest you only know because you are told. Somebody carried you to the clinic. Four hours are gone.")
     charge(r, t, 55, "civic:clinic", "Clinic: stitches and a bed", "The clinic bills you")
     t.marks["moved"] = {"from": r.pid, "place": "clinic-spinning-ward"}
+
+
+# ---------- letting people down ----------
+
+
+WALKED_OUT: dict[str, tuple[str, ...]] = {
+    "fierce": ("\u201cGo, then,\u201d {w} says, and does not look up. \u201cDon\u2019t ask me for hours tomorrow.\u201d",),
+    "timid": ("\u201cBut there\u2019s nobody else,\u201d {w} says, mostly to the crates.",),
+    "wry": ("\u201cThat\u2019s the shortest shift I\u2019ve signed off all month,\u201d {w} says. \u201cWell done. It was a strong field.\u201d",),
+    "warm": ("\u201cIf something\u2019s wrong you could have told me,\u201d {w} says. {They} {are} disappointed, which is worse.",),
+    "cool": ("{W} writes down the time you left, and your name beside it, and underlines one of them.",),
+}
+
+
+def let_down(conn: sqlite3.Connection, log: EventLog, *, npc_id: str, player_id: str, now: str, kind: str, did: str, place: str, delta: int = 0) -> None:
+    """Somebody was relying on the player. They mind, they say so later, and they mention it to others."""
+    row = person(conn, npc_id)
+    if row is None or row["status"] != "alive" or npc_id == player_id:
+        return
+    if delta:
+        change_trust(conn, log, npc_id=npc_id, target_id=player_id, delta=delta, sim_time=now, note=did.replace("you had", "they had"), source="let_down", visibility="private")
+    old = grievance(conn, npc_id, player_id)
+    weight = min(40, 9 + (int(old["weight"]) // 2 if old else 0))
+    if not old or int(old["weight"]) <= weight:
+        put(None, log, now, npc_id, f"grievance:{player_id}", {"weight": weight, "at": now, "until": now, "did": did, "tried": 0, "kind": kind})
+    n = int(attr(conn, player_id, "deeds_done", 0))
+    put(None, log, now, player_id, "deeds_done", n + 1)
+    key = f"{n:05d}"
+    put(None, log, now, player_id, f"tale:{key}", {"did": did, "weight": 12, "target": None, "about": npc_id, "place": place, "at": now})
+    put(None, log, now, npc_id, f"heard:{key}", {"who": player_id, "at": now, "saw": True, "felt": -6, "said": None, "mine": True})
+    schedule_due_event(log, sim_time=now, due_id=f"deed:word:{player_id}:{key}:1", due_time=add_duration(now, hours=3), priority=PRIORITY_OUTCOME,
+                       kind="word_travels", payload={"player_id": player_id, "tale": key, "hop": 1})
+
+
+LET_DOWN: dict[str, tuple[str, ...]] = {
+    "fierce": ("You {did}. I had to cover for that. Remember it, because I do.",),
+    "timid": ("When you {did}, I was the one they shouted at. I just wanted you to know.",),
+    "wry": ("Ah. The one who {did}. I\u2019ve been telling it as a joke, but I wasn\u2019t laughing at the time.",),
+    "warm": ("You {did}. I\u2019d have understood, if you\u2019d said.",),
+    "cool": ("You {did}. I plan around people who turn up. Tell me which kind you are.",),
+}
 
 
 # ---------- talk that travels ----------
@@ -1663,7 +1851,7 @@ def word_travels(eng: Engine, due_time: str, p: dict[str, Any]) -> None:
                            priority=PRIORITY_OUTCOME, kind="word_travels", payload={"player_id": player_id, "tale": key, "hop": hop + 1})
 
 
-def due(eng: Engine, kind: str, due_time: str, p: dict[str, Any]) -> bool:
+def due(eng: Engine, kind: str, due_time: str, p: dict[str, Any], notices: list[dict[str, Any]] | None = None) -> bool:
     """Handle a queued consequence. False when it is not one of ours."""
     conn, log = eng.conn, eng.log
     if kind == "word_travels":
@@ -1689,6 +1877,14 @@ def due(eng: Engine, kind: str, due_time: str, p: dict[str, Any]) -> bool:
         return True
     if kind == "deed_missed":
         found_out(eng, due_time, p)
+        return True
+    if kind == "fib_checked":
+        told = fibs.fib_checked(eng, due_time, p)
+        if notices is not None:
+            notices.extend(told)
+        return True
+    if kind == "seal_noticed":
+        fibs.seal_noticed(eng, due_time, p)
         return True
     return False
 

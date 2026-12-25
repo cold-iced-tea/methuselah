@@ -194,7 +194,7 @@ class ClockTests(GameCase):
                 break
             self.do("skip", to="next")
         self.assertLess(self.g.now(), "2260-08-14T08:25")
-        self.assertIn("Coming up", self.texts("skip"))
+        self.assertIn("so go now", self.texts("need"))
 
     def test_a_wait_can_be_stopped(self) -> None:
         self.say("wait until 08:00")
@@ -249,7 +249,7 @@ class CommandTests(GameCase):
         scene = {"player": {"money": 1}, "available_here": [{"kind": "food", "name": "Hot bowl", "price_scrip": 6, "command": ["pay"]}]}
         one = view.offers_here(scene, {}, People(self.g.eng), self.g.now())[0]
         self.assertFalse(one["ok"])
-        self.assertEqual("You have 1 scrip.", one["why"])
+        self.assertRegex(one["why"], r"^It costs \d+ scrip, and you have 1\.$")
         self.assertEqual("You cannot afford that. You have 212 scrip.", self.g._afford("Insufficient funds."))
 
     def test_a_persons_id_inside_another_id_is_swapped_and_comes_back(self) -> None:
@@ -312,7 +312,7 @@ class ParserTests(GameCase):
 
     def test_an_unclear_person_brings_choices(self) -> None:
         out = parse("talk to the woman", self.g)
-        self.assertEqual("Who do you mean?", out["fail"])
+        self.assertEqual("There is more than one person that could be.", out["fail"])
         self.assertEqual(2, len(out["choices"]))
 
     def test_failure_names_what_was_not_understood_and_offers_things_that_work(self) -> None:
@@ -329,7 +329,7 @@ class ParserTests(GameCase):
     def test_a_short_answer_picks_one_of_the_choices(self) -> None:
         self.say("ask the woman about work")
         self.assertTrue(self.say("the watchful one")["ok"])
-        self.assertIn("is there any work going?", self.texts("you"))
+        self.assertIn("the watchful one", self.texts("you"))  # as typed
         self.assertIn("Three clocks", self.texts("say"))
 
     def test_ordinary_questions_get_real_answers(self) -> None:

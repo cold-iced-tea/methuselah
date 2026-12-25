@@ -138,7 +138,7 @@ def fill(template: str, who: str, looks: str, **extra: str) -> str:
 def speech(text: str) -> tuple[str, bool]:
     """(text, is_speech). Authored lines are usually bare speech, sometimes narration with quotes inside."""
     t = str(text or "").strip()
-    if re.search(r"['\u2018\"\u201c].{4,}['\u2019\"\u201d]", t) and re.match(r"^(?:He|She|They|A|The)\b", t):
+    if re.search(r"['\u2018\"\u201c].{4,}['\u2019\"\u201d]", t) and re.match(r"^(?:He|She|They|His|Her|Their|A|The|[A-Z][a-z]+ (?:[A-Z][a-z]+ )?(?:backs?|looks?|sets?|leans?|puts?|turns?|steps?|taps?|folds?|shakes?|wipes?|stops?|does))\b", t):
         return re.sub(r"(?<!\w)'([^']+(?:'\w[^']*)*)'(?!\w)", "\u201c\\1\u201d", t), False
     return t.strip('"\u201c\u201d'), True
 
@@ -180,6 +180,20 @@ def talk_lines(resp: dict[str, Any], people: People, *, was_met: bool, said: str
         return out
     if resp.get("remark"):
         out.append({"t": "say", "ref": ref, "who": upper_first(name), "text": people.text(str(resp["remark"]), spoken=True)})
+
+    if resp.get("recall"):
+        out.append({"t": "say", "ref": ref, "who": upper_first(name), "text": people.text(str(resp["recall"]), spoken=True)})
+    co = resp.get("company") or {}
+    asks = str((resp.get("asks") or {}).get("question") or "")
+
+    def company_line() -> None:
+        if co.get("says"):
+            out.append({"t": "say", "ref": ref, "who": upper_first(name), "text": people.text(str(co["says"]), spoken=True)})
+        elif co.get("does"):
+            line, full = people.text(str(co["does"]), spoken=True), people.label(ref)
+            out.append({"t": "act", "text": stop(upper_first(line.replace(full, name) if people.is_met(ref) else line))})
+        if co.get("way"):
+            out.append({"t": "hint", "text": str(co["way"])})
 
     direction = resp.get("direction") or {}
     outcome = str(resp.get("outcome") or "")
@@ -226,7 +240,11 @@ def talk_lines(resp: dict[str, Any], people: People, *, was_met: bool, said: str
 
     if not spoke:
         kind = str(beat_info.get("kind") or "")
-        if said and outcome == "no_answer" and not is_question(said) and kind not in ("counter_question", "ask_player", "leave"):
+        if outcome == "no_answer" and heard(said) == "do you need any help?" and co.get("kind") != "done" and not request.get("pitch"):
+            act(fill(pick(NO_HELP, *seed), name, looks))
+        elif co:
+            company_line()
+        elif said and outcome == "no_answer" and not is_question(said) and kind not in ("counter_question", "ask_player", "leave"):
             act(fill(pick(THANKS if re.search(r"(?i)\bthank|cheers\b", said) else HEAR_OUT, *seed), name, looks))
         elif outcome == "no_answer" and heard(said) == "do you need any help?" and kind != "leave":
             act(fill(pick(NO_HELP, *seed), name, looks))
@@ -262,8 +280,11 @@ def talk_lines(resp: dict[str, Any], people: People, *, was_met: bool, said: str
         else:
             act(fill(pick(SMALL, *seed), name, looks))
 
+    elif co.get("kind") == "done":
+        company_line()
+
     step = direction.get("next_step") or {}
-    if step.get("where") and outcome in ("no_answer", "repeated") and (not said or is_question(said)):
+    if step.get("where") and not co.get("pointed") and co.get("kind") not in ("done", "life", "turns") and outcome in ("no_answer", "repeated") and (not said or is_question(said)):
         walk = f", {int(step['walk_minutes'])} minutes from here" if step.get("walk_minutes") else ""
         out.append({"t": "hint", "text": f"The {step.get('who') or 'desk'} at the {step['where']} might know{walk}.",
                     "place": step.get("place_id")})
@@ -274,6 +295,8 @@ def talk_lines(resp: dict[str, Any], people: People, *, was_met: bool, said: str
         if request.get("ask_player") and str(request["ask_player"])[:24] not in " ".join(str(x.get("text")) for x in out):
             say(str(request["ask_player"]))
 
+    if asks:
+        out.append({"t": "say", "ref": ref, "who": upper_first(name), "text": asks})
     for item in resp.get("shared") or []:
         out.append({"t": "learned", "text": stop(upper_first(people.text(item.get("statement"), spoken=True)))})
     if resp.get("introduced") and isinstance(resp["introduced"], dict):

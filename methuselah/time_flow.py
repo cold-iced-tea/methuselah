@@ -24,6 +24,7 @@ from methuselah.clock import (
 )
 from methuselah.events import EventLog
 from methuselah.gateways import SHIP_DEPARTURE_EVENT_KINDS
+from methuselah.knowledge import get_attribute
 from methuselah.ledger import account_balance
 from methuselah.lodging import living_work_multiplier, next_morning_0600, verify_lodging
 from methuselah.obligations import (
@@ -358,6 +359,7 @@ def forfeit_unattended_shifts(
     sim_time: str,
     pay_partial_for_hours: bool = True,
     details_out: list[dict[str, Any]] | None = None,
+    reason: str = "left_workplace",
 ) -> list[str]:
     """End any active shift when its holder leaves the workplace.
 
@@ -378,7 +380,7 @@ def forfeit_unattended_shifts(
         jid = str(job["id"])
         terms = shift_early_leave_terms(conn, job, person_id, sim_time)
         cancel_pending_by_prefix(
-            conn, event_log, sim_time=sim_time, prefix=f"job:{jid}:shift:", reason="left_workplace"
+            conn, event_log, sim_time=sim_time, prefix=f"job:{jid}:shift:", reason=reason
         )
         next_status = "open" if int(job["repeatable"] or 0) else "abandoned"
         if job["due_at"] and sim_time > job["due_at"]:
@@ -465,7 +467,7 @@ def forfeit_unattended_shifts(
             payload={
                 "job_id": jid,
                 "status": next_status,
-                "reason": "left_workplace",
+                "reason": reason,
                 "worked_minutes": terms["worked_minutes"],
                 "remaining_minutes": terms["remaining_minutes"],
                 "partial_pay": partial_wage,
@@ -499,11 +501,17 @@ def forfeit_unattended_shifts(
                 },
             },
         )
+        if emp_id and emp_id != person_id and terms["remaining_minutes"] > 0:
+            from methuselah.deeds import let_down
+
+            let_down(conn, event_log, npc_id=emp_id, player_id=person_id, now=sim_time, kind="walked out",
+                     did=f"walked out of a shift with {_fmt_minutes_human(terms['remaining_minutes'])} to go", place=str(job["location_id"]))
         if details_out is not None:
             details_out.append(
                 {
                     "job_id": jid,
                     "title": terms["title"],
+                    "employer_id": emp_id,
                     "employer": emp_tok,
                     "worked_minutes": terms["worked_minutes"],
                     "remaining_minutes": terms["remaining_minutes"],
@@ -1722,7 +1730,7 @@ def handle_due_event_job_expire(
             "job_id": job_id,
             "status": "expired",
             "reason": "deadline_passed",
-            "outcome_note": f"Offer expired at {format_human_time(due_time)}.",
+            "outcome_note": (f"Never done by {format_human_time(due_time)}." if prev_holder else f"Offer expired at {format_human_time(due_time)}."),
         },
     )
     if prev_holder:
@@ -1749,9 +1757,25 @@ def handle_due_event_job_expire(
             {
                 "time": due_time,
                 "place": player_location,
-                "text": f"The deadline for {job['title']} passed; the offer has expired.",
+                "text": missed_words(conn, job),
             }
         )
+        from methuselah.deeds import let_down
+
+        parcel = job["job_kind"] == "delivery"
+        let_down(conn, event_log, npc_id=str(job["employer_id"] or ""), player_id=player_id, now=due_time, kind="lost parcel" if parcel else "never did it",
+                 did="kept a parcel you had been trusted with" if parcel else "took a job and never did it", place=str(job["location_id"]),
+                 delta=-10 if parcel else -6)
+
+
+def missed_words(conn: sqlite3.Connection, job: sqlite3.Row) -> str:
+    """What the player is told when something they had agreed to do runs out of time."""
+    boss = person_ref_token(str(job["employer_id"])) if job["employer_id"] else "Whoever gave it to you"
+    if job["job_kind"] != "delivery":
+        return f"Too late for {job['title']}. {boss} was counting on you."
+    to = conn.execute("SELECT name FROM places WHERE id = ?", (job["destination_place_id"] or job["location_id"],)).fetchone()
+    return (f"The parcel never got to {to['name'] if to else 'where it was going'} in time. A runner finds you and takes it back without a word. "
+            f"{boss} trusted you with it, and will not forget.")
 
 
 def handle_due_event_bunk_night_tick(
@@ -1807,7 +1831,8 @@ def handle_due_event_bunk_night_tick(
             kind="bunk_night_tick",
             payload={"person_id": person_id},
         )
-    if person_id == player_id and notices_out is not None:
+    # Somebody who pays night by night runs out every morning; that is the arrangement, not news.
+    if person_id == player_id and notices_out is not None and not get_attribute(conn, person_id, "rent_nightly", False):
         if nights_after == 1:
             notices_out.append(
                 {

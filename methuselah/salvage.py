@@ -1163,8 +1163,10 @@ def salvage_available_here(
                     continue
                 c_cfg = lot["careful"]
                 f_cfg = lot["fast"]
+                careful, fast = (strip_pay(conn, player_id, lot, m, sim_time) for m in ("careful", "fast"))
                 items.append({
                     "kind": "salvage",
+                    "terms": careful,
                     "id": f"strip:{lid}:careful",
                     "name": f"Strip yard lot carefully: {lot['name']}",
                     "pay_scrip": int(c_cfg["base_pay"]),
@@ -1174,6 +1176,7 @@ def salvage_available_here(
                 })
                 items.append({
                     "kind": "salvage",
+                    "terms": fast,
                     "id": f"strip:{lid}:fast",
                     "name": f"Strip yard lot fast: {lot['name']}",
                     "pay_scrip": int(f_cfg["base_pay"]),
@@ -1486,6 +1489,20 @@ def validate_yard_strip(
     return lot, mode_norm
 
 
+def strip_pay(conn: sqlite3.Connection, player_id: str, lot: dict[str, Any], mode: str, sim_time: str) -> dict[str, int]:
+    """What this strip pays this person today: the base, the bonus for clean parts, and what is docked for spoiled ones."""
+    cfg = lot[mode]
+    skilled = RANK_ORDER.get(effective_skill_rank(conn, player_id, str(lot["skill_id"]), sim_time), 0) >= RANK_ORDER["hand"]
+    base = int(cfg["base_pay"])
+    if mode == "careful":
+        full = int(cfg.get("bonus_pay", 0))
+        bonus = full if skilled or completed_yard_lots_count(conn, player_id) >= 1 else full // 2
+        return {"base": base, "bonus": bonus, "docked": 0, "pay": base + bonus}
+    docked = int(cfg.get("waste_penalty", 8)) // (2 if skilled else 1)
+    pay = max(12, base - docked)
+    return {"base": base, "bonus": 0, "docked": base - pay, "pay": pay}
+
+
 def execute_yard_strip(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -1524,16 +1541,9 @@ def execute_yard_strip(
     rk_before = effective_skill_rank(conn, player_id, sk_id, after_time)
     is_skilled = RANK_ORDER.get(rk_before, 0) >= RANK_ORDER["hand"]
 
-    if mode_norm == "careful":
-        base_pay = int(cfg["base_pay"])
-        bonus = int(cfg.get("bonus_pay", 0)) if (is_skilled or completed_yard_lots_count(conn, player_id) >= 1) else (int(cfg.get("bonus_pay", 0)) // 2)
-        total_pay = base_pay + bonus
-        notice = str(cfg["skilled_notice"]) if is_skilled else str(cfg["basic_notice"])
-    else:
-        base_pay = int(cfg["base_pay"])
-        penalty = (int(cfg.get("waste_penalty", 8)) // 2) if is_skilled else int(cfg.get("waste_penalty", 8))
-        total_pay = max(12, base_pay - penalty)
-        notice = str(cfg["skilled_notice"]) if is_skilled else str(cfg["basic_notice"])
+    terms = strip_pay(conn, player_id, lot, mode_norm, after_time)
+    total_pay = terms["pay"]
+    notice = str(cfg["skilled_notice"]) if is_skilled else str(cfg["basic_notice"])
 
     # Pay from Petra if she has funds, otherwise yard customer settlement account (never overdraw Petra)
     payer = SALVAGE_SUPERVISOR_ID if account_balance(conn, SALVAGE_SUPERVISOR_ID) >= total_pay else "external:cargo-settlement"
@@ -1616,6 +1626,7 @@ def execute_yard_strip(
         "lot_name": lot["name"],
         "mode": mode_norm,
         "pay": total_pay,
+        "terms": terms,
         "minutes": mins,
         "balance": account_balance(conn, player_id),
         "time": after_time,

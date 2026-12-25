@@ -59,7 +59,7 @@ class ActOrSpeechTests(DeedCase):
             "block the door": "block", "follow tunde": None, "follow the young dock loader": "follow", "hide": "hide", "I hide behind the crates": "hide",
             "sneak into the claims exchange": "sneak", "break into the claims exchange": "sneak", "help the cook": "help", "hug the cook": "touch",
             "give the cook a hug": "touch", "I put my hand on her shoulder": "touch", "sing": "perform", "start dancing": "perform", "tell a story to everyone": "perform",
-            "beg for money": "beg", "drink": "drink", "get drunk": "drink", "eat without paying": "refuse_pay", "refuse to pay": "refuse_pay",
+            "beg for money": "beg", "drink": "drink", "get drunk": "drink", "eat without paying": "refuse_pay", "say I will hit you": "threaten",
             "throw a bowl at the cook": "slap", "spit on the floor": "mess", "spit at the cook": "spit", "wave to the cook": "gesture", "I lick the kettle": "odd",
             "climb on the counter": "odd", "apologise to the cook": "apologise", "strangle the cook": "choke", "pick a fight with the cook": "hit",
         }.items():
@@ -72,7 +72,7 @@ class ActOrSpeechTests(DeedCase):
 
     def test_speech_is_not_an_act(self) -> None:
         self.do("face", ref=self.g.state["people"][0]["ref"])
-        for text in ("\u201cI punch hard\u201d", "I punched a man once", "I work on the docks", "I like noodles", "Can I touch it?", "say I will hit you",
+        for text in ("\u201cI punch hard\u201d", "I punched a man once", "I work on the docks", "I like noodles", "Can I touch it?",
                      "I need help", "do you follow the news?", "I love to sing", "What if I steal it?", "I am hiding from my family", "I used to steal"):
             with self.subTest(text):
                 self.assertEqual("talk", self.cmd(text).get("do"), self.cmd(text))
