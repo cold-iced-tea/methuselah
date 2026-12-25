@@ -707,4 +707,70 @@ Fix: workers now cut discretionary `hh-service` to `0.70×` below `900` scrip/pe
 - **`daria-osei` recorded `0` turns in Y1** on seed 71 (quiet year without illness/switch/milestone).
 - **Water throughput vs net recycling** and **per-ring CO₂** remain notes for future rounds.
 
+---
+
+## 17. Ship-Derived Port Economy, Honest `1 MWh` Power, Event Dates & Skill Curve
+
+*Commits on `cold-iced-tea/society`: `38725bb` (paper check v2), `a06cc90` (port economy), `1ac8454` (event dates & weights), `d6d2a3d` (skill curve), `98899d9` (pricing/reserve/rival-drift fixes), `d97b2fd` (unfrozen fuel markup, Council-default tax cap, survivor-biased venture entry), `6e75efe` (power check & Aurora note), `ffa3458` (`1 unit = 1 MWh`, `19.62 GW` plant, reactor-owner Council interest, `usna-finance` buffer).*
+
+### A. Port Economy & Honest `1 MWh` Accounting (`docs/port-paper-check.md`, `ffa3458`)
+- Demand derives from `6` ship classes (`23,000` calls/yr = `63.0/d`, `6,388` fleet, `97,475` crew = `0.81%` of `12M` off-Earth) + `1.5B/yr` non-call port exports (`550M` refits, `550M` crew charters, `400M` clearing/escrow) + `1.0M t/yr` Mars/Earth potable water. `port_traffic_scale` and `total_population` are independent settings. Water Agreement quota is `12M t/yr` at `12` scrip/t; `90%` closed-loop domestic water recovery enabled; `water_tonnes_per_worker_day` (`48.0`) stays standalone for future Aurora 4X `accessibility` multiplication.
+- **`1 power unit = 1 MWh` at `5 scrip/MWh`** (`14.8 MWh/shift`, ~`3×` cheaper than Earth wholesale `$45/MWh` vs `$220/shift` = `4.9 MWh/shift`, ~`10×` cheaper than retail `1.5 MWh/shift`). `propellant_type` is one switchable setting: **`"h2o2"`** (`6.16 MWh/t` → **`49 scrip/t`**, **`470,800 MWh/d = 19.62 GW`**, `ceres-power = 10,000` staff / `0.51/MW`) built now; **`"water_thermal"`** (`0.35 MWh/t` → `17 scrip/t`, `6.30 GW`) reported in `docs/port-paper-check.md` Section 6.
+- **Paper audit (`ffa3458`, `1.5M` pop, `870,000` jobs):** All **19/19** firms positive (`ceres-power +93.2M`, `occator-refinery +122.8M`), Council **`+0.4M`** (`19.3%` income tax), `ceres-credit` `22.10%` post-loss CAR, `usna-finance` `17.23%` (`232.3M` equity), exact `Paid == Received` (`65,841.3M`).
+- **3-way Council interest:** Water families (`occator-refinery`), port money (`repair-yard`, `hiring-hall`, `port-office`, `belt-crews`, `claims-houses`), and **reactor owners** (`ceres-power`) now lobby separately in `_run_monthly_council_budget()`.
+
+### B. `seed 103` Separating Event & Pre-`1-MWh` vs `1-MWh` 10-Year Runs (`residents=1,200`)
+- **What separated `seed 103` from `seed 72` (before `d97b2fd`):** Through year 2 both were nearly identical (`pw=5, pr=21, tr=1.00, vitR=0`). After Occator staff drifted from `4,508` to `3,511`, a normal `1.28` `belt_demand_wave` in year 3 (`m21–m24`) drained propellant to `0` and pushed markup to `49.2%` (`pr=27`); a dead-zone in `_update_prices` (`ratio=1.00 < 1.15`) froze that boom-peak markup forever even as ships fled to the rival fuel stop (`seed 72` hit the same jump only in year 9). Fixing that dead-zone, keeping Occator surge crew tied to traffic, fixing a stale `min(1600)` Council-default tax cap, and fixing survivor-biased venture entry (`d97b2fd`) produced **6/7 seeds with `vitR = 0`**:
+  | Label | `d97b2fd` Emp% / Med / TrSh / VitR / BnkR / V_Y1% | `ffa3458` (`1 MWh`) Emp% / Med / Port% / TrSh / VitR / BnkR / V_Y1% |
+  |---|---|---|
+  | `seed-2` | 52.2% / 299 / 1.180 / **0** / 15 / 54.8% | 27.4% / 0 / 71.6% / 0.250 / 141 / 33 / 52.8% |
+  | `seed-71` | 53.6% / 309 / 1.045 / **0** / 9 / 59.2% | 23.6% / 0 / 70.8% / 0.250 / 130 / 29 / 48.0% |
+  | `seed-72` | 45.4% / 141 / 0.787 / 13 / 17 / 57.6% | 26.2% / 0 / 71.1% / 0.250 / 125 / 24 / 55.3% |
+  | `seed-83` | 52.7% / 309 / 1.141 / **0** / 12 / 54.7% | 24.0% / 0 / 71.8% / 0.250 / 37 / 16 / 57.6% |
+  | `seed-91` | 54.0% / 334 / 1.180 / **0** / 16 / 53.1% | 27.1% / 0 / 70.3% / 0.250 / 110 / 31 / 50.7% |
+  | `seed-97` | 50.5% / 309 / 1.023 / **0** / 13 / 53.4% | 33.6% / 24 / 71.2% / 0.250 / 47 / 11 / 55.4% |
+  | `seed-103-unseen` | 48.6% / 127 / 0.914 / **0** / 20 / 58.9% | 28.0% / 0 / 71.6% / 0.250 / 131 / 40 / 55.8% |
+  | `seed-71-traffic-75pct` | 25.2% / 0 / 0.250 / 80 / 27 / 51.9% | 20.9% / 0 / 73.0% / 0.250 / 204 / 42 / 55.8% |
+- Exact SFC invariants held (`InvE = 0`) and sponsored event clustering disappeared (`Mod0 = 0`) on every single run.
+- **Root cause of the `ffa3458` (`1 MWh`) regression:** On `seed 71`, `water` rose `12 → 17–18` by `m03–m06` and `power` rose `5 → 6` (`mk=3860`) by `m12`, pushing honest `h2o2` propellant unit cost from `44 → 54` (`price = 54–58`, `+10–18%` above `base_price = 49` even after Occator trimmed markup to `12%`). That crossed the `fuel_ratio > 1.15` rival threshold (`rp = 0.035`), bleeding `traffic_share` down to `0.250` and triggering `hiring-hall` (`75–78` rescues) and `ceres-power` (`24–29` rescues) loops in years 5–10.
+
+### C. Sponsored House Event Dates, Weight Justification & Sensitivity (`1ac8454`, `ffa3458`)
+- Events are now scheduled on real days (`announced_day + 1..29`); `0` events clustered on `day % 30 == 0` across all 8 runs.
+- **Assumption note (plain statement):** In `houses.py`, `event_sponsorship` draws from 4 needs (`ambition_standing=0.46`, `client=0.40`, `threat=0.30`, `heir=0.18`, `base=0.10`) plus `EVENT_STANDING_GAIN=4.2` (vs `art_education +3.0`, `public_works +3.8`, `gifts_clients +2.8`). That **emergent games exist at all** follows from these assumed weights and the multi-need scoring structure, not solely from world conditions.
+- **Halve / Double Sensitivity (`seed 71`, 2y, `residents=300`, on `ffa3458`):**
+  | Variant | Events | Event Spend / Total | Share |
+  |---|---:|---:|---:|
+  | `baseline` | 23 | 33.14M / 273.03M | 12.1% |
+  | `base` `0.5×` / `2.0×` | 23 / 28 | 25.68M / 36.17M | 11.9% / 14.4% |
+  | `ambition_standing` `0.5×` / `2.0×` | 16 / 42 | 16.04M / 60.35M | 8.5% / 13.5% |
+  | **`client`** `0.5×` / `2.0×` | **7 / 59** | **9.61M / 73.25M** | **4.9% / 19.4%** |
+  | `threat` `0.5×` / `2.0×` | 16 / 36 | 17.99M / 42.04M | 8.0% / 13.6% |
+  | `heir` `0.5×` / `2.0×` | 19 / 42 | 20.64M / 50.57M | 11.0% / 20.0% |
+  | `standing_gain` (`+4.2`) `0.5×` / `2.0×` | 23 / 24 | 33.14M / 33.24M | 12.1% / 11.4% |
+  *(`client` weight drives the largest swing; `standing_gain` barely moves the share.)*
+
+### D. Skill Curve (`d6d2a3d`, 50 Weekly-Work Trials, `cargo-handling`, Starting at 0)
+| Tier | Solo (`3 xp/wk`) | Mentored (`5 xp/wk`) |
+|---:|---:|---:|
+| `200` | `0.62 yr` | **`0.37 yr`** (4.4 mo) |
+| `400` | `1.90 yr` | **`1.13 yr`** (was `2.12 yr`) |
+| `600` | `5.62 yr` | `3.31 yr` |
+| `800` | `9.46 yr` | `7.15 yr` |
+| `1000` | `25.10 yr` | `22.79 yr` |
+
+### E. Honest Remaining Misses (For Reviewers & Next Pass)
+1. **`ffa3458` (`1 MWh`) runtime regression:** Honest `h2o2` fuel cost drifts from `49 → 54–58 scrip/t` when `water` (`12 → 17–18`) and `power` (`5 → 6`) rise in year 1, crossing `fuel_ratio > 1.15` and draining `traffic_share` to `0.250` on all 7 seeds (`VitR = 37–141`, `BnkR = 11–40`, `Emp = 23.6–33.6%`). Compare `d97b2fd` (6/7 seeds `VitR = 0`, `Emp = 45.4–54.0%`, `Med = 127–334`).
+2. **Repeated `hiring-hall` / `ceres-power` / bank recaps** during collapse (`75–78` `hiring-hall`, `24–29` `ceres-power`, `11–40` bank recaps on `ffa3458`; `9–20` `usna-finance`-only recaps on `d97b2fd`).
+3. **Small-business Y1 failure rate (`48.0–57.6%` vs BLS `~20.4%`):** Improved from `71–75%` via median-profit / same-kind checks and `10,800` startup runway, but still ~`2.5×` BLS.
+4. **House sensitivity:** `event_sponsorship` emergence depends heavily on assumed `client`/`threat`/`heir` score weights (not solely on world incentives).
+5. **Unverified `propellant_type = "water_thermal"` in live 10-year runs** (paper-checked only).
+
+### F. Reproduction Commands
+```sh
+python3 -m methuselah.society audit
+python3 -m unittest tests/unit/test_society.py
+python3 -m tests.run --workers 8
+PYTHONPATH=. python3 <artifact_scratch>/run_r7_verify.py
+```
+
 
