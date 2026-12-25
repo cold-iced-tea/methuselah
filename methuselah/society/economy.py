@@ -26,19 +26,21 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from .calibration import subval, val
+
 # 11 Goods: (id, name, unit, base_price, target_days, partner, voy_lo, voy_hi, import_price)
 GOOD_SPECS: tuple[tuple[str, str, str, int, int, str | None, int, int, int], ...] = (
-    ("water",      "Water",             "t",     25,  14, None,          0,   0,  38),
-    ("propellant", "Propellant",        "t",     34,  14, None,          0,   0,  52),
-    ("power",      "Power",             "unit",  10,   4, None,          0,   0,  28),
-    ("food",       "Food",              "meal",   6,  16, "mars",       75, 105,   6),
-    ("plastics",   "Plastics & Bulk",   "unit",  22,  25, "mars",       75, 105,  22),
-    ("metals",     "Structural Metals", "unit",  32,  25, "belt",       35,  65,  32),
-    ("parts",      "Parts",             "unit",  40,  18, "belt",       35,  65,  40),
-    ("chips",      "American Chips",    "unit", 110,  45, "america",   120, 160, 110),
-    ("robots",     "Robots & Heavy",    "unit", 130,  45, "earth_rest",120, 160, 130),
-    ("drugs",      "Long-Life Drugs",   "dose", 140,  45, "america",   110, 150, 140),
-    ("medicine",   "Basic Medicine",    "dose",  10,  35, "europe",    110, 145,  10),
+    ("water",      "Water",             "t",     subval("goods", "water", "base_price"),      subval("goods", "water", "target_days"),      None,         0,   0, subval("goods", "water", "import_price")),
+    ("propellant", "Propellant",        "t",     subval("goods", "propellant", "base_price"), subval("goods", "propellant", "target_days"), None,         0,   0, subval("goods", "propellant", "import_price")),
+    ("power",      "Power",             "unit",  subval("goods", "power", "base_price"),      subval("goods", "power", "target_days"),      None,         0,   0, subval("goods", "power", "import_price")),
+    ("food",       "Food",              "meal",  subval("goods", "food", "base_price"),       subval("goods", "food", "target_days"),       "mars",      75, 105, subval("goods", "food", "import_price")),
+    ("plastics",   "Plastics & Bulk",   "unit",  subval("goods", "plastics", "base_price"),   subval("goods", "plastics", "target_days"),   "mars",      75, 105, subval("goods", "plastics", "import_price")),
+    ("metals",     "Structural Metals", "unit",  subval("goods", "metals", "base_price"),     subval("goods", "metals", "target_days"),     "belt",      35,  65, subval("goods", "metals", "import_price")),
+    ("parts",      "Parts",             "unit",  subval("goods", "parts", "base_price"),      subval("goods", "parts", "target_days"),      "belt",      35,  65, subval("goods", "parts", "import_price")),
+    ("chips",      "American Chips",    "unit",  subval("goods", "chips", "base_price"),      subval("goods", "chips", "target_days"),      "america",  120, 160, subval("goods", "chips", "import_price")),
+    ("robots",     "Robots & Heavy",    "unit",  subval("goods", "robots", "base_price"),     subval("goods", "robots", "target_days"),     "earth_rest",120,160, subval("goods", "robots", "import_price")),
+    ("drugs",      "Long-Life Drugs",   "dose",  subval("goods", "drugs", "base_price"),      subval("goods", "drugs", "target_days"),      "america",  110, 150, subval("goods", "drugs", "import_price")),
+    ("medicine",   "Basic Medicine",    "dose",  subval("goods", "medicine", "base_price"),   subval("goods", "medicine", "target_days"),   "europe",   110, 145, subval("goods", "medicine", "import_price")),
 )
 
 GOOD_SPEC_MAP = {row[0]: row for row in GOOD_SPECS}
@@ -71,9 +73,9 @@ class BankState:
     fixed_capital: int           # asset: vaults, terminals, buildings
     europe_credit_line: int      # liability: funding borrowed from European banks (primarily usna-finance!)
     equity: int                  # capital: fixed_capital + loans + ext_reserves - deposits - europe_credit_line
-    apr_loan_bps: int = 850      # 8.50% base loan APR
-    apr_deposit_bps: int = 200   # 2.00% base deposit APR
-    fee_bps: int = 40            # 0.40% clearing/banking fee
+    apr_loan_bps: int = val("banking", "apr_loan_bps")      # 8.50% base loan APR
+    apr_deposit_bps: int = val("banking", "apr_deposit_bps")   # 2.00% base deposit APR
+    fee_bps: int = val("banking", "fee_bps")            # 0.40% clearing/banking fee
     status: str = "open"         # open|stressed|receivership
     writeoffs_total: int = 0
     writeoffs_year: int = 0
@@ -289,11 +291,11 @@ def init_banks(
     loan_u = loan_by_bank["usna-finance"]
 
     # USNA Finance funds ~22% of its lending via a European interbank credit line!
-    eu_line_u = (loan_u * 220) // 1000
-    rext_c = (dep_c * 220) // 1000
-    rext_u = (dep_u * 238) // 1000 + eu_line_u
-    k_c = max(5_000, (dep_c * 19) // 1000)
-    k_u = max(2_500, (dep_u * 22) // 1000)
+    eu_line_u = (loan_u * int(val("banking", "europe_credit_line_share_bps"))) // 1000
+    rext_c = (dep_c * int(val("banking", "rext_share_ceres_credit_bps"))) // 1000
+    rext_u = (dep_u * int(val("banking", "rext_share_usna_bps"))) // 1000 + eu_line_u
+    k_c = max(5_000, (dep_c * int(val("banking", "bank_k_ceres_credit_bps"))) // 1000)
+    k_u = max(2_500, (dep_u * int(val("banking", "bank_k_usna_bps"))) // 1000)
     eq_c = k_c + loan_c + rext_c - dep_c
     eq_u = k_u + loan_u + rext_u - dep_u - eu_line_u
 
@@ -333,11 +335,11 @@ def init_partners(rext_total: int, eu_credit_line_total: int) -> dict[str, Partn
         id="america", name="United States of North America",
         clearing_balance=am_bal,
         trade_credit_net=0,
-        credit_limit=max(10_000_000, int(10_000_000_000 * scale)),
-        light_minutes=23,
-        export_prices={"chips": 110, "drugs": 140},
+        credit_limit=max(10_000_000, int(subval("partners", "america", "credit_limit_15m") * scale)),
+        light_minutes=int(subval("partners", "america", "light_minutes")),
+        export_prices={"chips": subval("goods", "chips", "import_price"), "drugs": subval("goods", "drugs", "import_price")},
         import_ceilings={"water": 40, "propellant": 50},
-        demand_daily={"water": max(1, int(66_000 * scale))},
+        demand_daily={"water": max(1, int(subval("partners", "america", "demand_water_daily") * scale))},
         supply_cap_daily={"chips": max(1, int(55_000 * scale)), "drugs": max(1, int(80_000 * scale))},
         earth_trade_daily=0,
         bulk_hulls=BULK_FLEET_INIT["america"]["hulls"],
@@ -348,10 +350,10 @@ def init_partners(rext_total: int, eu_credit_line_total: int) -> dict[str, Partn
         id="europe", name="European Banking Clearinghouse",
         clearing_balance=eu_bal,
         trade_credit_net=eu_credit_line_total,  # USNA Finance credit line asset held by Europe
-        credit_limit=max(10_000_000, int(18_000_000_000 * scale)),
-        light_minutes=23,
+        credit_limit=max(10_000_000, int(subval("partners", "europe", "credit_limit_15m") * scale)),
+        light_minutes=int(subval("partners", "europe", "light_minutes")),
         # Europe: credit, clearing, insurance + basic medicine & cheap long-proven parts (little labor, high margin)
-        export_prices={"medicine": 10, "parts": 34},
+        export_prices={"medicine": subval("goods", "medicine", "import_price"), "parts": 34},
         import_ceilings={},
         demand_daily={},
         supply_cap_daily={"medicine": max(1, int(90_000 * scale)), "parts": max(1, int(35_000 * scale))},
@@ -361,11 +363,11 @@ def init_partners(rext_total: int, eu_credit_line_total: int) -> dict[str, Partn
         id="earth_rest", name="Rest of Earth (Japan / China)",
         clearing_balance=er_bal,
         trade_credit_net=0,
-        credit_limit=max(10_000_000, int(10_000_000_000 * scale)),
-        light_minutes=23,
-        export_prices={"robots": 130},
+        credit_limit=max(10_000_000, int(subval("partners", "earth_rest", "credit_limit_15m") * scale)),
+        light_minutes=int(subval("partners", "earth_rest", "light_minutes")),
+        export_prices={"robots": subval("goods", "robots", "import_price")},
         import_ceilings={"metals": 50},
-        demand_daily={"metals": max(1, int(25_000 * scale))},
+        demand_daily={"metals": max(1, int(subval("partners", "earth_rest", "demand_metals_daily") * scale))},
         supply_cap_daily={"robots": max(1, int(45_000 * scale))},
         earth_trade_daily=0,
     )
@@ -373,13 +375,13 @@ def init_partners(rext_total: int, eu_credit_line_total: int) -> dict[str, Partn
         id="mars", name="Mars Settlements & Depots",
         clearing_balance=m_bal,
         trade_credit_net=0,
-        credit_limit=max(5_000_000, int(4_000_000_000 * scale)),
-        light_minutes=13,
-        export_prices={"food": 6, "plastics": 22},
+        credit_limit=max(5_000_000, int(subval("partners", "mars", "credit_limit_15m") * scale)),
+        light_minutes=int(subval("partners", "mars", "light_minutes")),
+        export_prices={"food": subval("goods", "food", "import_price"), "plastics": subval("goods", "plastics", "import_price")},
         import_ceilings={"propellant": 54, "water": 36},
-        demand_daily={"propellant": max(1, int(278_000 * scale))},
+        demand_daily={"propellant": max(1, int(subval("partners", "mars", "demand_propellant_daily") * scale))},
         supply_cap_daily={"food": max(1, int(1_100_000 * scale)), "plastics": max(1, int(210_000 * scale))},
-        earth_trade_daily=max(1, int(2_876_712 * scale)),  # 1,050M/yr settled via Europe
+        earth_trade_daily=max(1, int(subval("partners", "mars", "earth_trade_daily") * scale)),  # 1,050M/yr settled via Europe
         bulk_hulls=BULK_FLEET_INIT["mars"]["hulls"],
         bulk_capacity_t=BULK_FLEET_INIT["mars"]["hull_capacity_t"],
         bulk_round_trip_days=BULK_FLEET_INIT["mars"]["round_trip_days"],
@@ -388,14 +390,14 @@ def init_partners(rext_total: int, eu_credit_line_total: int) -> dict[str, Partn
         id="belt", name="Metal Belt Mining World",
         clearing_balance=b_bal,
         trade_credit_net=0,
-        credit_limit=max(5_000_000, int(3_500_000_000 * scale)),
-        light_minutes=16,
-        export_prices={"metals": 32, "parts": 40},
+        credit_limit=max(5_000_000, int(subval("partners", "belt", "credit_limit_15m") * scale)),
+        light_minutes=int(subval("partners", "belt", "light_minutes")),
+        export_prices={"metals": subval("goods", "metals", "import_price"), "parts": subval("goods", "parts", "import_price")},
         import_ceilings={"water": 40, "food": 11},
-        demand_daily={"water": max(1, int(296_000 * scale))},
+        demand_daily={"water": max(1, int(subval("partners", "belt", "demand_water_daily") * scale))},
         supply_cap_daily={"metals": max(1, int(125_000 * scale)), "parts": max(1, int(65_000 * scale))},
         # Only pay Europe multilateral ore flow matched to Rest-of-Earth robot sales (~950M/yr = 2.6M/day)
-        earth_trade_daily=max(1, int(2_600_000 * scale)),  # balanced vs Japanese robots imported by Ceres
+        earth_trade_daily=max(1, int(subval("partners", "belt", "earth_trade_daily") * scale)),  # balanced vs Japanese robots imported by Ceres
         bulk_hulls=BULK_FLEET_INIT["belt"]["hulls"],
         bulk_capacity_t=BULK_FLEET_INIT["belt"]["hull_capacity_t"],
         bulk_round_trip_days=BULK_FLEET_INIT["belt"]["round_trip_days"],

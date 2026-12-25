@@ -10,7 +10,10 @@ from __future__ import annotations
 import random
 from dataclasses import dataclass
 
-TOTAL_POPULATION_DEFAULT = 1_500_000
+from .calibration import load_calibration, val
+
+_CAL = load_calibration()
+TOTAL_POPULATION_DEFAULT = int(val("macro", "total_population"))
 DEFAULT_INDIVIDUALS = 5_000
 
 RING_HOME_PLACE = {
@@ -20,12 +23,7 @@ RING_HOME_PLACE = {
     "outer": "outer-rings-terrace",
 }
 
-RENT_BY_RING = {
-    "company-decks": 10,
-    "inner": 11,
-    "middle": 18,
-    "outer": 46,
-}
+RENT_BY_RING = {k: int(v["value"]) for k, v in _CAL["rents_by_ring"].items()}
 
 TRADE_TO_EMPLOYER = {
     "refinery": "occator-refinery",
@@ -61,35 +59,15 @@ AGE_BANDS = (
     ("old", 14, 56, 76),
 )
 
-RING_WEIGHTS = (
-    ("company-decks", 44),
-    ("inner", 28),
-    ("middle", 20),
-    ("outer", 8),
-)
+RING_WEIGHTS = tuple((k, int(v["value"])) for k, v in _CAL["ring_weights"].items())
 
-TRADE_WEIGHTS = (
-    ("refinery", 14),
-    ("power", 6),
-    ("air", 6),
-    ("food", 17),
-    ("repair", 3),
-    ("port", 7),
-    ("hiring", 9),
-    ("civic", 5),
-    ("clinic", 4),
-    ("services", 18),
-    ("unemployed", 11),
-)
+TRADE_WEIGHTS = tuple((k, int(v["value"])) for k, v in _CAL["trade_weights"].items())
 
 # Per-capita starting checking (`money`) and savings (`deposit`) by means band
 # Both are REAL bank deposit liabilities of `bank_id` (no unbacked parallel cash pool!)
-# Tuned to match docs/economy-design.md: H_ns avg ~1,389 deposit, H_sh avg ~16,667 deposit
 MEANS_BANDS = {
-    "poor": (240, 120),
-    "modest": (560, 440),
-    "comfortable": (920, 1280),
-    "wealthy": (1800, 3200),
+    band: (int(val("means_bands", f"{band}_cash")), int(val("means_bands", f"{band}_dep")))
+    for band in ("poor", "modest", "comfortable", "wealthy")
 }
 
 # Means distribution conditioned on home ring
@@ -237,19 +215,7 @@ def build_cohorts(
                     sh_alloc[idx] = sh_alloc.get(idx, 0) + take
                     left -= take
 
-    wage_map = {
-        "refinery": 56,
-        "power": 54,
-        "air": 54,
-        "food": 42,
-        "repair": 56,
-        "port": 52,
-        "hiring": 40,
-        "civic": 54,
-        "clinic": 54,
-        "services": 44,
-        "unemployed": 0,
-    }
+    wage_map = {k: int(v["value"]) for k, v in _CAL["cohort_wages"].items()}
 
     for idx, (ring, trade, age_band, means_band, cnt) in enumerate(buckets):
         sh_cnt = sh_alloc.get(idx, 0)

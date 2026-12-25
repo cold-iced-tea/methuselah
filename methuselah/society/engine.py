@@ -36,6 +36,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from .calibration import load_calibration, subval as cal_subval, val as cal_val
 from .content import ContentBundle, load_content
 from .economy import (
     GOOD_SPECS,
@@ -62,19 +63,14 @@ from .models import Employer, Good, Person, Place, Routine, Ship
 from .names import generate_age, generate_ambition, generate_name
 from .shares import TOTAL_SHARES, ShareRegistry, WaterContract
 
-DEFAULT_START = "2180-08-14T00:00:00+00:00"
+_CAL = load_calibration()
+DEFAULT_START = str(cal_val("macro", "start_date"))
 CONTENT_SHIP_EPOCH = "2260-08-14T00:00:00+00:00"
 EVENT_HISTORY_LIMIT = 5000
 MAX_CHOICES_PER_PERSON = 16
 MINUTES_PER_DAY = 1440
 
-RENT_BY_PLACE = {
-    "old-company-decks-3": 10,
-    "old-company-decks-1": 9,
-    "inner-rings-commons": 11,
-    "middle-rings-plaza": 18,
-    "outer-rings-terrace": 46,
-}
+RENT_BY_PLACE = {k: int(v["value"]) for k, v in _CAL["rents_by_place"].items()}
 HOUSING_LADDER = (
     "old-company-decks-3",
     "inner-rings-commons",
@@ -206,16 +202,10 @@ PARTNER_VOYAGE = {
 }
 
 # Published per-unit dock handling tariffs paid to hiring-hall for actual cargo moved
-DOCK_EXPORT_TARIFF = 4  # scrip/t bulk ice/water/propellant outbound
-DOCK_IMPORT_TARIFF = {
-    "food": 1, "plastics": 4, "metals": 4, "parts": 4,
-    "chips": 8, "robots": 8, "drugs": 8, "medicine": 1,
-}
-DOCK_SHIP_CALL_TARIFF = 10_000  # scrip per named ship turnaround
-DOCK_EQUIV_IMPORT = {
-    "food": 0.25, "plastics": 1.0, "metals": 1.0, "parts": 1.0,
-    "chips": 2.0, "robots": 2.0, "drugs": 2.0, "medicine": 0.25,
-}
+DOCK_EXPORT_TARIFF = int(cal_val("macro", "dock_export_tariff"))  # scrip/t bulk ice/water/propellant outbound
+DOCK_IMPORT_TARIFF = {k: int(v["dock_import_tariff"]["value"]) for k, v in _CAL["goods"].items() if int(v["dock_import_tariff"]["value"]) > 0}
+DOCK_SHIP_CALL_TARIFF = int(cal_val("macro", "dock_ship_call_tariff"))  # scrip per named ship turnaround
+DOCK_EQUIV_IMPORT = {k: float(v["dock_equiv_import"]["value"]) for k, v in _CAL["goods"].items() if float(v["dock_equiv_import"]["value"]) > 0.0}
 
 # Partner anchor export prices (for gentle AR(1) terms-of-trade drift)
 PARTNER_BASE_PRICES = {
@@ -376,8 +366,8 @@ class Simulation:
         self.loans_issued_total = 0
         self.defaults_total = 0
         self.drug_shortage_months = 0
-        self.tax_rate_income_bps = 900
-        self.tax_rate_profit_bps = 1200
+        self.tax_rate_income_bps = int(cal_val("macro", "tax_rate_income_bps"))
+        self.tax_rate_profit_bps = int(cal_val("macro", "tax_rate_profit_bps"))
 
         # World tables
         self.places: dict[str, Place] = {}
@@ -446,24 +436,8 @@ class Simulation:
             )
 
         # 2. All 11 Goods (opening stocks cover initial lead-time pipelines!)
-        base_used_15m = {
-            "water":      800_000,
-            "propellant": 278_000,
-            "power":    1_900_000,
-            "food":     2_700_000,
-            "plastics":   110_000,
-            "metals":      62_000,
-            "parts":       85_000,
-            "chips":       26_000,  # ~1,040M/yr @ 110 (America)
-            "robots":      22_000,  # ~1,040M/yr @ 130 (Rest of Earth)
-            "drugs":       22_000,  # ~1,120M/yr @ 140 (America, crazy prices!)
-            "medicine":    45_000,  # ~164M/yr @ 10 (Europe, cheap basic medicine for everyone!)
-        }
-        open_days_cover = {
-            "water": 18, "propellant": 16, "power": 4,
-            "food": 100, "plastics": 100, "metals": 65, "parts": 65,
-            "chips": 145, "robots": 145, "drugs": 120, "medicine": 115,
-        }
+        base_used_15m = {k: int(v["used_daily_15m"]["value"]) for k, v in _CAL["goods"].items()}
+        open_days_cover = {k: int(v["open_days_cover"]["value"]) for k, v in _CAL["goods"].items()}
         for gid, name, unit, base_p, tgt_d, _partner, _vlo, _vhi, imp_p in GOOD_SPECS:
             u = max(1, int(base_used_15m[gid] * pop_ratio))
             st = max(10, u * open_days_cover[gid])
@@ -478,21 +452,22 @@ class Simulation:
             )
 
         # 3. Employers with realistic firm-sized cash, fixed capital, overhead & 70/30 bank split
+        _e = _CAL["employers"]
         emp_defs = [
-            ("occator-refinery",       "Occator Ice & Refinery", "occator-refinery",     "refinery", "zero-g-rigging",       None,                int(70 * sc), int(35 * sc), 58, False, "ceres-credit", 28000, 6),
-            ("ceres-power",            "Ceres Solar & Fusion",   "occator-refinery",     "power",    "life-support",         None,                int(30 * sc), int(18 * sc), 54, False, "usna-finance", 32000, 6),
-            ("ceres-vats",             "Ceres Food Vats Co-op",  "inner-rings-commons",  "vats",     "galley-craft",         None,                int(85 * sc), int(42 * sc), 44, True,  "ceres-credit", 10000, 3),
+            ("occator-refinery",       "Occator Ice & Refinery", "occator-refinery",     "refinery", "zero-g-rigging",       None,                int(_e["occator-refinery"]["target_per_500"]["value"] * sc), int(_e["occator-refinery"]["min_per_500"]["value"] * sc), _e["occator-refinery"]["wage"]["value"], False, "ceres-credit", _e["occator-refinery"]["k_per_staff"]["value"], _e["occator-refinery"]["oh_per_staff_day"]["value"]),
+            ("ceres-power",            "Ceres Solar & Fusion",   "occator-refinery",     "power",    "life-support",         None,                int(_e["ceres-power"]["target_per_500"]["value"] * sc),      int(_e["ceres-power"]["min_per_500"]["value"] * sc),      _e["ceres-power"]["wage"]["value"],      False, "usna-finance", _e["ceres-power"]["k_per_staff"]["value"],      _e["ceres-power"]["oh_per_staff_day"]["value"]),
+            ("ceres-vats",             "Ceres Food Vats Co-op",  "inner-rings-commons",  "vats",     "galley-craft",         None,                int(_e["ceres-vats"]["target_per_500"]["value"] * sc),       int(_e["ceres-vats"]["min_per_500"]["value"] * sc),       _e["ceres-vats"]["wage"]["value"],       True,  "ceres-credit", _e["ceres-vats"]["k_per_staff"]["value"],       _e["ceres-vats"]["oh_per_staff_day"]["value"]),
             ("wanjiru-counter",        "Wanjiru's Counter",      "wanjiru-counter",      "food",     "galley-craft",         "wanjiru-lindqvist", 19,           2,            38, True,  "ceres-credit",  3000, 20),
-            ("ishaan-air-plant",       "Ceres Air Plant",        "ishaan-air-plant",     "air",      "life-support",         None,                int(30 * sc), int(18 * sc), 54, False, "ceres-credit", 26000, 5),
-            ("ceres-council",          "Ceres Council",          "ceres-council",        "council",  "civic-records",        None,                int(25 * sc), int(14 * sc), 54, False, "ceres-credit", 40000, 4),
+            ("ishaan-air-plant",       "Ceres Air Plant",        "ishaan-air-plant",     "air",      "life-support",         None,                int(_e["ishaan-air-plant"]["target_per_500"]["value"] * sc), int(_e["ishaan-air-plant"]["min_per_500"]["value"] * sc), _e["ishaan-air-plant"]["wage"]["value"], False, "ceres-credit", _e["ishaan-air-plant"]["k_per_staff"]["value"], _e["ishaan-air-plant"]["oh_per_staff_day"]["value"]),
+            ("ceres-council",          "Ceres Council",          "ceres-council",        "council",  "civic-records",        None,                int(_e["ceres-council"]["target_per_500"]["value"] * sc),    int(_e["ceres-council"]["min_per_500"]["value"] * sc),    _e["ceres-council"]["wage"]["value"],    False, "ceres-credit", _e["ceres-council"]["k_per_staff"]["value"],    _e["ceres-council"]["oh_per_staff_day"]["value"]),
             ("civic-registry",         "Civic Registry",         "civic-registry",       "registry", "civic-records",        None,                27,           6,            50, False, "ceres-credit",  5000, 15),
-            ("repair-yard",            "Dockside Repair Yard",   "repair-yard",          "yard",     "hull-and-seals",       "petra-solis",       int(15 * sc), int(8 * sc),  56, False, "usna-finance", 18000, 5),
-            ("port-office",            "Port Authority Office",  "port-office",          "port",     "manifest-and-ledger",  None,                int(35 * sc), int(20 * sc), 52, False, "usna-finance", 14000, 4),
-            ("hiring-hall",            "Dock Hiring Hall",       "hiring-hall",          "hiring",   "cargo-handling",       "chidi-okonkwo",     int(45 * sc), int(10 * sc), 40, False, "ceres-credit",  5000, 3),
+            ("repair-yard",            "Dockside Repair Yard",   "repair-yard",          "yard",     "hull-and-seals",       "petra-solis",       int(_e["repair-yard"]["target_per_500"]["value"] * sc),      int(_e["repair-yard"]["min_per_500"]["value"] * sc),      _e["repair-yard"]["wage"]["value"],      False, "usna-finance", _e["repair-yard"]["k_per_staff"]["value"],      _e["repair-yard"]["oh_per_staff_day"]["value"]),
+            ("port-office",            "Port Authority Office",  "port-office",          "port",     "manifest-and-ledger",  None,                int(_e["port-office"]["target_per_500"]["value"] * sc),      int(_e["port-office"]["min_per_500"]["value"] * sc),      _e["port-office"]["wage"]["value"],      False, "usna-finance", _e["port-office"]["k_per_staff"]["value"],      _e["port-office"]["oh_per_staff_day"]["value"]),
+            ("hiring-hall",            "Dock Hiring Hall",       "hiring-hall",          "hiring",   "cargo-handling",       "chidi-okonkwo",     int(_e["hiring-hall"]["target_per_500"]["value"] * sc),      int(_e["hiring-hall"]["min_per_500"]["value"] * sc),      _e["hiring-hall"]["wage"]["value"],      False, "ceres-credit", _e["hiring-hall"]["k_per_staff"]["value"],      _e["hiring-hall"]["oh_per_staff_day"]["value"]),
             ("claims-exchange",        "Claims Exchange",        "claims-exchange",      "claims",   "brokerage-and-escrow", "farid-mensah",      19,           3,            56, False, "usna-finance",  8000, 20),
-            ("clinic-spinning-ward",   "Spinning Ward Clinic",   "clinic-spinning-ward", "clinic",   "spin-ward-care",       None,                int(20 * sc), int(12 * sc), 54, False, "ceres-credit", 20000, 5),
+            ("clinic-spinning-ward",   "Spinning Ward Clinic",   "clinic-spinning-ward", "clinic",   "spin-ward-care",       None,                int(_e["clinic-spinning-ward"]["target_per_500"]["value"] * sc), int(_e["clinic-spinning-ward"]["min_per_500"]["value"] * sc), _e["clinic-spinning-ward"]["wage"]["value"], False, "ceres-credit", _e["clinic-spinning-ward"]["k_per_staff"]["value"], _e["clinic-spinning-ward"]["oh_per_staff_day"]["value"]),
             ("deck-housing",           "Old Company Decks",      "old-company-decks-3",  "housing",  "station-stewardship",  None,                27,           4,            36, False, "usna-finance", 40000, 25),
-            ("ring-housing",           "Ring Housing Trust",     "middle-rings-plaza",   "housing",  "station-stewardship",  None,                int(90 * sc), int(45 * sc), 44, False, "ceres-credit",  8000, 3),
+            ("ring-housing",           "Ring Housing Trust",     "middle-rings-plaza",   "housing",  "station-stewardship",  None,                int(_e["ring-housing"]["target_per_500"]["value"] * sc),     int(_e["ring-housing"]["min_per_500"]["value"] * sc),     _e["ring-housing"]["wage"]["value"],     False, "ceres-credit", _e["ring-housing"]["k_per_staff"]["value"],     _e["ring-housing"]["oh_per_staff_day"]["value"]),
             ("emeka-bots",             "Emeka Bot Rentals",      "old-company-decks-1",  "bots",     "bot-maintenance",      "emeka-sorensen",    27,           2,            50, False, "ceres-credit",  6000, 20),
             ("amara-couriers",         "Amara Couriers",         "docks-concourse",      "courier",  "courier-craft",        "amara-ndiaye",      20,           2,            40, False, "ceres-credit",  3000, 18),
             ("salvage-second-thought", "Second Thought Salvage", "berths-north",         "salvage",  "vacuum-operations",    "sanaa-haddad",      21,           2,            50, False, "ceres-credit", 12000, 25),
@@ -500,20 +475,8 @@ class Simulation:
             ("ceres-credit",           "Ceres Credit Union",     "docks-concourse",      "credit",   "manifest-and-ledger",  None,                17,           4,            52, False, "ceres-credit",  6000, 20),
             ("usna-finance",           "USNA Finance Branch",    "port-office",          "usna",     "brokerage-and-escrow", None,                16,           4,            58, False, "usna-finance",  4000, 20),
         ]
-        cash_by_id = {
-            "ceres-council": 500_000_000, "occator-refinery": 950_000_000,
-            "ceres-power": 600_000_000, "ceres-vats": 520_000_000,
-            "repair-yard": 280_000_000, "ring-housing": 460_000_000,
-            "port-office": 310_000_000, "clinic-spinning-ward": 240_000_000,
-            "hiring-hall": 190_000_000, "ishaan-air-plant": 50_000_000,
-        }
-        debt_by_id = {
-            "ceres-council": 600_000_000, "occator-refinery": 1_150_000_000,
-            "ceres-power": 780_000_000, "ceres-vats": 600_000_000,
-            "repair-yard": 300_000_000, "ring-housing": 520_000_000,
-            "port-office": 360_000_000, "clinic-spinning-ward": 280_000_000,
-            "hiring-hall": 220_000_000, "ishaan-air-plant": 60_000_000,
-        }
+        cash_by_id = {k: int(v["cash_15m"]["value"]) for k, v in _e.items()}
+        debt_by_id = {k: int(v["debt_15m"]["value"]) for k, v in _e.items()}
         for eid, name, place, kind, skill, owner, tgt, mn, wage, meal, bid, k_ps, oh_ps in emp_defs:
             is_bank = kind in ("credit", "usna")
             if is_bank:
@@ -526,7 +489,7 @@ class Simulation:
                 debt = max(0, tgt * wage * 20)
             fk = max(50_000, tgt * k_ps)
             oh = max(40, tgt * oh_ps)
-            dep_day = max(1, fk // (13 * 365))
+            dep_day = max(1, fk // (int(cal_val("macro", "depreciation_years")) * 365))
             self.employers[eid] = Employer(
                 id=eid, name=name, place=place, kind=kind, skill_id=skill, owner_id=owner,
                 cash=cash, wage=wage, base_wage=wage, target_staff=max(mn, tgt), min_staff=max(1, mn),
@@ -676,10 +639,10 @@ class Simulation:
             id="water-agreement-2151",
             seller="occator-refinery",
             buyer="america",
-            yearly_quota=int(100_000_000 * pop_ratio),
-            fixed_price=18,
+            yearly_quota=int(cal_val("macro", "water_contract_quota_yearly") * pop_ratio),
+            fixed_price=int(cal_val("macro", "water_contract_price")),
             start_day=-30 * 365,
-            end_day=365,  # 2181-08-14
+            end_day=int(cal_val("macro", "water_contract_days")),  # 2181-08-14
             active=True,
         )
 
@@ -1276,7 +1239,7 @@ class Simulation:
             if p:
                 p.doing, p.place, p.to, p.arrive_min = "leisure", sh.berth, None, None
         if not self.partners["america"].cut_off and sh.id in ("cinnabar-express", "veridian-loop"):
-            bf = self._transfer("america", "port-office", 850, "berth-fee")
+            bf = self._transfer("america", "port-office", int(cal_val("macro", "usna_berth_fee")), "berth-fee")
             self.employers["port-office"].revenue_month += bf
         # Named ship berth turnaround handled by hiring-hall dock crews
         hh = self.employers["hiring-hall"]
@@ -1346,7 +1309,7 @@ class Simulation:
                         lo, hi = max(1, int(bp * 0.82)), max(bp + 1, int(bp * 1.25))
                         pt.export_prices[gid] = max(lo, min(hi, cur + step))
             # Occasional equipment wear / outage shock on a major plant
-            if self.rng.random() < 0.07:
+            if self.rng.random() < float(cal_val("demographics_and_dynamics", "equipment_wear_shock_prob_monthly")):
                 candidates = [
                     self.employers[eid] for eid in ("occator-refinery", "ceres-power", "ceres-vats", "repair-yard", "ishaan-air-plant")
                     if eid in self.employers and self.employers[eid].status != "failed"
@@ -1418,7 +1381,7 @@ class Simulation:
         spec = next(row for row in GOOD_SPECS if row[0] == good_id)
         vlo, vhi = PARTNER_VOYAGE.get(partner_id, (spec[6], spec[7]))
         voy = self.rng.randint(vlo, vhi)
-        if self.rng.random() < 0.08:
+        if self.rng.random() < float(cal_val("demographics_and_dynamics", "bulk_voyage_delay_prob")):
             delay = self.rng.randint(5, 18)
             voy += delay
             self.ship_delay_days_total += delay
@@ -1564,7 +1527,7 @@ class Simulation:
         paid = self._transfer(partner_id, seller_id, upfront, f"export-{good_id}-deposit")
         voy_lo, voy_hi = PARTNER_VOYAGE.get(partner_id, (75, 105))
         voy = self.rng.randint(voy_lo, voy_hi)
-        if self.rng.random() < 0.08:
+        if self.rng.random() < float(cal_val("demographics_and_dynamics", "bulk_voyage_delay_prob")):
             delay = self.rng.randint(5, 18)
             voy += delay
             self.ship_delay_days_total += delay
@@ -1616,7 +1579,7 @@ class Simulation:
         # 2. Power generation (collects industrial power bills from Occator & Vats too!)
         pw_emp, pw_g = self.employers["ceres-power"], self.goods["power"]
         if pw_emp.status != "failed" and pw_emp.staff > 0:
-            cap = int(pw_emp.staff * 26)
+            cap = int(pw_emp.staff * float(cal_val("productivity", "power_units_per_worker_day")))
             if self._is_half_power():
                 cap //= 2
             load_noise = 0.96 + self.rng.random() * 0.08
@@ -1633,7 +1596,7 @@ class Simulation:
         if ref.status != "failed" and ref.staff > 0:
             w_g, pr_g = self.goods["water"], self.goods["propellant"]
             w_want = max(0, int(w_g.used_per_day + (w_g.used_per_day * w_g.target_days - w_g.stock) / 6.0))
-            w_made = min(int(ref.staff * 11.5), w_want)
+            w_made = min(int(ref.staff * float(cal_val("productivity", "water_tonnes_per_worker_day"))), w_want)
             if w_made > 0:
                 pw_need = max(1, w_made // 2)
                 pw_got = self._consume_good("power", pw_need)
@@ -1647,7 +1610,7 @@ class Simulation:
                     norm_w = max(w_actual, w_g.expected_used_per_day // 2)
                     w_g.unit_cost = max(1, (pw_got * pw_g.price + ref.staff * ref.wage * 7 // 10 + ref.depreciation_per_day + ref.overhead_per_day) // norm_w + 8)
             pr_want = max(0, int(pr_g.used_per_day + (pr_g.used_per_day * pr_g.target_days - pr_g.stock) / 6.0))
-            pr_target = min(int(ref.staff * 3.5), pr_want)
+            pr_target = min(int(ref.staff * float(cal_val("productivity", "propellant_tonnes_per_worker_day"))), pr_want)
             if pr_target > 0:
                 w_in = self._consume_good("water", pr_target)
                 pw_in = self._consume_good("power", max(1, pr_target // 2))
@@ -1660,7 +1623,7 @@ class Simulation:
         vats = self.employers["ceres-vats"]
         if vats.status != "failed" and vats.staff > 0:
             fg = self.goods["food"]
-            f_target = min(int(vats.staff * 14), max(0, int(fg.used_per_day * 0.78 + (fg.used_per_day * fg.target_days - fg.stock) / 8.0)))
+            f_target = min(int(vats.staff * float(cal_val("productivity", "food_meals_per_worker_day"))), max(0, int(fg.used_per_day * 0.78 + (fg.used_per_day * fg.target_days - fg.stock) / 8.0)))
             if f_target > 0:
                 pl_need = max(1, f_target // 25)
                 pl_got = self._consume_good("plastics", pl_need)
@@ -1677,12 +1640,12 @@ class Simulation:
         yard = self.employers["repair-yard"]
         if yard.status != "failed" and yard.staff > 0:
             pt_g = self.goods["parts"]
-            p_want = max(1, int(pt_g.used_per_day * 0.30))
-            m_need = max(1, int(p_want * 0.70))
-            pw_need = max(1, int(p_want * 0.30))
+            p_want = max(1, int(pt_g.used_per_day * float(cal_val("productivity", "parts_local_share"))))
+            m_need = max(1, int(p_want * float(cal_val("productivity", "parts_metal_per_part"))))
+            pw_need = max(1, int(p_want * float(cal_val("productivity", "parts_power_per_part"))))
             m_got = self._consume_good("metals", m_need)
             pw_got = self._consume_good("power", pw_need)
-            cap_p = int(yard.staff * 0.8 * (0.65 + 0.35 * yard.equipment_health / 100.0))
+            cap_p = int(yard.staff * float(cal_val("productivity", "parts_units_per_worker_day")) * (0.65 + 0.35 * yard.equipment_health / 100.0))
             p_made = min(cap_p, int(m_got / 0.70) if m_got > 0 else 0)
             if p_made > 0:
                 self._produce_good("parts", p_made)
@@ -1695,8 +1658,8 @@ class Simulation:
         ch_g, rb_g = self.goods["chips"], self.goods["robots"]
         ch_el = min(1.0, max(0.35, (ch_g.base_price / max(1, ch_g.price)) ** 0.5))
         rb_el = min(1.0, max(0.35, (rb_g.base_price / max(1, rb_g.price)) ** 0.5))
-        ch_got = self._consume_good("chips", max(1, int(26_000 * pop_ratio * ch_el)))
-        rb_got = self._consume_good("robots", max(1, int(22_000 * pop_ratio * rb_el)))
+        ch_got = self._consume_good("chips", max(1, int(int(cal_val("consumption", "chips_daily_at_15m")) * pop_ratio * ch_el)))
+        rb_got = self._consume_good("robots", max(1, int(int(cal_val("consumption", "robots_daily_at_15m")) * pop_ratio * rb_el)))
         ch_val = ch_got * ch_g.price
         rb_val = rb_got * rb_g.price
         if ch_val + rb_val > 0 and yard.status != "failed":
@@ -1750,10 +1713,10 @@ class Simulation:
         if yd.status != "failed":
             pt_g = self.goods["parts"]
             for payer_id, need_base in (
-                ("occator-refinery", 10_000),
-                ("ceres-power", 6_000),
-                ("ring-housing", 5_000),
-                ("deck-housing", 4_000),
+                ("occator-refinery", int(cal_val("consumption", "parts_upkeep_occator"))),
+                ("ceres-power", int(cal_val("consumption", "parts_upkeep_power"))),
+                ("ring-housing", int(cal_val("consumption", "parts_upkeep_ring_housing"))),
+                ("deck-housing", int(cal_val("consumption", "parts_upkeep_deck_housing"))),
             ):
                 p_emp = self.employers[payer_id]
                 if p_emp.status == "failed":
@@ -1770,11 +1733,11 @@ class Simulation:
 
         # B2B service fees routed across competing open firms of the matching kind (quality/price/location)
         svc_fees = (
-            ("ceres-council", "registry", 2400, "civic-registry"),
-            ("port-office", "claims", 2200, "claims-exchange"),
-            ("port-office", "courier", 1800, "amara-couriers"),
-            ("repair-yard", "salvage", 2500, "salvage-second-thought"),
-            ("occator-refinery", "shipping", 3200, "shipping-lines"),
+            ("ceres-council", "registry", int(cal_val("service_fees", "civic-registry")), "civic-registry"),
+            ("port-office", "claims", int(cal_val("service_fees", "claims-exchange")), "claims-exchange"),
+            ("port-office", "courier", int(cal_val("service_fees", "amara-couriers")), "amara-couriers"),
+            ("repair-yard", "salvage", int(cal_val("service_fees", "salvage-second-thought")), "salvage-second-thought"),
+            ("occator-refinery", "shipping", int(cal_val("service_fees", "shipping-lines")), "shipping-lines"),
         )
         for src_id, kind, fee, fallback_id in svc_fees:
             src_emp = self.employers[src_id]
@@ -1785,8 +1748,8 @@ class Simulation:
     def _run_council_and_air(self) -> None:
         council = self.employers["ceres-council"]
         air = self.employers["ishaan-air-plant"]
-        parts_need = max(1, int(20 * self.scale))
-        pw_need = max(1, int(60 * self.scale))
+        parts_need = max(1, int(int(cal_val("consumption", "air_parts_per_500_day")) * self.scale))
+        pw_need = max(1, int(int(cal_val("consumption", "air_power_per_500_day")) * self.scale))
         parts_got = self._consume_good("parts", parts_need) if air.status != "failed" else 0
         pw_got = self._consume_good("power", pw_need) if air.status != "failed" else 0
         service = (
@@ -2026,7 +1989,7 @@ class Simulation:
         ref = self.employers["occator-refinery"]
 
         # Water royalty: 15% of net water export margin
-        roy_pool = min(max(0, ref.cash // 4), (max(0, self.water_export_margin_month) * 15) // 100)
+        roy_pool = min(max(0, ref.cash // 4), (max(0, self.water_export_margin_month) * int(cal_val("macro", "water_royalty_pct"))) // 100)
         per_share = roy_pool // TOTAL_SHARES if roy_pool > 0 else 0
         self.last_water_royalty_per_share = per_share
         self.water_export_margin_month = 0
@@ -2092,7 +2055,7 @@ class Simulation:
         # 1. USNA Finance services European interbank credit line (5% APR)
         bu = self.banks["usna-finance"]
         if bu.europe_credit_line > 0 and europe_open:
-            eu_intr = max(1, int(bu.europe_credit_line * (500 / 120000.0)))
+            eu_intr = max(1, int(bu.europe_credit_line * (int(cal_val("banking", "europe_credit_line_apr_bps")) / 120000.0)))
             if bu.equity > eu_intr * 2:
                 self._transfer("usna-finance", "europe", eu_intr, "europe-credit-interest")
                 bu.interest_paid_total += eu_intr
@@ -2148,7 +2111,7 @@ class Simulation:
 
             # 4. European share-collateral loan service & rare foreclosure!
             if c.europe_debt > 0 and c.count > 0:
-                eu_i = max(1, int(c.europe_debt * (650 / 120000.0)))
+                eu_i = max(1, int(c.europe_debt * (int(cal_val("banking", "europe_share_loan_apr_bps")) / 120000.0)))
                 eu_p = max(1, c.europe_debt // 24)
                 paid_e = self._transfer(c.account_id, "europe", eu_i + eu_p, "europe-share-repay") if europe_open else 0
                 if paid_e > 0:
@@ -2347,7 +2310,7 @@ class Simulation:
             # Missing American long-life drugs resumes ORDINARY aging (NOT sudden 17%/yr mass death!)
             if c.drug_coverage < 0.75:
                 gap = 0.75 - c.drug_coverage
-                rate = gap * (0.0022 if c.age_band == "old" else 0.0005)
+                rate = gap * (float(cal_val("demographics_and_dynamics", "drug_missed_death_old_monthly")) if c.age_band == "old" else float(cal_val("demographics_and_dynamics", "drug_missed_death_other_monthly")))
                 extra_deaths = int(c.count * rate)
                 if extra_deaths > 0 and extra_deaths < c.count:
                     self._apply_cohort_deaths(c, extra_deaths, from_drugs=True)
@@ -2417,7 +2380,7 @@ class Simulation:
                 e.target_staff = int(e.target_staff * 1.006) + (1 if e.target_staff < 200 else 0)
             # Hiring hall scales target_staff directly from rolling cargo handled (not pinned at 105k!)
             if e.id == "hiring-hall":
-                e.target_staff = max(e.min_staff, int(self.hh_cargo_ewma / 6.5))
+                e.target_staff = max(e.min_staff, int(self.hh_cargo_ewma / float(cal_val("productivity", "hiring_cargo_equiv_per_worker_day"))))
                 self.hh_cargo_revenue_month = 0
             # Raise wages ONLY when short-staffed in a cohort-hirable employer AND profitable
             # (small non-cohort desks like deck-housing won't compound wages forever on 1 missing clerk!)
@@ -2689,7 +2652,7 @@ class Simulation:
         old = [c for c in self.cohorts.values() if c.age_band == "old" and c.count > 100]
         birth_noise = 0.85 + self.rng.random() * 0.30
         if young_ns:
-            per_b = max(1, int(tot_pop * 0.00105 * birth_noise)) // len(young_ns)
+            per_b = max(1, int(tot_pop * float(cal_val("demographics_and_dynamics", "birth_rate_monthly")) * birth_noise)) // len(young_ns)
             for yc in young_ns:
                 yc.count += per_b
                 if yc.trade != "unemployed":
@@ -2698,7 +2661,7 @@ class Simulation:
                 self.expected_population += per_b
         death_noise = 0.85 + self.rng.random() * 0.30
         if old:
-            per_d = max(1, int(tot_pop * 0.00085 * death_noise)) // len(old)
+            per_d = max(1, int(tot_pop * float(cal_val("demographics_and_dynamics", "death_rate_monthly")) * death_noise)) // len(old)
             for oc in old:
                 if oc.count > per_d + 50:
                     self._apply_cohort_deaths(oc, per_d, from_drugs=False)
@@ -2708,8 +2671,8 @@ class Simulation:
         fp_now = self.goods["food"].price
         avg_w_day = (self.employers["occator-refinery"].wage + self.employers["ceres-vats"].wage) / 2.0 * (6.0 / 7.0)
         real_surplus = avg_w_day - (fp_now * 2 + RENT_BY_RING["company-decks"] + 3)
-        if unemp_rate < 0.105 and self.air_health > 85.0 and real_surplus >= 4:
-            arr_rate = min(0.0035, max(0.0, (0.105 - unemp_rate) * 0.030 + max(0.0, real_surplus - 4.0) * 0.00010))
+        if unemp_rate < float(cal_val("demographics_and_dynamics", "migration_arr_unemp_max")) and self.air_health > 85.0 and real_surplus >= 4:
+            arr_rate = min(0.0035, max(0.0, (float(cal_val("demographics_and_dynamics", "migration_arr_unemp_max")) - unemp_rate) * float(cal_val("demographics_and_dynamics", "migration_arr_unemp_slope")) + max(0.0, real_surplus - 4.0) * 0.00010))
             arr = int(tot_pop * arr_rate * (0.70 + self.rng.random() * 0.60))
             if arr > 0:
                 dst = self._ensure_cohort("company-decks", "unemployed", "young", "poor", False, bank_id="ceres-credit")
@@ -2718,10 +2681,10 @@ class Simulation:
                 self.expected_population += arr
                 if self.day % 180 == 0:
                     self._emit("migration", "port-office", [], ["port-office"], f"{arr:,} new workers arrived at Ceres looking for berths.")
-        unemp_gap = max(0.0, unemp_rate - 0.10)
+        unemp_gap = max(0.0, unemp_rate - float(cal_val("demographics_and_dynamics", "migration_dep_unemp_min")))
         air_gap = max(0.0, (82.0 - self.air_health) / 100.0)
         wage_gap = max(0.0, (3.0 - real_surplus) / 20.0)
-        dep_rate = min(0.0045, unemp_gap * 0.018 + air_gap * 0.008 + wage_gap * 0.006)
+        dep_rate = min(0.0045, unemp_gap * float(cal_val("demographics_and_dynamics", "migration_dep_unemp_slope")) + air_gap * 0.008 + wage_gap * 0.006)
         if dep_rate > 0.0001:
             dep = max(1, int(tot_pop * dep_rate * (0.70 + self.rng.random() * 0.60)))
             src = next((c for c in self.cohorts.values() if c.trade == "unemployed" and not c.shareholder and c.count > dep + 50), None)
@@ -2785,7 +2748,7 @@ class Simulation:
                     and e.profit_month < 0
                     and e.cash < max(e.overhead_per_day * 3, payroll_day * 3)
                 )
-                if (short_cash and e.loss_days >= 20) or debt_insolvent or (e.staff == 0 and e.loss_days >= 45):
+                if (short_cash and e.loss_days >= int(cal_val("banking", "vital_insolvency_loss_days"))) or debt_insolvent or (e.staff == 0 and e.loss_days >= int(cal_val("banking", "zero_staff_failure_days"))):
                     if e.vital:
                         self._restructure_vital_firm(e)
                     else:
@@ -2910,9 +2873,9 @@ class Simulation:
             if p.id in owned_open or p.doing == "away" or p.sick_days > 0:
                 continue
             # Failed founder takes a 1-year cooldown before risking another startup
-            if p.last_layoff_emp and p.last_layoff_emp.startswith("venture-") and (self.day - p.last_layoff_day) < 365:
+            if p.last_layoff_emp and p.last_layoff_emp.startswith("venture-") and (self.day - p.last_layoff_day) < int(cal_val("demographics_and_dynamics", "founder_cooldown_days")):
                 continue
-            if (p.money + p.deposit) < 2600:
+            if (p.money + p.deposit) < int(cal_val("demographics_and_dynamics", "founder_savings_min")):
                 continue
             best_sid = next((sid for sid, lvl in p.skills.items() if sid in SKILL_TO_VENTURE and lvl >= 380), None)
             if not best_sid:
@@ -2930,7 +2893,7 @@ class Simulation:
             chance = 0.28 * (bank.credit_multiplier() if bank else 1.0)
             if self.rng.random() > chance:
                 continue
-            cap = 2200
+            cap = int(cal_val("demographics_and_dynamics", "founder_startup_capital"))
             if p.money < cap and p.deposit > 0:
                 pull = min(p.deposit, cap - p.money)
                 p.deposit -= pull

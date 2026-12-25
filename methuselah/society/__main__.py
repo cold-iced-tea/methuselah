@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
+from .audit import format_audit, run_paper_audit
 from .engine import MINUTES_PER_DAY, Simulation
 from .report import format_report
 
@@ -17,7 +18,13 @@ def main(argv: list[str] | None = None) -> int:
     run_p.add_argument("--residents", type=int, default=500)
     run_p.add_argument("--days", type=int, default=365)
     run_p.add_argument("--report", type=str, default=None)
+    aud_p = sub.add_parser("audit", help="Run ordinary-year paper audit from calibration.json")
+    aud_p.add_argument("--calibration", type=str, default=None)
     args = parser.parse_args(argv)
+
+    if args.cmd == "audit":
+        print(format_audit(run_paper_audit(args.calibration)), end="")
+        return 0
 
     sim = Simulation.new(seed=args.seed, residents=args.residents)
     sim.advance(args.days * MINUTES_PER_DAY)

@@ -371,6 +371,23 @@ class TestSocietySFCAndScale(unittest.TestCase):
         self.assertLess(yard.staff, start_staff)
         sim.check_invariants()
 
+    def test_calibration_valid_and_paper_audit_runs(self) -> None:
+        from methuselah.society.audit import format_audit, run_paper_audit
+        from methuselah.society.calibration import load_calibration, validate_calibration
+
+        cal = load_calibration()
+        validate_calibration(cal)
+        res = run_paper_audit()
+        self.assertEqual(res["population"], 1_500_000)
+        self.assertEqual(res["labor_gap"], 0)
+        self.assertIn("council", res)
+        self.assertIn("banks", res)
+        self.assertIn("partners", res)
+        txt = format_audit(res)
+        self.assertIn("ishaan-air-plant", txt)
+        self.assertIn("clinic-spinning-ward", txt)
+        self.assertIn("Council Budget", txt)
+
 
 if __name__ == "__main__":
     unittest.main()

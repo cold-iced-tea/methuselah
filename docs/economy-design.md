@@ -413,3 +413,73 @@ At 2180 opening, working wages are `36–56 scrip/day` (`6/7` workdays ≈ `31�
 - Population now ends `-21.5% to -23.6%` (`1.15–1.18M`) because proportional layoffs during cargo slumps spike unemployment and trigger steeper emigration (`arr` stays muted).
 - Restructuring still fires heavily over 10 years (`restr=77` on seed 2, `174` on seed 11, `241` on seed 7, `255` on seed 1, `351` on seed 12, `442` on seed 8) with `layoffs=1.44M–1.72M`, driven mostly by `ishaan-air-plant` and `clinic-spinning-ward` hitting `loss_days>=20` when Council or clinic revenue dips temporarily (`bc_f=2–5`, `bu_f=12–14` from honest bank write-offs).
 - `fcl=0, ruin=0` because shareholders retain `20k–28k` average wealth.
+
+---
+
+## 13. Calibration Data File, Paper Audit & Proposed v2 Balanced Calibration (post-`ea4aaec`)
+
+### Step 1 & Step 2 Summary (Committed; Bit-for-Bit Identical to `ea4aaec`)
+- All assumed numbers moved to `data/society/calibration.json` (each entry has `value`, `unit`, `low`, `high`, `source`, `status` in `{"sourced", "derived", "guess"}`; zero entries are marked `"sourced"` without an opened URL and quote). Loader/validator: `methuselah/society/calibration.py`.
+- Bit-for-bit identity verified on `seed=1, residents=120, days=365`: SHA256 `973c392c73a3e226e0913dd660746386526a6b53de1391f3d247bcf07884c02a` matches `ea4aaec` exactly (snapshot, events, and ledger).
+- Pre-run paper audit: `python3 -m methuselah.society audit` (`methuselah/society/audit.py`). On `ea4aaec` numbers, it immediately exposes why the station requires constant rescues:
+  - **`ishaan-air-plant`:** `-185.1M/yr` (depr. + debt interest unfunded by Council's `pay + oh`).
+  - **`ceres-council`:** **`-1,424.3M/yr`** (`3,221.0M` income vs `4,645.3M` expenses; `air_plant_total = 3,217.7M` consumes 100% of Council's entire revenue).
+  - **`clinic-spinning-ward`:** **`-1,086.0M/yr`** (`60,000` staff = `1,013.7M/yr` payroll with zero distribution margin on `drugs`/`medicine`).
+  - **`repair-yard`:** **`-991.8M/yr`** (buys `chips`/`robots`/`parts`, pays dock tariff, sells at `base_price` with zero landed markup).
+  - **`ceres-vats`:** **`-1,193.3M/yr`** (`255,000` staff = `3,510.3M/yr` payroll = `53%` of gross food sales).
+  - **`port-office`:** `-160.1M/yr`.
+  - **Banks on paper** look healthy (`ceres-credit +201.8M/yr`, `usna-finance +66.6M/yr`, `PostCAR 20–21%`), proving that the `18–21` live bank rescues (`4.4–4.9B`) come from **`-3.62B/yr` of Day-0 operating deficits** cascading into loan write-offs, not from bank interest spreads.
+
+### Step 3: Proposed v2 Calibration (PROPOSAL ONLY — NOT APPLIED)
+
+#### A. Essential Firm Headcounts Derived from Output per Worker
+| Firm | Current Staff | Proposed Staff | Output Basis & Productivity | Est. Payroll/yr | Proposed Margin / Funding | Est. Paper Gap/yr |
+|---|---:|---:|---|---:|---|---:|
+| `occator-refinery` | `210,000` | **`30,000`** | `1.08M t/d` ÷ `36 t/w/d` (ice/electrolysis) | `544M` | Current water/propellant exports | **`+3.4B`** (funds higher water royalty or lower price) |
+| `ceres-power` | `90,000` | **`15,000`** | `1.9M u/d` ÷ `127 u/w/d` (solar/fusion) | `253M` | Current utility rates (or cut `10→6`) | **`+2.4B`** (room to halve power price) |
+| `ishaan-air-plant` | `90,000` | **`10,000`** | `1` worker per `150` residents (scrubber ops) | `169M` | Council utility tariff incl. depr. + `10k` parts/d | **`+0M`** (break-even municipal utility) |
+| `ceres-vats` | `255,000` | **`32,500`** | `1.95M meals/d` ÷ `60 meals/w/d` (auto vats) | `447M` | `6 scrip/meal` (`food_imp 35%`) | **`+1.8B`** (room to cut meal to `4–5`) |
+| `repair-yard` | `45,000` | **`25,000`** | `25.5k parts/d` + refit/install | `438M` | Add `15%` landed markup on `parts`/`chips`/`robots` | **`+140M`** |
+| `hiring-hall` | `135,000` | **`45,000`** | `1.3M equiv/d` ÷ `29 equiv/w/d` | `563M` | Lower bulk export tariff `4→2 scrip/t` | **`+400M`** |
+| `port-office` | `105,000` | **`35,000`** | `2,107` bulk hulls + 6 ships + leases | `569M` | Existing berth/deck leases | **`+1.0B`** |
+| `clinic-spinning-ward` | `60,000` | **`40,000`** | `1` per `38` res (low-g/rad medicine) | `676M` | `15%` drug/med margin + `~300/res/yr` visits | **`+150M`** |
+| `ceres-council` | `75,000` | **`45,000`** | `3%` of pop (police/fire/vac/courts/civic) | `760M` | `~9%` inc + `12%` corp tax + dividends (`~3.2B`) | **`+1.4B`** |
+| `ring-housing` | `270,000` | **`60,000`** | `840k` tenants ÷ `14 tenants/worker` | `826M` | Existing rents (room to lower `11/18→9/14`) | **`+3.0B`** |
+| **Subtotal** | **`1,335,000`** | **`337,500`** | **`22.5%` of population** | **`5,245M`** | **Every firm closes ≥ 0 with zero rescues** | **`> 0` across all 10** |
+
+#### B. What the Rest of the 1,500,000 Residents Do for a Living
+In a real city of 1.5M, utilities, food, air, and government employ ~`20–25%` of residents. The remaining **`1,042,500` employed workers (`69.5%`)** plus **`120,000` unemployed (`8.0%`)** fill ordinary urban and Belt-hub trades (modeled as aggregate service/industry sectors, not crammed into 10 utilities):
+- **Retail, food stalls, hospitality, personal services** (`wanjiru-counter` & thousands of shops/cafes/laundries): **`210,000`** (`14.0%`)
+- **Construction, ring expansion, hull outfitting, interior trades**: **`115,000`** (`7.7%`)
+- **Local light manufacturing** (seals, textiles, tools, appliances, `emeka-bots` assembly/repair, recycling): **`130,000`** (`8.7%`)
+- **Education, apprenticeships, childcare, bio/spin research**: **`125,000`** (`8.3%`)
+- **Internal transit, trams, lifts, couriers, local freight** (`amara-couriers`): **`95,000`** (`6.3%`)
+- **Communications, software, automation & sensor ops**: **`95,000`** (`6.3%`)
+- **Culture, media, recreation, community & elder care**: **`95,000`** (`6.3%`)
+- **Belt/asteroid mining, salvage & Ceres-based ship crews** (`salvage-second-thought`, `shipping-lines`): **`92,500`** (`6.2%`)
+- **Finance, insurance, escrow, legal, accounting, brokerage** (`claims-exchange`, banks): **`85,000`** (`5.7%`)
+- **Unemployed / seeking / between contracts**: **`120,000`** (`8.0%`)
+- **Total:** `337,500 + 1,042,500 + 120,000 = 1,500,000` exact.
+
+#### C. Which Conclusions Depend Most on Guesses
+1. **Whether Ceres runs a surplus or steady decline** hinges directly on `water_contract_quota_yearly`, `water` spot demand/price, `drugs` price & patient count, and `chips`/`robots` import volumes (American/European drain vs Belt water revenue).
+2. **Rescue frequency (`18–21` bank recaps, `59–520` air restructurings)** hinges directly on utility **headcounts & output per worker** (`food`, `air`, `clinic`, `ring-housing`, `occator`) and `air_parts_per_500_day`.
+3. **Household savings trajectory** hinges on `wages`, `rents`, `food_meals_per_person_day`, and `tax_rate_income_bps` (only a 2–3 scrip/day shift flips a worker from saving to draining).
+4. **Speed of population change (`-11%` vs `-24%`)** hinges on `migration_dep_unemp_slope` and `migration_arr_unemp_max`.
+
+#### D. Top 15 Numbers Most Worth Researching (in Priority Order)
+1. **`air_parts_per_500_day` & air-plant staff/resident** — determines `3.2B/yr` Council burden (currently #1 cause of Council bankruptcy & air-plant rescues).
+2. **`food_meals_per_worker_day`** — real controlled-environment/hydroponic labor productivity (determines `ceres-vats` 32k vs 255k staff & `-1.19B/yr` gap).
+3. **Real city employment share by sector** (retail, construction, health, education, finance, transit, manufacturing) — determines what `1.04M` non-utility residents actually do.
+4. **`clinic` staff per resident & medical cost/person/year** — determines whether `clinic-spinning-ward` is `-1.09B/yr` or self-funding.
+5. **`water_tonnes_per_worker_day` & `power_units_per_worker_day`** — real industrial utility labor intensity.
+6. **Ceres off-station `water` & `propellant` annual demand (`t/yr`) & realistic ship fleet** — drives entire station export income & `hiring-hall` scale.
+7. **`drugs` price, dose cadence, and patient share** — drives the American long-life drain & wealth inequality.
+8. **Housing maintenance labor per resident & capital depreciation (`depreciation_years`)** — explains `ring-housing` profits & sustainable rent/wage ratio.
+9. **Working-class wage-to-rent & food share (`rents_by_ring` vs `wages`)** — sets median savings trajectory & migration pressure.
+10. **European/American `chips` & `robots` consumption per capita/GDP** — dominates Rest-of-Earth & America current account balances.
+11. **`hiring_cargo_equiv_per_worker_day` & port handling cost per tonne** — sets dock tariff & `hiring-hall` profitability.
+12. **Normal annual corporate & household loan default rate (`expected_annual_default_rate`)** — sets bank viability & fair loan/deposit APR spread.
+13. **`tax_rate_income_bps` & `tax_rate_profit_bps`** — balances Council budget without endless emergency levies.
+14. **Crude `birth_rate_monthly` & `death_rate_monthly` (with long-life treatments)** — anchors long-run demographics.
+15. **Migration elasticity to unemployment & real wages (`migration_*_slope`)** — determines whether a recession shrinks Ceres gently or empties it.
