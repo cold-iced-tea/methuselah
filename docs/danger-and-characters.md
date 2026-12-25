@@ -15,6 +15,8 @@ People can be held or made to work, as long as they always have a way to fight b
 - **A held character always has a move:** work slowly, bargain, make friends, organise, send word, run. If a place leaves no move, that place is a fault in the game.
 - **Holding costs the holder:** food, air, guards who can be bribed or change sides, and news that gets out. It leaves evidence.
 - It is a serious crime on Ceres. Elsewhere it depends on who holds power there.
+- **How Ceres enforces it.** Every detention is entered in a public Held Book within one shift. Any friend may demand to be shown the person. Anything signed while held is void. A person's breath shows in the air log of a room listed as empty.
+- **How Ceres enforces the crime of cutting off air.** Vital valves work by hand from both sides, and anybody may open one. A closed vent leaves a broken seal and a line in the log. It cannot be settled for money, and no guild serves whoever did it. More: [settling.md](settling.md).
 - The hard limits below apply here too.
 
 ## Hard limits

@@ -47,7 +47,7 @@ She is yard's existing **Long Hauler** design, bought second-hand, with two addi
 | 44 days | 66 to 101 mSv |
 | The 404-day rock trip | 606 to 929 mSv, over the limit |
 
-The career limit used in craft is 600. **The only real shield is time at home**, so everybody has a dose book and the family argues over whose turn it is.
+The career limit used in craft is 600. **Working as she must, about 290 days away a year, the crew takes 440 to 670 a year and passes it in 11 to 16 months (proposed).** So either 600 is not a hard stop or this life needs relief crews: Kash's to choose ([settling.md](../settling.md)). **The only real shield is time at home**, so everybody has a dose book and the family argues over whose turn it is.
 
 **Weight.** While coasting, the ship turns end over end at 3 rpm. The cabin is 28 m from the middle, so it has 0.28 g and supper stays on the plate. Under thrust there is almost none, and in slow gear every day of weight makes the trip longer.
 

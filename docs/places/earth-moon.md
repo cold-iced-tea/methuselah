@@ -262,7 +262,7 @@ Residents are citizens by descent, contract workers, or guests. A senate of foun
 
 ### The ceasefire
 
-Guanghan and Quiete have fought over the line that carries polar water and power north. The two are nearly 3,000 km apart, so what they fight over is one place: the **shared pumping station at the polar railhead**, where both have crews. It has been quiet for two years. Each side repairs the other's cables there under a **repair truce**, and they are arguing over whose engineers may hold the keys on Sundays. Both towns contain people who need the enemy and people who are tired of them.
+Guanghan and Quiete have fought over the railway and power cable that bring polar water and power north. (It is not a pipe: Tranquillitatis needs only a tank car or two a day. Proposed.) The two are nearly 3,000 km apart, so what they fight over is one place: the **shared pumping station at the polar railhead**, where both have crews. It has been quiet for two years. Each side repairs the other's cables there under a **repair truce**, and they are arguing over whose engineers may hold the keys on Sundays. Both towns contain people who need the enemy and people who are tired of them.
 
 ### Procellarum (210,000)
 

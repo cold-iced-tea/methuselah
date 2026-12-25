@@ -17,7 +17,7 @@ Sums: `tools/pay_and_prices.py`. All (proposed) except **(Kash)**; G marks a gue
 | Master hull inspector | 380 G | Inspector's ticket 1,400 | 8 years G |
 | Lender at a port bank | 400 G, and a cut | Broker's seal 950 | 5 years G |
 | Reactor engineer | 420 G | Degree, signatory's ticket 1,800 | 8 years G |
-| Head of a great water house | No wage: 486,000 a year | 150 shares | Being born |
+| Head of a great water house | No wage: 4.6 million a year, 3.8 after duty shifts (proposed) | 500 shares | Being born |
 
 ## What a week costs
 
@@ -56,7 +56,9 @@ A newcomer **might owe this (Kash)**. The terms are the Origins bond: 8.5% over 
 
 **A hired loader bot** costs 40 a day, 9,600 a year, and needs a person. It pays once it adds a third to a loader's work. **A working cell** costs 230,000 to buy and **about 61,000 a year** G: capital 28,000, upkeep 16,000, a quarter of a skilled hand 16,500, power 300. Run 20 hours a day it fills 3.6 jobs at 17,000 each.
 
-A cell pays once it replaces **2.0 loaders** (31,200 a year each), **1.7 orderlies** (36,000) or **2.3 counter hands** (26,400). **Loading and sorting go first:** the same boxes, day and night. Then the lifting on the wards, though patients still want a person. **The counter goes last,** though it pays least: it is one short shift, and the talk is the trade.
+A cell pays once it replaces **2.0 loaders** (31,200 a year each), **1.7 orderlies** (36,000) or **2.3 counter hands** (26,400). **Sorting in sheds and warehouses goes first:** the same boxes, day and night. **Loading at a berth does not (proposed).** Ships come in waves. The Mars cargo leaves in 200 days, from 14 August 2180 to 2 March 2181, and then not for three years, so a cell bought for it would stand idle four days in five. The docks hire by the shift instead, and lay off in March. Fittings differ, loads shift on the way, and an insurer wants a named person to sign the tally. Then the lifting on the wards, though patients still want a person. **The counter goes last,** though it pays least: it is one short shift, and the talk is the trade.
+
+**Suits (proposed).** Whoever sends you outside lends you one. Loading is under pressure and needs none. Owning a suit is a trade hand's saving, made up by a small Ceres shop, often second-hand.
 
 ## Every figure, and the one to use
 
@@ -78,8 +80,8 @@ A cell pays once it replaces **2.0 loaders** (31,200 a year each), **1.7 orderli
 | Loader bot, a day; used | game 40; 4,200 | **40; 25,000** G |
 | Robot cell, a week | craft 240 | **1,180** |
 | Ship's berth | yard 1,375 a day; station 85,000 a call | **1,375 a day**, work apart |
-| **Founding share** | station 12,000; civics 950; mine 68,000 | **40,000** |
+| **Founding share** | station 12,000; civics 950; mine 68,000, then 40,000 | **95,000** (proposed) |
 
 **Keep:** station rents of 6, 9, 14 and 26 a head a day on long leases; fuel 145 a tonne; power 12 a MWh; taxes of 7% and 18%; the yard's parts list; the older long-life course, 13,000 a year; and Origins' bond and contract, without the bond's extra 10,000 in cash, since the fare takes it all. The game's 3 a day for home bills becomes 4, and the station's 250 shifts a year become 240.
 
-**The share** pays 3,240 a year, 8% of 40,000; a lender might advance 20,000 G on it. My 68,000 used a dividend since corrected, and 12,000 would pay 27%. **Least sure:** living costs. If they are a third higher, the unskilled path takes 22 years.
+**The share** pays 9,200 a year, or 7,640 after its duty shifts, 8% of 95,000 (proposed; why: [settling.md](../settling.md)). A lender might advance 45,000 G on it, and collects from the water money, not the paper. **Least sure:** living costs. If they are a third higher, the unskilled path takes 22 years.

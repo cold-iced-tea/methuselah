@@ -58,7 +58,7 @@ There are two kinds. **The first to be built is a small one: *Good Measure*, eig
 
 About 150 large ships, each with some 60 people, 2,000 tonnes of cargo and a 40-megawatt reactor. They do what the great freighters will not: small freight, tows, repairs, surveys, and calls on mining claims too small for anyone's timetable.
 
-**What the life is.** You own part of where you live. No landlord raises the rent. The price is printed on every contract: about **100 millisieverts a year** inside the shelter, and more for every hour outside. That is five times what these documents accept for a settlement. So adults rotate ashore, and **children grow up in the rings on Ceres**, with cousins, a teacher and a parent on leave. That is why a family ship always has a home port, and why its people care about Ceres's rents, schools and politics.
+**What the life is.** You own part of where you live. No landlord raises the rent. The price is printed on every contract: about **100 millisieverts a year** inside the shelter, and more for every hour outside. That is five times what these documents accept for a settlement. The insurers' career limit is 600, so a life aboard passes it in six years. What happens then is Kash's to choose ([settling.md](../settling.md)). So adults rotate ashore, and **children grow up in the rings on Ceres**, with cousins, a teacher and a parent on leave. That is why a family ship always has a home port, and why its people care about Ceres's rents, schools and politics.
 
 **Who runs it.** Families, mostly. Each ship splits command: a **master** for flying and danger, and a **purser** for food, pay, water and berths. The two should come from different families. Ships argue about everything else. Some marry into each other, some are held by former crewmates, and one is run by nine people who met in a debt court.
 
@@ -155,7 +155,7 @@ Its orbit is tilted 35 degrees, so almost nobody passes by. People came up the h
 
 **The strange rule.** You give a working name at the lock, and no list is kept of who you were. The jobs that keep the air running are unpaid and unloved, and are filled by yearly lottery.
 
-**The trade.** Six clan laboratories copy older long-life medicine, grown from living cells **(assumed)**. A course costs about 100 shifts a year, plus months in the one heavy ring, and may add some twenty years. Nobody has taken it long enough to say. Couriers come when a ship can afford to match that orbit, which is seldom.
+**The trade.** Six clan laboratories copy older long-life medicine, grown from living cells **(assumed)**. A course costs about 100 shifts a year, plus months in the one heavy ring, and may add some twenty years. Nobody has taken it long enough to say. It costs as much as the safe European course because it leaves no name and no record: buyers are hiding it from a lender or an heir (proposed). Couriers come when a ship can afford to match that orbit, which is seldom.
 
 - **Savitri "Salt-Two"**, 67, chemist. One patient in forty falls badly ill on her medicine. She could find out who is at risk if she knew what happened to earlier patients.
 - **Yuri Kovalenko**, 44, drew the air watch this year. He found two clans using town power at night. There are enough spare shifts to cover it, for now.
@@ -228,7 +228,7 @@ The court binds only those who **agree to it first**. It cannot take a Ceres sha
 
 ## 11. *Haiyan*
 
-A Chinese ice carrier built in 2084, 140,000 tonnes empty and far too heavy for its engines. **It is not going anywhere.** It drifts along Vesta's orbit, about 40 degrees behind Vesta (a placeholder until the orbit is worked out). Mars learned to dig its own water, and the route died. In 2171 the last manager handed the ship to the crew for unpaid wages. **Modaomen**, which built it, signed. China's ship register still shows the old owner, and nobody has paid the fee to change it.
+A Chinese ice carrier built in 2084, 140,000 tonnes empty and far too heavy for its engines. **It is not going anywhere.** It drifts along Vesta's orbit, about 40 degrees behind Vesta (a placeholder until the orbit is worked out). It carried Ceres ice to China's dry stations in the Belt, the Recount emptied them, and the route died (proposed). In 2171 the last manager handed the ship to the crew for unpaid wages. **Modaomen**, which built it, signed. China's ship register still shows the old owner, and nobody has paid the fee to change it.
 
 It has 420 people, reduced but **insured where it lies**. Its two small drums, 60 metres across, give a bit over two fifths of Earth's weight. The ice shield is thin and the dose is about 100 millisieverts a year, so parents who can afford it send children to Ceres.
 
@@ -261,7 +261,7 @@ Europa's ocean has **simple life in the water** (the setting has simple alien li
 **The strange rule: two keys.** The **wardens** can stop any sample, launch or message that risks carrying Earth's life there or Europa's here. The **reactor watch** keeps four reactors turning. If one of them fails, three keep the town warm and industry waits. Large decisions need both keys.
 
 - **Ingrid Solheim-Moyo**, 48, senior warden. This year's contamination review is routine. She has found one message that was longer than it should have been.
-- **Gavin Kowalczyk**, 34, drives an ice-mole on Europa with an eleven-second answer. He earns four and a half Ceres shifts a day and is saving for a ship. Last month something moved away from his lamp. He logged it as "drift", and has thought about it since.
+- **Gavin Kowalczyk**, 34, drives an ice-mole on Europa with an eleven-second answer. He earns four and a half Ceres town shifts a day, 585 scrip, and is saving for a ship. Last month something moved away from his lamp. He logged it as "drift", and has thought about it since.
 
 **Who pays.** European endowments, American drug firms, and a Japanese bay that repairs landers and lets nobody in. They want different things from the same water.
 

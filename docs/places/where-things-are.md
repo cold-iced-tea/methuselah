@@ -171,7 +171,7 @@ An electric ship's push is limited by its power: at 65 percent efficiency and a 
 
 ### Radiation aboard a family ship
 
-A round refuge of 6 metres' radius with 3 metres of water around it sleeps about 60 and weighs about 2,150 tonnes. That is most of a family ship's fixed weight, and it still lets through roughly 100 millisieverts a year for someone who never leaves it ([Globus and Strout](https://space.nss.org/wp-content/uploads/Orbital-Space-Settlement-Radiation-Shielding-Globus.pdf), water in open space at the quiet part of the Sun's cycle). The settlement limit used in these documents is 20. NASA's career limit of 600 would be reached in six years, and sooner for anyone who works outside. Going ashore stops the count. It does not lower it.
+A round refuge of 6 metres' radius with 3 metres of water around it sleeps about 60 and weighs about 2,150 tonnes. That is most of a family ship's fixed weight, and it still lets through roughly 100 millisieverts a year for someone who never leaves it ([Globus and Strout](https://space.nss.org/wp-content/uploads/Orbital-Space-Settlement-Radiation-Shielding-Globus.pdf), water in open space at the quiet part of the Sun's cycle). The settlement limit used in these documents is 20. NASA's career limit of 600 would be reached in six years, and sooner for anyone who works outside. Going ashore stops the count. It does not lower it. What a hand may do at 600 is Kash's to choose ([settling.md](../settling.md)).
 
 So adults rotate, the dose is printed on every contract, and children grow up in port. That is a real price of the life, and it is what ties family ships to a home port.
 

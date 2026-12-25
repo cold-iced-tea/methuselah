@@ -123,10 +123,9 @@ def main():
               f"bot pays once it adds {bot/(p*SHIFTS):.0%} to one person's work")
 
     print("\nOther figures")
-    share = 3_239                                       # tools/port_ledger.py
-    print(f"  share pays {share}: worth {share/.08:,.0f} at 8%; 12,000 would return {share/12_000:.0%}, "
-          f"68,000 {share/68_000:.1%}")
-    print(f"  great house, 150 shares: {150*share:,}")
+    share, duty = 9_199, 12 * UNSKILLED                                       # tools/port_ledger.py
+    print(f"  share pays {share}, {share-duty} after duty: worth {(share-duty)/.08:,.0f} at 8%; 12,000 would return {share/12_000:.0%}")
+    print(f"  great house, 500 shares: {500*share:,}, {500*(share-duty):,} after duty")
     print(f"  slow fare, 460 town shifts: {460*UNSKILLED:,}; fast from the ground, 940: {940*UNSKILLED:,}")
     print(f"  bowl at 6 is {6/UNSKILLED:.3f} of a shift, a bunk at 18 is {18/UNSKILLED:.2f}")
     print(f"  four-hour shift: unskilled {UNSKILLED/2:.0f}, skilled {FIRST_TRADE/2:.0f} to {305/2:.0f}, middle {SKILLED/2:.0f}")

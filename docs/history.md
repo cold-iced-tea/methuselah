@@ -18,7 +18,7 @@ The game's present is about **2180** (Kash).
 | 2090s-2110s | African states keep the ports and railways China can no longer staff or enforce, then redraw colonial borders, some by agreement and one through a terrible war. Several bargain together over the young workers old countries need: our people, for shares (proposed trigger; Kash wants redrawn borders, a huge role and a strong diaspora). |
 | c. 2105 | **Ceres changes hands.** Workers take the station with almost no fight, against about six Chinese security officers (Kash; date proposed). The last straw was a charge for air (proposed, moved from the old Air Strike). China still claims Ceres, as it does Taiwan (Kash). |
 | 2110s-2140s | America wins the race by lasting longer, and is overextended too (Kash). Its companies and contractors arrive on Ceres. |
-| 2151 | **The Quiet Week.** Payments, ship insurance and AI services stop until Ceres signs the **water agreement**. European banks stopped the payments at America's request, and have been explaining it ever since (proposed). The terms: America gets first call on Ceres water at a fixed price for 30 years (Kash agreed; exact dates proposed). |
+| 2151 | **The Quiet Week.** Payments, ship insurance and AI services stop until Ceres signs the **water agreement**. European banks stopped the payments at America's request, and have been explaining it ever since (proposed). It took seven days because payday was the seventh, and no uninsured ship would sail (proposed). The terms: America gets first call on Ceres water at a fixed price for 30 years (Kash agreed; exact dates proposed). |
 | 14 August 2180 | You arrive (day proposed). |
 | 14 August 2181 | The water agreement ends, one real year after the game opens. Nothing about what follows is decided (date proposed). |
 
@@ -56,6 +56,15 @@ Earth is not one country (proposed; Kash undecided). The powers share a treaty p
 - A share is a **physical thing**, an old-fashioned certificate you can hold (Kash). It can change hands, and some have been gamed or lost, but parting with one is nearly unthinkable. A family would have to have lost everything (Kash).
 - **The duty clause** (Kash: keep it disputed, and let players settle it). In 2105 every share came with a duty: one shift a month keeping the station alive. It is still law. Checked-out families pay newcomers to work it for them. An old line says whoever does the duty holds the share, and nobody has settled what that means.
 
+### Who keeps the law (proposed)
+
+The takeover left no police, so everyone with something to lose paid for their own. How it works, and why: [settling.md](settling.md).
+
+- **Port marshals** answer to the Harbourmaster and live on berth dues and a small levy on cargo. **Ward constables** answer to the council and are too few. **Private guards** outnumber them three to one and are licensed on a bond.
+- **The Port Court's judge is hired from off Ceres** for five years, then faces a public sitting where anyone may complain.
+- **A rich family that ignores a judgment has its shares stopped:** no water money and no vote until it pays. Nobody takes the certificate. A poor winner can sell the judgment to that family's rival.
+- **When it fails**, people ring the Brass Bell at the council hall, go to the newssheet, ask a guild to refuse service, or find a patron.
+
 ### Water built it, the port keeps it
 
 (Kash agreed, 2026-12-24.) Ceres was settled for its ice and grew into the Belt's great port. Water matters as fuel. It is not scarce for drinking.
@@ -73,7 +82,7 @@ What follows (proposed):
 ### What the fact checks changed (2026-12-24)
 
 Facts, from research/checks/:
-- **The port is too small for the city.** The first model had 63 ships a day calling. On Rotterdam's and Singapore's figures, that supports roughly 150,000 to 400,000 people, not 1.5 million. Counted from the bottom, large ships make nearer 290 calls a **year** ([port-ledger.md](places/port-ledger.md)), so the workshop, ship building and finance must carry even more.
+- **The port is too small for the city.** The first model had 63 ships a day calling. On Rotterdam's and Singapore's figures, that supports roughly 150,000 to 400,000 people, not 1.5 million. Counted from the bottom, large ships make nearer 210 calls a **year** ([port-ledger.md](places/port-ledger.md)), so the workshop, ship building and finance must carry even more.
 - **Ceres has almost no uranium.** Its rock holds about 8 parts per billion, far too lean to mine for power. With breeder reactors the whole station needs only about 15 to 45 tonnes a year, but all of it comes from somewhere else.
 - **Occator is salt, not ice.** The bright spots are dried salts, rich in ammonia. Easy ice is nearer the poles.
 - **Our voyages are too fast.** Ships at 126 days to Earth would need about 45 km/s at the best moment and far more at other times. Vesta lines up with Ceres only about every 17 years, and Pallas's orbit is steeply tilted.
@@ -242,7 +251,7 @@ From research/03-air-water-food-body.md, with my calculations.
 - **Boredom is a hazard.** Repeated food and too little real work wear crews down. Fresh lettuce is a morale supply, and a good noodle counter matters.
 - **Food needs land Ceres would have to build.** Feeding 1.5 million people from crops takes 60 to 75 square kilometres of lit growing area on the most productive crops, or nearer 90 at the yield the Mars page uses. That is why most people eat from the vats, and why a real vegetable shows money.
 - **Water is not scarce on Ceres for living.** Good recycling loses very little. The fight over water is about propellant, exports and who decides, so nobody is thirsty and everyone still depends on the people who hold it.
-- **Seven metres of ice is a roof.** That is roughly what a lifetime of safety from radiation takes. A window on the sky is therefore the most expensive thing a house can own.
+- **Seven metres of ice is a roof.** That is roughly what a lifetime of safety from radiation takes. A window on the sky is therefore the most expensive thing a house can own. It is a shaft of mirrors, because light turns corners and radiation does not (proposed).
 - **Biosphere 2 is the warning about people.** Eight volunteers split into two camps, reportedly within six months, over whether to keep to the plan or let in outside food. Every sealed outpost should have its version of that argument.
 
 ### Mars
@@ -306,7 +315,7 @@ Proposed:
 - Powerful characters use the same actions and rules as a player's own AI, and know only the news that has reached them. They think on a schedule, and sooner when something large happens. Everyone else runs on rules.
 
 From research/06-long-life-and-shrinking.md (proposed):
-- **The heir who never inherits.** A British millennial already inherits at about 61, too late to buy a first home. If parents live another two centuries, an heir may be 150. Money comes only as gifts, and gifts come with conditions.
+- **The heir who never inherits.** A British millennial already inherits at about 61, too late to buy a first home. If parents live another two centuries, an heir may one day be 150. In 2180 the oldest patients are about 130 and waiting heirs are 60 to 90 (proposed). Money comes only as gifts, and gifts come with conditions.
 - **Selling your father's death.** English heirs once took cash now against a far larger sum when a parent died. The real bonds were a fixed sum, and the lender lost everything if the heir died first (checks/societies.md). In 2180 the parent keeps not dying, so lenders would write bonds that grow every year (proposed). This is a strong dealt life for the opening: you owe 60,000, secured on a death that will not come. The lender also now has a reason to want it to.
 - **The old are afraid of accidents.** If ageing no longer kills you, accidents and violence do. Someone with 300 years to lose does not board a rocket. So the long-lived stay on Earth and send the young, and space belongs to people with less to lose. A great-house head who does travel is making a statement.
 - **What old voters protect.** Studies find they punish inflation and pension cuts, and care little about unemployment or low growth. A country run this way is safe, slow, and has nothing for a 20-year-old to do. It fits the boredom better than cruelty would.
@@ -348,7 +357,7 @@ Kash was told about these on 2026-12-25 and has not objected. They are not Kash'
 
 ## Open
 
-- How does Ceres earn its living? The counted customers buy about 0.55 million tonnes of water a year, not 45. Finance, insurance and design have to earn 1.1 to 5.3 billion scrip a year. That 1.5 million people is too many is not proved ([port-ledger.md](places/port-ledger.md)).
+- How does Ceres earn its living? The counted customers buy about 0.53 million tonnes of water a year, not 45. Finance, insurance and design have to earn 1.1 to 5.3 billion scrip a year. That 1.5 million people is too many is not proved ([port-ledger.md](places/port-ledger.md)).
 - Does Ceres earn most of its living from ships, repairs, machines, banking and insurance? (Proposed. Kash has not answered.)
 - Which small asteroids are near Ceres in August 2180, for the first family ship to visit?
 - What do the peoples of Mars fight over?

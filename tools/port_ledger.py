@@ -26,7 +26,7 @@ def line(name, xs, f="{:>13,.0f}"):
 earth_calls = [t / 25_000 for t in (20_000, 40_000, 80_000)]                    # G tonnes landed
 arrivals = (8_000, 15_000, 25_000)                                              # G, and as many leaving
 liner_calls = [p / 400 for p in arrivals]
-fast_calls, family_calls, outer_calls = (4, 12, 24), (150, 225, 300), (1, 2, 4)  # G
+fast_calls, family_calls, outer_calls = (4, 12, 24), (100, 150, 225), (1, 2, 4)  # G; family ships once a year in the middle case (settling.md)
 mars_calls, vesta_calls = 18 / 3.18, 48 / 17.2
 calls = [mars_calls + vesta_calls + e + l + f + m + o for e, l, f, m, o in
          zip(earth_calls, liner_calls, fast_calls, family_calls, outer_calls)]
@@ -71,7 +71,7 @@ mean_days = .7 * 7 + .2 * 10 + .1 * 44
 print("\nBOATS: days a job", round(mean_days, 1), "| boats needed", [round(n * d / (365 * .8), 1) for n, d in zip(trips, (7, mean_days, mean_days))],
       "| must charge a day", round(2_250 / (365 * .8), 1), "| a job", [round(2_250 / (365 * .8) * d) for d in DAYS], "mean", round(2_250 / (365 * .8) * mean_days),
       "| at 49 a job, mixed work earns", round(365 * .8 / mean_days * 49), "inner only", round(365 * .8 / 7 * 49))
-crew = {"Mars freighters": (23, 20), "Earth freighters": (7, 20), "Passenger ships": (144, 25), "Fast ships": (24, 30), "Outer ships": (17, 25), "Roads boats": (55, 8)}
+crew = {"Mars freighters": (23, 20), "Earth freighters": (7, 20), "Passenger ships": (144, 25), "Fast ships": (24, 30), "Outer ships": (17, 25), "Roads boats": (41, 8)}
 print("crews", {a: n * c for a, (n, c) in crew.items()}, sum(n * c for n, c in crew.values()), "| in passage", round(15_000 * (660 + 480) / 365),
       "| big hulls", 150 + sum(n for a, (n, _) in crew.items() if a != "Roads boats"))
 
@@ -104,13 +104,14 @@ print("low receipts, middle imports:", round(1500 * got[0] / need[1]), "| high r
 
 # ---- 5. the water company
 print("\nWATER COMPANY, million scrip")
-RATION, USE = 40, 50            # G litres a head a day: free, and all told (homes and shops)
+RATION, HOME, TRADE = 40, 10, 10  # G litres a head a day: free, metered at home, metered by businesses
+USE = RATION + HOME + TRADE
 LOSS = .015                     # G lost on each pass
 TAX, SAVED = .18, .20           # prototype's tax; G share of profit kept back
 
 
 def company(metered=USE - RATION, price=100, show=False, paid=1 - SAVED):
-    bill = metered * .365 * price
+    bill = metered * .365 * price           # a head; a resident pays HOME / (HOME + TRADE) of it
     circulated = (RATION + metered) * .365 * PEOPLE
     ice = circulated * LOSS + feed[1]
     cost = {"2,000 staff": 2_000 * 250 * 290 / 1e6, "pipes, pumps, filters renewed": 100,
@@ -126,9 +127,10 @@ def company(metered=USE - RATION, price=100, show=False, paid=1 - SAVED):
 
 
 bill, per = company(show=True)
-print(f"  resident {bill:.0f} a year, {bill/12:.0f} a month, {bill/TOWN:.1f} town shifts, {bill*PEOPLE/PAY:.1%} of all pay; a share {per:,.0f}, {per/TOWN:.0f} town shifts; half paid out {company(paid=.5)[1]:,.0f}")
-for m in (5, 7.5, 10, 15, 20): print("  metered", m, "l/day: bill {:.0f}, share {:,.0f}".format(*company(m)))
-for m in (10, 20 / 3, 5): print("  price 200, metered {:.1f}: bill {:.0f}, share {:,.0f}".format(m, *company(m, 200)))
+home = bill * HOME / (HOME + TRADE)
+print(f"  resident {home:.0f} a year, {home/12:.0f} a month, {home/TOWN:.1f} town shifts, {home*PEOPLE/PAY:.1%} of all pay; a share {per:,.0f}, {per/TOWN:.0f} town shifts; half paid out {company(paid=.5)[1]:,.0f}")
+for m in (5, 7.5, 10, 13.3, 15, 20, 25): print("  metered", m, "l/day: bill {:.0f}, share {:,.0f}".format(*company(m)))
+for m in (20, 40 / 3, 10): print("  price 200, metered {:.1f}: bill {:.0f}, share {:,.0f}".format(m, *company(m, 200)))
 print("  American ships at 100 for plain water, at most", round((earth[1] + liners[1]) * 84 * (1 - TAX) * (1 - SAVED) / SHARES), "a share; all gone", round(-(earth[1] + liners[1]) * 16 * (1 - TAX) * (1 - SAVED) / SHARES))
 TOWN_YEAR = 240 * TOWN
 print("\nWATER FAMILIES: a town year", TOWN_YEAR, "shares for one:", round(TOWN_YEAR / per, 1))
@@ -137,16 +139,24 @@ print("\nWATER FAMILIES: a town year", TOWN_YEAR, "shares for one:", round(TOWN_
 def rent(rate, people): return rate * 365 * people
 
 
-DUTY = 12 * TOWN
-books = {"great 150": (150, 0, rent(26, 12), 40_000, 5 * TOWN_YEAR, 150 / 2 * DUTY, 60_000, 0),
-         "comfortable 40": (40, TOWN_YEAR, rent(26, 6), 20_000, TOWN_YEAR, 0, 20_000, 100 * TOWN),
-         "middling 10, custom": (10, TOWN_YEAR, rent(14, 6), 18_000, TOWN_YEAR, 10 * DUTY, 12_000, 100 * TOWN),
-         "middling 10, one in port": (10, 240 * YARD, rent(14, 6), 18_000, TOWN_YEAR, 10 * DUTY, 12_000, 100 * TOWN),
-         "middling 10, no staff, own duty": (10, TOWN_YEAR, rent(14, 6), 18_000, 0, 0, 12_000, 100 * TOWN),
-         "middling 10, both": (10, 240 * YARD, rent(14, 6), 18_000, 0, 0, 12_000, 100 * TOWN)}
-for a, (n, other, *cost) in books.items():
-    print(f"  {a:<32} water {n*per:>8,.0f} other {other:>7,.0f} costs {[round(c) for c in cost]} left {n*per+other-sum(cost):>9,.0f}")
-gap = -(10 * per + TOWN_YEAR - sum(books["middling 10, custom"][2:]))
-price, owed, years = per / .08, 0, 0
-while owed < 5 * price: owed, years = owed * 1.08 + gap, years + 1
-print(f"  a share at 8%: {price:,.0f} = {price/TOWN_YEAR:.1f} town years; borrowing {gap:,.0f} a year passes half of ten shares' value in year {years}; half the votes {30_001*price/1e9:.2f} billion; two shares cover {2*price/gap:.1f} years")
+DUTY = 12 * TOWN                # one shift a month for each share, hired out
+CLASSES = {"great": (40, 500), "comfortable": (400, 40), "middling": (2_000, 6), "small": (7_560, 12_000 / 7_560)}
+print("  shares held", sum(f * n for f, n in CLASSES.values()), "of", SHARES)
+for a, (f, n) in CLASSES.items():
+    print(f"  {a:<12} {f:>5} families, {n:>5.1f} shares: water {n*per:>10,.0f}, duty {n*DUTY:>8,.0f}, left {n*(per-DUTY):>10,.0f}")
+DRUG = (2_600 * TOWN, 6_400 * TOWN)
+print(f"  American treatment {DRUG[0]:,} to {DRUG[1]:,} a year; a great house after two at the middle price: {500*(per-DUTY)-sum(DRUG):,.0f}")
+n, price = 6, (per - DUTY) / .08    # a buyer at 8%, who pays for the duty
+fixed = (rent(14, 6), 18_000, 12_000, 100 * TOWN)
+for a, other, staff in (("as custom wants", TOWN_YEAR, 1), ("one in the port", 240 * YARD, 1), ("no staff, own duty", TOWN_YEAR, 0), ("both", 240 * YARD, 0)):
+    spare = n * per + other - sum(fixed) - staff * (TOWN_YEAR + n * DUTY)
+    print(f"  middling 6, {a:<20} in {n*per+other:>8,.0f} house {sum(fixed):,.0f} staff and duty {staff*(TOWN_YEAR+n*DUTY):,.0f} left {spare:>8,.0f}")
+gap = -(n * per + TOWN_YEAR - sum(fixed) - TOWN_YEAR - n * DUTY)
+owed, years = 0, 0
+while owed < n / 2 * price: owed, years = owed * 1.08 + gap, years + 1
+print(f"  a share at 8% after duty: {price:,.0f} = {price/TOWN_YEAR:.1f} town years; borrowing {gap:,.0f} a year passes half of six shares' value in year {years}; half the votes {30_001*price/1e9:.2f} billion; two shares cover {2*price/gap:.1f} years")
+
+# ---- 6. what the law costs, G
+print("\nLAW, million scrip")
+print("  berth dues", [round(b * 1_375 * 365 / 1e6, 1) for b in (12, 16)], "| a fifth of a percent of landed cargo", round(need[1] * .002, 1), "| 240 marshals at 90,000", round(240 * .09, 1),
+      "| 1,500 constables at 83,500", round(1_500 * .0835), "| 7% tax on all pay", round(PAY * .07 / 1e6))
