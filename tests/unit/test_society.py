@@ -311,7 +311,7 @@ class TestSocietySFCAndScale(unittest.TestCase):
         sim._transfer("ceres-council", vid, 100, "business-investment")
         sim.check_invariants()
         # No buyers spend on this venture -> burns cash on real daily overhead/payroll and fails!
-        sim.advance(25 * MINUTES_PER_DAY)
+        sim.advance(32 * MINUTES_PER_DAY)
         self.assertEqual(sim.employers[vid].status, "failed")
         self.assertGreaterEqual(sim.ventures_failed_total, 1)
 
@@ -451,6 +451,20 @@ class TestSocietySFCAndScale(unittest.TestCase):
             rem -= step
             idx += 1
         self.assertEqual(self._strip_cpu(s_one.snapshot()), self._strip_cpu(s_many.snapshot()))
+
+    def test_default_v2_and_v1_still_selectable(self) -> None:
+        from methuselah.society.calibration import CALIBRATION_V1_PATH
+
+        s_def = Simulation.new(seed=1, residents=80)
+        self.assertTrue(s_def.is_v2)
+        self.assertEqual(len(s_def.employers), 29)
+        s_v1 = Simulation.new(seed=1, residents=80, calibration=CALIBRATION_V1_PATH)
+        self.assertFalse(s_v1.is_v2)
+        self.assertEqual(len(s_v1.employers), 20)
+        s_def.advance(7 * MINUTES_PER_DAY)
+        s_v1.advance(7 * MINUTES_PER_DAY)
+        s_def.check_invariants()
+        s_v1.check_invariants()
 
 
 if __name__ == "__main__":

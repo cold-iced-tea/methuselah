@@ -7,7 +7,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-CALIBRATION_PATH = Path(__file__).resolve().parents[2] / "data" / "society" / "calibration.json"
+CALIBRATION_PATH = Path(__file__).resolve().parents[2] / "data" / "society" / "calibration_v2.json"
+CALIBRATION_V1_PATH = Path(__file__).resolve().parents[2] / "data" / "society" / "calibration.json"
 VALID_STATUSES = frozenset({"sourced", "derived", "guess"})
 
 

@@ -658,18 +658,22 @@ def _run_paper_audit_v2(cal: dict[str, Any]) -> dict[str, Any]:
     _pay("firms-util", "america", am_div * 0.65)
     _pay("firms-ord", "america", am_div * 0.35)
 
-    # Banks (70/30 split of domestic loans & deposits)
+    # Banks (70/30 split of domestic loans & deposits computed from ACTUAL means_bands & non-dependent debt!)
     total_firm_debt = sum(int(v["debt_15m"]["value"]) * pop_ratio for v in emp_cal.values())
-    tot_hh_debt = ns_pop * 600 + shares * 5000
+    active_ns = pop - shares - dep_target
+    mb = cal["means_bands"]
+    avg_ns_cash = (float(mb["poor_cash"]["value"]) + float(mb["modest_cash"]["value"]) + float(mb["comfortable_cash"]["value"])) / 3.0
+    avg_ns_dep = (float(mb["poor_dep"]["value"]) + float(mb["modest_dep"]["value"]) + float(mb["comfortable_dep"]["value"])) / 3.0
+    tot_hh_debt = active_ns * 580 + shares * 5000
     tot_loans = total_firm_debt + tot_hh_debt
-    tot_hh_dep = ns_pop * 1100 + shares * 17000
+    tot_hh_dep = ns_pop * (avg_ns_cash + avg_ns_dep) + shares * 17000
     tot_firm_cash = sum(int(v["cash_15m"]["value"]) * pop_ratio for v in emp_cal.values())
     tot_deps = tot_hh_dep + tot_firm_cash
 
-    _pay("hh-ns-emp", "banks", ns_pop * 600 * apr_loan)
+    _pay("hh-ns-emp", "banks", active_ns * 580 * apr_loan)
     _pay("hh-sh", "banks", shares * 5000 * apr_loan)
-    _pay("banks", "hh-ns-emp", ns_pop * 1100 * apr_dep)
-    _pay("banks", "hh-sh", shares * 17000 * apr_dep)
+    _pay("banks", "hh-ns-emp", ns_pop * avg_ns_dep * apr_dep)
+    _pay("banks", "hh-sh", shares * 13000 * apr_dep)
     eu_line_tot = tot_loans * 0.30 * eu_line_share
     eu_line_int = eu_line_tot * eu_line_apr
     _pay("banks", "europe", eu_line_int)

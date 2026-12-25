@@ -514,11 +514,11 @@ Following `docs/research/04-work-and-robots.md` and `docs/research/sources.md` (
   - **Sector-by-sector exact payment circle:** `TOTAL Paid = 68,617.3M == Received = 68,617.3M (Net = +0.0)`.
 
 ### C. Voyage-Time Flags from `~/Work/methuselah/docs/research/01-ships-and-travel.md` (Unchanged; Not `"sourced"`)
-Current `PARTNER_VOYAGE` times remain **unchanged** in code pending Kash's decision on propulsion class:
-- **Earth (`america`, `earth_rest`, `europe`)**: current `110–160d` (avg `140d`) vs Hohmann one-way **`472d`** (`3.4×` slower).
-- **Mars**: current `75–105d` (avg `90d`) vs Hohmann one-way **`574d`** (`6.4×` slower).
-- **Belt / Vesta**: current `35–65d` (avg `50d`) vs Hohmann one-way **`750d`** (`15×` slower; launch windows `17.2 yr` apart!).
-- Current `50–140d` runs implicitly require high-thrust fusion/advanced propulsion rather than minimum-energy chemical/NTP transfers. Also note the NTP Mars mass breakdown in `01-ships-and-travel.md` (`934t` total, `~850t` LH2, `>200t` tanks) is internally contradictory and should not be cited.
+Current `PARTNER_VOYAGE` times remain **unchanged** in code pending Kash's decision on propulsion class. Our trips are **much faster** than minimum-energy Hohmann routes, which implies strong high-thrust engines:
+- **Earth (`america`, `earth_rest`, `europe`)**: current `110–160d` (avg `140d`), **`3.4×` faster** than Hohmann one-way **`472d`**.
+- **Mars**: current `75–105d` (avg `90d`), **`6.4×` faster** than Hohmann one-way **`574d`**.
+- **Belt / Vesta**: current `35–65d` (avg `50d`), **`15×` faster** than Hohmann one-way **`750d`** (launch windows `17.2 yr` apart!).
+- Running `50–140d` trips therefore requires strong fusion/advanced propulsion rather than minimum-energy chemical/NTP transfers. Also note the NTP Mars mass breakdown in `01-ships-and-travel.md` (`934t` total, `~850t` LH2, `>200t` tanks) is internally contradictory and should not be cited.
 
 ### D. Speed Benchmark: 5,000 Individuals × 30 Days (Before vs After)
 | Version | `init` | `advance` (30d) | `groups` | `indiv` | Peak Memory | Balance |
@@ -528,33 +528,41 @@ Current `PARTNER_VOYAGE` times remain **unchanged** in code pending Kash's decis
 
 *(Staggered 7-day ordinary-trade billing + O(W+D) ring household-support pooling cut `v2` `groups` CPU from `8.488s` down to `3.392s`.)*
 
-### E. Six-Seed × Ten-Year Results (`calibration_v2.json`, Exact SFC+GIT Balance)
-| Seed | Pop | Emp% | MedSav | Air | Loans | Fail | **VitalR** | **BankR** | In/Out (B) | SH_avg | NS_avg |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | 1,439,756 | 55.3% | 213 | 100.0 | 0.88B | 85 | **4** (`occ:4`) | **3** (`bc:2, bu:1`) | 58.9/47.7 | 55,460 | 864 |
-| 2 | 1,407,084 | 49.0% | 15 | 100.0 | 1.16B | 78 | **15** (`occ:13, vats:2`) | **5** (`bc:4, bu:1`) | 52.5/46.1 | 28,912 | 500 |
-| 8 | 1,433,669 | 55.5% | 839 | 100.0 | 1.45B | 79 | **6** (`occ:5, vats:1`) | **4** (`bc:3, bu:1`) | 59.3/47.6 | 57,925 | 1,415 |
-| 12 | 1,425,364 | 55.2% | 487 | 100.0 | 1.86B | 56 | **5** (`occ:5`) | **3** (`bc:2, bu:1`) | 56.5/47.0 | 54,151 | 954 |
-| 21 | 1,433,554 | 54.7% | 221 | 100.0 | 1.02B | 43 | **5** (`occ:5`) | **3** (`bc:2, bu:1`) | 55.2/46.0 | 48,868 | 904 |
-| 22 | 1,447,414 | 55.2% | 482 | 100.0 | 1.48B | 42 | **6** (`occ:5, vats:1`) | **4** (`bc:3, bu:1`) | 58.7/48.1 | 57,331 | 1,090 |
+### E. Final Round (`calibration_v2.json` as Default, `residents=5,000`, 6 Seeds × 10 Years)
 
-Compared with `ea4aaec`: **`ishaan-air-plant` rescues fell `59–520 → 0`**, **`clinic-spinning-ward` fell `19–33 → 0`**, **`repair-yard` and `hiring-hall` stayed at `0`**, total vital-firm rescues fell `~80–550 → 4–15`, bank rescues fell `18–21 → 3–5`, `Air` held `100.0`, `Pop` held `1.41–1.45M` (`-3.5%` to `-6.2%`), and `MedSav` stayed positive (`15–839`) on all 6 seeds.
+#### Diagnostic Answers
+1. **Failure count mismatch (`42–85` vs `683–690`):** Both read the same counter (`failures_total == ventures_failed_total`). The earlier script ran `residents=150` (`max_new = 1/mo`, `120` opened in 10 yrs), while the coordinator ran default `residents=5,000` (`max_new = 6/mo`, `720` opened in 10 yrs, `688` failed on seed 2). Fixed by routing `repair-yard` subcontracting to `"yard"` (`Seal Bench`) ventures, raising startup capital to `7,200` (`~100d` runway, `founder_savings_min = 9,000`), and gating entry on existing ventures' average profit (`>= 0` once `>= 3` open).
+2. **Why both banks failed in Year 1 (`~1.3B`):** Both literally **opened insolvent at Day 0** under the old `calibration_v2.json` (`ceres-credit: -481M, -12.5% CAR`; `usna-finance: -148M, -7.9% CAR`) because dependents carry `0` debt (`5,710M` loans vs `8,403M` deposits). `audit.py` missed it by charging `debt_pc=600` to dependents too. Fixed `audit.py` and set `rext_share_ceres_credit_bps=440`, `bank_k_ceres_credit_bps=39`, `rext_share_usna_bps=370`, `bank_k_usna_bps=40` → **Day-0 CAR = `14.9%` / `14.0%`**, **Y1 CAR = `13.7–14.0%` / `12.2–12.3%`**, **`0` Year-1 bank rescues across all 6 seeds**.
+3. **Who holds the money at Year 10 & why `top10` reaches `0.95–0.96`:** Total firm cash = **`19.4–23.9B`**, 7 rich owner `Person` records = **`7.8–8.7B`**, founding families = **`3.9–5.3B`** (`67k–91k/person`), non-shareholder cohorts = **`0.9–1.3B`** (`685–931/person`, `MedSav = 20–32`). Rich `Person` spending now runs alongside cohort spending, and profit-sharing raises wages at cash-flush firms (`repair-yard: 72 → 94–102`), **but** `occator-refinery` (`53`), `ceres-vats` (`40`), and `retail-guild` (`38`) drift down under unemployment while `capex-expansion` credit pushes `Loans` from `5.56B → 14.3–17.0B` and deposits/firm cash higher.
+4. **Refinery opening & treaty:** Fixed `occator-refinery` v2 full-cost formula to track current `power` cost directly (stopping Y1 `W=11, Pr=13` underpricing) and gave it a `950M` prudent reserve for the final treaty year (`0` rescues on seeds `31, 53`; `8–16` on seeds `2, 3, 5, 47`).
+5. **Default & fishbowl:** `data/society/calibration_v2.json` is now the default (`calibration.json` remains selectable via `--calibration`). Fixed `emp_pool` so generated residents spawn in the 9 new ordinary trades (`59/120` in a 120-resident check). All 7 fishbowl commands (`run`, `follow`, `person`, `odd`, `cost`, `ships`, `goods`) verified `[OK]`, including `follow` on `ring-builders`.
 
-### F. Realism Tests (`docs/research/05-money-and-trade.md`, After Year 1)
+#### Six-Seed × Ten-Year Results (`residents=5,000`, Exact SFC+GIT Balance)
+| Seed | Pop | Emp% | MedSav | Top10 | Air | Loans | Fail | Open | V_Y1/Y5 | **VitalR** | **BankR** | In/Out (B) | y1CAR (bc/bu) |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 2 | 1,438,909 | 49.8% | 26 | 0.96 | 100.0 | 14.27B | 382 | 65 | 87%/76% | **10** (`occ:9,hh:1`) | **1** (`bc:1`) | 84.3/64.1 | 0.138/0.123 |
+| 3 | 1,414,400 | 50.3% | 20 | 0.96 | 100.0 | 14.82B | 401 | 59 | 88%/78% | **18** (`occ:16,hh:2`) | **1** (`bc:1`) | 80.2/63.8 | 0.138/0.123 |
+| 5 | 1,451,500 | 49.8% | 29 | 0.95 | 100.0 | 14.84B | 402 | 60 | 88%/78% | **8** (`occ:8`) | **1** (`bc:1`) | 86.0/65.1 | 0.138/0.122 |
+| 31 | 1,453,661 | 51.7% | 32 | 0.95 | 100.0 | 16.95B | 343 | 65 | 84%/74% | **0** | **0** | 85.8/64.8 | 0.140/0.122 |
+| 47 | 1,434,545 | 50.0% | 26 | 0.96 | 100.0 | 14.98B | 401 | 59 | 89%/79% | **15** (`occ:14,hh:1`) | **1** (`bc:1`) | 82.5/64.2 | 0.139/0.123 |
+| 53 | 1,438,052 | 51.4% | 27 | 0.95 | 100.0 | 16.47B | 396 | 63 | 87%/79% | **1** (`hh:1`) | **0** | 76.4/61.7 | 0.137/0.123 |
+
+### F. Realism Tests (`docs/research/05-money-and-trade.md`, After Year 1, `residents=5,000`)
 | Test / Benchmark | Observed (6 Seeds) | Status |
 |---|---|---|
-| 1. `vol(I) > vol(Y) > vol(C)` | 5/6 strict (`0.150>0.070>0.049`, `0.279>0.155>0.068`, `0.146>0.057>0.053`, `0.183>0.060>0.057`, `0.159>0.057>0.040`); seed 8 ties `Y=C` (`0.049`) | **PASS (5/6)** |
-| 2. Output memory `ac1(Y)` | `0.376–0.827` (positive persistence across all 6 seeds) | **PASS** |
-| 3. Uneven firm sizes | `max/min = 66,891×–74,703×`; `60–62%` of open firms have `<= 10` staff | **PASS** |
-| 4. Clustered defaults & failures | Defaults Fano `2.39–11.08 >> 1` (**PASS**); small-firm failures Fano `0.26–0.67 < 1` (**MISS** — steady cash-burn clock) | **PARTIAL** |
-| 5. Seeds differ in slump timing/depth | Troughs at `Q6(-12%), Q7(-13%), Q9(-8%), Q25(-9%), Q31(-9%), Q38(-40%)` | **PASS** |
-| Small-business failure rate | `42–85` failures vs `64–106` opened (`~66–80%` over 10 yrs; early cash-burn because `2,200` startup capital vs `2.5×` incumbent weight) | **MISS (high Y1 churn)** |
-| Monthly job turnover (layoff / quit) | `0.08–0.20%/mo` layoffs; `0.0%/mo` cohort quits (vs U.S. `1.1%` / `2.0%`) | **MISS (cohort quits not yet tracked)** |
-| Budget shares (`rent` / `food`) | `rent 19.3–21.2%`, `food 30.3–36.0%` (food intentionally above U.S. `13%`, rent below U.S. `34%` due to shared family bunks) | **MIXED** |
+| 1. `vol(I) > vol(Y) > vol(C)` | `0.60–0.72 > 0.23–0.31 > 0.06–0.10` across all 6 seeds | **PASS (6/6)** |
+| 2. Output memory `ac1(Y)` | `0.857–0.925` (close to FRED `~0.80`) | **PASS (6/6)** |
+| 3. Uneven firm sizes | `max/min = 71,766×–74,776×`; `77.9–79.3%` of open firms `<= 10` staff | **PASS (6/6)** |
+| 4. Clustered defaults & failures | Defaults Fano `4.44–8.01 >> 1` (**PASS**); small-firm failures Fano `0.38–0.49 < 1` (**MISS**) | **PARTIAL** |
+| 5. Seeds differ in slump timing/depth | Troughs `Q35–Q40`, depth `-40%` to `-48%` (late-cycle clustering on CapEx boom) | **PARTIAL** |
+| Small-business failure rate | `343–402` failed / `408–462` founded (`V_Y1 = 84–89%` vs BLS `20.4%`, `V_Y5 = 74–79%`) | **MISS (high Y1 churn)** |
+| Monthly job turnover (layoff / quit) | `0.12–0.17%/mo` layoffs; `0.18–0.21%/mo` quits (vs U.S. `1.1%` / `2.0%`) | **MISS (quits capped by open seats)** |
+| Budget shares (`rent` / `food`) | `rent 21.0–21.6%`, `food 32.6–34.0%` (food above U.S. `13%`, rent below U.S. `34%` due to shared bunks) | **MIXED** |
 | Host export share decline | Not yet measured as a separate series | **Cannot measure yet** |
 
-### G. What Still Looks Wrong / Next Improvements
-- `occator-refinery` accounts for almost all remaining vital rescues (`4–13`), caused by Year-1 Water Agreement discount (`12 scrip/t`) plus `propellant` grazing Mars's ceiling (`42–45`); those write-downs also cause the `3–5` bank recaps.
-- Post-treaty market `water` pricing (`16–29/t`) turns Ceres into a net clearing surplus (`+6.4B to +11.7B` over 10 years, `america -6.8B to -7.4B`, `belt -3.3B to -3.6B`), pushing `SH_avg` to `29k–58k`.
-- Resident small ventures (`2,200` startup capital, `2.5×` incumbent weighting) still churn too quickly in Year 1 rather than matching the BLS `20% Y1 → 66% Y10` curve.
-- Cohort quits (separate from involuntary layoffs) and `host export share` tracking are not yet separated in monthly stats.
+### G. What Still Misses
+- **Small-business failure rate & clustering (`84–89%` Y1, Fano `0.38–0.49`):** Down sharply from `683–690` (`688` on seed 2) to `343–402`, but still far above BLS `20.4%` Y1 because `2.5×` incumbent weighting starves new stalls sharing the same local pool.
+- **Extreme wealth concentration (`top10 = 0.95–0.96`, `MedSav = 20–32`):** Firms (`19–24B`), 7 rich owners (`7.8–8.7B`), and founding families (`3.9–5.3B`) absorb the `+14.7–20.9B` clearing surplus + CapEx credit while working-sector wages (`occator 53, vats 40, retail 38`) lag.
+- **Partner clearing drift:** `america = -10.2 to -11.8B`, `earth_rest = -8.1B`, `belt = -6.2 to -6.5B`, `mars = -0.8 to +4.8B` as exports outpace multilateral clearing.
+- **Refinery (`occator: 0–16`):** Clean on seeds `31, 53`, still `8–16` rescues on seeds `2, 3, 5, 47` when `power` climbs to `11–12`.
+- **Cohort quits (`0.18–0.21%/mo`):** Most quits only count when a higher-paying firm has open headcount (`staff < target_staff`), limiting voluntary turnover below the `2.0%/mo` target.
