@@ -15,7 +15,27 @@ People can be held or made to work, as long as they always have a way to fight b
 - **A held character always has a move:** work slowly, bargain, make friends, organise, send word, run. If a place leaves no move, that place is a fault in the game.
 - **Holding costs the holder:** food, air, guards who can be bribed or change sides, and news that gets out. It leaves evidence.
 - It is a serious crime on Ceres. Elsewhere it depends on who holds power there.
-- Never sexual, and never children.
+- The hard limits below apply here too.
+
+## Hard limits
+
+Decided by Kash on 25 December 2026. These are rules of the game, not customs of a place. No law, contract, player, setting or model can switch them off. Violence is allowed.
+
+1. **Nothing sexual (Kash).** Not in scenes, contracts, jobs, businesses, player pages, names or messages.
+2. **No player ever deals with a child (Kash).** Nobody under 18 can be met, spoken to, messaged, hired, held, hurt, targeted or played.
+3. **No model ever speaks or acts as a child (Kash).** No request may ask for it, whichever model a player brings.
+
+How to build them **(proposed)**:
+
+- Children exist as numbers in the population, for food, air, school and housing. An adult may mention their child in a written line. The world never makes a child into a person a player can open.
+- The world checks age when it makes, finds or opens a person, and again before any model request. An unknown age counts as a child.
+- A character is at least 18 when play starts. Childhood is a line of history, never a scene.
+- Love and marriage happen, because families and heirs matter. They stay plain and off the page.
+- Anything sexual stops before it reaches a model, a person in the world or another player, with one plain line and no scene. Text from a model is checked again on its way back.
+- No place, job or contract kind exists for sexual services.
+- Before other people can play, the game needs an adults-only rule, reporting, and people who act on reports. Word filters alone will miss things.
+
+What the game cannot do is see what somebody does with their own model outside it. It can refuse to send it anything of this kind, and refuse anything of this kind that comes back.
 
 ## Characters
 
