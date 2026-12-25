@@ -595,6 +595,34 @@ class TestSocietySFCAndScale(unittest.TestCase):
         self.assertTrue(all(str(t[0]) != "meera-bhatt" for t in tunde.ties))
         sim.check_invariants()
 
+    def test_leading_houses_conservation_saveload_and_pressures(self) -> None:
+        import tempfile
+        from methuselah.society.houses import ALL_HOUSE_PRESSURES
+
+        sim = Simulation.new(seed=71, residents=120)
+        self.assertEqual(len(sim.houses), 60)
+        self.assertEqual(sum(h.shares for h in sim.houses.values()), 12_000)
+        self.assertEqual(sim.shares.total_shares(), 60_000)
+        sim.check_invariants()
+        sim.advance(60 * MINUTES_PER_DAY)
+        sim.check_invariants()
+        # Save/load preserves houses, pressures, and sponsored events cleanly
+        with tempfile.TemporaryDirectory() as td:
+            sp = Path(td) / "houses.json"
+            sim.save(sp)
+            loaded = Simulation.load(sp)
+        self.assertEqual(len(loaded.houses), 60)
+        self.assertEqual(loaded.house_pressures, {k: True for k in ALL_HOUSE_PRESSURES})
+        loaded.check_invariants()
+        # Ensure houses.py code never reads evaluation metrics or _compute_totals
+        import ast
+        src = (Path(__file__).resolve().parents[2] / "methuselah" / "society" / "houses.py").read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        code_names = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name)} | {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
+        self.assertNotIn("median_savings", code_names)
+        self.assertNotIn("top_tenth_share", code_names)
+        self.assertNotIn("_compute_totals", code_names)
+
 
 if __name__ == "__main__":
     unittest.main()

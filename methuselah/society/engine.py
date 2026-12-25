@@ -60,6 +60,15 @@ from .groups import (
     build_cohorts,
     cohort_key,
 )
+from .houses import (
+    DEFAULT_HOUSE_COUNT,
+    DEFAULT_SHARES_PER_HOUSE,
+    House,
+    choose_house_action,
+    default_pressure_flags,
+    make_event_record,
+    make_house_name,
+)
 from .models import Employer, Good, Person, Place, Routine, Ship
 from .names import generate_age, generate_ambition, generate_name
 from .shares import TOTAL_SHARES, ShareRegistry, WaterContract
@@ -433,6 +442,9 @@ class Simulation:
         self.ships: dict[str, Ship] = {}
         self.people: dict[str, Person] = {}
         self.cohorts: dict[str, Cohort] = {}
+        self.houses: dict[str, House] = {}
+        self.house_pressures: dict[str, bool] = default_pressure_flags()
+        self.sponsored_events: list[dict[str, Any]] = []
         self.shares: ShareRegistry = ShareRegistry()
 
         self.monthly_reports: list[dict[str, Any]] = []
@@ -746,6 +758,11 @@ class Simulation:
                 if fid in self.employers:
                     self.v2_trailing_cost_day[fid] = max(1, est_d)
 
+        # 6b. Carve 60 leading founding houses out of shareholder cohorts BEFORE bank init
+        # (exact share, cash, deposit, and debt conservation; v2 only)
+        if self.is_v2:
+            self._init_leading_houses()
+
         # 7. Exact Bank & 5-Partner Initialization
         dep_by_bank = {"ceres-credit": 0, "usna-finance": 0}
         loan_by_bank = {"ceres-credit": 0, "usna-finance": 0}
@@ -755,6 +772,9 @@ class Simulation:
         for c in self.cohorts.values():
             dep_by_bank[c.bank_id] += c.money + c.deposit
             loan_by_bank[c.bank_id] += c.debt
+        for h in self.houses.values():
+            dep_by_bank[h.bank_id] += h.cash + h.deposit
+            loan_by_bank[h.bank_id] += h.debt
         for e in self.employers.values():
             if not e.is_bank:
                 dep_by_bank[e.bank_id] += e.cash
@@ -778,6 +798,9 @@ class Simulation:
         # 8. Founding shares (60,000 certs) & 2151-2181 Water Agreement (with America!)
         self.hh_cargo_ewma = 1_100_000.0 * pop_ratio
         self.shares = ShareRegistry.from_cohorts(self.cohorts, TOTAL_SHARES)
+        # Move the 60 leading houses' carved shares into the ShareRegistry cleanly
+        if self.houses:
+            self._register_house_shares()
         self.water_contract = WaterContract(
             id="water-agreement-2151",
             seller="occator-refinery",
@@ -830,6 +853,8 @@ class Simulation:
             return acct
         if acct.startswith("cohort:"):
             return self.cohorts[acct[7:]].bank_id
+        if acct.startswith("house:"):
+            return self.houses[acct[6:]].bank_id
         if acct in self.people:
             return self.people[acct].bank_id
         if acct in self.employers:
@@ -842,6 +867,9 @@ class Simulation:
         if acct.startswith("cohort:"):
             c = self.cohorts.get(acct[7:])
             return c.money if c else 0
+        if acct.startswith("house:"):
+            h = self.houses.get(acct[6:])
+            return h.cash if h else 0
         if acct in self.people:
             return self.people[acct].money
         if acct in self.employers:
@@ -851,6 +879,8 @@ class Simulation:
     def _adjust_deposit_field(self, acct: str, delta: int) -> None:
         if acct.startswith("cohort:"):
             self.cohorts[acct[7:]].money += delta
+        elif acct.startswith("house:"):
+            self.houses[acct[6:]].cash += delta
         elif acct in self.people:
             self.people[acct].money += delta
         elif acct in self.employers:
@@ -932,6 +962,10 @@ class Simulation:
             c = self.cohorts[borrower[7:]]
             c.debt += amount
             c.money += amount
+        elif borrower.startswith("house:"):
+            h = self.houses[borrower[6:]]
+            h.debt += amount
+            h.cash += amount
         elif borrower in self.people:
             p = self.people[borrower]
             p.debt += amount
@@ -958,6 +992,15 @@ class Simulation:
                 obj.deposit -= pull
                 obj.money += pull
             avail = max(0, obj.money)
+        elif borrower.startswith("house:"):
+            obj_h = self.houses[borrower[6:]]
+            debt = obj_h.debt
+            if allow_savings and obj_h.cash < min(amount, debt) and obj_h.deposit > 0:
+                pull = min(obj_h.deposit, min(amount, debt) - obj_h.cash)
+                obj_h.deposit -= pull
+                obj_h.cash += pull
+            avail = max(0, obj_h.cash)
+            obj = None
         elif borrower in self.people:
             obj = self.people[borrower]
             debt = obj.debt
@@ -980,6 +1023,10 @@ class Simulation:
         if borrower in self.employers:
             self.employers[borrower].cash -= paid
             self.employers[borrower].debt -= paid
+        elif borrower.startswith("house:"):
+            h = self.houses[borrower[6:]]
+            h.cash -= paid
+            h.debt -= paid
         else:
             obj.money -= paid
             obj.debt -= paid
@@ -998,6 +1045,8 @@ class Simulation:
             return 0
         if borrower.startswith("cohort:"):
             debt = self.cohorts[borrower[7:]].debt
+        elif borrower.startswith("house:"):
+            debt = self.houses[borrower[6:]].debt
         elif borrower in self.people:
             debt = self.people[borrower].debt
         elif borrower in self.employers:
@@ -1010,6 +1059,8 @@ class Simulation:
             return 0
         if borrower.startswith("cohort:"):
             self.cohorts[borrower[7:]].debt -= wo
+        elif borrower.startswith("house:"):
+            self.houses[borrower[6:]].debt -= wo
         elif borrower in self.people:
             self.people[borrower].debt -= wo
         elif borrower in self.employers:
@@ -1167,6 +1218,10 @@ class Simulation:
                 if c.bank_id == bid:
                     dep += c.money + c.deposit
                     ln += c.debt
+            for h in self.houses.values():
+                if h.bank_id == bid:
+                    dep += h.cash + h.deposit
+                    ln += h.debt
             for e in self.employers.values():
                 if not e.is_bank and e.bank_id == bid:
                     dep += e.cash
@@ -1540,6 +1595,8 @@ class Simulation:
             if self.is_v2:
                 self._run_monthly_council_budget()
             self._run_monthly_cohort_life()
+            if self.is_v2 and self.houses:
+                self._run_monthly_houses()
             self._run_monthly_shares_and_proxies()
             self._run_monthly_drugs_and_health()
             self._run_monthly_demographics()
@@ -2731,7 +2788,8 @@ class Simulation:
     # ------------------------------------------------------------------
     def _run_monthly_accounting_and_dividends(self) -> None:
         fam_cohorts = [c for c in self.cohorts.values() if c.shareholder and c.shares > 0]
-        tot_sh = sum(c.shares for c in fam_cohorts)
+        fam_houses = [h for h in self.houses.values() if not h.exited and h.shares > 0]
+        tot_sh = sum(c.shares for c in fam_cohorts) + sum(h.shares for h in fam_houses)
         ref = self.employers["occator-refinery"]
 
         # Water royalty: 15% of net water export margin
@@ -2788,6 +2846,10 @@ class Simulation:
                         part = (amt * c.shares) // tot_sh
                         if part > 0:
                             self._transfer(e.id, c.account_id, part, "family-dividend")
+                    for h in fam_houses:
+                        part = (amt * h.shares) // tot_sh
+                        if part > 0:
+                            self._transfer(e.id, h.account_id, part, "family-dividend")
                 elif ok.startswith("person:") and ok[7:] in self.people:
                     # No artificial 2,500 owner-draw cap (was trapping 347M at wanjiru-counter & 217M at emeka-bots!)
                     paid = self._transfer(e.id, ok[7:], amt, "owner-draw")
@@ -2831,6 +2893,12 @@ class Simulation:
                         intr = int(p.deposit * m_dep_rate)
                         if intr > 0 and bank.equity > intr:
                             self._transfer(bid, p.id, intr, "deposit-interest")
+                            bank.interest_paid_total += intr
+                for h in self.houses.values():
+                    if h.bank_id == bid and h.deposit > 0:
+                        intr = int(h.deposit * m_dep_rate)
+                        if intr > 0 and bank.equity > intr:
+                            self._transfer(bid, h.account_id, intr, "deposit-interest")
                             bank.interest_paid_total += intr
             if bank.status == "receivership":
                 continue
@@ -2946,7 +3014,8 @@ class Simulation:
 
         # 7. Bank CAR, APR spreads, receivership & recapitalization
         fam_cohorts = [c for c in self.cohorts.values() if c.shareholder and c.shares > 0]
-        tot_sh = sum(c.shares for c in fam_cohorts)
+        fam_houses = [h for h in self.houses.values() if not h.exited and h.shares > 0]
+        tot_sh = sum(c.shares for c in fam_cohorts) + sum(h.shares for h in fam_houses)
         for bid, bank in self.banks.items():
             # If bank already in receivership with no recapitalizer, STOP trading/writing off into -500x CAR!
             if bank.status == "receivership":
@@ -2993,6 +3062,10 @@ class Simulation:
                                 sh_p = (part * c.shares) // tot_sh
                                 if sh_p > 0:
                                     self._transfer(bid, c.account_id, sh_p, "bank-dividend")
+                            for h in fam_houses:
+                                sh_p = (part * h.shares) // tot_sh
+                                if sh_p > 0:
+                                    self._transfer(bid, h.account_id, sh_p, "bank-dividend")
                         elif ok in self.employers and not self.employers[ok].is_bank:
                             self._transfer(bid, ok, part, "bank-dividend")
 
@@ -3337,6 +3410,320 @@ class Simulation:
                     self._route_local_spending(c.account_id, c.ring, local_budget, "food", "local-stall", fallback_id="wanjiru-counter")
 
         self._recount_staff()
+
+    def _init_leading_houses(self) -> None:
+        """Carve 60 leading founding houses out of shareholder cohorts with exact conservation."""
+        sh_cohorts = sorted(
+            (c for c in self.cohorts.values() if c.shareholder and c.shares > 0 and c.count > 0),
+            key=lambda c: -c.shares,
+        )
+        if not sh_cohorts:
+            return
+        used_names: set[str] = set()
+        reserved: dict[str, int] = {}
+        h_ids = [f"house-{i + 1:02d}" for i in range(DEFAULT_HOUSE_COUNT)]
+        ci = 0
+        for idx, hid in enumerate(h_ids):
+            # Pick a source cohort with enough shares left to carve DEFAULT_SHARES_PER_HOUSE
+            src = None
+            for _ in range(len(sh_cohorts)):
+                cand = sh_cohorts[ci % len(sh_cohorts)]
+                ci += 1
+                if cand.shares - reserved.get(cand.id, 0) >= DEFAULT_SHARES_PER_HOUSE:
+                    src = cand
+                    break
+            if src is None:
+                break
+            take_sh = DEFAULT_SHARES_PER_HOUSE
+            frac_num = take_sh
+            frac_den = max(1, src.shares - reserved.get(src.id, 0))
+            m_take = (src.money * frac_num) // frac_den
+            d_take = (src.deposit * frac_num) // frac_den
+            db_take = (src.debt * frac_num) // frac_den
+            src.money -= m_take
+            src.deposit -= d_take
+            src.debt -= db_take
+            # Keep src.shares intact until _register_house_shares() moves them out of ShareRegistry
+            reserved[src.id] = reserved.get(src.id, 0) + take_sh
+            head, hname = make_house_name(self.rng, used_names)
+            age = self.rng.randint(38, 86)
+            rivals = [h_ids[(idx + off) % len(h_ids)] for off in (1, 2)]
+            self.houses[hid] = House(
+                id=hid, name=hname, head_name=head, head_age=age,
+                ring="outer" if idx % 3 != 0 else "middle",
+                bank_id=src.bank_id, shares=take_sh,
+                cash=m_take, deposit=d_take, debt=db_take,
+                heirs=self.rng.randint(1, 4), dependents=self.rng.randint(2, 8),
+                elder_grip=round(0.25 + 0.65 * max(0.0, (age - 38) / 48.0) * (0.5 + 0.5 * self.rng.random()), 3),
+                clients=self.rng.randint(90, 290),
+                proxied_votes=self.rng.randint(5, 45),
+                standing=round(42.0 + self.rng.random() * 38.0, 2),
+                threat=round(self.rng.random() * 14.0, 2),
+                rivals=rivals,
+                miserliness=round(self.rng.random(), 3),
+                ambition=round(self.rng.random(), 3),
+                risk_appetite=round(self.rng.random(), 3),
+                civic_sense=round(self.rng.random(), 3),
+                patience=round(0.25 + self.rng.random() * 0.75, 3),
+            )
+            # Track how many shares to transfer out of src once ShareRegistry is built
+            src_key = src.account_id
+            self.houses[hid].spend_by_cat["_src_acct"] = 0  # marker cleared in _register_house_shares
+            self._house_init_sources = getattr(self, "_house_init_sources", {})
+            self._house_init_sources[hid] = (src_key, idx % 2 == 0)
+
+    def _register_house_shares(self) -> None:
+        srcs = getattr(self, "_house_init_sources", {})
+        for hid, h in self.houses.items():
+            h.spend_by_cat.pop("_src_acct", None)
+            src_acct, is_ser = srcs.get(hid, ("", True))
+            if src_acct:
+                moved = self.shares.transfer_some(src_acct, h.account_id, h.shares, clear_proxy=False, new_serious=is_ser)
+                h.shares = moved
+                cid = src_acct[7:] if src_acct.startswith("cohort:") else ""
+                if cid in self.cohorts:
+                    self.cohorts[cid].shares = max(0, self.cohorts[cid].shares - moved)
+        self._house_init_sources = {}
+
+    def _run_monthly_houses(self) -> None:
+        """Each leading house reacts to its own state, rivals, clients, heirs, standing & threat.
+
+        Strictly never reads median_savings, top_tenth_share, or any evaluation metric.
+        """
+        active = [h for h in self.houses.values() if not h.exited]
+        if not active:
+            return
+        pressures = self.house_pressures
+        peer_st_avg = sum(h.standing for h in active) / len(active)
+        peer_cl_avg = sum(h.clients for h in active) / len(active)
+        # Strictly local visible signals (jobless crowd at hiring hall & noodle price at counter)
+        emp_pop = sum(c.employed for c in self.cohorts.values()) + sum(1 for p in self.people.values() if p.employer)
+        unemp_pop = sum(c.count for c in self.cohorts.values() if c.trade == "unemployed")
+        local_ur = unemp_pop / max(1, emp_pop + unemp_pop)
+        food_g = self.goods["food"]
+        food_stress = max(0.0, (food_g.price - food_g.base_price) / max(1, food_g.base_price))
+        europe_open = not self.partners["europe"].cut_off
+        unemp_cohorts = [c for c in self.cohorts.values() if not c.shareholder and c.trade == "unemployed" and c.count > 0]
+        small_sh_cohorts = [c for c in self.cohorts.values() if c.shareholder and not c.serious and (c.shares - c.proxied_shares) > 0]
+        open_local_firms = [e for e in self.employers.values() if not e.is_bank and e.status != "failed" and e.kind != "council" and e.staff > 0]
+        temp_pool = max(100, unemp_pop // 2 + 200)
+
+        for h in active:
+            # 1. Service existing house bank debt (failure lets a company take debt + proxy vote!)
+            bank = self.banks[h.bank_id]
+            if h.debt > 0 and bank.status != "receivership":
+                intr = max(1, int(h.debt * (bank.apr_loan_bps / 120000.0)))
+                if h.cash < intr and h.deposit > 0:
+                    pull = min(h.deposit, intr - h.cash)
+                    h.deposit -= pull
+                    h.cash += pull
+                paid_i = self._transfer(h.account_id, bank.id, intr, "loan-interest")
+                bank.interest_income_total += paid_i
+                if paid_i < intr:
+                    h.missed_debt_months += 1
+                    h.standing = max(0.0, h.standing - 3.0)
+                    if h.missed_debt_months >= 3:
+                        # Company takes over unpaid slice in return for proxy votes (existing share rules!)
+                        taker_id = "usna-finance" if (not self.partners["america"].cut_off and europe_open and self.rng.random() < 0.5) else "occator-refinery"
+                        take_sh = max(1, min(h.shares // 4, max(1, h.debt // 25_000)))
+                        wo = min(h.debt, max(1, h.debt // 3))
+                        self._write_off_loan(h.account_id, bank.id, wo)
+                        if take_sh > 0 and h.shares >= take_sh:
+                            got_px = self.shares.grant_proxy(h.account_id, take_sh, taker_id, self.day + 730)
+                            if got_px > 0:
+                                h.proxied_votes = max(0, h.proxied_votes - got_px)
+                                self._emit(
+                                    "share", "claims-exchange", [], [taker_id],
+                                    f"{h.name} defaulted on house debt; {taker_id} took {got_px} proxy votes.",
+                                )
+                        h.missed_debt_months = 0
+                else:
+                    h.missed_debt_months = max(0, h.missed_debt_months - 1)
+                    self._repay_loan_principal(h.account_id, bank.id, max(1, h.debt // 36), allow_savings=True)
+
+            # 2. Monthly aging & pressure updates (standing fades, clients drift, threat rises on hunger+wealth)
+            if self.day % 360 == 0:
+                h.head_age += 1
+                if h.head_age >= 88 and self.rng.random() < 0.30:
+                    h.head_name = generate_name(self.rng)
+                    h.head_age = self.rng.randint(28, 44)
+                    h.elder_grip = round(0.2 + 0.3 * self.rng.random(), 3)
+                    h.standing = max(0.0, h.standing - 5.0)
+            if pressures.get("standing", True):
+                h.standing = max(0.0, h.standing * 0.96)
+            if pressures.get("clients", True):
+                # Clients leave if standing or occasions lag behind peers
+                if h.standing < peer_st_avg * 0.85 or h.strike_months > 0:
+                    lost = min(h.clients, max(1, h.clients // 18))
+                    h.clients -= lost
+                    h.proxied_votes = max(0, h.proxied_votes - max(0, lost // 12))
+            if pressures.get("threat", True):
+                vis_wealth = h.wealth / max(1.0, h.shares * 1500.0)
+                add_t = (local_ur * 5.0 + food_stress * 6.0) * min(2.5, max(0.2, vis_wealth))
+                if pressures.get("hoarding_risk", True) and h.last_spend_month > 2:
+                    add_t += min(4.0, h.wealth / 15_000_000.0)
+                h.threat = min(100.0, max(0.0, h.threat * 0.92 + add_t))
+                if h.threat >= 65.0 and self.rng.random() < 0.15:
+                    h.strike_months += 1
+                    h.standing = max(0.0, h.standing - 2.5)
+                else:
+                    h.strike_months = max(0, h.strike_months - 1)
+            else:
+                h.threat = 0.0
+                h.strike_months = 0
+
+            # 3. Choose best option from expected marginal value (NO hardcoded splurge fraction!)
+            apr_adj = bank.apr_loan_bps - int(min(200, h.standing * 2.0)) if pressures.get("standing", True) else bank.apr_loan_bps
+            choice, budget = choose_house_action(
+                h,
+                peer_standing_avg=peer_st_avg,
+                peer_clients_avg=peer_cl_avg,
+                local_unemp_rate=local_ur,
+                local_food_stress=food_stress,
+                air_health=self.air_health,
+                bank_apr_bps=max(200, apr_adj),
+                europe_open=europe_open,
+                pressures=pressures,
+                rng=self.rng,
+            )
+
+            if choice == "hoard" or budget <= 0:
+                h.last_spend_month += 1
+                # Sweep excess idle cash into bank deposit cleanly
+                if h.cash > 250_000:
+                    mv = (h.cash - 200_000) // 2
+                    h.cash -= mv
+                    h.deposit += mv
+                continue
+
+            # Pull from deposit or borrow if ambitious house spends past liquid cash
+            if h.cash < budget and h.deposit > 0:
+                pull = min(h.deposit, budget - h.cash)
+                h.deposit -= pull
+                h.cash += pull
+            if h.cash < budget and choice in ("event_sponsorship", "venture_loan", "debt_vote_buy") and h.risk_appetite > 0.55 and bank.status != "receivership":
+                debt_cap = h.shares * 28_000
+                need = min(budget - h.cash, max(0, debt_cap - h.debt))
+                if need >= 10_000 and bank.credit_multiplier() > 0.0:
+                    self._issue_loan(bank.id, h.account_id, need)
+
+            budget = min(budget, h.cash)
+            if budget <= 0:
+                h.last_spend_month += 1
+                continue
+
+            paid_tot = 0
+            if choice == "living_staff":
+                for dst, pct in (("ring-housing", 45), ("retail-guild", 35), ("commons-guild", 20)):
+                    e = self.employers.get(dst)
+                    if e and e.status != "failed":
+                        got = self._transfer(h.account_id, dst, (budget * pct) // 100, "house-living")
+                        e.revenue_month += got
+                        paid_tot += got
+                        self.v2_cons_month += got
+                h.standing = min(100.0, h.standing + 1.2)
+            elif choice == "grown_food":
+                for dst, pct in (("ceres-vats", 50), ("ring-transit", 25), ("belt-works", 25)):
+                    e = self.employers.get(dst)
+                    if e and e.status != "failed":
+                        got = self._transfer(h.account_id, dst, (budget * pct) // 100, "house-goods")
+                        e.revenue_month += got
+                        paid_tot += got
+                        self.v2_cons_month += got
+                h.standing = min(100.0, h.standing + 0.8)
+            elif choice == "drugs":
+                cl = self.employers.get("clinic-spinning-ward")
+                if cl and cl.status != "failed":
+                    got = self._transfer(h.account_id, cl.id, budget, "house-drugs")
+                    cl.revenue_month += got
+                    paid_tot += got
+            elif choice == "art_education":
+                for dst, pct in (("ceres-academy", 55), ("commons-guild", 45)):
+                    e = self.employers.get(dst)
+                    if e and e.status != "failed":
+                        got = self._transfer(h.account_id, dst, (budget * pct) // 100, "house-art-edu")
+                        e.revenue_month += got
+                        paid_tot += got
+                h.standing = min(100.0, h.standing + 3.0)
+                h.elder_grip = max(0.05, h.elder_grip - 0.02)
+            elif choice == "venture_loan" and open_local_firms:
+                tgt = open_local_firms[self.rng.randrange(len(open_local_firms))]
+                paid_tot = self._transfer(h.account_id, tgt.id, budget, "house-venture")
+                tgt.revenue_month += paid_tot
+                self.v2_inv_month += paid_tot
+                h.standing = min(100.0, h.standing + 1.5)
+            elif choice == "debt_vote_buy" and small_sh_cohorts:
+                tc = small_sh_cohorts[self.rng.randrange(len(small_sh_cohorts))]
+                paid_tot = self._transfer(h.account_id, tc.account_id, budget, "house-vote-advance")
+                gain_v = max(1, paid_tot // max(500, self.last_water_royalty_per_share * 10 + 400))
+                h.proxied_votes += gain_v
+                h.clients += max(1, gain_v * 2)
+                h.standing = min(100.0, h.standing + 1.0)
+            elif choice == "gifts_clients" and unemp_cohorts:
+                tc = unemp_cohorts[self.rng.randrange(len(unemp_cohorts))]
+                paid_tot = self._transfer(h.account_id, tc.account_id, budget, "house-client-gift")
+                h.clients = min(600, h.clients + max(2, paid_tot // 500))
+                h.standing = min(100.0, h.standing + 2.8)
+                h.threat = max(0.0, h.threat - min(18.0, paid_tot / 40_000.0))
+            elif choice == "public_works":
+                for dst, pct in (("ring-builders", 45), ("repair-yard", 35), ("ishaan-air-plant", 20)):
+                    e = self.employers.get(dst)
+                    if e and e.status != "failed":
+                        got = self._transfer(h.account_id, dst, (budget * pct) // 100, "house-public-works")
+                        e.revenue_month += got
+                        paid_tot += got
+                        self.v2_inv_month += got
+                h.standing = min(100.0, h.standing + 3.8)
+                h.threat = max(0.0, h.threat - 10.0)
+            elif choice == "event_sponsorship":
+                # Respect real available workers & arena capacity; itemized payees
+                temp_jobs = min(temp_pool, max(10, budget // 450))
+                eff_budget = min(budget, temp_jobs * 450)
+                payees: dict[str, int] = {}
+                for role_id, pct in (
+                    ("commons-guild", 25),       # performers
+                    ("hiring-hall", 20),         # riggers
+                    ("ceres-vats", 20),          # food
+                    ("ring-transit", 12),        # security & crowd move
+                    ("clinic-spinning-ward", 11),# medics
+                    ("retail-guild", 12),        # cleaning & stalls
+                ):
+                    e = self.employers.get(role_id)
+                    if e and e.status != "failed":
+                        got = self._transfer(h.account_id, role_id, (eff_budget * pct) // 100, "house-event")
+                        e.revenue_month += got
+                        self.v2_cons_month += got
+                        payees[role_id] = payees.get(role_id, 0) + got
+                        paid_tot += got
+                if paid_tot > 0:
+                    h.events_sponsored += 1
+                    h.standing = min(100.0, h.standing + 4.2)
+                    h.clients = min(600, h.clients + max(2, temp_jobs // 15))
+                    h.threat = max(0.0, h.threat - 8.0)
+                    reason = "rival standing" if h.standing < peer_st_avg else ("calming unrest" if h.threat > 30.0 else "client patronage")
+                    rec = make_event_record(day=self.day, house=h, budget=eff_budget, reason=reason, payees=payees, temp_jobs=temp_jobs, rng=self.rng)
+                    self.sponsored_events.append(rec)
+                    if len(self.sponsored_events) > 200:
+                        del self.sponsored_events[0]
+                    self._emit("games", rec["place"], [], list(payees.keys()), f"{h.name} sponsored {rec['kind']} ({paid_tot:,} scrip, {temp_jobs} temp jobs, {reason}).")
+            elif choice == "europe_transfer" and europe_open:
+                paid_tot = self._transfer(h.account_id, "europe", budget, "house-capital-flight")
+                h.europe_assets += paid_tot
+                h.standing = max(0.0, h.standing - 1.5)
+                h.threat = max(0.0, h.threat - 3.0)
+            elif choice == "left_ceres" and europe_open:
+                paid_tot = self._transfer(h.account_id, "europe", budget, "house-exit")
+                h.europe_assets += paid_tot
+                h.exited = True
+                h.clients = 0
+                h.standing = 0.0
+                self._emit("migration", "port-office", [], ["port-office"], f"{h.name} moved {paid_tot:,} scrip to Europe and left Ceres.")
+
+            if paid_tot > 0:
+                h.last_spend_month = 0
+                h.spend_by_cat[choice] = h.spend_by_cat.get(choice, 0) + paid_tot
+            else:
+                h.last_spend_month += 1
 
     def _run_monthly_council_budget(self) -> None:
         """Merchant-republic Council budget policy (rules only, zero model calls).
@@ -4171,6 +4558,9 @@ class Simulation:
             employed += c.employed
             if c.trade == "unemployed":
                 seeking += c.count
+        for h in self.houses.values():
+            if not h.exited:
+                buckets.append((h.cash + h.deposit, 1))
         med, top10 = _weighted_median_and_top_share(buckets)
         pop = len(self.people) + sum(c.count for c in self.cohorts.values())
         return {
@@ -4372,6 +4762,9 @@ class Simulation:
             "v2_power_contract_renew_day": self.v2_power_contract_renew_day,
             "v2_council_decisions": self.v2_council_decisions,
             "council_contract_mult": self.council_contract_mult,
+            "houses": {k: v.to_dict() for k, v in self.houses.items()},
+            "house_pressures": dict(self.house_pressures),
+            "sponsored_events": list(self.sponsored_events),
         }
 
     def save(self, path: str | Path) -> None:
@@ -4445,5 +4838,8 @@ class Simulation:
         sim.v2_power_contract_renew_day = int(data.get("v2_power_contract_renew_day", 180))
         sim.v2_council_decisions = int(data.get("v2_council_decisions", 0))
         sim.council_contract_mult = float(data.get("council_contract_mult", 1.0))
+        sim.houses = {k: House.from_dict(v) for k, v in data.get("houses", {}).items()}
+        sim.house_pressures = dict(data.get("house_pressures", default_pressure_flags()))
+        sim.sponsored_events = list(data.get("sponsored_events", []))
         sim._pick_tracked_residents()
         return sim
