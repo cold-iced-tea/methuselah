@@ -163,7 +163,7 @@ This is fuel at full output, and the station prototype gives Ceres 28 GW, which 
 
 **The station simulation sets money prices on Ceres.** These documents set ratios: how many of a local worker's paid shifts something costs. A working year here is 240 paid shifts. One set of prices is fitted by hand and must be checked when pay changes: the fares, which I chose to match a debt of 60,000.
 
-- Kash's own figure stays: a new arrival **might owe 60,000 (Kash)**. At a draft town pay of 130 scrip a shift, that is about 460 shifts. The station prototype's own pay is higher, 225 to 305. Its port-yard shift is 275. The two scales still have to be reconciled.
+- Kash's own figure stays: a new arrival **might owe 60,000 (Kash)**. An unskilled town shift pays 130 scrip, so that is about 460 shifts. Skilled work pays 225 to 305, with 275 in the middle. [pay-and-prices.md](pay-and-prices.md) has the pay table, the cost of a week and how long the debt takes to clear.
 - One scrip is about one US dollar of 2025 **(assumed)**.
 - The older drafts used 70 a shift. Every price from them was divided by 70, or by the wage of the place it was in.
 
@@ -171,8 +171,9 @@ This is fuel at full output, and the station prototype gives Ceres 28 GW, which 
 
 | Thing | Paid shifts |
 |---|---:|
-| Bowl of noodles | 0.02 |
-| Cheap bunk, a night | 0.26 |
+| Canteen meal | 0.02 |
+| Bowl of noodles at a counter | 0.05 |
+| Cheap bunk, a night | 0.14 |
 | Family flat in the rings, a month | 9 to 13 |
 
 ### Berths
@@ -226,6 +227,6 @@ Most trade between worlds settles through European banks. Local money works at h
 
 1. What finance, insurance and design earn for Ceres. [port-ledger.md](port-ledger.md) needs 1.1 to 5.3 billion scrip a year from them.
 2. What Ceres's imports cost, and how many metered litres each resident uses.
-3. Which pay scale is right, 130 or 275 scrip a shift.
+3. What living on Ceres really costs a week. [pay-and-prices.md](pay-and-prices.md) guesses most of it.
 4. Mars's and Vesta's power, which I estimated from population.
 5. Every population outside Kash's decisions.
