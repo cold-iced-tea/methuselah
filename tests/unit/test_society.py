@@ -485,12 +485,17 @@ class TestSocietySFCAndScale(unittest.TestCase):
         self.assertAlmostEqual(sim_half.port_state.traffic_scale, 0.5)
         sh_before = sim_half.port_state.avg_traffic_share()
         sim_half.port_state.update_monthly_attractiveness(
-            prop_price=36, prop_base_price=21,
+            prop_price=72, prop_base_price=49,
             dock_staff=10, dock_target=100,
             yard_staff=10, yard_target=100,
             yard_health=50, unemp_rate=0.25, air_health=70.0,
+            prop_type="h2o2", power_price_mwh=5,
         )
         self.assertLess(sim_half.port_state.avg_traffic_share(), sh_before)
+        # Water tankers loading Ceres ice have no alternative fuel stop in range
+        self.assertEqual(sim_half.port_state.traffic_share["water-tanker"], 1.0)
+        # Rival cannot steal more than its slowly built capacity share
+        self.assertGreaterEqual(sim_half.port_state.avg_traffic_share(), 1.0 - sim_half.port_state.rival_capacity_share - 0.01)
         # Round-trip save/load preserves port_state
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "port.json"

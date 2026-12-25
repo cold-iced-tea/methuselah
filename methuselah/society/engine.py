@@ -1626,6 +1626,8 @@ class Simulation:
                     yard_staff=yd_e.staff, yard_target=max(1, yd_e.target_staff),
                     yard_health=yd_e.equipment_health,
                     unemp_rate=ur_p, air_health=self.air_health,
+                    prop_type=self.propellant_type,
+                    power_price_mwh=self.v2_power_contract_price,
                 )
                 self._run_monthly_council_budget()
             self._run_monthly_cohort_life()
@@ -1931,12 +1933,16 @@ class Simulation:
                 if w_actual > 0:
                     norm_w = max(w_actual, w_g.expected_used_per_day // 2)
                     if self.is_v2:
-                        # Include current power input cost directly over normal water output (not shrinking sales!)
+                        # Single pass-through: strip propellant electrolysis electricity out of occator's
+                        # trailing cost BEFORE pricing water so electricity is NEVER double-counted inside
+                        # both water.unit_cost and propellant.unit_cost!
                         tc = self.v2_trailing_cost_day.get("occator-refinery", 0)
+                        prop_mwh_w = PROPELLANT_MWH_PER_TONNE.get(self.propellant_type, 6.16)
+                        pr_elec_day = int(round(pr_g.expected_used_per_day * prop_mwh_w * self.v2_power_contract_price))
+                        water_tc = max(0, tc - pr_elec_day)
                         w_norm = max(w_actual, int(w_g.expected_used_per_day * 0.40))
-                        w_tc = (tc * 70) // 100
-                        pw_adj = max(0, self.v2_power_contract_price - 5) // 2
-                        w_g.unit_cost = max(11, min(18, (w_tc + w_norm // 2) // w_norm + pw_adj)) if w_tc > 0 else w_g.unit_cost
+                        w_tc = (water_tc * 75) // 100
+                        w_g.unit_cost = max(11, min(16, (w_tc + w_norm // 2) // w_norm)) if w_tc > 0 else w_g.unit_cost
                     else:
                         w_g.unit_cost = max(1, (pw_got * pw_g.price + ref.staff * ref.wage * 7 // 10 + ref.depreciation_per_day + ref.overhead_per_day) // norm_w + 8)
             pr_want = max(0, int(pr_g.used_per_day + (pr_g.used_per_day * pr_g.target_days - pr_g.stock) / 6.0))
@@ -2010,11 +2016,12 @@ class Simulation:
                     pt_g.unit_cost = max(1, (m_got * self.goods["metals"].price + pw_got * pw_g.price) // p_made + labor_per_part)
 
         # 6. Firm industrial upkeep consumes American `chips` and Rest-of-Earth `robots`!
-        # Scale upkeep gently by active demand & price elasticity (no draining firms to zero if chips/robots spike!)
+        # Scale upkeep gently by active demand, traffic & price elasticity (no draining firms during a smaller port!)
         pop_ratio = self.total_population / 1_500_000.0
+        act_scale = max(0.45, min(1.15, self.port_state.traffic_scale * self.port_state.avg_traffic_share())) if self.is_v2 else 1.0
         ch_g, rb_g = self.goods["chips"], self.goods["robots"]
-        ch_el = min(1.0, max(0.35, (ch_g.base_price / max(1, ch_g.price)) ** 0.5))
-        rb_el = min(1.0, max(0.35, (rb_g.base_price / max(1, rb_g.price)) ** 0.5))
+        ch_el = min(1.0, max(0.35, (ch_g.base_price / max(1, ch_g.price)) ** 0.5)) * (0.5 + 0.5 * act_scale)
+        rb_el = min(1.0, max(0.35, (rb_g.base_price / max(1, rb_g.price)) ** 0.5)) * (0.5 + 0.5 * act_scale)
         ch_got = self._consume_good("chips", max(1, int(int(self.cal["consumption"]["chips_daily_at_15m"]["value"]) * pop_ratio * ch_el)))
         rb_got = self._consume_good("robots", max(1, int(int(self.cal["consumption"]["robots_daily_at_15m"]["value"]) * pop_ratio * rb_el)))
         ch_val = ch_got * ch_g.price
@@ -2959,7 +2966,8 @@ class Simulation:
                 elif ok in self.employers and ok != e.id:
                     self._transfer(e.id, ok, amt, "council-dividend")
             reinv = (net * (8 if e.kind in ("housing", "port") else 18)) // 100
-            if reinv > 0 and e.cash > e.staff * e.wage * 28 and self.employers["repair-yard"].status != "failed":
+            reinv_floor = max(e.staff * e.wage * 28, (e.cost_month * 3) // 2) if self.is_v2 else (e.staff * e.wage * 28)
+            if reinv > 0 and e.cash > reinv_floor and self.employers["repair-yard"].status != "failed":
                 spent = self._transfer(e.id, "repair-yard", min(reinv, e.cash // 8), "capex-local")
                 if spent > 0:
                     e.fixed_capital += spent
@@ -3125,7 +3133,9 @@ class Simulation:
                 self.employers[bid].status = "failed"
                 self.employers[bid].cash = max(0, bank.equity)
                 continue
-            ann_def = (bank.writeoffs_year * 12) / max(1, bank.loans + bank.writeoffs_year)
+            # Annualize YTD writeoffs accurately (avoid multiplying full-year sum by 12!)
+            months_elapsed = max(1, ((self.day - 1) % 360) // 30 + 1)
+            ann_def = (bank.writeoffs_year * (12.0 / months_elapsed)) / max(1, bank.loans + bank.writeoffs_year)
             if bank.update_rates_and_status(ann_def):
                 self._emit("failure", self.employers[bid].place, [], [bid], f"{bank.name} fell below 2% CAR and entered receivership.")
             if bank.status == "receivership":
@@ -3391,16 +3401,17 @@ class Simulation:
                                 wc.called_this_year += got_w
                                 wc.total_called += got_w
 
-            # 2. Bottom-up port service fees paid to real Ceres port firms
+            # 2. Bottom-up port service fees paid to real Ceres port firms (discounted up to -15% when idle)
             fees = sc.call_fees(part_price=pt_price)
+            bd = ps.berth_discount
             for dst_id, amt in (
                 ("repair-yard", fees["repair"] * n_calls),
-                ("hiring-hall", fees["cargo"] * n_calls),
+                ("hiring-hall", int(fees["cargo"] * n_calls * bd)),
                 ("belt-crews", (fees["crew"] * n_calls * 40) // 100),
                 ("retail-guild", (fees["crew"] * n_calls * 35) // 100),
                 ("commons-guild", (fees["crew"] * n_calls * 25) // 100),
                 ("claims-houses", fees["broker"] * n_calls),
-                ("port-office", (fees["berth"] * n_calls * 70) // 100),
+                ("port-office", int((fees["berth"] * n_calls * 70) // 100 * bd)),
                 ("clinic-spinning-ward", (fees["berth"] * n_calls * 30) // 100),
             ):
                 fe = self.employers.get(dst_id)
@@ -3450,14 +3461,18 @@ class Simulation:
                     u_short = ug.stock < max(1, int(ug.used_per_day * ug.target_days * 0.85))
                 grow_m = 1.04 if u_short else 1.006
                 e.target_staff = int(e.target_staff * grow_m) + (1 if e.target_staff < 200 else 0)
-            # Hiring hall scales from rolling cargo handled; Occator keeps baseline surge crew for fuel waves
+            # Hiring hall & port/power floors scale with active port traffic so a smaller port stays solvent
             if e.id == "hiring-hall":
                 if self.is_v2:
                     hh_scale = max(0.35, self.port_state.traffic_scale * self.port_state.avg_traffic_share())
+                    e.min_staff = max(10, int(self.expected_population * 0.015 * hh_scale))
                     e.target_staff = max(e.min_staff, int(self.expected_population * 0.029 * hh_scale))
                 else:
                     e.target_staff = max(e.min_staff, int(self.hh_cargo_ewma / float(self.cal["productivity"]["hiring_cargo_equiv_per_worker_day"]["value"])))
                 self.hh_cargo_revenue_month = 0
+            elif self.is_v2 and e.id == "ceres-power":
+                pw_scale = max(0.35, self.port_state.traffic_scale * self.port_state.avg_traffic_share())
+                e.min_staff = max(10, int(self.expected_population * 0.004 * pw_scale))
             elif self.is_v2 and e.id == "occator-refinery" and e.status == "open":
                 occ_floor = int(self.expected_population * 0.003 * max(0.5, self.port_state.traffic_scale * self.port_state.avg_traffic_share()))
                 e.target_staff = max(e.target_staff, occ_floor)
