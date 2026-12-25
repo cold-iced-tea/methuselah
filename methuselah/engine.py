@@ -127,7 +127,7 @@ from methuselah.queue import (
     register_queue_handlers,
     schedule_due_event,
 )
-from methuselah import improvise, saves
+from methuselah import deeds, improvise, saves
 from methuselah.recap import build_recap, world_changes_since
 from methuselah.refs import format_belief_for_player, person_ref_token, protect_player_text, resolve_person_tokens
 from methuselah.situations import (
@@ -1582,6 +1582,9 @@ class Engine:
             self._schedule_next_npc_move(pid, due_time)
             return
 
+        if deeds.due(self, kind, due_time, p):
+            return
+
         if kind == "ship_carrier_depart":
             handle_carrier_depart(self.conn, self.log, due_time=due_time, payload=p)
             return
@@ -1991,8 +1994,8 @@ class Engine:
                 storyteller=storyteller,
             )
 
-    def _execute_move_in_tx(self, destination_query: str, *, reason_prefix: str = "move") -> dict[str, Any]:
-        """Single shared movement path used by both `move` and improvised `walk`."""
+    def _execute_move_in_tx(self, destination_query: str, *, reason_prefix: str = "move", uninvited: bool = False) -> dict[str, Any]:
+        """Single shared movement path used by `move`, improvised `walk`, and following or sneaking (`uninvited`)."""
         player = self._player_row()
         if player["status"] != "alive":
             raise RefusalError("Cannot move while deceased")
@@ -2005,6 +2008,8 @@ class Engine:
         dest = self._resolve_place(destination_query)
         if dest["id"] == player["location_id"]:
             raise RefusalError(f"You are already at {dest['name']}")
+        if not uninvited:
+            deeds.check_door(self.conn, str(player["id"]), dest, self._current_time())
 
         from methuselah.navigation import find_route_plan
         route_plan = find_route_plan(
@@ -2012,7 +2017,7 @@ class Engine:
             str(player["location_id"]),
             str(dest["id"]),
             at_time=self._current_time(),
-            check_open=True,
+            check_open=not uninvited,
         )
         minutes = int(route_plan["total_minutes"])
         arrival_time = str(route_plan["arrival_time"])
@@ -2048,7 +2053,7 @@ class Engine:
             raise RefusalError(adv.get("recheck_reason") or "Cannot complete move")
         now = adv["time"]
         open_ok_after, open_reason_after = is_place_open(dest, now)
-        if not open_ok_after:
+        if not open_ok_after and not uninvited:
             raise RefusalError(open_reason_after)
 
         self.log.append(
@@ -2352,6 +2357,17 @@ class Engine:
                     (player["id"],),
                 ).fetchall()
             }
+            cold = deeds.cold_shoulder(self.conn, self.log, npc=npc, player_id=str(player["id"]), now=start_time) if str(npc["id"]) in present_before else None
+            if cold is not None:
+                spend_player_hours(self, activity="talk", target_time=add_duration(start_time, minutes=1), check_body=False, allow_aboard_ship=True,
+                                   allow_on_salvage=True, reason=f"talk:{npc['id']}")
+                return project_output_for_viewer(
+                    self.conn, str(player["id"]),
+                    {"person": {"ref": str(npc["opaque_ref"])}, "outcome": "cold", "topic": topic, "cold": cold, "topics": [], "time": self._current_time(),
+                     "minutes_spent": 1},
+                    storyteller=False,
+                )
+            heard_say = deeds.remark(self.conn, self.log, npc=npc, player_id=str(player["id"]), now=start_time) if str(npc["id"]) in present_before else None
             resp = execute_talk(
                 self.conn,
                 self.log,
@@ -2365,6 +2381,8 @@ class Engine:
                 mark_person_met=self._mark_person_met,
                 mark_lead_pointed=self._mark_lead_pointed,
             )
+            if heard_say:
+                resp["remark"] = project_output_for_viewer(self.conn, str(player["id"]), {"says": heard_say}, storyteller=False)["says"]
             from methuselah.records import contradiction_talk_context, on_fact_shown, on_talk_about_known_facts
             told_fids = [
                 str(json.loads(r["payload_json"]).get("fact_id") or "")
@@ -4534,6 +4552,30 @@ class Engine:
     def propose_attempt(self, *, text: str, acts: list[dict[str, Any]]) -> dict[str, Any]:
         return improvise.propose_attempt(self, text=text, acts=acts)
 
+    def propose_deed(self, *, deed: dict[str, Any]) -> dict[str, Any]:
+        """Put a physical act to the player with its likely cost. Small harmless ones need no second yes."""
+        with self._write_tx():
+            self._ensure_loaded()
+            self._sync_real_clock_if_needed()
+            player = self._player_row()
+            assert_on_station_for_action(self.conn, str(player["id"]), action_label="do that")
+            clean = {k: str(deed[k])[:200] for k in ("kind", "verb", "person", "thing", "place", "phrase", "weapon", "said") if deed.get(k)}
+            room, plan = deeds.plan(self, clean, player, self._current_time())
+            kind = deeds.KINDS[plan["kind"]]
+            serious = kind.ask and int(plan["weight"]) >= 8
+            return self._create_proposal(
+                action_type="deed",
+                summary=deeds.tell_act(plan),
+                params={"deed": clean},
+                cost={"money": 0, "minutes": deeds.minutes_for(room, plan)},
+                free_short_undoable=not serious,
+                extra_fields={"stakes": deeds.forecast(room, plan) if serious else None, "deed": plan["kind"]},
+            )
+
+    def standing(self) -> dict[str, Any]:
+        """The player's own condition: health, drink, conduct flag, and doors shut to them."""
+        return project_output_for_viewer(self.conn, self._player_id(), deeds.standing(self), storyteller=False)
+
     def propose_unseal(self) -> dict[str, Any]:
         """Propose permanently unsealing a sealed save (requires `confirm`)."""
         with self._write_tx():
@@ -5176,6 +5218,9 @@ class Engine:
                     player=player,
                     now=now,
                 )
+
+            elif atype == "deed":
+                result = deeds.perform_deed(self, deed=params["deed"], player=player, now=now)
 
             elif atype == "course_enroll":
                 result = courses_mod.enroll_in_course(

@@ -170,6 +170,17 @@ def talk_lines(resp: dict[str, Any], people: People, *, was_met: bool, said: str
     if resp.get("woken"):
         say(str(resp["woken"].get("reaction") or ""))
 
+    cold = resp.get("cold") or {}
+    if cold:
+        if cold.get("says"):
+            say(str(cold["says"]))
+        else:
+            act(str(cold.get("does") or ""))
+        out.append({"t": "hint", "text": str(cold.get("settle") or "")})
+        return out
+    if resp.get("remark"):
+        out.append({"t": "say", "ref": ref, "who": upper_first(name), "text": people.text(str(resp["remark"]), spoken=True)})
+
     direction = resp.get("direction") or {}
     outcome = str(resp.get("outcome") or "")
     seed = (ref, resp.get("time"), resp.get("topic"), outcome)

@@ -99,6 +99,7 @@ def register_world_handlers(event_log: EventLog) -> None:
     event_log.register("improvised_attempt_applied", _apply_noop)
     event_log.register("action_executed", _apply_action_executed)
     event_log.register("chance_rolled", _apply_noop)
+    event_log.register("deed_done", _apply_noop)
     from methuselah.obligations import register_obligation_handlers
     register_obligation_handlers(event_log)
     from methuselah.salvage import register_salvage_handlers

@@ -497,6 +497,20 @@ def state(eng: Engine) -> dict[str, Any]:
                   for x in (scene.get("player") or {}).get("items") or []],
     }
 
+    state_of = safe(eng, eng.standing())
+    me["body"] = str(state_of.get("body") or "")
+    me["drunk"] = str(state_of.get("drunk") or "")
+    me["carrying"] = [str(x) for x in state_of.get("carrying") or []]
+    me["items"] = me["items"] + [x for x in me["carrying"] if x not in me["items"]]
+    if state_of.get("flag"):
+        why = plain(who.text(state_of["flag"].get("why"))).rstrip(".")
+        me["flag"] = {"until": day_clock(state_of["flag"].get("until"), now), "why": why[:1].lower() + why[1:]}
+    me["barred"] = [{"place": place_name(eng, b["place"]), "until": day_clock(b["until"], now)} for b in state_of.get("barred") or []]
+    for e in place["exits"]:
+        shut_out = next((b for b in state_of.get("barred") or [] if b["place"] == e["id"]), None)
+        if shut_out:
+            e["barred"] = day_clock(shut_out["until"], now)
+
     shift = None
     active: list[dict[str, Any]] = []
     for j in jobs.get("active") or []:
@@ -537,12 +551,18 @@ def state(eng: Engine) -> dict[str, Any]:
         for n in known_facts_for_viewer(eng.conn, who.viewer)
     ]
 
+    offers = offers_here(scene, jobs, who, now) if not aboard or scene.get("active_salvage") else []
+    if state_of.get("treat"):
+        fee = int(state_of["treat"])
+        ok = fee <= me["money"]
+        offers.insert(0, {"key": "deed|mend", "kind": "action", "title": "Have your cuts seen to", "cost": fee, "pay": 0, "mins": 40, "with": None, "ok": ok,
+                          "why": "" if ok else f"You have {me['money']} scrip.", "note": ""})
     return {
         "time": now,
         "me": me,
         "place": place,
         "people": [person_card(p, who) for p in scene.get("people") or []],
-        "offers": offers_here(scene, jobs, who, now) if not aboard or scene.get("active_salvage") else [],
+        "offers": offers,
         "ships": [
             {"name": str(s.get("name")), "run": str(s.get("destination") or "").replace(" - ", " to "),
              "kind": str(s.get("ship_kind") or "")}

@@ -294,7 +294,8 @@ function draw(old) {
   if (!p.moving) {
     if (p.closes) facts.push(`open until ${p.closes}`);
     else if (p.open === false) facts.push("closed");
-    if (st.me.food.state !== "fed") facts.push(`you are ${st.me.food.state}`);
+    const me = [st.me.food.state !== "fed" && st.me.food.state, st.me.body, st.me.drunk].filter(Boolean);
+    if (me.length) facts.push(`you are ${me.join(" and ")}`);
   }
   el.sub.textContent = facts.filter(Boolean).join(", ");
   el.cash.textContent = `${st.me.money} scrip`;
@@ -480,13 +481,16 @@ function redrawHere() {
 function exits() {
   const p = G.st.place;
   if (!p.exits.length) return [h("p", { cls: "soft" }, p.aboard ? "You are aboard until the ship docks." : "You are on your way.")];
-  return [...p.exits.map((e) => item(e.name, mins(e.walk), e.open ? "" : `Closed${e.opens ? `, opens ${e.opens}` : ""}`, { disabled: !e.open, onclick: () => send({ do: "move", place: e.id }) })),
+  return [...p.exits.map((e) => item(e.name, mins(e.walk), e.barred ? `They will not have you back before ${e.barred}` : e.open ? "" : `Closed${e.opens ? `, opens ${e.opens}` : ""}`, { disabled: !e.open, onclick: () => send({ do: "move", place: e.id }) })),
     h("button", { cls: "more", onclick: () => { closeSheets(); go("map"); } }, "Open the map")];
 }
 function dues() {
   const st = G.st, b = st.me.bunk, out = [];
   for (const d of st.due) out.push(item(d.text, d.when, d.leave_by ? `${mins(d.walk)} away, leave by ${d.leave_by}` : "", d.place_id && d.place_id !== st.place.id ? { cls: "need", onclick: () => send({ do: "move", place: d.place_id }) } : { cls: "need" }));
   for (const o of st.owed) out.push(item(o.text, o.dir === "out" ? `you owe ${o.amount}` : `owed ${o.amount}`, o.when ? upper(o.when) : ""));
+  if (st.me.flag) out.push(item("Conduct flag on your dock pass", `until ${st.me.flag.until}`, `You ${st.me.flag.why}. Nobody hires past a flag; parcels are still open to you.`, { cls: "need" }));
+  for (const x of st.me.barred || []) out.push(item(`Not welcome at ${x.place}`, `until ${x.until}`));
+  if (st.me.carrying?.length) out.push(item("Carrying", "", upper(st.me.carrying.join(", "))));
   if (b.place && !st.due.some((d) => d.kind === "bunk")) out.push(item(`Bunk, ${b.unit}`, count(b.nights, "night"), `${b.rate} a night at ${b.place}`));
   if (st.me.food.daily) out.push(item("Food, water and power", `${st.me.food.daily} a day`, "Taken at 23:55"));
   return out;

@@ -17,6 +17,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable
 
+from methuselah import deeds
 from methuselah.clock import add_duration, parse_duration_seconds, parse_sim_time, seconds_between
 from methuselah.engine import Engine
 from methuselah.operations import RefusalError
@@ -1035,7 +1036,9 @@ class Game:
         title, pay = o["title"], o["pay"]
         with_p = next((p for p in self.state["people"] if p["ref"] == o.get("with")), None)
         name = (with_p["label"] if with_p["met"] else with_p["label"][:1].lower() + with_p["label"][1:]) if with_p else ""
-        if a[0] == "job":
+        if a[0] == "deed":
+            self.do_deed({"kind": a[1]})
+        elif a[0] == "job":
             self._job_offer(o, a[2])
         elif a[0] == "pay":
             opts = {a[i]: a[i + 1] for i in range(3, len(a) - 1) if a[i].startswith("--")}
@@ -1135,6 +1138,69 @@ class Game:
 
     def do_cancel(self, cmd: dict[str, Any]) -> None:
         self._drop_pending(tell=False)
+
+    # --- acts nobody wrote a scene for ---
+
+    def sore(self, ref: str) -> bool:
+        """Whether this person has something against the player that an apology is for."""
+        row = People(self.eng).row(ref)
+        return bool(row is not None and deeds.grievance(self.eng.conn, str(row["id"]), self.eng._player_id()))
+
+    def do_deed(self, cmd: dict[str, Any]) -> None:
+        kind = str(cmd.get("kind") or "odd")
+        ref = str(cmd.get("ref") or "")
+        if ref:
+            self._present(ref)
+        place = str(cmd.get("place") or "")
+        if place and place not in view.known_place_ids(self.eng):
+            raise Refused("You do not know a place by that name.")
+        prop = safe(self.eng, self.eng.propose_deed(deed={
+            "kind": kind, "person": ref, "place": place, **{k: str(cmd.get(k) or "") for k in ("verb", "thing", "phrase", "weapon", "said")}}))
+        pid = str(prop["proposal_id"])
+
+        def go(_words: str) -> None:
+            before, seq, seen = self.engine_now(), self.eng.log.last_seq(), self.public()
+            res = safe(self.eng, self.eng.confirm(pid, by_player="yes")).get("result") or {}
+            self._after_deed(res, ref, before, seq, seen)
+
+        if prop.get("free_short_undoable"):
+            go("yes")
+            return
+        who = People(self.eng)
+        title = upper_first(re.sub(r"^You ", "", who.text(prop["summary"])))
+        if kind == "sneak":
+            title = f"Sneak into {view.place_name(self.eng, place)}"
+        elif kind == "refuse_pay":
+            title = "Refuse to pay"
+        elif kind == "steal" and ref and not cmd.get("thing"):
+            title = f"Pick {who.label(ref)}\u2019s pocket"
+        elif kind == "steal":
+            title = "Steal the " + re.sub(r"^(?:the|an?|some) ", "", str(cmd.get("thing") or ""))
+        self._ask(f"{title}?", yes="Do it", fn=go, mins=int((prop.get("cost") or {}).get("minutes") or 0),
+                  warn=[plain(who.text(x)) for x in prop.get("stakes") or []], prop=pid)
+
+    def _after_deed(self, res: dict[str, Any], ref: str, before: str, seq: int, seen: dict[str, Any]) -> None:
+        who = People(self.eng)
+        lines: list[dict[str, Any]] = []
+        for x in res.get("lines") or []:
+            text = str(x.get("text") or "")
+            if x.get("t") == "said":
+                body, spoken = voice.speech(who.text(text, spoken=True))
+                lines.append({"t": "say", "ref": x["ref"], "who": upper_first(who.first(x["ref"])), "text": body} if spoken else {"t": "act", "text": stop(body)})
+            else:
+                lines.append({"t": str(x.get("t") or "act"), "text": stop(upper_first(who.text(text)))})
+        moved = res.get("moved")
+        if moved:
+            self.resting = None
+            self.partner, self.awaiting, self.leads = None, None, []
+            new = view.state(self.eng)["place"]
+            lines += [{"t": "place", "name": new["name"], "text": ""}, {"t": "act", "text": new["crowd"]}]
+        elif ref:
+            self.partner = ref
+            self.awaiting = None
+        lines += [x for x in self._what_happened({}, seq) if x["t"] != "news"]
+        self._did("deed")
+        self._play_out("Doing it", before, "walk" if moved else "do", [x for x in lines if x["text"] or x["t"] == "place"], seen)
 
     # --- commitments ---
 

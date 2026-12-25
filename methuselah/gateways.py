@@ -91,6 +91,8 @@ ENGINE_COMMAND_LOCATION_POLICY: dict[str, tuple[str, str]] = {
     "wait": ("any_location", "Passes time on station, aboard ship, or on a wreck."),
     "talk": ("any_location", "Speaks with someone physically present (station, ship, or wreck)."),
     "record": ("any_location", "Records a spoken exchange with someone physically present."),
+    "propose_deed": ("station_only", "A physical act in the room; planned and re-checked against who is there."),
+    "standing": ("meta_or_readonly", "The player's own health, conduct flag, and doors shut to them."),
     "propose_attempt": ("any_location", "Improvised attempt; individual acts validate their own location/targets."),
     "confirm": ("any_location", "Confirms a pending proposal; each action branch re-validates live state."),
     "decline": ("any_location", "Declines a pending proposal."),
@@ -1114,6 +1116,15 @@ def ensure_all_lifecycles_registered() -> dict[str, OpenThingLifecycle]:
         on_death=no_op_lifecycle("Ship schedules belong to vessels; crew death removes crew in transitions.person_dies without cancelling ship voyages."),
         on_departure=no_op_lifecycle("Ship departure is the event itself and triggers boarding/voyage scheduling."),
         on_takeover=no_op_lifecycle("Ship schedules are world-level vessel timetables independent of which character is player."),
+    )
+    register_open_thing(
+        name="deed_consequences",
+        table_or_kind="deed_consequences",
+        owner_module="methuselah.deeds",
+        covered_due_kinds=("word_travels", "deed_mend", "deed_fixed", "deed_missed"),
+        on_death=no_op_lifecycle("deeds.due checks who is alive: the dead do not heal, tell tales or miss their things, and talk about the dead still travels."),
+        on_departure=no_op_lifecycle("Wounds mend, things get repaired and talk travels while somebody is away on a ship."),
+        on_takeover=no_op_lifecycle("Each consequence names the player_id who did it, so an heir does not inherit bans, flags or grievances."),
     )
     register_open_thing(
         name="situation_due_events",

@@ -211,6 +211,9 @@ def validate_job_take(
         jid = job["id"] if job is not None else "unknown"
         raise RefusalError(f"Job '{jid}' is no longer open")
     pid = str(player_row["id"])
+    from methuselah.deeds import check_hire
+
+    check_hire(conn, pid, job, sim_time)
     check_job_slot_and_window(conn, job, sim_time, person_id=pid)
     proof_ok, missing_proof = check_job_proof(conn, job, pid, sim_time)
     if not proof_ok:

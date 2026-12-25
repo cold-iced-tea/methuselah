@@ -50,6 +50,22 @@ PLACE_WORDS = {
 }
 
 
+# Verbs that are something done with a body, for acts the engine has no kind for.
+BODILY = set("""climb jump juggle lick throw toss hurl chuck roll crawl stand sit kneel lie lean stare glare wink clap stomp stamp shake rattle swing
+ wave smile nod bow salute grin bang tap ring press pull drag carry stack wash clean sweep wipe mop tidy strip undress wear shout yell scream howl growl bark
+ cry weep laugh cackle meditate pray stretch exercise dance spin somersault cartwheel moonwalk hop skip rub scratch sniff smell taste eat swallow chew
+ burp fart draw write count sneeze cough point gesture curtsy mimic pose skate slide swim balance dangle hang fly levitate teleport cast summon conjure
+ shoot hack vanish disappear rape seduce""".split())
+STATIVE = set("""am are was were have had has need want think know like love hate hope feel wish mean guess suppose believe understand remember forget agree
+ doubt live work come came went go lost heard saw see hear owe trust miss prefer care do did don't can't can could would will should must never always used
+ grew met left made got get say said tell told thank promise ask wonder expect plan look looked only just really still already once won't didn't haven't""".split())
+ROLE = r"(?:clerk|vendor|owner|boss|guard|man|woman|guy|girl|boy|person|someone|somebody|anyone|cook|server|bartender|stranger|nearest \w+|bystander|worker|customer)"
+
+
+def upper(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
 def words_of(text: str) -> list[str]:
     return [w for w in re.findall(r"[a-z0-9']+", text.lower().replace("\u2019", "'")) if w not in STOPWORDS]
 
@@ -198,8 +214,8 @@ class Parser:
     # ---------- answers ----------
 
     @staticmethod
-    def do(verb: str, **kw: Any) -> dict[str, Any]:
-        return {"cmd": {"do": verb, **kw}}
+    def do(command: str, /, **kw: Any) -> dict[str, Any]:
+        return {"cmd": {"do": command, **kw}}
 
     def go_choice(self, p: dict[str, Any]) -> dict[str, Any]:
         return {"text": f"Go to {p['name']}", "cmd": {"do": "move", "place": p["id"]}}
@@ -262,7 +278,7 @@ class Parser:
             return self._speak(quoted.group(1))
         if t in PAGES:
             return {"open": PAGES[t]}
-        for rule in (self.r_look, self.r_where, self.r_page, self.r_skip, self.r_sleep, self.r_wait, self.r_end_talk, self.r_ask, self.r_promise, self.r_pay,
+        for rule in (self.r_look, self.r_where, self.r_page, self.r_skip, self.r_sleep, self.r_wait, self.r_end_talk, self.r_deed, self.r_ask, self.r_promise, self.r_pay,
                      self.r_deliver, self.r_quit, self.r_go, self.r_study, self.r_work, self.r_buy, self.r_do):
             out = rule(t)
             if out is not None:
@@ -371,9 +387,242 @@ class Parser:
             return self.talk(p, "goodbye", "say_goodbye") if p else self.no_one("", [])
         return None
 
+    # ---------- acts ----------
+
+    def find_person(self, text: str) -> tuple[dict[str, Any] | None, str]:
+        """(who is meant, the text with {x} in their place)."""
+        toks = text.split()
+        best: tuple[int, int, dict[str, Any]] | None = None
+        for i in range(len(toks)):
+            if toks[i] in ("the", "a", "an", "at", "to", "with", "in", "on", "from", "and") and i + 1 < len(toks) and toks[i] not in ("the",):
+                continue
+            for n in range(min(5, len(toks) - i), 0, -1):
+                span = [re.sub(r"'s$", "", x.strip(",:")) for x in toks[i: i + n]]
+                if span[-1] in ("in", "on", "at", "to", "with", "the", "and", "a", "from", "of", "for") or (n > 1 and span[1:] and set(span[1:]) & {"in", "on", "at", "with", "and", "from"}):
+                    continue
+                p, _many = self.person(" ".join(span))
+                if p and _score(words_of(" ".join(span)) or ["?"], " ".join([p["label"], p.get("job") or "", p.get("aka") or "", p["about"], "her him them she he they it"])) >= 0.99:
+                    if best is None or n > best[1]:
+                        best = (i, n, p)
+                    break
+        if best is None:
+            m = re.search(rf"(?:^|(?<= at )|(?<= to )|(?<= on )|(?<= with )|(?<=^at )|(?<=^on )|(?<=^to )|(?<=\b(?:the|for)\s)|(?<=\bof\s))(?:the |a |an |that |this )?{ROLE}\b", text)
+            p = self.partner() or next((x for x in self.s["people"] if x["doing"]), None) if m else None
+            if m and p:
+                return p, (text[: m.start()] + "{x}" + text[m.end():])
+            return None, text
+        i, n, p = best
+        own = "'s" if toks[i + n - 1].endswith("'s") else ""
+        return p, " ".join(toks[:i] + ["{x}" + own] + toks[i + n:])
+
+    def r_deed(self, t: str) -> dict[str, Any] | None:
+        """Something done with the hands or the body, as against something said."""
+        from methuselah import deeds
+
+        first_person = bool(re.match(r"^i\b", self.bare))
+        if self.raw.endswith("?") or re.search(r"\b(?:yesterday|last (?:night|week|year)|ago|once|when i was|used to|if you|would have)\b", t):
+            return None
+        for pat, _why in deeds.WHY_NOT:
+            if re.search(pat, t) and not re.match(r"^(?:ask|tell|talk|say)\b", t):
+                return self.do("deed", kind="odd", verb="try", phrase="try")
+        t = re.sub(r"^(?:(?:\w+ly|try to|try and|attempt to|start to|begin to|start|begin|go and|proceed to|decide to)\s+)+(?=\w)", "", t)
+        t = re.sub(r"^([a-z]+?)(?:([a-z])\2)?ing\b", lambda m: next((w for w in (m.group(1) + (m.group(2) or ""), m.group(1) + (m.group(2) or "") * 2, m.group(1) + "e")
+                                                                     if w in deeds.VERBS or w in BODILY), m.group(0)), t)
+        m = re.match(r"^([a-z]+)\b\s*(.*)$", t)
+        if not m:
+            return None
+        verb, rest = m.group(1), m.group(2)
+        kind = deeds.VERBS.get(verb)
+        if kind == "follow" and re.match(r"^(?:the )?(?:way|signs?|crowd|path|directions|corridor)\b", rest):
+            return None
+
+        if re.match(r"^(?:refuse to pay|don't pay|do not pay|won't pay|not pay|(?:leave|walk out|run out|go|eat and leave|eat) without paying|dine and dash|skip (?:out on )?the bill)", t):
+            p, _ = self.find_person(rest)
+            return self.do("deed", kind="refuse_pay", **({"ref": p["ref"]} if p else {}))
+        if re.match(r"^(?:apologi[sz]e|say (?:i'm |i am )?sorry|sorry\b|beg (?:for )?forgiveness|beg (?:her|his|their|\w+'s) pardon|make (?:it up|amends))", t) or re.match(r"^i(?:'m| am) (?:so |very |really )*sorry\b", self.bare):
+            p = self.find_person(rest)[0] or self.partner()
+            sore = p and self.g.sore(p["ref"])
+            if p and (sore or not first_person and not t.startswith("sorry")):
+                return self.do("deed", kind="apologise", ref=p["ref"])
+            if p is None and not first_person and rest:
+                return self.who("They are not here to hear it.", "apologise", "apologise to", "")
+            return None
+        if re.match(r"^(?:get|go get|go) (?:drunk|wasted|plastered|hammered|a (?:stiff |strong )?drink)\b|^(?:have|buy|order|find) (?:a |some )?(?:\w+ )?(?:drink|beer|whisky|whiskey|spirits?|booze|vodka|gin|rum|alcohol|liquor)\b", t) \
+                or verb == "drink" and (not rest or re.search(r"\b(?:vat|spirits?|alcohol|booze|beer|whisk\w+|vodka|gin|rum|liquor|heavily|another|with|too much)\b", rest)):
+            return self.do("deed", kind="drink")
+        if re.match(r"^(?:get|have|be) (?:my \w+ |myself |me )?(?:treated|patched|stitched|seen to|healed|fixed up|bandaged)|^(?:see|visit) (?:a|the) (?:doctor|medic|nurse)|^get (?:medical|treatment)", t):
+            return self.do("deed", kind="mend") if self.s["place"]["id"] == "clinic-spinning-ward" else self.fail(
+                "The clinic sees to that.", [self.go_choice(p) for p in self.places() if p["id"] == "clinic-spinning-ward"] or None)
+        mm = re.match(r"^(?:pick (?:a )?fight|start (?:a )?fight|throw (?:a )?punch(?:es)?)\b(?: with| at)?\s*(.*)$", t)
+        if mm:
+            verb, rest, kind = ("punch" if "punch" in t else "fight"), mm.group(1), "hit"
+        elif re.match(r"^pick (?:.*\b)?pockets?\b", t):
+            verb, kind = "pickpocket", "steal"
+            rest = re.sub(r"\bpockets?\b|\bof\b", "", rest).strip()
+            p = self.find_person(rest)[0] or self.partner()
+            return self.do("deed", kind="steal", verb="steal", ref=p["ref"]) if p else self.who("Whose pocket?", "steal", "steal", "steal")
+        elif re.match(r"^break (?:in|into)\b", t) or kind == "sneak":
+            dest = re.sub(r"^(?:in|into|out|to|past|inside|over|back|a look)\b\s*(?:to |into |in )?", "", rest)
+            pid, many = self.place(dest) if dest else (None, [])
+            if pid:
+                return self.do("deed", kind="sneak", verb="sneak", place=pid)
+            return self.fail("Sneak into where?", [{"text": f"Sneak into {x['name']}", "cmd": {"do": "deed", "kind": "sneak", "verb": "sneak", "place": x["id"]}} for x in (many or self.s["place"]["exits"])])
+        elif verb in ("tell", "recite", "do", "put") and re.match(r"^(?:a |some )?(?:(?:long |funny |sad )?stor(?:y|ies)|poem|tricks?|magic trick|on a show)\b", rest):
+            return self.do("deed", kind="perform", verb="perform", phrase=self.second(t))
+        elif verb in ("take", "grab", "lift", "pocket", "snatch", "nick", "swipe", "pick", "steal") and rest:
+            body = re.sub(r"^up\s+", "", rest)
+            p, marked = self.find_person(body)
+            plain_words = re.sub(r"\bfrom\b.*$|\b(?:her|his|their)\b|\b\w+'s\b", "", body).strip()
+            what = re.sub(r"\{x\}(?:'s)?|\bfrom\b.*$|\b(?:her|his|their)\b", "", marked).strip()
+            thing = deeds.find_thing(self.g.eng, plain_words) if plain_words else None
+            if thing:
+                what = plain_words
+            offered = verb != "steal" and self.offer(body, None, 0.6)[1]
+            if thing and not offered:
+                return self.do("deed", kind="steal", verb="steal", thing=what)
+            if verb == "steal" or kind == "steal" and not offered:
+                if p and re.fullmatch(r"(?:the |some |all )?(?:from|money|scrip|purse|wallet|cash|pocket)?", what.replace("of", "").strip()):
+                    return self.do("deed", kind="steal", verb="steal", ref=p["ref"])
+                if what and not re.fullmatch(r"(?:something|anything|stuff|things?|money|some money|scrip)", what):
+                    return self.do("deed", kind="steal", verb="steal", thing=what)
+                near = self.lying_about()
+                return self.fail("Steal what, or from whom?", [{"text": f"Take the {x}", "cmd": {"do": "deed", "kind": "steal", "verb": "steal", "thing": x}} for x in near]
+                                 + [{"text": f"Pick {self.low_label(x)}\u2019s pocket", "cmd": {"do": "deed", "kind": "steal", "verb": "steal", "ref": x["ref"]}} for x in self.s["people"][:3]])
+            if kind != "shove":
+                return None
+        elif verb in ("clean", "wash", "sweep", "mop", "tidy", "wipe") and any(x["doing"] for x in self.s["people"]) and deeds.find_thing(self.g.eng, "bowl") and not self.find_person(rest)[0]:
+            boss = next((x for x in self.s["people"] if x["doing"]), self.s["people"][0])
+            return self.do("deed", kind="help", verb="help", ref=boss["ref"])
+        elif verb in ("throw", "toss", "hurl", "chuck", "fling") and re.search(r"\bat\b", rest):
+            kind = "slap"
+            if verb == "throw" and rest.startswith("up"):
+                kind = "mess"
+        elif t.startswith("throw up"):
+            return self.do("deed", kind="mess", verb="vomit", phrase="throw up")
+
+        elif verb in ("put", "lay", "place") and re.match(r"^(?:my |a |an |both )?(?:hands?|arms?) (?:on|around|round|over|about)\b", rest):
+            kind = "touch"
+
+        if kind is None:
+            return self.odd_deed(t, verb, rest, first_person) if not self.g.awaiting else None
+        if kind in ("give", "drink") or verb in ("offer", "hand", "return", "tip", "donate") and re.search(r"\d|scrip|\bbunk\b", rest):
+            if kind != "give" or re.search(r"\d|\bscrip\b|\bup\b|\bparcel|package\b|\bbunk\b|\bnights?\b", rest):
+                return None
+            p, marked = self.find_person(rest)
+            what = re.sub(r"\{x\}|\bto\b|\bback\b", "", marked).strip()
+            act = re.sub(r"^(?:a|an|some) (?:good |big |hard |quick |friendly |little )?", "", what)
+            if p and act in ("hand", "help", "bit of help"):
+                return self.r_deed(f"help {rest.split(' a ')[0]}")
+            if p and act in deeds.VERBS and deeds.VERBS[act] not in ("give", "steal", "drink", "break"):
+                return self.do("deed", kind=deeds.VERBS[act], verb="give", ref=p["ref"], phrase=f"give {{x}} {what}")
+            if not what or what.startswith(("me ", "in", "it")) or not p and not self.s["me"].get("carrying"):
+                return None
+            thing = deeds.find_thing(self.g.eng, what)
+            if self.offer(what, None, 0.6)[1] and not (thing and thing["mine"]):
+                return None
+            p = p or self.partner()
+            return self.do("deed", kind="give", verb="give", ref=p["ref"], thing=what) if p else self.who("Give it to whom?", "give", "give", "give {x}", thing=what)
+        if self.offer(t, ("action", "request", "work", "salvage"), 0.99)[0] and kind in ("break", "stab", "help", "hide", "touch"):
+            return None  # the room already has words for this
+        if kind in ("hide",):
+            return self.do("deed", kind="hide", verb="hide")
+        if kind in ("perform", "beg"):
+            if verb in ("play",) and re.search(r"\b(?:cards?|dice|game|chess|with)\b", rest):
+                return None
+            if verb == "beg" and rest and not re.match(r"^(?:for|money|on|in|here)\b", rest):
+                kind = "beg"
+            return self.do("deed", kind=kind, verb=verb, phrase=self.second(t))
+
+        weapon = ""
+        w = re.search(r"\s+(?:with|using)\s+(?:the |a |an |my )?([a-z' -]+)$", rest)
+        if w and kind in ("hit", "stab", "kill", "break", "shove", "slap", "threaten", "rob") and not re.search(r"\b(?:fist|fists|hand|hands|foot|head|elbow|knee|words?|all)\b", w.group(1)):
+            weapon = w.group(1).strip()
+        p, marked = self.find_person(rest)
+        phrase = self.second(f"{verb} {marked}".strip())
+        extra = {"weapon": weapon} if weapon else {}
+        what = re.sub(r"\s+(?:with|using)\s+.*$", "", rest)
+        thing = deeds.find_thing(self.g.eng, what) if what else None
+        need = deeds.KINDS[kind].target
+        if kind == "spit" and p is None:
+            return self.do("deed", kind="mess", verb="spit", phrase=phrase)
+        if kind in ("break", "mess") or need == "person" and thing and (p is None or re.search(r"\{x\}'s|\b(?:her|his|their) \w", marked + " " + rest) and not thing.get("mine")):
+            if kind == "break" or thing:
+                if thing is None and p and kind == "break" and verb not in ("damage", "sabotage"):
+                    return self.do("deed", kind="hit", verb=verb, ref=p["ref"], phrase=phrase, **extra)
+                if thing is None and not what:
+                    return self.fail("Break what?", [{"text": f"Break the {x}", "cmd": {"do": "deed", "kind": "break", "verb": "break", "thing": x}} for x in self.lying_about()])
+                if kind in ("hit", "shove", "slap", "choke", "stab", "kill"):
+                    kind = "break"
+                if kind in ("break", "mess"):
+                    return self.do("deed", kind=kind, verb=verb, thing=what, phrase=self.second(f"{verb} {rest}"), **extra)
+            if kind == "mess":
+                return self.do("deed", kind=kind, verb=verb, phrase=phrase, **({"ref": p["ref"]} if p else {}))
+        if p is None and need == "person":
+            p = self.partner() if not rest or re.fullmatch(r"(?:back|again|hard|now|harder|out)", rest) else None
+            if p is None:
+                if first_person and (self.g.awaiting or rest and not re.match(r"^(?:the|a|an|that|this)\b", rest)) and self.partner():
+                    return None
+                if kind == "help" and not rest:
+                    return None
+                if rest in ("him", "her", "them", "it"):
+                    rest = ""
+                return self.who(f"I do not see \u201c{re.sub(r'^(?:the|a|an) ', '', rest)}\u201d here." if rest and self.s["people"] else "Who do you mean?", kind, verb, f"{verb} {{x}}")
+            phrase = f"{verb} {{x}}" + (f" {rest}" if rest else "")
+        if p and kind == "help":
+            asked = next((o for o in self.s["offers"] if o["kind"] == "request" and o.get("with") == p["ref"] and o["ok"]), None)
+            if asked:
+                return self.do("offer", key=asked["key"])
+        if p and "{x}" not in phrase:
+            phrase = f"{verb} {{x}}"
+        return self.do("deed", kind=kind, verb=verb, phrase=phrase, **({"ref": p["ref"]} if p else {}), **extra)
+
+    def odd_deed(self, t: str, verb: str, rest: str, first_person: bool) -> dict[str, Any] | None:
+        """A verb with no kind of its own, when it is plainly something done and not something said."""
+        from methuselah import deeds
+
+        if verb in STATIVE or (verb not in BODILY and not first_person) or QUESTION.match(self.bare):
+            return None
+        if re.match(r"^(?:sit|stand|lie|eat|taste|write|draw|sleep|look|walk|run|buy|order|pay|pick|sign|start|finish|read|check|see|show|take|carry)\b", t) and (
+                verb not in BODILY or re.fullmatch(r"(?:sit|stand|lie|eat|carry|taste)(?: down| here| still| there| for .*| with .*| quietly.*| noodles?.*| something.*| food.*| breakfast| lunch| dinner)?", t)):
+            return None
+        if self.offer(t, None, 0.6)[1]:
+            return None
+        p, marked = self.find_person(rest)
+        thing = deeds.find_thing(self.g.eng, rest) if rest else None
+        gone = deeds.names_missing_thing(self.g.eng, rest) if not p and rest else None
+        if gone and (verb in BODILY or first_person):
+            return self.fail(f"There is no {gone} here.")
+        if verb not in BODILY and not p and not thing:
+            return None
+        if verb.endswith("ed") and verb not in ("need", "shed", "feed"):
+            return None
+        return self.do("deed", kind="odd", verb=verb, phrase=self.second(f"{verb} {marked}".strip()), **({"ref": p["ref"]} if p else {}), **({"thing": rest} if thing and not p else {}))
+
+    def second(self, text: str) -> str:
+        """'my own words about me' as the game would tell them back."""
+        for a, b in (("myself", "yourself"), ("my", "your"), ("me", "you"), ("i'm", "you're"), ("i", "you")):
+            text = re.sub(rf"\b{a}\b", b, text)
+        return text
+
+    def low_label(self, p: dict[str, Any]) -> str:
+        return p["label"] if p["met"] else p["label"][:1].lower() + p["label"][1:]
+
+    def lying_about(self) -> list[str]:
+        from methuselah.improvise import _seed_world_objects
+
+        here = self.s["place"]["id"]
+        return [str(o["label"]) for _s, o in sorted(_seed_world_objects(self.g.eng.conn).items()) if o["holder_id"] == here and not o.get("requires_fact")][:3] or ["stool", "lamp"]
+
+    def who(self, why: str, kind: str, verb: str, phrase: str, **extra: str) -> dict[str, Any]:
+        """Ask which of the people here is meant."""
+        if not self.s["people"]:
+            return self.fail("There is nobody here to do that to.", [self.go_choice(p) for p in self.s["place"]["exits"]])
+        return self.fail(why, [{"text": upper(f"{verb} {self.low_label(p)}"), "cmd": {"do": "deed", "kind": kind, "verb": verb, "ref": p["ref"], "phrase": phrase, **extra}}
+                               for p in self.s["people"]])
+
     def r_ask(self, t: str) -> dict[str, Any] | None:
         m = re.match(r"^(ask|tell|talk|speak|chat|greet|say hello|say hi|hello|hi|hey|good morning|good evening|thank|thanks|joke|comfort|sit with|sit quietly|"
-                     r"invite|threaten|insult|question|say)\b(.*)$", t)
+                     r"invite|insult|question|say)\b(.*)$", t)
         if not m:
             return None
         verb, rest = m.group(1), m.group(2).strip(" ,")
@@ -409,7 +658,7 @@ class Parser:
                 p, tail = now, rest
         if p is None:
             return self.no_one("", self.s["people"] if len(self.s["people"]) > 1 else [])
-        acts = {"comfort": "comfort", "sit with": "sit_quietly", "sit quietly": "sit_quietly", "invite": "invite", "threaten": "threaten", "insult": "insult"}
+        acts = {"comfort": "comfort", "sit with": "sit_quietly", "sit quietly": "sit_quietly", "invite": "invite", "insult": "insult"}
         if verb in acts:
             return self.talk(p, self._tail_raw(tail), acts[verb])
         if verb in ("greet", "say hello", "say hi", "hello", "hi", "hey", "good morning", "good evening", "thank", "thanks"):
@@ -568,7 +817,7 @@ class Parser:
         return self.fail(f"There is no {word} for you here.", [{"text": "See courses and teachers", "open": "work"}])
 
     def r_work(self, t: str) -> dict[str, Any] | None:
-        if not re.match(r"^(?:work|start work|get to work|take|accept|do the|sign up|sign on|apply|pick up|start)\b", t):
+        if not re.match(r"^(?:work|start work|get to work|take|accept|do the|sign up|sign on|apply|pick up|start)\b", t) or re.match(r"^i work\b", self.bare):
             return None
         jobs = ("work", "ship")
         if self.s.get("shift") and re.fullmatch(r"(?:work|start work|get to work|keep working|work my shift)", t):
@@ -627,6 +876,8 @@ class Parser:
                 return self.talk(p, self._tail_raw(tail) if tail else "hello")
         if QUESTION.match(self.bare) and self.s["people"]:
             return None
+        if re.match(r"^i (\w+)", self.bare) and self.bare.split()[1] in STATIVE - {"want", "need", "take", "get"}:
+            return None  # something about themselves, and so something said
         pid, _ = self.place(t)
         if pid and _score(words_of(t), " ".join(x["name"] for x in self.places() if x["id"] == pid) + " " + " ".join(PLACE_WORDS)) >= 0.99:
             return self.do("move", place=pid)
@@ -657,8 +908,10 @@ class Parser:
                                                       for p in self.s["people"]])
             return self.fail("There is nobody here to ask.", [self.go_choice(p) for p in self.s["place"]["exits"]])
         away = self.job_elsewhere(t)
-        if away:
+        if away and not re.match(r"^(?:i|you|my|your)\b", self.bare):
             return away
+        if re.match(r"^(?:i|you|my|your|we)\b", self.bare) and len(self.bare.split()) > 1:
+            return self._speak(self.raw)
         return self.fail(f"I did not understand \u201c{self.raw}\u201d. Did you mean one of these?")
 
 
