@@ -79,6 +79,18 @@ From research/07c-trade-and-company-rule.md.
 - **An embargo fails at its weakest member.** Prussian towns stayed out of the 1388 embargo and won special trading terms. If Ceres ever cuts off water, somebody will be offered a private deal.
 - **Paying people to leave.** Norilsk's renewal plan has money set aside for moving citizens away. A company that offers you a ticket out is telling you something about the future.
 
+### The families pay for the games
+
+(Kash) The ultra-wealthy families splurge, and Ceres needs them to. They are close to Roman senators: they sponsor big events and games, and that spending keeps the economy moving.
+
+Proposed ways this works:
+- **They spend because their rivals do.** Giving is how a family gets a name, a following and weight in the council. A family that stops giving is talked about, then forgotten.
+- **The crowd expects it.** A generous year sets next year's floor. Cutting back is read as weakness or contempt.
+- **Some ruin themselves.** A family can borrow to put on games it cannot afford. When it fails, a company buys the debt and gets the vote with it. This is one way serious families turn into checked-out ones.
+- **The money lands on real people.** Riggers, cooks, performers, athletes, costume makers, bookmakers, medics, cleaners and the noodle counter by the arena all get paid. A festival is the best week of the year for a newcomer looking for work.
+- **It buys quiet.** Games in a hungry year can calm people, or insult them. Both should be able to happen.
+- **Players can use it.** Compete, cater, bet, fix a match, build the stage, or sponsor one small event and be noticed by people who matter.
+
 ## How the world starts
 
 (Kash) The world opens in a stable state, or nearly so. We watch what players do to it. There are no tracks to follow. If the game grows, players should be able to run for office and take over the government by means that already exist in the world.
