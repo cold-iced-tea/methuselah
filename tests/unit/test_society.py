@@ -629,8 +629,11 @@ class TestSocietySFCAndScale(unittest.TestCase):
         council = sim.employers["ceres-council"]
         # Give air plant huge idle cash far above 3 months payroll with zero net profit
         sim._transfer("america", air.id, 400_000_000, "test-air-excess")
+        if air.debt > 0:
+            sim._repay_loan_principal(air.id, air.bank_id, air.debt)
         c_before = council.cash
-        air.revenue_month = air.cost_month = 0
+        air.revenue_month = air.depreciation_per_day * 30
+        air.cost_month = 0
         sim._run_monthly_accounting_and_dividends()
         # Council (100% owner of air plant) receives returned idle cash instead of leaving it trapped
         self.assertGreater(council.cash, c_before)

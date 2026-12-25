@@ -2816,12 +2816,12 @@ class Simulation:
                 # Deduct real monthly capital depreciation before profit tax & cash dividends
                 depr_mo = e.depreciation_per_day * 30
                 net -= depr_mo
-                # Real depreciation reserve funds replacement capital & debt retirement (never traps cash idle forever!)
+                # Real depreciation reserve funds replacement capital ONLY out of healthy surplus (never starves working capital!)
                 payroll_mo = max(1, e.staff * e.wage * 26)
-                reserve_cash = max(e.overhead_per_day * 45, (payroll_mo * 3) // 2)
-                if depr_mo > 0 and e.cash > reserve_cash and e.kind not in ("council", "registry") and e.id != "ring-builders":
-                    rep_budget = min(depr_mo, (e.cash - reserve_cash) // 2)
-                    if rep_budget >= 50_000 and (e.equipment_health < 98 or e.fixed_capital < max(1, e.staff * 12_000)):
+                reserve_cash = max(e.overhead_per_day * 60, payroll_mo * 2)
+                if depr_mo > 0 and net >= 0 and e.cash > reserve_cash and e.kind not in ("council", "registry") and e.id != "ring-builders":
+                    rep_budget = min(depr_mo // 2, (e.cash - reserve_cash) // 4)
+                    if rep_budget >= 50_000 and (e.equipment_health < 94 or e.fixed_capital < max(1, e.staff * 10_000)):
                         rep_dst = "repair-yard" if e.id != "repair-yard" else "ring-builders"
                         if self.employers[rep_dst].status != "failed":
                             spent_r = self._transfer(e.id, rep_dst, rep_budget, "capex-replacement")
@@ -2830,19 +2830,20 @@ class Simulation:
                                 e.equipment_health = min(100, e.equipment_health + 2)
                                 self.employers[rep_dst].revenue_month += spent_r
                                 self.v2_inv_month += spent_r
-                # Retire debt out of idle cash well above 2 months payroll
-                if e.debt > 0 and e.cash > payroll_mo * 2 and e.kind != "council":
-                    pay_d = min(e.debt, (e.cash - payroll_mo * 2) // 4)
+                # Retire debt out of idle cash well above 2.5 months payroll when profitable
+                if e.debt > 0 and net >= 0 and e.cash > (payroll_mo * 5) // 2 and e.kind != "council":
+                    pay_d = min(e.debt, (e.cash - (payroll_mo * 5) // 2) // 4)
                     if pay_d > 0:
                         self._repay_loan_principal(e.id, e.bank_id, pay_d)
             e.profit_month = net
             e.revenue_month = e.cost_month = 0
-            # Owners also return truly idle cash above 3 months payroll (stops 900M dead cash at air plant/schools/comms!)
+            # Owners only draw idle cash above 4 months payroll from debt-free, non-loss-making firms
+            # (stops dead cash piling up at air plant/schools/belt-works WITHOUT starving vital firms!)
             excess_cash_div = 0
-            if self.is_v2 and e.kind not in ("council", "registry") and e.staff > 0:
-                three_mo = e.staff * e.wage * 78 + e.overhead_per_day * 90
-                if e.cash > three_mo:
-                    excess_cash_div = (e.cash - three_mo) // 8
+            if self.is_v2 and e.kind not in ("council", "registry") and e.staff > 0 and e.debt == 0 and net >= 0:
+                four_mo = e.staff * e.wage * 104 + e.overhead_per_day * 120
+                if e.cash > four_mo:
+                    excess_cash_div = (e.cash - four_mo) // 10
             if net <= 0 and excess_cash_div <= 0:
                 continue
             if net > 0 and e.kind not in ("council", "registry", "air"):
@@ -4490,14 +4491,18 @@ class Simulation:
                 ring_rent_mo = self.rent_by_ring.get(ring_name, 5) * 30
                 if (p.money + p.deposit) < cap + ring_rent_mo:
                     continue
-                same_in_ring = sum(1 for e in open_same if PLACE_RING.get(e.place, "inner") == ring_name)
+                same_in_ring = [e for e in open_same if PLACE_RING.get(e.place, "inner") == ring_name]
                 if existing >= 2:
                     avg_prof = sum(e.profit_month for e in open_same) / existing
-                    # Only enter if existing peers earn positive profit OR this ring still has unmet crowd demand
-                    if avg_prof <= 0 and ring_pop.get(ring_name, 0) // max(1, same_in_ring) < 35_000:
+                    ring_avg_prof = (sum(e.profit_month for e in same_in_ring) / len(same_in_ring)) if same_in_ring else avg_prof
+                    # Recent closures in this trade warn off prospective founders
+                    recent_fails = sum(
+                        1 for vid, (_fd, fail_d) in self.v2_venture_log.items()
+                        if fail_d > 0 and self.day - fail_d <= 180
+                    )
+                    if avg_prof <= 200 or ring_avg_prof <= 0:
                         continue
-                    # Crowding discourages blind copies even when peers break even
-                    crowd_factor = max(0.08, min(1.0, 22_000.0 / max(1.0, (same_in_ring + 1) * 1800.0)))
+                    crowd_factor = max(0.03, min(1.0, 1.0 / (1.0 + len(same_in_ring) * 0.65 + recent_fails * 0.15)))
                 else:
                     crowd_factor = 1.0
             else:
