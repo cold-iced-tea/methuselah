@@ -92,12 +92,13 @@ Ceres and Vesta drift between close neighbors and opposite sides of the Sun abou
 
 (Kash) Mars is the natural focus of the space race, so even small powers tried to get in, and it is the most multicultural place off Earth. India is there in a big way. Kash wants a fusion of Indian and southern Texan culture, in the spirit of The Expanse. Arabs, Indians, Americans, Chinese and Indonesians all have a real presence. The Japanese keep a few sparse, autonomous stations of their own.
 
-(Kash) Mars has no government. It is the Wild West: lawless, crazy, posses, space cowboys.
+(Kash) No body rules the planet. Nobody tells the Japanese, the Indians or the Texans what to do, and rules are regional. Much of Mars is lawless: tiny outpost towns trying to get rich or die trying, with posses and space cowboys. There are also bigger, more civilized places, such as corporate campuses and national projects like the Japanese stations. Those should feel very different from the outposts.
 
 Proposed:
-- No treaty and no courts. The only thing close to a law is custom: nobody touches another town's air. Break it and every town rides after you.
-- Order is whatever people can hire or raise: a town marshal, a company's gunmen, a posse, a bounty.
-- A claim is yours while you can hold it.
+- Three kinds of place. **Enclaves** (campuses and national projects) are safe, orderly and strict, with their own rules and guards. **Regional towns** have local custom, a marshal and some courts. **Outposts** have whatever their people can enforce.
+- An enclave's rules stop at its airlock. Between places there is no law.
+- One custom holds nearly everywhere: nobody touches another town's air.
+- In the outposts, order is a marshal, hired guns, a posse or a bounty, and a claim is yours while you can hold it.
 
 Also proposed: The merging of American and stranded Chinese towns becomes one local story among several. The Indian-Texan culture needs its own history, place names and speech, not a copy of The Expanse.
 
