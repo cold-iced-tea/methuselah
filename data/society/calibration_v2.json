@@ -34,7 +34,7 @@
     "robot_working_hours_per_day": {"value": 20.0, "unit": "hours/day", "low": 16.0, "high": 22.0, "source": "docs/research/04-work-and-robots.md (unchecked; ~2.5 eight-hour shifts/day)", "status": "guess"}
   },
   "productivity": {
-    "power_units_per_worker_day": {"value": 300.0, "unit": "units/worker/day", "low": 200.0, "high": 600.0, "source": "Derived ~21% reserve margin at ~4.8k opening staff over ~1.19M/d port-economy load (docs/research/04-work-and-robots.md)", "status": "derived"},
+    "power_units_per_worker_day": {"value": 270.0, "unit": "units/worker/day", "low": 200.0, "high": 600.0, "source": "Derived ~25% reserve at 4.8k staff over ~1.04-1.19M/d load (docs/research/04-work-and-robots.md)", "status": "derived"},
     "power_workers_per_mw": {"value": 0.85, "unit": "workers/MW", "low": 0.5, "high": 1.2, "source": "docs/research/04-work-and-robots.md (unchecked; nuclear/utility O&M benchmark)", "status": "guess"},
     "water_tonnes_per_worker_day": {"value": 48.0, "unit": "tonnes/worker/day", "low": 29.0, "high": 82.0, "source": "docs/research/04-work-and-robots.md (unchecked; U.S. coal avg 54 t/shift, range 29-82; 30k*48=1.44M t/d covers 1.02M water + 0.28M propellant feedstock)", "status": "guess"},
     "propellant_tonnes_per_worker_day": {"value": 16.0, "unit": "tonnes/worker/day", "low": 5.0, "high": 80.0, "source": "Derived automated electrolysis capacity (5k*16=80k t/d covers 55k calling-fleet demand w/ headroom)", "status": "derived"},
@@ -104,8 +104,8 @@
     "migration_dep_unemp_min": {"value": 0.110, "unit": "unemp_rate", "low": 0.06, "high": 0.15, "source": "Labor-force unemployment rate threshold for departures", "status": "guess"},
     "migration_arr_unemp_slope": {"value": 0.030, "unit": "rate_per_gap", "low": 0.01, "high": 0.08, "source": "No source opened", "status": "guess"},
     "migration_dep_unemp_slope": {"value": 0.018, "unit": "rate_per_gap", "low": 0.005, "high": 0.05, "source": "No source opened", "status": "guess"},
-    "founder_savings_min": {"value": 7000, "unit": "scrip", "low": 3000, "high": 15000, "source": "Derived (~100d buffer for small-business entry)", "status": "derived"},
-    "founder_startup_capital": {"value": 5400, "unit": "scrip", "low": 2200, "high": 12000, "source": "Derived (~77d wage+overhead runway so weak stalls fail and viable ones survive)", "status": "derived"},
+    "founder_savings_min": {"value": 13000, "unit": "scrip", "low": 3000, "high": 20000, "source": "Derived (~5.5 mo buffer for small-business entry)", "status": "derived"},
+    "founder_startup_capital": {"value": 10800, "unit": "scrip", "low": 2200, "high": 18000, "source": "Derived (~4.5 mo wage+overhead runway so viable stalls survive slow ramps)", "status": "derived"},
     "founder_cooldown_days": {"value": 365, "unit": "days", "low": 180, "high": 730, "source": "No source opened", "status": "guess"},
     "bulk_voyage_delay_prob": {"value": 0.08, "unit": "probability/voyage", "low": 0.02, "high": 0.20, "source": "No source opened", "status": "guess"},
     "equipment_wear_shock_prob_monthly": {"value": 0.07, "unit": "probability/month", "low": 0.02, "high": 0.20, "source": "No source opened", "status": "guess"}

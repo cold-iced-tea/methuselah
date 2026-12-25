@@ -1892,7 +1892,7 @@ class Simulation:
                     # Full normal cost over effective full-price equivalent units (port/shore/air pay full; hh pays 1/2)
                     tc = self.v2_trailing_cost_day.get("ceres-power", 0)
                     eff_u = max(1, int(norm_p * 0.85))
-                    pw_g.unit_cost = max(2, (tc + eff_u // 2) // eff_u) if tc > 0 else pw_g.unit_cost
+                    pw_g.unit_cost = max(4, (tc + eff_u // 2) // eff_u) if tc > 0 else pw_g.unit_cost
                 else:
                     pw_g.unit_cost = max(1, (pw_emp.staff * pw_emp.wage + pw_emp.depreciation_per_day + pw_emp.overhead_per_day) // norm_p + 4)
 
@@ -3069,7 +3069,8 @@ class Simulation:
                 if e.id == "ceres-council":
                     self.council_defaults_total += 1
                     self._write_off_loan(e.id, bank.id, max(1, e.debt // 20))
-                    self.tax_rate_income_bps = min(1600, self.tax_rate_income_bps + 100)
+                    tax_cap = 2400 if self.is_v2 else 1600
+                    self.tax_rate_income_bps = min(tax_cap, self.tax_rate_income_bps + 100)
                     self._emit("failure", e.place, [], [e.id, bank.id], f"Ceres Council defaulted on debt service to {bank.name}; taxes raised.")
                 else:
                     e.debt_defaults += 1
@@ -3434,8 +3435,14 @@ class Simulation:
             payroll_mo = max(1, e.staff * e.wage * 26)
             runway_days = e.cash / max(1, e.staff * e.wage) if e.staff > 0 else 999.0
             if openings == 0 and e.id != "hiring-hall" and e.profit_month > payroll_mo // 3 and e.kind in ("refinery", "power", "vats", "yard", "port", "clinic", "housing"):
-                e.target_staff = int(e.target_staff * 1.006) + (1 if e.target_staff < 200 else 0)
-            # Hiring hall scales from rolling cargo handled (floored sensibly for port hub staffing)
+                # Expand faster when a utility's own good is running low (real capacity investment!)
+                u_short = False
+                if self.is_v2 and e.id in ("ceres-power", "occator-refinery"):
+                    ug = self.goods["power"] if e.id == "ceres-power" else self.goods["propellant"]
+                    u_short = ug.stock < max(1, int(ug.used_per_day * ug.target_days * 0.85))
+                grow_m = 1.04 if u_short else 1.006
+                e.target_staff = int(e.target_staff * grow_m) + (1 if e.target_staff < 200 else 0)
+            # Hiring hall scales from rolling cargo handled; Occator keeps baseline surge crew for fuel waves
             if e.id == "hiring-hall":
                 if self.is_v2:
                     hh_scale = max(0.35, self.port_state.traffic_scale * self.port_state.avg_traffic_share())
@@ -3443,6 +3450,9 @@ class Simulation:
                 else:
                     e.target_staff = max(e.min_staff, int(self.hh_cargo_ewma / float(self.cal["productivity"]["hiring_cargo_equiv_per_worker_day"]["value"])))
                 self.hh_cargo_revenue_month = 0
+            elif self.is_v2 and e.id == "occator-refinery" and e.status == "open":
+                occ_floor = int(self.expected_population * 0.003 * max(0.5, self.port_state.traffic_scale * self.port_state.avg_traffic_share()))
+                e.target_staff = max(e.target_staff, occ_floor)
             # Raise wages when short-staffed OR (v2) when profitable and flush with idle cash!
             # (small non-cohort desks like deck-housing won't compound wages forever on 1 missing clerk!)
             hirable_cohort = e.id in TRADE_TO_EMPLOYER.values()
@@ -4696,16 +4706,19 @@ class Simulation:
                     continue
                 same_in_ring = [e for e in open_same if PLACE_RING.get(e.place, "inner") == ring_name]
                 if existing >= 2:
-                    avg_prof = sum(e.profit_month for e in open_same) / existing
-                    ring_avg_prof = (sum(e.profit_month for e in same_in_ring) / len(same_in_ring)) if same_in_ring else avg_prof
-                    # Recent closures in this trade warn off prospective founders
+                    # Use median profit (avoids survivor bias from 1-2 booming incumbents!)
+                    # and count recent failures in the SAME kind so founders heed local losses.
+                    s_profs = sorted(e.profit_month for e in open_same)
+                    med_prof = s_profs[len(s_profs) // 2]
+                    rs_profs = sorted(e.profit_month for e in same_in_ring) if same_in_ring else s_profs
+                    ring_med_prof = rs_profs[len(rs_profs) // 2]
                     recent_fails = sum(
                         1 for vid, (_fd, fail_d) in self.v2_venture_log.items()
-                        if fail_d > 0 and self.day - fail_d <= 180
+                        if fail_d > 0 and self.day - fail_d <= 365 and self.employers.get(vid) and self.employers[vid].kind == kind
                     )
-                    if avg_prof <= 200 or ring_avg_prof <= 0:
+                    if med_prof <= 300 or ring_med_prof <= 0 or recent_fails >= 3:
                         continue
-                    crowd_factor = max(0.03, min(1.0, 1.0 / (1.0 + len(same_in_ring) * 0.65 + recent_fails * 0.15)))
+                    crowd_factor = max(0.03, min(1.0, 1.0 / (1.0 + len(same_in_ring) * 0.85 + recent_fails * 0.45)))
                 else:
                     crowd_factor = 1.0
             else:
@@ -4768,10 +4781,18 @@ class Simulation:
                 demand_d = max(1, int(demand_d * 0.30))
             ratio = (effective_stock / demand_d) / max(1, target_cover_days)
             if ratio < 0.85:
-                # Only raise markup when supply is genuinely short (no runaway loop on empty pipeline)
-                g.markup_bps += (120 if ratio < 0.45 else 45)
+                # Raise markup when supply is genuinely short; regulated utility eases hikes once profitable & flush
+                step = 120 if ratio < 0.45 else 45
+                if self.is_v2 and gid == "power" and g.markup_bps >= 3500:
+                    pe = self.employers.get("ceres-power")
+                    if pe and pe.cash > pe.staff * pe.wage * 60:
+                        step = 10
+                g.markup_bps += step
             elif ratio > 1.15:
                 g.markup_bps = max(300, g.markup_bps - (140 if ratio > 1.45 else 70))
+            elif self.is_v2 and gid == "propellant" and ratio >= 0.90 and self.port_state.rival_fuel_pressure > 0.005:
+                # Ships are leaving for the rival fuel stop while tanks are full: trim boom-peak markup!
+                g.markup_bps = max(1200, g.markup_bps - 110)
             if g.markup_bps > g.peak_markup_bps:
                 g.peak_markup_bps = g.markup_bps
             base_cost = g.unit_cost if g.unit_cost > 0 else g.import_price
