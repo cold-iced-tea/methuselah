@@ -88,6 +88,12 @@ Roughly 12 million people live off Earth.
 
 Ceres and Vesta drift between close neighbors and opposite sides of the Sun about every 17 years, Ceres and Mars about every 3.
 
+### The wider map and its tone
+
+(Kash) The major places are Earth, the Moon, Mars and the Lagrange points around Earth and the Moon, and Kash likes Vesta. There must be room for many small independents. Asteroids with extraordinary minerals should be powerful independents run as company towns. Something near the Sun may exist if it is reasonable. The tone is "believable but insane": wild governments and ideologies, grounded in real politics, such as a fully digitized mechanist society or old-school communists on the Moon at war with ex-European fascists. Inspirations are Hearts of Iron IV, Terra Invicta for which places matter strategically, and a game Kash calls "Solar Nations 2" (title not confirmed).
+
+Proposed: Mercury's shadowed polar craters are the settlement near the Sun, since they hold ice beside strong sunlight. Research questions are in research-questions.md.
+
 ### Mars
 
 (Kash) Mars is the natural focus of the space race, so even small powers tried to get in, and it is the most multicultural place off Earth. India is there in a big way. Kash wants a fusion of Indian and southern Texan culture, in the spirit of The Expanse. Arabs, Indians, Americans, Chinese and Indonesians all have a real presence. The Japanese keep a few sparse, autonomous stations of their own.
