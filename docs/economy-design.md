@@ -575,3 +575,63 @@ Current `PARTNER_VOYAGE` times remain **unchanged** in code pending Kash's decis
 - **Wealth concentration (`top10 = 0.91–0.93`, `sh_avg = 135k–316k` vs `ns_avg = 982–1,542`):** Founding families collect dividends, water royalties, and civic share grants while corporate profit tax drops to `8.5%` under proxy-company patronage.
 - **Bilateral partner clearing:** Total `In/Out` nearly balances (`88–92B / 87–91B`), but individual pairs still drift (`america +4.2 to +14.8B`, `earth_rest -8.0 to -8.2B`, `belt -5.6 to -6.6B`, `mars -7.3B to +14.9B`).
 - **Cohort quits (`0.20–0.26%/mo`):** Limited by requiring an open higher-paying seat (`staff < target_staff`).
+
+---
+
+## 15. Individual Lives, the Slide, and Scaling Fix (`5f21d25`, `e728fff`)
+
+### A. Root Faults Fixed (Part B & C — commit `5f21d25`)
+1. **`init_partners` `1.9166×` scaling bug:** `methuselah/society/economy.py` scaled partner demand/clearing by `rext_total / 2_125_000_000.0` (a v1 constant) instead of `pop_ratio`. At 1.5M residents in v2 (`rext_total = 4.07B`), Mars propellant demand became `532,801` t/d instead of `278,000` t/d (`1.92×`), draining propellant stock to `0.0d` cover while inflating Occator exports, Year-1 `top_tenth_share` (`0.47 → 0.76`), and founding-family dividends (`8–14B/yr`). Passing `scale_override=pop_ratio` in v2 aligns runtime partner flows with `data/society/calibration_v2.json` and `methuselah/society/audit.py`.
+2. **Bank-funded `capex-expansion` → dividend loop:** Deducted `depreciation_per_day * 30` before `corp-tax` and dividends, and bounded `capex-expansion` borrowing to `2×` monthly depreciation and `40%` LTV. Ten-year loans dropped from `23.6–29.7B` to **`3.48–5.73B`** (opened `5.56B`).
+3. **Export shortage flag & `d120` cover:** `_dispatch_export` now sets `g.shortage_today = True` when `taken < qty`. Day-120 cover on all 6 seeds is now **`13.91–14.13d` water (`0` short)** and **`13.56–14.34d` propellant (`0` short)**.
+4. **Council bloc weights:** Removed the free `+0.18` corporate bonus, weighted checked-out non-serious direct holders by turnout (`0.20` quiet / `0.70` when air `< 90` or emergency levy), and reduced wealthy proxy signing (`pc >= 6000`) to `0.016 + boredom * 0.55`. Year-1 weights sit close together (`w_fam 0.351`, `w_corp 0.256`, `w_below 0.305`).
+5. **Small-business failures:** Tightened startup capital (`5,400`), overhead (`28/d`), and per-staff seat caps so stalls can fail. Ten-year failure rates moved from `3–8%` to **`26.0–39.8%` Y1 / `29.5–40.9%` Y5** (close to BLS `20.4%` Y1 / `49.4%` Y5).
+6. **Watch default start:** Moved `tools/watch/fishbowl.py` and `tools/watch/fake_station.py` from `2260` to **`2180-08-14T00:00:00Z`** (leaving older campaign content dates unchanged).
+
+### B. Seed 71 Typical Household Trace (Non-Shareholder Employed, Per Worker/Year)
+| Year | `ns_emp` | Payroll | Inc. Tax | Food (`p`) | Rent | Power+Water | `hh-service` | Med+Drugs | Loan Int. | `fam_div` (total) | MedSav |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Y1 | 792,538 | 20,518 | 3,959 (`19.3%`) | 5,432 (`5`) | 3,386 | 1,220 | 6,257 | 579 | 643 | 3,296M | 1,303 |
+| Y5 | 742,861 | 20,304 | 3,918 (`19.3%`) | 6,585 (`6`) | 3,249 | 1,593 | 5,067 | 370 | 859 | 3,273M | 330 |
+| Y10 | 716,060 | 20,008 | 4,360 (`21.8%`) | 6,223 (`5`) | 2,909 | 1,537 | 4,719 | 404 | 940 | 2,274M | 33 |
+
+*(Paid to: `ceres-council`, `ceres-vats`, `ring-housing`/`deck-housing`, `ceres-power`/`occator-refinery`, ordinary sector firms, `clinic-spinning-ward`/Europe/America, and `ceres-credit`/`usna-finance`. Dependents share earners' income inside `household-support` (`4.6–5.1B/yr`). With the accidental `1.92×` export windfall removed, the remaining slide is a real structural squeeze: rising food/utility prices, `2.3–3.3B/yr` dividends going to `60k` founding shareholders, and Council raising income tax toward `21.8%` to defend its 3-month reserve.)*
+
+### C. Six-Seed × Ten-Year Results (`residents=5,000`, incl. unseen seeds `83`, `89`; Exact SFC+GIT Balance)
+| Seed | Pop | Emp% | MedSav Y1→Y5→Y10 | Top10 Y1→Y10 | Loans | Air | V_Open/Found | V_Y1 / Y5 | VitalR | BankR | Council | In/Out (B) | Council Events |
+|---:|---:|---:|---|---|---:|---:|---:|---|---:|---:|---:|---:|---|
+| 2 | 1,437,196 | 53.2% | `1,307→95→21` | `0.613→0.933` | 4.18B | 100.0 | 68/101 | 30.7% / 33.3% | 2 | 0 | 301M | 49.3/44.6 | `tax-hike: 17` |
+| 71 | 1,437,829 | 53.8% | `1,303→330→33` | `0.654→0.922` | 5.73B | 100.0 | 69/103 | 33.0% / 33.0% | 0 | 0 | 608M | 51.2/44.8 | `tax-hike: 5` |
+| 72 | 1,396,207 | 43.3% | `1,317→194→4` | `0.626→0.986` | 4.09B | 100.0 | 68/96 | 26.0% / 29.5% | 4 | 1 | 5M | 45.0/44.0 | `tax-hike: 15` |
+| 73 | 1,432,523 | 53.1% | `1,307→62→22` | `0.665→0.896` | 3.70B | 100.0 | 69/102 | 31.4% / 32.4% | 2 | 0 | 652M | 51.6/45.2 | `tax-hike: 8` |
+| 83* | 1,371,003 | 43.9% | `1,278→324→3` | `0.636→0.972` | 3.48B | 100.0 | 68/113 | 39.8% / 40.9% | 8 | 1 | 5M | 43.2/42.2 | `tax-hike: 18` |
+| 89* | 1,443,086 | 52.7% | `1,298→122→18` | `0.632→0.927` | 4.76B | 100.0 | 68/101 | 32.7% / 32.7% | 0 | 0 | 605M | 51.0/45.6 | `tax-hike: 12` |
+
+*(\*Unseen seeds not used during diagnosis.)*
+
+### D. Individual Lives (Part A — commit `e728fff`)
+- **Timing:** `180d @ 5,000` residents runs in **`11.43s`** (baseline `~10.5s`, zero model calls).
+- **Skill & Certificates:** Diminishing-return EVE/RuneScape climb mostly from doing the job, boosted by the highest-skilled coworker at the same employer (pre-indexed daily in O(N)). Apprenticeships run **35–56 days alongside work** (pay no longer blocked), add modest skill (`+28..42` before damping), and issue separate `certs` (`apprentice`/`journeyman`, `1,647` earned in seed 71 Year 1). `_pick_training_skill` picks a trade from the current job, a tied person's employer, existing craft, or best opening.
+- **Real state-changing turns only** (`choices_total`, `MAX_CHOICES_PER_PERSON = 32`): hired/switched, laid off, quit, promoted/raise, moved home, borrowed/missed payment/defaulted/repaid at a named bank, study/cert, skill milestones (`200/400/600/800`), family/patron/creditor/neighbor tie transfers & trust friction, partnerships formed/ended, children/dependents. Generated residents receive lightweight deterministic ties while authored ties on all 29 written residents remain intact.
+- **1-Year Choice-Count Distribution (`5,000` individuals):**
+  | Seed | `0` | `1–2` | `3–5` | `6–10` | `11+` | Mean | Median | P90 | Max | Changed Emp |
+  |---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+  | 71 | 338 | 2,143 | 1,917 | 594 | 8 | 2.94 | 3 | 6 | 14 | 1,580 |
+  | 2 | 235 | 1,914 | 2,127 | 715 | 9 | 3.22 | 3 | 6 | 12 | 1,509 |
+  | 72 | 249 | 1,945 | 2,080 | 716 | 10 | 3.20 | 3 | 6 | 13 | 1,511 |
+  *(Seed 71 categories: `illness: 3,891`, `study/cert: 3,410`, `skill_milestone: 2,782`, `moved_home: 1,781`, `hired/switch: 1,646`, `promoted: 719`, `tie_action: 251`, `other/owner-draw: 173`, `missed_payment: 23`, `child: 17`, `laid_off: 4`.)*
+- **First Five Individuals by Sorted ID (Seed 71, 1 Year — not hand-picked):**
+  1. `adaeze-rao` (`choices_total=1`): `occator-refinery`, savings `$1,850 → $10,515`, `zero-g-rigging 0 → 223` (hit 200 on day 329, guided by Rania Toumani).
+  2. `amara-ndiaye` (`choices_total=0`): `amara-couriers`, savings `$210 → $6,234`, `courier-craft 420 → 473`.
+  3. `captain-oyelaran` (`choices_total=0`): `shipping-lines`, savings `$410 → $1,438`, `zero-g-rigging 420 → 429`.
+  4. `chidi-okonkwo` (`choices_total=11`): `hiring-hall`, savings `$2,150 → $1,135,292` (owner draws from Dock Hiring Hall), 3 illnesses, `cargo-handling 0 → 211` (hit 200 on day 346, guided by Aditi Rajan).
+  5. `daria-osei` (`choices_total=0`): `shipping-lines`, savings `$910 → $2,182`, `zero-g-rigging 0 → 25`.
+  *(Also checked `tunde-bhatt`: `choices_total=0` in Y1; `hiring-hall`, savings `$145 → $9,276`, authored ties intact.)*
+
+### E. What Still Misses
+- **Median savings & tail seeds (`72`, `83`):** After removing the `1.92×` partner bug, ordinary `med_sav` slides to `3–33` by Y10, and seeds `72` & `83` fall to `43–44%` employment with `council = 5M`, `vitalR = 4–8`, `bankR = 1`.
+- **Council surplus bloc decisions under austerity:** With the `1.92×` export windfall gone, Council stayed below `115%` of its 3-month reserve on all 6 seeds and only emitted `tax-hike` (`5–18` events).
+- **Written residents with `0` logged turns:** Written characters start at `420` skill (far from the `600` milestone) and are excluded from random quits/layoffs, so quiet authored lives (`amara-ndiaye`, `captain-oyelaran`, `daria-osei`, `tunde-bhatt`) can record `0` turns in Year 1.
+- **Individual deaths ("lost someone"):** Not simulated per individual yet (cohort deaths only); omitted rather than writing flavour text without state change.
+- **Bilateral partner clearing:** Total net flow is `+0.96B to +6.37B` over 10 years, while individual partner balances still drift (`america -5.7 to -6.7B`, `belt -2.7 to -3.2B`, `earth_rest -1.7 to -1.8B`, `mars -0.8 to +6.1B`).
+
