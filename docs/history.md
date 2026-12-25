@@ -55,6 +55,19 @@ Earth is not one country (proposed; Kash undecided). The powers share a treaty p
 - A share is a **physical thing**, an old-fashioned certificate you can hold (Kash). It can change hands, and some have been gamed or lost, but parting with one is nearly unthinkable. A family would have to have lost everything (Kash).
 - **The duty clause** (Kash: keep it disputed, and let players settle it). In 2105 every share came with a duty: one shift a month keeping the station alive. It is still law. Checked-out families pay newcomers to work it for them. An old line says whoever does the duty holds the share, and nobody has settled what that means.
 
+### Water built it, the port keeps it
+
+(Kash agreed, 2026-12-24.) Ceres was settled for its ice and grew into the Belt's great port. Water matters as fuel. It is not scarce for drinking.
+
+- **Why ships stop.** Lifting water off Ceres costs very little, because its gravity is so weak. Dry places such as Vesta have no good source nearby.
+- **Why 1.5 million people live here.** Digging ice is mostly machine work. People live from what a port needs: repairs, crews, cargo, credit, insurance, contracts, news, clinics, lodging, and somewhere to spend pay.
+- **Who does not need it.** Mars has its own ice. By my calculation, lifting water from Mars to low orbit takes about 3.6 km/s, and sending it from Ceres to Mars takes about 2.9 km/s and 19 months, before slowing down at the other end. So Mars buys port services, ships and some cargo here, and little water.
+
+What follows (proposed):
+- **The fear.** Other asteroids have ice. If a rival opens a cheaper fuel stop, traffic can move, and Ceres can decline naturally.
+- **The water agreement** is about who fuels the Belt and on what terms, and whether America builds its own stop when it ends in 2181.
+- **Two kinds of rich.** The old families live off water. Newer money lives off the port. High fuel prices suit the first and drive ships away from the second, so they want different things from the council.
+
 ## A merchant republic
 
 (Kash) What's old is new again. Ceres is close to a Florence or a Venice: a merchant republic that runs on patronage, on who you know and how you climb.

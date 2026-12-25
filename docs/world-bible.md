@@ -63,7 +63,7 @@ The cliff: once lifespans stop improving, Earth loses about 2.2bn people in the 
 ### Physical facts
 Gravity about 0.03 g. A day lasts about 9 hours. Sunlight is about an eighth of Earth's. Water ice and salts are plentiful, with bright salt deposits in Occator crater.
 ### Proposal
-- Why settle: water. Ceres sells propellant, air, drinking water and radiation shielding to the whole Belt.
+- Why settle: water, sold as propellant to ships in the Belt. The port that grew around it is now the larger living (see history.md, "Water built it, the port keeps it").
 - (Kash, 2026-12-24) Ceres lives on water, and salvage is how a newcomer gets in. My reasoning, not settled: ice mining is mostly machines, while every wreck is different and needs human judgment.
 - First crews in the 2090s are contract workers for Earth companies. Families follow once spinning residential rings make pregnancy and childhood safer.
 - Founding grievance: the companies charged workers for air. The Air Strike of the 2140s ended it. Breathable air has been a public right since, and the bill is still argued over in every election.
