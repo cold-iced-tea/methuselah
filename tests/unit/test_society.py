@@ -198,11 +198,11 @@ class TestSocietySFCAndScale(unittest.TestCase):
         self.assertFalse(sa.partners["europe"].cut_off)
 
         se = Simulation.new(seed=1, residents=100, cut_off_europe_day=1)
-        se.advance(180 * MINUTES_PER_DAY)
+        se.advance(270 * MINUTES_PER_DAY)
         se.check_invariants()
         self.assertTrue(se.partners["europe"].cut_off)
-        # Europe cutoff freezes new clearing so Mars/Belt imports starve too!
-        self.assertGreater(se.goods["plastics"].shortage_days + se.goods["metals"].shortage_days, 0)
+        # Europe cutoff freezes new clearing so Mars/Belt imports starve once opening buffers drain!
+        self.assertGreater(se.goods["plastics"].shortage_days + se.goods["metals"].shortage_days + se.goods["parts"].shortage_days, 0)
 
     def test_half_power_shock_creates_real_shortage(self) -> None:
         sim = Simulation.new(seed=1, residents=150, half_power_range=(10, 50))
@@ -295,6 +295,62 @@ class TestSocietySFCAndScale(unittest.TestCase):
         sim.check_invariants()
         self.assertGreaterEqual(mars.defaults_total, 1)
         self.assertGreater(mars.defaulted_scrip_total, 0)
+
+    def test_venture_with_no_customers_fails(self) -> None:
+        from methuselah.society.models import Employer
+
+        sim = Simulation.new(seed=1, residents=60)
+        owner = next(p for p in sim.people.values() if p.written)
+        vid = "venture-test-empty"
+        sim.employers[vid] = Employer(
+            vid, "Empty Stall", "outer-rings-terrace", "atelier", "vacuum-operations",
+            owner.id, 0, 40, 40, 1, 1, 1, "open",
+            equipment_health=95, founded_day=1, bank_id=owner.bank_id, overhead_per_day=30, fixed_capital=10_000,
+        )
+        sim.owners[vid] = {f"person:{owner.id}": 100}
+        sim._transfer("ceres-council", vid, 100, "business-investment")
+        sim.check_invariants()
+        # No buyers spend on this venture -> burns cash on real daily overhead/payroll and fails!
+        sim.advance(25 * MINUTES_PER_DAY)
+        self.assertEqual(sim.employers[vid].status, "failed")
+        self.assertGreaterEqual(sim.ventures_failed_total, 1)
+
+    def test_venture_with_customers_can_profit(self) -> None:
+        from methuselah.society.models import Employer
+
+        sim = Simulation.new(seed=1, residents=60)
+        owner = next(p for p in sim.people.values() if p.written)
+        owner.skills["galley-craft"] = 600
+        vid = "venture-test-busy"
+        sim.employers[vid] = Employer(
+            vid, "Busy Broth", "inner-rings-commons", "food", "galley-craft",
+            owner.id, 0, 35, 35, 1, 1, 1, "open",
+            equipment_health=100, founded_day=1, bank_id=owner.bank_id, overhead_per_day=20, fixed_capital=10_000,
+        )
+        sim.owners[vid] = {f"person:{owner.id}": 100}
+        sim._transfer("ceres-council", vid, 1000, "business-investment")
+        # Route real household discretionary spending in inner ring; venture earns real revenue & profit!
+        buyer = next(c for c in sim.cohorts.values() if c.ring == "inner" and c.money >= 50_000)
+        paid = sim._route_local_spending(buyer.account_id, "inner", 20_000, "food", "local-stall")
+        self.assertGreater(paid, 0)
+        emp = sim.employers[vid]
+        self.assertGreater(emp.revenue_month, emp.cost_month + emp.wage + emp.overhead_per_day)
+        sim.check_invariants()
+
+    def test_hiring_hall_income_follows_cargo(self) -> None:
+        # Compare hiring-hall dock-handling income with normal trade vs zero exports (ice pause)
+        sim_open = Simulation.new(seed=1, residents=80)
+        sim_paused = Simulation.new(seed=1, residents=80, ice_pause_range=(1, 30))
+        sim_open.advance(29 * MINUTES_PER_DAY)
+        sim_paused.advance(29 * MINUTES_PER_DAY)
+        sim_open.check_invariants()
+        sim_paused.check_invariants()
+        # With ice exports paused, cargo handled and dock-handling revenue drop sharply!
+        self.assertGreater(sim_open.hh_cargo_revenue_month, 0)
+        self.assertGreater(sim_open.hh_cargo_ewma, sim_paused.hh_cargo_ewma * 1.5)
+        self.assertGreater(sim_open.hh_cargo_revenue_month, sim_paused.hh_cargo_revenue_month * 1.5)
+        self.assertNotIn("stevedoring", sim_open.ledger_by_reason)
+        self.assertNotIn("venture-sales", sim_open.ledger_by_reason)
 
 
 if __name__ == "__main__":

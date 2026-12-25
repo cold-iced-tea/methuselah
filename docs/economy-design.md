@@ -343,3 +343,34 @@ Inside `methuselah/society/` only (do **not** touch campaign engine, `content/`,
 3. Water Agreement confirmed at `100M t/yr` at `18 scrip/t` ending `2181-08-14`.
 4. Vital monopolies restructure (ownership changes hands; may run poorly or halt briefly); ordinary firms can die permanently.
 5. Closed multilateral triangle, carrier-fleet sizing, real light-time step size, unbounded markups, inelastic essential drugs with maker/shipper split, and tested rare paths added above.
+
+---
+
+## 11. Subsidy Removal, Cargo Billing, Market Pricing & Transfer Audit (post-`41fbc7c`)
+
+### Fixes Applied
+1. **Removed `venture-sales` hidden subsidy & 8-venture cap:** Households and B2B firms now route existing discretionary budgets through `_route_local_spending`, split across competing open ventures/firms by **quality** (owner skill × equipment health), **price** (wage vs kind mean), and **location** (ring distance). Ventures with no customers earn `0` and fail. Removed the hardcoded cap of `8` in favor of demand/credit/founder-cooldown gating (failed founders wait 365 days). Removed the `2,500/mo` `owner-draw` cap that trapped hundreds of millions inside `wanjiru-counter` and `emeka-bots`.
+2. **Removed `stevedoring` payroll subsidy:** `hiring-hall` now charges published **`dock-handling`** tariffs strictly for cargo moved: `4 scrip/t` bulk outbound (`water`, `propellant`), `1 scrip/unit` bulk `food`/`medicine`, `4 scrip/unit` `plastics`/`metals`/`parts`, `8 scrip/unit` `chips`/`robots`/`drugs`, and `10,000` per named ship arrival. Lowered `hiring-hall` `min_staff` from `105,000` (`35 * scale`) to `30,000` (`10 * scale`) and tied `target_staff` directly to rolling 30-day cargo (`hh_cargo_ewma / 6.5`).
+3. **Real `parts-upkeep` consumption & fixed `parts` price ratchet:** `occator-refinery`, `ceres-power`, `ring-housing`, and `deck-housing` now actually `_consume_good("parts", ...)` before paying `repair-yard`. `repair-yard` fabricates `30%` of `parts` (complementing `40%` Belt + `30%` Europe imports = `100%`) at marginal cost `0.70*metals + 0.30*power + labor_per_part`, with `min_staff` lowered from `84,000` to `24,000`. Both `_run_imports` and `_update_prices` now share a single `_import_cover_params(gid)` using share-weighted partner voyage lead times (fixing the `49.5d vs 80d` mismatch that ratcheted `parts` from `40 → 110`). Landed import cost now includes `DOCK_IMPORT_TARIFF[gid]`.
+4. **Seed divergence & household response:** Replaced the smooth sine `belt_demand_wave` with an AR(1) random walk (`[0.62, 1.38]`), added stochastic bulk voyage delays (`8%`, `+5..18d`), occasional equipment-wear shocks (`7%/mo`), gentle partner export-price drift (with American `drugs` drifting upward), RNG noise in births/deaths/migration and generational `serious` drift, real-wage emigration sensitivity, and earlier ring downgrade (`pc < rent * 25`, upgrade only at `pc > rent * 120` with wage check). Births enter non-shareholder cohorts so `sh_pop` stays anchored near `60,000` instead of doubling to `120,000`.
+
+### Rent Levels Derived from Wages & Housing Costs
+At 2180 opening, working wages are `36–56 scrip/day` (`6/7` workdays ≈ `31–48` gross/day, `28–44` after 9% income tax). Subtracting essential food (`2 × 6 = 12/day`) and power/water (`~2.7/day`) leaves `13–29/day` for rent, debt, medicine, and savings:
+- Old rents (`17, 14, 29, 80`) took `~50–60%` of after-tax income on Deck/Inner (`17 + 12 + 2.7 = 31.7` vs `~32` net!).
+- New rents (`company-decks: 10` / `deck-1: 9`, `inner: 11`, `middle: 18`, `outer: 46`) sit at `~28–36%` of after-tax worker income and `~30–35%` of shareholder total income (including dividends/royalties). For `ring-housing` (`~241k` staff, `~840k` non-deck tenants), payroll + overhead + depreciation ≈ `13.8 scrip/tenant/day` vs weighted average non-deck rent `~18.5/day`.
+
+### Complete Audit of Remaining Non-Choice / Fixed Transfers
+`stevedoring` and `venture-sales` are **removed (`0` scrip transferred)**. Remaining transfers that deviate from strict buyer-chosen per-unit pricing (including pre-existing ones):
+1. **`council-air-budget`** (`ceres-council → ishaan-air-plant`, `air.staff * air.wage`): computed from the plant's own payroll rather than a per-resident life-support tariff. *(Pre-existing; municipal utility funding.)*
+2. **`service-fee`** (`ceres-council → registry` `2,400`, `port-office → claims` `2,200`, `port-office → courier` `1,800`, `repair-yard → salvage` `2,500`, `occator-refinery → shipping` `3,200`): pre-existing fixed daily retainers (now routed across competing firms of each kind, though the retainer totals are fixed).
+3. **`overhead`** (firm → `port-office`/`ceres-council`, `e.overhead_per_day`): pre-existing fixed berth/deck lease sized to the tenant's `target_staff` (independent of payee cost).
+4. **`berth-fee`** (`america → port-office`, `850` flat per named American ship call) and named-ship **`dock-handling`** (`port-office → hiring-hall`, `10,000` flat per named ship arrival): flat per-call fees rather than per-tonne cargo fees.
+5. **`capex-local`** (firm → `repair-yard`, `min(reinv, e.cash // 8)` from positive profit): profit-share capex allocation (independent of `repair-yard` cost; does not consume goods).
+6. **`bank-payroll`** (bank → first matching cohort, `bemp.staff * bemp.wage * 26`): pre-existing shortcut (currently `0` because banks start with `staff=0`).
+7. **`tri-mars-america` & `tri-belt-earth_rest`**: aggregate multilateral clearing settlements scaled by `credit_tightness()` rather than itemized partner shipments.
+*(Non-goods transfers: `income-tax`, `corp-tax`, `*-dividend`, `owner-draw`, `water-royalty*`, `duty-shift`, `proxy-advance`, `share-sale`, `europe-share-loan`, `bank-recap`, `restructure-recap`, `loan-*`, `deposit-interest`, `europe-credit-interest`, `business-investment`.)*
+
+### Known Remaining Issues (5 Seeds × 10 Years)
+- In seeds where `repair-yard` hits debt overhang before shedding its excess `129k → 24k` mechanics (e.g., seed 1 in the latest 5-seed run), `repair-yard` hits `cash=0` in Y4, freezing `parts`/`chips`/`robots` deposits (`Air=20`, `parts=231`, `robots=764`, `earth_rest=-7.7B`, `In-Out=+9.38B`). In the other four seeds (2–5), `Air` stays at `100` (with seed 2 dipping to `79` in Y4 and recovering to `100` by Y6), `parts` stays `62–83` (34–85% markup), `robots` stays `144–232`, `Emp` stays `75.7–78.8%`, `MedSav` stays `1,234–3,797`, and `hiring-hall` tracks cargo (`107k–240k`).
+- `ring-housing` accumulates `~1.39–1.69B` over 10 years (~`1,650–2,000` scrip per tenant) from retaining `12%` of rent profit.
+- `fcl=0, ruin=0` in these 5 trade-on runs because keeping `sh_pop` anchored near `~55k` and paying real dividends keeps shareholders wealthy (`35k–79k`).
