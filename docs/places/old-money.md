@@ -1,6 +1,6 @@
 # Old money and new money on Ceres
 
-For the people who will build it. Sums are in `tools/port_ledger.py`. G marks a guess.
+For the people who will build it. Sums: `tools/port_ledger.py`. G marks a guess.
 
 **Kash decided (2026-12-25):** The old families own all the water on Ceres, and the city's water bill, about 100 scrip a tonne, is how they collect their income. It is a mild grievance; nobody is hurting for water. New money, new families and cadet branches of old ones are in the port. Some old families work the port too. Most do not, only because of a self-limiting culture about what is proper work for their class. The feel is The Great Gatsby.
 
@@ -28,11 +28,11 @@ That is 10,000 families, some 60,000 people, 4 in 100 residents. Each share also
 | Staff 31,200; duty shifts hired out 15,600 | −46,800 | −46,800 | 0 |
 | **Left** | **−35,100** | **−300** | **+11,700** |
 
-**So yes, some are quietly going broke:** perhaps 1,200 of the 2,000 (G). They borrow against their shares, and at 8% the loans reach half the shares' value in about eight years. One port job would stop it, or a mop and ten duty shifts a month. The first is not done and the second is seen. A great family just balances, until one member starts the American treatment, at 338,000 a year or more.
+**So yes, some are quietly going broke:** perhaps 1,200 of the 2,000 (G). They borrow against their shares, and at 8% the loans reach half the shares' value in about eight years. One port job would stop it, or a mop and ten duty shifts a month. The first is not done and the second is seen. A great family just balances, until one member starts the American treatment (338,000 a year or more).
 
 ## The rule: a pressure, never a ban
 
-No law, lock or contract refuses port work. Proper work is water, records, teaching, medicine, the law, the council, and one's own duty shift. Owning part of a ship is fine. **Being seen to be paid by the hour is not.**
+No law, lock or contract refuses port work. Proper work is water, records, teaching, medicine, the law, the council, and one's own duty shift. **Being seen to be paid by the hour is not.**
 
 | What it touches | Who notices, and how | What changes |
 |---|---|---|
@@ -42,11 +42,11 @@ No law, lock or contract refuses port work. Proper work is water, records, teach
 | Credit | The family's old lender, at renewal | Dearer on your name. **Cheaper at a port bank, on your payslip** |
 | Patronage | Clients who came for your introductions | Some leave. Others come, because you can now get them hired |
 
-**The gain:** 35,000 a year, a trade, friends who owe you work, and news before the council has it.
+**The gain:** 35,000 a year, a trade, favours owed, and news before the council has it.
 
 **Rules for the build**
 - It runs on what named people have seen or heard. No witness, no cost. A lie works until someone recognizes the boots.
-- **It stops mattering** to one host when they need you, to a family when its own child does the same, and to a circle when about a third of the table has port money (G). A disaster shift in the port counts as duty and costs nothing.
+- **It stops mattering** to one host when they need you, to a family when its own child does the same, and to a circle when about a third of the table has port money (G).
 - **It cuts both ways.** A player from a water family can work the port and pay, hide it, or make it fashionable. One without a name can earn the money and wait for the card, marry in, or give better parties.
 
 ## How a cadet branch begins
@@ -56,12 +56,12 @@ A certificate passes whole to one heir. The will says who gets which; without a 
 - **Keep it together.** One gets all ten and the house. The other two get a farewell portion, often a year's water money, often borrowed.
 - **Split it 4, 3, 3.** Nobody can keep the house. Four shares pay 21,600, two thirds of a town wage. The family votes as three.
 
-Most keep it together, so most children of water families have **a name and no water**. Long life makes it worse: an heir may be seventy and still waiting. They become clerks and tutors. The boldest put the portion into a bay, a boat or a ship's cargo. Their children are the **cadet branches**: the old name, over a shop. The main house calls them "our cousins at the Docks", and borrows from them.
+Most keep it together, so most children of water families have **a name and no water**. Long life makes it worse: an heir may be seventy and still waiting. They become clerks and tutors. The boldest put the portion into a bay, a boat or a ship's cargo. Their children are the **cadet branches**: the old name, over a shop. The main house borrows from them.
 
 ## What each wants
 
-- **New money wants from old:** introductions, a seat, a name on the loan, a marriage, a vote, and to be asked without having to ask.
-- **Old needs from new:** cash, jobs for younger children, a buyer who will be discreet, and people to do the duty shifts.
+- **New money wants from old:** introductions, a seat, a name on the loan, a marriage, a vote.
+- **Old needs from new:** cash, jobs for younger children, a discreet buyer.
 
 ## Three things that could happen
 
@@ -74,12 +74,9 @@ Most keep it together, so most children of water families have **a name and no w
 ## A week for somebody with no name
 
 - **Monday.** Rent day. The water line says 20 scrip for the month, a little over an hour's pay. Everyone grumbles and pays.
-- **Tuesday.** A neighbour is paid 130 to work a stranger's duty shift at the filters.
-- **Wednesday.** The new shift lead at the yard is good, and is careful not to say her surname. By noon everyone knows it.
+- **Wednesday.** The new shift lead is good, and careful not to say her surname. By noon everyone knows it.
 - **Friday.** You serve at a water family's party for fair pay. A guest asks you, quietly, whether the port is hiring.
-- **Saturday.** A ship owner gives a louder party with better food. Half the old names are there, and will say they looked in for an hour.
-- **Sunday.** A cousin with a certificate needs a witness for a loan. You could say yes, say no, or make an offer.
+- **Saturday.** A ship owner gives a louder party with better food. Half the old names look in.
+- **Sunday.** Someone with a certificate needs a witness for a loan. Say yes, say no, or make an offer.
 
-## Weakest guesses
-
-How shares are spread among families; how many are short; the household budgets; a share's price (the station and civics drafts use 12,000, about two years' income); and that homes lose 2% of the 333 litres a day they use, on which all the water money rests.
+**Weakest guesses:** the spread of shares, the budgets, a share's price (other drafts use 12,000), and homes losing 2% of 333 litres a day.
