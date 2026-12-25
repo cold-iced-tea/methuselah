@@ -125,10 +125,10 @@ Japan turned inward **(Kash)**. Robots cook, pave, weld, nurse and guard, and vi
 
 The yards that filled the Belt with stations and then ran out of people **(Kash)**. **Liaodong Heavy**, known everywhere as Plant 9, still makes the hatches half the Belt relies on. Beijing keeps the calendar, the exams and the claim to Ceres, as it did with Taiwan **(Kash)**.
 
-- **Sun Haoran, 19, Dalian.** Grew up in a district built for three million with 700,000 in it. The empty towers have their windows washed once a year. He is studying for a state exam with 120 candidates for each post, on half a Ceres wage.
+- **Luan Haowen, 19, Dalian.** Grew up in a district built for three million with 700,000 in it. The empty towers have their windows washed once a year. He is studying for a state exam with 120 candidates for each post, on half a Ceres wage.
 - **How the old keep hold.** Household papers decide where you may live and travel, and the north does not let go of its young. Better clinics are for senior officials.
 - **What goes well.** Heavy engineering, cheap transport, and pride that is earned.
-- **Staying.** The yard runs on parts the ministry pretends not to need. Haoran's aunt is a **grey importer**: she gets Ghanaian joints and old European seals through customs as "teaching samples". Plant 9's foremen protect her because their quotas depend on her. She is looking for somebody who can pass the exam and keep a second set of books.
+- **Staying.** The yard runs on parts the ministry pretends not to need. Haowen's aunt is a **grey importer**: she gets Ghanaian joints and old European seals through customs as "teaching samples". Plant 9's foremen protect her because their quotas depend on her. She is looking for somebody who can pass the exam and keep a second set of books.
 - **Leaving.** 920 local shifts, plus a release that rarely comes. The orbital service exam gets you out for ten years. A broker to Guangzhou costs about 700 shifts.
 - **Wants from Ceres.** Its claim kept alive, politely, through port paperwork and licence fees.
 
