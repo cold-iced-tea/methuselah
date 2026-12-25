@@ -167,6 +167,13 @@ From research/07e-comparison.md, answers that very different societies reached f
 - **Coordinated is not the same as commanded.** Bali's water ran through temples that were central and did not rule. So water does not force a tyranny on Ceres. Someone chose the current arrangement, and players could choose another.
 - **Ruler and people against the elite (Jia, Roland and Xie on China, from the abstract only).** A strong ruler may gain by raising ordinary people, because it weakens the great families. This is a road to power on Ceres: a player who wins over the voteless majority against the founding families. The danger is what that player becomes.
 
+From research/07f-imperial-china.md, part one (more to come):
+
+- **Failure is a sign anyone can read.** Floods and strange stars were taken as warnings that a ruler was slipping, and officials used them to argue for change. On a station the signs would be practical: stale air, short water, a lock that fails. A council that lets the air go bad loses more than comfort. Who gets to say what a failure means is a power of its own.
+- **Whoever sets the calendar claims the world.** Using the Ming calendar was a test of loyalty. Shift clocks, dates and launch windows can do the same between Ceres, Mars and Earth.
+- **An open door can make its winners weak.** Exams let commoners in and broke the great families' hold. On one study's account the new officials were also easier to replace, and were purged more often. If Ceres opens its posts by certificate, able newcomers rise, and each of them can be swapped out by whoever does the hiring. Old families are corrupt, and also harder to push around.
+- **The failed candidates.** Licensed scholars far outnumbered the posts. A certificate system on Ceres would leave many trained, proud people with nowhere to go.
+
 ### Mars
 
 (Kash) Mars is the natural focus of the space race, so even small powers tried to get in, and it is the most multicultural place off Earth. India is there in a big way. Kash wants a fusion of Indian and southern Texan culture, in the spirit of The Expanse. Arabs, Indians, Americans, Chinese and Indonesians all have a real presence. The Japanese keep a few sparse, autonomous stations of their own.
