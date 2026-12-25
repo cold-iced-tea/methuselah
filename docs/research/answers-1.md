@@ -268,8 +268,8 @@ Covered in [docs/research/checks/ceres.md](checks/ceres.md) (Section 2A: `~10–
 | **Sun–Earth L2** | `~1.50M km` anti-sunward | `5.0 s` | **Unstable** | **`~2–4 m/s/yr`** (JWST `~2–2.5`, *search summary*) | Deep-space telescopes, quiet cold labs, outer-system comms |
 | **Sun–Earth L3** | `~2 AU` (behind Sun) | `~16.6 min` | **Unstable** | Low (few `m/s/yr`, *guess*) | Almost useless; hidden backup / military vault |
 | **Sun–Earth L4 / L5** | `1.00 AU` (`±60°` on orbit) | `8.3 min` | **Stable** (Trojan trap) | `~0 m/s/yr` (drift only if tight formation) | Quiet storage, mega-habitat clusters, deep-space watch |
-| **Earth–Moon L1** | `~61,500 km` Earthward of Moon | `1.1 s` | **Unstable** | **`~5–15 m/s/yr`** (traditional Lissajous/halo, *search summary*) | **Cislunar port / tollgate** between Earth and Moon surface |
-| **Earth–Moon L2** (NRHO) | `~61,500 km` far side of Moon | `1.5 s` | **Unstable** (9:2 NRHO nearly stable!) | **`~0.77–1.25 m/s/yr`** (arXiv:2512.01182, **opened!**) | Far-side comms relay, Gateway depot, lunar-to-interplanetary staging |
+| **Earth–Moon L1** | `~58,000 km` Earthward of Moon | `1.1 s` | **Unstable** | **`~5–15 m/s/yr`** (traditional Lissajous/halo, *search summary*) | **Cislunar port / tollgate** between Earth and Moon surface |
+| **Earth–Moon L2** (NRHO) | `~64,500 km` far side of Moon | `1.5 s` | **Unstable** (9:2 NRHO nearly stable!) | **`~0.77–1.25 m/s/yr`** (arXiv:2512.01182, **opened!**) | Far-side comms relay, Gateway depot, lunar-to-interplanetary staging |
 | **Earth–Moon L3** | `~384,400 km` opp. Moon | `1.3 s` | **Unstable** | Low–modest (*unverified*) | Minimal advantage over GEO/HEO |
 | **Earth–Moon L4 / L5** | `~384,400 km` (`±60°` on orbit) | `1.3 s` | **Weakly unstable** (4-body Sun perturbation, [ceres.md](checks/ceres.md) #23) | **Low** (`~1–10 m/s/yr`, *guess*) | Big O'Neill habitats, shipyards, quarantine/free ports |
 
