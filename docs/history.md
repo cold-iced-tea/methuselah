@@ -94,15 +94,20 @@ Ceres and Vesta drift between close neighbors and opposite sides of the Sun abou
 
 Proposed: Mercury's shadowed polar craters are the settlement near the Sun, since they hold ice beside strong sunlight. Research questions are in research-questions.md.
 
-Proposed rule for inventing a government: start from a real idea, remove whatever held it back, then let it control the air. It must also earn its living from something other places need.
+### How to make a place
 
-Proposed first set, none approved:
-- **The Audit** (Mercury). Descends from the Technocracy movement. Energy is the only money, and people are ranked by how little they waste. Sells power and refined metal.
-- **The Tranquility Commune** (Moon). Real communists who began as a dockworkers' strike and never gave the port back.
-- **The Regency** (a station near the Moon). Heirs of an expelled European far-right movement, with old titles, uniforms and hired soldiers. The Commune's enemy.
-- **The Common Task** (Callisto). Descends from Russian cosmism. Believes it is a duty to bring back every person who ever died, and keeps the records to do it.
-- **The Quorum** (a rich asteroid). A company whose shareholders are mostly dead and still vote through their models.
-- **The Long Table** (Venus's clouds). Billionaires who meant to stay a season. Servants outnumber them and have started to notice.
+(Kash) No place is just one thing. Communist China mixes capitalism, communism and much else. A place can have a founding ethos and its own way of living, but not a cookie-cutter form of government. Governments come out of how people live and what they must do to survive. In a hostile environment that can look crazy to outsiders and make complete sense once you live there, like the Fremen in Dune. Kash rejected the first set of six factions as straightforward caricatures, and disliked their names.
+
+Proposed order of work for each place:
+1. What kills people here, and how fast?
+2. What must they do together every day to prevent it, and who could ruin it for everyone?
+3. What did the founders bring with them, and which parts broke on arrival?
+4. What customs grew up to fill the gap? What do they own privately, share, and never sell?
+5. Who gains, who cheats, and what do people argue about at home?
+6. What does an outsider get wrong?
+7. Only then, what do they call themselves? Names come last, in the languages of the people who settled there, and people often have several names for one place.
+
+Worked example, proposed and unnamed, at one of Mercury's poles: the ice lies in craters that never see the Sun, and the power is on the ridges above. Neither half lives a week without the other. After an early dispute in which one side cut off the other, every family began raising some of its children on the opposite side. Outsiders call it hostage-taking. Inside, it is why nobody has touched a valve since. Water and power are never sold between the halves, but metal is traded freely and hard. The rich now pay other families to send a child in place of theirs, and that is the quarrel of the present day.
 
 ### Mars
 
