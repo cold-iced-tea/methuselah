@@ -175,6 +175,25 @@ class BankState:
         return cls(**data)
 
 
+def build_good_specs(cal: dict[str, Any] | None = None) -> tuple[tuple[str, str, str, int, int, str | None, int, int, int], ...]:
+    if cal is None:
+        return GOOD_SPECS
+    g = cal["goods"]
+    return (
+        ("water",      "Water",             "t",     int(g["water"]["base_price"]["value"]),      int(g["water"]["target_days"]["value"]),      None,          0,   0, int(g["water"]["import_price"]["value"])),
+        ("propellant", "Propellant",        "t",     int(g["propellant"]["base_price"]["value"]), int(g["propellant"]["target_days"]["value"]), None,          0,   0, int(g["propellant"]["import_price"]["value"])),
+        ("power",      "Power",             "unit",  int(g["power"]["base_price"]["value"]),      int(g["power"]["target_days"]["value"]),      None,          0,   0, int(g["power"]["import_price"]["value"])),
+        ("food",       "Food",              "meal",  int(g["food"]["base_price"]["value"]),       int(g["food"]["target_days"]["value"]),       "mars",       75, 105, int(g["food"]["import_price"]["value"])),
+        ("plastics",   "Plastics & Bulk",   "unit",  int(g["plastics"]["base_price"]["value"]),   int(g["plastics"]["target_days"]["value"]),   "mars",       75, 105, int(g["plastics"]["import_price"]["value"])),
+        ("metals",     "Structural Metals", "unit",  int(g["metals"]["base_price"]["value"]),     int(g["metals"]["target_days"]["value"]),     "belt",       35,  65, int(g["metals"]["import_price"]["value"])),
+        ("parts",      "Parts",             "unit",  int(g["parts"]["base_price"]["value"]),      int(g["parts"]["target_days"]["value"]),      "belt",       35,  65, int(g["parts"]["import_price"]["value"])),
+        ("chips",      "American Chips",    "unit",  int(g["chips"]["base_price"]["value"]),      int(g["chips"]["target_days"]["value"]),      "america",   120, 160, int(g["chips"]["import_price"]["value"])),
+        ("robots",     "Robots & Heavy",    "unit",  int(g["robots"]["base_price"]["value"]),     int(g["robots"]["target_days"]["value"]),     "earth_rest",120, 160, int(g["robots"]["import_price"]["value"])),
+        ("drugs",      "Long-Life Drugs",   "dose",  int(g["drugs"]["base_price"]["value"]),      int(g["drugs"]["target_days"]["value"]),      "america",   110, 150, int(g["drugs"]["import_price"]["value"])),
+        ("medicine",   "Basic Medicine",    "dose",  int(g["medicine"]["base_price"]["value"]),   int(g["medicine"]["target_days"]["value"]),   "europe",    110, 145, int(g["medicine"]["import_price"]["value"])),
+    )
+
+
 @dataclass(slots=True)
 class PartnerState:
     """Aggregate off-station trading partner (totals only, never populations)."""
@@ -204,6 +223,7 @@ class PartnerState:
     refusals_total: int = 0
     defaults_total: int = 0
     defaulted_scrip_total: int = 0
+    crew_charter_daily: int = 0
 
     def credit_tightness(self) -> float:
         if self.cut_off:
@@ -238,11 +258,14 @@ class PartnerState:
             "refusals_total": self.refusals_total,
             "defaults_total": self.defaults_total,
             "defaulted_scrip_total": self.defaulted_scrip_total,
+            "crew_charter_daily": self.crew_charter_daily,
         }
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "PartnerState":
-        return cls(**data)
+        d = dict(data)
+        d.setdefault("crew_charter_daily", 0)
+        return cls(**d)
 
 
 @dataclass(slots=True)
@@ -279,6 +302,7 @@ class CargoInTransit:
 def init_banks(
     dep_by_bank: dict[str, int],
     loan_by_bank: dict[str, int],
+    cal: dict[str, Any] | None = None,
 ) -> dict[str, BankState]:
     """Initialize Ceres Credit Union (70%) and USNA Finance (30%, partly funded by Europe).
 
@@ -290,12 +314,15 @@ def init_banks(
     loan_c = loan_by_bank["ceres-credit"]
     loan_u = loan_by_bank["usna-finance"]
 
+    def _bv(key: str) -> int:
+        return int(cal["banking"][key]["value"]) if cal is not None else int(val("banking", key))
+
     # USNA Finance funds ~22% of its lending via a European interbank credit line!
-    eu_line_u = (loan_u * int(val("banking", "europe_credit_line_share_bps"))) // 1000
-    rext_c = (dep_c * int(val("banking", "rext_share_ceres_credit_bps"))) // 1000
-    rext_u = (dep_u * int(val("banking", "rext_share_usna_bps"))) // 1000 + eu_line_u
-    k_c = max(5_000, (dep_c * int(val("banking", "bank_k_ceres_credit_bps"))) // 1000)
-    k_u = max(2_500, (dep_u * int(val("banking", "bank_k_usna_bps"))) // 1000)
+    eu_line_u = (loan_u * _bv("europe_credit_line_share_bps")) // 1000
+    rext_c = (dep_c * _bv("rext_share_ceres_credit_bps")) // 1000
+    rext_u = (dep_u * _bv("rext_share_usna_bps")) // 1000 + eu_line_u
+    k_c = max(5_000, (dep_c * _bv("bank_k_ceres_credit_bps")) // 1000)
+    k_u = max(2_500, (dep_u * _bv("bank_k_usna_bps")) // 1000)
     eq_c = k_c + loan_c + rext_c - dep_c
     eq_u = k_u + loan_u + rext_u - dep_u - eu_line_u
 
@@ -303,12 +330,14 @@ def init_banks(
         id="ceres-credit", name="Ceres Credit Union",
         deposits=dep_c, loans=loan_c, ext_reserves=rext_c,
         fixed_capital=k_c, europe_credit_line=0, equity=eq_c,
+        apr_loan_bps=_bv("apr_loan_bps"), apr_deposit_bps=_bv("apr_deposit_bps"), fee_bps=_bv("fee_bps"),
         owners={"families": 100},
     )
     bu = BankState(
         id="usna-finance", name="USNA Finance Branch",
         deposits=dep_u, loans=loan_u, ext_reserves=rext_u,
         fixed_capital=k_u, europe_credit_line=eu_line_u, equity=eq_u,
+        apr_loan_bps=_bv("apr_loan_bps"), apr_deposit_bps=_bv("apr_deposit_bps"), fee_bps=_bv("fee_bps"),
         owners={"america": 100},
     )
     bc.check_balance()
@@ -316,7 +345,11 @@ def init_banks(
     return {"ceres-credit": bc, "usna-finance": bu}
 
 
-def init_partners(rext_total: int, eu_credit_line_total: int) -> dict[str, PartnerState]:
+def init_partners(
+    rext_total: int,
+    eu_credit_line_total: int,
+    cal: dict[str, Any] | None = None,
+) -> dict[str, PartnerState]:
     """Initialize all 5 partners as a closed multilateral clearing system.
 
     Exact clearing invariant at t=0:
@@ -324,6 +357,22 @@ def init_partners(rext_total: int, eu_credit_line_total: int) -> dict[str, Partn
     Note: Europe holds `eu_credit_line_total` as an asset against USNA Finance,
     offset inside Europe's net clearing position.
     """
+    def _pv(pid: str, key: str) -> int:
+        if cal is not None:
+            return int(cal["partners"][pid][key]["value"])
+        return int(subval("partners", pid, key))
+
+    def _gv(gid: str, key: str) -> int:
+        if cal is not None:
+            return int(cal["goods"][gid][key]["value"])
+        return int(subval("goods", gid, key))
+
+    def _cc(pid: str) -> int:
+        if cal is not None and "crew_charter_daily" in cal["partners"][pid]:
+            return int(cal["partners"][pid]["crew_charter_daily"]["value"])
+        return 0
+
+    is_v2 = cal is not None and int(cal.get("schema", 1)) >= 2
     scale = max(0.0003, rext_total / 2_125_000_000.0) if rext_total > 0 else 1.0
     m_bal = -(rext_total * 200) // 1000
     b_bal = -(rext_total * 160) // 1000
@@ -335,25 +384,26 @@ def init_partners(rext_total: int, eu_credit_line_total: int) -> dict[str, Partn
         id="america", name="United States of North America",
         clearing_balance=am_bal,
         trade_credit_net=0,
-        credit_limit=max(10_000_000, int(subval("partners", "america", "credit_limit_15m") * scale)),
-        light_minutes=int(subval("partners", "america", "light_minutes")),
-        export_prices={"chips": subval("goods", "chips", "import_price"), "drugs": subval("goods", "drugs", "import_price")},
-        import_ceilings={"water": 40, "propellant": 50},
-        demand_daily={"water": max(1, int(subval("partners", "america", "demand_water_daily") * scale))},
+        credit_limit=max(10_000_000, int(_pv("america", "credit_limit_15m") * scale)),
+        light_minutes=_pv("america", "light_minutes"),
+        export_prices={"chips": _gv("chips", "import_price"), "drugs": _gv("drugs", "import_price")},
+        import_ceilings={"water": 32 if is_v2 else 40, "propellant": 42 if is_v2 else 50},
+        demand_daily={"water": max(1, int(_pv("america", "demand_water_daily") * scale))},
         supply_cap_daily={"chips": max(1, int(55_000 * scale)), "drugs": max(1, int(80_000 * scale))},
         earth_trade_daily=0,
         bulk_hulls=BULK_FLEET_INIT["america"]["hulls"],
         bulk_capacity_t=BULK_FLEET_INIT["america"]["hull_capacity_t"],
         bulk_round_trip_days=BULK_FLEET_INIT["america"]["round_trip_days"],
+        crew_charter_daily=int(_cc("america") * scale) if _cc("america") > 0 else 0,
     )
     europe = PartnerState(
         id="europe", name="European Banking Clearinghouse",
         clearing_balance=eu_bal,
         trade_credit_net=eu_credit_line_total,  # USNA Finance credit line asset held by Europe
-        credit_limit=max(10_000_000, int(subval("partners", "europe", "credit_limit_15m") * scale)),
-        light_minutes=int(subval("partners", "europe", "light_minutes")),
+        credit_limit=max(10_000_000, int(_pv("europe", "credit_limit_15m") * scale)),
+        light_minutes=_pv("europe", "light_minutes"),
         # Europe: credit, clearing, insurance + basic medicine & cheap long-proven parts (little labor, high margin)
-        export_prices={"medicine": subval("goods", "medicine", "import_price"), "parts": 34},
+        export_prices={"medicine": _gv("medicine", "import_price"), "parts": 34},
         import_ceilings={},
         demand_daily={},
         supply_cap_daily={"medicine": max(1, int(90_000 * scale)), "parts": max(1, int(35_000 * scale))},
@@ -363,43 +413,45 @@ def init_partners(rext_total: int, eu_credit_line_total: int) -> dict[str, Partn
         id="earth_rest", name="Rest of Earth (Japan / China)",
         clearing_balance=er_bal,
         trade_credit_net=0,
-        credit_limit=max(10_000_000, int(subval("partners", "earth_rest", "credit_limit_15m") * scale)),
-        light_minutes=int(subval("partners", "earth_rest", "light_minutes")),
-        export_prices={"robots": subval("goods", "robots", "import_price")},
-        import_ceilings={"metals": 50},
-        demand_daily={"metals": max(1, int(subval("partners", "earth_rest", "demand_metals_daily") * scale))},
+        credit_limit=max(10_000_000, int(_pv("earth_rest", "credit_limit_15m") * scale)),
+        light_minutes=_pv("earth_rest", "light_minutes"),
+        export_prices={"robots": _gv("robots", "import_price")},
+        import_ceilings={"metals": 48 if is_v2 else 50},
+        demand_daily={"metals": max(1, int(_pv("earth_rest", "demand_metals_daily") * scale))},
         supply_cap_daily={"robots": max(1, int(45_000 * scale))},
         earth_trade_daily=0,
+        crew_charter_daily=int(_cc("earth_rest") * scale) if _cc("earth_rest") > 0 else 0,
     )
     mars = PartnerState(
         id="mars", name="Mars Settlements & Depots",
         clearing_balance=m_bal,
         trade_credit_net=0,
-        credit_limit=max(5_000_000, int(subval("partners", "mars", "credit_limit_15m") * scale)),
-        light_minutes=int(subval("partners", "mars", "light_minutes")),
-        export_prices={"food": subval("goods", "food", "import_price"), "plastics": subval("goods", "plastics", "import_price")},
-        import_ceilings={"propellant": 54, "water": 36},
-        demand_daily={"propellant": max(1, int(subval("partners", "mars", "demand_propellant_daily") * scale))},
+        credit_limit=max(5_000_000, int(_pv("mars", "credit_limit_15m") * scale)),
+        light_minutes=_pv("mars", "light_minutes"),
+        export_prices={"food": _gv("food", "import_price"), "plastics": _gv("plastics", "import_price")},
+        import_ceilings={"propellant": 42 if is_v2 else 54, "water": 32 if is_v2 else 36},
+        demand_daily={"propellant": max(1, int(_pv("mars", "demand_propellant_daily") * scale))},
         supply_cap_daily={"food": max(1, int(1_100_000 * scale)), "plastics": max(1, int(210_000 * scale))},
-        earth_trade_daily=max(1, int(subval("partners", "mars", "earth_trade_daily") * scale)),  # 1,050M/yr settled via Europe
+        earth_trade_daily=max(1, int(_pv("mars", "earth_trade_daily") * scale)),  # 1,050M/yr settled via Europe
         bulk_hulls=BULK_FLEET_INIT["mars"]["hulls"],
         bulk_capacity_t=BULK_FLEET_INIT["mars"]["hull_capacity_t"],
         bulk_round_trip_days=BULK_FLEET_INIT["mars"]["round_trip_days"],
+        crew_charter_daily=int(_cc("mars") * scale) if _cc("mars") > 0 else 0,
     )
     belt = PartnerState(
         id="belt", name="Metal Belt Mining World",
         clearing_balance=b_bal,
         trade_credit_net=0,
-        credit_limit=max(5_000_000, int(subval("partners", "belt", "credit_limit_15m") * scale)),
-        light_minutes=int(subval("partners", "belt", "light_minutes")),
-        export_prices={"metals": subval("goods", "metals", "import_price"), "parts": subval("goods", "parts", "import_price")},
-        import_ceilings={"water": 40, "food": 11},
-        demand_daily={"water": max(1, int(subval("partners", "belt", "demand_water_daily") * scale))},
+        credit_limit=max(5_000_000, int(_pv("belt", "credit_limit_15m") * scale)),
+        light_minutes=_pv("belt", "light_minutes"),
+        export_prices={"metals": _gv("metals", "import_price"), "parts": _gv("parts", "import_price")},
+        import_ceilings={"water": 32 if is_v2 else 40, "food": 9 if is_v2 else 11},
+        demand_daily={"water": max(1, int(_pv("belt", "demand_water_daily") * scale))},
         supply_cap_daily={"metals": max(1, int(125_000 * scale)), "parts": max(1, int(65_000 * scale))},
-        # Only pay Europe multilateral ore flow matched to Rest-of-Earth robot sales (~950M/yr = 2.6M/day)
-        earth_trade_daily=max(1, int(subval("partners", "belt", "earth_trade_daily") * scale)),  # balanced vs Japanese robots imported by Ceres
+        earth_trade_daily=max(1, int(_pv("belt", "earth_trade_daily") * scale)),
         bulk_hulls=BULK_FLEET_INIT["belt"]["hulls"],
         bulk_capacity_t=BULK_FLEET_INIT["belt"]["hull_capacity_t"],
         bulk_round_trip_days=BULK_FLEET_INIT["belt"]["round_trip_days"],
+        crew_charter_daily=int(_cc("belt") * scale) if _cc("belt") > 0 else 0,
     )
     return {"america": america, "europe": europe, "earth_rest": earth_rest, "mars": mars, "belt": belt}

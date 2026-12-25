@@ -388,6 +388,70 @@ class TestSocietySFCAndScale(unittest.TestCase):
         self.assertIn("clinic-spinning-ward", txt)
         self.assertIn("Council Budget", txt)
 
+    def test_calibration_v2_closed_circle_and_no_cost_based_air(self) -> None:
+        from methuselah.society.audit import format_audit, run_paper_audit
+        from methuselah.society.calibration import load_calibration, validate_calibration
+
+        v2_path = Path(__file__).resolve().parents[2] / "data" / "society" / "calibration_v2.json"
+        cal = load_calibration(v2_path)
+        validate_calibration(cal)
+        self.assertEqual(cal["schema"], 2)
+        self.assertAlmostEqual(sum(float(v["value"]) for v in cal["trade_weights"].values()), 100.0, places=6)
+        self.assertEqual(float(cal["macro"]["employment_rate_of_pop"]["value"]), 0.58)
+        self.assertEqual(float(cal["trade_weights"]["dependent"]["value"]), 36.0)
+
+        res = run_paper_audit(v2_path)
+        self.assertEqual(res["schema"], 2)
+        self.assertEqual(res["population"], 1_500_000)
+        self.assertEqual(res["jobs"], 870_000)
+        self.assertEqual(res["labor_gap"], 0)
+        self.assertEqual(res["matrix_paid_total"], res["matrix_recv_total"])
+        for f in res["firms"]:
+            self.assertGreaterEqual(f["gap"], 0, f"v2 firm {f['id']} negative on paper: {f['gap']}")
+        self.assertGreaterEqual(res["council"]["gap"], 0)
+        for b in res["banks"]:
+            self.assertGreaterEqual(b["gap"], 0)
+        txt = format_audit(res)
+        self.assertIn("Sector-by-Sector Payment Summary", txt)
+
+    def test_v2_simulation_balance_dependents_and_saveload(self) -> None:
+        v2_path = Path(__file__).resolve().parents[2] / "data" / "society" / "calibration_v2.json"
+        sim = Simulation.new(seed=1, residents=100, calibration=v2_path)
+        self.assertTrue(sim.is_v2)
+        self.assertIn("retail-guild", sim.employers)
+        self.assertIn("belt-crews", sim.employers)
+        self.assertGreater(sum(c.count for c in sim.cohorts.values() if c.trade == "dependent"), 500_000)
+
+        sim.advance(45 * MINUTES_PER_DAY + 19)
+        sim.check_invariants()
+        self.assertNotIn("council-air-budget", sim.ledger_by_reason)
+        self.assertGreater(sim.ledger_by_reason.get("council-air-tariff", 0), 0)
+        self.assertGreater(sim.ledger_by_reason.get("household-support", 0), 0)
+        self.assertGreater(sim.ledger_by_reason.get("crew-charter", 0), 0)
+
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "v2.json"
+            sim.save(p)
+            sim2 = Simulation.load(p)
+        self.assertTrue(sim2.is_v2)
+        sim.advance(10 * MINUTES_PER_DAY)
+        sim2.advance(10 * MINUTES_PER_DAY)
+        self.assertEqual(self._strip_cpu(sim.snapshot()), self._strip_cpu(sim2.snapshot()))
+        sim2.check_invariants()
+
+        # Uneven steps == single step on v2
+        s_one = Simulation.new(seed=7, residents=80, calibration=v2_path)
+        s_one.advance(8 * MINUTES_PER_DAY + 41)
+        s_many = Simulation.new(seed=7, residents=80, calibration=v2_path)
+        rem, idx = 8 * MINUTES_PER_DAY + 41, 0
+        steps = [13, 37, 90, 240, 1440]
+        while rem > 0:
+            step = min(steps[idx % len(steps)], rem)
+            s_many.advance(step)
+            rem -= step
+            idx += 1
+        self.assertEqual(self._strip_cpu(s_one.snapshot()), self._strip_cpu(s_many.snapshot()))
+
 
 if __name__ == "__main__":
     unittest.main()

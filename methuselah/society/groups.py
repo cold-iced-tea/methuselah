@@ -36,7 +36,17 @@ TRADE_TO_EMPLOYER = {
     "civic": "ceres-council",
     "clinic": "clinic-spinning-ward",
     "services": "ring-housing",
+    "retail": "retail-guild",
+    "construction": "ring-builders",
+    "manufacturing": "belt-works",
+    "education": "ceres-academy",
+    "transit": "ring-transit",
+    "comms": "ceres-comms",
+    "culture": "commons-guild",
+    "mining": "belt-crews",
+    "finance": "claims-houses",
     "unemployed": None,
+    "dependent": None,
 }
 
 TRADE_TO_SKILL = {
@@ -50,7 +60,17 @@ TRADE_TO_SKILL = {
     "civic": "civic-records",
     "clinic": "spin-ward-care",
     "services": "station-stewardship",
+    "retail": "galley-craft",
+    "construction": "hull-and-seals",
+    "manufacturing": "bot-maintenance",
+    "education": "civic-records",
+    "transit": "courier-craft",
+    "comms": "bot-maintenance",
+    "culture": "station-stewardship",
+    "mining": "vacuum-operations",
+    "finance": "brokerage-and-escrow",
     "unemployed": "cargo-handling",
+    "dependent": "station-stewardship",
 }
 
 AGE_BANDS = (
@@ -136,6 +156,7 @@ def build_cohorts(
     group_population: int,
     shareholder_target: int,
     rng: random.Random,
+    cal: dict | None = None,
 ) -> dict[str, Cohort]:
     """Partition `group_population` into exact whole-number cohorts.
 
@@ -147,14 +168,30 @@ def build_cohorts(
         return cohorts
 
     sh_remaining = max(0, min(shareholder_target, group_population))
+    is_v2 = cal is not None and int(cal.get("schema", 1)) >= 2
+    if cal is not None:
+        ring_weights = tuple((k, int(round(float(v["value"]) * 10))) for k, v in cal["ring_weights"].items())
+        trade_weights = tuple((k, int(round(float(v["value"]) * 10))) for k, v in cal["trade_weights"].items())
+        rent_by_ring = {k: int(v["value"]) for k, v in cal["rents_by_ring"].items()}
+        means_bands = {
+            band: (int(cal["means_bands"][f"{band}_cash"]["value"]), int(cal["means_bands"][f"{band}_dep"]["value"]))
+            for band in ("poor", "modest", "comfortable", "wealthy")
+        }
+        wage_map = {k: int(v["value"]) for k, v in cal["cohort_wages"].items()}
+    else:
+        ring_weights = RING_WEIGHTS
+        trade_weights = TRADE_WEIGHTS
+        rent_by_ring = RENT_BY_RING
+        means_bands = MEANS_BANDS
+        wage_map = {k: int(v["value"]) for k, v in _CAL["cohort_wages"].items()}
 
     # Split total population cleanly across (ring, trade, age_band, means_band)
-    ring_splits = _split_integer(group_population, RING_WEIGHTS)
+    ring_splits = _split_integer(group_population, ring_weights)
     buckets: list[tuple[str, str, str, str, int]] = []
     for ring, r_cnt in ring_splits:
         if r_cnt <= 0:
             continue
-        trade_splits = _split_integer(r_cnt, TRADE_WEIGHTS)
+        trade_splits = _split_integer(r_cnt, trade_weights)
         for trade, t_cnt in trade_splits:
             if t_cnt <= 0:
                 continue
@@ -170,7 +207,9 @@ def build_cohorts(
     # Assign founding shares preferentially to established older/wealthier/middle/outer families
     # (mirrors docs/history.md: descendants of the 2105 workers, ~4% of residents)
     def sh_priority(b: tuple[str, str, str, str, int]) -> int:
-        ring, _, age_band, means_band, _ = b
+        ring, trade, age_band, means_band, _ = b
+        if is_v2 and trade == "dependent":
+            return -10
         score = 0
         if ring == "outer":
             score += 4
@@ -193,6 +232,8 @@ def build_cohorts(
     if sh_remaining > 0:
         weights_sh = []
         for idx, b in enumerate(buckets):
+            if is_v2 and b[1] == "dependent":
+                continue
             # Keep every ring/age represented among descendants of 2105 workers
             w = max(1, (sh_priority(b) + 1) ** 2) * b[4]
             weights_sh.append((idx, w))
@@ -205,7 +246,10 @@ def build_cohorts(
                 sh_alloc[idx] = take
                 left -= take
         if left > 0:
-            order = sorted(range(len(buckets)), key=lambda i: (-sh_priority(buckets[i]), -buckets[i][4]))
+            order = sorted(
+                [idx for idx, _ in weights_sh],
+                key=lambda i: (-sh_priority(buckets[i]), -buckets[i][4]),
+            )
             for idx in order:
                 if left <= 0:
                     break
@@ -215,20 +259,18 @@ def build_cohorts(
                     sh_alloc[idx] = sh_alloc.get(idx, 0) + take
                     left -= take
 
-    wage_map = {k: int(v["value"]) for k, v in _CAL["cohort_wages"].items()}
-
     for idx, (ring, trade, age_band, means_band, cnt) in enumerate(buckets):
         sh_cnt = sh_alloc.get(idx, 0)
         non_sh_cnt = cnt - sh_cnt
-        base_cash, base_dep = MEANS_BANDS[means_band]
-        rent = RENT_BY_RING[ring]
+        base_cash, base_dep = means_bands[means_band]
+        rent = rent_by_ring[ring]
         wage = wage_map[trade]
 
         if non_sh_cnt > 0:
             cid = cohort_key(ring, trade, age_band, means_band, False)
             bank_id = "usna-finance" if ((idx * 7 + (0 if age_band == "young" else 3)) % 10 < 3) else "ceres-credit"
-            debt_pc = 480 if means_band == "poor" else (620 if means_band == "modest" else (720 if means_band == "comfortable" else 500))
-            on_drugs = means_band == "wealthy" or (ring == "outer" and age_band in ("mid", "old")) or (means_band == "comfortable" and age_band == "old")
+            debt_pc = 0 if (is_v2 and trade == "dependent") else (480 if means_band == "poor" else (620 if means_band == "modest" else (720 if means_band == "comfortable" else 500)))
+            on_drugs = (not (is_v2 and trade == "dependent")) and (means_band == "wealthy" or (ring == "outer" and age_band in ("mid", "old")) or (means_band == "comfortable" and age_band == "old"))
             cohorts[cid] = Cohort(
                 id=cid,
                 ring=ring,
@@ -237,7 +279,7 @@ def build_cohorts(
                 means_band=means_band,
                 shareholder=False,
                 count=non_sh_cnt,
-                employed=0 if trade == "unemployed" else non_sh_cnt,
+                employed=0 if trade in ("unemployed", "dependent") else non_sh_cnt,
                 money=non_sh_cnt * base_cash,
                 deposit=non_sh_cnt * base_dep,
                 shares=0,
@@ -266,7 +308,7 @@ def build_cohorts(
                 means_band=means_band,
                 shareholder=True,
                 count=sh_cnt,
-                employed=0 if trade == "unemployed" else sh_cnt,
+                employed=0 if trade in ("unemployed", "dependent") else sh_cnt,
                 money=sh_cnt * max(4000, base_cash * 3),
                 deposit=sh_cnt * max(12600, base_dep * 4),
                 shares=sh_cnt,

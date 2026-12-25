@@ -483,3 +483,78 @@ In a real city of 1.5M, utilities, food, air, and government employ ~`20–25%` 
 13. **`tax_rate_income_bps` & `tax_rate_profit_bps`** — balances Council budget without endless emergency levies.
 14. **Crude `birth_rate_monthly` & `death_rate_monthly` (with long-life treatments)** — anchors long-run demographics.
 15. **Migration elasticity to unemployment & real wages (`migration_*_slope`)** — determines whether a recession shrinks Ceres gently or empties it.
+
+---
+
+## 14. Balanced v2 Calibration (`data/society/calibration_v2.json`), Whole-Circle Matrix & Realism Tests
+
+`data/society/calibration.json` (schema 1) remains the default and reproduces `ea4aaec` identically (`events`, `ledger`, `snapshot` match 100%). Select v2 with `--calibration data/society/calibration_v2.json` (or `Simulation.new(..., calibration=...)`).
+
+### A. Workforce, Dependents & Research Benchmarks (All Marked `"guess"` / `"derived"`, ZERO `"sourced"`)
+Following `docs/research/04-work-and-robots.md` and `docs/research/sources.md` (no source list yet; nothing marked `"sourced"`):
+- **Employment rate of all residents:** **`58.0%` (`870,000` jobs)** (range `48–65%`, vs Earth `47–50%`; higher on Ceres due to younger settler mix and light welfare).
+- **Seeking / unemployed:** **`6.0%` (`90,000`, `9.4%` of `960k` labor force)**.
+- **Non-working dependents (`36.0%`, `540,000`):** `children` `18%` (`270k`), `students` `5%` (`75k`), `retired` `7%` (`105k`), `carers` `4%` (`60k`), `sick` `2%` (`30k`). Dependents live in `trade="dependent"` cohorts funded by exact double-entry `household-support` transfers from working adults in the same ring (no free money).
+- **Key ratios vs research ranges:**
+  - Ice mining (`occator-refinery`, `30,000` = `3.45%` of jobs): **`48 t/worker/shift`** (range `29–82`; `30k × 48 = 1.44M t/d` covers `1.02M t/d` water + `0.28M t/d` propellant electrolysis feedstock).
+  - Power (`ceres-power`, `6,000` = `0.69%` of jobs): `0.5–1.2 workers/MW` range; close to Earth `0.52%` electric share.
+  - Air & life-support (`ishaan-air-plant`, `10,500` = `1.21%` of jobs, `7.0/1,000` res): `4.7–7.4×` Earth water+sewage (`0.94–1.5/1,000` in `sources.md`), justified by closed-loop O2/CO2 scrubbing, pressure seals across 4 spinning rings, and radiation-shielded recovery. Combined `power + air = 1.90%` of jobs (vs `0.97%` Earth utilities).
+  - Food (`ceres-vats`, `36,000` = `4.14%` of jobs): `1.75×` Earth open-field `2.37%` floor for indoor hydroponic vats.
+  - Construction (`ring-builders`, `66,000` = `7.59%`), Retail (`retail-guild`, `87,000` = `10.00%`), Education (`ceres-academy`, `81,000` = `9.31%` vs Kiruna `7.5%`), Health & care (`clinic-spinning-ward` `34,500` + `commons-guild` culture/elder care `60,000` ≈ `10.9%` combined vs Kiruna `12%`), Main export+port+yard complex (`occator + belt-crews + hiring-hall + port-office + repair-yard = 19.1%` vs `28%` in a smaller mining town).
+  - Robots (`robots_and_automation`): `12–15 yr` life (`13.5`), `3–4×` arm installed cost (`3.5×`), `7–12%/yr` upkeep (`9.5%`), `20 hr/day` working (`04-work-and-robots.md`, unchecked).
+
+### B. Zero Cost-Based Funding & Closed Whole-Circle Payment Matrix (`audit --calibration data/society/calibration_v2.json`)
+- `ishaan-air-plant` is funded strictly by a published municipal tariff **`air_tariff_per_resident_day = 0.68`** (`Council → ishaan-air-plant`, `council-air-tariff`), **never** `air.staff * air.wage + air.oh`.
+- The 9 ordinary trades (`retail-guild`, `ring-builders`, `belt-works`, `ceres-academy`, `ring-transit`, `ceres-comms`, `commons-guild`, `belt-crews`, `claims-houses`) earn revenue exclusively from named buyers: households (per-resident/class `hh-service`), Council (`council-contract`), operating firms (`sector-contract`), and off-station partners (`crew-charter`).
+- **Pre-run paper audit (`pop=1,500,000`, `jobs=870,000`, `labor_gap=0`):**
+  - Every single one of the **19 firms + `deck-housing`** closes modestly positive (`+10.1M` to `+412.6M/yr`, including `ishaan-air-plant +12.6M`, `repair-yard +56.7M`, `clinic-spinning-ward +203.9M`, `ceres-vats +35.0M`, `ceres-power +142.3M`, `occator-refinery +412.6M`).
+  - `Council`: `+19.8M/yr` (`4,154.0M` income vs `4,134.2M` expenses).
+  - `Banks`: `ceres-credit +187.6M/yr` (`PostCAR 6.80%`), `usna-finance +60.5M/yr` (`PostCAR 8.40%`).
+  - `Households`: `hh-ns-emp` earns `19,787/yr`, spends `19,498/yr` (including supporting `540,000` dependents at `8,602/yr`), saves **`+289/yr`**; `hh-sh` earns `32,529/yr`, spends `24,554/yr`, saves **`+7,975/yr`**.
+  - **Sector-by-sector exact payment circle:** `TOTAL Paid = 68,617.3M == Received = 68,617.3M (Net = +0.0)`.
+
+### C. Voyage-Time Flags from `~/Work/methuselah/docs/research/01-ships-and-travel.md` (Unchanged; Not `"sourced"`)
+Current `PARTNER_VOYAGE` times remain **unchanged** in code pending Kash's decision on propulsion class:
+- **Earth (`america`, `earth_rest`, `europe`)**: current `110–160d` (avg `140d`) vs Hohmann one-way **`472d`** (`3.4×` slower).
+- **Mars**: current `75–105d` (avg `90d`) vs Hohmann one-way **`574d`** (`6.4×` slower).
+- **Belt / Vesta**: current `35–65d` (avg `50d`) vs Hohmann one-way **`750d`** (`15×` slower; launch windows `17.2 yr` apart!).
+- Current `50–140d` runs implicitly require high-thrust fusion/advanced propulsion rather than minimum-energy chemical/NTP transfers. Also note the NTP Mars mass breakdown in `01-ships-and-travel.md` (`934t` total, `~850t` LH2, `>200t` tanks) is internally contradictory and should not be cited.
+
+### D. Speed Benchmark: 5,000 Individuals × 30 Days (Before vs After)
+| Version | `init` | `advance` (30d) | `groups` | `indiv` | Peak Memory | Balance |
+|---|---:|---:|---:|---:|---:|---|
+| Before (`v1`, `calibration.json`) | `0.550s` | `5.920s` | `0.967s` | `3.430s` | `7.53 MB` | EXACT OK |
+| After (`v2`, `calibration_v2.json`) | `0.591s` | `8.826s` | `3.392s` | `3.626s` | `8.69 MB` | EXACT OK (`1.49×`) |
+
+*(Staggered 7-day ordinary-trade billing + O(W+D) ring household-support pooling cut `v2` `groups` CPU from `8.488s` down to `3.392s`.)*
+
+### E. Six-Seed × Ten-Year Results (`calibration_v2.json`, Exact SFC+GIT Balance)
+| Seed | Pop | Emp% | MedSav | Air | Loans | Fail | **VitalR** | **BankR** | In/Out (B) | SH_avg | NS_avg |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 | 1,439,756 | 55.3% | 213 | 100.0 | 0.88B | 85 | **4** (`occ:4`) | **3** (`bc:2, bu:1`) | 58.9/47.7 | 55,460 | 864 |
+| 2 | 1,407,084 | 49.0% | 15 | 100.0 | 1.16B | 78 | **15** (`occ:13, vats:2`) | **5** (`bc:4, bu:1`) | 52.5/46.1 | 28,912 | 500 |
+| 8 | 1,433,669 | 55.5% | 839 | 100.0 | 1.45B | 79 | **6** (`occ:5, vats:1`) | **4** (`bc:3, bu:1`) | 59.3/47.6 | 57,925 | 1,415 |
+| 12 | 1,425,364 | 55.2% | 487 | 100.0 | 1.86B | 56 | **5** (`occ:5`) | **3** (`bc:2, bu:1`) | 56.5/47.0 | 54,151 | 954 |
+| 21 | 1,433,554 | 54.7% | 221 | 100.0 | 1.02B | 43 | **5** (`occ:5`) | **3** (`bc:2, bu:1`) | 55.2/46.0 | 48,868 | 904 |
+| 22 | 1,447,414 | 55.2% | 482 | 100.0 | 1.48B | 42 | **6** (`occ:5, vats:1`) | **4** (`bc:3, bu:1`) | 58.7/48.1 | 57,331 | 1,090 |
+
+Compared with `ea4aaec`: **`ishaan-air-plant` rescues fell `59–520 → 0`**, **`clinic-spinning-ward` fell `19–33 → 0`**, **`repair-yard` and `hiring-hall` stayed at `0`**, total vital-firm rescues fell `~80–550 → 4–15`, bank rescues fell `18–21 → 3–5`, `Air` held `100.0`, `Pop` held `1.41–1.45M` (`-3.5%` to `-6.2%`), and `MedSav` stayed positive (`15–839`) on all 6 seeds.
+
+### F. Realism Tests (`docs/research/05-money-and-trade.md`, After Year 1)
+| Test / Benchmark | Observed (6 Seeds) | Status |
+|---|---|---|
+| 1. `vol(I) > vol(Y) > vol(C)` | 5/6 strict (`0.150>0.070>0.049`, `0.279>0.155>0.068`, `0.146>0.057>0.053`, `0.183>0.060>0.057`, `0.159>0.057>0.040`); seed 8 ties `Y=C` (`0.049`) | **PASS (5/6)** |
+| 2. Output memory `ac1(Y)` | `0.376–0.827` (positive persistence across all 6 seeds) | **PASS** |
+| 3. Uneven firm sizes | `max/min = 66,891×–74,703×`; `60–62%` of open firms have `<= 10` staff | **PASS** |
+| 4. Clustered defaults & failures | Defaults Fano `2.39–11.08 >> 1` (**PASS**); small-firm failures Fano `0.26–0.67 < 1` (**MISS** — steady cash-burn clock) | **PARTIAL** |
+| 5. Seeds differ in slump timing/depth | Troughs at `Q6(-12%), Q7(-13%), Q9(-8%), Q25(-9%), Q31(-9%), Q38(-40%)` | **PASS** |
+| Small-business failure rate | `42–85` failures vs `64–106` opened (`~66–80%` over 10 yrs; early cash-burn because `2,200` startup capital vs `2.5×` incumbent weight) | **MISS (high Y1 churn)** |
+| Monthly job turnover (layoff / quit) | `0.08–0.20%/mo` layoffs; `0.0%/mo` cohort quits (vs U.S. `1.1%` / `2.0%`) | **MISS (cohort quits not yet tracked)** |
+| Budget shares (`rent` / `food`) | `rent 19.3–21.2%`, `food 30.3–36.0%` (food intentionally above U.S. `13%`, rent below U.S. `34%` due to shared family bunks) | **MIXED** |
+| Host export share decline | Not yet measured as a separate series | **Cannot measure yet** |
+
+### G. What Still Looks Wrong / Next Improvements
+- `occator-refinery` accounts for almost all remaining vital rescues (`4–13`), caused by Year-1 Water Agreement discount (`12 scrip/t`) plus `propellant` grazing Mars's ceiling (`42–45`); those write-downs also cause the `3–5` bank recaps.
+- Post-treaty market `water` pricing (`16–29/t`) turns Ceres into a net clearing surplus (`+6.4B to +11.7B` over 10 years, `america -6.8B to -7.4B`, `belt -3.3B to -3.6B`), pushing `SH_avg` to `29k–58k`.
+- Resident small ventures (`2,200` startup capital, `2.5×` incumbent weighting) still churn too quickly in Year 1 rather than matching the BLS `20% Y1 → 66% Y10` curve.
+- Cohort quits (separate from involuntary layoffs) and `host export share` tracking are not yet separated in monthly stats.
