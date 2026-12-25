@@ -65,6 +65,15 @@ class TestNavigationAndDoors(unittest.TestCase):
         rc_cl, d_cl = _cli(self.save, "move", "Civic Registry")
         self.assertEqual(rc_cl, 2, d_cl)
 
+    def test_walk_goes_round_a_closed_building(self) -> None:
+        """Before 08:00 the short way from the Port Office to the Hiring Hall runs through the shut Claims Exchange."""
+        self.assertEqual(_cli(self.save, "wait", "10m", "--through")[0], 0)
+        self.assertEqual(_cli(self.save, "move", "Port Office")[0], 0)
+        rc, d = _cli(self.save, "move", "Hiring Hall")
+        self.assertEqual(rc, 0, d)
+        self.assertNotIn("Claims Exchange", d["data"]["route"])
+        self.assertEqual(d["data"]["place"], "hiring-hall")
+
     def test_refusal_next_step_carries_exact_walking_time_and_door(self) -> None:
         """Asking Tomas about registry ledgers returns a next_step with real place, exact walking time (33m), and route."""
         self.assertEqual(_cli(self.save, "wait", "85m", "--through")[0], 0)

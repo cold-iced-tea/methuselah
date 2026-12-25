@@ -94,6 +94,7 @@ async function send(cmd, opts = {}) {
   if (G.busy) return null;
   G.busy = true;
   clearSorry();
+  G.low = true;
   if (!opts.stay && G.page !== "now") go("now");
   closeSheets();
   try {
@@ -405,7 +406,7 @@ function drawDock() {
     el.bar = h("div", {});
     const until = hhmm(ms(st.doing.until));
     out.push(h("div", { cls: "panel" }, h("header", {},
-      h("div", {}, h("h2", {}, st.doing.label), h("p", { cls: "soft" }, st.doing.kind === "walk" ? `You arrive at ${until}` : `Until ${until}`)),
+      h("div", {}, h("h2", {}, st.doing.label), h("p", { cls: "soft" }, (st.doing.kind === "walk" ? `You arrive at ${until}` : `Until ${until}`) + (st.doing.next ? `. Then: ${st.doing.next}` : ""))),
       h("div", { cls: "acts" }, st.doing.stop && h("button", { cls: "btn", onclick: () => send({ do: "stop" }) }, st.doing.kind === "sleep" ? "Get up" : "Stop"),
         h("button", { cls: "btn main", onclick: () => send({ do: "skip", to: "end" }) }, st.doing.kind === "walk" ? "Skip to arrival" : "Skip to the end"))),
       h("div", { cls: "track" }, el.bar)));
@@ -426,7 +427,10 @@ function drawDock() {
   } else if (st.talk && !moving && G.page === "now") {
     out.push(h("div", { cls: "panel talk" }, h("header", {}, h("h2", {}, `Talking with ${lower(st.talk.name)}`),
       h("button", { cls: "btn quiet", onclick: () => send({ do: "face" }) }, "Done")),
-      st.talk.question ? h("p", { cls: "soft" }, "They are waiting for your answer. Type it below.") :
+      st.talk.question ? h("p", { cls: "soft" }, "They asked you something. Type your answer, or talk about something else.") : null,
+      st.offers.filter((o) => o.kind === "request" && o.with === st.talk.ref).map((o) => h("div", { cls: "acts asked" },
+        h("button", { cls: "btn main", disabled: !o.ok, onclick: () => send({ do: "offer", key: o.key }) }, `${o.title}${o.pay ? `, pays ${o.pay}` : ""}`),
+        h("button", { cls: "btn", onclick: () => send({ do: "refuse", id: o.key.split("|")[2] }) }, "Say no"))),
       h("div", { cls: "chips" }, st.talk.asks.map((a, i) => h("button", { cls: i < st.talk.leads ? "chip lead" : "chip", onclick: () => send({ do: "talk", ref: st.talk.ref, topic: a.topic, chip: true }) }, a.label)))));
   } else if (st.hints.length && !moving && G.page === "now") {
     out.push(h("div", { cls: "chips", style: null }, st.hints.map((x) => h("button", { cls: "chip lead", onclick: () => send(x.cmd) }, x.text))), h("div", { cls: "panelgap" }));
@@ -554,7 +558,7 @@ const VIEWS = {
       h("summary", {}, h("div", {}, h("h3", {}, p.name), h("p", { cls: "soft" }, [p.dead && "Dead", p.here ? "Here now" : p.last_where && `Last seen at ${p.last_where}, ${p.last_when}`, p.ship && `sails on ${p.ship}`].filter(Boolean).join(". "))),
         p.bond && h("span", { cls: "soft" }, upper(p.bond))),
       h("p", { cls: "prose" }, p.about),
-      p.met_when && h("p", { cls: "soft" }, `You met ${p.met_when}${p.met_where ? ` at ${p.met_where}` : ""}.`),
+      p.met_when && h("p", { cls: "soft" }, `You met${p.met_where ? ` at ${p.met_where}` : ""}, ${p.met_when}.`),
       list("What they told you", [...p.told_you, ...p.details]), list("What you told them", p.you_told),
       list("Between you", p.promises, (x) => `${x.mine ? "You promised" : "They promised"}: ${x.text}${x.due ? `, by ${x.due}` : ""} (${x.status})`),
       list("Last words", p.said, (x) => [x.you && `You: \u201c${x.you}\u201d `, h("br"), x.they]),
@@ -564,7 +568,7 @@ const VIEWS = {
 
   work(d) {
     const row = (j) => h("tr", { cls: j.ok ? "" : "off" },
-      h("td", {}, h("span", { cls: "t" }, j.title), h("div", { cls: "d" }, j.ok ? [j.meal && "Hot meal", j.due && `due ${j.due}`, j.leaves && `leaves ${j.leaves}`, !j.partial && j.kind === "shift" && "no pay if you leave early"].filter(Boolean).join(", ") : j.why)),
+      h("td", {}, h("span", { cls: "t" }, j.title), h("div", { cls: "d" }, j.ok ? [j.kind === "berth" && `${mins(j.mins)} aboard, paid on return`, j.meal && "Hot meal", j.due && `due ${j.due}`, j.leaves && `leaves ${j.leaves}`, !j.partial && j.kind === "shift" && "no pay if you leave early"].filter(Boolean).join(", ") : j.why)),
       h("td", { cls: "num" }, `${j.pay} scrip`), h("td", { cls: "num" }, mins(j.mins)),
       h("td", {}, j.place, h("div", { cls: "d" }, [j.here ? "you are here" : mins(j.walk) + " away", !j.open && `closed${j.opens ? `, opens ${j.opens}` : ""}`].filter(Boolean).join(", "))),
       h("td", { cls: "num" }, j.here ? null : j.ok && j.open ? goBtn(j.place_id, "Go") : null));

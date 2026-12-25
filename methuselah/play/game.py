@@ -26,7 +26,6 @@ from methuselah.play.words import clock, day_clock, minutes, plain, stop, upper_
 from methuselah.queue import next_due_event
 from methuselah.time_flow import commitments_at_risk
 from methuselah.visibility import known_facts_for_viewer, sanitize_error_for_viewer
-from methuselah.world import shortest_path
 
 SPEEDS = (1, 10, 60)
 AT_ONCE_SECONDS = 180  # talk and small acts do not make the player sit and watch a clock
@@ -73,15 +72,19 @@ class Game:
         self.gate: str | None = None  # a decision only the player can make
         self.pending: dict[str, Any] | None = None  # waiting for one clear yes
         self.partner: str | None = None
+        self.queued: list[dict[str, Any]] = []  # typed or clicked on the way; done on arrival
+        self.options: list[dict[str, Any]] = []  # what the last question offered
         self.awaiting: dict[str, Any] | None = None
         self.leads: list[tuple[str, str, str]] = []
         self.asked: set[tuple[str, str]] = set()
         self.reminded: set[str] = set()
+        self._closed: set[str] | None = None
         self.recent: list[str] = []
         self.state: dict[str, Any] = {}
         self.refresh()
         if not self.log:
             self._opening()
+        self._new_work()
 
     # ---------- story log ----------
 
@@ -176,6 +179,7 @@ class Game:
             if self.now() >= self.activity["until"]:
                 self._finish_activity()
                 self.refresh()
+                self._run_queued()
                 return True
             return False
         now = self.now()
@@ -197,9 +201,10 @@ class Game:
         best: tuple[str, dict[str, Any]] | None = None
         now = self.engine_now()
         for item in self.state.get("due") or []:
-            if item["kind"] not in ("meet", "job") or item["id"] in self.reminded or item["at"] <= now:
+            if item["kind"] not in ("meet", "job", "promise") or item["id"] in self.reminded or item["at"] <= now:
                 continue
-            leave = add_duration(item["at"], minutes=-int(item.get("walk") or 0) - 2)
+            early = 30 if item["kind"] == "promise" else int(item.get("walk") or 0) + 2
+            leave = add_duration(item["at"], minutes=-early)
             if leave <= now and item["at"] > now:
                 leave = add_duration(now, seconds=1)
             if best is None or leave < best[0]:
@@ -289,7 +294,7 @@ class Game:
             m = re.search(r"\((.+)\)", d)
             what = f" for {m.group(1)}" if m else ""
             what = re.sub(r"rations (\d+)", r"food (\1)", what)
-            what = re.sub(r"water/power (\d+)", r"water and power (\1)", what).replace(", ", " and ", 1) if "," in what else what
+            what = re.sub(r"water/power (\d+)", r"water and power (\1)", what).replace(", ", " and ", 1)
             out.append({"t": "money", "at": c.get("time"), "text": f"The day's living costs: {c['amount']} scrip{what}."})
         out.sort(key=lambda x: str(x.get("at") or self.engine_now()))
         return out
@@ -453,6 +458,7 @@ class Game:
             s = {**before, "time": self.now()}
             doing = {k: self.activity[k] for k in ("kind", "label", "from", "until")}
             doing["stop"] = False
+            doing["next"] = ", then ".join(str(q.get("text") or q.get("said") or "what you chose") for q in self.queued)
             s["offers"] = []
             if self.activity["kind"] == "walk":
                 s["people"], s["posted"], s["ships"] = [], [], []
@@ -553,7 +559,11 @@ class Game:
             if not free:
                 self.pump()
                 if self.activity:
-                    raise Refused(f"{self.activity['label']} until {clock(self.activity['until'])}. Skip ahead, or let it finish.")
+                    if do == "cancel":
+                        self.queued = []
+                        return {"ok": True}
+                    self.queued = (self.queued + [dict(cmd)])[-6:]
+                    return {"ok": True, "queued": True}
                 if not self.state["me"]["alive"]:
                     raise Refused("This life is over. You can still read its history, or start another game.")
                 if do not in ("confirm", "cancel", "say"):
@@ -562,9 +572,11 @@ class Game:
             out = fn(cmd) or {}
             if not free:
                 self._learned_since(before_notes)
+            self._new_work()
             self.refresh()
             if not self.activity:
                 self.save_meta()
+                self._run_queued()
             return {"ok": True, **out}
         except Refused as exc:
             self.refresh()
@@ -575,20 +587,47 @@ class Game:
             self.refresh()
             return {"ok": False, "reason": plain(who.text(msg)), "choices": []}
 
+    def _run_queued(self) -> None:
+        """Do what the player asked for on the way, now that they are there."""
+        while self.queued and not self.activity and not self.resting:
+            cmd = self.queued.pop(0)
+            if str(cmd.get("text") or "").strip().lower().rstrip(".!") in ("yes", "no", "ok", "y", "n") and not self.pending:
+                continue
+            rest, self.queued = self.queued, []  # so the command itself does not run the rest
+            out = self.command(cmd)
+            self.queued = rest
+            if not out["ok"]:
+                self.queued = []
+                self.write({"t": "hint", "text": str(out["reason"])})
+
     def _note_ids(self) -> set[str]:
         return {str(k.get("fact")) + str(k.get("belief")) for k in known_facts_for_viewer(self.eng.conn, self.eng._player_id())}
 
     def _learned_since(self, before: set[str]) -> None:
         who = People(self.eng)
+        told = False
         said = " ".join(str(x.get("text")) for x in (self.held or self.log[-8:]))
         for k in known_facts_for_viewer(self.eng.conn, who.viewer):
             if str(k.get("fact")) + str(k.get("belief")) in before:
                 continue
-            text = safe(self.eng, {"belief": k.get("belief")})["belief"]
-            text = re.sub(r"^Believes false:\s*", "You are told it is not so that ", str(text))
-            text = stop(upper_first(who.text(text)))
-            if text not in said:
+            text = stop(upper_first(who.text(view.belief(self.eng, k.get("belief")))))
+            if text in said:
+                continue
+            if str(k.get("source") or "").startswith("told_by") or re.match(r"^[A-Z][\w' -]{2,40} said ", text):
+                told = True  # they have just heard it said; the journal has the full line
+            else:
                 self.write({"t": "learned", "text": text})
+        if told:
+            self.write({"t": "hint", "text": "Noted in your journal."})
+
+    def _new_work(self) -> None:
+        """Say so when a certificate, a skill or a reference opens a job that was closed."""
+        now = {str(j["id"]): j for j in safe(self.eng, self.eng.job_list()).get("available") or [] if j.get("qualified", True)}
+        every = {str(j["id"]) for j in self.eng.job_list().get("available") or []}
+        if self._closed is not None:
+            for jid in sorted(self._closed & set(now)):
+                self.write({"t": "learned", "text": f"New work is open to you: {view.job_title(now[jid].get('title')).lower()}, {int(now[jid].get('pay') or 0)} scrip."})
+        self._closed = every - set(now)
 
     def _drop_pending(self, *, tell: bool = True) -> None:
         p, self.pending = self.pending, None
@@ -623,9 +662,16 @@ class Game:
             self.eng.conn, who.viewer, sim_time=self.engine_now(), action_kind="move" if move else "wait",
             target_place_id=move, target_time=target,
         )
-        out = []
+        out: list[str] = []
+        late = {d["id"]: d for d in self.state["due"] if d["kind"] in ("meet", "promise", "job")}
         for r in safe(self.eng, {"r": risks})["r"]:
             text = str(r.get("warning") or "")
+            item = late.get(str(r.get("promise_id") or r.get("appointment_id") or r.get("job_id") or ""))
+            if item and r.get("kind") != "shift":
+                text = f"You would miss this: {item['text']}, {item['when']}."
+                if text not in out:
+                    out.append(text)
+                continue
             if r.get("kind") == "shift" and move:
                 left = minutes(int(r.get("minutes_remaining") or 0))
                 part = int(r.get("partial_pay_if_leave_now") or 0)
@@ -654,8 +700,7 @@ class Game:
                 f"{line['name']} would be shut when you got there. Its hours: {line['hours'].lower()}."
                 + (f" It opens {line['opens']}." if line.get("opens") else "")
             )
-        path = shortest_path(self.eng.conn, here, dest)
-        target = add_duration(self.engine_now(), minutes=int(path[0]) if path else 0)
+        target = add_duration(self.engine_now(), minutes=int(line["walk"] or 0))
         risks = self._risks(move=dest, target=target)
         if risks and not cmd.get("sure"):
             self._ask(f"Leave for {line['name']}?", yes="Leave", fn=lambda _s: self._walk(dest, line), mins=int(line["walk"] or 0), warn=risks)
@@ -851,14 +896,24 @@ class Game:
             self.set_now(self.engine_now())
             return
         self.write({"t": "you", "text": topic or "Hello.", "to": p["label"]})
-        res = safe(self.eng, self.eng.talk(ref, topic=topic or "hello", act=act))
+        res = safe(self.eng, self.eng.talk(ref, topic=voice.heard(topic) if topic and not act else topic or "hello", act=act))
         self.set_now(self.engine_now())
         who = People(self.eng)
-        lines = voice.talk_lines(res, who, was_met=was_met)
+        lines = voice.talk_lines(res, who, was_met=was_met, said=topic)
         lines = [x for x in lines if x["t"] != "learned"]
         for x in lines:
             if x.get("place") and x["place"] not in view.known_place_ids(self.eng):
                 x.pop("place")
+        if voice.heard(topic) == voice.ASK_ALWAYS[0][1]:
+            going = [o for o in self.state["offers"] if o["kind"] == "work" and o["ok"]]
+            if going:
+                lines.append({"t": "hint", "text": "Work you could start here: " + "; ".join(
+                    f"{o['title'][:1].lower() + o['title'][1:]}, {o['pay']} scrip" for o in going[:3]) + "."})
+        # an unanswered favour is asked once, not after every sentence
+        heard_before = {(r.get("ref"), r["text"]) for r in self.log[-80:] if r["t"] == "say"}
+        kept = [x for x in lines if x["t"] != "say" or (ref, x["text"]) not in heard_before]
+        if any(x["t"] in ("say", "act") for x in kept):
+            lines = kept
         self.write(*lines)
         for n in res.get("notices") or []:
             self.write({"t": "event", "text": stop(who.text(n.get("text")))})
@@ -938,12 +993,17 @@ class Game:
             job = next((j for j in self.state["jobs"] if j["id"] == r["job_id"]), {})
             lines.append({"t": "act", "text": f"The parcel is yours to carry to {job.get('to')}, {minutes(job.get('walk') or 0)} away."
                           + (f" It is due at {job['due']}." if job.get("due") else "")})
+        elif r.get("promise_id") and label.startswith("Promise"):
+            lines.append({"t": "act", "text": "You give your word."})
         else:
             for key in ("narration", "description", "says", "text", "outcome", "summary", "reaction"):
                 v = r.get(key)
                 if isinstance(v, str) and v.strip() and v.strip() not in ("done", "ok", "succeeded"):
                     body, spoken = voice.speech(who.text(v, spoken=True))
-                    body = plain(body)
+                    body = re.sub(rf"^{re.escape(label)}\s*\(\d+\w*\)\.?\s*", "", plain(body))
+                    if body.startswith("Learned: "):
+                        lines.append({"t": "learned", "text": body[9:]})
+                        continue
                     if body and not any(body in x["text"] for x in lines):
                         lines.append({"t": "act", "text": body})
             meal = r.get("meal")
@@ -977,7 +1037,7 @@ class Game:
                                 title=f"Pay for {n} night" + ("s" if n > 1 else "") + "?", yes=f"Pay {o['cost'] * n} scrip",
                                 lines=[["Bunk", f"{self.state['me']['bunk']['unit']}, {self.state['me']['bunk']['nights'] + n} nights paid after this"]])
             else:
-                self._from_prop(e.propose_pay(a[1], int(a[2]), reason=opts.get("--for", title)), title=f"{buying(title)}?", yes=f"Pay {o['cost']} scrip", label=buying(title))
+                self._from_prop(e.propose_pay(a[1], int(a[2]), reason=opts.get("--for", title)), title=f"{buying(title)}?", yes=f"Pay {o['cost']} scrip", label=("Having" + buying(title)[3:]) if o["kind"] == "food" and buying(title).startswith("Buy") else title)
         elif a[0] == "request":
             self._from_prop(e.propose_request_do(a[2]), title=f"{title}?", yes="Do it", pay=pay, lines=[["For", name]] if name else None)
         elif a[0] == "act":
@@ -1160,8 +1220,10 @@ class Game:
         text = " ".join(str(cmd.get("text") or "").split())[:400]
         if not text:
             raise Refused("Type what you want to do.")
-        got = parser.parse(text, self)
+        options, self.options = self.options, []
+        got = parser.pick(text, options) or parser.parse(text, self)
         if got.get("fail"):
+            self.options = [c for c in got.get("choices") or [] if c.get("cmd")]
             raise Refused(got["fail"], got.get("choices"))
         if got.get("open"):
             return {"open": got["open"]}

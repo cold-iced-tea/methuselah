@@ -34,6 +34,17 @@ class TestAppointmentsAsEvents(unittest.TestCase):
     def tearDown(self) -> None:
         cleanup_scratch(self.scratch)
 
+    def test_a_promise_about_conduct_is_not_a_meeting(self) -> None:
+        """Keeping a name off the paperwork by 18:00 has a deadline, but nobody waits at a table for it."""
+        self.assertEqual(_cli(self.save, "talk", "wanjiru-lindqvist", "--topic", "hello")[0], 0)
+        rc, d = _cli(self.save, "promise", "add", "--to", "wanjiru-lindqvist", "--text", "keep your name off the paperwork", "--due", "18:00")
+        self.assertEqual(rc, 0, d)
+        rc, d = _cli(self.save, "confirm", d["data"]["proposal_id"], "--by-player", "Yes")
+        self.assertEqual(rc, 0, d)
+        self.assertNotIn("appointment", d["data"]["result"])
+        self.assertEqual([], _cli(self.save, "appointment", "list")[1]["data"]["appointments"])
+        self.assertEqual(1, len(_cli(self.save, "promise", "list")[1]["data"]["promises"]))
+
     def test_iris_0545_promise_in_recap_due_next_and_go_straight_to_scene(self) -> None:
         """Iris promises Wanjiru 05:45 quiet ginger and scallion -> appears in recap & status -> `appointment go` plays it as a scene."""
         words = "Tomorrow, 05:45, this counter, quiet, ginger and scallion, no berth talk."

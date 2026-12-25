@@ -127,6 +127,9 @@ a { color: var(--act); }
 .composer .btn { min-width: 4rem; }
 .tray { display: none; }
 
+.mid:has(.page:not([hidden])) .dock { max-width: none; border-top: 1px solid var(--line); padding-top: .75rem; }
+.mid:has(.page:not([hidden])) .dock > * { max-width: 40rem; margin-inline: auto; }
+
 /* ---------- right-hand column ---------- */
 .group { margin-bottom: 1.35rem; }
 .group > h2 { padding: 0 .5rem .3rem; font-size: 1rem; }
@@ -273,6 +276,8 @@ dialog textarea { min-height: 7rem; resize: vertical; font-family: var(--prose);
 }
 @media (max-height: 560px) and (min-width: 821px) { .strip { display: none; } }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+.asked { margin: .4rem 0 0; }
+.panel p + .chips { margin-top: .4rem; }
 .panelgap { height: .6rem; }
 .panels > .chips { margin: 0; }
 .kind { padding: .5rem .5rem .1rem; font-size: .875rem; font-weight: 600; color: var(--soft); }

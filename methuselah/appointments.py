@@ -142,6 +142,13 @@ def parse_promised_place(
     return default_place_id, default_place_id
 
 
+# Promises to hold to something, not to be somewhere. A date on one of these is a deadline, not a meeting.
+_CONDUCT_PROMISE_RE = re.compile(
+    r"^\s*(?:i(?:'ll|\s+will)?\s+)?(?:to\s+)?(?:keep|never|not\s+to|won't|say\s+nothing|stay\s+quiet|tell\s+no(?:\s+one|body)|pay|repay|settle)\b",
+    re.IGNORECASE,
+)
+
+
 def attach_appointment_to_promise(
     conn: sqlite3.Connection,
     event_log: EventLog,
@@ -154,6 +161,8 @@ def attach_appointment_to_promise(
     sim_time: str,
 ) -> dict[str, Any] | None:
     """If a promise specifies a promised hour, schedule it as a real appointment event in its exact words."""
+    if _CONDUCT_PROMISE_RE.search(promised_words or ""):
+        return None
     meet_at = parse_promised_time(promised_words, now_iso=sim_time, explicit_due=due_at)
     if not meet_at or meet_at <= sim_time:
         return None

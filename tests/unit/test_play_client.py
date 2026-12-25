@@ -138,8 +138,11 @@ class ClockTests(GameCase):
         self.assertEqual("walk", s["doing"]["kind"])
         self.assertEqual([], s["people"])
         self.assertNotIn("Docks Concourse", self.texts("place"))
-        self.assertFalse(self.say("wait an hour")["ok"])
+        self.assertTrue(self.say("wait 20 minutes")["queued"])
+        self.assertEqual("wait 20 minutes", self.g.public()["doing"]["next"])
         self.run_for(5 * 60)
+        self.assertEqual("wait", self.g.public()["doing"]["kind"])  # done on arrival
+        self.do("stop")
         self.assertIn("Docks Concourse", self.texts("place"))
         self.assertIsNone(self.g.public()["doing"])
 
@@ -296,6 +299,25 @@ class ParserTests(GameCase):
                     self.assertTrue(c.get("cmd") or c.get("open"))
         self.assertIn("Paris", self.say("go to Paris")["reason"] + "Paris")
         self.assertIn("horse", self.say("buy a horse")["reason"])
+
+    def test_a_short_answer_picks_one_of_the_choices(self) -> None:
+        self.say("ask the woman about work")
+        self.assertTrue(self.say("the watchful one")["ok"])
+        self.assertIn("is there any work going?", self.texts("you"))
+        self.assertIn("Three clocks", self.texts("say"))
+
+    def test_ordinary_questions_get_real_answers(self) -> None:
+        self.say("talk to the woman behind the counter")
+        for text in ("what do you do here?", "what annoys you about this place?", "what's on the menu?"):
+            with self.subTest(text):
+                n = len(self.g.log)
+                self.say(text)
+                self.assertTrue(any(r["t"] == "say" for r in self.g.log[n:]), self.g.log[n:])
+
+    def test_where_is_answered_from_the_map(self) -> None:
+        out = self.say("where is the hiring hall?")
+        self.assertIn("8 minutes on foot", out["reason"])
+        self.assertEqual("hiring-hall", out["choices"][0]["cmd"]["place"])
 
     def test_a_name_not_learned_yet_does_not_find_the_person(self) -> None:
         out = self.say("talk to Tunde")

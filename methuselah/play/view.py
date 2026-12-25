@@ -19,8 +19,10 @@ from methuselah.engine import Engine
 from methuselah.ledger import account_balance
 from methuselah.play import words
 from methuselah.play.words import clock, day_clock, hours, lower_first, minutes, plain, short_look, stop, upper_first
-from methuselah.visibility import met_person_ids, project_output_for_viewer
-from methuselah.world import is_place_open, shortest_path
+from methuselah.operations import RefusalError
+from methuselah.visibility import known_facts_for_viewer, met_person_ids, project_output_for_viewer
+from methuselah.navigation import find_route_plan
+from methuselah.world import is_place_open
 
 DISTRICTS = {
     "docks": "Docks",
@@ -100,6 +102,15 @@ class People:
         r = self.row(key)
         return str(r["appearance"] or "") if r is not None else ""
 
+    def life_facet(self, key: Any, text: str) -> str | None:
+        """Which part of the resident's written background this line is, if any. Those lines are often in the third person."""
+        r = self.row(key)
+        if r is None:
+            return None
+        raw = self.eng.conn.execute("SELECT life_json FROM people WHERE id = ?", (r["id"],)).fetchone()
+        life = json.loads(raw["life_json"] or "{}") if raw else {}
+        return next((k for k in ("origin", "complaint", "pleasure", "ambition", "proud_of") if str(text).strip() == str(life.get(k) or "").strip()), None)
+
     def text(self, value: Any, *, spoken: bool = False) -> str:
         """Replace refs, and (outside speech) first names the player has not learned."""
         s = str(value or "")
@@ -136,6 +147,32 @@ def safe(eng: Engine, data: Any) -> Any:
 
 
 # ---------- places ----------
+
+
+def way(eng: Engine, a: str, b: str, now: str) -> list[str] | None:
+    """The places a walk would pass, ending at `b`. Goes round closed buildings when it can."""
+    if a == b:
+        return []
+    for check in (True, False):
+        try:
+            return [str(x) for x in find_route_plan(eng.conn, a, b, at_time=now, check_open=check)["route_ids"]]
+        except RefusalError:
+            continue
+    return None
+
+
+def walk(eng: Engine, a: str | None, b: str | None, now: str) -> int | None:
+    """Minutes on foot."""
+    if not a or not b:
+        return None
+    if a == b:
+        return 0
+    for check in (True, False):
+        try:
+            return int(find_route_plan(eng.conn, a, b, at_time=now, check_open=check)["total_minutes"])
+        except RefusalError:
+            continue
+    return None
 
 
 def known_place_ids(eng: Engine) -> set[str]:
@@ -199,15 +236,14 @@ def closes_at(place: Any, now: str) -> str | None:
 
 def place_line(eng: Engine, place_id: str, here: str | None, now: str) -> dict[str, Any]:
     r = eng.conn.execute("SELECT * FROM places WHERE id = ?", (place_id,)).fetchone()
-    path = shortest_path(eng.conn, here, place_id) if here else None
-    walk = int(path[0]) if path else None
-    arrive = add_duration(now, minutes=walk or 0)
+    mins = walk(eng, here, place_id, now)
+    arrive = add_duration(now, minutes=mins or 0)
     ok = is_place_open(r, arrive)[0]
     out = {
         "id": place_id,
         "name": str(r["name"]),
         "area": DISTRICTS.get(str(r["district"]), upper_first(str(r["district"] or "").replace("-", " "))),
-        "walk": walk,
+        "walk": mins,
         "hours": hours(eng_hours(r)),
         "open": ok,
     }
@@ -252,9 +288,9 @@ def map_view(eng: Engine) -> dict[str, Any]:
     ids = sorted({p["id"] for p in places})
     for i, a in enumerate(ids):
         for b in ids[i + 1:]:
-            path = shortest_path(eng.conn, a, b)
-            if path and len(path[1]) > 2 and not set(path[1][1:-1]) & known:
-                links.append({"a": a, "b": b, "walk": int(path[0]), "via": True})  # the way runs through places not seen yet
+            path = way(eng, a, b, now)
+            if path and len(path) > 1 and not set(path[:-1]) & known:
+                links.append({"a": a, "b": b, "walk": walk(eng, a, b, now), "via": True})  # the way runs through places not seen yet
     return {"places": places, "links": links}
 
 
@@ -281,7 +317,7 @@ def offers_here(scene: dict[str, Any], jobs: dict[str, Any], who: People, now: s
         item: dict[str, Any] = {
             "key": "|".join((who.ref(x) or x) if x in who.rows else x for x in argv),
             "kind": kind,
-            "title": upper_first(plain(who.text(a.get("name"))).rstrip(".")),
+            "title": upper_first(plain(who.text(a.get("name"))).rstrip(".").replace(" \u2014 ", ": ")),
             "cost": int(a.get("price_scrip") or 0),
             "pay": int(a.get("pay_scrip") or 0),
             "mins": mins,
@@ -290,6 +326,9 @@ def offers_here(scene: dict[str, Any], jobs: dict[str, Any], who: People, now: s
             "why": "",
             "note": plain(who.text(a.get("note"))) if a.get("note") else "",
         }
+        spot = (scene.get("place") or {}).get("name")
+        if spot and kind not in ("job", "passage"):
+            item["title"] = item["title"].replace(f" at {spot}", "")
         if kind in ("job", "passage"):
             j = info.get(str(a.get("id"))) or {}
             item["kind"] = "work" if kind == "job" else "ship"
@@ -457,8 +496,7 @@ def state(eng: Engine) -> dict[str, Any]:
             "to_id": j.get("destination"),
         }
         if item["to_id"] and here:
-            sp = shortest_path(eng.conn, here, str(item["to_id"]))
-            item["walk"] = int(sp[0]) if sp else None
+            item["walk"] = walk(eng, here, str(item["to_id"]), now)
         active.append(item)
         if item["kind"] == "shift":
             shift = dict(item)
@@ -476,11 +514,11 @@ def state(eng: Engine) -> dict[str, Any]:
     notes = [
         {
             "id": str(n.get("note")),
-            "text": stop(upper_first(who.text(n.get("statement")))),
+            "text": stop(upper_first(who.text(belief(eng, n.get("belief"))))),
             "from": source_line(n.get("source"), who),
             "when": day_clock(n.get("time"), now),
         }
-        for n in scene.get("notes") or []
+        for n in known_facts_for_viewer(eng.conn, who.viewer)
     ]
 
     return {
@@ -511,6 +549,11 @@ def state(eng: Engine) -> dict[str, Any]:
 def job_title(raw: Any) -> str:
     t = str(raw or "")
     return upper_first(t if " " in t else t.replace("-", " "))
+
+
+def belief(eng: Engine, raw: Any) -> str:
+    text = str(safe(eng, {"belief": raw})["belief"] or "")
+    return re.sub(r"^Believes false:\s*", "You are told it is not so that ", text)
 
 
 def place_name(eng: Engine, pid: Any) -> str | None:
@@ -574,8 +617,13 @@ def due_items(
     appt_ids = set()
     for a in list_open_appointments(eng.conn, who.viewer):
         appt_ids.add(a["id"])
-        sp = shortest_path(eng.conn, here, a["place_id"]) if here and a["place_id"] else None
-        walk = int(sp[0]) if sp else 0
+        away = walk(eng, here, a["place_id"], now) or 0
+        meeting_up = re.search(r"\b(?:meet|come|see (?:you|them|her|him)|be (?:back|here|there|at)|return|visit|join|stop by|show up)\b",
+                               str(a["promised_words"]), re.IGNORECASE)
+        if not meeting_up:  # a promise with a date, not a meeting
+            out.append({"kind": "promise", "id": a["id"], "at": a["meet_at"], "when": day_clock(a["meet_at"], now),
+                        "text": f"You promised {who.label(a['with_person_id'])}: {who.text(a['promised_words'])}"})
+            continue
         out.append(
             {
                 "kind": "meet",
@@ -583,15 +631,15 @@ def due_items(
                 "at": a["meet_at"],
                 "when": day_clock(a["meet_at"], now),
                 "text": f"Meet {who.label(a['with_person_id'])} at {a['place_name']}",
-                "walk": walk,
-                "leave_by": day_clock(add_duration(a["meet_at"], minutes=-walk), now) if walk else None,
+                "walk": away,
+                "leave_by": day_clock(add_duration(a["meet_at"], minutes=-away), now) if away else None,
                 "place_id": a["place_id"],
             }
         )
     for j in status.get("jobs") or []:
         if j.get("due_at"):
             act = next((x for x in active if x["id"] == j["id"]), {})
-            walk = int(act.get("walk") or 0)
+            away = int(act.get("walk") or 0)
             to = act.get("to")
             out.append(
                 {
@@ -600,8 +648,8 @@ def due_items(
                     "at": j["due_at"],
                     "when": day_clock(j["due_at"], now),
                     "text": f"{j['title']}" + (f", to {to}" if to and to not in str(j["title"]) else ""),
-                    "walk": walk,
-                    "leave_by": day_clock(add_duration(j["due_at"], minutes=-walk), now) if walk else None,
+                    "walk": away,
+                    "leave_by": day_clock(add_duration(j["due_at"], minutes=-away), now) if away else None,
                     "place_id": act.get("to_id"),
                 }
             )
@@ -893,6 +941,9 @@ def money_view(eng: Engine) -> dict[str, Any]:
 
 def ledger_words(desc: str) -> str:
     desc = re.sub(r"\bWages for\b", "Pay for", desc)
+    desc = re.sub(r"^Request reward: ", "Favour: ", desc)
+    desc = re.sub(r"^Course enrollment: ", "Course: ", desc)
+    desc = re.sub(r"^Daily living costs \(rations (\d+), water/power (\d+)\)", r"Living costs: food \1, water and power \2", desc)
     return upper_first(desc)
 
 
@@ -966,6 +1017,8 @@ def promises_view(eng: Engine) -> dict[str, Any]:
     contracts = [contract_card(c, who, now) for c in safe(eng, eng.contract_show()).get("contracts") or []]
     requests = []
     for r in safe(eng, eng.list_requests()).get("requests") or []:
+        if r.get("status") == "noticed":
+            continue  # nobody has asked yet
         requests.append(
             {
                 "id": str(r.get("id")),
@@ -1020,6 +1073,13 @@ def history_view(eng: Engine) -> dict[str, Any]:
             else:
                 text = f"Left before the end: {title}" if int(p.get("remaining_minutes") or 0) else f"Gave up: {title}"
             lines.append({"at": clock(ev.get("time")), "kind": "work", "text": text, "n": 1})
+            continue
+        if et == "ledger_posted":
+            delta = sum(int(x.get("delta") or 0) for x in p.get("lines") or [] if str(x.get("account")) in (who.viewer, "you"))
+            desc = ledger_words(plain(who.text(p.get("description") or p.get("type") or "")))
+            if delta and not desc.startswith("Pay for "):
+                verb = "Paid" if delta < 0 else "Received"
+                lines.append({"at": clock(ev.get("time")), "kind": "money", "text": f"{verb} {abs(delta)} scrip: {lower_first(desc)}", "n": 1})
             continue
         s = _format_history_sentence(ev, viewer_id=who.viewer)
         if not s:

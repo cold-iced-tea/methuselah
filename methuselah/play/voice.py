@@ -73,6 +73,57 @@ SUBJECT = {
 }
 
 
+# Ways people ask for things residents already have an answer to. The player's own words stay on screen.
+HEARD: tuple[tuple[str, str], ...] = (
+    (r"\b(?:how(?:'s| is| are| have)\b.{0,12}\b(?:it|things|you|business|life|going|been|doing)|what'?s up|you (?:ok|okay|alright|all right))\b", "how are you?"),
+    (r"\b(?:what do you do(?: here| for (?:a living|work))?\??$|tell me about yourself|about you\b|who are you|your name|what'?s your job|"
+     r"how long have you (?:worked|been) here)", "who are you?"),
+    (r"\b(?:annoys?|bothers?|hate|worst|peeves?|gripe|complain)\b", "what is your pet peeve?"),
+    (r"\b(?:off shift|for fun|spare time|free time|relax|enjoy|hobb(?:y|ies)|after work|when you'?re not working)\b", "any hobbies?"),
+    (r"\b(?:dream|ambition|want (?:from|out of) life|hope for|what do you want)\b", "what do you dream of doing someday?"),
+    (r"\b(?:famil(?:y|ies)|parents|grow up|born)\b", "where are you from?"),
+    (r"\b(?:menu|what (?:do you (?:sell|serve|have)|can i (?:buy|eat|get))|cheapest)\b", "what do things cost here?"),
+    (r"\b(?:any(?:one|body) hiring|hiring|earn|make (?:some )?(?:money|scrip)|need work|find work|day work)\b", "is there any work going?"),
+    (r"\b(?:can i help|need (?:a hand|any help|help)|do you need|anything i can do)\b", "do you need any help?"),
+    (r"\b(?:rumou?rs?|what'?s new|any news|what have you heard)\b", "heard any gossip?"),
+    (r"\b(?:who do you (?:like|trust|know)|your friends)\b", "who do you get along with around here?"),
+)
+
+
+def heard(text: str) -> str:
+    """What to ask the engine for, given what the player typed."""
+    low = " ".join(text.lower().replace("\u2019", "'").split())
+    if len(low.split()) <= 12:
+        for pat, ask in HEARD:
+            if re.search(pat, low):
+                return ask
+    return text
+
+
+def is_question(text: str) -> bool:
+    return bool(text.strip().endswith("?") or re.match(
+        r"(?i)^(?:who|what|where|when|why|how|is|are|do|does|did|can|could|would|will|any|have|has|tell me|show me|give me|explain)\b", text.strip()))
+
+
+ABOUT_SELF = {
+    "origin": "{Who} tells you: {x}", "complaint": "What gets to {who}: {x}", "pleasure": "What {who} likes: {x}",
+    "ambition": "What {who} wants: {x}", "proud_of": "What {who} {are} proud of: {x}",
+}
+NO_HELP = (
+    "\u201cNothing just now,\u201d {who} says. \u201cGood of you to ask.\u201d",
+    "{Who} looks round for something that needs doing, and shakes {their} head. \u201cAnother day, maybe.\u201d",
+)
+HEAR_OUT = (
+    "{Who} nods.",
+    "{Who} takes that in without making much of it.",
+    "\u201cFair enough,\u201d {who} says.",
+)
+THANKS = (
+    "\u201cAny time,\u201d {who} says.",
+    "{Who} waves it off.",
+)
+
+
 def fill(template: str, who: str, looks: str, **extra: str) -> str:
     they, them, their = pronouns(looks)
     plural = they == "they"
@@ -92,7 +143,7 @@ def speech(text: str) -> tuple[str, bool]:
     return t.strip('"\u201c\u201d'), True
 
 
-def talk_lines(resp: dict[str, Any], people: People, *, was_met: bool) -> list[Line]:
+def talk_lines(resp: dict[str, Any], people: People, *, was_met: bool, said: str = "") -> list[Line]:
     """Turn one projected `talk` response into log lines."""
     ref = str((resp.get("person") or {}).get("ref") or "")
     looks = people.looks(ref)
@@ -101,6 +152,13 @@ def talk_lines(resp: dict[str, Any], people: People, *, was_met: bool) -> list[L
 
     def say(text: str) -> None:
         body, spoken = speech(people.text(text, spoken=True))
+        m = re.match(r"^About ([^:]{2,60}): (.+)$", body)
+        if spoken and m:
+            body = f"{upper_first(m.group(1))}? {m.group(2)}"
+        elif spoken and (facet := people.life_facet(ref, text)) and re.search(r"\b(?:he|him|his|she|her|hers|they|them|their)\b", body, re.IGNORECASE) \
+                and not re.search(r"\b(?:I|me|my|I'm|I've)\b", body):
+            # written about them, not by them
+            spoken, body = False, fill(ABOUT_SELF[facet], name, looks, x=lower_first(body))
         if body:
             out.append({"t": "say", "ref": ref, "who": upper_first(name), "text": body} if spoken else {"t": "act", "text": stop(body)})
 
@@ -118,10 +176,11 @@ def talk_lines(resp: dict[str, Any], people: People, *, was_met: bool) -> list[L
     if not was_met and direction.get("manner"):
         act(beat(str(direction["manner"]), name))
 
+    told_before = len(out)
     for t in resp.get("topics") or []:
         if t.get("says"):
             say(str(t["says"]))
-    spoke = any(x["t"] == "say" for x in out)
+    spoke = len(out) > told_before
     if not spoke:
         for item in resp.get("shared") or []:
             if item.get("statement"):
@@ -140,6 +199,8 @@ def talk_lines(resp: dict[str, Any], people: People, *, was_met: bool) -> list[L
     life = resp.get("life_turn") or {}
     if life:
         line = life.get("plain_line") or ""
+        if line.startswith("Things have been quiet for them"):
+            line = f"\u201cQuiet,\u201d {name} says. \u201cQuiet is fine.\u201d"
         if not line and life.get("what_changed"):
             line = f"{upper_first(name)} tells you about it: {lower_first(str(life['what_changed']))}"
         elif not line and life.get("visible_sign"):
@@ -154,7 +215,11 @@ def talk_lines(resp: dict[str, Any], people: People, *, was_met: bool) -> list[L
 
     if not spoke:
         kind = str(beat_info.get("kind") or "")
-        if outcome in ("no_answer", "offer_declined", "repeated"):
+        if said and outcome == "no_answer" and not is_question(said) and kind not in ("counter_question", "ask_player", "leave"):
+            act(fill(pick(THANKS if re.search(r"(?i)\bthank|cheers\b", said) else HEAR_OUT, *seed), name, looks))
+        elif outcome == "no_answer" and heard(said) == "do you need any help?" and kind != "leave":
+            act(fill(pick(NO_HELP, *seed), name, looks))
+        elif outcome in ("no_answer", "offer_declined", "repeated"):
             if kind in ("counter_question", "ask_player") and beat_info.get("question"):
                 say(str(beat_info["question"]))
             elif kind == "offer_request" and request.get("pitch"):
@@ -187,7 +252,7 @@ def talk_lines(resp: dict[str, Any], people: People, *, was_met: bool) -> list[L
             act(fill(pick(SMALL, *seed), name, looks))
 
     step = direction.get("next_step") or {}
-    if step.get("where") and outcome in ("no_answer", "repeated"):
+    if step.get("where") and outcome in ("no_answer", "repeated") and (not said or is_question(said)):
         walk = f", {int(step['walk_minutes'])} minutes from here" if step.get("walk_minutes") else ""
         out.append({"t": "hint", "text": f"The {step.get('who') or 'desk'} at the {step['where']} might know{walk}.",
                     "place": step.get("place_id")})
@@ -214,7 +279,7 @@ def talk_lines(resp: dict[str, Any], people: People, *, was_met: bool) -> list[L
 
 def spoken_reply(lines: list[Line]) -> str:
     """What the other person did, for the engine's own memory of the exchange."""
-    return " ".join(str(x["text"]) for x in lines if x["t"] in ("say", "act"))[:600]
+    return " ".join(f"\u201c{x['text']}\u201d" if x["t"] == "say" else str(x["text"]) for x in lines if x["t"] in ("say", "act"))[:600]
 
 
 # ---------- things you can ask ----------
