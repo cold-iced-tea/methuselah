@@ -17,21 +17,21 @@ Money is in **yard shifts** of 275 scrip, the station prototype's port-yard pay,
 |---|---:|---:|---:|---|---|---:|---|
 | Mars freighters | 23 | 20 G | 460 | Leasing companies, Mars traders | Electric, 200 MW | 5.7 (18 every 3.18 years) | The trade in [ledger.md](ledger.md) |
 | Earth freighters | 6 G | 20 G | 120 | American and European lines | Electric, with a tug's push | 1.6 | 40,000 t a year of drugs, chips and machines G |
-| Passenger ships | 144 G | 25 G | 3,600 | American, Indian and African lines | Electric | 38 | 15,000 arrivals a year G, 400 to a ship |
+| Passenger ships | 144 G | 25 G | 3,600 | American, Indian and African lines | Electric, about 100 MW G | 38 | 15,000 arrivals a year G, 400 to a ship |
 | Fast ships | 24 G | 30 G | 720 | American firms, great houses | Fusion, burning hydrogen | 12 | People in a hurry, mail, drugs |
 | Large family ships | 150 | 60 | 9,000, already counted | The families aboard | Electric, 40 MW | 225 G | Small freight, tows, refits |
 | Outer-system ships | 10 G | 25 G | 250 | Employers at Callisto, sleepers' trusts | Electric | 2 | Stores, relief crews |
-| Roads boats, like *Good Measure* | 250 G | 8 | 2,000 | Families, crews, a few lenders | Steam, 2 MW | 6,000 jobs | Repair and serve ships that are waiting |
-| **New people for the census** | | | **7,150** | | | | |
+| Roads boats, like *Good Measure* | 100 G | 8 | 800 | Families, crews, a few lenders | Steam, 2 MW | 6,000 jobs | Repair and serve ships that are waiting |
+| **New people for the census** | | | **5,950** | | | | |
 
-About **284 large ships call in a year, fewer than one a day**. The prototype has 63 a day.
+About **284 large ships call in a year, fewer than one a day**. The prototype has 63 a day, eighty times as many. At 20 days a stay they fill about 16 berths, not 243.
 
 - Passenger and Earth freighter numbers are calls a year times 3.84 years, three Earth seasons, for a round trip.
 - About 27,000 passengers are under way at any time. They sit inside the ledger's unlisted 60,000.
 - Vesta's ice needs 48 loads once in 17 years. Those hulls are chartered, and are not a standing fleet.
 - Port tugs and lighters have local crews who already live on Ceres.
 
-**A Roads boat is not a customer in its own right.** It lives off the ship it repairs. Six thousand jobs is 21 for every large ship that calls, which is already generous. At 49 shifts each they earn 294,000 shifts, and a boat needs about 2,250 a year ([family-ship.md](family-ship.md)). So repair jobs alone feed about 130 boats. The other 120 need survey, claim and salvage work. The prototype's 2,712 prospectors would need 6.1 million shifts a year, and nobody here can pay that.
+**A Roads boat is not a customer in its own right.** It lives off the ship it repairs. Yard's own model (`part-yard` at 9ad12e6) finds that an old refitted boat breaks even at about 58 jobs a year on the near anchorage, a new one never does, and nobody profits on the far one. At 58 jobs, 6,000 a year feed about 100 boats; the low case feeds 34 and the high one 400. Even 6,000 is 21 jobs, large and small, for every big ship that calls, which is generous. If each ship gives only five, the Roads feed about 25 boats. The prototype's 2,712 prospectors would need 157,000 jobs. Mining nearby rocks will not feed them: claims (`part-claims` at 0ce7a2c) puts hauling ore to Ceres at about 1,126 scrip a tonne, seventy times the price of water.
 
 ## What they buy
 
@@ -121,7 +121,7 @@ Two of the three would do it. Clinics and schooling for the small places would h
 
 ## Weakest guesses, worst first
 
-1. How many Roads boats there are, and who pays them.
+1. How many jobs the Roads really offer. This sets the boats, their crews and two fifths of the water. Yard's boat also burns 18 to 27 t a job on chemical engines, where *Good Measure* boils off 42 to 75.
 2. Credit, insurance and design income. I found no way to count it from below.
 3. The value of a kilo of machinery, and how much the city must import.
 4. 15,000 arrivals a year, which sets the passenger fleet.

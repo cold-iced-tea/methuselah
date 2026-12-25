@@ -66,11 +66,12 @@ col("large ships calling a year", big)
 # ---- hulls and crews (middle)
 hulls = {"Mars freighters": (23, 20), "Earth freighters": (round(earth_calls[1] * 3.84), 20),
          "Passenger ships": (round(liner_calls[1] * 3.84), 25), "Fast ships": (24, 30),
-         "Outer ships": (10, 25), "Roads boats": (250, 8)}
+         "Outer ships": (10, 25), "Roads boats": (100, 8)}
 print("\nHULLS, CREW EACH, PEOPLE")
 for k, (n, c) in hulls.items(): print(f"  {k:<20}{n:>5}{c:>5}{n*c:>8,}")
 print("  new crew people", sum(n * c for n, c in hulls.values()),
       "| large hulls with 150 family ships", 150 + sum(n for k, (n, c) in hulls.items() if k != "Roads boats"))
+print("  boats a year of jobs feeds at 58 jobs each (part-yard break-even)", [round(j / 58) for j in jobs], "| jobs per large ship", [round(j / b) for j, b in zip(jobs, big)], "| calls a day", [round(b / 365, 2) for b in big], "| berths needed at 20 days a stay", [round(b * 20 / 365) for b in big])
 print("  people in passage", round(people[1] * 660 / 365))
 
 # ---- what ships pay for besides water, in shifts a call (port paper check v2 at 70 a shift, no fuel, no crew money)
