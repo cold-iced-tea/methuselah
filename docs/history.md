@@ -79,6 +79,18 @@ From research/07c-trade-and-company-rule.md.
 - **An embargo fails at its weakest member.** Prussian towns stayed out of the 1388 embargo and won special trading terms. If Ceres ever cuts off water, somebody will be offered a private deal.
 - **Paying people to leave.** Norilsk's renewal plan has money set aside for moving citizens away. A company that offers you a ticket out is telling you something about the future.
 
+### The families pay for the games
+
+(Kash) The ultra-wealthy families splurge, and Ceres needs them to. They are close to Roman senators: they sponsor big events and games, and that spending keeps the economy moving.
+
+Proposed ways this works:
+- **They spend because their rivals do.** Giving is how a family gets a name, a following and weight in the council. A family that stops giving is talked about, then forgotten.
+- **The crowd expects it.** A generous year sets next year's floor. Cutting back is read as weakness or contempt.
+- **Some ruin themselves.** A family can borrow to put on games it cannot afford. When it fails, a company buys the debt and gets the vote with it. This is one way serious families turn into checked-out ones.
+- **The money lands on real people.** Riggers, cooks, performers, athletes, costume makers, bookmakers, medics, cleaners and the noodle counter by the arena all get paid. A festival is the best week of the year for a newcomer looking for work.
+- **It buys quiet.** Games in a hungry year can calm people, or insult them. Both should be able to happen.
+- **Players can use it.** Compete, cater, bet, fix a match, build the stage, or sponsor one small event and be noticed by people who matter.
+
 ## How the world starts
 
 (Kash) The world opens in a stable state, or nearly so. We watch what players do to it. There are no tracks to follow. If the game grows, players should be able to run for office and take over the government by means that already exist in the world.
@@ -156,6 +168,41 @@ From research/07d-designed-societies.md, societies somebody designed on purpose:
 - **The prophet's own accounts (Technocracy).** The man who would abolish debt was in court over a debt. Movements in the game should have founders whose lives can be looked into.
 - **The founder is bypassed (charter cities).** In Honduras the president signed a private deal around the commission meant to keep the rules honest. A new town's charter is only as good as whoever can sign around it.
 - **Voting by leaving (seasteading).** If homes can undock, a bad government loses people without a revolt. But work, family and friends hold people in place far more than the cost of moving. This is the tug between staying and leaving, and the great powers still reach past their own borders.
+
+From research/07e-comparison.md, answers that very different societies reached for the same problem. Use these as the starting set when building any new place:
+
+- **Whoever leads in danger must not also hold the stores.** Pirates, the Oromo and Genoa all split the two. Where a settlement has not, ask who gave up the split, and why.
+- **What everyone needs cannot be sold, or is lost if unused.** Mining claims, Siinqee cattle and Bali's water all worked this way. On Ceres the water rights can be hoarded, which is a cause of its trouble.
+- **People sent far away leave something behind.** Hanseatic captains needed a family and land at home. Ship crews in 2180 are months out of reach, so owners will want a hold on them: a house, a child in school, a debt.
+- **A safe way to fight.** Where nobody can leave, quarrels need songs, jokes, compensation or a neutral audience.
+- **Leaving is the thing to control.** Moving away is the oldest check on a bad ruler, and in a sealed station it depends on a berth. Whoever controls the berths can weaken that check without passing a law. This may matter as much as the water on Ceres.
+- **Coordinated is not the same as commanded.** Bali's water ran through temples that were central and did not rule. So water does not force a tyranny on Ceres. Someone chose the current arrangement, and players could choose another.
+- **Ruler and people against the elite (Jia, Roland and Xie on China, from the abstract only).** A strong ruler may gain by raising ordinary people, because it weakens the great families. This is a road to power on Ceres: a player who wins over the voteless majority against the founding families. The danger is what that player becomes.
+
+From research/07f-imperial-china.md. Kash named China as the example of a structure outlasting its rulers:
+
+- **Failure is a sign anyone can read.** Floods and strange stars were taken as warnings that a ruler was slipping, and officials used them to argue for change. On a station the signs would be practical: stale air, short water, a lock that fails. A council that lets the air go bad loses more than comfort. Who gets to say what a failure means is a power of its own.
+- **Whoever sets the calendar claims the world.** Using the Ming calendar was a test of loyalty. Shift clocks, dates and launch windows can do the same between Ceres, Mars and Earth.
+- **An open door can make its winners weak.** Exams let commoners in and broke the great families' hold. On one study's account the new officials were also easier to replace, and were purged more often. If Ceres opens its posts by certificate, able newcomers rise, and each of them can be swapped out by whoever does the hiring. Old families are corrupt, and also harder to push around.
+- **The failed candidates.** Licensed scholars far outnumbered the posts. A certificate system on Ceres would leave many trained, proud people with nowhere to go.
+- **The great families always grow back.** On Jia, Roland and Xie's account each dynasty began steady. Then over generations the ruler weakened, the elite grew, land gathered in few hands, government stopped working, and it fell. Ceres in 2180 is late in that cycle. A player who takes over starts a new turn of it, and has to face the same drift.
+- **What survives is the clerks, the law and the teachers.** The Ming denounced the Mongols in public and quietly kept much of their legal practice. So a takeover of Ceres changes who sits on the council. The people who run the air rota, the share register and the certificates are still there next morning, and the new ruler needs them.
+- **How to hold a distant place.** Move officials every three or four years. Keep more trained people than posts. Forbid officials to buy land or take gifts where they serve. Send inspectors who are punished harder than those they inspect. Let ordinary people go over an official's head. Each rule names the cheating it was meant to stop, and each is a way in for a player.
+- **Our distance is a different kind.** A message crosses the solar system in minutes or hours, and a person takes months. The center can know everything and still be unable to act. Expect orders that are heard and ignored, and officials who say they are complying.
+- **The drum.** Anyone could beat a drum at the palace gate to reach the emperor. One clerk got no answer about a flood and hanged himself beneath it, and his district's tax was cut. Ceres should have one public way to be heard that nobody can quietly close, and people desperate enough to use it.
+- **What the state leaves to families.** The Ming state ran few schools and was thin on the ground, so wealthy lineages taught, settled disputes and kept the deeds. Whoever does this on Ceres is owed something by everyone.
+
+### What the body and the air demand (proposed)
+
+From research/03-air-water-food-body.md, with my calculations.
+
+- **Bad air is slow, and it is unequal.** If the scrubbers stop, a crowded deck passes the safe limit in about 10 hours, and a roomy ring in about 40. The poor get headaches while the rich are still at dinner. Failures last long enough for politics: rationing, blame, sealing a door, deciding who moves where.
+- **A leak or a fire is the fast death.** That is where drills, locks and the duty shift matter.
+- **Weight is worth paying for.** A ring that gives full Earth weight at a comfortable two turns a minute is about 450 metres across. A cheap, small ring spins faster and makes newcomers sick when they turn their heads. This fits the light, cheap inner decks already in the world bible.
+- **Pregnancy is the great unknown.** No human pregnancy has happened in space, and nobody knows whether a third of Earth's weight is enough for a child. By 2180 the answer is known, and it was learned on real families. Who took that risk, and who paid them, belongs in the history.
+- **Pumps break.** On the space station, plain water pumps failed more than expected, and most faults were between systems and took long to track down. Good repairers are worth more than new machines, which is a strong living for a player.
+- **Boredom is a hazard.** Repeated food and too little real work wear crews down. Fresh lettuce is a morale supply, and a good noodle counter matters.
+- **Food needs land Ceres would have to build.** Feeding 1.5 million people from crops takes 60 to 75 square kilometres of lit growing area. That is why most people eat from the vats, and why a real vegetable shows money.
 
 ### Mars
 
