@@ -635,3 +635,76 @@ Current `PARTNER_VOYAGE` times remain **unchanged** in code pending Kash's decis
 - **Individual deaths ("lost someone"):** Not simulated per individual yet (cohort deaths only); omitted rather than writing flavour text without state change.
 - **Bilateral partner clearing:** Total net flow is `+0.96B to +6.37B` over 10 years, while individual partner balances still drift (`america -5.7 to -6.7B`, `belt -2.7 to -3.2B`, `earth_rest -1.7 to -1.8B`, `mars -0.8 to +6.1B`).
 
+---
+
+## 16. Leading Houses, Pressures, Firm Treasury, Council Slump Choices & Research/03 (`3449956`..`40b85e9`)
+
+### A. Rich Family Diagnosis (Before `d822a33`)
+In `7ed6f67`, shareholder cohorts went from `268M` cash (`772.5M` deposit, `1,040.4M` total) to `2,327M` cash (`3,099.5M` total) in Year 1 on seed 71 (`+2,059M`, ~44% of `4,680.9M` income). What a rich family could:
+- **Want:** almost nothing — no standing, rivals, client loyalty, heir pressure, or council influence tied to spending.
+- **Buy:** only a monthly `1/14` trickle of liquid `c.money` (never touching `c.deposit`); no staff, art/education, ventures, vote/debt buying, public works, events, Europe flight, or leaving Ceres.
+- **Lose:** practically nothing (only `sales_from_ruin` below `-150` net/person and rare European foreclosure).
+- **Fear:** nothing — hoarding earned deposit interest with zero threat, strike, or tax-pressure cost. Hoarding was the rational choice under those rules.
+
+### B. 60 Leading Houses & Pressure Ablations (`d822a33`, `methuselah/society/houses.py`)
+- Carved 60 named `House` actors out of shareholder cohorts (`200` shares each = `12,000` of `60,000` shares; exact share, deposit, loan, and `R_ext` conservation). AST-verified zero reads of `median_savings`, `top_tenth_share`, or `_compute_totals`.
+- 12 real uses of money compete on marginal value with **no hardcoded splurge share and no bonus favoring events**: `hoard`, `living_staff`, `grown_food`, `drugs`, `art_education`, `venture_loan`, `debt_vote_buy`, `gifts_clients`, `public_works`, `event_sponsorship`, `europe_transfer`, `left_ceres`.
+- **6-Seed × 10-Year Results (`residents=5,000`; `180d @ 5,000` CPU = `12.15s`):**
+  | Seed | Pop | Emp% | MedSav | Top10 | Loans | NetExt | Council (debt) | Tax I/P | VitalR | BankR | Open V / Y1 Fail | H Spend [min/med/max] | H Events |
+  |---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---|---|---:|
+  | 2 | 1,421,225 | 53.6% | 514 | 0.865 | 4.81B | +4.77B | 302M (970M) | 18.8/15.0% | **0** | **0** | 127 / 71.3% | 4,604M [6.5/88.0/105.8] | 225 |
+  | 71 | 1,455,152 | 54.4% | 377 | 0.929 | 4.54B | +4.63B | 112M (988M) | 16.1/15.0% | **0** | **0** | 119 / 73.8% | 6,403M [21.9/125.2/132.7] | 259 |
+  | 91* | 1,386,938 | 52.7% | 314 | 0.916 | 0.55B | +6.53B | 740M (190M) | 19.3/23.0% | 3 | 2 | 112 / 74.8% | 3,885M [15.7/77.6/83.9] | 263 |
+  | 72† | 1,054,782 | 34.6% | 0 | 0.933 | 2.16B | -1.88B | 1.6M (325M) | 16.0/23.0% | 108 | 12 | 115 / 73.9% | 1,585M | 308 |
+  | 83† | 1,060,722 | 35.3% | 0 | 0.897 | 1.92B | -1.44B | 2.2M (33M) | 19.3/23.0% | 83 | 18 | 116 / 72.9% | 1,621M | 266 |
+  | 97*† | 1,095,442 | 34.3% | 0 | 0.963 | 1.92B | -1.63B | 2.0M (39M) | 19.3/23.0% | 79 | 14 | 113 / 73.9% | 1,364M | 205 |
+  *(\*Unseen seeds. †Post-`40b85e9` run; seeds `2, 71, 91` from `18c711f`.)*
+- **What houses spent on (healthy seeds `2, 71, 91`, 10y totals):** `living_staff 965–1,790M`, `drugs 1,209–1,530M`, `event_sponsorship 812–1,217M` (emergent, 225–263 events, itemized payees: `commons-guild`, `hiring-hall`, `ceres-vats`, `ring-transit`, `clinic-spinning-ward`, `retail-guild`), `art_education 360–706M`, `europe_transfer 262–733M`, `grown_food 150–303M`, `gifts_clients 44–70M`, `public_works 39–71M`, `venture_loan 0M`, `debt_vote_buy 0M`, `left_ceres 0M`.
+- **Pressure Ablation (`seed 71`, 5 years, `residents=500`, commit `18c711f`):**
+  | Disabled Pressure | House Spend | Events (# / M) | Public Works | Gifts | Europe Flight | Retained Wealth | `med_sav` |
+  |---|---:|---|---:|---:|---:|---:|---:|
+  | None (all on) | 2,136.0M | 104 / 301.7M | 23.2M | 33.0M | 255.1M | 1,676.2M | 316 |
+  | `clients` off | 1,822.2M | **5 / 22.8M** | 30.8M | **0.0M** | 273.5M | 1,627.4M | 314 |
+  | `standing` off | 1,543.5M | 41 / 93.0M | **0.0M** | 59.7M | 240.8M | 1,419.5M | 306 |
+  | `rivals` off | 1,860.8M | 50 / 129.8M | 30.1M | 2.9M | 279.2M | 1,463.4M | 311 |
+  | `heirs` off | **891.1M** | 80 / 120.9M | 98.4M | 43.2M | 118.2M | 725.4M | **11** |
+  | `threat` off | 1,102.6M | 22 / 75.4M | **0.0M** | 28.2M | **0.0M** | 2,163.4M | 313 |
+  | `hoarding_risk` off | **769.5M** | 35 / 141.7M | **0.0M** | 31.1M | **0.0M** | **2,699.0M** | 305 |
+
+### C. Audit vs Simulation Household Gap & Discretionary Pullback (`3449956`)
+Section 15's `hh_trace` wrongly divided **whole-station** spending (including shareholders, unemployed, and dependents) by `ns_emp` alone. Exact Year-1 per-group flows on seed 71 (before `3449956`):
+- **`NS_EMP` (`792,538`):** IN `15,179.2M` (`19,153/worker`), own OUT `10,546.4M` + `household-support` `4,676.9M` = `15,223.3M` (`19,208/worker`, net **`-56/worker`** vs audit `+311/worker` because `food` rose `4→5`, `power` `5→7`, and workers paid `100%` discretionary `hh-service` even as savings dropped).
+- **`NS_UNEMP` (`110,439`):** IN `2.1M`, OUT `217.2M` (cash+dep fell `125.1M → 0.8M`).
+- **`NS_DEP` (`541,652`):** IN `10.9M` + `4,676.9M` support, OUT `4,652.0M` (`47M` had leaked into luxury upgrades).
+- **`SH` (`58,906`):** IN `4,680.9M`, OUT `2,501.8M` (cash `268M → 2,327M`, total `1,040M → 3,100M`).
+Fix: workers now cut discretionary `hh-service` to `0.70×` below `900` scrip/person and `0.35×` below `350` (`essentials` trim to `0.75–0.80×` below `200`), and dependents are excluded from surplus luxury spending.
+
+### D. Council Slump Choices (`376a2ec`), Firm Treasury (`bda5ee4`, `18c711f`), & Collapse Trace (`40b85e9`)
+- **Council deficit options:** `pressure from below` borrows from Ceres Credit (or raises profit tax only); `founding families` cut non-air contracts (`council_contract_mult` down to `0.65`); `proxy companies` borrow from USNA or raise income tax. On healthy seeds (`2, 71`), Council borrowed `19` times and kept income tax at `16.05–18.8%` and profit tax at `15.0%`.
+- **Firm hoarding root cause (`msg_2ed41836298c`):** Subtracting non-cash depreciation before `if net <= 0: continue` trapped cash inside firms without funding replacement plant, retiring debt, or paying owners. Guarded replacement capex, debt retirement, and idle-cash return above `4` months payroll (only when `net >= 0` and debt-free) cut year-10 cash on healthy seeds (`2, 71, 91`) sharply: `ishaan-air-plant` `900M → 154–160M`, `belt-works` `1,027M → 458–507M`, `ceres-academy` `918M → 420–501M`, `ring-transit` `708M → 307–330M`, `ceres-comms` `685M → 386–422M`.
+- **Uncapped business entry:** Removed the hardcoded `kind_room` ceiling (`67–69` open). Entry now checks available unemployed workers, ring rent affordability, peer/ring profit, and recent 180-day closures (`open_V = 109–127`).
+- **Collapse diagnosis (`seed 72` trace):** First restructure hits `Occator Ice & Refinery` on **day `354` (11 days before the 2151–2181 Water Agreement ends at day `365`)**. Selling treaty water at `12 scrip/t` drained cash; `_restructure_vital_firm` then wiped `50%` of debt out of `ceres-credit.equity`, dropping `bc.car()` `0.15 → 0.119 → 0.089 → 0.065` by day `553` (`10` restructures by Y2, `49` by Y5, `140` by Y10), locking Council out of borrowing and forcing `profit-tax: 16` (`23%`). Limiting write-downs to excess debt above `70%` of fixed capital and bumping markups toward cost recovery (`40b85e9`) lowered `vitR` (`131→83` on `83`, `122→79` on `97`), though `72/83/97` still spiral once Occator crosses zero before day 365.
+
+### E. Named Residents, Individual Deaths (`0f0803b`), & Skill-Climb Years
+- Removed `not p.written` exclusions from voluntary quits/switches and layoffs; made `save-for-berth`, `buy-bot`, and `pay-off-debt` act; added monthly individual mortality (`deaths_total`, estate to living kin, `'Lost <name>'` on every tied person, young heir takes slot so population stays exact).
+- **Seed 71 Year-1 life turns (first 5 by ID + Tunde Bhatt):** `adaeze-rao` (`1`, hit `200` in Zero-G Rigging guided by Nikhil Bhatt; earlier run saw her quit, found/lose Rao Bot Workshop, and rehire), `amara-ndiaye` (`1`, illness), `captain-oyelaran` (`1`, illness), `chidi-okonkwo` (`8`, profit draws + `200` in Cargo Handling guided by Soren Rajan), `daria-osei` (`0`), `tunde-bhatt` (`2`: day 90 paid `600`-scrip berth deposit at Port Office; day 300 switched from Hiring Hall `54/shift` to Repair Yard `71/shift`).
+- **Median years to reach skill tiers working full time (50 trials, `cargo-handling`, starting at 0):**
+  | Skill Tier | Without Mentor (`3 xp/wk`) | With Good Mentor (`5 xp/wk`) |
+  |---:|---:|---:|
+  | `400` | `3.44 yr` | `2.12 yr` |
+  | `600` | `7.25 yr` | `4.04 yr` |
+  | `800` | `11.10 yr` | `7.88 yr` |
+  | `1000` | `23.87 yr` | `20.65 yr` |
+
+### F. Checks Against `docs/research/03-air-water-food-body.md` (Design Note Only — Not Built)
+- **Water per person (`1/3 t/d` = `333 L/person/day`, `500,000 t/d` at 1.5M):** Unsourced guess in `calibration_v2.json`. Comparable to **gross unrecycled** urban municipal throughput (drinking, cooking, washing, sanitation, leaks — ~310 L/d U.S. domestic), **not** net closed-loop makeup after ISS-style recovery. Per `research/03`, `0.82 kg O₂/d` requires `~0.92 L/d` (`1,380 t/d` station-wide unrecovered); with 90–95% water recovery, net makeup ice loss would be far lower (`~15–50k t/d`).
+- **Unequal CO₂ buildup (design note, not built this round):** Resting CO₂ output is `1.04 kg/person/day` (`1,560 t/d` total). On complete scrubber outage: `20 m³/person` packed shelter hits `5,200 ppm` in **4h** (`~3%` in **1d**); `50 m³/person` crowded deck (`old-company-decks`) in **10h** (**2.6d**); `100 m³/person` in **20h** (**5d**); `200 m³/person` roomy ring (`outer-rings-terrace`) in **40h** (**10d**). Future work should replace station-wide `air_health` with per-ring CO₂ so scrubber failures strike crowded decks first.
+
+### G. What Still Misses
+- **Treaty-triggered spiral on `72, 83, 97`:** Once `Occator` hits zero cash before day 365, restructures still loop (`79–108` times, `12–18` bank recaps, `emp = 34–35%`, `med = 0`, `council = 1.6–2.2M`).
+- **Small-business Y1 failure rate (`71–75%` vs BLS `20.4%`):** Removing `kind_room` lets `~420` ventures launch over 10 years, overshooting realistic churn.
+- **Unused house options:** `venture_loan` (`0–1.6M`), `debt_vote_buy` (`0M`), and `left_ceres` (`0` exits) are rarely or never chosen under current relative payoffs.
+- **`daria-osei` recorded `0` turns in Y1** on seed 71 (quiet year without illness/switch/milestone).
+- **Water throughput vs net recycling** and **per-ring CO₂** remain notes for future rounds.
+
+
