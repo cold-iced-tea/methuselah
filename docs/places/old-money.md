@@ -34,7 +34,7 @@ A town worker earns 31,200, so it takes **ten shares to match one wage**. Each s
 | One staff, duty hired out | −46,800 | −46,800 | 0 | 0 |
 | **Left** | **−56,900** | **−22,100** | **−10,100** | **+24,700** |
 
-**Many are quietly going broke.** They borrow against their shares, and in four years owe half of what the shares are worth. A port job and a mop would end it. The first is not done, and the second is seen. (Port pay here is 275 a shift against 130 in town, two scales not yet reconciled.)
+**Many are quietly going broke.** They borrow against their shares, and in four years owe half of what the shares are worth. A port job and a mop would end it. The first is not done, and the second is seen. (Port pay here is a skilled 275 a shift, against 130 for unskilled town work: [pay-and-prices.md](pay-and-prices.md).)
 
 ## The rule: a pressure, never a ban
 

@@ -2,7 +2,7 @@
 
 A count of the port's customers from the bottom up, corrected after an [independent review](../reviews/port-ledger-astra.md). Everything is **(proposed)** unless marked **(Kash)**. Nearly every count is a guess; the shakiest are marked G. The sums are in `tools/port_ledger.py`.
 
-A **yard shift** is 275 scrip, from the station prototype. A **town shift** is 130. The two are not yet reconciled.
+A **yard shift** is 275 scrip, from the station prototype. A **town shift** is 130. Both are right: one is skilled work, the other is not. See [pay-and-prices.md](pay-and-prices.md).
 
 ## The answers
 
