@@ -64,7 +64,7 @@ Pasted by Kash on 2026-12-24. The bracketed numbers are notebook citations. Unti
 
 ## Added by Ozymandias
 
-- **The VOC line is wrong here.** This page says directors saved the company in 1617 by accepting joint personal liability. The notebook's own earlier answer (07c) says they accepted it in 1616, and that 1617 is when their liability was *limited*. Use 07c.
+- **The VOC line here is right, and my first note calling it wrong was a mistake.** The fact check (checks/money.md) found that directors took on joint full liability in October and November 1617. They had unlimited liability from 1602 and only rejected personal liability in 1622-1623. 07c has the dates wrong.
 - **Section 2 is reasoning, not evidence.** The quotes show how each society worked. What would happen in a sealed settlement is the notebook's inference. It is good reasoning, and it stays (proposed).
 - **"Exit breaks" assumes there are no ships.** In this setting there are, so exit becomes something that can be sold, delayed or refused. Whoever controls berths controls it.
 - **"Independently" is generous.** Venice, Genoa and the Hanseatic towns knew each other. The likeness across pirates, Oromo and Genoa is stronger evidence.
