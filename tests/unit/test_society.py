@@ -352,6 +352,25 @@ class TestSocietySFCAndScale(unittest.TestCase):
         self.assertNotIn("stevedoring", sim_open.ledger_by_reason)
         self.assertNotIn("venture-sales", sim_open.ledger_by_reason)
 
+    def test_vital_firm_excess_staff_no_cash_restructures_in_months(self) -> None:
+        sim = Simulation.new(seed=1, residents=80)
+        yard = sim.employers["repair-yard"]
+        # Drain yard cash to 0 while it holds excess staff ABOVE min_staff
+        self.assertGreater(yard.staff, yard.min_staff)
+        start_staff = yard.staff
+        sim._transfer("repair-yard", "ceres-council", yard.cash, "test-drain-yard")
+        self.assertEqual(yard.cash, 0)
+        sim.check_invariants()
+        # Run 30 days through _run_labor_market: proportional layoffs AND restructuring must BOTH fire!
+        for _ in range(30):
+            sim.day += 1
+            sim._run_labor_market()
+            if yard.restructures >= 1:
+                break
+        self.assertGreaterEqual(yard.restructures, 1)
+        self.assertLess(yard.staff, start_staff)
+        sim.check_invariants()
+
 
 if __name__ == "__main__":
     unittest.main()

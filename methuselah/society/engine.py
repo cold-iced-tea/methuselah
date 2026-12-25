@@ -479,20 +479,20 @@ class Simulation:
 
         # 3. Employers with realistic firm-sized cash, fixed capital, overhead & 70/30 bank split
         emp_defs = [
-            ("occator-refinery",       "Occator Ice & Refinery", "occator-refinery",     "refinery", "zero-g-rigging",       None,                int(55 * sc), int(32 * sc), 58, False, "ceres-credit", 28000, 6),
+            ("occator-refinery",       "Occator Ice & Refinery", "occator-refinery",     "refinery", "zero-g-rigging",       None,                int(70 * sc), int(35 * sc), 58, False, "ceres-credit", 28000, 6),
             ("ceres-power",            "Ceres Solar & Fusion",   "occator-refinery",     "power",    "life-support",         None,                int(30 * sc), int(18 * sc), 54, False, "usna-finance", 32000, 6),
-            ("ceres-vats",             "Ceres Food Vats Co-op",  "inner-rings-commons",  "vats",     "galley-craft",         None,                int(70 * sc), int(40 * sc), 44, True,  "ceres-credit", 10000, 3),
+            ("ceres-vats",             "Ceres Food Vats Co-op",  "inner-rings-commons",  "vats",     "galley-craft",         None,                int(85 * sc), int(42 * sc), 44, True,  "ceres-credit", 10000, 3),
             ("wanjiru-counter",        "Wanjiru's Counter",      "wanjiru-counter",      "food",     "galley-craft",         "wanjiru-lindqvist", 19,           2,            38, True,  "ceres-credit",  3000, 20),
             ("ishaan-air-plant",       "Ceres Air Plant",        "ishaan-air-plant",     "air",      "life-support",         None,                int(30 * sc), int(18 * sc), 54, False, "ceres-credit", 26000, 5),
             ("ceres-council",          "Ceres Council",          "ceres-council",        "council",  "civic-records",        None,                int(25 * sc), int(14 * sc), 54, False, "ceres-credit", 40000, 4),
             ("civic-registry",         "Civic Registry",         "civic-registry",       "registry", "civic-records",        None,                27,           6,            50, False, "ceres-credit",  5000, 15),
-            ("repair-yard",            "Dockside Repair Yard",   "repair-yard",          "yard",     "hull-and-seals",       "petra-solis",       int(50 * sc), int(8 * sc),  56, False, "usna-finance", 18000, 5),
+            ("repair-yard",            "Dockside Repair Yard",   "repair-yard",          "yard",     "hull-and-seals",       "petra-solis",       int(15 * sc), int(8 * sc),  56, False, "usna-finance", 18000, 5),
             ("port-office",            "Port Authority Office",  "port-office",          "port",     "manifest-and-ledger",  None,                int(35 * sc), int(20 * sc), 52, False, "usna-finance", 14000, 4),
-            ("hiring-hall",            "Dock Hiring Hall",       "hiring-hall",          "hiring",   "cargo-handling",       "chidi-okonkwo",     int(60 * sc), int(10 * sc), 40, False, "ceres-credit",  5000, 3),
+            ("hiring-hall",            "Dock Hiring Hall",       "hiring-hall",          "hiring",   "cargo-handling",       "chidi-okonkwo",     int(45 * sc), int(10 * sc), 40, False, "ceres-credit",  5000, 3),
             ("claims-exchange",        "Claims Exchange",        "claims-exchange",      "claims",   "brokerage-and-escrow", "farid-mensah",      19,           3,            56, False, "usna-finance",  8000, 20),
-            ("clinic-spinning-ward",   "Spinning Ward Clinic",   "clinic-spinning-ward", "clinic",   "spin-ward-care",       None,                int(25 * sc), int(14 * sc), 54, False, "ceres-credit", 20000, 5),
+            ("clinic-spinning-ward",   "Spinning Ward Clinic",   "clinic-spinning-ward", "clinic",   "spin-ward-care",       None,                int(20 * sc), int(12 * sc), 54, False, "ceres-credit", 20000, 5),
             ("deck-housing",           "Old Company Decks",      "old-company-decks-3",  "housing",  "station-stewardship",  None,                27,           4,            36, False, "usna-finance", 40000, 25),
-            ("ring-housing",           "Ring Housing Trust",     "middle-rings-plaza",   "housing",  "station-stewardship",  None,                int(80 * sc), int(45 * sc), 44, False, "ceres-credit",  8000, 3),
+            ("ring-housing",           "Ring Housing Trust",     "middle-rings-plaza",   "housing",  "station-stewardship",  None,                int(90 * sc), int(45 * sc), 44, False, "ceres-credit",  8000, 3),
             ("emeka-bots",             "Emeka Bot Rentals",      "old-company-decks-1",  "bots",     "bot-maintenance",      "emeka-sorensen",    27,           2,            50, False, "ceres-credit",  6000, 20),
             ("amara-couriers",         "Amara Couriers",         "docks-concourse",      "courier",  "courier-craft",        "amara-ndiaye",      20,           2,            40, False, "ceres-credit",  3000, 18),
             ("salvage-second-thought", "Second Thought Salvage", "berths-north",         "salvage",  "vacuum-operations",    "sanaa-haddad",      21,           2,            50, False, "ceres-credit", 12000, 25),
@@ -503,16 +503,16 @@ class Simulation:
         cash_by_id = {
             "ceres-council": 500_000_000, "occator-refinery": 950_000_000,
             "ceres-power": 600_000_000, "ceres-vats": 520_000_000,
-            "repair-yard": 640_000_000, "ring-housing": 460_000_000,
-            "port-office": 310_000_000, "clinic-spinning-ward": 280_000_000,
+            "repair-yard": 280_000_000, "ring-housing": 460_000_000,
+            "port-office": 310_000_000, "clinic-spinning-ward": 240_000_000,
             "hiring-hall": 190_000_000, "ishaan-air-plant": 50_000_000,
         }
         debt_by_id = {
             "ceres-council": 600_000_000, "occator-refinery": 1_150_000_000,
             "ceres-power": 780_000_000, "ceres-vats": 600_000_000,
-            "repair-yard": 750_000_000, "ring-housing": 520_000_000,
-            "port-office": 360_000_000, "clinic-spinning-ward": 340_000_000,
-            "hiring-hall": 240_000_000, "ishaan-air-plant": 60_000_000,
+            "repair-yard": 300_000_000, "ring-housing": 520_000_000,
+            "port-office": 360_000_000, "clinic-spinning-ward": 280_000_000,
+            "hiring-hall": 220_000_000, "ishaan-air-plant": 60_000_000,
         }
         for eid, name, place, kind, skill, owner, tgt, mn, wage, meal, bid, k_ps, oh_ps in emp_defs:
             is_bank = kind in ("credit", "usna")
@@ -594,10 +594,10 @@ class Simulation:
         home_choices = list(HOUSING_LADDER)
         home_weights = (44, 28, 20, 8)
         emp_pool = [
-            ("occator-refinery", 11), ("ceres-power", 6), ("ishaan-air-plant", 6),
-            ("ceres-vats", 14), ("repair-yard", 10), ("port-office", 7),
-            ("hiring-hall", 12), ("ceres-council", 5), ("clinic-spinning-ward", 5),
-            ("ring-housing", 16), (None, 8),
+            ("occator-refinery", 14), ("ceres-power", 6), ("ishaan-air-plant", 6),
+            ("ceres-vats", 17), ("repair-yard", 3), ("port-office", 7),
+            ("hiring-hall", 9), ("ceres-council", 5), ("clinic-spinning-ward", 4),
+            ("ring-housing", 18), (None, 11),
         ]
         emp_ids = [x[0] for x in emp_pool]
         emp_w = [x[1] for x in emp_pool]
@@ -1521,7 +1521,7 @@ class Simulation:
             imp_frac, target_cover = self._import_cover_params(gid)
             if imp_frac <= 0.0:
                 continue
-            open_rows = [r for r in rows if not self.partners[r[1]].cut_off and self.employers[r[2]].status != "failed"]
+            open_rows = [r for r in rows if not self.partners[r[1]].cut_off]
             if not open_rows:
                 continue
             # Target slightly above target_cover so biweekly cadence averages right around target_cover (no price ratchet!)
@@ -1534,7 +1534,19 @@ class Simulation:
                 open_share = sum(r[4] for r in open_rows)
                 for _gid, pid, buyer_id, _lead, sh in open_rows:
                     part_want = max(1, int(total_want * (sh / max(0.01, open_share))))
-                    self._dispatch_import(pid, gid, part_want, buyer_id)
+                    actual_buyer = buyer_id
+                    emp_b = self.employers[buyer_id]
+                    # Second route for air-critical parts: if repair-yard is failed/broke, Council imports directly!
+                    if gid == "parts" and (emp_b.status == "failed" or self._get_spendable(buyer_id) < (part_want * self.goods[gid].import_price * 30) // 100):
+                        council = self.employers["ceres-council"]
+                        need_dep = (part_want * self.goods[gid].import_price * 30) // 100
+                        if council.cash < need_dep and self.banks["ceres-credit"].status != "receivership":
+                            self._issue_loan("ceres-credit", "ceres-council", max(5_000_000, need_dep - council.cash))
+                        actual_buyer = "ceres-council"
+                        self._emit("air", "port-office", [], ["ceres-council", "repair-yard"], f"Council stepped in to order {part_want:,} air-critical parts from {pid}.")
+                    elif emp_b.status == "failed":
+                        continue
+                    self._dispatch_import(pid, gid, part_want, actual_buyer)
 
     def _dispatch_export(self, partner_id: str, good_id: str, qty: int, price: int, seller_id: str, is_treaty: bool = False) -> int:
         p = self.partners[partner_id]
@@ -1730,9 +1742,8 @@ class Simulation:
                 paid = self._transfer(e.id, dst_oh, e.overhead_per_day, "overhead")
                 e.cost_month += e.overhead_per_day
                 # Record operating revenue on port-office / council (fixes invisible 3.6B/yr cash trap!)
+                # loss_days is tracked once per day in _run_labor_market (avoid double-counting!)
                 self.employers[dst_oh].revenue_month += paid
-                if paid < e.overhead_per_day:
-                    e.loss_days += 1
 
         # Real maintenance parts purchased & CONSUMED by major utilities/landlords (no phantom billing!)
         yd = self.employers["repair-yard"]
@@ -1791,7 +1802,7 @@ class Simulation:
         #   - air plant receives ONLY payroll + small upkeep margin
         #   - repair-yard receives real `parts` invoice
         #   - ceres-power receives real `power` invoice
-        air_pay = air.staff * air.wage
+        air_pay = air.staff * air.wage + air.overhead_per_day
         if air_pay > 0:
             got_a = self._transfer("ceres-council", "ishaan-air-plant", min(council.cash, air_pay), "council-air-budget")
             air.revenue_month += got_a
@@ -2286,8 +2297,13 @@ class Simulation:
                 continue
             payroll_mo = e.staff * e.wage * 26
             if e.cash < payroll_mo // 2 and e.debt < e.fixed_capital:
+                # Refuse new credit to borrowers that cannot service debt (no lending into insolvency!).
+                # Council emergency air bridges are handled separately in _run_council_and_air.
+                if e.kind == "council" or (e.debt_defaults > 0) or (e.profit_month <= 0):
+                    continue
                 need = int(min(payroll_mo // 2, (e.fixed_capital - e.debt) // 4) * mult)
-                if need > 1000:
+                est_intr_mo = int((e.debt + need) * (bank.apr_loan_bps / 120000.0))
+                if need > 1000 and e.profit_month >= int(est_intr_mo * 1.2):
                     self._issue_loan(bank.id, e.id, need)
                     self.loans_issued_total += 1
                     self.loans_month += 1
@@ -2687,22 +2703,27 @@ class Simulation:
                 if oc.count > per_d + 50:
                     self._apply_cohort_deaths(oc, per_d, from_drugs=False)
 
-        # Real migration responds to jobs, air, AND real wages vs essentials!
+        # Real migration responds smoothly to jobs, air, AND real wages vs essentials
+        # (no flat 0.0016/mo step function locking every seed into -11..-13% population!)
         fp_now = self.goods["food"].price
         avg_w_day = (self.employers["occator-refinery"].wage + self.employers["ceres-vats"].wage) / 2.0 * (6.0 / 7.0)
         real_surplus = avg_w_day - (fp_now * 2 + RENT_BY_RING["company-decks"] + 3)
-        if unemp_rate < 0.10 and self.air_health > 85.0 and real_surplus >= 4:
-            base_arr = 0.0028 if real_surplus >= 12 else 0.0012
-            arr = max(1, int(tot_pop * base_arr * (0.75 + self.rng.random() * 0.50)))
-            dst = self._ensure_cohort("company-decks", "unemployed", "young", "poor", False, bank_id="ceres-credit")
-            dst.count += arr
-            self.arrivals_total += arr
-            self.expected_population += arr
-            if self.day % 180 == 0:
-                self._emit("migration", "port-office", [], ["port-office"], f"{arr:,} new workers arrived at Ceres looking for berths.")
-        if unemp_rate > 0.11 or self.air_health < 80.0 or real_surplus < 2:
-            dep_rate = 0.0016 if real_surplus >= 0 else 0.0024
-            dep = max(1, int(tot_pop * dep_rate * (0.75 + self.rng.random() * 0.50)))
+        if unemp_rate < 0.105 and self.air_health > 85.0 and real_surplus >= 4:
+            arr_rate = min(0.0035, max(0.0, (0.105 - unemp_rate) * 0.030 + max(0.0, real_surplus - 4.0) * 0.00010))
+            arr = int(tot_pop * arr_rate * (0.70 + self.rng.random() * 0.60))
+            if arr > 0:
+                dst = self._ensure_cohort("company-decks", "unemployed", "young", "poor", False, bank_id="ceres-credit")
+                dst.count += arr
+                self.arrivals_total += arr
+                self.expected_population += arr
+                if self.day % 180 == 0:
+                    self._emit("migration", "port-office", [], ["port-office"], f"{arr:,} new workers arrived at Ceres looking for berths.")
+        unemp_gap = max(0.0, unemp_rate - 0.10)
+        air_gap = max(0.0, (82.0 - self.air_health) / 100.0)
+        wage_gap = max(0.0, (3.0 - real_surplus) / 20.0)
+        dep_rate = min(0.0045, unemp_gap * 0.018 + air_gap * 0.008 + wage_gap * 0.006)
+        if dep_rate > 0.0001:
+            dep = max(1, int(tot_pop * dep_rate * (0.70 + self.rng.random() * 0.60)))
             src = next((c for c in self.cohorts.values() if c.trade == "unemployed" and not c.shareholder and c.count > dep + 50), None)
             if src is None:
                 src = max((c for c in self.cohorts.values() if not c.shareholder and c.count > dep + 100), key=lambda x: x.count, default=None)
@@ -2743,24 +2764,33 @@ class Simulation:
             if e.status == "failed" or e.is_bank:
                 continue
             payroll_day = e.staff * e.wage
-            if e.cash < payroll_day + e.overhead_per_day:
+            short_cash = e.cash < payroll_day + e.overhead_per_day
+            if short_cash:
                 e.loss_days += 1
                 e.hours_cut, e.status = True, "strained"
+                # Proportional layoffs: a firm with large excess staff cuts in weeks/months, not 1 person/day!
                 if e.staff > e.min_staff and e.loss_days >= 3:
-                    self._lay_off_one(e)
-                elif e.loss_days >= 12 and e.kind != "council":
+                    excess = e.staff - e.min_staff
+                    cut_n = max(1, int(excess * 0.18)) if excess >= 20 else max(1, min(excess, excess // 2 + 1))
+                    self._lay_off_proportional(e, cut_n)
+            else:
+                e.loss_days = max(0, e.loss_days - 1)
+                e.hours_cut = (payroll_day > 0 and e.cash < payroll_day * 8)
+                e.status = "strained" if e.hours_cut else "open"
+
+            # Insolvency tested SEPARATELY from layoffs — regardless of staff level (NO elif!).
+            if e.kind != "council":
+                debt_insolvent = (
+                    e.debt > max(1, e.fixed_capital)
+                    and e.profit_month < 0
+                    and e.cash < max(e.overhead_per_day * 3, payroll_day * 3)
+                )
+                if (short_cash and e.loss_days >= 20) or debt_insolvent or (e.staff == 0 and e.loss_days >= 45):
                     if e.vital:
                         self._restructure_vital_firm(e)
                     else:
                         self._fail_employer(e)
                     continue
-            elif e.staff == 0 and e.loss_days >= 45 and e.kind != "council":
-                self._fail_employer(e)
-                continue
-            else:
-                e.loss_days = max(0, e.loss_days - 1)
-                e.hours_cut = (payroll_day > 0 and e.cash < payroll_day * 8)
-                e.status = "strained" if e.hours_cut else "open"
 
         open_emps = [
             e for e in self.employers.values()
@@ -2778,32 +2808,71 @@ class Simulation:
                     chosen.staff += 1
                     self.hires_month += 1
 
+    def _lay_off_proportional(self, e: Employer, count: int) -> int:
+        rem = min(count, max(0, e.staff - e.min_staff))
+        if rem <= 0:
+            return 0
+        cut = 0
+        # 1. Lay off cohort workers cleanly into unemployed cohorts
+        for c in list(self.cohorts.values()):
+            if rem <= 0:
+                break
+            if TRADE_TO_EMPLOYER.get(c.trade) == e.id and c.employed > 0 and c.count > 0:
+                take = min(rem, c.employed, c.count)
+                if take > 0:
+                    dst = self._ensure_cohort(c.ring, "unemployed", c.age_band, c.means_band, c.shareholder, serious=c.serious, bank_id=c.bank_id)
+                    moved = self._move_cohort_people(c, dst, take, transfer_shares=c.shareholder)
+                    e.staff = max(0, e.staff - moved)
+                    rem -= moved
+                    cut += moved
+        # 2. Lay off individual non-written staff if more remains
+        if rem > 0:
+            for p in self.people.values():
+                if rem <= 0:
+                    break
+                if p.employer == e.id and not p.written and e.owner_id != p.id:
+                    p.employer, p.wage, p.job_title, p.seeking, p.routine.work_place = None, 0, None, True, None
+                    p.last_layoff_emp, p.last_layoff_day = e.id, self.day
+                    e.staff = max(0, e.staff - 1)
+                    rem -= 1
+                    cut += 1
+        if cut > 0:
+            e.last_layoff_day = self.day
+            e.target_staff = max(e.min_staff, min(e.target_staff, e.staff))
+            self.layoffs_month += cut
+            self.layoffs_total += cut
+            if cut >= 500:
+                self._emit("layoff", e.place, [], [e.id], f"{e.name} laid off {cut:,} workers while short of cash.")
+        return cut
+
     def _lay_off_one(self, e: Employer) -> None:
-        for p in self.people.values():
-            if p.employer == e.id and not p.written and e.owner_id != p.id:
-                p.employer, p.wage, p.job_title, p.seeking, p.routine.work_place = None, 0, None, True, None
-                p.last_layoff_emp, p.last_layoff_day = e.id, self.day
-                e.staff, e.last_layoff_day = max(0, e.staff - 1), self.day
-                self.layoffs_month += 1
-                self.layoffs_total += 1
-                return
+        self._lay_off_proportional(e, 1)
 
     def _restructure_vital_firm(self, e: Employer) -> None:
         e.restructures += 1
         self.restructures_total += 1
         if e.debt > 0:
-            self._write_off_loan(e.id, e.bank_id, max(1, e.debt // 3))
+            # Write down enough debt to restore balance-sheet solvency (<= 70% of fixed capital)
+            target_debt = int(e.fixed_capital * 0.70)
+            wo = max(1, max(e.debt // 2, e.debt - target_debt))
+            self._write_off_loan(e.id, e.bank_id, min(e.debt, wo))
+        if e.staff > e.min_staff:
+            # Restructure cuts excess payroll toward sustainable floor immediately
+            self._lay_off_proportional(e, (e.staff - e.min_staff) // 2 + 1)
+        recap = max(500_000, e.min_staff * e.wage * 20)
         if not self.partners["america"].cut_off and not self.partners["europe"].cut_off and e.id != "ishaan-air-plant":
             self.owners[e.id] = {"america": 55, "families": 30, "ceres-council": 15}
-            self._transfer("america", e.id, max(500_000, e.min_staff * e.wage * 20), "restructure-recap")
+            self._transfer("america", e.id, recap, "restructure-recap")
         else:
             self.owners[e.id] = {"ceres-council": 65, "families": 35}
             if self.employers["ceres-council"].cash > e.min_staff * e.wage * 10:
                 self._transfer("ceres-council", e.id, e.min_staff * e.wage * 10, "restructure-recap")
+        # Reset stale monthly loss & loss counter so the same month doesn't re-trigger restructuring every day
         e.loss_days = 0
+        e.profit_month = 0
         e.status = "strained"
         e.hours_cut = True
-        self._emit("failure", e.place, [], [e.id], f"{e.name} was restructured after insolvency; ownership diluted.")
+        self._emit("failure", e.place, [], [e.id], f"{e.name} was restructured after insolvency; ownership diluted and debt written down.")
 
     def _fail_employer(self, e: Employer) -> None:
         if e.debt > 0:

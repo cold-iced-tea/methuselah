@@ -69,17 +69,17 @@ RING_WEIGHTS = (
 )
 
 TRADE_WEIGHTS = (
-    ("refinery", 11),
+    ("refinery", 14),
     ("power", 6),
     ("air", 6),
-    ("food", 14),
-    ("repair", 10),
+    ("food", 17),
+    ("repair", 3),
     ("port", 7),
-    ("hiring", 12),
+    ("hiring", 9),
     ("civic", 5),
-    ("clinic", 5),
-    ("services", 16),
-    ("unemployed", 8),
+    ("clinic", 4),
+    ("services", 18),
+    ("unemployed", 11),
 )
 
 # Per-capita starting checking (`money`) and savings (`deposit`) by means band

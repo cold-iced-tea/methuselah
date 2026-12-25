@@ -374,3 +374,42 @@ At 2180 opening, working wages are `36–56 scrip/day` (`6/7` workdays ≈ `31�
 - In seeds where `repair-yard` hits debt overhang before shedding its excess `129k → 24k` mechanics (e.g., seed 1 in the latest 5-seed run), `repair-yard` hits `cash=0` in Y4, freezing `parts`/`chips`/`robots` deposits (`Air=20`, `parts=231`, `robots=764`, `earth_rest=-7.7B`, `In-Out=+9.38B`). In the other four seeds (2–5), `Air` stays at `100` (with seed 2 dipping to `79` in Y4 and recovering to `100` by Y6), `parts` stays `62–83` (34–85% markup), `robots` stays `144–232`, `Emp` stays `75.7–78.8%`, `MedSav` stays `1,234–3,797`, and `hiring-hall` tracks cargo (`107k–240k`).
 - `ring-housing` accumulates `~1.39–1.69B` over 10 years (~`1,650–2,000` scrip per tenant) from retaining `12%` of rent profit.
 - `fcl=0, ruin=0` in these 5 trade-on runs because keeping `sh_pop` anchored near `~55k` and paying real dividends keeps shareholders wealthy (`35k–79k`).
+
+---
+
+## 12. Independent Insolvency, Proportional Layoffs, Credit Underwriting & Headcount Audit (post-`58119b8`)
+
+### Structural Fixes Applied
+1. **Insolvency tested separately from layoffs (`_run_labor_market`):** Removed the `elif` that blocked restructuring while `staff > min_staff`. Any non-council firm hits insolvency (restructuring if vital, permanent closure otherwise) once `loss_days >= 20` (tracked once per day, not double-counted in overhead) or `debt > fixed_capital` with `profit_month < 0` and `< 3` days cash, regardless of headcount. `_restructure_vital_firm` writes debt down to `<= 70%` of `fixed_capital`, cuts half of excess staff above `min_staff`, resets `loss_days` and `profit_month`, and dilutes ownership.
+2. **Proportional layoffs (`_lay_off_proportional`):** Replaced single-person `_lay_off_one` with shortfall cuts (`18%` of excess staff per loss day while cash-short), moving cohort workers cleanly to `unemployed` and logging events for cuts `>= 500`.
+3. **Bank credit underwriting:** Banks refuse new firm loans when `debt_defaults > 0`, `profit_month <= 0`, or monthly profit fails `1.2×` interest coverage on `debt + need`. Write-offs now hit bank equity immediately rather than growing bad debt to `3–4.9B`.
+4. **Vital monopolies & second route for air-critical `parts`:** Added `"hiring-hall"` to `VITAL_FIRMS` so dock handling restructures instead of vanishing permanently. When `repair-yard` is `failed` or lacks the 30% upfront import deposit for `parts`, `ceres-council` steps in directly to order and pay (with an emergency Credit Union bridge if needed). Council also pays `ishaan-air-plant`'s `overhead_per_day` alongside `air_pay`.
+5. **Smooth migration response:** Replaced the flat `0.0016/mo` step function at `unemp_rate > 11%` (which drove the nearly identical `-11% to -13%` population drop across seeds) with continuous arrival/departure rates proportional to unemployment gap, air deficit, and real-wage surplus.
+
+### Opening Headcount & Work Audit (`1.5M` pop, before → after)
+| Firm | Old Staff | New Staff | Min Staff | Monthly Payroll (new) | Work / Output at Opening |
+|---|---:|---:|---:|---:|---|
+| `occator-refinery` | `165,000` | `210,000` | `105,000` | `316.7M` | `800k t/d` water + `278k t/d` propellant (`~5.1 t/w/d`) |
+| `ceres-power` | `90,000` | `90,000` | `54,000` | `126.4M` | `1.9M u/d` power (`21.1 u/w/d`) |
+| `ceres-vats` | `210,000` | `255,000` | `126,000` | `291.7M` | `1.75M meals/d` local (`6.9 meals/w/d`) + `945k/d` imports |
+| `ishaan-air-plant` | `90,000` | `90,000` | `54,000` | `126.4M` | Life support for `1.5M` (`16.7 res/w`) |
+| `ceres-council` | `75,000` | `75,000` | `42,000` | `105.3M` | Civic governance for `1.5M` (`20.0 res/w`) |
+| `repair-yard` | `150,000` | **`45,000`** | `24,000` | `65.5M` | `25.5k parts/d` (`0.57/w/d`) + `26k chips/d` + `22k robots/d` |
+| `port-office` | `105,000` | `105,000` | `60,000` | `142.0M` | `~2,107` bulk hulls + 6 named ships + berth leases |
+| `hiring-hall` | `180,000` | **`135,000`** | `30,000` | `140.4M` | `~1.1M–1.58M` cargo-equiv units/d (`~8.1–11.7 u/w/d`) |
+| `clinic-spinning-ward` | `75,000` | **`60,000`** | `36,000` | `84.2M` | `1.5M` residents + `22k/d` drugs + `45k/d` medicine |
+| `deck-housing` | `0` | `0` | `4` | `0.0M` | Rentier landlord for `~660k` Deck tenants (company extraction) |
+| `ring-housing` | `240,000` | `270,000` | `135,000` | `308.9M` | Hab maintenance/ops for `~840k` non-deck tenants (`3.1 res/w`) |
+| Unemployed | `120,000` | `165,000` | — | — | `11%` initial labor pool (adjusted by seed/written jobs) |
+
+**Can `repair-yard` earn its costs in an ordinary year?** At opening (`45,000` staff, `65.5M/mo` payroll + `~6.8M/mo` overhead), steady-state `repair-yard` monthly revenue is `~315M/mo` (`chips-robots-upkeep` `194M` + `council-air-parts` `48M` + `parts-upkeep` `32M` + `capex-local` `41M`) against `~188M/mo` imports/dock/metals COGS (`~127M/mo` gross margin). Once `repair-yard` trims toward `~24k` during early cash timing dips, it ends Y10 profitable (`+87M/mo` on seed 1, `102–243M` debt vs. `3.0–4.9B` previously). At `150,000` staff (`218.4M/mo` payroll), it could **never** cover its costs at current part/import volumes — the opening headcount was wrong, not the prices.
+
+### `ring-housing` Cash & Previous `-11% to -13%` Population Explanation
+- **`ring-housing` cash (`1.5B–1.8B` in `58119b8`, now `740M–810M`):** Rent + upgrades bring `~471M/mo` vs. `~307M/mo` operating cost (`+164M/mo` profit). After `12%` corporate tax, `88%` dividend payout, and `8%` `capex-local`, `ring-housing` retains `~4%` of profit (`~6–10M/mo`) plus pays down its `520M` debt in Y1–Y4; after debt reaches `0`, retained profit accumulates linearly. Adding `30k` staff (`240k → 270k`) lowers Y10 cash to `740M–810M` (`~1,000` scrip/tenant).
+- **Previous `-11% to -13%` population across all 6 seeds:** `_run_monthly_demographics` used a flat `0.0016/mo` (`1.92%/yr`) departure step function whenever `unemp_rate > 11%`. Combined with natural growth (`+0.24%/yr`), every seed above `11%` unemployment lost `~1.68%/yr` for 9 years (`1.55M × 0.9832⁹ ≈ 1.33M`, `-11.3%`). Replacing it with a continuous gap-based formula eliminated the artificial floor.
+
+### Known Remaining Issues (6 Seeds × 10 Years: `1, 2, 7, 8, 11, 12`)
+- **All 6 seeds** keep `Air=100` for all 10 years, `parts=42–58` (`10.9–20.0%` markup), `robots=161–198` (`28.9–41.9%`), `medicine=11–16`, `earth_rest=-0.4B to -0.6B`, `repair-yard=open` (`debt 98–243M`), `hiring-hall` tracking cargo (`45k–227k`), `MedSav>0` (`94–591`), and exact SFC+GIT balance.
+- Population now ends `-21.5% to -23.6%` (`1.15–1.18M`) because proportional layoffs during cargo slumps spike unemployment and trigger steeper emigration (`arr` stays muted).
+- Restructuring still fires heavily over 10 years (`restr=77` on seed 2, `174` on seed 11, `241` on seed 7, `255` on seed 1, `351` on seed 12, `442` on seed 8) with `layoffs=1.44M–1.72M`, driven mostly by `ishaan-air-plant` and `clinic-spinning-ward` hitting `loss_days>=20` when Council or clinic revenue dips temporarily (`bc_f=2–5`, `bu_f=12–14` from honest bank write-offs).
+- `fcl=0, ruin=0` because shareholders retain `20k–28k` average wealth.

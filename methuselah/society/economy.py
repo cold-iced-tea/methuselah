@@ -48,6 +48,7 @@ GOOD_SPEC_MAP = {row[0]: row for row in GOOD_SPECS}
 VITAL_FIRMS = frozenset({
     "occator-refinery", "ceres-power", "ishaan-air-plant",
     "ceres-credit", "repair-yard", "ceres-vats", "clinic-spinning-ward",
+    "hiring-hall",
 })
 
 # Unnamed bulk tanker fleets carrying ~319M t/yr of Ceres water/propellant exports (separate from the 6 named ships)
