@@ -57,7 +57,7 @@ Six powers. Each is a contract or a deal, so a town needs no special code.
 | **Forbid** | A law with a fine and a judge | Somebody must catch you. A fine reaches only what you hold there |
 | **Promise** | A dated contract: a tax ceiling, a pension, a berth | A judge can enforce it, and the next lender can read whether you kept it |
 
-Add three duties: open books each month, a date when office ends, and a way out. Nobody can be locked up or sold **(Kash)**. I would add that no town may cut off a person's air or their road out.
+Add three duties: open books each month, a date when office ends, and a way out. Nobody can be locked up or sold **(Kash)**. Cutting off a person's air or their road out can be done, but it is a serious crime **(Kash)**.
 
 ### Three bad decisions
 
@@ -111,4 +111,4 @@ At the start, **6.6%** would have covered everything. Now it takes **8.2%**, or 
 
 Build this town from contract templates with tax, spend and print only, and give eight people the mayor's chair, a month every few minutes. **It works if** most can say what the tax pays for and why the money ran out, and at least two find a way out I did not list. **It fails if** they ask for more sliders.
 
-**For Kash:** may a town tax people in work? And is "no town may cut off your air or your road out" a law of the game, or only a custom that a cruel town can break?
+**Decided (Kash, 25 December 2026):** a town may ask for tax in days of work if people agreed to it when they joined. Cutting off somebody's air or their way out is possible, but a serious crime. The game does not forbid it.
