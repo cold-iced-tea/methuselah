@@ -282,6 +282,15 @@ Proposed:
 - Every year spent before play costs something: age, a debt, or a tie. The people met in those years are real and can turn up again.
 - Powerful characters use the same actions and rules as a player's own AI, and know only the news that has reached them. They think on a schedule, and sooner when something large happens. Everyone else runs on rules.
 
+From research/06-long-life-and-shrinking.md (proposed):
+- **The heir who never inherits.** A British millennial already inherits at about 61, too late to buy a first home. If parents live another two centuries, an heir may be 150. Money comes only as gifts, and gifts come with conditions.
+- **Selling your father's death.** English heirs once took cash now against a far larger sum when a parent died. In 2180 the parent keeps not dying and the debt keeps growing. This is a strong dealt life for the opening: you owe 60,000, secured on a death that will not come. The lender also now has a reason to want it to.
+- **The old are afraid of accidents.** If ageing no longer kills you, accidents and violence do. Someone with 300 years to lose does not board a rocket. So the long-lived stay on Earth and send the young, and space belongs to people with less to lose. A great-house head who does travel is making a statement.
+- **What old voters protect.** Studies find they punish inflation and pension cuts, and care little about unemployment or low growth. A country run this way is safe, slow, and has nothing for a 20-year-old to do. It fits the boredom better than cruelty would.
+- **It is the rules as much as the voters.** Voters say they prefer leaders in their 40s and 50s. Old leaders come from the way elections, donors and party ladders work. So Earth's gerontocracy survives even though most people dislike it, and somebody could break it.
+- **The best educated leave first.** The town loses its taxpayers, then its schools, and more people leave. Some of Earth is already empty: 164 Japanese villages lost their last resident in seven years.
+- **One copy is not cheap.** With a single generic, a drug's price barely falls (to about 94%). With two it halves, and with many it collapses. So when an American patent ends, one slow European copy will not bring the pharmacy price. It takes rivals. American firms can also buy the only maker of an old treatment and raise the price fiftyfold, as happened with Daraprim. Who opens the second factory is a story, and a business for a player.
+
 ## Staying and leaving
 
 (Kash) Not every player starts on Ceres, and every place has its own situation. Ceres alone should hold years of play for someone drawn to it. Someone who thinks its family politics are rotten should be able to get a ship, leave, and find or build something better. Opportunity should feel boundless within a place and across places, and leaving is never the losing choice.
