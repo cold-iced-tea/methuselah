@@ -36,7 +36,8 @@ def find_route_plan(
     """Compute the shortest connected walking path from `start_place_id` to `dest_place_id`.
 
     Supports both single-hop and multi-hop walks in one command.
-    Validates that intermediate corridors and destination are open when reached.
+    Validates that intermediate corridors and destination are open when reached. A walker goes round
+    a closed building when there is another way; the walk is refused only when there is none.
     """
     if start_place_id == dest_place_id:
         row = conn.execute("SELECT name FROM places WHERE id = ?", (dest_place_id,)).fetchone()
@@ -55,22 +56,29 @@ def find_route_plan(
         adj.setdefault(str(r["from_place_id"]), []).append((str(r["to_place_id"]), int(r["travel_minutes"])))
 
     # Dijkstra over travel_minutes (deterministic tie-break by place_id)
-    dist: dict[str, int] = {start_place_id: 0}
-    prev: dict[str, tuple[str, int]] = {}
-    pq: list[tuple[int, str]] = [(0, start_place_id)]
+    def search(around_closed: bool) -> tuple[dict[str, int], dict[str, tuple[str, int]]]:
+        dist: dict[str, int] = {start_place_id: 0}
+        prev: dict[str, tuple[str, int]] = {}
+        pq: list[tuple[int, str]] = [(0, start_place_id)]
+        while pq:
+            d, u = heapq.heappop(pq)
+            if d > dist.get(u, 10**9):
+                continue
+            if u == dest_place_id:
+                break
+            if around_closed and u != start_place_id and not is_place_open(places[u], add_duration(at_time, minutes=d))[0]:
+                continue
+            for v, w in sorted(adj.get(u, []), key=lambda x: (x[1], x[0])):
+                nd = d + w
+                if nd < dist.get(v, 10**9):
+                    dist[v] = nd
+                    prev[v] = (u, w)
+                    heapq.heappush(pq, (nd, v))
+        return dist, prev
 
-    while pq:
-        d, u = heapq.heappop(pq)
-        if d > dist.get(u, 10**9):
-            continue
-        if u == dest_place_id:
-            break
-        for v, w in sorted(adj.get(u, []), key=lambda x: (x[1], x[0])):
-            nd = d + w
-            if nd < dist.get(v, 10**9):
-                dist[v] = nd
-                prev[v] = (u, w)
-                heapq.heappush(pq, (nd, v))
+    dist, prev = search(check_open)
+    if check_open and dest_place_id not in dist:
+        dist, prev = search(False)  # no open way round: name the closed door below
 
     if dest_place_id not in dist:
         dest_name = str(places[dest_place_id]["name"])
