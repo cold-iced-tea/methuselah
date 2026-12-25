@@ -50,6 +50,9 @@ The cliff: once lifespans stop improving, Earth loses about 2.2bn people in the 
 - The network is easy; delay is a rule the server applies. Orders and sensor data are held until light could have carried them.
 - Earth-Ceres is roughly 13-33 minutes one way, so remote players can plan, hire and trade but cannot react.
 - To act in real time you need a body or an intelligence on site. Outsiders join by hiring a local or sending an intelligence with standing orders.
+- (assumed) The Sun blocks messages to and from Earth for two to four weeks about every 15 months. Real orbits give Ceres shorter and rarer gaps, so the exact rule is still open. See places/where-things-are.md.
+- (assumed) New players can arrive on any day.
+- (Kash, 2026-12-25) Written people are shared by all players. There is one of each, their time is limited, and what players do to them lasts.
 - Out-of-game chat cannot be prevented. Accepted: news may leak early, physical commands may not.
 
 ## Copies
@@ -65,7 +68,7 @@ Gravity about 0.03 g. A day lasts about 9 hours. Sunlight is about an eighth of 
 ### Proposal
 - Why settle: water, sold as propellant to ships in the Belt. The port that grew around it is now the larger living (see history.md, "Water built it, the port keeps it").
 - (Kash, 2026-12-24) Ceres lives on water, and salvage is how a newcomer gets in. My reasoning, not settled: ice mining is mostly machines, while every wreck is different and needs human judgment.
-- First crews in the 2090s are contract workers for Earth companies. Families follow once spinning residential rings make pregnancy and childhood safer.
+- First crews in the 2090s are contract workers for Earth companies. Families follow once spinning residential rings make pregnancy and childhood safer. (Kash, 2026-12-25) Children on Ceres need spinning rings. On Mars they grow up healthy without them.
 - Founding grievance: the companies charged workers for air. The Air Strike of the 2140s ended it. Breathable air has been a public right since, and the bill is still argued over in every election.
 - 2260: about 12m people, the largest port in the Belt, mostly under 40. Elected council, but old Earth companies still own much of the ice and dock capacity.
 - Daily life runs on a 24-hour clock that ignores the sun. Home is in the rings, work is in the light.
@@ -83,10 +86,12 @@ Gravity about 0.03 g. A day lasts about 9 hours. Sunlight is about an eighth of 
 Consequences: the rich keep money under Earth law and avoid dying on Ceres. Creditors prefer places where debt survives. Place of death is worth faking, so death registrars get bribed. Ceres heirs have a motive for murder that Earth heirs lack.
 
 ## Chapter 3. Living on Ceres (proposal)
-- The Rings: spinning residential districts. Outer decks have the most weight and the highest rents. Inner decks are light, cheap and bad for growing children.
+- The Rings: spinning residential districts. Outer decks have the most weight and the highest rents. Inner decks are light, cheap and bad for growing children, who need the rings (Kash, 2026-12-25).
 - The Docks: near-weightless port. Hiring halls, crews, cargo brokers, bars, clinics.
 - The Works: salt and ammonia works at Occator, with the ice mines nearer the poles, mostly machines with human supervisors. (Moved 2026-12-24: Occator's bright ground is salt, not ice.)
 - The Old Company Decks: first-generation housing, still company-owned, cheapest beds on Ceres.
+- (assumed) Vital valves and scrubbers can by law be worked by hand.
+- (assumed) One scrip is about one US dollar of 2025. The station simulation sets prices, and the place documents count in paid shifts.
 - Air is free. Rent, food, power, water beyond a basic ration, and compute are not.
 - Class shows in the body: people raised on inner decks are tall and light-boned and struggle in full gravity, which closes Earth to them.
 
@@ -109,6 +114,16 @@ Consequences: the rich keep money under Earth law and avoid dying on Ceres. Cred
 8. Kofi Venkataraman, 52, council member. Son of an Air Strike organizer. Quietly negotiating to sell a dock to an Earth company.
 9. Leocadia Nwosu, 8 months awake, 41 remembered. A copy. Ceres law gave her estate to her daughter, who will not see her.
 10. Emeka Sorensen, 30, bot-rental clerk. Rents his own body's shifts to pay for a robot of his own. Nine payments left.
+
+## Beyond Ceres
+Described in places/, with one ledger and one table of positions.
+- (Kash, 2026-12-25) First to be built outside Ceres: a family ship working out of Ceres, then Vesta.
+- (Kash, 2026-12-25) On opening day there is one small dispute, the robot's mining claim at Lobo Mesa on Mars. Everything else is calm.
+- (Kash, 2026-12-25) Themis, the rival water port America is backing, is a small working pilot that players can help grow or fail.
+- (assumed) The long-life drug is grown from living cells.
+- (assumed) Most trade between worlds settles through European banks, and merchants can build rivals.
+- (assumed) Independent AIs at Hygiea vote if they do their share of public repairs.
+- (Kash) Europa has simple life. (assumed) Nobody knows what it is worth.
 
 ## Open
 - Which resident to develop first as a full, playable conversation?

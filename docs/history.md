@@ -1,6 +1,6 @@
 # History, 2026 to 2180
 
-Fiction. **(Kash)** marks Kash's ideas and decisions, 2026-12-24. **(proposed)** is Ozymandias's and open to change. Where this disagrees with `world-bible.md`, this wins; the bible and the game content still say 2260 and have not been moved yet.
+Fiction. **(Kash)** marks Kash's ideas and decisions, 2026-12-24 unless another date is given. **(assumed)** marks things Kash was told about and has not objected to. **(proposed)** is Ozymandias's and open to change. Where this disagrees with `world-bible.md`, this wins; the bible and the game content still say 2260 and have not been moved yet.
 
 The game's present is about **2180** (Kash).
 
@@ -65,7 +65,7 @@ Earth is not one country (proposed; Kash undecided). The powers share a treaty p
 
 What follows (proposed):
 - **The fear.** Other asteroids have ice. If a rival opens a cheaper fuel stop, traffic can move, and Ceres can decline naturally.
-- **The water agreement** is about who fuels the Belt and on what terms, and whether America builds its own stop when it ends in 2181.
+- **The water agreement** is about who fuels the Belt and on what terms, and whether America's small pilot at Themis grows into a real rival after it ends in 2181.
 - **Two kinds of rich.** The old families live off water. Newer money lives off the port. High fuel prices suit the first and drive ships away from the second, so they want different things from the council.
 
 ### What the fact checks changed (2026-12-24)
@@ -79,7 +79,7 @@ Facts, from research/checks/:
 What follows (not yet tested in the simulation):
 - **Ceres is also the Belt's workshop** (Kash agreed, 2026-12-24). It builds and refits ships, and makes the stock parts everyone uses, as Venice did at its Arsenal. Black, carbon-rich soil gives it plastics and fertilizer as well.
 - **Voyages take realistic times** (Kash agreed, 2026-12-24). Fast ships to Earth take 6 to 8 months, freight a year or more, in real time. Everyday flying is to nearby claims.
-- **Reactor fuel is the leash** (proposed). One small cargo a year keeps the lights on. Whoever sells it has a grip on Ceres, and whoever stockpiles it loosens that grip. The alternative is fusion on deuterium from Ceres's own ice.
+- **Reactor fuel is the leash** (proposed). One small cargo a year keeps the lights on. There are two rival sellers, Ceres holds about 14 months in store, and its reactors run longer still, so the grip works through price and credit and not through sudden darkness ([ledger](places/ledger.md)). The alternative is fusion on deuterium from Ceres's own ice.
 - **Trade has seasons** (proposed). Good departures for Earth come about every 15 months, and for Mars about every 38. Prices, hiring and gossip would follow that calendar.
 
 ## A merchant republic
@@ -122,11 +122,17 @@ Games may appear as one answer among several. Misers, builders and gamblers shou
 
 ## How the world starts
 
-(Kash) The world opens in a stable state, or nearly so. We watch what players do to it. There are no tracks to follow. If the game grows, players should be able to run for office and take over the government by means that already exist in the world.
+(Kash) The world opens in a stable state, or nearly so. There is one small dispute on opening day, over a robot's mining claim at Lobo Mesa on Mars, and everything else is calm (Kash, 2026-12-25). We watch what players do to it. There are no tracks to follow. If the game grows, players should be able to run for office and take over the government by means that already exist in the world.
+
+(Kash, 2026-12-25) **Written people are shared by all players.** There is one of each, with limited time, and what players do to them lasts.
+
+(Kash, 2026-12-25) **What to build first outside Ceres:** a family ship that works out of Ceres, then Vesta.
+
+(assumed) New players can arrive on any day.
 
 ## Where people live in 2180 (proposed, except where marked)
 
-Roughly 12 million people live off Earth.
+About 10.7 million people live off Earth. The places are described in [places/](places/), and their people, food, water, fuel and prices are added up in [places/ledger.md](places/ledger.md). Real positions, delays and departure dates are in [places/where-things-are.md](places/where-things-are.md).
 
 | Place | People | Who | How someone with nothing gets ahead |
 |---|---|---|---|
@@ -136,6 +142,7 @@ Roughly 12 million people live off Earth.
 | Vesta | 1 million | The African bloc. Settlers owned shares from the first day | Join a crew and earn a share |
 | Psyche | 50,000 | An American metal company, mostly robots | What you produce |
 | China's unstaffed stations | A few thousand each, or nobody | Whoever stayed | Whatever you can get running |
+| Themis | 3,000 | A small working water port that America is backing against Ceres. Players can help it grow or fail (Kash, 2026-12-25) | Be early |
 | Callisto and beyond | A few thousand | Science, exiles, big bets | Survive |
 
 Ceres and Vesta drift between close neighbors and opposite sides of the Sun about every 17 years, Ceres and Mars about every 3.
@@ -228,7 +235,7 @@ From research/03-air-water-food-body.md, with my calculations.
 - **Bad air is slow, and it is unequal.** If the scrubbers stop, a crowded deck passes the safe limit in about 10 hours, and a roomy ring in about 40. The poor get headaches while the rich are still at dinner. Failures last long enough for politics: rationing, blame, sealing a door, deciding who moves where.
 - **A leak or a fire is the fast death.** That is where drills, locks and the duty shift matter.
 - **Weight is worth paying for.** A ring that gives full Earth weight at a comfortable two turns a minute is about 450 metres across. A cheap, small ring spins faster and makes newcomers sick when they turn their heads. This fits the light, cheap inner decks already in the world bible.
-- **Pregnancy is the great unknown.** No human pregnancy has happened in space, and nobody knows whether a third of Earth's weight is enough for a child. By 2180 the answer is known, and it was learned on real families. Who took that risk, and who paid them, belongs in the history.
+- **Pregnancy is the great unknown.** No human pregnancy has happened in space, and nobody knows whether a third of Earth's weight is enough for a child. By 2180 the answer is known: **children grow up healthy on Mars, and on Ceres they need spinning rings** (Kash, 2026-12-25). It was learned on real families. Who took that risk, and who paid them, belongs in the history.
 - **Pumps break.** On the space station, plain water pumps failed more than expected, and most faults were between systems and took long to track down. Good repairers are worth more than new machines, which is a strong living for a player.
 - **Boredom is a hazard.** Repeated food and too little real work wear crews down. Fresh lettuce is a morale supply, and a good noodle counter matters.
 - **Food needs land Ceres would have to build.** Feeding 1.5 million people from crops takes 60 to 75 square kilometres of lit growing area. That is why most people eat from the vats, and why a real vegetable shows money.
@@ -324,8 +331,23 @@ Proposed rules: anyone a player has really met stays a full person for good, wit
 - The old bible's Earth of 2260, median age 138, does not apply. Its numbers need rerunning.
 - Dates, weekdays, company names and the Air Strike need moving throughout the playable game's content. Do this once the history settles.
 
+## Assumed, not decided
+
+Kash was told about these on 2026-12-25 and has not objected. They are not Kash's decisions.
+
+- One scrip is about one US dollar of 2025.
+- The long-life drug is grown from living cells.
+- Vital valves and scrubbers can by law be worked by hand.
+- The Sun blocks messages to and from Earth for two to four weeks about every 15 months. The real orbits give Ceres shorter and rarer gaps ([where-things-are](places/where-things-are.md)), so this rule needs a choice.
+- Most trade between worlds settles through European banks, and merchants can build rivals.
+- New players can arrive on any day.
+- Independent AIs at Hygiea vote if they do their share of public repairs.
+- Europa has simple life of unknown value. (That it has simple life is Kash's.)
+
 ## Open
 
+- Who buys most of Ceres's water? The named buyers use far less than the station model sells.
+- Which small asteroids are near Ceres in August 2180, for the first family ship to visit?
 - What do the peoples of Mars fight over?
 - What became of China's other stations?
 - Which African states lead, and which war is remembered?
