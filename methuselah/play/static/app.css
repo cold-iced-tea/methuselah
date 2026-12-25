@@ -71,6 +71,7 @@ a { color: var(--act); }
 
 .nav { padding: 1rem .6rem; overflow: auto; }
 .nav button { position: relative; display: flex; align-items: center; justify-content: space-between; width: 100%; padding: .5rem .7rem; border: 0; border-radius: 7px; background: none; text-align: left; font-weight: 550; cursor: pointer; }
+.nav .set { margin-top: 1rem; color: var(--soft); }
 .nav button:hover { background: var(--well); }
 .nav button[aria-current="page"] { background: var(--act-wash); color: var(--act); }
 .nav .n { font-size: .8125rem; color: var(--need); font-weight: 650; }
@@ -209,6 +210,9 @@ dialog h3 { margin: 1.1rem 0 .45rem; font-size: 1rem; }
 dialog textarea, dialog input[type=text] { width: 100%; padding: .6rem .8rem; border: 1px solid var(--soft); border-radius: 8px; background: var(--bg); }
 dialog textarea { min-height: 7rem; resize: vertical; font-family: var(--prose); font-size: 1.0625rem; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .35rem; }
+.under { margin-top: .6rem; }
+.look { margin-top: 2.2rem; }
+.look .seg { max-width: 20rem; margin-top: .6rem; }
 .stack { display: grid; gap: .4rem; }
 .stack .btn { justify-content: space-between; }
 .check { display: flex; gap: .6rem; align-items: flex-start; margin-top: 1rem; cursor: pointer; }
