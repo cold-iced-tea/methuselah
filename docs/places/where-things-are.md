@@ -7,9 +7,9 @@ Positions are real and calculated: NASA's [JPL Horizons](https://ssd-api.jpl.nas
 ## What this changes
 
 1. **Themis and Hygiea are never neighbours.** They open 5.77 AU apart and stay more than 5.2 AU apart through 2200. Themis and Antiope open 3.79 apart and never come within 3. Similar orbits keep them on different sides of the Sun.
-2. **Themis's neighbour is Vesta.** They are 0.97 AU apart on opening day, eight minutes by radio, and a cheap crossing is open until 1 January 2181. They then drift apart, to about 3.1 AU by 2182.
+2. **Themis's neighbour is Vesta.** They are 0.97 AU apart on opening day, eight minutes by radio. The two directions differ. Vesta to Themis is cheap until 21 January 2181 and arrives in May 2182. **Themis to Vesta is cheap only until 3 October 2180 and arrives in July 2183.** They then drift apart, to about 3.1 AU by 2182.
 3. **Vesta is far from Ceres**, 4.34 AU. The next cheap ice leaves Ceres between May 2183 and September 2184, and lands from late 2186.
-4. **Psyche's cheap customers and suppliers now are Mars and Earth**, not Ceres.
+4. **Psyche's quick, cheap customers and suppliers now are Mars and Earth.** Ceres is cheap only by paths of five years or more.
 5. **Kleopatra is one AU from Ceres today and leaving.** The sensible crossing is in 2184.
 6. **There is no job on a named asteroid within a short hop of Ceres.** Everyday flying is to small nearby claims, which still have to be chosen from the real catalogue.
 
@@ -73,9 +73,12 @@ So on this measure Ceres loses 7 to 14 days, and some 15-month cycles pass with 
 
 These are coasting paths between real positions. Both ends are flown after leaving, or before entering, the body's own gravity. No planets are used for a push.
 
-- **Next cheap trip** is the least total speed change in the next good season, and **season** is how long departures stay close to it. A start of 14 August 2180 means the season was already open.
-- **Earliest arrival** is the soonest anyone can be there, leaving within two years, with a total speed change up to 20 km/s. Few cargo ships can do it.
-- Departures were tried every 10 days and flight times every 20, so dates are good to about two weeks.
+- **These are examples under a rule, not the only paths.** Flights were tried up to 1,900 days inside the Belt, 1,500 with Earth or Mars at one end, 500 between Earth and Mars, and 2,800 beyond the Belt. Slower and cheaper paths exist past those limits. Psyche to Ceres can leave in April 2181 and arrive in June 2187 for 1.7 + 3.5 km/s, if cargo can wait six years.
+- **Next cheap trip** is the least total speed change in the next good season. **Season** is the first unbroken run of departures costing no more than 1.2 times the cheapest found, plus 0.5 km/s. A start of 14 August 2180 means the season was already open.
+- **A person and a crate want different trips.** A cheap five-year path suits ice. Anyone paying wages, or going themselves, will spend more to arrive sooner.
+- **Earliest arrival** is the soonest arrival, not the shortest flight, leaving within two years with a total speed change up to 20 km/s. Few cargo ships can do it. A fusion ship can beat it.
+- Departures were tried every 10 days and flight times every 20, so within these limits dates are good to about two weeks.
+- Jupiter means Jupiter itself. Slowing down there and reaching Callisto cost extra.
 
 | Route | Next cheap trip | Days | Speed change at start + end, km/s | Season for leaving | Earliest arrival | Days |
 |---|---|---:|---:|---|---|---:|
@@ -87,29 +90,29 @@ These are coasting paths between real positions. Both ends are flown after leavi
 | Mars → Earth | 2180-08-14 → 2181-05-01 | 260 | 3.6 + 3.3 | 2180-08-14 to 2180-08-14 | 2180-08-24 → 2180-12-22 | 120 |
 | Ceres → Vesta | 2183-12-27 → 2186-11-01 | 1040 | 0.9 + 1.7 | 2183-05-01 to 2184-09-12 | 2180-08-14 → 2182-06-25 | 680 |
 | Vesta → Ceres | 2184-03-06 → 2187-05-10 | 1160 | 1.0 + 1.6 | 2183-08-09 to 2184-10-22 | 2180-08-14 → 2182-01-16 | 520 |
-| Ceres → Pallas | 2182-01-26 → 2185-05-10 | 1200 | 7.0 + 8.5 | 2181-12-07 to 2182-04-16 | 2180-08-14 → 2182-12-22 | 860 |
-| Pallas → Ceres | 2180-09-03 → 2183-12-17 | 1200 | 11.8 + 2.4 | 2180-08-24 to 2181-01-21 | 2180-08-14 → 2182-02-25 | 560 |
-| Ceres → Juno | 2191-09-16 → 2194-12-29 | 1200 | 4.4 + 5.4 | 2191-08-27 to 2192-01-14 | 2182-05-26 → 2185-09-07 | 1200 |
-| Juno → Ceres | 2181-10-18 → 2184-03-16 | 880 | 5.5 + 8.5 | 2181-08-19 to 2182-02-05 | 2180-08-14 → 2182-04-26 | 620 |
-| Ceres → Hygiea | 2187-09-27 → 2190-02-23 | 880 | 1.9 + 3.1 | 2185-05-30 to 2188-05-04 | 2180-08-14 → 2182-06-25 | 680 |
-| Hygiea → Ceres | 2187-05-10 → 2190-01-14 | 980 | 2.5 + 2.0 | 2185-09-07 to 2188-03-25 | 2180-08-14 → 2183-09-08 | 1120 |
+| Ceres → Pallas | 2182-05-26 → 2187-08-08 | 1900 | 8.8 + 3.2 | 2182-01-16 to 2184-09-02 | 2180-08-14 → 2182-12-22 | 860 |
+| Pallas → Ceres | 2180-10-23 → 2184-04-05 | 1260 | 6.6 + 7.3 | 2180-08-24 to 2181-01-21 | 2180-08-14 → 2182-02-25 | 560 |
+| Ceres → Juno | 2182-01-26 → 2187-01-20 | 1820 | 4.2 + 3.7 | 2181-01-21 to 2182-08-14 | 2180-08-14 → 2185-02-09 | 1640 |
+| Juno → Ceres | 2181-11-27 → 2187-02-09 | 1900 | 5.1 + 6.9 | 2181-08-19 to 2182-02-25 | 2180-08-14 → 2182-04-26 | 620 |
+| Ceres → Hygiea | 2187-09-27 → 2190-02-23 | 880 | 1.9 + 3.1 | 2185-05-10 to 2188-05-04 | 2180-08-14 → 2182-06-25 | 680 |
+| Hygiea → Ceres | 2187-05-10 → 2190-01-14 | 980 | 2.5 + 2.0 | 2184-07-14 to 2188-03-25 | 2180-08-14 → 2183-09-08 | 1120 |
 | Ceres → Psyche | 2188-01-05 → 2190-08-02 | 940 | 2.8 + 4.4 | 2187-11-26 to 2188-03-05 | 2180-08-14 → 2182-05-16 | 640 |
-| Psyche → Ceres | 2188-06-23 → 2192-01-14 | 1300 | 6.7 + 3.7 | 2187-09-27 to 2188-10-21 | 2180-08-14 → 2182-04-26 | 620 |
-| Ceres → Themis | 2192-08-01 → 2195-10-25 | 1180 | 5.0 + 2.6 | 2192-02-23 to 2192-08-01 | 2180-08-14 → 2183-04-21 | 980 |
-| Themis → Ceres | 2180-08-14 → 2183-05-31 | 1020 | 3.2 + 5.0 | 2180-08-14 to 2182-03-17 | 2180-08-14 → 2182-04-26 | 620 |
-| Ceres → Antiope | 2185-05-30 → 2189-05-29 | 1460 | 1.8 + 3.5 | 2185-05-20 to 2185-09-17 | 2180-08-24 → 2182-08-14 | 720 |
-| Antiope → Ceres | 2191-08-07 → 2195-02-27 | 1300 | 2.9 + 1.2 | 2190-02-13 to 2192-02-23 | 2180-08-14 → 2182-08-04 | 720 |
+| Psyche → Ceres | 2186-10-22 → 2192-01-04 | 1900 | 1.9 + 3.7 | 2186-06-24 to 2187-03-01 | 2180-08-14 → 2182-04-26 | 620 |
+| Ceres → Themis | 2180-08-14 → 2185-10-27 | 1900 | 4.4 + 3.6 | 2180-08-14 to 2181-02-20 | 2180-08-14 → 2183-04-21 | 980 |
+| Themis → Ceres | 2192-08-01 → 2197-07-26 | 1820 | 3.0 + 2.6 | 2190-06-23 to 2192-08-01 | 2180-08-14 → 2182-04-26 | 620 |
+| Ceres → Antiope | 2185-05-30 → 2189-05-29 | 1460 | 1.8 + 3.5 | 2185-05-20 to 2185-09-07 | 2180-08-24 → 2182-08-14 | 720 |
+| Antiope → Ceres | 2186-02-24 → 2191-02-18 | 1820 | 2.4 + 1.8 | 2185-06-29 to 2186-12-01 | 2180-08-14 → 2182-08-04 | 720 |
 | Ceres → Kleopatra | 2184-12-31 → 2186-08-23 | 600 | 6.3 + 1.6 | 2184-04-25 to 2185-03-31 | 2180-08-14 → 2181-03-02 | 200 |
-| Kleopatra → Ceres | 2184-09-12 → 2187-03-01 | 900 | 5.3 + 1.5 | 2183-12-07 to 2185-02-19 | 2180-08-14 → 2181-03-22 | 220 |
-| Ceres → Hungaria | 2182-05-16 → 2185-02-09 | 1000 | 8.2 + 3.2 | 2182-05-06 to 2182-05-16 | 2182-02-25 → 2184-06-14 | 840 |
+| Kleopatra → Ceres | 2184-09-12 → 2187-03-01 | 900 | 5.3 + 1.5 | 2183-06-20 to 2185-02-19 | 2180-08-14 → 2181-03-22 | 220 |
+| Ceres → Hungaria | 2182-05-06 → 2185-03-11 | 1040 | 8.1 + 2.9 | 2182-03-17 to 2182-06-05 | 2180-08-14 → 2184-06-14 | 1400 |
 | Hungaria → Ceres | 2184-11-01 → 2187-01-30 | 820 | 2.9 + 6.2 | 2184-05-25 to 2185-03-31 | 2182-03-07 → 2183-08-29 | 540 |
-| Ceres → Alinda | 2187-06-09 → 2190-09-21 | 1200 | 3.1 + 5.3 | 2186-12-01 to 2187-10-07 | 2180-08-14 → 2181-09-18 | 400 |
-| Alinda → Ceres | 2186-03-16 → 2189-05-19 | 1160 | 4.5 + 6.4 | 2185-12-26 to 2187-01-30 | 2181-10-28 → 2183-11-07 | 740 |
-| Ceres → Jupiter | 2183-04-21 → 2187-07-29 | 1560 | 5.1 + 2.8 | 2182-08-14 to 2184-09-22 | 2181-02-10 → 2184-03-06 | 1120 |
+| Ceres → Alinda | 2182-07-25 → 2187-08-08 | 1840 | 2.6 + 4.0 | 2182-02-25 to 2183-01-31 | 2180-08-14 → 2181-09-18 | 400 |
+| Alinda → Ceres | 2183-05-11 → 2188-07-23 | 1900 | 6.5 + 3.8 | 2181-10-08 to 2183-12-27 | 2181-10-28 → 2183-11-07 | 740 |
+| Ceres → Jupiter | 2183-04-21 → 2187-07-29 | 1560 | 5.1 + 2.8 | 2182-08-14 to 2185-05-30 | 2181-02-10 → 2184-03-06 | 1120 |
 | Jupiter → Ceres | 2190-07-23 → 2194-08-11 | 1480 | 2.6 + 3.0 | 2189-04-09 to 2190-08-02 | 2180-08-14 → 2184-10-12 | 1520 |
 | Ceres → Patroclus | 2182-05-16 → 2187-07-09 | 1880 | 5.5 + 2.0 | 2181-12-17 to 2182-09-23 | 2180-08-14 → 2183-07-30 | 1080 |
 | Patroclus → Ceres | 2180-08-14 → 2186-02-04 | 2000 | 3.9 + 4.8 | 2180-08-14 to 2181-05-11 | 2180-08-14 → 2184-01-26 | 1260 |
-| Vesta → Themis | 2180-08-14 → 2182-05-16 | 640 | 2.3 + 2.1 | 2180-08-14 to 2181-01-01 | 2180-08-24 → 2181-01-31 | 160 |
+| Vesta → Themis | 2180-08-14 → 2182-05-16 | 640 | 2.3 + 2.1 | 2180-08-14 to 2181-01-21 | 2180-08-24 → 2181-01-31 | 160 |
 | Themis → Vesta | 2180-08-14 → 2183-07-10 | 1060 | 2.4 + 2.5 | 2180-08-14 to 2180-10-03 | 2180-08-24 → 2181-01-31 | 160 |
 | Earth → Vesta | 2181-01-11 → 2181-11-27 | 320 | 5.1 + 5.5 | 2180-12-12 to 2181-02-20 | 2181-01-11 → 2181-07-30 | 200 |
 | Vesta → Earth | 2180-08-24 → 2181-07-10 | 320 | 4.4 + 8.1 | 2180-08-14 to 2180-09-23 | 2180-08-24 → 2181-05-31 | 280 |
@@ -124,11 +127,11 @@ These are coasting paths between real positions. Both ends are flown after leavi
 | Mars → Vesta | 2181-11-17 → 2183-11-27 | 740 | 3.1 + 3.3 | 2181-08-19 to 2182-01-16 | 2180-08-14 → 2181-08-09 | 360 |
 | Vesta → Mars | 2181-07-20 → 2183-01-11 | 540 | 2.8 + 3.8 | 2181-04-11 to 2181-10-08 | 2180-08-14 → 2181-11-17 | 460 |
 | Mars → Hungaria | 2185-04-20 → 2186-09-22 | 520 | 10.1 + 1.6 | 2185-03-11 to 2185-05-20 | 2180-08-14 → 2181-08-29 | 380 |
-| Hungaria → Mars | 2184-11-01 → 2186-06-24 | 600 | 8.8 + 1.9 | 2184-08-03 to 2186-03-26 | 2180-09-13 → 2181-07-10 | 300 |
+| Hungaria → Mars | 2183-05-21 → 2185-09-07 | 840 | 9.9 + 2.8 | 2183-04-11 to 2183-06-10 | 2180-09-13 → 2181-07-10 | 300 |
 | Earth → Hungaria | 2180-08-14 → 2182-02-25 | 560 | 5.7 + 9.0 | 2180-08-14 to 2180-09-03 | 2180-08-14 → 2182-01-16 | 520 |
-| Earth → Alinda | 2180-12-22 → 2183-06-10 | 900 | 7.9 + 3.0 | 2180-12-02 to 2181-01-21 | 2180-12-22 → 2182-01-06 | 380 |
-| Mars → Alinda | 2181-03-22 → 2183-07-30 | 860 | 5.9 + 1.8 | 2181-02-10 to 2181-05-21 | 2180-10-23 → 2181-07-10 | 260 |
-| Earth → Jupiter | 2180-10-23 → 2184-04-05 | 1260 | 9.4 + 5.7 | 2180-09-13 to 2180-12-02 | 2180-10-13 → 2182-06-25 | 620 |
+| Earth → Alinda | 2181-01-01 → 2183-09-28 | 1000 | 8.2 + 2.2 | 2180-12-02 to 2181-01-21 | 2180-12-22 → 2182-01-06 | 380 |
+| Mars → Alinda | 2181-02-20 → 2183-12-07 | 1020 | 5.1 + 2.3 | 2180-12-12 to 2181-05-11 | 2180-10-23 → 2181-07-10 | 260 |
+| Earth → Jupiter | 2180-10-23 → 2184-04-05 | 1260 | 9.4 + 5.7 | 2180-09-13 to 2180-12-12 | 2180-10-13 → 2182-06-25 | 620 |
 | Jupiter → Earth | 2180-08-24 → 2183-08-09 | 1080 | 5.6 + 9.4 | 2180-08-14 to 2184-08-03 | 2180-08-24 → 2182-06-15 | 660 |
 | Mars → Hygiea | 2182-12-02 → 2184-05-25 | 540 | 3.5 + 3.9 | 2182-09-23 to 2183-02-10 | 2180-08-14 → 2182-07-15 | 700 |
 | Hygiea → Mars | 2182-01-06 → 2183-10-28 | 660 | 2.9 + 4.3 | 2181-06-30 to 2182-09-03 | 2180-08-24 → 2183-03-22 | 940 |
@@ -147,6 +150,7 @@ Cheap seasons between Ceres and Earth come round every 1.28 years, Mars 3.18, Ju
 
 - **Alinda** opens inbound at 2.55 AU. It is nearest the Sun, at 1.14 AU, on about 16 April 2181, and passes 0.22 AU from Mars on about 25 July 2181. It is farthest, at 3.89 AU, in April 2183 and near again in April 2185.
 - **Pallas** crosses the plane of the planets in March 2183, January 2185, November 2187 and September 2189. The gaps are unequal, and a crossing is not a meeting with any port.
+- ***Haiyan*** keeps close to Vesta's orbit, 2.36 AU from the Sun, about 40 degrees behind Vesta. That is a placeholder chosen here, not a calculated orbit.
 - **Kleopatra** is nearest the Sun, at 2.10 AU, in December 2181. **Juno** opens at 2.10 AU and is farthest, at 3.36, in mid-2182.
 
 ## What ships can carry (proposed)
@@ -160,13 +164,14 @@ An electric ship's push is limited by its power: at 65 percent efficiency and a 
 | Great freighter | 50,000 t | 10,000 t | 400 MW | 6,310 t, 126 days | 13,284 t, 266 days | 23,737 t, 475 days |
 | *Haiyan* | 60,000 t | 140,000 t | 36 MW | 21,034 t, 4,682 days | – | – |
 
-- **Slow thrust costs more speed than the coasting table shows.** Matching orbits by spiral takes roughly 3.0 km/s between Ceres and Vesta, 4.8 to Psyche, 4.9 to Themis, 6.8 to Hygiea, 8.1 to Mars, 13.6 to Earth, 14.0 to Hungaria and 17.4 to Pallas, before any wait for the two bodies to line up. A freighter buys a chemical push at the start, a tug, or more time.
-- **Fast ships** carry people, mail and drugs. They need fusion drives. In the voyages package one leaves Earth on 16 May 2181 and reaches Ceres on 12 December, 210 days later.
+- **A full bulk freighter cannot fly every line of the table.** It burns 25 t a day at most. Mars is possible: 8.0 km/s is about 380 days of thrust in an 860-day trip. **Earth is not.** Ceres to Earth needs 617 days of thrust in a 480-day trip, and Earth to Ceres 693 in 660. A freighter on the Earth run carries about 5,000 t instead of 25,000 (253 days of thrust for 13.6 km/s), buys a push from a chemical tug, or takes much longer.
+- **Slow thrust costs more speed than coasting.** A slow spiral between circular orbits of the average size and tilt takes roughly 3.0 km/s from Ceres to Vesta, 4.8 to Psyche, 4.9 to Themis, 6.8 to Hygiea, 8.1 to Mars, 13.6 to Earth, 14.0 to Hungaria and 17.4 to Pallas. Those averages ignore where the two bodies are. A dated trip can cost more, as Psyche's 7.2 does.
+- **Fast ships** carry people, mail and drugs. They need fusion drives. In the voyages package one leaves Earth on 16 May 2181 and reaches Ceres on 12 December, 210 days later. That needs about 31 km/s, well past the table's limit of 20.
 - ***Haiyan* is not going anywhere.** Even empty it needs nine years of thrust for 3 km/s. It is sold, repaired or taken apart where it is.
 
 ### Radiation aboard a family ship
 
-A round refuge of 6 metres' radius with 3 metres of water around it sleeps about 60 and weighs about 2,150 tonnes. That is most of a family ship's fixed weight, and it still lets through roughly 100 millisieverts a year for someone who never leaves it ([Globus and Strout](https://space.nss.org/wp-content/uploads/Orbital-Space-Settlement-Radiation-Shielding-Globus.pdf), water in open space at the quiet part of the Sun's cycle). The settlement limit used in these documents is 20. NASA's career limit of 600 would be reached in under six years.
+A round refuge of 6 metres' radius with 3 metres of water around it sleeps about 60 and weighs about 2,150 tonnes. That is most of a family ship's fixed weight, and it still lets through roughly 100 millisieverts a year for someone who never leaves it ([Globus and Strout](https://space.nss.org/wp-content/uploads/Orbital-Space-Settlement-Radiation-Shielding-Globus.pdf), water in open space at the quiet part of the Sun's cycle). The settlement limit used in these documents is 20. NASA's career limit of 600 would be reached in six years, and sooner for anyone who works outside. Going ashore stops the count. It does not lower it.
 
 So adults rotate, the dose is printed on every contract, and children grow up in port. That is a real price of the life, and it is what ties family ships to a home port.
 
@@ -185,4 +190,4 @@ So adults rotate, the dose is printed on every contract, and children grow up in
 
 - Real orbits this far ahead rest on today's measurements. JPL's figures for small asteroids in 2180 are predictions, and I did not work out their error.
 - The low-thrust figures are a standard estimate, not flown paths. The voyages package should replace them when it handles each ship above.
-- Which small claims are near Ceres on opening day.
+- Which small claims are near Ceres on opening day. [family-ship.md](family-ship.md) examines one, 402735, about five months away each way.

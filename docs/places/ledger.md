@@ -16,7 +16,7 @@ Everything is **(proposed)** except what is marked **(Kash)**. Populations and t
 | Psyche | 50,000 |
 | Hygiea, plus about 400 independent AIs | 14,000 |
 | Family ships, about 150 of them | 9,000 |
-| Crews of freighters, passenger ships and the Roads boats ([port-ledger.md](port-ledger.md)) | 7,150 |
+| Crews of freighters, passenger ships and the Roads boats ([port-ledger.md](port-ledger.md)) | 5,950 |
 | Pallas | 6,500 |
 | Kleopatra | 3,200 |
 | Callisto | 3,100 |
@@ -28,7 +28,7 @@ Everything is **(proposed)** except what is marked **(Kash)**. Populations and t
 | *Haiyan* | 420 |
 | Patroclus, plus about 1,520 asleep | 60 |
 | Unlisted claims, China's other stations, and people in passage | 60,000 |
-| **Total** | **10,663,630** |
+| **Total** | **10,662,430** |
 
 Call it **10.7 million**. The old "roughly 12 million" had 1.4 million people in no place at all.
 
@@ -45,7 +45,7 @@ The measure is 0.8 kg of dry food a person each day.
 | Ceres | 438,000 | Vats about 90%, lit farms about 5.5% | At most 19,800 t of Mars crops, 4.5% or 16 days a year | Bulk freighters, one wave every 3.18 years; grocers |
 | Vesta | 292,000 | Vats about three quarters of the protein, plus millet, sorghum, greens and tilapia | Nitrogen salts, and very little food | Crews' shops |
 | Psyche | 14,600 | Vats, about half | Mars grain and beans, 7,300 t a year. Two years' worth, 14,600 t, must be in store when a season closes | Mars freighters; the company, charged to wages |
-| Everywhere else, 113,630 people | 33,200 | Vats, and whatever each place grows | Not counted place by place | Family ships; whoever lives there |
+| Everywhere else, 112,430 people | 32,800 | Vats, and whatever each place grows | Not counted place by place | Family ships; whoever lives there |
 
 **A Mars crop wave is about 63,000 t** and must be stored for three years. On Ceres that makes warehouse space a business and a real tomato a luxury. It also means Mars cannot starve Ceres.
 
@@ -72,7 +72,7 @@ Losses use 9.12 litres of **essential** use a person each day (drinking, cooking
 
 **It will not all fit at once.** On 1 November 2186 about 335,000 t should be left, so there is room for 1,065,000 t, or 42 bulk loads and part of another. The last 135,000 t or so waits in **ice barges in orbit**, paid for separately, and is let down as the store empties. Everything fits by about October 2188. Until then the ice in orbit belongs to whoever financed it, and passes to the city load by load. That gives a lender, a barge owner and the Cistern's keepers something real to bargain about.
 
-Vesta can also buy from **Themis**, but the timing is poor. Cheap ice leaves Themis only until 3 October 2180 and lands about **10 July 2183** (4.9 km/s). Landing it in May 2182 takes 9.2 km/s, leaving in December. (The crossing that leaves by 1 January 2181 and lands in May 2182 runs the other way, from Vesta to Themis.) One 25,000 t load covers four months. It is worth buying as insurance and to have a second seller, not to fill a gap.
+Vesta can also buy from **Themis**, but the timing is poor. Cheap ice leaves Themis only until 3 October 2180 and lands about **10 July 2183** (4.9 km/s). Landing it in May 2182 takes 9.2 km/s, leaving in December. (The cheap crossing that lands in May 2182 runs the other way, from Vesta to Themis.) One 25,000 t load covers four months. It is worth buying as insurance and to have a second seller, not to fill a gap.
 
 **Who buys Ceres's water is now counted**, in [port-ledger.md](port-ledger.md): about 0.33, 0.88 or 2.4 million t a year, against the 45 million of fuel and water the station prototype sells. The biggest guess is how many small boats work the Roads. An earlier version of this page said the named buyers came to 0.4 million. That was wrong: it added up what the Moon, the orbits and Mars lose by living, and Mars digs its own. Quotas, orders, tank sizes, ice dug and water sold are five different numbers. Older test files (a 100 million t quota, 2,107 tankers) are no guide to the opening.
 
@@ -123,7 +123,7 @@ Tonnes a year, averaged over the 3.18-year cycle.
 
 - **Loads.** Each wave is 224,794 t toward Ceres and 425,484 t toward Mars. Nine full bulk freighters carry the first. Seventeen carry the second with 484 t left over for a smaller ship.
 - **One fleet cannot serve both waves.** Ships leaving Ceres in October 2180 reach Mars in February 2183, eleven months after the season for going back has closed. A round trip takes at least 1,460 days and the waves come every 1,161. So it takes at least 23 ships, or two separate fleets, and somebody pays for the waiting and the storage. A return berth is cheap only when a hull really is there.
-- **Metal goes direct.** Psyche to Ceres is a bad trip for most of this century. Psyche to Mars is a good one from August 2181, though the cheapest departure, in May 2182, lands in 2184. Until then Mars lives on stock and on cargo already in flight. So Mars buys 40,000 t a year straight from Psyche, and Ceres sells only metal it makes itself.
+- **Metal goes direct.** Psyche to Ceres is cheap only for metal that can wait five or six years on the way. Psyche to Mars is a good one from August 2181, though the cheapest departure, in May 2182, lands in 2184. Until then Mars lives on stock and on cargo already in flight. So Mars buys 40,000 t a year straight from Psyche, and Ceres sells only metal it makes itself.
 - **Why buy and sell metal at once.** Mars sends iron castings and Plant 9 doors, which are heavy foundry work that weak gravity makes awkward. Ceres sends light alloys, scrap and finished machines.
 - **Goods passing through** are listed once, under the town that owns them. Eridania's cargo landing at Gal-Hai is Eridania's.
 - **Trade need not balance.** Ships, insurance, interest, drugs and wages sent home make up the difference, and each needs a named payer.
