@@ -57,7 +57,7 @@ Few numbers, each used by the simulation:
 
 - **Repair as a real job.** Find which component failed, and whether to replace, bodge, or strip one from something else.
 - **Salvage with a reason.** A wreck is a list of modules with hours on them. The rare chip matters more than the hull.
-- **Design as a climb.** Start by swapping modules, then fit out a ship, then draw your own design, then license it.
+- **Design as a climb** (Kash decided, 2026-12-24). Start by swapping modules, then fit out a ship, then draw your own design, then license it.
 - **Crime.** Counterfeit seals, forged service logs, stolen designs, cornering the market in one pump.
 - **Shortages that hurt someone in particular.** A missing filter shuts the scrubber on one deck.
 - **Nothing is wasted.** An old module can turn up again years later in someone else's ship.
