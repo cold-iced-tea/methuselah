@@ -176,6 +176,7 @@ async function start(message) {
     h("h2", {}, games.length ? "Start another life" : "Start a life"),
     games.length ? h("p", { cls: "soft" }, "The games above stay as they are.") : null,
     h("form", { onsubmit: make }, name, h("button", { cls: games.length ? "btn" : "btn main" }, "Start")),
+    h("div", { cls: "look" }, h("h2", {}, "Appearance"), looks()),
     h("p", { cls: "soft", style: null }, h("br"), `Games are kept in ${data.folder}`))));
   if (!games.length) name.focus();
 }
@@ -279,7 +280,7 @@ function drawNav() {
   el.nav.replaceChildren(...list.map(([id, name]) => h("button", {
     "aria-current": (G.page === id || (id === "more" && inMore)) ? "page" : null,
     onclick: () => (id === "more" ? moreSheet() : go(id)),
-  }, name, id === "now" && st?.pending && G.page !== "now" ? h("span", { cls: "n" }, "1") : null)));
+  }, name, id === "now" && st?.pending && G.page !== "now" ? h("span", { cls: "n" }, "1") : null)), ...(phone.matches ? [] : [h("button", { cls: "set", onclick: settings }, "Settings")]));
 }
 phone.addEventListener("change", () => { if (!G.st) return; drawNav(); drawDock(); G.view = ""; if (G.page !== "now") loadPage(); });
 
@@ -662,6 +663,20 @@ function balance(entries) {
 
 // ---------- sheets ----------
 
+function looks() {
+  const box = h("div", { cls: "seg", role: "group", "aria-label": "Appearance" });
+  const draw = () => box.replaceChildren(...[["system", "System"], ["light", "Light"], ["dark", "Dark"]].map(([id, name]) => h("button", {
+    type: "button", cls: "btn", "aria-pressed": String(window.look.get() === id), autofocus: window.look.get() === id && !!G.sid,
+    onclick: () => { window.look.set(id); draw(); [...box.children].find((b) => b.getAttribute("aria-pressed") === "true").focus(); },
+  }, name)));
+  draw();
+  return box;
+}
+
+function settings() {
+  dialog("Settings", [h("h3", {}, "Appearance"), looks(), h("p", { cls: "soft under" }, "System follows your computer.")], "sheet");
+}
+
 function dialog(name, kids, cls = "") {
   const d = h("dialog", { cls, "aria-label": name, onclose: () => d.remove(), onclick: (e) => { if (e.target === d) d.close(); } }, h("h2", {}, name), kids);
   document.body.append(d);
@@ -674,7 +689,7 @@ const sheet = (name, kids) => dialog(name, h("div", { cls: "fill" }, kids), "she
 function moreSheet() {
   const b = (name, fn) => h("button", { cls: "btn", onclick: () => { closeSheets(); fn(); } }, name);
   sheet("More", h("div", { cls: "stack" }, b("Money", () => go("money")), b("Boards", () => go("boards")), b("Promises and contracts", () => go("promises")), b("Journal", () => go("history")),
-    b("Leave a note about the game", feedback), b("Your games", leave)));
+    b("Leave a note about the game", feedback), b("Settings", settings), b("Your games", leave)));
 }
 
 function timeSheet() {

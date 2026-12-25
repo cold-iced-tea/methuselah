@@ -20,6 +20,7 @@ This starts a small server on your own machine and opens the game in your browse
 
 - **Click or type.** Everything can be clicked, and plain sentences work too: `go to the docks`, `ask her about work`, `wait until my shift`, `promise to come back at 18:00`. When a sentence is not understood, the game says which part and offers the nearest things that would work.
 - **Time** runs in real time and stands still while no page is open. The clock button skips ahead (an hour, to your next appointment, or until something needs you) and holds the test speeds: pause, 1x, 10x, 60x. A walk or a shift can always be skipped to its end.
+- **Appearance** follows your computer, or you can choose light or dark on the start page or under Settings. The browser remembers it.
 - **Keys**: `/` to type, `Enter` to agree, `Esc` to go back, up arrow for what you typed before, `F2` to leave a note about the game.
 - **Notes** from `F2` go to `feedback.md` in the data folder with the time, the place and the last things on screen.
 - **Games** are kept in `~/.local/share/methuselah` (or `$XDG_DATA_HOME/methuselah`, or the folder in `$METHUSELAH_DATA`, or `--data FOLDER`). Starting another life never touches an old one, and putting a game away moves its files and deletes nothing.

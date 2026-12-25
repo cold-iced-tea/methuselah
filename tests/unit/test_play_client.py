@@ -578,6 +578,35 @@ class PageTests(unittest.TestCase):
             urls = set(re.findall(r"https?://[^\s\"')]+", (static / name).read_text("utf-8")))
             self.assertLessEqual(urls, {"http://www.w3.org/2000/svg"})
 
+    def test_the_chosen_colours_are_on_before_anything_is_drawn(self) -> None:
+        static = REPO / "methuselah" / "play" / "static"
+        page = (static / "index.html").read_text("utf-8")
+        script = page.index('<script src="/theme.js"></script>')  # neither deferred nor a module, so it blocks painting
+        self.assertLess(page.index('name="color-scheme"'), script)
+        self.assertLess(script, page.index("<body>"))
+        css = (static / "app.css").read_text("utf-8")
+        for look in ("light", "dark"):
+            self.assertIn(f':root[data-theme="{look}"] {{ color-scheme: {look}; }}', css)
+
+    def test_text_has_enough_contrast_in_light_and_dark(self) -> None:
+        css = (REPO / "methuselah" / "play" / "static" / "app.css").read_text("utf-8")
+        ink = {m[0]: (m[1], m[2]) for m in re.findall(r"--([\w-]+): light-dark\((#\w{6}), (#\w{6})\)", css)}
+
+        def light(c: str) -> float:
+            v = [int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            r, g, b = (x / 12.92 if x <= 0.03928 else ((x + 0.055) / 1.055) ** 2.4 for x in v)
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+        def ratio(a: str, b: str) -> float:
+            hi, lo = sorted((light(a), light(b)), reverse=True)
+            return (hi + 0.05) / (lo + 0.05)
+
+        for i, look in enumerate(("light", "dark")):
+            for text in ("ink", "soft", "act", "need"):
+                for ground in ("bg", "sheet", "well", "act-wash") + (("need-wash",) if text in ("ink", "need") else ()):
+                    self.assertGreaterEqual(ratio(ink[text][i], ink[ground][i]), 4.5, f"{text} on {ground}, {look}")
+            self.assertGreaterEqual(ratio("#ffffff", ink["act-fill"][i]), 4.5)
+
 
 if __name__ == "__main__":
     unittest.main()
