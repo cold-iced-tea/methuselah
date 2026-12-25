@@ -450,6 +450,7 @@ class Simulation:
         self.v2_power_contract_renew_day: int = 180
         self.v2_shop_sales_today: dict[str, int] = {}
         self.v2_council_decisions: int = 0
+        self.council_contract_mult: float = 1.0
         self.tracked_ids: list[str] = []
         self.tracked_logs: dict[str, list[str]] = {}
         self.scale = 1.0
@@ -2109,7 +2110,8 @@ class Simulation:
             ):
                 payee = self.employers.get(payee_id)
                 if payee and payee.status != "failed":
-                    amt = int(self.expected_population * float(sc_cfg[key]["value"]))
+                    mult_c = self.council_contract_mult if self.is_v2 else 1.0
+                    amt = int(self.expected_population * float(sc_cfg[key]["value"]) * mult_c)
                     got_c = self._transfer("ceres-council", payee_id, min(council.cash, amt), "council-contract")
                     payee.revenue_month += got_c
                     council.cost_month += got_c
@@ -3332,17 +3334,87 @@ class Simulation:
         med_sav = self._compute_totals()["median_savings"]
         w_below = max(0.0, (unemp_rate - 0.06) * 4.0) + max(0.0, (700 - med_sav) / 900.0)
 
-        # 3. Deficit response: raise taxes gently when treasury drops below 65% of reserve
+        # 3. Deficit response: real bloc-weighted choices (borrow, cut contracts/repairs, or targeted tax)
         if council.cash < (reserve_target * 65) // 100:
-            if self.tax_rate_income_bps < 2400 or self.tax_rate_profit_bps < 2200:
-                self.tax_rate_income_bps = min(2400, self.tax_rate_income_bps + 50)
-                self.tax_rate_profit_bps = min(2200, self.tax_rate_profit_bps + 50)
-                self.v2_council_decisions += 1
-                self._emit(
-                    "council", "ceres-council", [], ["ceres-council"],
-                    f"Council raised taxes ({self.tax_rate_income_bps/100:.1f}% income, {self.tax_rate_profit_bps/100:.1f}% profit) with reserve at {council.cash/1e6:.0f}M vs {reserve_target/1e6:.0f}M target.",
-                )
+            if not self.is_v2:
+                if self.tax_rate_income_bps < 2400 or self.tax_rate_profit_bps < 2200:
+                    self.tax_rate_income_bps = min(2400, self.tax_rate_income_bps + 50)
+                    self.tax_rate_profit_bps = min(2200, self.tax_rate_profit_bps + 50)
+                    self.v2_council_decisions += 1
+                    self._emit(
+                        "council", "ceres-council", [], ["ceres-council"],
+                        f"Council raised taxes ({self.tax_rate_income_bps/100:.1f}% income, {self.tax_rate_profit_bps/100:.1f}% profit) with reserve at {council.cash/1e6:.0f}M vs {reserve_target/1e6:.0f}M target.",
+                    )
+                return
+
+            if w_below >= max(w_fam, w_corp):
+                bloc = "pressure from below"
+                bc = self.banks["ceres-credit"]
+                # Prefer borrowing a bridge or taxing profits instead of hitting workers' wages in a slump
+                debt_cap = int(monthly_ops * 3.5)
+                if bc.status != "receivership" and bc.car() >= 0.10 and council.debt < debt_cap:
+                    need = min(reserve_target - council.cash, debt_cap - council.debt, max(40_000_000, monthly_ops // 2))
+                    if need >= 25_000_000 and self._issue_loan(bc.id, council.id, need) == need:
+                        self.v2_council_decisions += 1
+                        self._emit(
+                            "council", "ceres-council", [], ["ceres-council", bc.id],
+                            f"Council borrowed {need/1e6:.0f}M from {bc.name} rather than hiking income tax in a slump (driven by {bloc}).",
+                        )
+                        return
+                if self.tax_rate_profit_bps < 2300:
+                    self.tax_rate_profit_bps = min(2300, self.tax_rate_profit_bps + 50)
+                    self.v2_council_decisions += 1
+                    self._emit(
+                        "council", "ceres-council", [], ["ceres-council"],
+                        f"Council raised profit tax to {self.tax_rate_profit_bps/100:.1f}% while holding income tax at {self.tax_rate_income_bps/100:.1f}% (driven by {bloc}).",
+                    )
+                    return
+            elif w_fam >= w_corp:
+                bloc = "founding families"
+                # Founding families trim contracts & delay non-air repairs before raising taxes
+                if self.council_contract_mult > 0.65:
+                    self.council_contract_mult = max(0.65, round(self.council_contract_mult - 0.10, 2))
+                    self.v2_council_decisions += 1
+                    self._emit(
+                        "council", "ceres-council", [], ["ceres-council", "ring-builders", "ceres-academy"],
+                        f"Council cut non-air contracts and delayed repairs to {int(self.council_contract_mult * 100)}% to protect reserves (driven by {bloc}).",
+                    )
+                    return
+                if self.tax_rate_income_bps < 2200 or self.tax_rate_profit_bps < 2000:
+                    self.tax_rate_income_bps = min(2200, self.tax_rate_income_bps + 25)
+                    self.tax_rate_profit_bps = min(2000, self.tax_rate_profit_bps + 50)
+                    self.v2_council_decisions += 1
+                    self._emit(
+                        "council", "ceres-council", [], ["ceres-council"],
+                        f"Council raised taxes modestly ({self.tax_rate_income_bps/100:.1f}% income, {self.tax_rate_profit_bps/100:.1f}% profit) after cutting contracts (driven by {bloc}).",
+                    )
+                    return
+            else:
+                bloc = "proxy companies"
+                # Proxy companies avoid profit-tax hikes: borrow or trim contracts / gently raise income tax
+                bu = self.banks["usna-finance"]
+                if bu.status != "receivership" and not self.partners["europe"].cut_off and bu.car() >= 0.10 and council.debt < int(monthly_ops * 3.0):
+                    need = min(reserve_target - council.cash, max(40_000_000, monthly_ops // 2))
+                    if need >= 25_000_000 and self._issue_loan(bu.id, council.id, need) == need:
+                        self.v2_council_decisions += 1
+                        self._emit(
+                            "council", "ceres-council", [], ["ceres-council", bu.id],
+                            f"Council borrowed {need/1e6:.0f}M from {bu.name} to shield corporate tax rates (driven by {bloc}).",
+                        )
+                        return
+                if self.tax_rate_income_bps < 2350:
+                    self.tax_rate_income_bps = min(2350, self.tax_rate_income_bps + 50)
+                    self.v2_council_decisions += 1
+                    self._emit(
+                        "council", "ceres-council", [], ["ceres-council"],
+                        f"Council raised income tax to {self.tax_rate_income_bps/100:.1f}% while holding profit tax at {self.tax_rate_profit_bps/100:.1f}% (driven by {bloc}).",
+                    )
+                    return
             return
+
+        # Restore delayed contracts gradually when reserves recover above target
+        if self.is_v2 and council.cash > reserve_target and self.council_contract_mult < 1.0:
+            self.council_contract_mult = min(1.0, round(self.council_contract_mult + 0.05, 2))
 
         # 4. Surplus allocation when treasury exceeds 115% of reserve
         surplus = council.cash - (reserve_target * 115) // 100
@@ -4205,6 +4277,7 @@ class Simulation:
             "v2_power_contract_price": self.v2_power_contract_price,
             "v2_power_contract_renew_day": self.v2_power_contract_renew_day,
             "v2_council_decisions": self.v2_council_decisions,
+            "council_contract_mult": self.council_contract_mult,
         }
 
     def save(self, path: str | Path) -> None:
@@ -4277,5 +4350,6 @@ class Simulation:
         sim.v2_power_contract_price = int(data.get("v2_power_contract_price", 5))
         sim.v2_power_contract_renew_day = int(data.get("v2_power_contract_renew_day", 180))
         sim.v2_council_decisions = int(data.get("v2_council_decisions", 0))
+        sim.council_contract_mult = float(data.get("council_contract_mult", 1.0))
         sim._pick_tracked_residents()
         return sim

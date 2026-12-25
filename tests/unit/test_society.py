@@ -557,6 +557,19 @@ class TestSocietySFCAndScale(unittest.TestCase):
         poor_r = sim2.ledger_by_reason.get("hh-service", 0)
         self.assertLess(poor_r, base_r)
 
+    def test_council_deficit_choices_by_bloc(self) -> None:
+        sim = Simulation.new(seed=71, residents=100)
+        council = sim.employers["ceres-council"]
+        if council.cash > 10_000_000:
+            sim._transfer("ceres-council", "america", council.cash - 10_000_000, "test-drain-council")
+        start_inc = sim.tax_rate_income_bps
+        start_mult = sim.council_contract_mult
+        sim._run_monthly_council_budget()
+        # With founding families dominant at opening, council cuts non-air contracts instead of blindly hiking income tax
+        self.assertLess(sim.council_contract_mult, start_mult)
+        self.assertEqual(sim.tax_rate_income_bps, start_inc)
+        sim.check_invariants()
+
 
 if __name__ == "__main__":
     unittest.main()
