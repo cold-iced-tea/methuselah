@@ -24,6 +24,14 @@ Keep one true record of what happened. Beside it, each people keeps its own vers
 
 Exchange and contracts, parts and prices, people and families, laws, claims, the catalogue's family trees, and the player's own AI. Ceres itself becomes ruins, names and legends.
 
+## Should the gates be woken at all?
+
+Kash shared essays on *Ultima* and the *Dark Souls* games on 25 December. What they suggest here **(proposed)**:
+
+- **Waking the gates should be a real question, not simply the goal.** In *Dark Souls* the hero is told to rekindle a dying age, and slowly learns that doing so repeats the harm. Here some places will have become themselves because they were cut off. A reopened gate brings trade, help and cousins. It also brings debts, claims, sickness and somebody else's law. Players should be able to disagree about it for good reasons, and act on it.
+- **Whoever urges you to wake a gate wants something.** Every version of why the network fell should serve somebody, and the true record should let a careful player find out whom.
+- **Ruins speak through things.** A tool worn in the wrong place, a door barred from the outside, a price list with one line scratched out. Few speeches.
+
 ## Before the jump
 
 1. The 2180 game is fun for sixty turns.
