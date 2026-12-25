@@ -205,6 +205,9 @@ From research/03-air-water-food-body.md, with my calculations.
 - **Pumps break.** On the space station, plain water pumps failed more than expected, and most faults were between systems and took long to track down. Good repairers are worth more than new machines, which is a strong living for a player.
 - **Boredom is a hazard.** Repeated food and too little real work wear crews down. Fresh lettuce is a morale supply, and a good noodle counter matters.
 - **Food needs land Ceres would have to build.** Feeding 1.5 million people from crops takes 60 to 75 square kilometres of lit growing area. That is why most people eat from the vats, and why a real vegetable shows money.
+- **Water is not scarce on Ceres for living.** Good recycling loses very little. The fight over water is about propellant, exports and who decides, so nobody is thirsty and everyone still depends on the people who hold it.
+- **Seven metres of ice is a roof.** That is roughly what a lifetime of safety from radiation takes. A window on the sky is therefore the most expensive thing a house can own.
+- **Biosphere 2 is the warning about people.** Eight volunteers split into two camps, reportedly within six months, over whether to keep to the plan or let in outside food. Every sealed outpost should have its version of that argument.
 
 ### Mars
 
