@@ -1,6 +1,6 @@
 # Rebuild plan for the living station
 
-Written by Ozymandias, 2026-12-24. **Proposed. Waiting for Kash to approve.**
+Written by Ozymandias, 2026-12-24. **Kash approved starting stage 1 on 2026-12-24.** Later stages are proposed.
 
 Sources: Astra's review (reviews/society-astra.md), twelve role playtests (playtests/society/), six fact checks (research/checks/). All playtests ran on d97b2fd, an older build than the one Astra reviewed. Later work (4144777) fixes some traffic and water pricing faults and is not merged.
 

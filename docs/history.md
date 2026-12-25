@@ -76,10 +76,11 @@ Facts, from research/checks/:
 - **Occator is salt, not ice.** The bright spots are dried salts, rich in ammonia. Easy ice is nearer the poles.
 - **Our voyages are too fast.** Ships at 126 days to Earth would need about 45 km/s at the best moment and far more at other times. Vesta lines up with Ceres only about every 17 years, and Pallas's orbit is steeply tilted.
 
-What could follow (proposed, not tested in the simulation):
-- **Ceres is also the Belt's workshop.** It builds and refits ships, and makes the stock parts everyone uses, as Venice did at its Arsenal. Black, carbon-rich soil gives it plastics and fertilizer as well.
-- **Reactor fuel is the leash.** One small cargo a year keeps the lights on. Whoever sells it has a grip on Ceres, and whoever stockpiles it loosens that grip. The alternative is fusion on deuterium from Ceres's own ice.
-- **Trade has seasons.** Good departures for Earth come about every 15 months, and for Mars about every 38. Prices, hiring and gossip would follow that calendar.
+What follows (not yet tested in the simulation):
+- **Ceres is also the Belt's workshop** (Kash agreed, 2026-12-24). It builds and refits ships, and makes the stock parts everyone uses, as Venice did at its Arsenal. Black, carbon-rich soil gives it plastics and fertilizer as well.
+- **Voyages take realistic times** (Kash agreed, 2026-12-24). Fast ships to Earth take 6 to 8 months, freight a year or more, in real time. Everyday flying is to nearby claims.
+- **Reactor fuel is the leash** (proposed). One small cargo a year keeps the lights on. Whoever sells it has a grip on Ceres, and whoever stockpiles it loosens that grip. The alternative is fusion on deuterium from Ceres's own ice.
+- **Trade has seasons** (proposed). Good departures for Earth come about every 15 months, and for Mars about every 38. Prices, hiring and gossip would follow that calendar.
 
 ## A merchant republic
 
