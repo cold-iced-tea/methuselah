@@ -729,7 +729,11 @@ class Simulation:
         tot_loan = loan_by_bank["ceres-credit"] + loan_by_bank["usna-finance"]
         rext_total = self.banks["ceres-credit"].ext_reserves + self.banks["usna-finance"].ext_reserves
         eu_line = self.banks["usna-finance"].europe_credit_line
-        self.partners = init_partners(rext_total, eu_line, cal=self.cal if self.is_v2 else None)
+        self.partners = init_partners(
+            rext_total, eu_line,
+            cal=self.cal if self.is_v2 else None,
+            scale_override=pop_ratio if self.is_v2 else None,
+        )
         self.initial_rext = rext_total
         self.initial_deposits = tot_dep
         self.initial_loans = tot_loan
@@ -1625,6 +1629,8 @@ class Simulation:
             return 0
         g = self.goods[good_id]
         taken = min(qty, g.stock)
+        if taken < qty:
+            g.shortage_today = True
         if taken <= 0:
             return 0
         g.stock -= taken
@@ -1748,7 +1754,9 @@ class Simulation:
             pr_want = max(0, int(pr_g.used_per_day + (pr_g.used_per_day * pr_g.target_days - pr_g.stock) / 6.0))
             pr_target = min(int(ref.staff * float(self.cal["productivity"]["propellant_tonnes_per_worker_day"]["value"])), pr_want)
             if pr_target > 0:
-                w_in = self._consume_good("water", pr_target)
+                # Keep a 2-day domestic water buffer before diverting ice water into electrolysis
+                w_avail = max(0, w_g.stock - w_g.expected_used_per_day * 2) if self.is_v2 else w_g.stock
+                w_in = self._consume_good("water", min(pr_target, w_avail))
                 pw_in = self._consume_good("power", max(1, pr_target // 2))
                 pr_made = min(w_in, pw_in * 2)
                 self._produce_good("propellant", pr_made)
@@ -2424,6 +2432,9 @@ class Simulation:
                 cur_d = (e.cost_month + e.depreciation_per_day * 30) // 30
                 self.v2_trailing_cost_day[e.id] = max(1, (prev * 2 + cur_d) // 3)
             net = e.revenue_month - e.cost_month
+            if self.is_v2:
+                # Deduct real monthly capital depreciation before profit tax & cash dividends
+                net -= e.depreciation_per_day * 30
             e.profit_month = net
             e.revenue_month = e.cost_month = 0
             if net <= 0:
@@ -2692,11 +2703,13 @@ class Simulation:
                     self._issue_loan(bank.id, e.id, need)
                     self.loans_issued_total += 1
                     self.loans_month += 1
-            elif self.is_v2 and e.debt < (e.fixed_capital * 7) // 10 and e.profit_month > payroll_mo // 6 and bank.car() >= 0.10:
-                # Endogenous expansion/CapEx credit for profitable firms when bank capital allows
-                capex_need = int(min(e.profit_month * 3, (e.fixed_capital * 7 // 10 - e.debt) // 8) * mult)
+            elif self.is_v2 and e.debt < (e.fixed_capital * 4) // 10 and e.profit_month > payroll_mo // 4 and bank.car() >= 0.11:
+                # Realistic CapEx expansion borrowing: bounded by 2x monthly depreciation & 40% LTV
+                # (prevents 5B+/yr fake debt-to-dividend loop inflating top10 & loans)
+                cap_room = max(0, (e.fixed_capital * 4) // 10 - e.debt)
+                capex_need = int(min(e.depreciation_per_day * 60, cap_room // 6, e.profit_month) * mult)
                 est_intr_mo = int((e.debt + capex_need) * (bank.apr_loan_bps / 120000.0))
-                if capex_need > 50_000 and e.profit_month >= int(est_intr_mo * 1.8) and self.employers["ring-builders"].status != "failed":
+                if capex_need > 50_000 and e.profit_month >= int(est_intr_mo * 2.0) and self.employers["ring-builders"].status != "failed":
                     if self._issue_loan(bank.id, e.id, capex_need) == capex_need:
                         spent = self._transfer(e.id, "ring-builders", capex_need, "capex-expansion")
                         e.fixed_capital += spent
@@ -3018,13 +3031,20 @@ class Simulation:
         # 2. Measure influence from world state
         vt = self.shares.vote_tally()
         tot_sh = max(1, vt["total"])
-        w_fam = (vt["serious_direct"] + vt.get("non_serious_direct", max(0, tot_sh - vt["proxied_total"] - vt["serious_direct"]))) / tot_sh
-        w_corp = vt["proxied_total"] / tot_sh + 0.18
+        if self.is_v2:
+            # Checked-out non-serious holders rarely turn out for routine council politics
+            ns_dir = vt.get("non_serious_direct", max(0, tot_sh - vt["proxied_total"] - vt["serious_direct"]))
+            turnout = 0.20 if (self.air_health >= 90.0 and not self.emergency_levy) else 0.70
+            w_fam = (vt["serious_direct"] + turnout * ns_dir) / tot_sh
+            w_corp = vt["proxied_total"] / tot_sh + 0.04
+        else:
+            w_fam = (vt["serious_direct"] + vt.get("non_serious_direct", max(0, tot_sh - vt["proxied_total"] - vt["serious_direct"]))) / tot_sh
+            w_corp = vt["proxied_total"] / tot_sh + 0.04
         emp_pop = sum(c.employed for c in self.cohorts.values()) + sum(1 for p in self.people.values() if p.employer)
         unemp_pop = sum(c.count for c in self.cohorts.values() if c.trade == "unemployed")
         unemp_rate = unemp_pop / max(1, emp_pop + unemp_pop)
         med_sav = self._compute_totals()["median_savings"]
-        w_below = max(0.0, (unemp_rate - 0.06) * 4.5) + max(0.0, (500 - med_sav) / 700.0)
+        w_below = max(0.0, (unemp_rate - 0.06) * 4.0) + max(0.0, (700 - med_sav) / 900.0)
 
         # 3. Deficit response: raise taxes gently when treasury drops below 65% of reserve
         if council.cash < (reserve_target * 65) // 100:
@@ -3181,9 +3201,11 @@ class Simulation:
         buyer_idx = RING_LADDER.index(buyer_ring) if buyer_ring in RING_LADDER else 1
         # Physical daily sales capacity per staff member (seats * turns * hours * modest price)
         cap_per_staff = {
-            "food": 240, "bots": 520, "courier": 260, "yard": 450,
-            "salvage": 600, "claims": 650, "shipping": 900, "registry": 450,
-        }.get(kind, 350)
+            "food": 160 if self.is_v2 else 240, "bots": 240 if self.is_v2 else 520,
+            "courier": 200 if self.is_v2 else 260, "yard": 260 if self.is_v2 else 450,
+            "salvage": 300 if self.is_v2 else 600, "claims": 320 if self.is_v2 else 650,
+            "shipping": 360 if self.is_v2 else 900, "registry": 260 if self.is_v2 else 450,
+        }.get(kind, 220 if self.is_v2 else 350)
         # Matching full-scale v2 sector employer receiving demand above small-shop seat capacity
         sector_overflow = {
             "food": "retail-guild", "bots": "belt-works", "courier": "ring-transit",
@@ -3284,7 +3306,13 @@ class Simulation:
             if not c.shareholder or c.shares <= 0 or c.serious or c.count <= 0:
                 continue
             pc = (c.money + c.deposit) // c.count
-            rate = (0.14 if pc < 450 else 0.05 if pc < 1500 else 0.015) + boredom + debt_pressure
+            if self.is_v2:
+                # Wealthy holders rarely sign away votes for cash, though checked-out heirs still delegate some proxies in quiet times
+                adv_ratio = adv_per_share / max(1, pc)
+                need_rate = min(0.14, adv_ratio * 0.18) if pc < 6000 else (0.016 + boredom * 0.55)
+                rate = need_rate + (debt_pressure if pc < 6000 else 0.0)
+            else:
+                rate = (0.14 if pc < 450 else 0.05 if pc < 1500 else 0.015) + boredom + debt_pressure
             want = int(c.shares * rate)
             if want <= 0:
                 continue
@@ -3612,7 +3640,7 @@ class Simulation:
             self.employers[vid] = Employer(
                 vid, vname, place, kind, best_sid, p.id, 0, wage, wage, 12, 1, 1, "open",
                 includes_meal=meal, equipment_health=95, founded_day=self.day,
-                bank_id=p.bank_id, overhead_per_day=20, fixed_capital=30_000,
+                bank_id=p.bank_id, overhead_per_day=28 if self.is_v2 else 20, fixed_capital=30_000,
             )
             self.owners[vid] = {f"person:{p.id}": 100}
             self._transfer(p.id, vid, cap, "business-investment")

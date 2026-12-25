@@ -18,7 +18,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[2]
 CONTENT_DIR = REPO_ROOT / "content"
 
-DEFAULT_START = "2260-08-14T06:50:00Z"
+DEFAULT_START = "2180-08-14T00:00:00Z"
 
 # Map content/places districts into the visual ring layout from docs/world-bible.md.
 DISTRICT_TO_RING = {

@@ -349,6 +349,7 @@ def init_partners(
     rext_total: int,
     eu_credit_line_total: int,
     cal: dict[str, Any] | None = None,
+    scale_override: float | None = None,
 ) -> dict[str, PartnerState]:
     """Initialize all 5 partners as a closed multilateral clearing system.
 
@@ -373,7 +374,10 @@ def init_partners(
         return 0
 
     is_v2 = cal is not None and int(cal.get("schema", 1)) >= 2
-    scale = max(0.0003, rext_total / 2_125_000_000.0) if rext_total > 0 else 1.0
+    if scale_override is not None:
+        scale = max(0.0003, float(scale_override))
+    else:
+        scale = max(0.0003, rext_total / 2_125_000_000.0) if rext_total > 0 else 1.0
     m_bal = -(rext_total * 200) // 1000
     b_bal = -(rext_total * 160) // 1000
     er_bal = -(rext_total * 120) // 1000
