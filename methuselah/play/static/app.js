@@ -281,7 +281,7 @@ function drawNav() {
     onclick: () => (id === "more" ? moreSheet() : go(id)),
   }, name, id === "now" && st?.pending && G.page !== "now" ? h("span", { cls: "n" }, "1") : null)));
 }
-phone.addEventListener("change", () => G.st && (drawNav(), drawDock()));
+phone.addEventListener("change", () => { if (!G.st) return; drawNav(); drawDock(); G.view = ""; if (G.page !== "now") loadPage(); });
 
 // ---------- drawing ----------
 
@@ -454,7 +454,7 @@ const group = (title, ...kids) => h("section", { cls: "group" }, title && h("h2"
 function peopleHere() {
   const st = G.st;
   if (!st.people.length) return [h("p", { cls: "soft" }, st.place.moving ? "You are on your way." : "Nobody you could talk to.")];
-  return st.people.map((p) => item(p.label, null, [p.met && (p.job || p.doing), !p.met && p.about, p.sign].filter(Boolean).join(". "),
+  return st.people.map((p) => item(p.label, null, [p.met && (p.job || p.doing), !p.met && p.about.replace(/\.$/, p.sign ? "" : "."), p.sign].filter(Boolean).join(". "),
     { cls: st.talk?.ref === p.ref ? "on" : "", onclick: () => send(p.met ? { do: "face", ref: p.ref } : { do: "talk", ref: p.ref, topic: "hello" }) }));
 }
 const KINDS = { request: "They asked you", action: "Here", repair: "Here", work: "Work", food: "Food and lodging", lodging: "Food and lodging", salvage: "Salvage", board_item: "Buy or hire", rental: "Buy or hire", course: "Learn", teacher: "Learn", ship: "Ships" };
@@ -530,15 +530,15 @@ const VIEWS = {
     const show = (id) => { G.pick = id; fill(el.page, VIEWS.map(d)); };
     const svg = s("svg", { viewBox: tall ? "0 0 100 128" : "0 0 150 72", role: "group", "aria-label": "Station map" },
       d.links.map((l) => {
-        const [x1, y1] = at[l.a], [x2, y2] = at[l.b];
-        return [s("line", { x1, y1, x2, y2, class: l.via ? "link via" : "link" }), s("text", { x: (x1 + x2) / 2, y: (y1 + y2) / 2 + .8, "font-size": fs * .82, "text-anchor": "middle", class: "mins" }, l.walk)];
+        const [x1, y1] = at[l.a], [x2, y2] = at[l.b], f = Math.hypot(x2 - x1, y2 - y1) > 40 ? .62 : .5; // a long line crosses others at its middle
+        return [s("line", { x1, y1, x2, y2, class: l.via ? "link via" : "link" }), s("text", { x: x1 + (x2 - x1) * f, y: y1 + (y2 - y1) * f + .8, "font-size": fs * .82, "text-anchor": "middle", class: "mins" }, l.walk)];
       }),
       places.map((p) => {
         const [x, y] = at[p.id], end = tall ? x > 65 : x > 128, words = p.name.replace("Old Company Decks, Deck", "Old Company Deck");
         return s("g", { class: ["spot", p.here && "here", p.visited && "seen", !p.open && "shut", p.id === pick.id && "sel"].filter(Boolean).join(" "), tabindex: 0, role: "button",
           "aria-label": `${p.name}${p.here ? ", you are here" : `, ${mins(p.walk)} away`}`, onclick: () => show(p.id), onkeydown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(p.id); } } },
           s("circle", { cx: x, cy: y, r: tall ? 7 : 5, fill: "transparent" }), s("circle", { cx: x, cy: y, r: p.here ? 2.1 : 1.6, class: "stop" }),
-          tall ? s("text", { x: end ? x - 3.4 : x + 3.4, y: y + 1.3, "font-size": fs, "text-anchor": end ? "end" : "start" }, words) : s("text", { x: end ? x + 2 : x, y: y - 3, "font-size": fs, "text-anchor": end ? "end" : x < 16 ? "start" : "middle", dx: x < 16 && !end ? -2 : 0 }, words));
+          tall ? s("text", { x: end ? x - 3.4 : x + 3.4, y: y + 1.3, "font-size": fs, "text-anchor": end ? "end" : "start" }, words) : s("text", { x: end ? x + 2 : x, y: p.id === "inner-rings-commons" ? y + 5 : y - 3, "font-size": fs, "text-anchor": end ? "end" : x < 16 ? "start" : "middle", dx: x < 16 && !end ? -2 : 0 }, words));
       }));
     return [title("Map", "Walking times in minutes"), h("div", { cls: "map" }, svg),
       h("section", { cls: "card" }, h("h3", {}, pick.name),
@@ -555,7 +555,7 @@ const VIEWS = {
     if (!d.people.length) return [title("People"), h("p", { cls: "lead" }, "You have not met anybody yet. Talk to someone and they will be listed here, with what you learn about them.")];
     const list = (t, xs, f = (x) => x) => (xs.length ? [h("h4", {}, t), h("ul", { cls: "prose" }, xs.map((x) => h("li", {}, f(x))))] : null);
     return [title("People", count(d.people.length, "person you know", "people you know")), d.people.map((p) => h("details", { cls: "card", "data-k": p.ref },
-      h("summary", {}, h("div", {}, h("h3", {}, p.name), h("p", { cls: "soft" }, [p.dead && "Dead", p.here ? "Here now" : p.last_where && `Last seen at ${p.last_where}, ${p.last_when}`, p.ship && `sails on ${p.ship}`].filter(Boolean).join(". "))),
+      h("summary", {}, h("div", {}, h("h3", {}, p.name), h("p", { cls: "soft" }, [p.dead && "Dead", p.here ? "Here now" : p.last_where && `Last seen at ${p.last_where}, ${p.last_when}`, p.ship && `Sails on ${p.ship}`].filter(Boolean).join(". "))),
         p.bond && h("span", { cls: "soft" }, upper(p.bond))),
       h("p", { cls: "prose" }, p.about),
       p.met_when && h("p", { cls: "soft" }, `You met${p.met_where ? ` at ${p.met_where}` : ""}, ${p.met_when}.`),
@@ -621,7 +621,7 @@ const VIEWS = {
     return [title("Promises and contracts"), live.map((p) => card(p, true)),
       d.contracts.length ? sect("Contracts", d.contracts.map((c) => h("div", { cls: "card" }, h("h3", {}, c.title), h("p", { cls: "prose" }, c.terms), h("p", { cls: "soft" }, [c.with.join(", "), `${c.amount} scrip`, c.due && `until ${c.due}`, c.status].filter(Boolean).join(", ")),
         c.can_sign ? h("div", { cls: "acts" }, h("button", { cls: "btn main", onclick: () => send({ do: "sign", id: c.id }) }, "Sign")) : null))) : null,
-      d.requests.length ? sect("Favours asked of you", d.requests.map((r) => h("div", { cls: "card" }, h("h3", {}, r.title || r.who), h("p", { cls: "prose" }, r.text), h("p", { cls: "soft" }, `${r.who}, ${r.status.replace("_", " ")}`)))) : null,
+      d.requests.length ? sect("Favours asked of you", [...d.requests].sort((a, b) => (b.status === "raised") - (a.status === "raised")).map((r) => h("div", { cls: "card" }, h("h3", {}, r.title || r.who), h("p", { cls: "prose" }, r.text), h("p", { cls: "soft" }, `${r.who}, ${r.status === "raised" ? "not done yet" : r.status.replace("_", " ")}`)))) : null,
       past.length ? sect("Settled", past.map((p) => card(p, false))) : null];
   },
 

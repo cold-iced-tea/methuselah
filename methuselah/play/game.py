@@ -21,7 +21,7 @@ from methuselah.clock import add_duration, parse_duration_seconds, parse_sim_tim
 from methuselah.engine import Engine
 from methuselah.operations import RefusalError
 from methuselah.play import view, voice
-from methuselah.play.view import People, safe
+from methuselah.play.view import People, engine_id, safe
 from methuselah.play.words import clock, day_clock, minutes, plain, stop, upper_first
 from methuselah.queue import next_due_event
 from methuselah.time_flow import commitments_at_risk
@@ -216,7 +216,7 @@ class Game:
         self.reminded.add(item["id"])
         walk = int(item.get("walk") or 0)
         tail = f" It is {minutes(walk)} away, so go now." if walk else ""
-        self.write({"t": "need", "text": f"{upper_first(item['text'])} at {item['when']}.{tail}"})
+        self.write({"t": "need", "text": f"{upper_first(item['text'])}{' at' if item['when'][:1].isdigit() else ','} {item['when']}.{tail}"})
         self._slow()
 
     def _slow(self) -> None:
@@ -585,7 +585,13 @@ class Game:
             who = People(self.eng)
             msg = sanitize_error_for_viewer(self.eng.conn, who.viewer, str(exc), storyteller=False)
             self.refresh()
-            return {"ok": False, "reason": plain(who.text(msg)), "choices": []}
+            return {"ok": False, "reason": self._afford(plain(who.text(msg))), "choices": []}
+
+    def _afford(self, msg: str) -> str:
+        """The engine's bare "Insufficient funds", said with the purse in view."""
+        if msg.lower().startswith("insufficient funds"):
+            return f"You cannot afford that. You have {self.state['me']['money']} scrip."
+        return msg
 
     def _run_queued(self) -> None:
         """Do what the player asked for on the way, now that they are there."""
@@ -672,6 +678,8 @@ class Game:
                 if text not in out:
                     out.append(text)
                 continue
+            if str(r.get("kind")).startswith("course"):
+                text = f"You could still do {'a drill' if r['kind'] == 'course_drill' else 'the exam'} for {r.get('course_name')} today."
             if r.get("kind") == "shift" and move:
                 left = minutes(int(r.get("minutes_remaining") or 0))
                 part = int(r.get("partial_pay_if_leave_now") or 0)
@@ -992,7 +1000,7 @@ class Game:
             self.refresh()
             job = next((j for j in self.state["jobs"] if j["id"] == r["job_id"]), {})
             lines.append({"t": "act", "text": f"The parcel is yours to carry to {job.get('to')}, {minutes(job.get('walk') or 0)} away."
-                          + (f" It is due at {job['due']}." if job.get("due") else "")})
+                          + (f" It is due {'at ' if job['due'][:1].isdigit() else ''}{job['due']}." if job.get("due") else "")})
         elif r.get("promise_id") and label.startswith("Promise"):
             lines.append({"t": "act", "text": "You give your word."})
         else:
@@ -1052,9 +1060,9 @@ class Game:
             self._direct(title, lambda: e.course_drill(a[2]), mins=o["mins"] or 240, yes="Start the drill")
         elif a[0] == "apprentice" and a[1] == "ask":
             self._from_prop(e.propose_apprentice_ask(a[2], a[4], fee=int(a[6]) if len(a) > 6 else None),
-                            title=f"Ask {name} to teach you?", yes=f"Offer {o['cost']} scrip", lines=[["Trade", title.replace("Apprenticeship in ", "")]])
+                            title=f"Ask {name or 'them'} to teach you?", yes=f"Offer {o['cost']} scrip", lines=[["Trade", title.replace("Apprenticeship in ", "")]])
         elif a[0] == "apprentice":
-            self._direct(title, lambda: e.apprentice_train(a[2]), mins=o["mins"] or 180, yes="Start the lesson")
+            self._direct(title, lambda: e.apprentice_train(engine_id(a[2], People(e))), mins=o["mins"] or 180, yes="Start the lesson")
         elif a[0] == "board":
             self._direct(title, lambda: e.claim_board_item(a[2]), cost=o["cost"], yes=f"Pay {o['cost']} scrip" if o["cost"] else "Take it")
         elif a[0] == "salvage":

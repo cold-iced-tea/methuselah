@@ -10,7 +10,23 @@ Deterministic, text-first solo science-fiction RPG simulation engine built with 
 - **Player authority**: commands that spend player scrip, offer/sign contracts, make promises, take jobs, disclose facts, name an heir, take situation actions (`act ID`), or apply improvised ideas (`attempt`) create pending proposals. `confirm ID --by-player "..."` applies them atomically; `decline ID` drops them. `record` stores transcript notes only and never alters state.
 - **Player-safe by default**: every command except `--storyteller` filters visibility before lookup. Unknown IDs and unlearned hidden IDs return identical refusals.
 
-## Starting a Campaign
+## Playing in a Browser
+
+```sh
+python3 -m methuselah.play
+```
+
+This starts a small server on your own machine and opens the game in your browser. It needs Python and nothing else, uses no AI, and makes no requests to the outside. Press Ctrl+C to stop; the game saves itself.
+
+- **Click or type.** Everything can be clicked, and plain sentences work too: `go to the docks`, `ask her about work`, `wait until my shift`, `promise to come back at 18:00`. When a sentence is not understood, the game says which part and offers the nearest things that would work.
+- **Time** runs in real time and stands still while no page is open. The clock button skips ahead (an hour, to your next appointment, or until something needs you) and holds the test speeds: pause, 1x, 10x, 60x. A walk or a shift can always be skipped to its end.
+- **Keys**: `/` to type, `Enter` to agree, `Esc` to go back, up arrow for what you typed before, `F2` to leave a note about the game.
+- **Notes** from `F2` go to `feedback.md` in the data folder with the time, the place and the last things on screen.
+- **Games** are kept in `~/.local/share/methuselah` (or `$XDG_DATA_HOME/methuselah`, or the folder in `$METHUSELAH_DATA`, or `--data FOLDER`). Starting another life never touches an old one, and putting a game away moves its files and deletes nothing.
+
+The server listens on 127.0.0.1 only, so a phone cannot reach it yet, although the page is laid out for one. The browser holds no truth: it receives player-safe state, sends commands, and is told about changes. The calls are listed at the top of `methuselah/play/server.py`.
+
+## Starting a Campaign from the Command Line
 
 ```sh
 # Start a campaign (test clock for explicit advancement, or --clock real for 1:1 wall time)
@@ -69,7 +85,7 @@ python3 tools/validate_content.py
 
 ## What Is Not Built (Out of Scope for Milestone 1)
 
-- Graphics, map rendering, or 3D client
+- 3D graphics
 - Multiplayer, user accounts, or network synchronization
 - In-engine LLM / inference calls
 - Combat mechanics

@@ -11,11 +11,13 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+from methuselah.play import view
 from methuselah.play.game import Game
 from methuselah.play.host import VIEWS, Busy, Host
 from methuselah.play.parser import clock_in, minutes_in, parse
 from methuselah.play.saves import CONTENT, Saves
 from methuselah.play.server import App, Server
+from methuselah.play.view import People
 from tests.scratch import cleanup_scratch, make_test_scratch
 
 REPO = Path(__file__).resolve().parents[2]
@@ -232,6 +234,30 @@ class CommandTests(GameCase):
         p = self.g.public()["pending"]
         self.assertIn("paid nothing instead of 38", " ".join(p["warn"]))
         self.assertEqual("Wanjiru's Counter", self.g.state["place"]["name"])
+
+    def test_a_command_given_on_the_way_waits_for_the_arrival(self) -> None:
+        self.say("go to the docks")
+        self.assertIsNotNone(self.g.public()["doing"])
+        self.say("go to berth 14")
+        self.assertEqual(1, len(self.g.queued))
+        self.do("skip", to="end")
+        self.do("skip", to="end")
+        self.assertEqual("berth-14", self.g.state["place"]["id"])
+        self.assertEqual([], self.g.queued)
+
+    def test_what_the_purse_cannot_cover_says_so_before_it_is_tried(self) -> None:
+        scene = {"player": {"money": 1}, "available_here": [{"kind": "food", "name": "Hot bowl", "price_scrip": 6, "command": ["pay"]}]}
+        one = view.offers_here(scene, {}, People(self.g.eng), self.g.now())[0]
+        self.assertFalse(one["ok"])
+        self.assertEqual("You have 1 scrip.", one["why"])
+        self.assertEqual("You cannot afford that. You have 212 scrip.", self.g._afford("Insufficient funds."))
+
+    def test_a_persons_id_inside_another_id_is_swapped_and_comes_back(self) -> None:
+        who = People(self.g.eng)
+        inside = "appr:wanjiru-lindqvist:kit:cooking"
+        sent = view.public_id(inside, who)
+        self.assertNotIn("wanjiru", sent)
+        self.assertEqual(inside, view.engine_id(sent, who))
 
     def test_commands_from_a_client_cannot_reach_other_methods(self) -> None:
         for bad in ("__init__", "close", "moment", "pump", "", "do_move", "say.x"):

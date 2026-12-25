@@ -37,7 +37,7 @@ DISTRICTS = {
 MAP_AT = {
     "berth-14": (12, 34), "repair-yard": (12, 50), "berths-north": (24, 58), "port-office": (38, 56),
     "claims-exchange": (47, 45), "hiring-hall": (45, 34), "docks-concourse": (30, 40),
-    "wanjiru-counter": (22, 24), "tram-gate-occator": (30, 28), "old-company-decks-1": (40, 21),
+    "wanjiru-counter": (22, 24), "tram-gate-occator": (32, 29), "old-company-decks-1": (41, 20),
     "old-company-decks-3": (32, 9), "inner-rings-commons": (61, 34), "air-plant-annex": (61, 49),
     "middle-rings-plaza": (77, 28), "civic-registry": (72, 13), "clinic-spinning-ward": (86, 42),
     "outer-rings-terrace": (91, 14),
@@ -121,6 +121,9 @@ class People:
                 s = re.sub("[" + full[0].upper() + full[0].lower() + "]" + re.escape(full[1:]), self.label(pid), s)
         if not spoken:
             held: list[str] = []
+            for pid, r in self.rows.items():
+                if pid not in self.met and pid != self.viewer and r["name"]:
+                    s = re.sub(rf"\b{re.escape(str(r['name']).split()[0])}'s (?=(?:Repair )?[Yy]ard\b)", "the ", s)
 
             def _hold(m: re.Match[str]) -> str:
                 held.append(m.group(0))
@@ -135,7 +138,6 @@ class People:
                 if len(first) < 3 or first in ("Captain",) or first not in s:
                     continue
                 who = "the " + short_look(r["appearance"])
-                s = re.sub(rf"\b{re.escape(first)}'s (?=(?:Repair )?[Yy]ard\b)", "the ", s)
                 s = re.sub(rf"\b{re.escape(first)}\b", who, s)
             s = re.sub("\x00(\\d+)\x00", lambda m: held[int(m.group(1))], s)
         return upper_first(s) if s[:4] == "the " and str(value or "")[:4] != "the " else s
@@ -304,6 +306,17 @@ def _dur_minutes(text: Any) -> int | None:
     return int(m.group(1)) * (60 if m.group(2) == "h" else 1)
 
 
+def public_id(text: str, who: People) -> str:
+    """An engine id with any person's own id in it swapped for the ref the client knows them by."""
+    return ":".join((who.ref(x) or x) if x in who.rows else x for x in text.split(":"))
+
+
+def engine_id(text: str, who: People) -> str:
+    """The other way round, for an id that came back from the client."""
+    back = {who.ref(pid): pid for pid in who.rows}
+    return ":".join(back.get(x, x) for x in text.split(":"))
+
+
 def offers_here(scene: dict[str, Any], jobs: dict[str, Any], who: People, now: str) -> list[dict[str, Any]]:
     """Everything the engine can sell, start or teach in this room, as plain cards."""
     info = {str(j["id"]): j for j in (jobs.get("available") or []) + (jobs.get("active") or [])}
@@ -315,7 +328,7 @@ def offers_here(scene: dict[str, Any], jobs: dict[str, Any], who: People, now: s
             continue  # the shift strip handles work in progress
         mins = _dur_minutes(a.get("duration"))
         item: dict[str, Any] = {
-            "key": "|".join((who.ref(x) or x) if x in who.rows else x for x in argv),
+            "key": "|".join(public_id(x, who) for x in argv),
             "kind": kind,
             "title": upper_first(plain(who.text(a.get("name"))).rstrip(".").replace(" \u2014 ", ": ")),
             "cost": int(a.get("price_scrip") or 0),
@@ -363,6 +376,9 @@ def offers_here(scene: dict[str, Any], jobs: dict[str, Any], who: People, now: s
                 item["note"] += f" A retake costs {a['retake_fee']}."
         elif kind == "lodging":
             item["title"] = "Pay for a night in " + str(a.get("name") or "").split("(")[-1].rstrip(")")
+        purse = int((scene.get("player") or {}).get("money") or 0)
+        if item["ok"] and item["cost"] > purse and kind != "teacher":  # a teacher may waive the fee
+            item["ok"], item["why"] = False, f"You have {purse} scrip."
         out.append(item)
     order = {"request": 0, "action": 1, "repair": 1, "work": 2, "food": 3, "lodging": 4, "salvage": 5, "board_item": 6,
              "rental": 7, "course": 8, "teacher": 9, "ship": 10}
@@ -572,6 +588,14 @@ def source_line(source: Any, who: People) -> str:
     if not s:
         return ""
     s = re.sub(r"^(?:told[ _]by|from)[:\s]+", "", s)
+    kind, _, rest = s.partition(":")
+    if kind in ("document", "witnessed", "overheard", "public", "personal"):
+        spot = place_name(who.eng, rest.split(":")[0]) if rest and kind != "personal" else ""
+        said = {"document": "On paper", "witnessed": "Seen with your own eyes", "overheard": "Overheard", "public": "Public talk",
+                "personal": "First hand"}[kind]
+        return said + (f" at {spot}" if spot else "")
+    if s.lower() == "private source":
+        return "Told in confidence"
     if who.row(s) is not None:
         return upper_first(who.label(s))
     s = who.text(s.replace("_", " "))
@@ -896,7 +920,7 @@ def work_view(eng: Engine) -> dict[str, Any]:
         "references": [{"from": who.label(r.get("from")) if who.row(r.get("from")) else who.text(r.get("from")),
                         "text": stop(who.text(r.get("note")))} for r in sk.get("references") or []],
         "apprenticeships": [
-            {"id": str(a.get("id")), "skill": str(a.get("skill_name")), "role": str(a.get("role")), "status": str(a.get("status")),
+            {"id": public_id(str(a.get("id")), who), "skill": str(a.get("skill_name")), "role": str(a.get("role")), "status": str(a.get("status")),
              "with": who.label(a.get("other")) if who.row(a.get("other")) else who.text(a.get("other")),
              "sessions": int(a.get("sessions_done") or 0)}
             for a in sk.get("apprenticeships") or []
