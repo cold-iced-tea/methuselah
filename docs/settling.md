@@ -131,6 +131,8 @@ The real models are ship arrest and [maritime liens](https://www.blankrome.com/p
 | **shops-decks, odd-corners** | Occator is salt. The game files are wrong: section 7 |
 | **inns** | The Brass Bell is Ceres's place of public complaint. The second one, in inns, has already been taken out of the catalogue |
 
+**Changes.** belt.md, family-ship.md and where-things-are.md: dose. port-ledger.md and ledger.md: calls, boats, copper, medicine, cloth, starch, water drawn, messages. storyteller.md: weights. world-bible.md: scans. belt.md: *Haiyan*, Pallas, Callisto. earth-moon.md: the railway. companies.md: Suame. pay-and-prices.md: suits. history.md: sky windows and heirs.
+
 ## 6. Right already, with the reason; and writers who were wrong
 
 **Right, with the reason.**
