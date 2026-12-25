@@ -762,10 +762,10 @@ class Simulation:
         if self.is_v2:
             # Seed trailing full daily cost from opening unit prices so Caiani full-cost pricing starts consistent
             for fid, est_d in (
-                ("ceres-power", int(4_442_000 * pop_ratio)),
-                ("occator-refinery", int(1_950_000 * pop_ratio)),
-                ("ceres-vats", int(11_904_000 * pop_ratio)),
-                ("repair-yard", int(10_500_000 * pop_ratio)),
+                ("ceres-power", int(3_563_000 * pop_ratio)),
+                ("occator-refinery", int(3_383_000 * pop_ratio)),
+                ("ceres-vats", int(11_700_000 * pop_ratio)),
+                ("repair-yard", int(10_634_000 * pop_ratio)),
             ):
                 if fid in self.employers:
                     self.v2_trailing_cost_day[fid] = max(1, est_d)
@@ -1889,9 +1889,9 @@ class Simulation:
             if made_p > 0:
                 norm_p = max(made_p, pw_g.expected_used_per_day // 2)
                 if self.is_v2:
-                    # Full normal cost over effective full-price equivalent units (hh pays 1/2 price)
+                    # Full normal cost over effective full-price equivalent units (port/shore/air pay full; hh pays 1/2)
                     tc = self.v2_trailing_cost_day.get("ceres-power", 0)
-                    eff_u = max(1, int(norm_p * 0.60))
+                    eff_u = max(1, int(norm_p * 0.85))
                     pw_g.unit_cost = max(2, (tc + eff_u // 2) // eff_u) if tc > 0 else pw_g.unit_cost
                 else:
                     pw_g.unit_cost = max(1, (pw_emp.staff * pw_emp.wage + pw_emp.depreciation_per_day + pw_emp.overhead_per_day) // norm_p + 4)
@@ -1900,8 +1900,8 @@ class Simulation:
         ref = self.employers["occator-refinery"]
         if ref.status != "failed" and ref.staff > 0:
             w_g, pr_g = self.goods["water"], self.goods["propellant"]
-            # With 90% closed-loop municipal water recovery (docs/research/03), Occator supplies export + net makeup
-            w_eff_used = max(1, int(w_g.used_per_day * 0.25)) if self.is_v2 else w_g.used_per_day
+            # With 90% closed-loop municipal water recovery (docs/research/03), Occator supplies export + net makeup (~30% of gross)
+            w_eff_used = max(1, int(w_g.used_per_day * 0.30)) if self.is_v2 else w_g.used_per_day
             w_want = max(0, int(w_eff_used + (w_eff_used * w_g.target_days - w_g.stock) / 6.0))
             w_made = min(int(ref.staff * float(self.cal["productivity"]["water_tonnes_per_worker_day"]["value"])), w_want)
             if w_made > 0:
@@ -1928,12 +1928,12 @@ class Simulation:
                 if w_actual > 0:
                     norm_w = max(w_actual, w_g.expected_used_per_day // 2)
                     if self.is_v2:
-                        # Include current power input cost directly so water never lags under power spikes
+                        # Include current power input cost directly over normal water output (not shrinking sales!)
                         tc = self.v2_trailing_cost_day.get("occator-refinery", 0)
-                        w_norm = max(norm_w, int(w_g.expected_used_per_day * 1.10))
+                        w_norm = max(w_actual, int(w_g.expected_used_per_day * 0.40))
                         w_tc = (tc * 70) // 100
                         pw_adj = max(0, self.v2_power_contract_price - 5) // 2
-                        w_g.unit_cost = max(11, (w_tc + w_norm // 2) // w_norm + pw_adj) if w_tc > 0 else w_g.unit_cost
+                        w_g.unit_cost = max(11, min(18, (w_tc + w_norm // 2) // w_norm + pw_adj)) if w_tc > 0 else w_g.unit_cost
                     else:
                         w_g.unit_cost = max(1, (pw_got * pw_g.price + ref.staff * ref.wage * 7 // 10 + ref.depreciation_per_day + ref.overhead_per_day) // norm_w + 8)
             pr_want = max(0, int(pr_g.used_per_day + (pr_g.used_per_day * pr_g.target_days - pr_g.stock) / 6.0))
@@ -1951,7 +1951,7 @@ class Simulation:
                         pr_norm = max(pr_made, pr_g.expected_used_per_day)
                         pr_tc = (tc * 30) // 100
                         pw_adj = max(0, self.v2_power_contract_price - 5)
-                        pr_g.unit_cost = max(16, (pr_tc + pr_norm // 2) // pr_norm + pw_adj) if pr_tc > 0 else pr_g.unit_cost
+                        pr_g.unit_cost = max(16, min(26, (pr_tc + pr_norm // 2) // pr_norm + pw_adj)) if pr_tc > 0 else pr_g.unit_cost
                     else:
                         pr_g.unit_cost = max(1, (w_in * w_g.unit_cost + pw_in * pw_g.price) // max(1, pr_made) + 8)
 
@@ -1994,9 +1994,11 @@ class Simulation:
                     # Blend local fabrication + landed import + yard operating margin (~56 scrip/unit normal cost)
                     imp_p = self.partners["belt"].export_prices.get("parts", self.goods["parts"].import_price)
                     dock_p = self.dock_import_tariff.get("parts", 3)
-                    yard_ops_ps = (yard.staff * yard.wage + yard.overhead_per_day + yard.depreciation_per_day) // max(1, self.goods["parts"].expected_used_per_day + self.goods["chips"].expected_used_per_day + self.goods["robots"].expected_used_per_day)
-                    loc_c = (m_got * self.goods["metals"].price + pw_got * pw_g.price) // p_made + yard_ops_ps + 8
-                    pt_g.unit_cost = max(1, int(0.30 * loc_c + 0.70 * (imp_p + dock_p + yard_ops_ps + 4)))
+                    # Only ~35% of repair-yard staff fabricates/integrates parts/chips/robots;
+                    # the rest does ship drydock repairs & major refits (port.py).
+                    yard_ops_ps = int((yard.staff * yard.wage + yard.overhead_per_day + yard.depreciation_per_day) * 0.35) // max(1, self.goods["parts"].expected_used_per_day + self.goods["chips"].expected_used_per_day + self.goods["robots"].expected_used_per_day)
+                    loc_c = (m_got * self.goods["metals"].price + pw_got * pw_g.price) // p_made + yard_ops_ps + 6
+                    pt_g.unit_cost = max(1, int(0.30 * loc_c + 0.70 * (imp_p + dock_p + yard_ops_ps + 2)))
                 else:
                     labor_per_part = max(4, yard.wage // 7)
                     pt_g.unit_cost = max(1, (m_got * self.goods["metals"].price + pw_got * pw_g.price) // p_made + labor_per_part)
@@ -2919,7 +2921,10 @@ class Simulation:
             else:
                 payout_pct, reserve_days = 68, 20
             net_div = (max(0, net) * payout_pct) // 100
-            div_pool = min(net_div + excess_cash_div, max(0, e.cash - e.staff * e.wage * reserve_days))
+            # Reserve covers actual operating expenses (not just payroll!), protecting capital-intensive
+            # automated plants like occator-refinery (5k staff) and ceres-power (6k staff) from stripping cash bare.
+            op_reserve = max(e.staff * e.wage * reserve_days, (e.cost_month * 3) // 2) if self.is_v2 else (e.staff * e.wage * reserve_days)
+            div_pool = min(net_div + excess_cash_div, max(0, e.cash - op_reserve))
             if div_pool <= 0:
                 continue
             for ok, pct in self.owners.get(e.id, {}).items():
@@ -3428,7 +3433,7 @@ class Simulation:
             openings = max(0, e.target_staff - e.staff)
             payroll_mo = max(1, e.staff * e.wage * 26)
             runway_days = e.cash / max(1, e.staff * e.wage) if e.staff > 0 else 999.0
-            if openings == 0 and e.id != "hiring-hall" and e.profit_month > payroll_mo // 3 and e.kind in ("refinery", "vats", "yard", "port", "clinic", "housing"):
+            if openings == 0 and e.id != "hiring-hall" and e.profit_month > payroll_mo // 3 and e.kind in ("refinery", "power", "vats", "yard", "port", "clinic", "housing"):
                 e.target_staff = int(e.target_staff * 1.006) + (1 if e.target_staff < 200 else 0)
             # Hiring hall scales from rolling cargo handled (floored sensibly for port hub staffing)
             if e.id == "hiring-hall":
@@ -4758,6 +4763,9 @@ class Simulation:
             imp_frac, target_cover_days = self._import_cover_params(gid)
             effective_stock = g.stock + (g.in_transit_in if imp_frac > 0 else 0)
             demand_d = max(1, g.used_per_day if g.used_per_day > 0 else g.expected_used_per_day // 2)
+            # Match Occator's 90% closed-loop water recovery target (net makeup ~30% of gross throughput)
+            if self.is_v2 and gid == "water":
+                demand_d = max(1, int(demand_d * 0.30))
             ratio = (effective_stock / demand_d) / max(1, target_cover_days)
             if ratio < 0.85:
                 # Only raise markup when supply is genuinely short (no runaway loop on empty pipeline)
@@ -4771,10 +4779,10 @@ class Simulation:
                 # Landed cost includes partner export price + dock-handling tariff actually paid
                 landed = self.partners[spec[5]].export_prices.get(gid, g.import_price) + self.dock_import_tariff.get(gid, 0)
                 if self.is_v2 and gid in ("chips", "robots"):
-                    # Include repair-yard distribution & integration margin over wholesale landed cost
+                    # Only ~35% of repair-yard handles distribution/integration; the rest does drydock refits
                     yd = self.employers["repair-yard"]
                     yd_u = max(1, self.goods["parts"].expected_used_per_day + self.goods["chips"].expected_used_per_day + self.goods["robots"].expected_used_per_day)
-                    yd_add = (yd.staff * yd.wage + yd.overhead_per_day + yd.depreciation_per_day) // yd_u
+                    yd_add = int((yd.staff * yd.wage + yd.overhead_per_day + yd.depreciation_per_day) * 0.35) // yd_u
                     landed += max(18, yd_add * 2)
                 base_cost = max(base_cost, landed)
             target_p = max(1, int(round(base_cost * (1.0 + g.markup_bps / 10000.0))))

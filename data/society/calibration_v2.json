@@ -34,10 +34,10 @@
     "robot_working_hours_per_day": {"value": 20.0, "unit": "hours/day", "low": 16.0, "high": 22.0, "source": "docs/research/04-work-and-robots.md (unchecked; ~2.5 eight-hour shifts/day)", "status": "guess"}
   },
   "productivity": {
-    "power_units_per_worker_day": {"value": 200.0, "unit": "units/worker/day", "low": 200.0, "high": 600.0, "source": "Derived ~22% reserve margin over ~980k/d port-economy load (docs/research/04-work-and-robots.md)", "status": "derived"},
+    "power_units_per_worker_day": {"value": 300.0, "unit": "units/worker/day", "low": 200.0, "high": 600.0, "source": "Derived ~21% reserve margin at ~4.8k opening staff over ~1.19M/d port-economy load (docs/research/04-work-and-robots.md)", "status": "derived"},
     "power_workers_per_mw": {"value": 0.85, "unit": "workers/MW", "low": 0.5, "high": 1.2, "source": "docs/research/04-work-and-robots.md (unchecked; nuclear/utility O&M benchmark)", "status": "guess"},
     "water_tonnes_per_worker_day": {"value": 48.0, "unit": "tonnes/worker/day", "low": 29.0, "high": 82.0, "source": "docs/research/04-work-and-robots.md (unchecked; U.S. coal avg 54 t/shift, range 29-82; 30k*48=1.44M t/d covers 1.02M water + 0.28M propellant feedstock)", "status": "guess"},
-    "propellant_tonnes_per_worker_day": {"value": 12.0, "unit": "tonnes/worker/day", "low": 5.0, "high": 80.0, "source": "No source opened; automated electrolysis productivity (30k*12=360k t/d covers 278k Mars demand)", "status": "guess"},
+    "propellant_tonnes_per_worker_day": {"value": 16.0, "unit": "tonnes/worker/day", "low": 5.0, "high": 80.0, "source": "Derived automated electrolysis capacity (5k*16=80k t/d covers 55k calling-fleet demand w/ headroom)", "status": "derived"},
     "food_meals_per_worker_day": {"value": 60.0, "unit": "meals/worker/day", "low": 30.0, "high": 140.0, "source": "docs/research/04-work-and-robots.md (unchecked; indoor hydroponics >= 2.4% Earth open-field floor -> 4.14% of workers)", "status": "guess"},
     "parts_units_per_worker_day": {"value": 1.8, "unit": "units/worker/day", "low": 0.8, "high": 10.0, "source": "No source opened; CNC/additive yard productivity for 21k staff", "status": "guess"},
     "parts_local_share": {"value": 0.30, "unit": "fraction", "low": 0.15, "high": 0.60, "source": "Derived complement to 0.40 Belt + 0.30 Europe imports", "status": "derived"},

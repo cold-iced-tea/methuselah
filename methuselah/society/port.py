@@ -128,12 +128,12 @@ class PortTrafficState:
         self.repair_delay_days = max(0.0, (1.0 - yard_cap_ratio) * 5.0)
         unrest = max(0.0, (unemp_rate - 0.14) * 2.5) + max(0.0, (85.0 - air_health) / 30.0)
 
-        # Price/service penalty (> 0 pushes ships away slowly; < 0 wins them back slowly)
+        # Price/service penalty (> 0 pushes ships away gradually over years; < 0 wins them back slowly)
         pen = (
-            max(0.0, fuel_ratio - 1.12) * 0.14
-            + max(0.0, self.queue_days - 0.8) * 0.015
-            + max(0.0, self.repair_delay_days - 0.8) * 0.015
-            + unrest * 0.04
+            max(0.0, fuel_ratio - 1.15) * 0.06
+            + max(0.0, self.queue_days - 1.0) * 0.008
+            + max(0.0, self.repair_delay_days - 1.0) * 0.008
+            + unrest * 0.02
         )
         self.rival_fuel_pressure = round(pen, 4)
         for sc in DEFAULT_SHIP_CLASSES:
@@ -141,9 +141,9 @@ class PortTrafficState:
             # Bulk/prospectors are more fuel-price sensitive; liners care more about queues/unrest
             sens = 1.25 if sc.id in ("prospector", "belt-bulker", "water-tanker") else 0.85
             if pen > 0.002:
-                delta = -min(0.04, pen * sens)
+                delta = -min(0.015, pen * sens)
             else:
-                delta = min(0.015, (1.0 - cur) * 0.06) if cur < 1.0 else (0.004 if fuel_ratio < 0.94 else 0.0)
+                delta = min(0.012, (1.0 - cur) * 0.05) if cur < 1.0 else (0.003 if fuel_ratio < 0.94 else 0.0)
             self.traffic_share[sc.id] = round(max(0.25, min(1.18, cur + delta)), 4)
 
         self.last_calls_month = self.calls_month
