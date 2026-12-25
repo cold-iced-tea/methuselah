@@ -147,6 +147,16 @@ From research/07a-survival-societies.md. Each is a mechanism to adapt, never a c
 - **Rights that die by neglect (Tuareg).** Nobles still owned dates on former slaves' trees, but nobody would climb for them any more. Old privileges on Ceres should fade this way before any law changes.
 - **Staying hard to count (Zomia).** Some people avoid writing, fixed names and settled homes on purpose, because records are how a state taxes them. The small asteroids should be full of people who left no forwarding address, and who are not backward but deliberate.
 
+From research/07d-designed-societies.md, societies somebody designed on purpose:
+
+- **Danger makes people share, and safety ends it (kibbutzim).** On this account, people gave up wages, privacy and even raising their own children while the border was dangerous. As it grew safer the arrangement loosened, and the most skilled left first. A young outpost should share everything because it must. The crisis comes when life gets comfortable and the doctor is offered a wage elsewhere.
+- **Nobody wants the job (kibbutzim).** Leaders got no extra pay, so elections became a string of excuses. A small settlement's problem may be finding a leader at all, which leaves an opening for whoever says yes.
+- **Money that cannot be saved (Technocracy).** Energy certificates would have expired and could not be given away. A station could issue air and power this way, so nobody can hoard them. Then a black market forms in whatever does keep.
+- **Everyone, or only the worthy (the cosmists).** Fedorov held that defeating death was a duty owed to every person who ever lived. Tsiolkovsky expected a perfect future with no place for losers. With a long-life drug for sale, these become the two sides of a real quarrel: treat everyone, or admit that some lives are being chosen.
+- **The prophet's own accounts (Technocracy).** The man who would abolish debt was in court over a debt. Movements in the game should have founders whose lives can be looked into.
+- **The founder is bypassed (charter cities).** In Honduras the president signed a private deal around the commission meant to keep the rules honest. A new town's charter is only as good as whoever can sign around it.
+- **Voting by leaving (seasteading).** If homes can undock, a bad government loses people without a revolt. But work, family and friends hold people in place far more than the cost of moving. This is the tug between staying and leaving, and the great powers still reach past their own borders.
+
 ### Mars
 
 (Kash) Mars is the natural focus of the space race, so even small powers tried to get in, and it is the most multicultural place off Earth. India is there in a big way. Kash wants a fusion of Indian and southern Texan culture, in the spirit of The Expanse. Arabs, Indians, Americans, Chinese and Indonesians all have a real presence. The Japanese keep a few sparse, autonomous stations of their own.
