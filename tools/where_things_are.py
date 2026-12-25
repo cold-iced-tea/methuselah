@@ -29,28 +29,29 @@ BODIES = {
     "vesta": "4;", "hygiea": "10;", "psyche": "16;", "themis": "24;", "antiope": "90;",
     "kleopatra": "216;", "hungaria": "434;", "patroclus": "617;", "alinda": "887;",
 }
-# (from, to, longest flight tried in days, years of departures searched)
+# (from, to, longest flight tried in days, years of departures searched). The ceiling is a policy: inside the
+# Belt 1,900 days, with Earth or Mars 1,500, beyond the Belt 2,800. Cheaper and slower paths exist past it.
 ROUTES = [
-    ("earth", "ceres", 800, 6), ("ceres", "earth", 800, 6), ("mars", "ceres", 900, 8), ("ceres", "mars", 900, 8),
+    ("earth", "ceres", 1500, 6), ("ceres", "earth", 1500, 6), ("mars", "ceres", 1500, 8), ("ceres", "mars", 1500, 8),
     ("earth", "mars", 500, 5), ("mars", "earth", 500, 5),
-    ("ceres", "vesta", 1200, 12), ("vesta", "ceres", 1200, 12), ("ceres", "pallas", 1200, 12),
-    ("pallas", "ceres", 1200, 12), ("ceres", "juno", 1200, 12), ("juno", "ceres", 1200, 12),
-    ("ceres", "hygiea", 1500, 12), ("hygiea", "ceres", 1500, 12), ("ceres", "psyche", 1300, 12),
-    ("psyche", "ceres", 1300, 12), ("ceres", "themis", 1500, 12), ("themis", "ceres", 1500, 12),
-    ("ceres", "antiope", 1500, 12), ("antiope", "ceres", 1500, 12), ("ceres", "kleopatra", 1300, 12),
-    ("kleopatra", "ceres", 1300, 12), ("ceres", "hungaria", 1000, 8), ("hungaria", "ceres", 1000, 8),
-    ("ceres", "alinda", 1200, 8), ("alinda", "ceres", 1200, 8),
-    ("ceres", "jupiter", 2000, 10), ("jupiter", "ceres", 2000, 10), ("ceres", "patroclus", 2800, 11),
-    ("patroclus", "ceres", 2800, 11), ("vesta", "themis", 1500, 8), ("themis", "vesta", 1500, 8),
-    ("earth", "vesta", 1300, 5), ("vesta", "earth", 1000, 4), ("earth", "psyche", 1300, 5),
-    ("psyche", "earth", 1300, 4), ("mars", "psyche", 1200, 6), ("psyche", "mars", 1200, 6),
+    ("ceres", "vesta", 1900, 12), ("vesta", "ceres", 1900, 12), ("ceres", "pallas", 1900, 12),
+    ("pallas", "ceres", 1900, 12), ("ceres", "juno", 1900, 12), ("juno", "ceres", 1900, 12),
+    ("ceres", "hygiea", 1900, 12), ("hygiea", "ceres", 1900, 12), ("ceres", "psyche", 1900, 12),
+    ("psyche", "ceres", 1900, 12), ("ceres", "themis", 1900, 12), ("themis", "ceres", 1900, 12),
+    ("ceres", "antiope", 1900, 12), ("antiope", "ceres", 1900, 12), ("ceres", "kleopatra", 1900, 12),
+    ("kleopatra", "ceres", 1900, 12), ("ceres", "hungaria", 1900, 8), ("hungaria", "ceres", 1900, 8),
+    ("ceres", "alinda", 1900, 8), ("alinda", "ceres", 1900, 8),
+    ("ceres", "jupiter", 2800, 10), ("jupiter", "ceres", 2800, 10), ("ceres", "patroclus", 2800, 11),
+    ("patroclus", "ceres", 2800, 11), ("vesta", "themis", 1900, 8), ("themis", "vesta", 1900, 8),
+    ("earth", "vesta", 1500, 5), ("vesta", "earth", 1500, 4), ("earth", "psyche", 1500, 5),
+    ("psyche", "earth", 1500, 4), ("mars", "psyche", 1500, 6), ("psyche", "mars", 1500, 6),
     ("earth", "themis", 1500, 5), ("themis", "earth", 1500, 5), ("themis", "mars", 1500, 6),
-    ("mars", "themis", 1500, 6), ("mars", "vesta", 1000, 8), ("vesta", "mars", 1000, 8),
-    ("mars", "hungaria", 700, 6), ("hungaria", "mars", 700, 6), ("earth", "hungaria", 700, 6),
-    ("earth", "alinda", 900, 6), ("mars", "alinda", 900, 6), ("earth", "jupiter", 1500, 4),
-    ("jupiter", "earth", 1500, 4), ("mars", "hygiea", 1300, 6), ("hygiea", "mars", 1300, 6),
-    ("hygiea", "psyche", 1500, 8), ("earth", "juno", 1200, 4), ("earth", "antiope", 1500, 4),
-    ("earth", "patroclus", 2400, 3), ("earth", "pallas", 1300, 5), ("pallas", "themis", 1500, 8),
+    ("mars", "themis", 1500, 6), ("mars", "vesta", 1500, 8), ("vesta", "mars", 1500, 8),
+    ("mars", "hungaria", 1500, 6), ("hungaria", "mars", 1500, 6), ("earth", "hungaria", 1500, 6),
+    ("earth", "alinda", 1500, 6), ("mars", "alinda", 1500, 6), ("earth", "jupiter", 2800, 4),
+    ("jupiter", "earth", 2800, 4), ("mars", "hygiea", 1500, 6), ("hygiea", "mars", 1500, 6),
+    ("hygiea", "psyche", 1900, 8), ("earth", "juno", 1500, 4), ("earth", "antiope", 1500, 4),
+    ("earth", "patroclus", 2800, 3), ("earth", "pallas", 1500, 5), ("pallas", "themis", 1900, 8),
 ]
 
 

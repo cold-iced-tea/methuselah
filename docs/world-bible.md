@@ -57,7 +57,7 @@ The cliff: once lifespans stop improving, Earth loses about 2.2bn people in the 
 
 ## Copies
 - (Kash) The rich can move into new bodies, but it is a copy. The new person has the memories; the original still dies.
-- A copy needs a full scan and a grown body. The scan destroys the brain, so nobody can run two of themselves from one scan by accident. Doing it on purpose from a stored scan is the great taboo.
+- (proposed) A copy needs a full scan and a grown body. The scan destroys the brain, so nobody can run two of themselves from one scan by accident. Doing it on purpose from a stored scan is the great taboo.
 - A stored scan is only as fresh as its date. Dying unexpectedly loses everything since.
 - Bodies take years to grow, so the rich order ahead. Everyone else uses long-life treatment, cold sleep, or neither.
 - Beliefs split: Continuers say the copy is you. Mourners hold a funeral for the original. Many families do both.
@@ -66,11 +66,12 @@ The cliff: once lifespans stop improving, Earth loses about 2.2bn people in the 
 ### Physical facts
 Gravity about 0.03 g. A day lasts about 9 hours. Sunlight is about an eighth of Earth's. Water ice and salts are plentiful, with bright salt deposits in Occator crater.
 ### Proposal
+- (Kash, 2026-12-25) The old families own all the water, and collect their income through the city's water bill, about 100 scrip a tonne. It is a mild grievance; nobody is hurting for water. New money, new families and cadet branches are in the port. Most old families keep out of it only because of what their class calls proper work. The feel is The Great Gatsby. See places/old-money.md.
 - Why settle: water, sold as propellant to ships in the Belt. The port that grew around it is now the larger living (see history.md, "Water built it, the port keeps it").
 - (Kash, 2026-12-24) Ceres lives on water, and salvage is how a newcomer gets in. My reasoning, not settled: ice mining is mostly machines, while every wreck is different and needs human judgment.
-- First crews in the 2090s are contract workers for Earth companies. Families follow once spinning residential rings make pregnancy and childhood safer. (Kash, 2026-12-25) Children on Ceres need spinning rings. On Mars they grow up healthy without them.
-- Founding grievance: the companies charged workers for air. The Air Strike of the 2140s ended it. Breathable air has been a public right since, and the bill is still argued over in every election.
-- 2260: about 12m people, the largest port in the Belt, mostly under 40. Elected council, but old Earth companies still own much of the ice and dock capacity.
+- (Legacy, replaced by history.md: first crews in the 2090s. China built Ceres in the 2070s and 2080s.) Families follow once spinning residential rings make pregnancy and childhood safer. (Kash, 2026-12-25) Children on Ceres need spinning rings. On Mars they grow up healthy without them.
+- Founding grievance: workers were charged for air. (Legacy: an Air Strike in the 2140s. history.md makes the charge the last straw of the takeover, about 2105.) Breathable air has been a public right since, and the bill is still argued over in every election.
+- (Legacy: 12 million people in 2260. In 2180 it is about 1.5 million.) The largest port in the Belt, mostly under 40. Elected council. (Legacy: old Earth companies own much of the ice. The old families own the water now.) Earth companies still own dock capacity.
 - Daily life runs on a 24-hour clock that ignores the sun. Home is in the rings, work is in the light.
 
 ## Copies and the law
@@ -86,7 +87,7 @@ Gravity about 0.03 g. A day lasts about 9 hours. Sunlight is about an eighth of 
 Consequences: the rich keep money under Earth law and avoid dying on Ceres. Creditors prefer places where debt survives. Place of death is worth faking, so death registrars get bribed. Ceres heirs have a motive for murder that Earth heirs lack.
 
 ## Chapter 3. Living on Ceres (proposal)
-- The Rings: spinning residential districts. Outer decks have the most weight and the highest rents. Inner decks are light, cheap and bad for growing children, who need the rings (Kash, 2026-12-25).
+- The Rings: spinning residential districts. Outer decks have the most weight and the highest rents. Inner decks are light, cheap and bad for growing children (proposed). That children on Ceres need the rings is Kash's (2026-12-25).
 - The Docks: near-weightless port. Hiring halls, crews, cargo brokers, bars, clinics.
 - The Works: salt and ammonia works at Occator, with the ice mines nearer the poles, mostly machines with human supervisors. (Moved 2026-12-24: Occator's bright ground is salt, not ice.)
 - The Old Company Decks: first-generation housing, still company-owned, cheapest beds on Ceres.
@@ -123,7 +124,7 @@ Described in places/, with one ledger and one table of positions.
 - (assumed) The long-life drug is grown from living cells.
 - (assumed) Most trade between worlds settles through European banks, and merchants can build rivals.
 - (assumed) Independent AIs at Hygiea vote if they do their share of public repairs.
-- (Kash) Europa has simple life. (assumed) Nobody knows what it is worth.
+- Europa may have simple life. Kash's notes have simple alien life in the setting and Europa as a possible place; the location needs Kash's confirmation. (assumed) Nobody knows what it is worth.
 
 ## Open
 - Which resident to develop first as a full, playable conversation?

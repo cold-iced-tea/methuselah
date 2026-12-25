@@ -16,6 +16,7 @@ Everything is **(proposed)** except what is marked **(Kash)**. Populations and t
 | Psyche | 50,000 |
 | Hygiea, plus about 400 independent AIs | 14,000 |
 | Family ships, about 150 of them | 9,000 |
+| Crews of freighters, passenger ships and the Roads boats ([port-ledger.md](port-ledger.md)) | 5,785 |
 | Pallas | 6,500 |
 | Kleopatra | 3,200 |
 | Callisto | 3,100 |
@@ -26,12 +27,13 @@ Everything is **(proposed)** except what is marked **(Kash)**. Populations and t
 | Alinda | 900 |
 | *Haiyan* | 420 |
 | Patroclus, plus about 1,520 asleep | 60 |
-| Unlisted claims, China's other stations, and people in passage | 60,000 |
-| **Total** | **10,656,480** |
+| Passengers on their way to or from Ceres | 47,000 |
+| Unlisted claims, China's other stations, and other journeys | 60,000 |
+| **Total** | **10,709,265** |
 
 Call it **10.7 million**. The old "roughly 12 million" had 1.4 million people in no place at all.
 
-**The Walkout and the rest of Earth.** Tens of millions left their jobs and home districts in India. A fraction left Earth, over decades. Many went home and many died, so today's totals are smaller than everyone who ever went. The fourteen Earth places described hold about 2.4 to 3.3 billion people. The other 4 to 6 billion live in places nobody has written yet, and are counted there.
+**The Walkout and the rest of Earth.** Tens of millions left their jobs and home districts in India. A fraction left Earth, over decades. Many went home and many died, so today's totals are smaller than everyone who ever went. The fourteen Earth places described hold about 2.4 to 3.3 billion people. The rest of Earth's 7.5 to 9.2 billion, about 5.1 to 5.9 billion, live in places nobody has written yet.
 
 ## Food
 
@@ -43,7 +45,8 @@ The measure is 0.8 kg of dry food a person each day.
 | Mars | 1,460,000 | Its own buried farms and vats, nearly all | Seed stock and a few luxuries | Regional traders; buyers |
 | Ceres | 438,000 | Vats about 90%, lit farms about 5.5% | At most 19,800 t of Mars crops, 4.5% or 16 days a year | Bulk freighters, one wave every 3.18 years; grocers |
 | Vesta | 292,000 | Vats about three quarters of the protein, plus millet, sorghum, greens and tilapia | Nitrogen salts, and very little food | Crews' shops |
-| Psyche | 14,600 | Vats, about half | Mars grain and beans | Mars freighters; the company, charged to wages |
+| Psyche | 14,600 | Vats, about half | Mars grain and beans, 7,300 t a year. Two years' worth, 14,600 t, must be in store when a season closes | Mars freighters; the company, charged to wages |
+| Everywhere else, 159,265 people | 46,500 | Vats, and whatever each place grows | Not counted place by place | Family ships; whoever lives there |
 
 **A Mars crop wave is about 63,000 t** and must be stored for three years. On Ceres that makes warehouse space a business and a real tomato a luxury. It also means Mars cannot starve Ceres.
 
@@ -55,34 +58,41 @@ Living on ice, nobody is thirsty for lack of water. What matters is what leaks, 
 |---|---:|---|---|---|
 | Moon and orbit | About 150,000 t from living, plus fuel | Polar ice, Earth lift and near-Earth rocks. Ceres is one bidder among several | Lunar shuttles, tugs | Towns and ship owners |
 | Mars | About 250,000 t from living | Its own ice | Pipes and rail | Town water boards |
-| Ceres | About 75,000 t from living, plus everything sold | Its own ice | None needed | Residents beyond the basic ration; ships |
+| Ceres | About 75,000 t from living, plus everything sold | Its own ice | None needed | Residents beyond the basic ration, about 100 scrip a tonne to the old families **(Kash)**; ships |
 | Vesta | About 50,000 t from living and 20,000 t from industry | The store | See below | A levy on every crew |
 | Psyche | About 2,500 t from living, plus industry | Mars and Earth now; Hygiea after 2186 | Freighters coming for metal | The metal company |
 | Hungaria | 80 to 120 t | Mars | Small tankers | Each household |
 
-Losses use 9.12 litres of essential use a person each day and 98.5% recovery. If a town wants showers and laundry like an American suburb, multiply by 36. Each place must say which it means.
+Losses use 9.12 litres of **essential** use a person each day (drinking, cooking, a wash) and 98.5% recovery. That is 50 kg a person a year. Three other flows are separate and must never be folded into it:
 
-**Vesta's store is calm, and that is the point.** It holds up to 1.4 million t and was last filled about 2171. About 770,000 t remains, eleven years' worth. The next cheap ice leaves Ceres between May 2183 and September 2184 and lands from late 2186, when about 350,000 t should be left. A full refill is about 1.2 million t: **48 loads in bulk freighters, or 24 in great ones**. Those ships have to be ordered, crewed and financed in the next three years. This is a big, dated piece of work that players can bid for, and nobody is dying.
+- **Washing and laundry.** The station prototype gives Ceres 333 litres a day at 98% recovery, which loses 3.65 million t a year. [old-money.md](old-money.md) assumes about 50 litres and careful recovery, near 0.4 million t. Nobody has measured it. The city's bill does not depend on losses: it is a charge for metered use above a free 40 litres a day, about 365 scrip a resident a year. Vesta cannot: at that use and its own 98.5% recovery it would lose 1.8 million t a year and empty its store in five months. Vesta washes by the cupful.
+- **Industry**, counted above only for Vesta.
+- **Ships**, counted in [port-ledger.md](port-ledger.md).
 
-Vesta can also buy small lots from Themis, which is next door for a few months. One 25,000 t load leaving before January 2181 lands in May 2182 and covers four months.
+**Vesta's store is calm, and that is the point.** It holds up to 1.4 million t and was last filled about 2171. About 770,000 t remains, eleven years' worth. The next cheap ice leaves Ceres between May 2183 and September 2184 and lands from late 2186. One cycle's ice is about 1.2 million t: **48 loads in bulk freighters, or 24 in great ones**. Those ships have to be ordered, crewed and financed in the next three years. This is a big, dated piece of work that players can bid for, and nobody is dying.
 
-**The biggest hole in the ledger is Ceres's order book.** The water model assumes 20 million t sold a year. The named buyers I can find add up to about 0.4 million. Filling 20 million would take about 870 t for each of 63 ships a day. Either traffic is mostly small Belt ships refuelling for themselves, which nobody has counted, or Ceres sells far less water than we think. The station simulation has to settle this. No document should claim a share of that market until it does.
+**It will not all fit at once.** On 1 November 2186 about 335,000 t should be left, so there is room for 1,065,000 t, or 42 bulk loads and part of another. The last 135,000 t or so waits in **ice barges in orbit**, paid for separately, and is let down as the store empties. Everything fits by about October 2188. Until then the ice in orbit belongs to whoever financed it, and passes to the city load by load. That gives a lender, a barge owner and the Cistern's keepers something real to bargain about.
+
+Vesta can also buy from **Themis**, but the timing is poor. Cheap ice leaves Themis only until 3 October 2180 and lands about **10 July 2183** (4.9 km/s). Landing it in May 2182 takes 9.2 km/s, leaving in December. (The cheap crossing that lands in May 2182 runs the other way, from Vesta to Themis.) One 25,000 t load covers four months. It is worth buying as insurance and to have a second seller, not to fill a gap.
+
+**Who buys Ceres's water is now counted**, in [port-ledger.md](port-ledger.md): about 0.25, 0.55 or 1.4 million t a year, against the 45 million of fuel and water the station prototype sells. New mines or building could need more, and one Vesta sailing wave alone takes 1.36 million. An earlier version of this page said the named buyers came to 0.4 million. That was wrong: it added up what the Moon, the orbits and Mars lose by living, and Mars digs its own. Quotas, orders, tank sizes, ice dug and water sold are five different numbers. Older test files (a 100 million t quota, 2,107 tankers) are no guide to the opening.
 
 ### The water agreement
 
 - **America has first call on Ceres water at a fixed price for 30 years (Kash).** The deal ends on **14 August 2181**. That is the only date everyone shares.
 - It is not ownership of Ceres, and it does not commit Ceres to anything afterwards.
-- For each draw the record needs the buyer, tonnes, delivery point and day. The price is set in the deal. How many tonnes a year qualify is not decided.
+- **An American owner uses it by refuelling at Ceres.** No water has to go to Earth.
+- For each draw the record needs the ship, owner, engine, destination, tonnes and day. The price is set in the deal. How many tonnes a year qualify is not decided.
 - Ending, renewing, splitting it among several buyers and letting it lapse unnoticed are all possible.
 
 ### The Themis pilot
 
-A small working port that players can help grow or fail **(Kash)**.
+A small working port, backed by America, that players can help grow or fail **(Kash)**. Everything below is proposed.
 
 - About 3,000 people and 300 megawatts of electricity. If every watt split water it would make at most 350,000 to 440,000 t of fuel a year. Keeping people alive takes some of that.
-- American companies and Indian builders own most of it. Its debts are small enough to be repaid by a modest port, and nothing depends on how the water agreement ends.
-- **Its first natural customer is Vesta**, then Mars: ships can leave Themis for Mars cheaply until March 2181. Earth can send supplies cheaply around January 2181.
-- Leaving Themis for Mars saves a ship 0.95 km/s, but only 0.36 over the whole trip. The two-kilometre saving people quote is for Jupiter.
+- American companies and Indian builders own most of it; which ones is open. Its debts are small enough to be repaid by a modest port, and nothing depends on how the water agreement ends.
+- **Its natural customers are ships leaving for Mars**, cheaply until March 2181, and Vesta as a second seller. Earth can send supplies cheaply around January 2181.
+- **It has no standing advantage for Mars.** This season a ship leaving Themis spends about 0.3 km/s more at the start than one leaving Ceres, and about 0.7 less over the whole trip. Another season will differ.
 
 ## Metal and goods between Ceres and Mars
 
@@ -112,8 +122,9 @@ Tonnes a year, averaged over the 3.18-year cycle.
 | Scattered claims | 500 | – | – |
 | **Total** | **70,690** | **133,800** | **40,000** |
 
-- **Loads.** Each wave is about 225,000 t one way and 425,000 the other: 9 and 18 full bulk freighters. Eighteen ships going out can carry everything home half empty, which makes the return leg cheap for anyone with cargo.
-- **Metal goes direct.** Psyche to Ceres is a bad trip for most of this century. Psyche to Mars is a good one from August 2181. So Mars buys 40,000 t a year straight from Psyche, and Ceres sells only metal it makes itself.
+- **Loads.** Each wave is 224,794 t toward Ceres and 425,484 t toward Mars. Nine full bulk freighters carry the first. Seventeen carry the second with 484 t left over for a smaller ship.
+- **One fleet cannot serve both waves.** Ships leaving Ceres in October 2180 reach Mars in February 2183, eleven months after the season for going back has closed. A round trip takes at least 1,460 days and the waves come every 1,161. So it takes at least 23 ships, or two separate fleets, and somebody pays for the waiting and the storage. A return berth is cheap only when a hull really is there.
+- **Metal goes direct.** Psyche to Ceres is cheap only for metal that can wait five or six years on the way. Psyche to Mars is a good one from August 2181, though the cheapest departure, in May 2182, lands in 2184. Until then Mars lives on stock and on cargo already in flight. So Mars buys 40,000 t a year straight from Psyche, and Ceres sells only metal it makes itself.
 - **Why buy and sell metal at once.** Mars sends iron castings and Plant 9 doors, which are heavy foundry work that weak gravity makes awkward. Ceres sends light alloys, scrap and finished machines.
 - **Goods passing through** are listed once, under the town that owns them. Eridania's cargo landing at Gal-Hai is Eridania's.
 - **Trade need not balance.** Ships, insurance, interest, drugs and wages sent home make up the difference, and each needs a named payer.
@@ -140,7 +151,7 @@ About 1.1 t of new fuel a year for each gigawatt of electricity, with breeder re
 | Antiope | 0.12 GW | 0.13 | Kazakhstan |
 | **Listed total** | | **104.85** | |
 
-The great freighters are extra and uncounted. Hungaria runs on sunlight.
+This is fuel at full output, and the station prototype gives Ceres 28 GW, which needs 31 t, not 44. Which is right is open. A reactor at full output is the ceiling; a reactor run at 70%, like Antiope's, uses less. The freighters, the Roads boats and the smallest places (Alinda, *Haiyan*, Patroclus, Pallas, Kleopatra: perhaps 0.4 GW together) are extra and uncounted. Hungaria runs on sunlight.
 
 - **There are two separate sellers.** Reindeer Lake in Saskatchewan and Sarysu in Kazakhstan are rivals. Both have proposed new names, explained in [names.md](names.md).
 - **Six different jobs.** Someone mines uranium, someone refines it, someone makes the fuel, someone builds the reactor, someone leases it and someone runs it. Owning one does not mean controlling the rest.
@@ -150,9 +161,9 @@ The great freighters are extra and uncounted. Hungaria runs on sunlight.
 
 ## Prices as paid shifts
 
-**The station simulation sets every money price on Ceres.** These documents set only ratios: how many of a local worker's paid shifts something costs. When the station's prices change, no page here needs to.
+**The station simulation sets money prices on Ceres.** These documents set ratios: how many of a local worker's paid shifts something costs. A working year here is 240 paid shifts. One set of prices is fitted by hand and must be checked when pay changes: the fares, which I chose to match a debt of 60,000.
 
-- Kash's own figure stays: a new arrival **might owe 60,000 (Kash)**. At the station's present draft pay of about 130 scrip for a town shift, that is about 460 shifts.
+- Kash's own figure stays: a new arrival **might owe 60,000 (Kash)**. At a draft town pay of 130 scrip a shift, that is about 460 shifts. The station prototype's own pay is higher, 225 to 305. Its port-yard shift is 275. The two scales still have to be reconciled.
 - One scrip is about one US dollar of 2025 **(assumed)**.
 - The older drafts used 70 a shift. Every price from them was divided by 70, or by the wage of the place it was in.
 
@@ -160,7 +171,7 @@ The great freighters are extra and uncounted. Hungaria runs on sunlight.
 
 | Thing | Paid shifts |
 |---|---:|
-| Bowl of noodles | 0.02 at the station's price; 0.09 in the older drafts |
+| Bowl of noodles | 0.02 |
 | Cheap bunk, a night | 0.26 |
 | Family flat in the rings, a month | 9 to 13 |
 
@@ -174,6 +185,8 @@ Priced in Ceres town shifts, so that every document quotes the same leg. Add leg
 | Low orbit to L1 | 40 |
 | Moon's surface to L1 | 30 |
 | L4 or L5 to L1 | 10 |
+| Geosynchronous orbit to L1 | 40 |
+| Far side to L1, by the L2 relay | 40 |
 | L1 to Ceres, slow freighter | 320 |
 | L1 to Ceres, fast ship | 800 |
 | Mars's surface to orbit | 30 |
@@ -183,9 +196,9 @@ Priced in Ceres town shifts, so that every document quotes the same leg. Add leg
 | Working hammock on a slow ship | 55, plus two shifts a week aboard |
 | L1 to Callisto, fast | 1,350, nearly always paid by an employer |
 
-Earth to Ceres by slow freighter is 100 + 40 + 320 = **460 shifts**, which is where Kash's 60,000 comes from. I chose the legs to make that true.
+Earth to Ceres by slow freighter is 100 + 40 + 320 = **460 shifts**, or 59,800 scrip. I chose the legs to match Kash's possible 60,000. The debt is Kash's; the fare is mine.
 
-**The same berth costs a poorer place more of its life.** Pay is compared with a Ceres town shift.
+**The same berth costs a poorer place more of its life.** Pay is compared with a Ceres town shift, and local shifts are 460 divided by that ratio before rounding. A year is 240 paid shifts.
 
 | Home | Pay against Ceres | Shifts of local pay to reach Ceres | Years, if every shift were saved |
 |---|---:|---:|---:|
@@ -211,8 +224,8 @@ Most trade between worlds settles through European banks. Local money works at h
 
 ## Still unsure
 
-1. Who buys Ceres's water, above all.
-2. How many ships carry the small Belt traffic.
-3. Whether 1.5 million people on Ceres can live from the workshop and the port together.
+1. What finance, insurance and design earn for Ceres. [port-ledger.md](port-ledger.md) needs 1.1 to 5.3 billion scrip a year from them.
+2. What Ceres's imports cost, and how many metered litres each resident uses.
+3. Which pay scale is right, 130 or 275 scrip a shift.
 4. Mars's and Vesta's power, which I estimated from population.
 5. Every population outside Kash's decisions.
