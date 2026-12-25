@@ -43,8 +43,12 @@ GOOD_SPECS: tuple[tuple[str, str, str, int, int, str | None, int, int, int], ...
 
 GOOD_SPEC_MAP = {row[0]: row for row in GOOD_SPECS}
 
-# Vital monopolies that restructure (ownership dilutes) instead of disappearing
-VITAL_FIRMS = frozenset({"occator-refinery", "ceres-power", "ishaan-air-plant", "ceres-credit"})
+# Vital monopolies that restructure (ownership dilutes) instead of vanishing.
+# repair-yard MUST be vital: it fabricates parts & handles chips/robots imports for the whole station.
+VITAL_FIRMS = frozenset({
+    "occator-refinery", "ceres-power", "ishaan-air-plant",
+    "ceres-credit", "repair-yard", "ceres-vats", "clinic-spinning-ward",
+})
 
 # Unnamed bulk tanker fleets carrying ~319M t/yr of Ceres water/propellant exports (separate from the 6 named ships)
 BULK_FLEET_INIT: dict[str, dict[str, int]] = {
@@ -389,7 +393,8 @@ def init_partners(rext_total: int, eu_credit_line_total: int) -> dict[str, Partn
         import_ceilings={"water": 40, "food": 11},
         demand_daily={"water": max(1, int(296_000 * scale))},
         supply_cap_daily={"metals": max(1, int(125_000 * scale)), "parts": max(1, int(65_000 * scale))},
-        earth_trade_daily=max(1, int(3_698_630 * scale)),  # 1,350M/yr settled via Europe
+        # Only pay Europe multilateral ore flow matched to Rest-of-Earth robot sales (~950M/yr = 2.6M/day)
+        earth_trade_daily=max(1, int(2_600_000 * scale)),  # balanced vs Japanese robots imported by Ceres
         bulk_hulls=BULK_FLEET_INIT["belt"]["hulls"],
         bulk_capacity_t=BULK_FLEET_INIT["belt"]["hull_capacity_t"],
         bulk_round_trip_days=BULK_FLEET_INIT["belt"]["round_trip_days"],

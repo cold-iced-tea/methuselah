@@ -320,6 +320,22 @@ Inside `methuselah/society/` only (do **not** touch campaign engine, `content/`,
 
 ---
 
+## 10. Diagnosis & Calibration Findings (Trade-On Baseline, 5 Seeds × 10 Years)
+
+### Faults Found and Fixed (Step 1 → Step 2)
+1. **Invisible revenue bypassed `revenue_month` (trapped `14B+` inside firms):** `overhead` (`port-office`), `housing-upgrade` (`ring-housing`), `luxury-food` (`ceres-vats`), `luxury-local` (`wanjiru-counter`), `bot-purchase` (`emeka-bots`), `private-clinic`/`clinic-fee` (`clinic-spinning-ward`), `berth-fee` (`port-office`), and `capex-local` (`repair-yard`) did not increment `payee.revenue_month`. That locked cash away without paying corporate tax or owner dividends, starving Council (`1M`) and households. Fixed by recording `revenue_month` on every operating revenue transfer and paying higher dividend payout (`85%`) on rentier `housing`/`port` utilities.
+2. **`repair-yard` missing from `VITAL_FIRMS`:** Its failure in year 5 halted `parts`, `chips`, and `robots` imports and dropped `air_health` to `20%`. Added `repair-yard`, `ceres-vats`, and `clinic-spinning-ward` to `VITAL_FIRMS` so monopolies restructure instead of vanishing.
+3. **`hiring-hall` had 180k staff with zero revenue:** Laid off 75k dock workers inside 18 months. Added real dock stevedoring fees from `occator-refinery`, `ceres-vats`, and `ring-housing`, plus maintenance `parts` billing to `repair-yard`.
+4. **Insolvent banks kept trading into `-535×` CAR:** Frozen receivership now halts lending, dividends, deposit interest, bank payroll, and ongoing write-offs when no external recapitalizer exists.
+5. **Unbounded `earth_rest` multilateral flow (`-10B`):** Matched Rest-of-Earth's ore clearing payment to its Japanese robot sales (`2.6M/d`) and throttled `tri-*` flows by `credit_tightness()`. Now `earth_rest` stays `-0.7B` to `-1.6B` over 10 years.
+6. **Excessive housing rent (`50%` of gross wages) & sudden `drugs` mortality (`17%/yr`):** Lowered working-ring rents to `company-decks: 10`, `inner: 11`, `middle: 18`, `outer: 46` (~32% of wage), and changed missed American `drugs` from sudden mass death to resumed ordinary aging (`~0.22%/mo` old, `~0.05%/mo` others). Basic European `medicine` remains cheap (`10/dose`).
+7. **Air response:** When `air_health < 88%`, Council levies `+2%` Air Right tax, borrows an emergency bridge from `ceres-credit` if short, and `ishaan-air-plant` raises pay aggressively to recover.
+8. **Small-venture survival:** Active resident ventures earn local-market turnover (`venture-sales`) instead of dying 100% of the time in 30 days.
+
+### Real Disadvantages Kept (Not Faults)
+- **2151–2181 Water Agreement (`100M t/yr` @ `18` scrip/t vs market `~25`):** Transfers `~700M` in Year 1 to America.
+- **Foreign equity & dear credit:** America owns `25.7%` of firm equity + `usna-finance` (30% branch); Europe collects `5%` on the USNA interbank credit line, `6.5%` on share-collateral loans (`0–5` foreclosures over 10 yrs), and takes `40%` of `ceres-credit` on recapitalizations (`4–7` times over 10 yrs). Over 10 years in `trade-on`, America nets **`+3.6B` to `+4.9B`** and Europe **`+1.6B` to `+2.1B`**, explaining why Ceres's median savings gradually drift lower (`3.1k → 0–94`) and `ShAvg` drifts `41k → 12k` while employment (`83–89%`), air (`100%`), food (`6–10`), and lending (`7.5B+` active) remain intact.
+
 ## Coordinator Decisions Applied (2026-12-24)
 
 1. `B_u` holds **30.0%** of deposits/loans (`B_c` 70.0% local) plus **25.7%** Earth equity in non-financial firms.

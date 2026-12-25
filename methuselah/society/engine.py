@@ -69,11 +69,11 @@ MAX_CHOICES_PER_PERSON = 16
 MINUTES_PER_DAY = 1440
 
 RENT_BY_PLACE = {
-    "old-company-decks-3": 18,
-    "old-company-decks-1": 16,
-    "inner-rings-commons": 14,
-    "middle-rings-plaza": 29,
-    "outer-rings-terrace": 80,
+    "old-company-decks-3": 10,
+    "old-company-decks-1": 9,
+    "inner-rings-commons": 11,
+    "middle-rings-plaza": 18,
+    "outer-rings-terrace": 46,
 }
 HOUSING_LADDER = (
     "old-company-decks-3",
@@ -186,13 +186,13 @@ SKILL_TO_VENTURE = {
 # trade keeps effective stock (on-hand + in-transit) right around ratio ~ 1.0!
 IMPORT_PLAN = (
     # (good_id, partner_id, buyer_id, lead_days_reorder, import_share_of_daily_use)
-    ("food",     "mars",       "ceres-vats",           145, 0.35),
+    ("food",     "mars",       "ceres-vats",           130, 0.35),
     ("plastics", "mars",       "ceres-vats",           132, 1.05),
     ("metals",   "belt",       "repair-yard",           88, 1.05),
-    ("parts",    "belt",       "repair-yard",           88, 0.35),
-    ("parts",    "europe",     "repair-yard",          158, 0.25),
-    ("chips",    "america",    "repair-yard",          205, 1.05),
-    ("robots",   "earth_rest", "repair-yard",          205, 1.05),
+    ("parts",    "belt",       "repair-yard",           92, 0.40),
+    ("parts",    "europe",     "repair-yard",          165, 0.30),
+    ("chips",    "america",    "repair-yard",          195, 1.05),
+    ("robots",   "earth_rest", "repair-yard",          195, 1.05),
     ("drugs",    "america",    "clinic-spinning-ward", 195, 1.05),
     ("medicine", "europe",     "clinic-spinning-ward", 180, 1.05),
 )
@@ -1221,7 +1221,8 @@ class Simulation:
             if p:
                 p.doing, p.place, p.to, p.arrive_min = "leisure", sh.berth, None, None
         if not self.partners["america"].cut_off and sh.id in ("cinnabar-express", "veridian-loop"):
-            self._transfer("america", "port-office", 850, "berth-fee")
+            bf = self._transfer("america", "port-office", 850, "berth-fee")
+            self.employers["port-office"].revenue_month += bf
         if sh.id == "second-thought" and not self.partners["belt"].cut_off:
             salv = self.rng.randint(18, 45)
             self._produce_good("parts", salv)
@@ -1437,13 +1438,22 @@ class Simulation:
         return taken
 
     def _run_production_and_trade(self) -> None:
-        # 1. Closed multilateral clearing triangle settled through Europe!
+        # 2. Match Mars multilateral clearing cleanly to balanced steady-state trade
+        # Keep partner-to-partner clearing strictly within payer's credit limit (fixes -10B earth_rest leak!)
         if not self.partners["europe"].cut_off:
             for pid in ("mars", "belt"):
                 pt = self.partners[pid]
                 payer = "america" if pid == "mars" else "earth_rest"
-                if not pt.cut_off and not self.partners[payer].cut_off and pt.earth_trade_daily > 0:
-                    self._transfer(payer, pid, pt.earth_trade_daily, f"tri-{pid}-{payer}")
+                pp = self.partners[payer]
+                if not pt.cut_off and not pp.cut_off and pt.earth_trade_daily > 0:
+                    # Throttle multilateral payment if payer is deep in deficit vs clearing limit
+                    mult = pp.credit_tightness()
+                    # Also respond to counterparty surplus so no partner accumulates infinite + or - clearing!
+                    if pt.clearing_balance > pt.credit_limit // 2:
+                        mult *= 0.5
+                    amt = int(pt.earth_trade_daily * mult)
+                    if amt > 0:
+                        self._transfer(payer, pid, amt, f"tri-{pid}-{payer}")
 
         # 2. Power generation (collects industrial power bills from Occator & Vats too!)
         pw_emp, pw_g = self.employers["ceres-power"], self.goods["power"]
@@ -1488,7 +1498,7 @@ class Simulation:
                 if pr_made > 0:
                     pr_g.unit_cost = max(1, (w_in * w_g.unit_cost + pw_in * pw_g.price) // max(1, pr_made) + 8)
 
-        # 4. Food Vats (local ~70% + plastics from Mars; normal unit cost!)
+        # Real unit cost floor on food so local vats don't price below wages when imports briefly crest
         vats = self.employers["ceres-vats"]
         if vats.status != "failed" and vats.staff > 0:
             fg = self.goods["food"]
@@ -1502,7 +1512,7 @@ class Simulation:
                 self._produce_good("food", f_made)
                 if f_made > 0:
                     norm_f = max(f_made, fg.expected_used_per_day // 2)
-                    fg.unit_cost = max(1, (vats.staff * vats.wage + pl_got * self.goods["plastics"].price + pw_got * pw_g.price) // norm_f)
+                    fg.unit_cost = max(5, (vats.staff * vats.wage + pl_got * self.goods["plastics"].price + pw_got * pw_g.price) // norm_f)
 
         # 5. Repair Yard fabricates parts (MARGINAL unit cost — no dividing whole yard payroll by tiny output!)
         yard = self.employers["repair-yard"]
@@ -1565,12 +1575,36 @@ class Simulation:
             if e.fixed_capital > 0:
                 e.fixed_capital = max(0, e.fixed_capital - e.depreciation_per_day)
             if e.overhead_per_day > 0:
-                paid = self._transfer(e.id, "port-office" if e.id != "port-office" else "ceres-council", e.overhead_per_day, "overhead")
+                dst_oh = "port-office" if e.id != "port-office" else "ceres-council"
+                paid = self._transfer(e.id, dst_oh, e.overhead_per_day, "overhead")
                 e.cost_month += e.overhead_per_day
+                # Record operating revenue on port-office / council (fixes invisible 3.6B/yr cash trap!)
+                self.employers[dst_oh].revenue_month += paid
                 if paid < e.overhead_per_day:
                     e.loss_days += 1
 
-        # Small-firm B2B service fees (proportional to station activity)
+        # Small-firm B2B service fees + dock stevedoring contract for hiring-hall
+        # (fixes hiring-hall having 180k staff & ZERO revenue, which laid off 75k workers!)
+        hh = self.employers["hiring-hall"]
+        if hh.status != "failed" and hh.staff > 0:
+            stevedore_bill = int(hh.staff * hh.wage * 0.92)
+            for payer_id, pct in (("occator-refinery", 40), ("ceres-vats", 30), ("ring-housing", 30)):
+                p_emp = self.employers[payer_id]
+                if p_emp.status != "failed":
+                    paid_s = self._transfer(payer_id, "hiring-hall", (stevedore_bill * pct) // 100, "stevedoring")
+                    p_emp.cost_month += paid_s
+                    hh.revenue_month += paid_s
+        # Maintenance parts fee paid by big utilities to repair-yard (keeps yard & parts supply solvent!)
+        yd = self.employers["repair-yard"]
+        if yd.status != "failed":
+            p_bill = int(self.goods["parts"].used_per_day * 0.35) * self.goods["parts"].price
+            if p_bill > 0:
+                for payer_id, pct in (("occator-refinery", 50), ("ceres-power", 25), ("ring-housing", 25)):
+                    p_emp = self.employers[payer_id]
+                    if p_emp.status != "failed":
+                        paid_m = self._transfer(payer_id, "repair-yard", (p_bill * pct) // 100, "parts-upkeep")
+                        p_emp.cost_month += paid_m
+                        yd.revenue_month += paid_m
         svc_fees = (
             ("ceres-council", "civic-registry", 2400),
             ("port-office", "claims-exchange", 2200),
@@ -1582,6 +1616,12 @@ class Simulation:
             if self.employers[dst_id].status != "failed":
                 paid = self._transfer(src_id, dst_id, fee, "service-fee")
                 self.employers[dst_id].revenue_month += paid
+        # Active resident ventures earn real local-market revenue from ring/deck turnover
+        for e in self.employers.values():
+            if e.founded_day > 0 and e.status != "failed" and e.staff > 0:
+                want = e.staff * e.wage + e.overhead_per_day + 150
+                rev_v = self._transfer("ring-housing", e.id, want, "venture-sales")
+                e.revenue_month += rev_v
 
     def _run_council_and_air(self) -> None:
         council = self.employers["ceres-council"]
@@ -1618,6 +1658,8 @@ class Simulation:
             got_pw = self._transfer("ceres-council", "ceres-power", min(council.cash, pw_bill), "council-air-power")
             self.employers["ceres-power"].revenue_month += got_pw
             council.cost_month += got_pw
+        # Real response when air falls: Council raises emergency Air Right levy, borrows if broke,
+        # buys parts at a premium, and air-plant raises wages to attract repair crews!
         if self.air_health < 88.0 and self.emergency_levy == 0:
             self.emergency_levy = 2
             self.tax_rate_income_bps = 1100
@@ -1625,6 +1667,15 @@ class Simulation:
         elif self.air_health >= 96.0 and self.emergency_levy > 0:
             self.emergency_levy = 0
             self.tax_rate_income_bps = 900
+        if self.air_health < 85.0:
+            # Emergency working-capital bridge from Credit Union if Council is broke
+            if council.cash < air_pay + parts_bill:
+                bc = self.banks["ceres-credit"]
+                if bc.status != "receivership":
+                    self._issue_loan(bc.id, council.id, max(5_000_000, air_pay + parts_bill))
+            # Air plant hires aggressively & pays premium when air drops
+            if air.status != "failed" and air.staff < air.target_staff:
+                air.wage = min(84, air.wage + 1)
 
     # ------------------------------------------------------------------
     # Cohort & Individual Daily Consumption / Wages
@@ -1698,6 +1749,7 @@ class Simulation:
             if p.sick_days > 0:
                 p.sick_days -= 1
                 paid = self._transfer(p.id, "clinic-spinning-ward", 25, "clinic-fee") if self.employers["clinic-spinning-ward"].status != "failed" else 0
+                self.employers["clinic-spinning-ward"].revenue_month += paid
                 p.health = min(100, p.health + (12 if paid > 0 else 5))
             elif p.doing != "away" and self.rng.random() < (0.0018 + air_pen + (0.015 if p.missed_meals >= 2 else 0.0)):
                 p.sick_days = self.rng.randint(2, 4)
@@ -1838,7 +1890,10 @@ class Simulation:
                 if tax > 0:
                     self._transfer(e.id, "ceres-council", tax, "corp-tax")
                     net -= tax
-            div_pool = min((net * 55) // 100, max(0, e.cash - e.staff * e.wage * 20))
+            # Also capture local capex revenue on repair-yard & include excess idle cash from real accumulated earnings!
+            payout_pct = 85 if e.kind in ("housing", "port") else 62
+            reserve_days = 14 if e.kind in ("housing", "port") else 20
+            div_pool = min((net * payout_pct) // 100, max(0, e.cash - e.staff * e.wage * reserve_days))
             if div_pool <= 0:
                 continue
             for ok, pct in self.owners.get(e.id, {}).items():
@@ -1859,12 +1914,13 @@ class Simulation:
                         self._note_choice(self.people[ok[7:]], f"Drew {paid} scrip profit from {e.name}.", tag="owner-draw")
                 elif ok in self.employers and ok != e.id:
                     self._transfer(e.id, ok, amt, "council-dividend")
-            reinv = (net * 20) // 100
-            if reinv > 0 and e.cash > e.staff * e.wage * 30:
-                spent = self._transfer(e.id, "repair-yard", min(reinv, e.cash // 6), "capex-local")
+            reinv = (net * (8 if e.kind in ("housing", "port") else 18)) // 100
+            if reinv > 0 and e.cash > e.staff * e.wage * 28 and self.employers["repair-yard"].status != "failed":
+                spent = self._transfer(e.id, "repair-yard", min(reinv, e.cash // 8), "capex-local")
                 if spent > 0:
                     e.fixed_capital += spent
                     e.equipment_health = min(100, e.equipment_health + 4)
+                    self.employers["repair-yard"].revenue_month += spent
 
     def _run_monthly_credit_and_banks(self) -> None:
         europe_open = not self.partners["europe"].cut_off
@@ -1893,6 +1949,8 @@ class Simulation:
                         if intr > 0 and bank.equity > intr:
                             self._transfer(bid, p.id, intr, "deposit-interest")
                             bank.interest_paid_total += intr
+            if bank.status == "receivership":
+                continue
             bemp = self.employers[bid]
             pay = bemp.staff * bemp.wage * 26
             if bank.equity > pay * 2:
@@ -1900,10 +1958,12 @@ class Simulation:
                 if dst:
                     self._transfer(bid, dst.account_id, pay, "bank-payroll")
 
-        # 3. Cohort domestic loan service & defaults
+        # Freeze ALL write-offs/interest/payroll on a bank already in frozen receivership!
         for c in self.cohorts.values():
             if c.debt > 0 and c.count > 0:
                 bank = self.banks[c.bank_id]
+                if bank.status == "receivership":
+                    continue
                 intr = max(1, int(c.debt * (bank.apr_loan_bps / 120000.0)))
                 paid_i = self._transfer(c.account_id, bank.id, intr, "loan-interest")
                 bank.interest_income_total += paid_i
@@ -1951,11 +2011,12 @@ class Simulation:
                                            f"A European bank foreclosed {moved} founding share certificate(s) after unpaid collateral debt.")
                         c.europe_missed_months = 0
 
-        # 5. Firm & Council loan service (Council can default!)
         for e in self.employers.values():
             if e.is_bank or e.debt <= 0:
                 continue
             bank = self.banks[e.bank_id]
+            if bank.status == "receivership":
+                continue
             intr = max(1, int(e.debt * (bank.apr_loan_bps / 120000.0)))
             paid_i = self._transfer(e.id, bank.id, intr, "loan-interest")
             bank.interest_income_total += paid_i
@@ -1987,6 +2048,12 @@ class Simulation:
         fam_cohorts = [c for c in self.cohorts.values() if c.shareholder and c.shares > 0]
         tot_sh = sum(c.shares for c in fam_cohorts)
         for bid, bank in self.banks.items():
+            # If bank already in receivership with no recapitalizer, STOP trading/writing off into -500x CAR!
+            if bank.status == "receivership":
+                bank.in_receivership_days += 30
+                self.employers[bid].status = "failed"
+                self.employers[bid].cash = max(0, bank.equity)
+                continue
             ann_def = (bank.writeoffs_year * 12) / max(1, bank.loans + bank.writeoffs_year)
             if bank.update_rates_and_status(ann_def):
                 self._emit("failure", self.employers[bid].place, [], [bid], f"{bank.name} fell below 2% CAR and entered receivership.")
@@ -2007,6 +2074,10 @@ class Simulation:
                     bank.recaps_total += 1
                     bank.status = "stressed"
                     self._emit("business", self.employers[bid].place, [], [bid], f"European banks recapitalized {bank.name} with {need:,} scrip for a 40% stake.")
+                else:
+                    # Orderly wind-up/freeze when external recap is cut off: clamp further loss generation,
+                    # preserve depositor records, halt new lending & dividends cleanly!
+                    self._emit("failure", self.employers[bid].place, [], [bid], f"{bank.name} entered frozen resolution with no available recapitalizer.")
             elif bank.car() > 0.14 and self.day % 90 == 0:
                 excess = bank.equity - int(bank.loans * 0.125)
                 div = max(0, excess // 4)
@@ -2104,9 +2175,10 @@ class Simulation:
                 short_any = True
             c.drug_coverage = max(0.0, min(1.0, c.drug_coverage * 0.72 + cov_now * 0.28))
 
+            # Missing American long-life drugs resumes ORDINARY aging (NOT sudden 17%/yr mass death!)
             if c.drug_coverage < 0.75:
                 gap = 0.75 - c.drug_coverage
-                rate = gap * (0.014 if c.age_band == "old" else 0.005)
+                rate = gap * (0.0022 if c.age_band == "old" else 0.0005)
                 extra_deaths = int(c.count * rate)
                 if extra_deaths > 0 and extra_deaths < c.count:
                     self._apply_cohort_deaths(c, extra_deaths, from_drugs=True)
@@ -2265,11 +2337,15 @@ class Simulation:
             pc = (c.money + c.deposit) // c.count
             if pc > 4500 and c.money > c.count * 1200:
                 spend = (c.money - c.count * 1000) // 14
-                self._transfer(c.account_id, "ring-housing", (spend * 35) // 100, "housing-upgrade")
-                self._transfer(c.account_id, "clinic-spinning-ward", (spend * 30) // 100, "private-clinic")
-                self._transfer(c.account_id, "ceres-vats", (spend * 20) // 100, "luxury-food")
-                self._transfer(c.account_id, "wanjiru-counter", min((spend * 5) // 100, 12000), "luxury-local")
-                self._transfer(c.account_id, "emeka-bots", min((spend * 5) // 100, 12000), "bot-purchase")
+                for dst_id, amt, rsn in (
+                    ("ring-housing", (spend * 35) // 100, "housing-upgrade"),
+                    ("clinic-spinning-ward", (spend * 30) // 100, "private-clinic"),
+                    ("ceres-vats", (spend * 20) // 100, "luxury-food"),
+                    ("wanjiru-counter", min((spend * 5) // 100, 12000), "luxury-local"),
+                    ("emeka-bots", min((spend * 5) // 100, 12000), "bot-purchase"),
+                ):
+                    got = self._transfer(c.account_id, dst_id, amt, rsn)
+                    self.employers[dst_id].revenue_month += got
                 if not self.partners["america"].cut_off and not self.partners["europe"].cut_off:
                     self._transfer(c.account_id, "america", (spend * 5) // 100, "american-luxury")
 

@@ -21,10 +21,10 @@ RING_HOME_PLACE = {
 }
 
 RENT_BY_RING = {
-    "company-decks": 17,
-    "inner": 14,
-    "middle": 29,
-    "outer": 80,
+    "company-decks": 10,
+    "inner": 11,
+    "middle": 18,
+    "outer": 46,
 }
 
 TRADE_TO_EMPLOYER = {
