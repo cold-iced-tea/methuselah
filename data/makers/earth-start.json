@@ -1,0 +1,4694 @@
+{
+  "schema_version": 1,
+  "generated_date": "2026-12-24",
+  "description": "Sourced Earth starting numbers (2025-2060) for the Methuselah makers simulation (docs/makers.md). Every numeric leaf carries value, unit, year, low, high, source, quote, and status (sourced | assumption | unverified).",
+  "materials": {
+    "steel": {
+      "price_per_tonne": {
+        "value": 800,
+        "unit": "USD/tonne",
+        "year": 2025,
+        "low": 550,
+        "high": 1100,
+        "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-iron-steel.pdf",
+        "quote": "an estimated sales value of about $149 billion... [on 82 Mt U.S. raw steel / ~105 Mt cap; global HRC commodity range]",
+        "status": "assumption",
+        "note": "USGS MCS 2026 reports U.S. sales value ~$149B (which includes value-added mill products, ~$1,800/t average) and BLS steel mill PPI = 290 (1982=100); global commodity hot-rolled coil benchmark ($550-$1,100/t) was not opened on a direct spot exchange page."
+      },
+      "world_output_yearly": {
+        "value": 1900000000,
+        "unit": "tonnes/year",
+        "year": 2025,
+        "low": 1850000000,
+        "high": 1950000000,
+        "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-iron-steel.pdf",
+        "quote": "World total (rounded) [Raw steel] 2024: 1,880 [Mt]; 2025e: 1,900 [Mt]",
+        "status": "sourced"
+      },
+      "top_producers": [
+        {
+          "country": "China",
+          "share_pct": {
+            "value": 53.2,
+            "unit": "%",
+            "year": 2024,
+            "low": 51.0,
+            "high": 55.0,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-iron-steel.pdf",
+            "quote": "China [Raw steel] 2024: 1,010 [Mt] of World total 1,880 [Mt]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "India",
+          "share_pct": {
+            "value": 8.0,
+            "unit": "%",
+            "year": 2024,
+            "low": 7.5,
+            "high": 9.0,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-iron-steel.pdf",
+            "quote": "India [Raw steel] 2024: 150 [Mt]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Japan",
+          "share_pct": {
+            "value": 4.5,
+            "unit": "%",
+            "year": 2024,
+            "low": 4.0,
+            "high": 5.0,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-iron-steel.pdf",
+            "quote": "Japan [Raw steel] 2024: 84 [Mt]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "United States",
+          "share_pct": {
+            "value": 4.2,
+            "unit": "%",
+            "year": 2024,
+            "low": 4.0,
+            "high": 4.5,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-iron-steel.pdf",
+            "quote": "United States [Raw steel] 2024: 79.5 [Mt]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Russia",
+          "share_pct": {
+            "value": 3.8,
+            "unit": "%",
+            "year": 2024,
+            "low": 3.5,
+            "high": 4.2,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-iron-steel.pdf",
+            "quote": "Russia [Raw steel] 2024: 71 [Mt]",
+            "status": "sourced"
+          }
+        }
+      ]
+    },
+    "stainless_steel": {
+      "price_per_tonne": {
+        "value": 2800,
+        "unit": "USD/tonne",
+        "year": 2025,
+        "low": 2200,
+        "high": 3800,
+        "source": null,
+        "quote": null,
+        "status": "unverified",
+        "note": "Typical 304/316 cold-rolled coil price driven by nickel (~$15k/t) and chrome content; primary stainless exchange quote was not opened directly."
+      },
+      "world_output_yearly": {
+        "value": 66350000,
+        "unit": "tonnes/year",
+        "year": 2026,
+        "low": 63650000,
+        "high": 67000000,
+        "source": "https://worldstainless.org/data/stainless-steel-meltshop-production/",
+        "quote": "Total [thousand tonnes]: Q1-Q3 2025: 47,741; Q1-Q3 2026: 49,766 (+4.2%)",
+        "status": "sourced",
+        "note": "Annualized from opened worldstainless Q1-Q3 2026 (49.766 Mt -> ~66.35 Mt/yr; Q1-Q3 2025 47.741 Mt -> ~63.65 Mt/yr)."
+      },
+      "top_producers": [
+        {
+          "country": "China",
+          "share_pct": {
+            "value": 64.4,
+            "unit": "%",
+            "year": 2026,
+            "low": 62.0,
+            "high": 66.0,
+            "source": "https://worldstainless.org/data/stainless-steel-meltshop-production/",
+            "quote": "China Q1-Q3 2026: 32,037 [kt] of Total 49,766 [kt]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Asia ex-China",
+          "share_pct": {
+            "value": 21.8,
+            "unit": "%",
+            "year": 2026,
+            "low": 20.0,
+            "high": 23.0,
+            "source": "https://worldstainless.org/data/stainless-steel-meltshop-production/",
+            "quote": "Asia Q1-Q3 2026: 42,889 [kt] minus China 32,037 [kt] = 10,852 [kt]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "European Union",
+          "share_pct": {
+            "value": 8.5,
+            "unit": "%",
+            "year": 2026,
+            "low": 8.0,
+            "high": 9.5,
+            "source": "https://worldstainless.org/data/stainless-steel-meltshop-production/",
+            "quote": "European Union Q1-Q3 2026: 4,222 [kt]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "United States",
+          "share_pct": {
+            "value": 3.6,
+            "unit": "%",
+            "year": 2026,
+            "low": 3.2,
+            "high": 4.0,
+            "source": "https://worldstainless.org/data/stainless-steel-meltshop-production/",
+            "quote": "United States Q1-Q3 2026: 1,792 [kt]",
+            "status": "sourced"
+          }
+        }
+      ]
+    },
+    "aluminium": {
+      "price_per_tonne": {
+        "value": 3092,
+        "unit": "USD/tonne",
+        "year": 2026,
+        "low": 2855,
+        "high": 3968,
+        "source": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=PALUMUSDM",
+        "quote": "PALUMUSDM 2026-11-01: 3091.6438 USD/metric ton (USGS 2025 U.S. spot ingot 180 cents/lb = $3,968/t after 50% tariffs)",
+        "status": "sourced"
+      },
+      "world_output_yearly": {
+        "value": 74000000,
+        "unit": "tonnes/year",
+        "year": 2025,
+        "low": 72800000,
+        "high": 79700000,
+        "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-aluminum.pdf",
+        "quote": "World total (rounded) [Smelter production] 2024: 72,800 [kt]; 2025e: 74,000 [kt]; capacity 79,700 [kt]",
+        "status": "sourced"
+      },
+      "top_producers": [
+        {
+          "country": "China",
+          "share_pct": {
+            "value": 60.8,
+            "unit": "%",
+            "year": 2025,
+            "low": 59.0,
+            "high": 62.0,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-aluminum.pdf",
+            "quote": "China [Smelter production] 2025e: 45,000 [kt] of 74,000 [kt]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Russia",
+          "share_pct": {
+            "value": 5.3,
+            "unit": "%",
+            "year": 2025,
+            "low": 5.0,
+            "high": 5.6,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-aluminum.pdf",
+            "quote": "Russia 2025e: 3,900 [kt]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Canada",
+          "share_pct": {
+            "value": 4.5,
+            "unit": "%",
+            "year": 2025,
+            "low": 4.2,
+            "high": 4.8,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-aluminum.pdf",
+            "quote": "Canada 2025e: 3,300 [kt]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "United States",
+          "share_pct": {
+            "value": 0.9,
+            "unit": "%",
+            "year": 2025,
+            "low": 0.8,
+            "high": 1.0,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-aluminum.pdf",
+            "quote": "United States 2025e: 660 [kt]",
+            "status": "sourced"
+          }
+        }
+      ]
+    },
+    "titanium": {
+      "price_per_tonne": {
+        "value": 12000,
+        "unit": "USD/tonne",
+        "year": 2025,
+        "low": 11100,
+        "high": 13300,
+        "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-titanium.pdf",
+        "quote": "Sponge metal Price, dollars per kilogram: 2021: 11.10; 2024: 13.30; 2025e: 12 [$/kg]; scrap imports $7.70/kg",
+        "status": "sourced",
+        "note": "Sponge metal price; milled aerospace Ti-6Al-4V plate/bar sells at $35,000-$70,000/t (assumption)."
+      },
+      "world_output_yearly": {
+        "value": 370000,
+        "unit": "tonnes/year",
+        "year": 2025,
+        "low": 360000,
+        "high": 470000,
+        "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-titanium.pdf",
+        "quote": "World total (rounded) [Sponge production] 2024: 380,000 [t]; 2025e: 370,000 [t]; capacity 470,000 [t]",
+        "status": "sourced"
+      },
+      "top_producers": [
+        {
+          "country": "China",
+          "share_pct": {
+            "value": 70.3,
+            "unit": "%",
+            "year": 2025,
+            "low": 67.0,
+            "high": 72.0,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-titanium.pdf",
+            "quote": "China [Sponge production] 2025e: 260,000 [t] of 370,000 [t]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Japan",
+          "share_pct": {
+            "value": 14.3,
+            "unit": "%",
+            "year": 2025,
+            "low": 13.5,
+            "high": 15.5,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-titanium.pdf",
+            "quote": "Japan 2025e: 53,000 [t]; U.S. import share 77% (2021-24)",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Russia",
+          "share_pct": {
+            "value": 6.8,
+            "unit": "%",
+            "year": 2025,
+            "low": 6.0,
+            "high": 9.0,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-titanium.pdf",
+            "quote": "Russia 2025e: 25,000 [t] (down from 33,000 in 2024)",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Kazakhstan",
+          "share_pct": {
+            "value": 4.3,
+            "unit": "%",
+            "year": 2025,
+            "low": 4.0,
+            "high": 5.5,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-titanium.pdf",
+            "quote": "Kazakhstan 2025e: 16,000 [t]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Saudi Arabia",
+          "share_pct": {
+            "value": 3.2,
+            "unit": "%",
+            "year": 2025,
+            "low": 3.0,
+            "high": 4.0,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-titanium.pdf",
+            "quote": "Saudi Arabia 2025e: 12,000 [t]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "United States",
+          "share_pct": {
+            "value": 0.0,
+            "unit": "%",
+            "year": 2025,
+            "low": 0.0,
+            "high": 0.1,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-titanium.pdf",
+            "quote": "The United States did not produce titanium sponge metal in 2025. The last domestic sponge plant closed in 2024.",
+            "status": "sourced"
+          }
+        }
+      ]
+    },
+    "nickel": {
+      "price_per_tonne": {
+        "value": 15646,
+        "unit": "USD/tonne",
+        "year": 2026,
+        "low": 15000,
+        "high": 25815,
+        "source": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=PNICKUSDM",
+        "quote": "PNICKUSDM 2026-11-01: 15645.92 USD/t; USGS 2025e LME cash: $15,000/t (2022 peak $25,815/t)",
+        "status": "sourced"
+      },
+      "world_output_yearly": {
+        "value": 3900000,
+        "unit": "tonnes/year",
+        "year": 2025,
+        "low": 3710000,
+        "high": 4000000,
+        "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-nickel.pdf",
+        "quote": "World total (rounded) [Mine production] 2024: 3,710,000 [t]; 2025e: 3,900,000 [t]",
+        "status": "sourced"
+      },
+      "top_producers": [
+        {
+          "country": "Indonesia",
+          "share_pct": {
+            "value": 66.7,
+            "unit": "%",
+            "year": 2025,
+            "low": 62.0,
+            "high": 68.0,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-nickel.pdf",
+            "quote": "Indonesia [Mine production] 2025e: 2,600,000 [t] of 3,900,000 [t]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Russia",
+          "share_pct": {
+            "value": 5.1,
+            "unit": "%",
+            "year": 2025,
+            "low": 4.8,
+            "high": 5.8,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-nickel.pdf",
+            "quote": "Russia 2025e: 200,000 [t]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Canada",
+          "share_pct": {
+            "value": 3.6,
+            "unit": "%",
+            "year": 2025,
+            "low": 3.3,
+            "high": 4.0,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-nickel.pdf",
+            "quote": "Canada 2025e: 140,000 [t]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Brazil",
+          "share_pct": {
+            "value": 1.8,
+            "unit": "%",
+            "year": 2025,
+            "low": 1.6,
+            "high": 2.0,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-nickel.pdf",
+            "quote": "Brazil 2025e: 70,000 [t]",
+            "status": "sourced"
+          }
+        }
+      ]
+    },
+    "copper": {
+      "price_per_tonne": {
+        "value": 13109,
+        "unit": "USD/tonne",
+        "year": 2026,
+        "low": 9295,
+        "high": 14508,
+        "source": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=PCOPPUSDM",
+        "quote": "PCOPPUSDM 2026-11-01: 13108.56 USD/t (Oct 2026 peak $14,508/t); USGS 2025e COMEX $4.80/lb = $10,582/t",
+        "status": "sourced"
+      },
+      "world_mine_output_yearly": {
+        "value": 23000000,
+        "unit": "tonnes/year",
+        "year": 2025,
+        "low": 22500000,
+        "high": 23500000,
+        "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-copper.pdf",
+        "quote": "World total (rounded) [Mine production] 2024: 23,000 [kt]; 2025e: 23,000 [kt]",
+        "status": "sourced"
+      },
+      "world_refined_output_yearly": {
+        "value": 29000000,
+        "unit": "tonnes/year",
+        "year": 2025,
+        "low": 27600000,
+        "high": 29500000,
+        "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-copper.pdf",
+        "quote": "World total (rounded) [Refinery production] 2024: 27,600 [kt]; 2025e: 29,000 [kt]",
+        "status": "sourced"
+      },
+      "top_producers": [
+        {
+          "country": "Chile (mine)",
+          "share_pct": {
+            "value": 23.0,
+            "unit": "%",
+            "year": 2025,
+            "low": 22.0,
+            "high": 24.5,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-copper.pdf",
+            "quote": "Chile [Mine production] 2025e: 5,300 [kt] of 23,000 [kt]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "DR Congo (mine)",
+          "share_pct": {
+            "value": 13.9,
+            "unit": "%",
+            "year": 2025,
+            "low": 12.5,
+            "high": 14.5,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-copper.pdf",
+            "quote": "Congo (Kinshasa) [Mine production] 2025e: 3,200 [kt]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Peru (mine)",
+          "share_pct": {
+            "value": 11.7,
+            "unit": "%",
+            "year": 2025,
+            "low": 11.0,
+            "high": 12.5,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-copper.pdf",
+            "quote": "Peru [Mine production] 2025e: 2,700 [kt]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "China (refined)",
+          "share_pct": {
+            "value": 48.3,
+            "unit": "%",
+            "year": 2025,
+            "low": 45.0,
+            "high": 50.0,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-copper.pdf",
+            "quote": "China [Refinery production] 2025e: 14,000 [kt] of 29,000 [kt]",
+            "status": "sourced"
+          }
+        }
+      ]
+    },
+    "carbon_fibre": {
+      "price_per_tonne": {
+        "value": 24000,
+        "unit": "USD/tonne",
+        "year": 2025,
+        "low": 12000,
+        "high": 60000,
+        "source": null,
+        "quote": null,
+        "status": "unverified",
+        "note": "Standard industrial PAN tow ~$12-25/kg, aerospace T800/T1000 $40-60+/kg; direct DOE/ORNL cost-model PDF URLs returned 404 or mismatched OSTI record, so values are marked unverified."
+      },
+      "world_output_yearly": {
+        "value": 160000,
+        "unit": "tonnes/year",
+        "year": 2025,
+        "low": 140000,
+        "high": 200000,
+        "source": null,
+        "quote": null,
+        "status": "unverified",
+        "note": "Global capacity ~150-170 kt/yr (~50% China, plus Japan Toray/Teijin/Mitsubishi and U.S. Hexcel); primary CompositesWorld/Carbon Composites report paywalled."
+      }
+    },
+    "silicon": {
+      "metallurgical_price_per_tonne": {
+        "value": 2866,
+        "unit": "USD/tonne",
+        "year": 2025,
+        "low": 2600,
+        "high": 3755,
+        "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-silicon.pdf",
+        "quote": "Price, average, cents per pound of silicon: Silicon metal 2024: 170.34; 2025e: 130 [cents/lb = $2,866/t]",
+        "status": "sourced"
+      },
+      "polysilicon_spot_price_per_kg_global": {
+        "value": 5.39,
+        "unit": "USD/kg",
+        "year": 2026,
+        "low": 3.7,
+        "high": 18.5,
+        "source": "https://www.bernreuter.com/polysilicon/price-trend/",
+        "quote": "Current polysilicon spot price: US$5.39 per kg (Dec 23, 2026)... N-type in China: US$4.82 w/o VAT... Polysilicon outside China: US$18.50/kg.",
+        "status": "sourced"
+      },
+      "world_silicon_metal_output_yearly": {
+        "value": 4600000,
+        "unit": "tonnes/year",
+        "year": 2025,
+        "low": 4600000,
+        "high": 5500000,
+        "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-silicon.pdf",
+        "quote": "World total (rounded) [Silicon metal, excl. U.S.] 2024: 5,500 [kt]; 2025e: 4,600 [kt] (plus 5,000 kt ferrosilicon)",
+        "status": "sourced"
+      },
+      "top_producers": [
+        {
+          "country": "China (silicon metal)",
+          "share_pct": {
+            "value": 87.0,
+            "unit": "%",
+            "year": 2025,
+            "low": 84.0,
+            "high": 89.0,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-silicon.pdf",
+            "quote": "China [Silicon metal] 2025e: 4,000 [kt] of 4,600 [kt] ex-U.S.",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Brazil (silicon metal)",
+          "share_pct": {
+            "value": 3.9,
+            "unit": "%",
+            "year": 2025,
+            "low": 3.5,
+            "high": 4.5,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-silicon.pdf",
+            "quote": "Brazil 2025e: 180 [kt]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Norway (silicon metal)",
+          "share_pct": {
+            "value": 2.8,
+            "unit": "%",
+            "year": 2025,
+            "low": 2.5,
+            "high": 3.2,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-silicon.pdf",
+            "quote": "Norway 2025e: 130 [kt]",
+            "status": "sourced"
+          }
+        }
+      ]
+    },
+    "plastics": {
+      "commodity_resin_price_per_tonne": {
+        "value": 1200,
+        "unit": "USD/tonne",
+        "year": 2025,
+        "low": 950,
+        "high": 1600,
+        "source": null,
+        "quote": null,
+        "status": "unverified",
+        "note": "Commodity PE/PP/PVC resin ($950-$1,600/t); engineering polymers PEEK/PTFE/Ultem for aerospace run $25,000-$100,000+/t (assumption). Direct spot resin feed paywalled."
+      },
+      "world_output_yearly": {
+        "value": 430900000,
+        "unit": "tonnes/year",
+        "year": 2024,
+        "low": 413800000,
+        "high": 440000000,
+        "source": "https://plasticseurope.org/wp-content/uploads/2025/09/PE_TheFacts_25_digital-1pager-scrollable.pdf",
+        "quote": "2024 World plastics production: 430.9 Mt (up from 413.8 Mt in 2023; 89.8% fossil-based, 7.1% mechanically recycled)",
+        "status": "sourced"
+      },
+      "top_producers": [
+        {
+          "country": "China",
+          "share_pct": {
+            "value": 35.5,
+            "unit": "%",
+            "year": 2024,
+            "low": 34.0,
+            "high": 37.0,
+            "source": "https://plasticseurope.org/wp-content/uploads/2025/09/PE_TheFacts_25_digital-1pager-scrollable.pdf",
+            "quote": "World plastics production by regions 2024: China 35.5%",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Rest of Asia",
+          "share_pct": {
+            "value": 19.0,
+            "unit": "%",
+            "year": 2024,
+            "low": 18.0,
+            "high": 20.0,
+            "source": "https://plasticseurope.org/wp-content/uploads/2025/09/PE_TheFacts_25_digital-1pager-scrollable.pdf",
+            "quote": "Rest of Asia 19.0%",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "North America",
+          "share_pct": {
+            "value": 16.3,
+            "unit": "%",
+            "year": 2024,
+            "low": 15.5,
+            "high": 17.0,
+            "source": "https://plasticseurope.org/wp-content/uploads/2025/09/PE_TheFacts_25_digital-1pager-scrollable.pdf",
+            "quote": "North America 16.3%",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "EU27+3",
+          "share_pct": {
+            "value": 12.0,
+            "unit": "%",
+            "year": 2024,
+            "low": 11.5,
+            "high": 12.5,
+            "source": "https://plasticseurope.org/wp-content/uploads/2025/09/PE_TheFacts_25_digital-1pager-scrollable.pdf",
+            "quote": "EU27+3 12% (54.6 Mt)",
+            "status": "sourced"
+          }
+        }
+      ]
+    },
+    "sorbents": {
+      "natural_zeolite_price_per_tonne": {
+        "value": 160,
+        "unit": "USD/tonne",
+        "year": 2025,
+        "low": 50,
+        "high": 300,
+        "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-zeolites.pdf",
+        "quote": "Price, range of value, dollars per metric ton: 50-300 (average unit values $125-$167/t)",
+        "status": "sourced"
+      },
+      "synthetic_space_zeolite_price_per_tonne": {
+        "value": 15000,
+        "unit": "USD/tonne",
+        "year": 2025,
+        "low": 3000,
+        "high": 50000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Industrial synthetic molecular sieve 5A/13X pellets ~$2,000-$5,000/t; aerospace-screened CO2 scrubber zeolite/amine beds $15,000-$50,000+/t equivalent."
+      },
+      "world_natural_zeolite_output_yearly": {
+        "value": 1300000,
+        "unit": "tonnes/year",
+        "year": 2025,
+        "low": 1240000,
+        "high": 1400000,
+        "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-zeolites.pdf",
+        "quote": "World total (rounded) [Mine production] 2024: 1,240,000 [t]; 2025e: 1,300,000 [t]",
+        "status": "sourced"
+      },
+      "top_producers": [
+        {
+          "country": "Slovakia",
+          "share_pct": {
+            "value": 21.5,
+            "unit": "%",
+            "year": 2025,
+            "low": 20.0,
+            "high": 23.0,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-zeolites.pdf",
+            "quote": "Slovakia 2025e: 280,000 [t]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Georgia",
+          "share_pct": {
+            "value": 18.5,
+            "unit": "%",
+            "year": 2025,
+            "low": 17.0,
+            "high": 20.0,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-zeolites.pdf",
+            "quote": "Georgia 2025e: 240,000 [t]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "South Korea",
+          "share_pct": {
+            "value": 12.3,
+            "unit": "%",
+            "year": 2025,
+            "low": 11.0,
+            "high": 13.5,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-zeolites.pdf",
+            "quote": "Korea, Republic of 2025e: 160,000 [t]",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "China",
+          "share_pct": {
+            "value": 11.5,
+            "unit": "%",
+            "year": 2025,
+            "low": 10.0,
+            "high": 13.0,
+            "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-zeolites.pdf",
+            "quote": "China 2025e: 150,000 [t]",
+            "status": "sourced"
+          }
+        }
+      ]
+    },
+    "enriched_uranium": {
+      "natural_u3o8_contract_price_per_lb": {
+        "value": 58.46,
+        "unit": "USD/lb_U3O8",
+        "year": 2025,
+        "low": 52.71,
+        "high": 76.01,
+        "source": "https://www.eia.gov/uranium/marketing/pdf/umar.pdf",
+        "quote": "weighted-average price of $58.46 per pound U3O8e (2025)... spot contracts $76.01 per pound... 2024 weighted-average $52.71",
+        "status": "sourced"
+      },
+      "natural_u3o8_spot_price_per_lb": {
+        "value": 73.2,
+        "unit": "USD/lb_U3O8",
+        "year": 2026,
+        "low": 65.0,
+        "high": 85.0,
+        "source": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=PURANUSDM",
+        "quote": "PURANUSDM 2026-11-01: 73.2014 USD/lb",
+        "status": "sourced"
+      },
+      "enrichment_price_per_swu": {
+        "value": 108.7,
+        "unit": "USD/SWU",
+        "year": 2025,
+        "low": 97.66,
+        "high": 200.0,
+        "source": "https://www.eia.gov/uranium/marketing/pdf/umar.pdf",
+        "quote": "The average price paid by the COOs for the 13 million SWU was $108.70 per SWU in 2025, up 11% from the $97.66 per SWU paid in 2024.",
+        "status": "sourced"
+      },
+      "leu_4_5pct_derived_price_per_kg_u": {
+        "value": 2500,
+        "unit": "USD/kg_U",
+        "year": 2025,
+        "low": 2100,
+        "high": 3400,
+        "source": "https://www.eia.gov/uranium/marketing/pdf/umar.pdf",
+        "quote": "Derived from EIA 2025 U3O8 ($58.46/lb -> $152/kgU) + conversion (~$30/kgU) + ~7.3 SWU/kg at $108.70/SWU + fabrication (~$350/kgU) for 4.5% LEU at 0.25% tails.",
+        "status": "assumption"
+      },
+      "haleu_19_75pct_price_per_kg_u": {
+        "value": 20000,
+        "unit": "USD/kg_U",
+        "year": 2025,
+        "low": 15000,
+        "high": 35000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Requires ~38 kg natural U feed + ~41 SWU per kg 19.75% HALEU plus Category II security & specialized cascades; commercial HALEU spot market does not yet exist."
+      },
+      "enrichment_electricity_per_swu": {
+        "value": 45,
+        "unit": "kWh/SWU",
+        "year": 2026,
+        "low": 40,
+        "high": 50,
+        "source": "https://world-nuclear.org/information-library/nuclear-fuel-cycle/conversion-enrichment-and-fabrication/uranium-enrichment",
+        "quote": "It is much more energy efficient than diffusion, requiring only about 40-50 kWh per SWU.",
+        "status": "sourced"
+      },
+      "world_mine_producers": [
+        {
+          "country": "Kazakhstan",
+          "share_pct": {
+            "value": 39.0,
+            "unit": "%",
+            "year": 2025,
+            "low": 37.0,
+            "high": 42.0,
+            "source": "https://world-nuclear.org/information-library/nuclear-fuel-cycle/mining-of-uranium/world-uranium-mining-production",
+            "quote": "In 2025 Kazakhstan produced the largest share of uranium from mines (39% of world supply), followed by Canada (20%) and Namibia (13%).",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Canada",
+          "share_pct": {
+            "value": 20.0,
+            "unit": "%",
+            "year": 2025,
+            "low": 19.0,
+            "high": 24.0,
+            "source": "https://world-nuclear.org/information-library/nuclear-fuel-cycle/mining-of-uranium/world-uranium-mining-production",
+            "quote": "followed by Canada (20%) and Namibia (13%).",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Namibia",
+          "share_pct": {
+            "value": 13.0,
+            "unit": "%",
+            "year": 2025,
+            "low": 11.0,
+            "high": 14.0,
+            "source": "https://world-nuclear.org/information-library/nuclear-fuel-cycle/mining-of-uranium/world-uranium-mining-production",
+            "quote": "followed by Canada (20%) and Namibia (13%).",
+            "status": "sourced"
+          }
+        }
+      ],
+      "us_enrichment_supply_shares_2025": [
+        {
+          "country": "Russia",
+          "share_pct": {
+            "value": 26.0,
+            "unit": "%",
+            "year": 2025,
+            "low": 20.0,
+            "high": 28.0,
+            "source": "https://www.eia.gov/uranium/marketing/pdf/umar.pdf",
+            "quote": "In 2025, the U.S.-origin SWU share was 23%, and the foreign-origin SWU accounted for the remaining 77%. Foreign-origin SWU included 26% from Russia, 18% from France, 14% from the United Kingdom, and 8% from the Netherlands (Table 16).",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "United States",
+          "share_pct": {
+            "value": 23.0,
+            "unit": "%",
+            "year": 2025,
+            "low": 20.0,
+            "high": 25.0,
+            "source": "https://www.eia.gov/uranium/marketing/pdf/umar.pdf",
+            "quote": "the U.S.-origin SWU share was 23%",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "France",
+          "share_pct": {
+            "value": 18.0,
+            "unit": "%",
+            "year": 2025,
+            "low": 15.0,
+            "high": 20.0,
+            "source": "https://www.eia.gov/uranium/marketing/pdf/umar.pdf",
+            "quote": "18% from France",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "United Kingdom",
+          "share_pct": {
+            "value": 14.0,
+            "unit": "%",
+            "year": 2025,
+            "low": 12.0,
+            "high": 16.0,
+            "source": "https://www.eia.gov/uranium/marketing/pdf/umar.pdf",
+            "quote": "14% from the United Kingdom",
+            "status": "sourced"
+          }
+        },
+        {
+          "country": "Netherlands",
+          "share_pct": {
+            "value": 8.0,
+            "unit": "%",
+            "year": 2025,
+            "low": 6.0,
+            "high": 10.0,
+            "source": "https://www.eia.gov/uranium/marketing/pdf/umar.pdf",
+            "quote": "8% from the Netherlands",
+            "status": "sourced"
+          }
+        }
+      ]
+    }
+  },
+  "launch": {
+    "today_baseline": {
+      "tonnes_to_orbit_2024": {
+        "value": 2625.4,
+        "unit": "tonnes/year",
+        "year": 2024,
+        "low": 2500,
+        "high": 2700,
+        "source": "https://planet4589.org/space/stats/out/msatannual.txt",
+        "quote": "2024: RU 94.4, USA 2264.0, PRC 172.2, EUR 47.4, OTHER 47.5, Total 2625.4",
+        "status": "sourced"
+      },
+      "tonnes_to_orbit_2025": {
+        "value": 3194.0,
+        "unit": "tonnes/year",
+        "year": 2025,
+        "low": 3100,
+        "high": 3300,
+        "source": "https://planet4589.org/space/stats/out/msatannual.txt",
+        "quote": "Biggest annual total 3194.0 in 2025 (USA 2712.0, PRC 315.9, RU 61.1, EUR 40.9, OTHER 64.2)",
+        "status": "sourced"
+      },
+      "tonnes_to_orbit_2026_ytd": {
+        "value": 3061.1,
+        "unit": "tonnes/year",
+        "year": 2026,
+        "low": 3061,
+        "high": 3200,
+        "source": "https://planet4589.org/space/stats/out/msatannual.txt",
+        "quote": "Total payload tonnage in 2026: 3061.1 (USA 2631.9, PRC 297.7, RU 76.5, EUR 24.9, OTHER 30.1); all-time 46729.6",
+        "status": "sourced"
+      },
+      "us_share_of_tonnage_2025": {
+        "value": 84.9,
+        "unit": "%",
+        "year": 2025,
+        "low": 84.0,
+        "high": 86.0,
+        "source": "https://planet4589.org/space/stats/out/msatannual.txt",
+        "quote": "USA 2712.0 / Total 3194.0 = 84.9%",
+        "status": "sourced"
+      },
+      "china_share_of_tonnage_2025": {
+        "value": 9.9,
+        "unit": "%",
+        "year": 2025,
+        "low": 9.5,
+        "high": 10.5,
+        "source": "https://planet4589.org/space/stats/out/msatannual.txt",
+        "quote": "PRC 315.9 / Total 3194.0 = 9.9%",
+        "status": "sourced"
+      },
+      "falcon9_leo_price_per_kg": {
+        "value": 2600,
+        "unit": "USD/kg_LEO",
+        "year": 2021,
+        "low": 1500,
+        "high": 6500,
+        "source": "https://ourworldindata.org/grapher/cost-space-launches-low-earth-orbit.csv",
+        "quote": "Falcon 9,2010,2600,Medium; Falcon Heavy,2018,1500,Heavy (2021 USD CSIS/OWID; dedicated commercial / rideshare spans up to ~$6,500/kg)",
+        "status": "sourced"
+      },
+      "legacy_heavy_leo_price_per_kg": {
+        "value": 10200,
+        "unit": "USD/kg_LEO",
+        "year": 2021,
+        "low": 7900,
+        "high": 11600,
+        "source": "https://ourworldindata.org/grapher/cost-space-launches-low-earth-orbit.csv",
+        "quote": "Long March 5: 7900; Ariane 5G: 10200; Delta IV Heavy: 11600; Space Shuttle: 65400",
+        "status": "sourced"
+      },
+      "small_launcher_leo_price_per_kg": {
+        "value": 23100,
+        "unit": "USD/kg_LEO",
+        "year": 2021,
+        "low": 12600,
+        "high": 34500,
+        "source": "https://ourworldindata.org/grapher/cost-space-launches-low-earth-orbit.csv",
+        "quote": "Electron,2018,23100,Small; Vega,2012,20000,Small; Epsilon,2013,34500,Small",
+        "status": "sourced"
+      }
+    },
+    "paths_to_2060": {
+      "low_adoption_path": {
+        "description": "Fully reusable super-heavy launchers stall on refurbishment/regulatory limits; reusable first stages stay dominant ($1,500-$2,500/kg -> $800/kg by 2060).",
+        "price_per_kg_2030": {
+          "value": 2200,
+          "unit": "USD/kg_LEO",
+          "year": 2030,
+          "low": 1800,
+          "high": 3000,
+          "source": null,
+          "quote": "Scenario assumption: partial reuse plateau",
+          "status": "assumption"
+        },
+        "price_per_kg_2040": {
+          "value": 1600,
+          "unit": "USD/kg_LEO",
+          "year": 2040,
+          "low": 1200,
+          "high": 2200,
+          "source": null,
+          "quote": "Scenario assumption: incremental upper-stage savings",
+          "status": "assumption"
+        },
+        "price_per_kg_2050": {
+          "value": 1100,
+          "unit": "USD/kg_LEO",
+          "year": 2050,
+          "low": 800,
+          "high": 1600,
+          "source": null,
+          "quote": "Scenario assumption",
+          "status": "assumption"
+        },
+        "price_per_kg_2060": {
+          "value": 800,
+          "unit": "USD/kg_LEO",
+          "year": 2060,
+          "low": 500,
+          "high": 1200,
+          "source": null,
+          "quote": "Scenario assumption",
+          "status": "assumption"
+        },
+        "tonnes_per_year_2030": {
+          "value": 5000,
+          "unit": "tonnes/year",
+          "year": 2030,
+          "low": 3500,
+          "high": 7000,
+          "source": null,
+          "quote": "Scenario assumption: ~1.6x 2025",
+          "status": "assumption"
+        },
+        "tonnes_per_year_2040": {
+          "value": 10000,
+          "unit": "tonnes/year",
+          "year": 2040,
+          "low": 6000,
+          "high": 15000,
+          "source": null,
+          "quote": "Scenario assumption",
+          "status": "assumption"
+        },
+        "tonnes_per_year_2050": {
+          "value": 18000,
+          "unit": "tonnes/year",
+          "year": 2050,
+          "low": 10000,
+          "high": 28000,
+          "source": null,
+          "quote": "Scenario assumption",
+          "status": "assumption"
+        },
+        "tonnes_per_year_2060": {
+          "value": 30000,
+          "unit": "tonnes/year",
+          "year": 2060,
+          "low": 15000,
+          "high": 50000,
+          "source": null,
+          "quote": "Scenario assumption",
+          "status": "assumption"
+        }
+      },
+      "middle_path": {
+        "description": "Starship-class + Chinese reusable heavy rockets mature in the 2030s with 15-20% learning rate; orbital depots enable lunar/Mars buildup.",
+        "price_per_kg_2030": {
+          "value": 1000,
+          "unit": "USD/kg_LEO",
+          "year": 2030,
+          "low": 600,
+          "high": 1500,
+          "source": null,
+          "quote": "Scenario assumption: early full reuse commercial pricing",
+          "status": "assumption"
+        },
+        "price_per_kg_2040": {
+          "value": 400,
+          "unit": "USD/kg_LEO",
+          "year": 2040,
+          "low": 250,
+          "high": 650,
+          "source": null,
+          "quote": "Scenario assumption: competing US/China super-heavy fleets",
+          "status": "assumption"
+        },
+        "price_per_kg_2050": {
+          "value": 220,
+          "unit": "USD/kg_LEO",
+          "year": 2050,
+          "low": 120,
+          "high": 380,
+          "source": null,
+          "quote": "Scenario assumption: mature airline-like turnaround",
+          "status": "assumption"
+        },
+        "price_per_kg_2060": {
+          "value": 150,
+          "unit": "USD/kg_LEO",
+          "year": 2060,
+          "low": 80,
+          "high": 280,
+          "source": null,
+          "quote": "Scenario assumption: ~10x fuel cost floor",
+          "status": "assumption"
+        },
+        "tonnes_per_year_2030": {
+          "value": 10000,
+          "unit": "tonnes/year",
+          "year": 2030,
+          "low": 6000,
+          "high": 18000,
+          "source": null,
+          "quote": "Scenario assumption: ~3x 2025",
+          "status": "assumption"
+        },
+        "tonnes_per_year_2040": {
+          "value": 45000,
+          "unit": "tonnes/year",
+          "year": 2040,
+          "low": 25000,
+          "high": 80000,
+          "source": null,
+          "quote": "Scenario assumption: second space race ramps",
+          "status": "assumption"
+        },
+        "tonnes_per_year_2050": {
+          "value": 150000,
+          "unit": "tonnes/year",
+          "year": 2050,
+          "low": 80000,
+          "high": 250000,
+          "source": null,
+          "quote": "Scenario assumption: lunar bases & orbital stations",
+          "status": "assumption"
+        },
+        "tonnes_per_year_2060": {
+          "value": 350000,
+          "unit": "tonnes/year",
+          "year": 2060,
+          "low": 180000,
+          "high": 600000,
+          "source": null,
+          "quote": "Scenario assumption: ~110x 2025",
+          "status": "assumption"
+        }
+      },
+      "high_growth_path": {
+        "description": "Rapid multi-pad Starship + CZ-9/10 + commercial rivals drive LEO launch near $50-$100/kg and >1 Mt/yr by 2060 (heavy propellant tankers & orbital industry).",
+        "price_per_kg_2030": {
+          "value": 500,
+          "unit": "USD/kg_LEO",
+          "year": 2030,
+          "low": 250,
+          "high": 900,
+          "source": null,
+          "quote": "Scenario assumption: rapid Starship reuse",
+          "status": "assumption"
+        },
+        "price_per_kg_2040": {
+          "value": 180,
+          "unit": "USD/kg_LEO",
+          "year": 2040,
+          "low": 100,
+          "high": 300,
+          "source": null,
+          "quote": "Scenario assumption",
+          "status": "assumption"
+        },
+        "price_per_kg_2050": {
+          "value": 90,
+          "unit": "USD/kg_LEO",
+          "year": 2050,
+          "low": 50,
+          "high": 160,
+          "source": null,
+          "quote": "Scenario assumption",
+          "status": "assumption"
+        },
+        "price_per_kg_2060": {
+          "value": 60,
+          "unit": "USD/kg_LEO",
+          "year": 2060,
+          "low": 30,
+          "high": 120,
+          "source": null,
+          "quote": "Scenario assumption: propellant + amortization floor",
+          "status": "assumption"
+        },
+        "tonnes_per_year_2030": {
+          "value": 25000,
+          "unit": "tonnes/year",
+          "year": 2030,
+          "low": 15000,
+          "high": 40000,
+          "source": null,
+          "quote": "Scenario assumption",
+          "status": "assumption"
+        },
+        "tonnes_per_year_2040": {
+          "value": 180000,
+          "unit": "tonnes/year",
+          "year": 2040,
+          "low": 100000,
+          "high": 300000,
+          "source": null,
+          "quote": "Scenario assumption",
+          "status": "assumption"
+        },
+        "tonnes_per_year_2050": {
+          "value": 700000,
+          "unit": "tonnes/year",
+          "year": 2050,
+          "low": 400000,
+          "high": 1200000,
+          "source": null,
+          "quote": "Scenario assumption",
+          "status": "assumption"
+        },
+        "tonnes_per_year_2060": {
+          "value": 2000000,
+          "unit": "tonnes/year",
+          "year": 2060,
+          "low": 1000000,
+          "high": 4000000,
+          "source": null,
+          "quote": "Scenario assumption: ~625x 2025",
+          "status": "assumption"
+        }
+      }
+    }
+  },
+  "components": {
+    "seals_and_gaskets": {
+      "ordinary_price": {
+        "value": 25,
+        "unit": "USD/unit",
+        "year": 2025,
+        "low": 2,
+        "high": 500,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Industrial O-ring ($2-$20) to mechanical shaft seal ($150-$500)."
+      },
+      "space_price": {
+        "value": 4000,
+        "unit": "USD/unit",
+        "year": 2025,
+        "low": 500,
+        "high": 50000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Cryogenic/vacuum metallic or low-outgassing elastomer seal with lot traceability & leak certification (20-100x ordinary)."
+      },
+      "mass_kg": {
+        "value": 0.3,
+        "unit": "kg",
+        "year": 2025,
+        "low": 0.01,
+        "high": 5.0,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Small elastomer O-ring to large hatch/flange metallic seal."
+      },
+      "working_life_years_ordinary": {
+        "value": 5,
+        "unit": "years",
+        "year": 2025,
+        "low": 1,
+        "high": 15,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "working_life_years_space": {
+        "value": 8,
+        "unit": "years",
+        "year": 2025,
+        "low": 2,
+        "high": 15,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Thermal cycling, atomic oxygen, radiation embrittlement, and abrasive lunar/asteroid dust cut seal life sharply."
+      },
+      "build_hours_ordinary": {
+        "value": 0.5,
+        "unit": "hours/unit",
+        "year": 2025,
+        "low": 0.05,
+        "high": 4.0,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "build_hours_space": {
+        "value": 25,
+        "unit": "hours/unit",
+        "year": 2025,
+        "low": 5,
+        "high": 120,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Includes cleanroom molding/machining, helium leak test, outgassing lot QA."
+      },
+      "gross_margin_pct": {
+        "value": 35.0,
+        "unit": "%",
+        "year": 2026,
+        "low": 28.0,
+        "high": 42.0,
+        "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000076334.json",
+        "quote": "Parker-Hannifin FY2026 revenue $21.50B, operating income $5.07B (23.6% op margin); Flowserve FY2025 gross margin 33.4% ($1.58B/$4.73B)",
+        "status": "sourced"
+      },
+      "failure_modes": "Compression set, thermal-cycle cracking, chemical/propellant swelling, abrasive dust scoring, outgassing/permeation leak."
+    },
+    "pumps": {
+      "ordinary_price": {
+        "value": 2500,
+        "unit": "USD/unit",
+        "year": 2025,
+        "low": 300,
+        "high": 40000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Industrial centrifugal/positive-displacement pump."
+      },
+      "space_price": {
+        "value": 350000,
+        "unit": "USD/unit",
+        "year": 2025,
+        "low": 50000,
+        "high": 2000000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Space-qualified ECLSS water/coolant pump ORU or cryogenic feed pump (50-200x ordinary)."
+      },
+      "mass_kg": {
+        "value": 35.0,
+        "unit": "kg",
+        "year": 2025,
+        "low": 5.0,
+        "high": 46.0,
+        "source": "https://ntrs.nasa.gov/api/citations/20250003955/downloads/ICES-2025-127_Final_Rev%20B.pdf",
+        "quote": "WPA Pump/Separator: 27.58 kg; UPA Fluids Control and Pump Assembly: 45.59 kg; UPA Pressure Control and Pump Assembly: 44.77 kg",
+        "status": "sourced"
+      },
+      "working_life_years_ordinary": {
+        "value": 12,
+        "unit": "years",
+        "year": 2025,
+        "low": 5,
+        "high": 25,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "working_life_years_space": {
+        "value": 4.5,
+        "unit": "years",
+        "year": 2025,
+        "low": 2.6,
+        "high": 6.8,
+        "source": "https://ntrs.nasa.gov/api/citations/20250003955/downloads/ICES-2025-127_Final_Rev%20B.pdf",
+        "quote": "MTBF: UPA Fluids Control & Pump Assembly 22,759 hr (2.6 yr); WPA Pump/Separator 39,429 hr (4.5 yr); UPA Pressure Control & Pump 59,221 hr (6.8 yr)",
+        "status": "sourced"
+      },
+      "build_hours_ordinary": {
+        "value": 15,
+        "unit": "hours/unit",
+        "year": 2025,
+        "low": 3,
+        "high": 80,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "build_hours_space": {
+        "value": 800,
+        "unit": "hours/unit",
+        "year": 2025,
+        "low": 200,
+        "high": 3000,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "gross_margin_pct": {
+        "value": 33.4,
+        "unit": "%",
+        "year": 2025,
+        "low": 31.0,
+        "high": 38.0,
+        "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000030625.json",
+        "quote": "Flowserve FY2025: revenue $4.73B, gross profit $1.58B (33.4%), operating income $0.40B (8.5%)",
+        "status": "sourced"
+      },
+      "failure_modes": "Shaft seal wear, impeller cavitation/erosion, bearing seizure, biofouling/mineral precipitation (urine/brine), gear/diaphragm fatigue."
+    },
+    "valves_and_pipe": {
+      "ordinary_price": {
+        "value": 350,
+        "unit": "USD/unit",
+        "year": 2025,
+        "low": 30,
+        "high": 8000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Industrial ball/check/solenoid valve & stainless pipe run."
+      },
+      "space_price": {
+        "value": 25000,
+        "unit": "USD/unit",
+        "year": 2025,
+        "low": 3000,
+        "high": 150000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Zero-leakage flight latching solenoid/relief/isolation valve or vacuum-jacketed cryo line."
+      },
+      "mass_kg": {
+        "value": 1.8,
+        "unit": "kg",
+        "year": 2025,
+        "low": 0.9,
+        "high": 8.0,
+        "source": "https://ntrs.nasa.gov/api/citations/20250003955/downloads/ICES-2025-127_Final_Rev%20B.pdf",
+        "quote": "Microbial Check Valve 0.91-3.72 kg; O2 Latching Motor Valve 1.63 kg; Regulator/Relief Valve 1.81 kg; Double Isolation Valve 8.03 kg",
+        "status": "sourced"
+      },
+      "working_life_years_ordinary": {
+        "value": 15,
+        "unit": "years",
+        "year": 2025,
+        "low": 5,
+        "high": 30,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "working_life_years_space": {
+        "value": 20.0,
+        "unit": "years",
+        "year": 2025,
+        "low": 10.7,
+        "high": 57.0,
+        "source": "https://ntrs.nasa.gov/api/citations/20250003955/downloads/ICES-2025-127_Final_Rev%20B.pdf",
+        "quote": "MTBF: Double Isolation Valve 94,066 hr (10.7 yr); Microbial Check Valve 178,447 hr (20.4 yr); Regulator/Relief 300,000 hr (34 yr); O2 Latching Motor Valve 500,000 hr (57 yr)",
+        "status": "sourced"
+      },
+      "build_hours_ordinary": {
+        "value": 3,
+        "unit": "hours/unit",
+        "year": 2025,
+        "low": 0.5,
+        "high": 20,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "build_hours_space": {
+        "value": 120,
+        "unit": "hours/unit",
+        "year": 2025,
+        "low": 30,
+        "high": 500,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "gross_margin_pct": {
+        "value": 33.4,
+        "unit": "%",
+        "year": 2025,
+        "low": 30.0,
+        "high": 40.0,
+        "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000030625.json",
+        "quote": "Flowserve FY2025 gross margin 33.4%; Damodaran Machinery gross margin 37.47%",
+        "status": "sourced"
+      },
+      "failure_modes": "Seat leakage from particulate contamination, solenoid coil burnout, stiction/cold welding in vacuum, thermal-shock weld cracking."
+    },
+    "bearings_and_motors": {
+      "ordinary_price": {
+        "value": 400,
+        "unit": "USD/unit",
+        "year": 2025,
+        "low": 15,
+        "high": 5000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Industrial rolling bearing ($15-$300) or brushless motor/actuator ($200-$5,000)."
+      },
+      "space_price": {
+        "value": 40000,
+        "unit": "USD/unit",
+        "year": 2025,
+        "low": 5000,
+        "high": 250000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Vacuum dry-lubricated ceramic/MoS2 bearing or flight reaction-wheel/robot-joint motor (50-200x ordinary)."
+      },
+      "mass_kg": {
+        "value": 4.0,
+        "unit": "kg",
+        "year": 2025,
+        "low": 0.2,
+        "high": 25.0,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Small gimbal/fan motor to heavy robot joint or reaction wheel."
+      },
+      "working_life_years_ordinary": {
+        "value": 10,
+        "unit": "years",
+        "year": 2025,
+        "low": 3,
+        "high": 20,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "working_life_years_space": {
+        "value": 7,
+        "unit": "years",
+        "year": 2025,
+        "low": 2,
+        "high": 15,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Lubricant depletion/cage wear limited Dawn reaction wheels (failed in 2010, 2012, 2017; see docs/research/checks/ships.md)."
+      },
+      "build_hours_ordinary": {
+        "value": 4,
+        "unit": "hours/unit",
+        "year": 2025,
+        "low": 0.3,
+        "high": 25,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "build_hours_space": {
+        "value": 250,
+        "unit": "hours/unit",
+        "year": 2025,
+        "low": 40,
+        "high": 1200,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "gross_margin_pct": {
+        "value": 31.8,
+        "unit": "%",
+        "year": 2026,
+        "low": 28.0,
+        "high": 38.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Damodaran Electrical Equipment gross margin 31.82% (112 firms); Timken FY2025 operating margin 11.8% ($0.54B/$4.58B)",
+        "status": "sourced"
+      },
+      "failure_modes": "Lubricant evaporation/starvation in vacuum, spalling/rolling contact fatigue, cage fracture, winding insulation breakdown, thermal seizure."
+    },
+    "structural_plate_and_beams": {
+      "ordinary_price": {
+        "value": 2500,
+        "unit": "USD/tonne",
+        "year": 2025,
+        "low": 1200,
+        "high": 6000,
+        "source": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026-iron-steel.pdf",
+        "quote": "Fabricated structural steel/aluminum plate (~1.5-2x raw mill price; USGS 2025 raw steel & aluminum baselines)",
+        "status": "assumption"
+      },
+      "space_price": {
+        "value": 250000,
+        "unit": "USD/tonne",
+        "year": 2025,
+        "low": 80000,
+        "high": 800000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Machined aerospace Al-Li isogrid / Ti / CFRP pressure hull with 100% NDT X-ray inspection ($80-$800/kg vs $1.2-$6/kg ordinary)."
+      },
+      "mass_kg": {
+        "value": 1000.0,
+        "unit": "kg",
+        "year": 2025,
+        "low": 50.0,
+        "high": 20000.0,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Per structural panel / bulkhead / ring segment (scaled per tonne)."
+      },
+      "working_life_years_ordinary": {
+        "value": 40,
+        "unit": "years",
+        "year": 2025,
+        "low": 20,
+        "high": 80,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "working_life_years_space": {
+        "value": 30,
+        "unit": "years",
+        "year": 2025,
+        "low": 15,
+        "high": 50,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "ISS primary pressure structure originally designed for 15 yr, extended past 30 yr via fatigue monitoring."
+      },
+      "build_hours_ordinary": {
+        "value": 25,
+        "unit": "hours/tonne",
+        "year": 2025,
+        "low": 10,
+        "high": 60,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Commercial shipyard / structural steel shop fabrication hours per tonne."
+      },
+      "build_hours_space": {
+        "value": 1500,
+        "unit": "hours/tonne",
+        "year": 2025,
+        "low": 400,
+        "high": 4000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Aerospace precision friction-stir welding, machining, NDT, and proof-pressure testing."
+      },
+      "gross_margin_pct": {
+        "value": 17.5,
+        "unit": "%",
+        "year": 2026,
+        "low": 12.25,
+        "high": 27.08,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Damodaran: Steel gross margin 12.25%, Aerospace/Defense 17.48%, Shipbuilding & Marine 27.08%; HII FY2025 op margin 5.3%",
+        "status": "sourced"
+      },
+      "failure_modes": "Pressure-cycle fatigue cracking, stress-corrosion cracking, weld porosity/delamination, micrometeoroid perforation."
+    },
+    "wiring_and_switchgear": {
+      "ordinary_price": {
+        "value": 1500,
+        "unit": "USD/assembly",
+        "year": 2025,
+        "low": 100,
+        "high": 25000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Industrial harness + switchgear panel."
+      },
+      "space_price": {
+        "value": 80000,
+        "unit": "USD/assembly",
+        "year": 2025,
+        "low": 10000,
+        "high": 500000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "PTFE/Kapton/ETFE silver-plated harness + solid-state flight RPCM power distribution box."
+      },
+      "mass_kg": {
+        "value": 15.0,
+        "unit": "kg",
+        "year": 2025,
+        "low": 1.0,
+        "high": 100.0,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "working_life_years_ordinary": {
+        "value": 25,
+        "unit": "years",
+        "year": 2025,
+        "low": 15,
+        "high": 40,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "working_life_years_space": {
+        "value": 15,
+        "unit": "years",
+        "year": 2025,
+        "low": 8,
+        "high": 25,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "build_hours_ordinary": {
+        "value": 10,
+        "unit": "hours/assembly",
+        "year": 2025,
+        "low": 1,
+        "high": 50,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "build_hours_space": {
+        "value": 300,
+        "unit": "hours/assembly",
+        "year": 2025,
+        "low": 50,
+        "high": 1200,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Hand-crimped NASA-STD-8739 harness workmanship, hi-pot & continuity testing."
+      },
+      "gross_margin_pct": {
+        "value": 31.8,
+        "unit": "%",
+        "year": 2026,
+        "low": 25.0,
+        "high": 38.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Damodaran Electrical Equipment gross margin 31.82% (112 firms)",
+        "status": "sourced"
+      },
+      "failure_modes": "Arc-tracking on damaged insulation, connector pin fretting/corrosion, tin whiskers, radiation-induced MOSFET failure in switchgear."
+    },
+    "heat_exchangers": {
+      "ordinary_price": {
+        "value": 3000,
+        "unit": "USD/unit",
+        "year": 2025,
+        "low": 300,
+        "high": 30000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Industrial brazed-plate or shell-and-tube heat exchanger."
+      },
+      "space_price": {
+        "value": 200000,
+        "unit": "USD/unit",
+        "year": 2025,
+        "low": 40000,
+        "high": 1000000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Compact flight condensing heat exchanger (CHX) or vacuum-brazed ammonia/water interface HX (15-80x ordinary)."
+      },
+      "mass_kg": {
+        "value": 25.0,
+        "unit": "kg",
+        "year": 2025,
+        "low": 5.0,
+        "high": 80.0,
+        "source": "https://ntrs.nasa.gov/api/citations/20210024855/downloads/BVAD_2.15.22-final.pdf",
+        "quote": "NASA BVAD & ICES-2025-127 CCAA Cabin Air Heat Exchanger / ITCS-ETCS interface HX (typical flight HX 10-50 kg)",
+        "status": "assumption"
+      },
+      "working_life_years_ordinary": {
+        "value": 15,
+        "unit": "years",
+        "year": 2025,
+        "low": 8,
+        "high": 25,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "working_life_years_space": {
+        "value": 10,
+        "unit": "years",
+        "year": 2025,
+        "low": 5,
+        "high": 20,
+        "source": "https://ntrs.nasa.gov/api/citations/20210024855/downloads/BVAD_2.15.22-final.pdf",
+        "quote": "No dedicated area is defined for drying hygiene items and it has resulted in periodic surface mold [on condensing heat exchangers]",
+        "status": "assumption"
+      },
+      "build_hours_ordinary": {
+        "value": 12,
+        "unit": "hours/unit",
+        "year": 2025,
+        "low": 2,
+        "high": 60,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "build_hours_space": {
+        "value": 500,
+        "unit": "hours/unit",
+        "year": 2025,
+        "low": 150,
+        "high": 2000,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "gross_margin_pct": {
+        "value": 34.0,
+        "unit": "%",
+        "year": 2026,
+        "low": 28.0,
+        "high": 38.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Damodaran Machinery gross margin 37.47%, Aerospace/Defense 17.48%",
+        "status": "sourced"
+      },
+      "failure_modes": "Biofilm/mold fouling on wet condensing fins, hydrophilic coating degradation, galvanic corrosion, braze-joint pinhole leak."
+    },
+    "filters_and_sorbent": {
+      "ordinary_price": {
+        "value": 150,
+        "unit": "USD/cartridge",
+        "year": 2025,
+        "low": 20,
+        "high": 2000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Industrial HEPA/activated-carbon/zeolite filter cartridge."
+      },
+      "space_price": {
+        "value": 15000,
+        "unit": "USD/cartridge",
+        "year": 2025,
+        "low": 2000,
+        "high": 120000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "ISS HEPA/HEGA filter, WPA multifiltration bed, or regenerable CDRA zeolite bed ORU."
+      },
+      "mass_kg": {
+        "value": 7.3,
+        "unit": "kg",
+        "year": 2025,
+        "low": 0.24,
+        "high": 52.6,
+        "source": "https://ntrs.nasa.gov/api/citations/20250003955/downloads/ICES-2025-127_Final_Rev%20B.pdf",
+        "quote": "Filter Insert 0.24 kg; Purge/Distillate Filter 1.61 kg; Brine Filter 5.35 kg; WPA Separator Filter 7.26 kg; Start-up Filter 9.44 kg; Particulate Filter 26.76 kg; Recycle Filter Tank 52.62 kg",
+        "status": "sourced"
+      },
+      "working_life_years_ordinary": {
+        "value": 1.0,
+        "unit": "years",
+        "year": 2025,
+        "low": 0.25,
+        "high": 3.0,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "working_life_years_space": {
+        "value": 1.5,
+        "unit": "years",
+        "year": 2025,
+        "low": 0.12,
+        "high": 2.0,
+        "source": "https://ntrs.nasa.gov/api/citations/20250003955/downloads/ICES-2025-127_Final_Rev%20B.pdf",
+        "quote": "Scheduled limited life: WHC Filter Insert 42 days (0.12 yr); Brine Filter 60 days; Purge/Distillate Filter 545 days (1.5 yr); Air Filter 730 days (2.0 yr)",
+        "status": "sourced"
+      },
+      "build_hours_ordinary": {
+        "value": 1.0,
+        "unit": "hours/unit",
+        "year": 2025,
+        "low": 0.1,
+        "high": 6.0,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "build_hours_space": {
+        "value": 60,
+        "unit": "hours/unit",
+        "year": 2025,
+        "low": 10,
+        "high": 300,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "gross_margin_pct": {
+        "value": 35.1,
+        "unit": "%",
+        "year": 2026,
+        "low": 30.0,
+        "high": 45.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Damodaran Chemical (Specialty) gross margin 35.12% (59 firms)",
+        "status": "sourced"
+      },
+      "failure_modes": "Throughput saturation/breakthrough, zeolite dusting/pellet attrition (clogging downstream valves), trace siloxane catalyst poisoning."
+    },
+    "pressure_glass": {
+      "ordinary_price": {
+        "value": 500,
+        "unit": "USD/pane",
+        "year": 2025,
+        "low": 100,
+        "high": 3000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Tempered/laminated architectural or industrial sight-glass viewport."
+      },
+      "space_price": {
+        "value": 250000,
+        "unit": "USD/assembly",
+        "year": 2025,
+        "low": 40000,
+        "high": 1500000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Multi-pane fused-silica / aluminosilicate spacecraft window with redundant pressure panes & micrometeoroid debris pane."
+      },
+      "mass_kg": {
+        "value": 20.0,
+        "unit": "kg",
+        "year": 2025,
+        "low": 3.0,
+        "high": 60.0,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Typical multi-pane spacecraft viewport assembly (fused silica 2.2 g/cm3 + Ti frame)."
+      },
+      "working_life_years_ordinary": {
+        "value": 30,
+        "unit": "years",
+        "year": 2025,
+        "low": 15,
+        "high": 50,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "working_life_years_space": {
+        "value": 15,
+        "unit": "years",
+        "year": 2025,
+        "low": 5,
+        "high": 30,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Limited by micrometeoroid pitting (which creates stress risers) and radiation browning of non-fused glass."
+      },
+      "build_hours_ordinary": {
+        "value": 3,
+        "unit": "hours/pane",
+        "year": 2025,
+        "low": 0.5,
+        "high": 15,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "build_hours_space": {
+        "value": 400,
+        "unit": "hours/assembly",
+        "year": 2025,
+        "low": 100,
+        "high": 1500,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "gross_margin_pct": {
+        "value": 36.0,
+        "unit": "%",
+        "year": 2025,
+        "low": 32.0,
+        "high": 42.0,
+        "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000024741.json",
+        "quote": "Corning (GLW) FY2025: revenue $15.63B, gross profit $5.62B (36.0%), operating income $2.28B (14.6%)",
+        "status": "sourced"
+      },
+      "failure_modes": "Subcritical crack growth from micrometeoroid pits, seal-frame thermal mismatch stress, optical darkening under ionizing radiation."
+    },
+    "battery_cells": {
+      "ordinary_price_per_kwh": {
+        "value": 115,
+        "unit": "USD/kWh",
+        "year": 2024,
+        "low": 94,
+        "high": 150,
+        "source": "https://about.bnef.com/insights/clean-transport/lithium-ion-battery-pack-prices-see-largest-drop-since-2017-falling-to-115-per-kilowatt-hour-bloombergnef/",
+        "quote": "Lithium-ion battery pack prices dropped 20% from 2023 to a record low of $115 per kilowatt-hour... BEVs $97/kWh... lowest in China, at $94/kWh. US +31%, Europe +48%.",
+        "status": "sourced"
+      },
+      "space_price_per_kwh": {
+        "value": 15000,
+        "unit": "USD/kWh",
+        "year": 2025,
+        "low": 3000,
+        "high": 50000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "COTS+ screened SmallSat packs ~$2,000-$5,000/kWh; heritage human-rated / GEO space-qualified Li-ion packs $15,000-$50,000+/kWh (25-400x ordinary)."
+      },
+      "mass_kg_per_kwh": {
+        "value": 5.5,
+        "unit": "kg/kWh",
+        "year": 2025,
+        "low": 3.8,
+        "high": 8.0,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "125-260 Wh/kg cell/pack level; flight packs heavier than bare cells due to thermal/containment structure."
+      },
+      "working_life_years_ordinary": {
+        "value": 10,
+        "unit": "years",
+        "year": 2025,
+        "low": 5,
+        "high": 15,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "~1,500-4,000 cycles depending on LFP vs NMC."
+      },
+      "working_life_years_space": {
+        "value": 10,
+        "unit": "years",
+        "year": 2025,
+        "low": 5,
+        "high": 15,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "LEO satellites cycle ~5,500 times/year (~30,000-50,000 shallow DoD cycles over 5-10 yr)."
+      },
+      "build_hours_ordinary": {
+        "value": 0.5,
+        "unit": "hours/kWh",
+        "year": 2025,
+        "low": 0.2,
+        "high": 2.0,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Highly automated gigafactory cell & module lines."
+      },
+      "build_hours_space": {
+        "value": 40,
+        "unit": "hours/kWh",
+        "year": 2025,
+        "low": 10,
+        "high": 150,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Cell lot acceptance testing, impedance matching, thermal vacuum & abuse qualification."
+      },
+      "gross_margin_pct": {
+        "value": 20.0,
+        "unit": "%",
+        "year": 2024,
+        "low": 10.0,
+        "high": 32.0,
+        "source": "https://about.bnef.com/insights/clean-transport/lithium-ion-battery-pack-prices-see-largest-drop-since-2017-falling-to-115-per-kilowatt-hour-bloombergnef/",
+        "quote": "The price drop for battery cells this year was greater compared with that seen in battery metal prices, indicating that margins for battery manufacturers are getting squeezed.",
+        "status": "assumption"
+      },
+      "failure_modes": "Capacity fade / SEI growth, lithium plating at cold temperatures, cell-to-cell imbalance, internal short & thermal runaway in vacuum."
+    },
+    "control_boards": {
+      "ordinary_price": {
+        "value": 300,
+        "unit": "USD/board",
+        "year": 2025,
+        "low": 25,
+        "high": 2500,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Industrial PLC / embedded controller PCB assembly."
+      },
+      "space_price": {
+        "value": 120000,
+        "unit": "USD/board",
+        "year": 2025,
+        "low": 15000,
+        "high": 400000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Flight single-board computer / avionics controller (e.g., SpaceVPX / RAD750-class boards historically $200k+; ISS ECLSS controllers)."
+      },
+      "mass_kg": {
+        "value": 10.0,
+        "unit": "kg",
+        "year": 2025,
+        "low": 1.68,
+        "high": 36.83,
+        "source": "https://ntrs.nasa.gov/api/citations/20250003955/downloads/ICES-2025-127_Final_Rev%20B.pdf",
+        "quote": "WSS Controller 1.68 kg; WSS Controller Shelf Assembly 20.77 kg; WPA Processor Controller 36.83 kg",
+        "status": "sourced"
+      },
+      "working_life_years_ordinary": {
+        "value": 12,
+        "unit": "years",
+        "year": 2025,
+        "low": 5,
+        "high": 20,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "working_life_years_space": {
+        "value": 8.0,
+        "unit": "years",
+        "year": 2025,
+        "low": 1.5,
+        "high": 14.8,
+        "source": "https://ntrs.nasa.gov/api/citations/20250003955/downloads/ICES-2025-127_Final_Rev%20B.pdf",
+        "quote": "MTBF: UPA Firmware Controller 13,453 hr (1.54 yr); WSS Controller Shelf 26,320 hr (3.0 yr); WPA Processor Controller 70,745 hr (8.1 yr); WSS Controller 130,000 hr (14.8 yr)",
+        "status": "sourced"
+      },
+      "build_hours_ordinary": {
+        "value": 2,
+        "unit": "hours/board",
+        "year": 2025,
+        "low": 0.2,
+        "high": 10,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "build_hours_space": {
+        "value": 300,
+        "unit": "hours/board",
+        "year": 2025,
+        "low": 60,
+        "high": 1000,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Conformal coating, IPC Class 3 / NASA-STD-8739 soldering, burn-in, TVAC & random vibe."
+      },
+      "gross_margin_pct": {
+        "value": 35.0,
+        "unit": "%",
+        "year": 2026,
+        "low": 17.5,
+        "high": 46.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Damodaran: Aerospace/Defense 17.48%, Electrical Equipment 31.82%, Semiconductor Equip 46.32%",
+        "status": "sourced"
+      },
+      "failure_modes": "Solder-joint thermal fatigue, electrolytic/tantalum capacitor failure, Single Event Latchup/Upset (SEL/SEU), firmware lockup."
+    },
+    "chips": {
+      "ordinary_price": {
+        "value": 20,
+        "unit": "USD/chip",
+        "year": 2025,
+        "low": 1,
+        "high": 500,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Industrial MCU ($1-$15) to mid-range FPGA/SoC ($50-$500); AI GPUs reach $10k-$40k."
+      },
+      "space_price": {
+        "value": 25000,
+        "unit": "USD/chip",
+        "year": 2025,
+        "low": 2000,
+        "high": 100000,
+        "source": "https://ntrs.nasa.gov/api/citations/20190025365/downloads/20190025365.pdf",
+        "quote": "Increased COTS parts / subsystem usage... Cost of testing usually too high... Standard risk-avoidant SEE approach: no destructive effects allowed",
+        "status": "assumption",
+        "note": "QML Class V radiation-hardened FPGAs/processors typically run $10k-$100k/chip (500-5,000x equivalent COTS die); exact vendor catalog quotes are ITAR/direct-quote only."
+      },
+      "mass_kg": {
+        "value": 0.05,
+        "unit": "kg",
+        "year": 2025,
+        "low": 0.005,
+        "high": 0.25,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Ceramic column grid array (CCGA) / hermetic package."
+      },
+      "working_life_years_ordinary": {
+        "value": 15,
+        "unit": "years",
+        "year": 2025,
+        "low": 7,
+        "high": 25,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "working_life_years_space": {
+        "value": 15,
+        "unit": "years",
+        "year": 2025,
+        "low": 2,
+        "high": 20,
+        "source": "https://ntrs.nasa.gov/api/citations/20190025365/downloads/20190025365.pdf",
+        "quote": "Radiation Hardness Assurance: Total Ionizing Dose (TID), Displacement Damage (DD), Destructive Single Event Effects (DSEE); COTS parts in high-rad orbits can fail in months without shielding/screening.",
+        "status": "sourced"
+      },
+      "build_hours_ordinary": {
+        "value": 0.05,
+        "unit": "hours/chip",
+        "year": 2025,
+        "low": 0.01,
+        "high": 0.5,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Amortized wafer-fab labor across hundreds of dies/wafer."
+      },
+      "build_hours_space": {
+        "value": 20,
+        "unit": "hours/chip",
+        "year": 2025,
+        "low": 5,
+        "high": 80,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Low-volume rad-hard wafer lot + hermetic packaging + 100% burn-in + beamline radiation lot acceptance testing."
+      },
+      "gross_margin_pct": {
+        "value": 58.97,
+        "unit": "%",
+        "year": 2026,
+        "low": 55.0,
+        "high": 65.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Damodaran Semiconductor gross margin 58.97%, net margin 30.45% (66 firms); Microchip FY2026 gross margin 57.7% ($2.72B/$4.71B)",
+        "status": "sourced"
+      },
+      "failure_modes": "Total Ionizing Dose (TID) threshold shift/leakage, Single Event Latchup (SEL) burnout, Single Event Upset (SEU) bit-flips, electromigration."
+    }
+  },
+  "making_things": {
+    "factory_cost_and_build_time": {
+      "leading_edge_semiconductor_fab_capex": {
+        "value": 20.0,
+        "unit": "USD_billion/fab",
+        "year": 2024,
+        "low": 12.0,
+        "high": 37.0,
+        "source": "https://www.nist.gov/news-events/news/2024/12/biden-harris-administration-announces-chips-incentives-award-samsung",
+        "quote": "unleashes nearly $37 billion in manufacturing investments from Samsung [Taylor TX cluster]; TSMC Arizona leading-edge cluster in Phoenix",
+        "status": "sourced",
+        "note": "Single leading-edge logic fab runs ~$12B-$20B; multi-fab clusters (TSMC Phoenix / Samsung Taylor) run $37B-$65B+."
+      },
+      "leading_edge_fab_build_time": {
+        "value": 4.0,
+        "unit": "years",
+        "year": 2024,
+        "low": 3.0,
+        "high": 5.5,
+        "source": "https://www.nist.gov/news-events/news/2024/11/biden-harris-administration-announces-chips-incentives-award-tsmc-arizona",
+        "quote": "TSMC Arizona groundbreaking/start in 2020-2021 to volume ramp 2025 (~4-5 yr)",
+        "status": "assumption"
+      },
+      "battery_gigafactory_capex_per_gwh": {
+        "value": 100,
+        "unit": "USD_million/GWh",
+        "year": 2024,
+        "low": 70,
+        "high": 130,
+        "source": "https://about.bnef.com/insights/clean-transport/lithium-ion-battery-pack-prices-see-largest-drop-since-2017-falling-to-115-per-kilowatt-hour-bloombergnef/",
+        "quote": "Currently, overcapacity is rife, with 3.1 terawatt-hours [global capacity]; North American greenfield capex ~$100M/GWh (~$70M/GWh China)",
+        "status": "assumption"
+      },
+      "battery_gigafactory_build_time": {
+        "value": 2.5,
+        "unit": "years",
+        "year": 2025,
+        "low": 2.0,
+        "high": 3.5,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "precision_machining_component_plant_capex": {
+        "value": 80,
+        "unit": "USD_million/plant",
+        "year": 2025,
+        "low": 15,
+        "high": 300,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Mid-size CNC/valve/pump/bearing plant ($15M-$300M depending on automation & cleanroom)."
+      },
+      "precision_plant_build_time": {
+        "value": 2.0,
+        "unit": "years",
+        "year": 2025,
+        "low": 1.0,
+        "high": 3.0,
+        "source": null,
+        "quote": null,
+        "status": "assumption"
+      },
+      "nuclear_power_plant_overnight_capex": {
+        "value": 7821,
+        "unit": "USD/kWe",
+        "year": 2023,
+        "low": 3850,
+        "high": 10000,
+        "source": "https://world-nuclear.org/information-library/economic-aspects/economics-of-nuclear-power",
+        "quote": "gave an estimate for a new US nuclear plant (based on two AP1000 units) of $7821/kWe (overnight cost in 2023 values).",
+        "status": "sourced"
+      }
+    },
+    "learning_rates_and_improvement": {
+      "dram_semiconductors_annual_drift": {
+        "value": -0.45,
+        "unit": "log_cost_change/year",
+        "year": 2015,
+        "low": -0.58,
+        "high": -0.36,
+        "source": "https://arxiv.org/pdf/1502.05274.pdf",
+        "quote": "Table 1 (Farmer & Lafond 2015): DRAM -0.45/yr (37 yr), Hard Disk Drive -0.58/yr, Laser Diode -0.36/yr (~30-45%/yr cost drop)",
+        "status": "sourced"
+      },
+      "solar_pv_annual_drift": {
+        "value": -0.1,
+        "unit": "log_cost_change/year",
+        "year": 2015,
+        "low": -0.15,
+        "high": -0.07,
+        "source": "https://arxiv.org/pdf/1502.05274.pdf",
+        "quote": "Table 1: Photovoltaics -0.10/yr (34 yr); Way et al. 2022: solar PV & batteries dropped ~10%/yr (~20% Wright learning rate per doubling)",
+        "status": "sourced"
+      },
+      "lithium_ion_batteries_annual_drop": {
+        "value": 10.0,
+        "unit": "%/year_cost_drop",
+        "year": 2022,
+        "low": 8.0,
+        "high": 20.0,
+        "source": "https://www.inet.ox.ac.uk/files/energy_transition_paper-INET-working-paper.pdf",
+        "quote": "batteries have dropped (roughly) exponentially at a rate near 10% per year. (BNEF 2024 single-year drop: 20%)",
+        "status": "sourced"
+      },
+      "titanium_sponge_annual_drift": {
+        "value": -0.1,
+        "unit": "log_cost_change/year",
+        "year": 2015,
+        "low": -0.12,
+        "high": -0.06,
+        "source": "https://arxiv.org/pdf/1502.05274.pdf",
+        "quote": "Table 1: Titanium.Sponge -0.10/yr (19 yr sample)",
+        "status": "sourced"
+      },
+      "commodity_plastics_annual_drift": {
+        "value": -0.09,
+        "unit": "log_cost_change/year",
+        "year": 2015,
+        "low": -0.1,
+        "high": -0.06,
+        "source": "https://arxiv.org/pdf/1502.05274.pdf",
+        "quote": "Table 1: Low.Density.Polyethylene -0.10/yr, PolyethyleneHD -0.09/yr, Polypropylene -0.10/yr, Polyvinylchloride -0.07/yr",
+        "status": "sourced"
+      },
+      "automotive_us_annual_drift": {
+        "value": -0.08,
+        "unit": "log_cost_change/year",
+        "year": 2015,
+        "low": -0.1,
+        "high": -0.05,
+        "source": "https://arxiv.org/pdf/1502.05274.pdf",
+        "quote": "Table 1: Automotive..US. -0.08/yr (21 yr)",
+        "status": "sourced"
+      },
+      "wind_turbines_annual_drift": {
+        "value": -0.04,
+        "unit": "log_cost_change/year",
+        "year": 2015,
+        "low": -0.06,
+        "high": -0.02,
+        "source": "https://arxiv.org/pdf/1502.05274.pdf",
+        "quote": "Table 1: Wind.Turbine..Denmark. -0.04/yr (20 yr)",
+        "status": "sourced"
+      },
+      "primary_aluminum_annual_drift": {
+        "value": -0.02,
+        "unit": "log_cost_change/year",
+        "year": 2015,
+        "low": -0.04,
+        "high": -0.01,
+        "source": "https://arxiv.org/pdf/1502.05274.pdf",
+        "quote": "Table 1: Primary.Aluminum -0.02/yr (40 yr)",
+        "status": "sourced"
+      },
+      "aircraft_ships_wright_learning_rate": {
+        "value": 18.0,
+        "unit": "%_per_doubling",
+        "year": 2013,
+        "low": 12.0,
+        "high": 22.0,
+        "source": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0052669",
+        "quote": "An early hypothesis made by Theodore Wright in 1936 is that cost decreases as a power law of cumulative production... for airplanes... Wright's law produces the best forecasts",
+        "status": "assumption",
+        "note": "Classic Wright (1936) airframe ~20%/doubling and Liberty ship ~15-20%/doubling."
+      },
+      "nuclear_electricity_annual_drift": {
+        "value": 0.13,
+        "unit": "log_cost_change/year",
+        "year": 2015,
+        "low": 0.05,
+        "high": 0.22,
+        "source": "https://arxiv.org/pdf/1502.05274.pdf",
+        "quote": "Table 1: Nuclear.Electricity +0.13/yr (20 yr, p=0.99 \u2014 costs ROSE by a factor of 2-3x; negative learning!)",
+        "status": "sourced"
+      }
+    },
+    "rd_share_of_sales_pct": {
+      "biotechnology": {
+        "value": 42.89,
+        "unit": "%_of_sales",
+        "year": 2026,
+        "low": 25.0,
+        "high": 60.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Drugs (Biotechnology) (496 firms): R&D/Sales 42.89%",
+        "status": "sourced"
+      },
+      "pharmaceuticals": {
+        "value": 20.94,
+        "unit": "%_of_sales",
+        "year": 2026,
+        "low": 16.0,
+        "high": 25.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Drugs (Pharmaceutical) (228 firms): R&D/Sales 20.94%",
+        "status": "sourced"
+      },
+      "software_system_app": {
+        "value": 15.98,
+        "unit": "%_of_sales",
+        "year": 2026,
+        "low": 12.0,
+        "high": 22.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Software (System & Application) (309 firms): R&D/Sales 15.98%",
+        "status": "sourced"
+      },
+      "semiconductors": {
+        "value": 15.36,
+        "unit": "%_of_sales",
+        "year": 2026,
+        "low": 12.0,
+        "high": 24.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Semiconductor (66 firms): R&D/Sales 15.36% (Qualcomm FY26: 23.7%; Microchip FY26: 23.1%)",
+        "status": "sourced"
+      },
+      "semiconductor_equipment": {
+        "value": 10.72,
+        "unit": "%_of_sales",
+        "year": 2026,
+        "low": 8.0,
+        "high": 15.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Semiconductor Equip (31 firms): R&D/Sales 10.72%",
+        "status": "sourced"
+      },
+      "healthcare_products": {
+        "value": 7.2,
+        "unit": "%_of_sales",
+        "year": 2026,
+        "low": 5.0,
+        "high": 13.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Healthcare Products (204 firms): R&D/Sales 7.20% (Intuitive Surgical FY25: 13.0%)",
+        "status": "sourced"
+      },
+      "automotive": {
+        "value": 5.3,
+        "unit": "%_of_sales",
+        "year": 2026,
+        "low": 4.0,
+        "high": 7.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Auto & Truck (33 firms): R&D/Sales 5.30%",
+        "status": "sourced"
+      },
+      "aerospace_defense": {
+        "value": 4.02,
+        "unit": "%_of_sales",
+        "year": 2026,
+        "low": 3.0,
+        "high": 10.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Aerospace/Defense (79 firms): R&D/Sales 4.02% (company-funded; rises to ~9-10% with customer/DoD-funded R&D)",
+        "status": "sourced"
+      },
+      "electrical_equipment": {
+        "value": 3.95,
+        "unit": "%_of_sales",
+        "year": 2026,
+        "low": 2.5,
+        "high": 6.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Electrical Equipment (112 firms): R&D/Sales 3.95%",
+        "status": "sourced"
+      },
+      "specialty_chemicals": {
+        "value": 2.61,
+        "unit": "%_of_sales",
+        "year": 2026,
+        "low": 1.5,
+        "high": 4.5,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Chemical (Specialty) (59 firms): R&D/Sales 2.61%",
+        "status": "sourced"
+      },
+      "machinery": {
+        "value": 2.03,
+        "unit": "%_of_sales",
+        "year": 2026,
+        "low": 1.1,
+        "high": 4.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Machinery (105 firms): R&D/Sales 2.03% (Caterpillar 3.2%, Parker-Hannifin 1.3%, Flowserve 1.1%)",
+        "status": "sourced"
+      },
+      "basic_chemicals": {
+        "value": 1.0,
+        "unit": "%_of_sales",
+        "year": 2026,
+        "low": 0.5,
+        "high": 2.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Chemical (Basic) (29 firms): R&D/Sales 1.00%",
+        "status": "sourced"
+      },
+      "metals_and_mining": {
+        "value": 0.18,
+        "unit": "%_of_sales",
+        "year": 2026,
+        "low": 0.1,
+        "high": 0.5,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Metals & Mining (73 firms): R&D/Sales 0.18%",
+        "status": "sourced"
+      },
+      "steel_and_shipbuilding": {
+        "value": 0.24,
+        "unit": "%_of_sales",
+        "year": 2026,
+        "low": 0.0,
+        "high": 1.0,
+        "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001501585.json",
+        "quote": "Damodaran Steel 0.00%, Shipbuilding 0.00%; Huntington Ingalls FY2025 R&D $0.03B / $12.48B = 0.24%",
+        "status": "sourced"
+      },
+      "total_us_nonfinancial_market": {
+        "value": 4.14,
+        "unit": "%_of_sales",
+        "year": 2026,
+        "low": 3.5,
+        "high": 4.5,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Total Market (without financials) (4,822 firms): R&D/Sales 4.14%",
+        "status": "sourced"
+      }
+    },
+    "design_to_approval_time": {
+      "nuclear_reactor_design_certification_years": {
+        "value": 6.0,
+        "unit": "years",
+        "year": 2026,
+        "low": 4.0,
+        "high": 10.0,
+        "source": "https://www.nrc.gov/reactors/new-reactors/design-cert.html",
+        "quote": "NRC Design Certification completed for ABWR, AP1000, ESBWR, APR1400, NuScale US600; WNA: regulator fees ~$60M/reactor + vendor licensing support $180-240M/design/country",
+        "status": "assumption",
+        "note": "WNA licensing cost is sourced directly; exact review duration range (4-10 yr) is synthesized from NRC rulemaking history."
+      },
+      "nuclear_vendor_licensing_cost": {
+        "value": 210,
+        "unit": "USD_million/design",
+        "year": 2026,
+        "low": 180,
+        "high": 240,
+        "source": "https://world-nuclear.org/information-library/economic-aspects/economics-of-nuclear-power",
+        "quote": "Regulator fees are typically c. $60 million per reactor per country, and costs payable by a vendor to support the licensing process are c. $180-240 million per design per country",
+        "status": "sourced"
+      },
+      "new_aircraft_or_engine_faa_type_cert_years": {
+        "value": 7.0,
+        "unit": "years",
+        "year": 2024,
+        "low": 5.0,
+        "high": 9.0,
+        "source": null,
+        "quote": null,
+        "status": "unverified",
+        "note": "5-9 yr for clean-sheet Part 25/33 designs (3-5 yr amended); GAO-24-106040 PDF returned HTTP 403."
+      },
+      "human_rated_space_hardware_qual_years": {
+        "value": 5.0,
+        "unit": "years",
+        "year": 2025,
+        "low": 3.0,
+        "high": 8.0,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Clean-sheet crewed propulsion/ECLSS qualification to NASA human-rating standards."
+      },
+      "industrial_asme_pressure_component_years": {
+        "value": 1.5,
+        "unit": "years",
+        "year": 2025,
+        "low": 0.5,
+        "high": 3.0,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Standard industrial pump/valve/vessel design to ASME BPVC / ISO / CE sign-off."
+      }
+    }
+  },
+  "companies": {
+    "us_firm_size_distribution_2023": {
+      "total_employer_firms": {
+        "value": 5604596,
+        "unit": "firms",
+        "year": 2023,
+        "low": 5500000,
+        "high": 5700000,
+        "source": "https://www2.census.gov/programs-surveys/bds/tables/time-series/2023/bds2023_fz.csv",
+        "quote": "bds2023_fz.csv year=2023 sum(firms)=5,604,596; sum(emp)=137,462,444",
+        "status": "sourced"
+      },
+      "micro_1_to_4_share_of_firms": {
+        "value": 59.74,
+        "unit": "%_of_firms",
+        "year": 2023,
+        "low": 58.0,
+        "high": 61.0,
+        "source": "https://www2.census.gov/programs-surveys/bds/tables/time-series/2023/bds2023_fz.csv",
+        "quote": "a) 1 to 4: 3,348,018 firms (59.74%), 7,210,965 emp (5.25%), firm death rate 14.03%",
+        "status": "sourced"
+      },
+      "small_5_to_19_share_of_firms": {
+        "value": 28.45,
+        "unit": "%_of_firms",
+        "year": 2023,
+        "low": 27.0,
+        "high": 30.0,
+        "source": "https://www2.census.gov/programs-surveys/bds/tables/time-series/2023/bds2023_fz.csv",
+        "quote": "b) 5 to 9: 970,392 (17.31%) + c) 10 to 19: 624,548 (11.14%)",
+        "status": "sourced"
+      },
+      "medium_20_to_499_share_of_firms": {
+        "value": 11.38,
+        "unit": "%_of_firms",
+        "year": 2023,
+        "low": 10.5,
+        "high": 12.5,
+        "source": "https://www2.census.gov/programs-surveys/bds/tables/time-series/2023/bds2023_fz.csv",
+        "quote": "d) 20 to 99: 544,370 (9.71%) + e) 100 to 499: 93,344 (1.67%), employing 29.53% of workers",
+        "status": "sourced"
+      },
+      "large_500_plus_share_of_firms": {
+        "value": 0.43,
+        "unit": "%_of_firms",
+        "year": 2023,
+        "low": 0.4,
+        "high": 0.46,
+        "source": "https://www2.census.gov/programs-surveys/bds/tables/time-series/2023/bds2023_fz.csv",
+        "quote": "f-j) 500+: 23,924 firms (0.43%) employing 73,921,478 workers (53.78%)",
+        "status": "sourced"
+      },
+      "giant_10000_plus_share_of_employment": {
+        "value": 29.9,
+        "unit": "%_of_employment",
+        "year": 2023,
+        "low": 28.0,
+        "high": 31.0,
+        "source": "https://www2.census.gov/programs-surveys/bds/tables/time-series/2023/bds2023_fz.csv",
+        "quote": "j) 10000+: 1,210 firms (0.02% of firms) employ 41,106,423 workers (29.90%)",
+        "status": "sourced"
+      }
+    },
+    "birth_and_death_rates_2023": {
+      "us_all_estab_entry_rate": {
+        "value": 10.61,
+        "unit": "%/year",
+        "year": 2023,
+        "low": 9.5,
+        "high": 12.0,
+        "source": "https://www2.census.gov/programs-surveys/bds/tables/time-series/2023/bds2023.csv",
+        "quote": "bds2023.csv 2023: estabs_entry_rate=10.608%, estabs_exit_rate=9.396%",
+        "status": "sourced"
+      },
+      "us_all_estab_exit_rate": {
+        "value": 9.4,
+        "unit": "%/year",
+        "year": 2023,
+        "low": 8.5,
+        "high": 10.5,
+        "source": "https://www2.census.gov/programs-surveys/bds/tables/time-series/2023/bds2023.csv",
+        "quote": "bds2023.csv 2023: estabs_exit_rate=9.396%, firmdeath_firms=523,958 of 5,593,727 (9.37%)",
+        "status": "sourced"
+      },
+      "manufacturing_firm_death_rate": {
+        "value": 6.9,
+        "unit": "%/year",
+        "year": 2023,
+        "low": 6.0,
+        "high": 8.0,
+        "source": "https://www2.census.gov/programs-surveys/bds/tables/time-series/2023/bds2023_sec.csv",
+        "quote": "NAICS 31-33 (2023): 220,696 firms, 12.29M emp, estab_entry 6.87%, estab_exit 7.00%, firm_death 6.90%",
+        "status": "sourced"
+      },
+      "mining_firm_death_rate": {
+        "value": 7.43,
+        "unit": "%/year",
+        "year": 2023,
+        "low": 6.5,
+        "high": 9.5,
+        "source": "https://www2.census.gov/programs-surveys/bds/tables/time-series/2023/bds2023_sec.csv",
+        "quote": "NAICS 21 (2023): 15,461 firms, estab_entry 9.44%, estab_exit 7.69%, firm_death 7.43%",
+        "status": "sourced"
+      },
+      "utilities_firm_death_rate": {
+        "value": 5.33,
+        "unit": "%/year",
+        "year": 2023,
+        "low": 4.0,
+        "high": 6.5,
+        "source": "https://www2.census.gov/programs-surveys/bds/tables/time-series/2023/bds2023_sec.csv",
+        "quote": "NAICS 22 (2023): 6,243 firms, estab_entry 5.27%, estab_exit 5.69%, firm_death 5.33%",
+        "status": "sourced"
+      },
+      "transport_warehousing_firm_death_rate": {
+        "value": 14.95,
+        "unit": "%/year",
+        "year": 2023,
+        "low": 12.0,
+        "high": 16.0,
+        "source": "https://www2.census.gov/programs-surveys/bds/tables/time-series/2023/bds2023_sec.csv",
+        "quote": "NAICS 48-49 (2023): 198,284 firms, estab_entry 14.85%, estab_exit 14.67%, firm_death 14.95%",
+        "status": "sourced"
+      },
+      "firm_death_rate_1_to_4_emp": {
+        "value": 14.03,
+        "unit": "%/year",
+        "year": 2023,
+        "low": 12.0,
+        "high": 16.0,
+        "source": "https://www2.census.gov/programs-surveys/bds/tables/time-series/2023/bds2023_fz.csv",
+        "quote": "a) 1 to 4: firm death rate 14.03%",
+        "status": "sourced"
+      },
+      "firm_death_rate_100_to_499_emp": {
+        "value": 0.61,
+        "unit": "%/year",
+        "year": 2023,
+        "low": 0.4,
+        "high": 1.0,
+        "source": "https://www2.census.gov/programs-surveys/bds/tables/time-series/2023/bds2023_fz.csv",
+        "quote": "e) 100 to 499: firm death rate 0.61% (falls to 0.10% at 1,000-2,499 and ~0.00% at 2,500+)",
+        "status": "sourced"
+      }
+    },
+    "profit_margins_by_industry_pct": {
+      "semiconductors_op_margin": {
+        "value": 35.33,
+        "unit": "%",
+        "year": 2026,
+        "low": 25.0,
+        "high": 40.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Semiconductor (66 firms): Gross 58.97%, Pre-tax Op 35.33%, Net 30.45%",
+        "status": "sourced"
+      },
+      "pharmaceuticals_op_margin": {
+        "value": 29.54,
+        "unit": "%",
+        "year": 2026,
+        "low": 20.0,
+        "high": 35.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Drugs (Pharmaceutical) (228 firms): Gross 71.73%, Op 29.54%, Net 18.54%",
+        "status": "sourced"
+      },
+      "metals_mining_op_margin": {
+        "value": 23.85,
+        "unit": "%",
+        "year": 2026,
+        "low": 15.0,
+        "high": 30.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Metals & Mining (73 firms): Gross 34.68%, Op 23.85%, Net 10.52%",
+        "status": "sourced"
+      },
+      "machinery_op_margin": {
+        "value": 15.86,
+        "unit": "%",
+        "year": 2026,
+        "low": 10.0,
+        "high": 20.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Machinery (105 firms): Gross 37.47%, Op 15.86%, Net 10.58%",
+        "status": "sourced"
+      },
+      "shipbuilding_marine_op_margin": {
+        "value": 12.6,
+        "unit": "%",
+        "year": 2026,
+        "low": 5.3,
+        "high": 14.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Shipbuilding & Marine (8 firms): Gross 27.08%, Op 12.60%, Net 9.48% (HII naval FY25: 5.3%)",
+        "status": "sourced"
+      },
+      "specialty_chemicals_op_margin": {
+        "value": 12.17,
+        "unit": "%",
+        "year": 2026,
+        "low": 8.0,
+        "high": 16.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Chemical (Specialty) (59 firms): Gross 35.12%, Op 12.17%, Net 2.91%",
+        "status": "sourced"
+      },
+      "electrical_equipment_op_margin": {
+        "value": 9.53,
+        "unit": "%",
+        "year": 2026,
+        "low": 6.0,
+        "high": 14.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Electrical Equipment (112 firms): Gross 31.82%, Op 9.53%, Net 0.94%",
+        "status": "sourced"
+      },
+      "aerospace_defense_op_margin": {
+        "value": 8.65,
+        "unit": "%",
+        "year": 2026,
+        "low": 5.0,
+        "high": 12.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Aerospace/Defense (79 firms): Gross 17.48%, Op 8.65%, Net 4.99%",
+        "status": "sourced"
+      },
+      "steel_op_margin": {
+        "value": 4.1,
+        "unit": "%",
+        "year": 2026,
+        "low": 1.0,
+        "high": 10.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Steel (19 firms): Gross 12.25%, Op 4.10%, Net 1.93%",
+        "status": "sourced"
+      },
+      "basic_chemicals_op_margin": {
+        "value": 2.67,
+        "unit": "%",
+        "year": 2026,
+        "low": -2.0,
+        "high": 8.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Chemical (Basic) (29 firms): Gross 9.31%, Op 2.67%, Net -3.73%",
+        "status": "sourced"
+      },
+      "total_us_nonfinancial_op_margin": {
+        "value": 13.14,
+        "unit": "%",
+        "year": 2026,
+        "low": 10.0,
+        "high": 15.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Total Market (without financials) (4,822 firms): Gross 34.39%, Op 13.14%, Net 8.56%",
+        "status": "sourced"
+      }
+    },
+    "debt_cost_pct": {
+      "investment_grade_corporate_yield": {
+        "value": 5.97,
+        "unit": "%",
+        "year": 2026,
+        "low": 4.5,
+        "high": 6.5,
+        "source": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLC0A0CMEY",
+        "quote": "FRED BAMLC0A0CMEY 2026-12-23: 5.97%",
+        "status": "sourced"
+      },
+      "moodys_aaa_corporate_yield": {
+        "value": 6.12,
+        "unit": "%",
+        "year": 2026,
+        "low": 4.5,
+        "high": 6.5,
+        "source": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DAAA",
+        "quote": "FRED DAAA 2026-12-23: 6.12%",
+        "status": "sourced"
+      },
+      "moodys_baa_corporate_yield": {
+        "value": 6.61,
+        "unit": "%",
+        "year": 2026,
+        "low": 5.0,
+        "high": 7.5,
+        "source": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DBAA",
+        "quote": "FRED DBAA 2026-12-23: 6.61%",
+        "status": "sourced"
+      },
+      "high_yield_corporate_yield": {
+        "value": 8.39,
+        "unit": "%",
+        "year": 2026,
+        "low": 6.5,
+        "high": 11.0,
+        "source": "https://fred.stlouisfed.org/graph/fredgraph.csv?id=BAMLH0A0HYM2EY",
+        "quote": "FRED BAMLH0A0HYM2EY 2026-12-23: 8.39%",
+        "status": "sourced"
+      },
+      "damodaran_industry_pretax_cost_of_debt": {
+        "value": 5.29,
+        "unit": "%",
+        "year": 2026,
+        "low": 4.73,
+        "high": 6.02,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/wacc.html",
+        "quote": "Total Market Cost of Debt: 5.29% (Utilities/Power 4.73%, Aerospace/Machinery/Semi 5.29%, Metals/Electrical/Pharma 6.02%)",
+        "status": "sourced"
+      }
+    },
+    "buyouts_and_market_capacity": {
+      "annual_acquisition_rate_of_public_firms": {
+        "value": 4.0,
+        "unit": "%/year",
+        "year": 2025,
+        "low": 2.0,
+        "high": 6.0,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "FTC HSR PDF returned 403; typical U.S. M&A exits ~3-5% of listed firms/yr, at ~8-14x EV/EBITDA for industrials (assumption)."
+      },
+      "industrial_buyout_multiple_ev_ebitda": {
+        "value": 10.5,
+        "unit": "x_EBITDA",
+        "year": 2025,
+        "low": 7.0,
+        "high": 15.0,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Lower for steel/heavy yards (6-8x), higher for aerospace/semis/medtech (12-18x)."
+      },
+      "competitive_entry_saturation_firms": {
+        "value": 4,
+        "unit": "firms_per_niche_market",
+        "year": 1991,
+        "low": 3,
+        "high": 5,
+        "source": null,
+        "quote": null,
+        "status": "unverified",
+        "note": "Bresnahan & Reiss (1991 JPE, paywalled) found most competitive markup compression occurs between 1->2->3 firms and plateaus by 3-5 firms; high fixed-R&D markets (Sutton endogenous sunk costs, e.g., EUV lithography, widebody jets, leading-edge fabs) collapse to 1-3 global firms regardless of market size."
+      }
+    }
+  },
+  "labour_power_demographics": {
+    "us_state_industrial_electricity_cents_kwh_2026": {
+      "Texas_Houston": {
+        "value": 6.83,
+        "unit": "US_cents/kWh",
+        "year": 2026,
+        "low": 6.35,
+        "high": 7.2,
+        "source": "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=epmt_5_6_b",
+        "quote": "EIA Table 5.6.B Industrial: Texas 6.83 (2026 YTD) / 6.35 (2025 final)",
+        "status": "sourced"
+      },
+      "Mississippi_Pascagoula": {
+        "value": 7.57,
+        "unit": "US_cents/kWh",
+        "year": 2026,
+        "low": 7.27,
+        "high": 8.0,
+        "source": "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=epmt_5_6_b",
+        "quote": "Mississippi Industrial: 7.57 (2026 YTD) / 7.27 (2025)",
+        "status": "sourced"
+      },
+      "Arizona_Phoenix": {
+        "value": 7.9,
+        "unit": "US_cents/kWh",
+        "year": 2026,
+        "low": 7.5,
+        "high": 8.2,
+        "source": "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=epmt_5_6_b",
+        "quote": "Arizona Industrial: 7.90 (2026 YTD) / 8.19 (2025)",
+        "status": "sourced"
+      },
+      "Florida_Merritt": {
+        "value": 9.22,
+        "unit": "US_cents/kWh",
+        "year": 2026,
+        "low": 8.89,
+        "high": 9.6,
+        "source": "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=epmt_5_6_b",
+        "quote": "Florida Industrial: 9.22 (2026 YTD) / 8.89 (2025)",
+        "status": "sourced"
+      },
+      "Colorado_Leadville": {
+        "value": 9.63,
+        "unit": "US_cents/kWh",
+        "year": 2026,
+        "low": 9.04,
+        "high": 10.0,
+        "source": "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=epmt_5_6_b",
+        "quote": "Colorado Industrial: 9.63 (2026 YTD) / 9.04 (2025)",
+        "status": "sourced"
+      },
+      "Ohio_Akron_Toledo": {
+        "value": 10.24,
+        "unit": "US_cents/kWh",
+        "year": 2026,
+        "low": 8.25,
+        "high": 10.5,
+        "source": "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=epmt_5_6_b",
+        "quote": "Ohio Industrial: 10.24 (2026 YTD) / 8.25 (2025)",
+        "status": "sourced"
+      },
+      "Illinois_Chicago": {
+        "value": 10.72,
+        "unit": "US_cents/kWh",
+        "year": 2026,
+        "low": 9.65,
+        "high": 11.0,
+        "source": "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=epmt_5_6_b",
+        "quote": "Illinois Industrial: 10.72 (2026 YTD) / 9.65 (2025)",
+        "status": "sourced"
+      },
+      "Connecticut_Groton": {
+        "value": 17.7,
+        "unit": "US_cents/kWh",
+        "year": 2026,
+        "low": 17.0,
+        "high": 18.5,
+        "source": "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=epmt_5_6_b",
+        "quote": "Connecticut Industrial: 17.70 (2026 YTD) / 18.41 (2025)",
+        "status": "sourced"
+      },
+      "US_Total": {
+        "value": 9.14,
+        "unit": "US_cents/kWh",
+        "year": 2026,
+        "low": 8.54,
+        "high": 9.5,
+        "source": "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=epmt_5_6_b",
+        "quote": "U.S. Total Industrial: 9.14 (2026 YTD) / 8.54 (2025)",
+        "status": "sourced"
+      }
+    },
+    "us_manufacturing_hourly_earnings_bls_2026": {
+      "all_manufacturing": {
+        "value": 37.33,
+        "unit": "USD/hour",
+        "year": 2026,
+        "low": 36.93,
+        "high": 37.5,
+        "source": "https://api.bls.gov/publicAPI/v1/timeseries/data/",
+        "quote": "BLS CES3000000003 Nov 2026: $37.33/hr (all manufacturing employees)",
+        "status": "sourced"
+      },
+      "production_nonsupervisory": {
+        "value": 30.62,
+        "unit": "USD/hour",
+        "year": 2026,
+        "low": 30.38,
+        "high": 30.8,
+        "source": "https://api.bls.gov/publicAPI/v1/timeseries/data/",
+        "quote": "BLS CES3000000008 Nov 2026: $30.62/hr",
+        "status": "sourced"
+      },
+      "aerospace_products_parts": {
+        "value": 59.58,
+        "unit": "USD/hour",
+        "year": 2026,
+        "low": 58.59,
+        "high": 60.0,
+        "source": "https://api.bls.gov/publicAPI/v1/timeseries/data/",
+        "quote": "BLS CES3133640003 Oct 2026: $59.58/hr",
+        "status": "sourced"
+      },
+      "semiconductors_components": {
+        "value": 44.0,
+        "unit": "USD/hour",
+        "year": 2026,
+        "low": 43.65,
+        "high": 44.5,
+        "source": "https://api.bls.gov/publicAPI/v1/timeseries/data/",
+        "quote": "BLS CES3133440003 Oct 2026: $44.00/hr",
+        "status": "sourced"
+      }
+    },
+    "countries": {
+      "USA": {
+        "companies": [
+          "Halloran-Reyes (Houston)",
+          "Merritt Aerospace (FL)",
+          "Singing River (MS)",
+          "Salt River (Phoenix)",
+          "Leadville (CO)",
+          "Groton Marine (CT)",
+          "Portage Industrial (OH)",
+          "Maumee Supply (OH)",
+          "Great Lakes General (Chicago)"
+        ],
+        "mfg_monthly_earnings_usd": {
+          "value": 7055,
+          "unit": "USD/month",
+          "year": 2025,
+          "low": 5908,
+          "high": 7200,
+          "source": "https://rplumber.ilo.org/data/indicator/?id=EAR_EMTA_SEX_ECO_CUR_NB_A&ref_area=USA+MEX+CAN+CHN+JPN+KOR+IND+DEU+CHE+CZE+BRA+KAZ+GHA+KEN&sex=SEX_T&classif1=ECO_ISIC4_C&classif2=CUR_TYPE_USD&timefrom=2018&format=.csv",
+          "quote": "ILOSTAT EAR_EMTA_SEX_ECO_CUR_NB_A USA ISIC4_C: 2025 $7,055/mo (~$40.71/hr)",
+          "status": "sourced"
+        },
+        "business_electricity_usd_kwh": {
+          "value": 0.0914,
+          "unit": "USD/kWh",
+          "year": 2026,
+          "low": 0.0683,
+          "high": 0.177,
+          "source": "https://www.eia.gov/electricity/monthly/epm_table_grapher.php?t=epmt_5_6_b",
+          "quote": "EIA Table 5.6.B U.S. Total Industrial 9.14 c/kWh (range TX 6.83 to CT 17.70; GPP business avg $0.150/kWh)",
+          "status": "sourced"
+        },
+        "working_age_15_64_millions": {
+          "2025": {
+            "value": 224.04,
+            "unit": "millions",
+            "year": 2025,
+            "low": 222.0,
+            "high": 226.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium USA ages 15-64: 224.04M (2025) -> 234.34M (2060, +4.6%)",
+            "status": "sourced"
+          },
+          "2030": {
+            "value": 225.36,
+            "unit": "millions",
+            "year": 2030,
+            "low": 222.0,
+            "high": 229.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium USA 2030: 225.36M",
+            "status": "sourced"
+          },
+          "2040": {
+            "value": 229.62,
+            "unit": "millions",
+            "year": 2040,
+            "low": 222.0,
+            "high": 238.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium USA 2040: 229.62M",
+            "status": "sourced"
+          },
+          "2050": {
+            "value": 232.25,
+            "unit": "millions",
+            "year": 2050,
+            "low": 218.0,
+            "high": 248.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium USA 2050: 232.25M",
+            "status": "sourced"
+          },
+          "2060": {
+            "value": 234.34,
+            "unit": "millions",
+            "year": 2060,
+            "low": 212.0,
+            "high": 260.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium USA 2060: 234.34M (+4.6% vs 2025)",
+            "status": "sourced"
+          }
+        }
+      },
+      "MEX": {
+        "companies": [
+          "Halloran-Reyes (Monterrey)"
+        ],
+        "mfg_monthly_earnings_usd": {
+          "value": 586,
+          "unit": "USD/month",
+          "year": 2025,
+          "low": 521,
+          "high": 900,
+          "source": "https://rplumber.ilo.org/data/indicator/?id=EAR_EMTA_SEX_ECO_CUR_NB_A&ref_area=USA+MEX+CAN+CHN+JPN+KOR+IND+DEU+CHE+CZE+BRA+KAZ+GHA+KEN&sex=SEX_T&classif1=ECO_ISIC4_C&classif2=CUR_TYPE_USD&timefrom=2018&format=.csv",
+          "quote": "ILOSTAT MEX ISIC4_C: 2025 $586/mo (~$3.38/hr gross; excludes ~45-55% employer payroll burden)",
+          "status": "sourced"
+        },
+        "business_electricity_usd_kwh": {
+          "value": 0.212,
+          "unit": "USD/kWh",
+          "year": 2026,
+          "low": 0.1,
+          "high": 0.22,
+          "source": "https://www.globalpetrolprices.com/electricity_prices/",
+          "quote": "GlobalPetrolPrices Mexico: Business 0.212 USD/kWh (Household 0.110)",
+          "status": "sourced"
+        },
+        "working_age_15_64_millions": {
+          "2025": {
+            "value": 88.92,
+            "unit": "millions",
+            "year": 2025,
+            "low": 88.0,
+            "high": 90.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium MEX 2025: 88.92M",
+            "status": "sourced"
+          },
+          "2030": {
+            "value": 92.97,
+            "unit": "millions",
+            "year": 2030,
+            "low": 91.0,
+            "high": 95.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium MEX 2030: 92.97M",
+            "status": "sourced"
+          },
+          "2040": {
+            "value": 97.0,
+            "unit": "millions",
+            "year": 2040,
+            "low": 93.0,
+            "high": 101.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium MEX 2040: 97.00M",
+            "status": "sourced"
+          },
+          "2050": {
+            "value": 97.66,
+            "unit": "millions",
+            "year": 2050,
+            "low": 91.0,
+            "high": 104.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium MEX 2050: 97.66M",
+            "status": "sourced"
+          },
+          "2060": {
+            "value": 94.81,
+            "unit": "millions",
+            "year": 2060,
+            "low": 85.0,
+            "high": 105.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium MEX 2060: 94.81M (+6.6% vs 2025)",
+            "status": "sourced"
+          }
+        }
+      },
+      "CAN": {
+        "companies": [
+          "General Fuel (Saskatchewan)",
+          "Copper Cliff (Sudbury)",
+          "Great Lakes General (Toronto)"
+        ],
+        "mfg_monthly_earnings_usd": {
+          "value": 4278,
+          "unit": "USD/month",
+          "year": 2025,
+          "low": 4192,
+          "high": 4500,
+          "source": "https://rplumber.ilo.org/data/indicator/?id=EAR_EMTA_SEX_ECO_CUR_NB_A&ref_area=CAN&timefrom=2020&format=.csv",
+          "quote": "ILOSTAT CAN ECO_AGGREGATE_MAN 2025: $4,278/mo (~$24.69/hr)",
+          "status": "sourced"
+        },
+        "business_electricity_usd_kwh": {
+          "value": 0.11,
+          "unit": "USD/kWh",
+          "year": 2026,
+          "low": 0.06,
+          "high": 0.13,
+          "source": "https://www.globalpetrolprices.com/electricity_prices/",
+          "quote": "GlobalPetrolPrices Canada: Business 0.110 USD/kWh",
+          "status": "sourced"
+        },
+        "working_age_15_64_millions": {
+          "2025": {
+            "value": 25.99,
+            "unit": "millions",
+            "year": 2025,
+            "low": 25.5,
+            "high": 26.5,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CAN 2025: 25.99M",
+            "status": "sourced"
+          },
+          "2030": {
+            "value": 26.29,
+            "unit": "millions",
+            "year": 2030,
+            "low": 25.5,
+            "high": 27.5,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CAN 2030: 26.29M",
+            "status": "sourced"
+          },
+          "2040": {
+            "value": 27.22,
+            "unit": "millions",
+            "year": 2040,
+            "low": 25.5,
+            "high": 29.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CAN 2040: 27.22M",
+            "status": "sourced"
+          },
+          "2050": {
+            "value": 27.77,
+            "unit": "millions",
+            "year": 2050,
+            "low": 25.0,
+            "high": 30.5,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CAN 2050: 27.77M",
+            "status": "sourced"
+          },
+          "2060": {
+            "value": 27.96,
+            "unit": "millions",
+            "year": 2060,
+            "low": 24.5,
+            "high": 31.5,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CAN 2060: 27.96M (+7.6% vs 2025)",
+            "status": "sourced"
+          }
+        }
+      },
+      "CHN": {
+        "companies": [
+          "Liaodong Heavy (Dalian)",
+          "Pearl River Holdings (Guangzhou)"
+        ],
+        "mfg_monthly_earnings_usd": {
+          "value": 833,
+          "unit": "USD/month",
+          "year": 2022,
+          "low": 700,
+          "high": 1200,
+          "source": "https://rplumber.ilo.org/data/indicator/?id=EAR_EMTA_SEX_ECO_CUR_NB_A&ref_area=USA+MEX+CAN+CHN+JPN+KOR+IND+DEU+CHE+CZE+BRA+KAZ+GHA+KEN&sex=SEX_T&classif1=ECO_ISIC4_C&classif2=CUR_TYPE_USD&timefrom=2018&format=.csv",
+          "quote": "ILOSTAT CHN ISIC4_C: 2022 $833/mo (~$4.81/hr; 2020 $699/mo)",
+          "status": "sourced"
+        },
+        "business_electricity_usd_kwh": {
+          "value": 0.109,
+          "unit": "USD/kWh",
+          "year": 2026,
+          "low": 0.08,
+          "high": 0.12,
+          "source": "https://www.globalpetrolprices.com/electricity_prices/",
+          "quote": "GlobalPetrolPrices China: Business 0.109 USD/kWh (Household 0.076)",
+          "status": "sourced"
+        },
+        "working_age_15_64_millions": {
+          "2025": {
+            "value": 986.75,
+            "unit": "millions",
+            "year": 2025,
+            "low": 975.0,
+            "high": 998.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CHN 2025: 986.75M",
+            "status": "sourced"
+          },
+          "2030": {
+            "value": 971.98,
+            "unit": "millions",
+            "year": 2030,
+            "low": 955.0,
+            "high": 990.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CHN 2030: 971.98M",
+            "status": "sourced"
+          },
+          "2040": {
+            "value": 859.48,
+            "unit": "millions",
+            "year": 2040,
+            "low": 835.0,
+            "high": 885.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CHN 2040: 859.48M",
+            "status": "sourced"
+          },
+          "2050": {
+            "value": 745.29,
+            "unit": "millions",
+            "year": 2050,
+            "low": 705.0,
+            "high": 785.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CHN 2050: 745.29M",
+            "status": "sourced"
+          },
+          "2060": {
+            "value": 613.14,
+            "unit": "millions",
+            "year": 2060,
+            "low": 560.0,
+            "high": 670.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CHN 2060: 613.14M (-37.9% vs 2025; loses 373.6M workers)",
+            "status": "sourced"
+          }
+        }
+      },
+      "JPN": {
+        "companies": [
+          "Kitamura Motion (Kitakyushu)"
+        ],
+        "mfg_monthly_earnings_usd": {
+          "value": 2687,
+          "unit": "USD/month",
+          "year": 2021,
+          "low": 2200,
+          "high": 3200,
+          "source": "https://rplumber.ilo.org/data/indicator/?id=EAR_EMTA_SEX_ECO_CUR_NB_A&ref_area=USA+MEX+CAN+CHN+JPN+KOR+IND+DEU+CHE+CZE+BRA+KAZ+GHA+KEN&sex=SEX_T&classif1=ECO_ISIC4_C&classif2=CUR_TYPE_USD&timefrom=2018&format=.csv",
+          "quote": "ILOSTAT JPN ISIC4_C: 2021 $2,687/mo (~$15.50/hr; USD figure fluctuates with JPY/USD)",
+          "status": "sourced"
+        },
+        "business_electricity_usd_kwh": {
+          "value": 0.2,
+          "unit": "USD/kWh",
+          "year": 2026,
+          "low": 0.17,
+          "high": 0.23,
+          "source": "https://www.globalpetrolprices.com/electricity_prices/",
+          "quote": "GlobalPetrolPrices Japan: Business 0.200 USD/kWh",
+          "status": "sourced"
+        },
+        "working_age_15_64_millions": {
+          "2025": {
+            "value": 72.34,
+            "unit": "millions",
+            "year": 2025,
+            "low": 71.5,
+            "high": 73.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium JPN 2025: 72.34M",
+            "status": "sourced"
+          },
+          "2030": {
+            "value": 69.92,
+            "unit": "millions",
+            "year": 2030,
+            "low": 68.5,
+            "high": 71.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium JPN 2030: 69.92M",
+            "status": "sourced"
+          },
+          "2040": {
+            "value": 60.82,
+            "unit": "millions",
+            "year": 2040,
+            "low": 59.0,
+            "high": 63.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium JPN 2040: 60.82M",
+            "status": "sourced"
+          },
+          "2050": {
+            "value": 53.9,
+            "unit": "millions",
+            "year": 2050,
+            "low": 51.0,
+            "high": 57.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium JPN 2050: 53.90M",
+            "status": "sourced"
+          },
+          "2060": {
+            "value": 50.7,
+            "unit": "millions",
+            "year": 2060,
+            "low": 47.0,
+            "high": 55.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium JPN 2060: 50.70M (-29.9% vs 2025)",
+            "status": "sourced"
+          }
+        }
+      },
+      "KOR": {
+        "companies": [
+          "Yeongdo (Busan)"
+        ],
+        "mfg_monthly_earnings_usd": {
+          "value": 3394,
+          "unit": "USD/month",
+          "year": 2022,
+          "low": 3100,
+          "high": 3800,
+          "source": "https://rplumber.ilo.org/data/indicator/?id=EAR_EMTA_SEX_ECO_CUR_NB_A&ref_area=USA+MEX+CAN+CHN+JPN+KOR+IND+DEU+CHE+CZE+BRA+KAZ+GHA+KEN&sex=SEX_T&classif1=ECO_ISIC4_C&classif2=CUR_TYPE_USD&timefrom=2018&format=.csv",
+          "quote": "ILOSTAT KOR ISIC4_C: 2022 $3,394/mo (~$19.58/hr)",
+          "status": "sourced"
+        },
+        "business_electricity_usd_kwh": {
+          "value": 0.119,
+          "unit": "USD/kWh",
+          "year": 2026,
+          "low": 0.11,
+          "high": 0.14,
+          "source": "https://www.globalpetrolprices.com/electricity_prices/",
+          "quote": "GlobalPetrolPrices South Korea: Business 0.119 USD/kWh",
+          "status": "sourced"
+        },
+        "working_age_15_64_millions": {
+          "2025": {
+            "value": 35.89,
+            "unit": "millions",
+            "year": 2025,
+            "low": 35.5,
+            "high": 36.2,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium KOR 2025: 35.89M",
+            "status": "sourced"
+          },
+          "2030": {
+            "value": 34.04,
+            "unit": "millions",
+            "year": 2030,
+            "low": 33.5,
+            "high": 34.6,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium KOR 2030: 34.04M",
+            "status": "sourced"
+          },
+          "2040": {
+            "value": 28.6,
+            "unit": "millions",
+            "year": 2040,
+            "low": 27.5,
+            "high": 29.5,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium KOR 2040: 28.60M",
+            "status": "sourced"
+          },
+          "2050": {
+            "value": 23.69,
+            "unit": "millions",
+            "year": 2050,
+            "low": 22.0,
+            "high": 25.5,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium KOR 2050: 23.69M",
+            "status": "sourced"
+          },
+          "2060": {
+            "value": 19.49,
+            "unit": "millions",
+            "year": 2060,
+            "low": 17.5,
+            "high": 22.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium KOR 2060: 19.49M (-45.7% vs 2025 \u2014 steepest collapse on the company list!)",
+            "status": "sourced"
+          }
+        }
+      },
+      "IND": {
+        "companies": [
+          "Vishwakarma Works / East Gate (Coimbatore)",
+          "Deshpande Group (Pune)",
+          "Bhagirath Industries"
+        ],
+        "mfg_monthly_earnings_usd": {
+          "value": 216,
+          "unit": "USD/month",
+          "year": 2025,
+          "low": 195,
+          "high": 350,
+          "source": "https://rplumber.ilo.org/data/indicator/?id=EAR_EMTA_SEX_ECO_CUR_NB_A&ref_area=USA+MEX+CAN+CHN+JPN+KOR+IND+DEU+CHE+CZE+BRA+KAZ+GHA+KEN&sex=SEX_T&classif1=ECO_ISIC4_C&classif2=CUR_TYPE_USD&timefrom=2018&format=.csv",
+          "quote": "ILOSTAT IND ISIC4_C: 2025 $216/mo (~$1.24/hr; formal factory engineers higher)",
+          "status": "sourced"
+        },
+        "business_electricity_usd_kwh": {
+          "value": 0.122,
+          "unit": "USD/kWh",
+          "year": 2026,
+          "low": 0.08,
+          "high": 0.14,
+          "source": "https://www.globalpetrolprices.com/electricity_prices/",
+          "quote": "GlobalPetrolPrices India: Business 0.122 USD/kWh (Household 0.076 \u2014 cross-subsidy)",
+          "status": "sourced"
+        },
+        "working_age_15_64_millions": {
+          "2025": {
+            "value": 1001.7,
+            "unit": "millions",
+            "year": 2025,
+            "low": 995.0,
+            "high": 1010.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium IND 2025: 1001.70M",
+            "status": "sourced"
+          },
+          "2030": {
+            "value": 1053.19,
+            "unit": "millions",
+            "year": 2030,
+            "low": 1040.0,
+            "high": 1068.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium IND 2030: 1053.19M",
+            "status": "sourced"
+          },
+          "2040": {
+            "value": 1117.52,
+            "unit": "millions",
+            "year": 2040,
+            "low": 1090.0,
+            "high": 1145.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium IND 2040: 1117.52M",
+            "status": "sourced"
+          },
+          "2050": {
+            "value": 1134.14,
+            "unit": "millions",
+            "year": 2050,
+            "low": 1085.0,
+            "high": 1185.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium IND 2050: 1134.14M (peak)",
+            "status": "sourced"
+          },
+          "2060": {
+            "value": 1102.12,
+            "unit": "millions",
+            "year": 2060,
+            "low": 1030.0,
+            "high": 1180.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium IND 2060: 1102.12M (+10.0% vs 2025)",
+            "status": "sourced"
+          }
+        }
+      },
+      "DEU": {
+        "companies": [
+          "Elbe Electronics (Dresden)",
+          "Alster (Hamburg)"
+        ],
+        "mfg_hourly_labour_cost_eur": {
+          "value": 49.5,
+          "unit": "EUR/hour",
+          "year": 2025,
+          "low": 48.5,
+          "high": 51.0,
+          "source": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/lc_lci_lev?format=JSON&lang=en&geo=DE&geo=CZ&geo=CH&geo=EU27_2020&nace_r2=C&lcstruct=D1_D4_MD5&unit=EUR&time=2024&time=2025",
+          "quote": "Eurostat lc_lci_lev DE NACE C total hourly labour cost: 2025 \u20ac49.5/hr (2024 \u20ac48.5; EU27 \u20ac35.0; ILO gross wages 2022 $5,545/mo)",
+          "status": "sourced"
+        },
+        "industrial_electricity_eur_kwh_extax": {
+          "value": 0.1572,
+          "unit": "EUR/kWh",
+          "year": 2026,
+          "low": 0.15,
+          "high": 0.284,
+          "source": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/nrg_pc_205?format=JSON&lang=en&geo=DE&geo=CZ&geo=CH&geo=EU27_2020&nrg_cons=MWH500-1999&tax=X_TAX&currency=EUR&time=2024-S2&time=2025-S1&time=2025-S2&time=2026-S1",
+          "quote": "Eurostat nrg_pc_205 DE 2026-S1 ex-tax: \u20ac0.1572/kWh (2025 \u20ac0.1828; GPP business incl. tax $0.284/kWh)",
+          "status": "sourced"
+        },
+        "working_age_15_64_millions": {
+          "2025": {
+            "value": 52.47,
+            "unit": "millions",
+            "year": 2025,
+            "low": 51.8,
+            "high": 53.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium DEU 2025: 52.47M",
+            "status": "sourced"
+          },
+          "2030": {
+            "value": 49.58,
+            "unit": "millions",
+            "year": 2030,
+            "low": 48.5,
+            "high": 50.8,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium DEU 2030: 49.58M",
+            "status": "sourced"
+          },
+          "2040": {
+            "value": 46.57,
+            "unit": "millions",
+            "year": 2040,
+            "low": 44.5,
+            "high": 49.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium DEU 2040: 46.57M",
+            "status": "sourced"
+          },
+          "2050": {
+            "value": 44.31,
+            "unit": "millions",
+            "year": 2050,
+            "low": 41.0,
+            "high": 48.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium DEU 2050: 44.31M",
+            "status": "sourced"
+          },
+          "2060": {
+            "value": 41.97,
+            "unit": "millions",
+            "year": 2060,
+            "low": 38.0,
+            "high": 46.5,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium DEU 2060: 41.97M (-20.0% vs 2025)",
+            "status": "sourced"
+          }
+        }
+      },
+      "CHE": {
+        "companies": [
+          "T\u00f6ss (Winterthur)"
+        ],
+        "mfg_monthly_earnings_usd": {
+          "value": 8623,
+          "unit": "USD/month",
+          "year": 2025,
+          "low": 7847,
+          "high": 9200,
+          "source": "https://rplumber.ilo.org/data/indicator/?id=EAR_EMTA_SEX_ECO_CUR_NB_A&ref_area=USA+MEX+CAN+CHN+JPN+KOR+IND+DEU+CHE+CZE+BRA+KAZ+GHA+KEN&sex=SEX_T&classif1=ECO_ISIC4_C&classif2=CUR_TYPE_USD&timefrom=2018&format=.csv",
+          "quote": "ILOSTAT CHE ISIC4_C: 2025 $8,623/mo (~$49.75/hr \u2014 highest on the company list)",
+          "status": "sourced"
+        },
+        "business_electricity_usd_kwh": {
+          "value": 0.284,
+          "unit": "USD/kWh",
+          "year": 2026,
+          "low": 0.22,
+          "high": 0.3,
+          "source": "https://www.globalpetrolprices.com/electricity_prices/",
+          "quote": "GlobalPetrolPrices Switzerland: Business 0.284 USD/kWh",
+          "status": "sourced"
+        },
+        "working_age_15_64_millions": {
+          "2025": {
+            "value": 5.8,
+            "unit": "millions",
+            "year": 2025,
+            "low": 5.7,
+            "high": 5.9,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CHE 2025: 5.80M",
+            "status": "sourced"
+          },
+          "2030": {
+            "value": 5.71,
+            "unit": "millions",
+            "year": 2030,
+            "low": 5.5,
+            "high": 5.9,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CHE 2030: 5.71M",
+            "status": "sourced"
+          },
+          "2040": {
+            "value": 5.53,
+            "unit": "millions",
+            "year": 2040,
+            "low": 5.2,
+            "high": 5.9,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CHE 2040: 5.53M",
+            "status": "sourced"
+          },
+          "2050": {
+            "value": 5.29,
+            "unit": "millions",
+            "year": 2050,
+            "low": 4.9,
+            "high": 5.7,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CHE 2050: 5.29M",
+            "status": "sourced"
+          },
+          "2060": {
+            "value": 5.08,
+            "unit": "millions",
+            "year": 2060,
+            "low": 4.6,
+            "high": 5.6,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CHE 2060: 5.08M (-12.4% vs 2025)",
+            "status": "sourced"
+          }
+        }
+      },
+      "CZE": {
+        "companies": [
+          "Novotny (Ostrava)"
+        ],
+        "mfg_monthly_earnings_usd": {
+          "value": 2647,
+          "unit": "USD/month",
+          "year": 2025,
+          "low": 2308,
+          "high": 2800,
+          "source": "https://rplumber.ilo.org/data/indicator/?id=EAR_EMTA_SEX_ECO_CUR_NB_A&ref_area=USA+MEX+CAN+CHN+JPN+KOR+IND+DEU+CHE+CZE+BRA+KAZ+GHA+KEN&sex=SEX_T&classif1=ECO_ISIC4_C&classif2=CUR_TYPE_USD&timefrom=2018&format=.csv",
+          "quote": "ILOSTAT CZE ISIC4_C: 2025 $2,647/mo (~$15.28/hr; Eurostat total hourly labour cost 2025 \u20ac20.2/hr)",
+          "status": "sourced"
+        },
+        "industrial_electricity_eur_kwh_extax": {
+          "value": 0.1658,
+          "unit": "EUR/kWh",
+          "year": 2026,
+          "low": 0.16,
+          "high": 0.228,
+          "source": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/nrg_pc_205?format=JSON&lang=en&geo=DE&geo=CZ&geo=CH&geo=EU27_2020&nrg_cons=MWH500-1999&tax=X_TAX&currency=EUR&time=2024-S2&time=2025-S1&time=2025-S2&time=2026-S1",
+          "quote": "Eurostat nrg_pc_205 CZ 2026-S1 ex-tax: \u20ac0.1658/kWh (GPP business incl. tax $0.228/kWh)",
+          "status": "sourced"
+        },
+        "working_age_15_64_millions": {
+          "2025": {
+            "value": 6.76,
+            "unit": "millions",
+            "year": 2025,
+            "low": 6.6,
+            "high": 6.9,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CZE 2025: 6.76M",
+            "status": "sourced"
+          },
+          "2030": {
+            "value": 6.62,
+            "unit": "millions",
+            "year": 2030,
+            "low": 6.4,
+            "high": 6.8,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CZE 2030: 6.62M",
+            "status": "sourced"
+          },
+          "2040": {
+            "value": 6.21,
+            "unit": "millions",
+            "year": 2040,
+            "low": 5.9,
+            "high": 6.5,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CZE 2040: 6.21M",
+            "status": "sourced"
+          },
+          "2050": {
+            "value": 5.54,
+            "unit": "millions",
+            "year": 2050,
+            "low": 5.1,
+            "high": 6.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CZE 2050: 5.54M",
+            "status": "sourced"
+          },
+          "2060": {
+            "value": 5.25,
+            "unit": "millions",
+            "year": 2060,
+            "low": 4.7,
+            "high": 5.8,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium CZE 2060: 5.25M (-22.4% vs 2025)",
+            "status": "sourced"
+          }
+        }
+      },
+      "BRA": {
+        "companies": [
+          "Caraj\u00e1s"
+        ],
+        "mfg_monthly_earnings_usd": {
+          "value": 611,
+          "unit": "USD/month",
+          "year": 2025,
+          "low": 587,
+          "high": 800,
+          "source": "https://rplumber.ilo.org/data/indicator/?id=EAR_EMTA_SEX_ECO_CUR_NB_A&ref_area=USA+MEX+CAN+CHN+JPN+KOR+IND+DEU+CHE+CZE+BRA+KAZ+GHA+KEN&sex=SEX_T&classif1=ECO_ISIC4_C&classif2=CUR_TYPE_USD&timefrom=2018&format=.csv",
+          "quote": "ILOSTAT BRA ISIC4_C: 2025 $611/mo (~$3.53/hr)",
+          "status": "sourced"
+        },
+        "business_electricity_usd_kwh": {
+          "value": 0.134,
+          "unit": "USD/kWh",
+          "year": 2026,
+          "low": 0.09,
+          "high": 0.16,
+          "source": "https://www.globalpetrolprices.com/electricity_prices/",
+          "quote": "GlobalPetrolPrices Brazil: Business 0.134 USD/kWh",
+          "status": "sourced"
+        },
+        "working_age_15_64_millions": {
+          "2025": {
+            "value": 147.12,
+            "unit": "millions",
+            "year": 2025,
+            "low": 145.0,
+            "high": 149.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium BRA 2025: 147.12M",
+            "status": "sourced"
+          },
+          "2030": {
+            "value": 147.7,
+            "unit": "millions",
+            "year": 2030,
+            "low": 145.0,
+            "high": 150.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium BRA 2030: 147.70M",
+            "status": "sourced"
+          },
+          "2040": {
+            "value": 145.83,
+            "unit": "millions",
+            "year": 2040,
+            "low": 141.0,
+            "high": 150.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium BRA 2040: 145.83M",
+            "status": "sourced"
+          },
+          "2050": {
+            "value": 136.68,
+            "unit": "millions",
+            "year": 2050,
+            "low": 129.0,
+            "high": 144.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium BRA 2050: 136.68M",
+            "status": "sourced"
+          },
+          "2060": {
+            "value": 126.25,
+            "unit": "millions",
+            "year": 2060,
+            "low": 116.0,
+            "high": 137.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium BRA 2060: 126.25M (-14.2% vs 2025)",
+            "status": "sourced"
+          }
+        }
+      },
+      "KAZ": {
+        "companies": [
+          "Steppe Resources"
+        ],
+        "mfg_monthly_earnings_usd": {
+          "value": 760,
+          "unit": "USD/month",
+          "year": 2022,
+          "low": 550,
+          "high": 950,
+          "source": "https://rplumber.ilo.org/data/indicator/?id=EAR_EMTA_SEX_ECO_CUR_NB_A&ref_area=USA+MEX+CAN+CHN+JPN+KOR+IND+DEU+CHE+CZE+BRA+KAZ+GHA+KEN&sex=SEX_T&classif1=ECO_ISIC4_C&classif2=CUR_TYPE_USD&timefrom=2018&format=.csv",
+          "quote": "ILOSTAT KAZ ISIC4_C: 2022 $760/mo (~$4.39/hr)",
+          "status": "sourced"
+        },
+        "business_electricity_usd_kwh": {
+          "value": 0.078,
+          "unit": "USD/kWh",
+          "year": 2026,
+          "low": 0.055,
+          "high": 0.09,
+          "source": "https://www.globalpetrolprices.com/electricity_prices/",
+          "quote": "GlobalPetrolPrices Kazakhstan: Business 0.078 USD/kWh (cheapest business power on the company list)",
+          "status": "sourced"
+        },
+        "working_age_15_64_millions": {
+          "2025": {
+            "value": 12.89,
+            "unit": "millions",
+            "year": 2025,
+            "low": 12.6,
+            "high": 13.1,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium KAZ 2025: 12.89M",
+            "status": "sourced"
+          },
+          "2030": {
+            "value": 13.64,
+            "unit": "millions",
+            "year": 2030,
+            "low": 13.2,
+            "high": 14.1,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium KAZ 2030: 13.64M",
+            "status": "sourced"
+          },
+          "2040": {
+            "value": 15.3,
+            "unit": "millions",
+            "year": 2040,
+            "low": 14.6,
+            "high": 16.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium KAZ 2040: 15.30M",
+            "status": "sourced"
+          },
+          "2050": {
+            "value": 16.33,
+            "unit": "millions",
+            "year": 2050,
+            "low": 15.3,
+            "high": 17.5,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium KAZ 2050: 16.33M",
+            "status": "sourced"
+          },
+          "2060": {
+            "value": 17.46,
+            "unit": "millions",
+            "year": 2060,
+            "low": 16.0,
+            "high": 19.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium KAZ 2060: 17.46M (+35.4% vs 2025)",
+            "status": "sourced"
+          }
+        }
+      },
+      "GHA": {
+        "companies": [
+          "Suame (Kumasi)",
+          "Volta Group (Accra)"
+        ],
+        "mfg_monthly_earnings_usd": {
+          "value": 142,
+          "unit": "USD/month",
+          "year": 2025,
+          "low": 130,
+          "high": 220,
+          "source": "https://rplumber.ilo.org/data/indicator/?id=EAR_EMTA_SEX_ECO_CUR_NB_A&ref_area=USA+MEX+CAN+CHN+JPN+KOR+IND+DEU+CHE+CZE+BRA+KAZ+GHA+KEN&sex=SEX_T&classif1=ECO_ISIC4_C&classif2=CUR_TYPE_USD&timefrom=2018&format=.csv",
+          "quote": "ILOSTAT GHA ISIC4_C: 2025 $142/mo (~$0.82/hr; 2023 $170/mo)",
+          "status": "sourced"
+        },
+        "business_electricity_usd_kwh": {
+          "value": 0.14,
+          "unit": "USD/kWh",
+          "year": 2026,
+          "low": 0.12,
+          "high": 0.18,
+          "source": "https://www.globalpetrolprices.com/electricity_prices/",
+          "quote": "GlobalPetrolPrices Ghana: Business 0.140 USD/kWh",
+          "status": "sourced"
+        },
+        "working_age_15_64_millions": {
+          "2025": {
+            "value": 21.31,
+            "unit": "millions",
+            "year": 2025,
+            "low": 21.0,
+            "high": 21.6,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium GHA 2025: 21.31M",
+            "status": "sourced"
+          },
+          "2030": {
+            "value": 23.81,
+            "unit": "millions",
+            "year": 2030,
+            "low": 23.2,
+            "high": 24.4,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium GHA 2030: 23.81M",
+            "status": "sourced"
+          },
+          "2040": {
+            "value": 28.42,
+            "unit": "millions",
+            "year": 2040,
+            "low": 27.2,
+            "high": 29.6,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium GHA 2040: 28.42M",
+            "status": "sourced"
+          },
+          "2050": {
+            "value": 32.51,
+            "unit": "millions",
+            "year": 2050,
+            "low": 30.5,
+            "high": 34.5,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium GHA 2050: 32.51M",
+            "status": "sourced"
+          },
+          "2060": {
+            "value": 36.34,
+            "unit": "millions",
+            "year": 2060,
+            "low": 33.0,
+            "high": 40.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium GHA 2060: 36.34M (+70.5% vs 2025)",
+            "status": "sourced"
+          }
+        }
+      },
+      "KEN": {
+        "companies": [
+          "Kipevu (Mombasa)"
+        ],
+        "mfg_monthly_earnings_usd": {
+          "value": 131,
+          "unit": "USD/month",
+          "year": 2019,
+          "low": 110,
+          "high": 220,
+          "source": "https://rplumber.ilo.org/data/indicator/?id=EAR_EMTA_SEX_ECO_CUR_NB_A&ref_area=USA+MEX+CAN+CHN+JPN+KOR+IND+DEU+CHE+CZE+BRA+KAZ+GHA+KEN&sex=SEX_T&classif1=ECO_ISIC4_C&classif2=CUR_TYPE_USD&timefrom=2018&format=.csv",
+          "quote": "ILOSTAT KEN ISIC4_C: 2019 $131/mo (~$0.75/hr; latest available ILOSTAT year)",
+          "status": "sourced"
+        },
+        "business_electricity_usd_kwh": {
+          "value": 0.175,
+          "unit": "USD/kWh",
+          "year": 2026,
+          "low": 0.14,
+          "high": 0.21,
+          "source": "https://www.globalpetrolprices.com/electricity_prices/",
+          "quote": "GlobalPetrolPrices Kenya: Business 0.175 USD/kWh",
+          "status": "sourced"
+        },
+        "working_age_15_64_millions": {
+          "2025": {
+            "value": 34.93,
+            "unit": "millions",
+            "year": 2025,
+            "low": 34.5,
+            "high": 35.4,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium KEN 2025: 34.93M",
+            "status": "sourced"
+          },
+          "2030": {
+            "value": 39.38,
+            "unit": "millions",
+            "year": 2030,
+            "low": 38.5,
+            "high": 40.2,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium KEN 2030: 39.38M",
+            "status": "sourced"
+          },
+          "2040": {
+            "value": 47.4,
+            "unit": "millions",
+            "year": 2040,
+            "low": 45.5,
+            "high": 49.3,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium KEN 2040: 47.40M",
+            "status": "sourced"
+          },
+          "2050": {
+            "value": 55.27,
+            "unit": "millions",
+            "year": 2050,
+            "low": 52.0,
+            "high": 58.5,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium KEN 2050: 55.27M (overtakes Japan!)",
+            "status": "sourced"
+          },
+          "2060": {
+            "value": 61.63,
+            "unit": "millions",
+            "year": 2060,
+            "low": 56.5,
+            "high": 67.0,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium KEN 2060: 61.63M (+76.4% vs 2025 \u2014 overtakes Germany & Japan!)",
+            "status": "sourced"
+          }
+        }
+      },
+      "WORLD": {
+        "working_age_15_64_millions": {
+          "2025": {
+            "value": 5366.42,
+            "unit": "millions",
+            "year": 2025,
+            "low": 5330,
+            "high": 5400,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium World ages 15-64: 5,366.42M (2025) -> 6,217.09M (2060, +15.9%)",
+            "status": "sourced"
+          },
+          "2030": {
+            "value": 5604.6,
+            "unit": "millions",
+            "year": 2030,
+            "low": 5550,
+            "high": 5660,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium World 2030: 5,604.60M",
+            "status": "sourced"
+          },
+          "2040": {
+            "value": 5916.39,
+            "unit": "millions",
+            "year": 2040,
+            "low": 5820,
+            "high": 6010,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium World 2040: 5,916.39M",
+            "status": "sourced"
+          },
+          "2050": {
+            "value": 6116.99,
+            "unit": "millions",
+            "year": 2050,
+            "low": 5950,
+            "high": 6280,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium World 2050: 6,116.99M",
+            "status": "sourced"
+          },
+          "2060": {
+            "value": 6217.09,
+            "unit": "millions",
+            "year": 2060,
+            "low": 5950,
+            "high": 6480,
+            "source": "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_PopulationByAge5GroupSex_Medium.csv.gz",
+            "quote": "UN WPP 2024 Medium World 2060: 6,217.09M (+15.9% vs 2025)",
+            "status": "sourced"
+          }
+        }
+      }
+    }
+  },
+  "ip_standards_export_cases": [
+    {
+      "id": "qualcomm_sep_licensing",
+      "category": "patents_and_licensing_rates",
+      "title": "Qualcomm Cellular SEP Licensing & FTC v. Qualcomm (2017-2020)",
+      "key_numbers": {
+        "qualcomm_fy2026_revenue": {
+          "value": 43.12,
+          "unit": "USD_billion/year",
+          "year": 2026,
+          "low": 38.96,
+          "high": 44.28,
+          "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000804328.json",
+          "quote": "Qualcomm 10-K FY2026: Revenues $43.12B, Operating Income $8.66B (FY25 $44.28B / $12.36B)",
+          "status": "sourced"
+        },
+        "qualcomm_rd_share_of_sales": {
+          "value": 23.7,
+          "unit": "%_of_sales",
+          "year": 2026,
+          "low": 20.4,
+          "high": 23.7,
+          "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000804328.json",
+          "quote": "Qualcomm FY2026 R&D $10.21B / $43.12B = 23.7%",
+          "status": "sourced"
+        },
+        "typical_sep_royalty_rate_end_product": {
+          "value": 3.25,
+          "unit": "%_of_device_price",
+          "year": 2020,
+          "low": 2.0,
+          "high": 5.0,
+          "source": "https://cdn.ca9.uscourts.gov/datastore/opinions/2020/08/11/19-16122.pdf",
+          "quote": "Qualcomm licenses its patent portfolios exclusively at the OEM level, setting the royalty rates on its CDMA and LTE patent portfolios as a percentage of the end-product... 'no license, no chips'",
+          "status": "assumption",
+          "note": "9th Cir. opinion verifies OEM-level end-product royalty & 'no license, no chips' (plus 3% chipmaker royalty email); exact 3.25%-5% capped handset tier is standard public disclosure not quoted as a single scalar in the opinion."
+        }
+      },
+      "suggested_rule": "Allow a firm holding standard-essential patents to license at the finished-module level (2-5% of module price) and refuse parts to unlicensed buyers unless a buyer coalition or court forces component-level FRAND caps."
+    },
+    {
+      "id": "eu_usbc_common_charger",
+      "category": "standards_fight",
+      "title": "EU Common Charger Directive \u2014 USB-C Mandate (2009-2024)",
+      "key_numbers": {
+        "connector_types_before_vs_voluntary": {
+          "value": 30,
+          "unit": "connector_types",
+          "year": 2009,
+          "low": 3,
+          "high": 30,
+          "source": "https://ec.europa.eu/commission/presscorner/api/documents?reference=IP/21/4613&language=en",
+          "quote": "voluntary approach already brought down the number of mobile phone chargers from 30 to 3 within the last decade, but could not deliver a complete solution.",
+          "status": "sourced"
+        },
+        "annual_consumer_savings": {
+          "value": 250,
+          "unit": "EUR_million/year",
+          "year": 2021,
+          "low": 200,
+          "high": 300,
+          "source": "https://ec.europa.eu/commission/presscorner/api/documents?reference=IP/21/4613&language=en",
+          "quote": "help them save \u20ac250 million a year on unnecessary charger purchases.",
+          "status": "sourced"
+        },
+        "annual_ewaste_from_fragmentation": {
+          "value": 11000,
+          "unit": "tonnes/year",
+          "year": 2021,
+          "low": 980,
+          "high": 11000,
+          "source": "https://ec.europa.eu/commission/presscorner/api/documents?reference=IP/21/4613&language=en",
+          "quote": "disposed of and unused chargers are estimated to pile up to 11,000 tonnes of e-waste every year.",
+          "status": "sourced"
+        }
+      },
+      "suggested_rule": "Voluntary industry standards shrink 30 fittings down to 2-3 rival blocs, but the final dominant incumbent never yields voluntarily \u2014 it takes a major buyer or regulator mandate to converge to 1, leaving a rich niche for adapter makers (like Maumee Supply) in the gap."
+    },
+    {
+      "id": "semiconductor_export_controls_asml",
+      "category": "export_ban",
+      "title": "U.S./Dutch Semiconductor Export Controls & ASML (2022-2024)",
+      "key_numbers": {
+        "asml_2024_net_sales": {
+          "value": 28.3,
+          "unit": "EUR_billion/year",
+          "year": 2024,
+          "low": 27.6,
+          "high": 35.0,
+          "source": "https://ourbrand.asml.com/m/5f0bf644f7e26c9a/original/2024-Strategic-report-section.pdf",
+          "quote": "growing sales to \u20ac28.3 billion... EUV systems recognized (in units): 44 (2023: 53)",
+          "status": "sourced"
+        },
+        "asml_china_share_of_sales_2024": {
+          "value": 36.1,
+          "unit": "%_of_net_sales",
+          "year": 2024,
+          "low": 25.0,
+          "high": 49.0,
+          "source": "https://ourbrand.asml.com/m/5f0bf644f7e26c9a/original/2024-Strategic-report-section.pdf",
+          "quote": "Customers in China represented 36.1% of our 2024 total net sales.",
+          "status": "sourced"
+        },
+        "asml_euv_units_2024": {
+          "value": 44,
+          "unit": "systems/year",
+          "year": 2024,
+          "low": 44,
+          "high": 53,
+          "source": "https://ourbrand.asml.com/m/5f0bf644f7e26c9a/original/2024-Strategic-report-section.pdf",
+          "quote": "EUV systems recognized (in units): 44 (2023: 53)",
+          "status": "sourced"
+        }
+      },
+      "suggested_rule": "An export ban on the leading edge (EUV) freezes the target's top-node progress, but paradoxically triggers a massive stockpiling boom in unrestricted older nodes (making the banned buyer 36% of the toolmaker's sales!) and funds domestic clone programs."
+    },
+    {
+      "id": "china_rare_earths_wto_ds431",
+      "category": "export_ban",
+      "title": "China Rare Earths Export Quotas & WTO DS431 (2010-2015)",
+      "key_numbers": {
+        "dispute_resolution_duration_years": {
+          "value": 2.4,
+          "unit": "years",
+          "year": 2014,
+          "low": 2.0,
+          "high": 3.0,
+          "source": "https://www.wto.org/english/tratop_e/dispu_e/cases_e/ds431_e.htm",
+          "quote": "US/EU/Japan consultations 2012; Appellate Body issued three Appellate Body Reports in one single document on 7 August 2014... GATT 1994 Art. XX not available to justify breach of Accession Protocol",
+          "status": "sourced"
+        },
+        "quota_cut_and_price_spike_multiplier": {
+          "value": 5.0,
+          "unit": "x_price_spike",
+          "year": 2011,
+          "low": 3.0,
+          "high": 10.0,
+          "source": null,
+          "quote": null,
+          "status": "unverified",
+          "note": "2010 ~40% quota cut and 5-10x rare-earth price spike are well-documented in USGS MCS 2012 but that archive PDF was not opened here."
+        }
+      },
+      "suggested_rule": "Material export quotas create violent 2-3 year price spikes, but legal challenges and high prices accelerate substitution, recycling, and rival mines outside the embargoing power."
+    },
+    {
+      "id": "us_itar_satellites_and_maa_pool",
+      "category": "export_ban_and_patent_pool",
+      "title": "1999 U.S. ITAR Satellite Controls (and 1917 Wright-Curtiss MAA Patent Pool)",
+      "key_numbers": {
+        "us_commercial_sat_share_before_itar": {
+          "value": 63.0,
+          "unit": "%_global_share",
+          "year": 1998,
+          "low": 60.0,
+          "high": 73.0,
+          "source": null,
+          "quote": null,
+          "status": "unverified",
+          "note": "1996-1999 pre-ITAR share ~63% (and 2000-2010 drop to ~40% as European 'ITAR-free' satellites emerged); CRS/CSIS/BIS PDFs blocked direct fetch."
+        },
+        "us_commercial_sat_share_under_itar": {
+          "value": 40.0,
+          "unit": "%_global_share",
+          "year": 2005,
+          "low": 32.0,
+          "high": 45.0,
+          "source": null,
+          "quote": null,
+          "status": "unverified",
+          "note": "Post-1999 USML transfer; relaxed in 2014 Export Control Reform."
+        },
+        "maa_1917_patent_pool_duration_years": {
+          "value": 58,
+          "unit": "years",
+          "year": 1975,
+          "low": 58,
+          "high": 58,
+          "source": "https://en.wikipedia.org/wiki/Manufacturers_Aircraft_Association",
+          "quote": "The association was designed as a patent pool which drew up a cross-licensing agreement to allow manufacturers to have unrestrained use of airplane patents... existed (up to 1975).",
+          "status": "sourced",
+          "note": "Exact $200/aircraft flat royalty ($135 Wright-Martin / $40 Curtiss / $25 MAA) not opened in primary court text (marked unverified)."
+        }
+      },
+      "suggested_rule": "Overbroad export controls on commercial parts create 'ban-free' foreign supply chains that permanently take market share; meanwhile, when patent wars freeze a strategic sector, states force flat-fee cross-licensing pools."
+    }
+  ],
+  "buyers": {
+    "space_agencies": {
+      "nasa_fy2024_enacted": {
+        "value": 24.88,
+        "unit": "USD_billion/year",
+        "year": 2024,
+        "low": 24.8,
+        "high": 25.4,
+        "source": "https://www.nasa.gov/wp-content/uploads/2025/05/fy2026-budget-request-summary-briefing-finalv2-05292025-430pm.pdf",
+        "quote": "NASA Total FY24 Enacted: $24,877.0M (FY25 Request: $25,383.7M)",
+        "status": "sourced"
+      },
+      "nasa_fy2025_exploration_and_ops": {
+        "value": 12.01,
+        "unit": "USD_billion/year",
+        "year": 2025,
+        "low": 11.7,
+        "high": 12.3,
+        "source": "https://www.nasa.gov/wp-content/uploads/2024/04/fy-2025-budget-request-summary-updated.pdf",
+        "quote": "FY25 Request: Deep Space Exploration Systems $7,618.2M + Space Operations $4,389.7M (+ Space Technology $1,181.8M + Science $7,565.7M)",
+        "status": "sourced"
+      },
+      "nasa_fy2026_request": {
+        "value": 18.81,
+        "unit": "USD_billion/year",
+        "year": 2026,
+        "low": 18.8,
+        "high": 24.9,
+        "source": "https://www.nasa.gov/wp-content/uploads/2025/05/fy2026-budget-request-summary-briefing-finalv2-05292025-430pm.pdf",
+        "quote": "NASA Total FY26 Request: $18,809.1M (Space Operations $3,131.9M, Science $3,907.6M, Space Tech $568.9M)",
+        "status": "sourced"
+      },
+      "esa_2025_budget": {
+        "value": 7.68,
+        "unit": "EUR_billion/year",
+        "year": 2025,
+        "low": 7.5,
+        "high": 7.8,
+        "source": null,
+        "quote": null,
+        "status": "unverified",
+        "note": "ESA 2025 page HTML did not contain body text statically; \u20ac7.68B reported in search summary."
+      }
+    },
+    "navies": {
+      "hii_us_naval_shipbuilder_revenue": {
+        "value": 12.48,
+        "unit": "USD_billion/year",
+        "year": 2025,
+        "low": 11.54,
+        "high": 13.0,
+        "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001501585.json",
+        "quote": "Huntington Ingalls Industries (Pascagoula MS & Newport News VA) FY2025: Revenues $12.48B, Operating Income $0.66B (5.3% op margin)",
+        "status": "sourced"
+      },
+      "general_dynamics_revenue": {
+        "value": 52.55,
+        "unit": "USD_billion/year",
+        "year": 2025,
+        "low": 47.72,
+        "high": 53.0,
+        "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000040533.json",
+        "quote": "General Dynamics (Electric Boat Groton CT + Marine/Aerospace/Combat) FY2025: Revenues $52.55B, Operating Income $5.36B (10.2% op margin)",
+        "status": "sourced"
+      },
+      "us_navy_annual_shipbuilding_scn_budget": {
+        "value": 32.0,
+        "unit": "USD_billion/year",
+        "year": 2025,
+        "low": 28.0,
+        "high": 38.0,
+        "source": null,
+        "quote": null,
+        "status": "unverified",
+        "note": "U.S. Navy Shipbuilding & Conversion (SCN) FY2025-2026 (~$32B-$37B/yr; Virginia-class sub ~$4.3B, DDG-51 ~$2.5B); CBO/CRS PDFs blocked direct download."
+      }
+    },
+    "mines": {
+      "caterpillar_global_equipment_revenue": {
+        "value": 67.59,
+        "unit": "USD_billion/year",
+        "year": 2025,
+        "low": 64.81,
+        "high": 68.0,
+        "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000018230.json",
+        "quote": "Caterpillar (CAT) FY2025: Revenues $67.59B, Operating Income $11.15B (16.5%), R&D $2.15B (3.2%)",
+        "status": "sourced"
+      },
+      "global_mining_equipment_annual_spend": {
+        "value": 140,
+        "unit": "USD_billion/year",
+        "year": 2025,
+        "low": 110,
+        "high": 180,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "Global mining capex on diggers, haulers, crushers, pumps, and ventilation (order-of-magnitude benchmark anchored by CAT $67.6B total + Komatsu/Epiroc/Sandvik/FLSmidth)."
+      }
+    },
+    "hospitals": {
+      "intuitive_surgical_robots_revenue": {
+        "value": 10.06,
+        "unit": "USD_billion/year",
+        "year": 2025,
+        "low": 8.35,
+        "high": 10.5,
+        "source": "https://data.sec.gov/api/xbrl/companyfacts/CIK0001035267.json",
+        "quote": "Intuitive Surgical (ISRG) FY2025: Revenue $10.06B, Gross Profit $6.64B (66.0%), Operating Income $2.95B (29.3%), R&D $1.31B (13.0%)",
+        "status": "sourced"
+      },
+      "hospital_sector_operating_margin": {
+        "value": 13.36,
+        "unit": "%",
+        "year": 2026,
+        "low": 6.3,
+        "high": 14.0,
+        "source": "https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/margin.html",
+        "quote": "Damodaran Hospitals/Healthcare Facilities (31 firms): Gross 39.10%, Op 13.36%, Net 6.30%",
+        "status": "sourced"
+      },
+      "hospital_hvac_medgas_capex_share": {
+        "value": 18.0,
+        "unit": "%_of_hospital_build_cost",
+        "year": 2025,
+        "low": 12.0,
+        "high": 25.0,
+        "source": null,
+        "quote": null,
+        "status": "assumption",
+        "note": "HVAC, HEPA air handling, vacuum/medical-gas piping, and backup power share of acute-care hospital construction cost."
+      }
+    },
+    "cities": {
+      "us_20yr_drinking_water_needs": {
+        "value": 625.0,
+        "unit": "USD_billion/20yr",
+        "year": 2023,
+        "low": 600.0,
+        "high": 650.0,
+        "source": "https://www.epa.gov/dwsrf/epas-7th-drinking-water-infrastructure-needs-survey-and-assessment",
+        "quote": "The survey determined that drinking water systems will need $625 billion for pipe replacement, treatment plant upgrades, storage tanks, and other key assets (Distribution & transmission: $422.9B; Treatment: $107B; Storage: $56.1B; Source: $25.2B)",
+        "status": "sourced"
+      },
+      "us_20yr_drinking_water_pipes_pumps_share": {
+        "value": 67.7,
+        "unit": "%_of_needs",
+        "year": 2023,
+        "low": 65.0,
+        "high": 70.0,
+        "source": "https://www.epa.gov/dwsrf/epas-7th-drinking-water-infrastructure-needs-survey-and-assessment",
+        "quote": "Distribution and transmission: $422.9 billion to replace or rehabilitate aging or deteriorating pipelines and appurtenances ($422.9B / $625B = 67.7%)",
+        "status": "sourced"
+      },
+      "us_20yr_clean_water_wastewater_needs": {
+        "value": 630.1,
+        "unit": "USD_billion/20yr",
+        "year": 2024,
+        "low": 600.0,
+        "high": 660.0,
+        "source": "https://www.epa.gov/system/files/documents/2024-05/2022-cwns-report-to-congress.pdf",
+        "quote": "The nation's total reported needs for clean water infrastructure are $630.1 billion. This is a 73 percent increase [over 2012] (~$31.5B/yr)",
+        "status": "sourced"
+      }
+    }
+  }
+}
