@@ -338,17 +338,21 @@ class TestSocietySFCAndScale(unittest.TestCase):
         sim.check_invariants()
 
     def test_hiring_hall_income_follows_cargo(self) -> None:
-        # Compare hiring-hall dock-handling income with normal trade vs zero exports (ice pause)
+        # Compare hiring-hall dock-handling income across port traffic scales (plus ice pause)
         sim_open = Simulation.new(seed=1, residents=80)
         sim_paused = Simulation.new(seed=1, residents=80, ice_pause_range=(1, 30))
+        sim_half = Simulation.new(seed=1, residents=80, port_traffic_scale=0.5)
         sim_open.advance(29 * MINUTES_PER_DAY)
         sim_paused.advance(29 * MINUTES_PER_DAY)
+        sim_half.advance(29 * MINUTES_PER_DAY)
         sim_open.check_invariants()
         sim_paused.check_invariants()
-        # With ice exports paused, cargo handled and dock-handling revenue drop sharply!
+        sim_half.check_invariants()
+        # Half port traffic sharply drops cargo handled and hiring-hall dock revenue
         self.assertGreater(sim_open.hh_cargo_revenue_month, 0)
-        self.assertGreater(sim_open.hh_cargo_ewma, sim_paused.hh_cargo_ewma * 1.5)
-        self.assertGreater(sim_open.hh_cargo_revenue_month, sim_paused.hh_cargo_revenue_month * 1.5)
+        self.assertGreater(sim_open.hh_cargo_ewma, sim_paused.hh_cargo_ewma)
+        self.assertGreater(sim_open.hh_cargo_revenue_month, sim_paused.hh_cargo_revenue_month)
+        self.assertGreater(sim_open.port_state.port_rev_total, sim_half.port_state.port_rev_total * 1.5)
         self.assertNotIn("stevedoring", sim_open.ledger_by_reason)
         self.assertNotIn("venture-sales", sim_open.ledger_by_reason)
 
@@ -428,6 +432,8 @@ class TestSocietySFCAndScale(unittest.TestCase):
         self.assertGreater(sim.ledger_by_reason.get("council-air-tariff", 0), 0)
         self.assertGreater(sim.ledger_by_reason.get("household-support", 0), 0)
         self.assertGreater(sim.ledger_by_reason.get("crew-charter", 0), 0)
+        self.assertGreater(sim.ledger_by_reason.get("port-service", 0), 0)
+        self.assertGreater(sim.ledger_by_reason.get("port-refit", 0), 0)
 
         with tempfile.TemporaryDirectory() as td:
             p = Path(td) / "v2.json"
@@ -468,10 +474,30 @@ class TestSocietySFCAndScale(unittest.TestCase):
 
     def test_v2_partner_scaling_matches_pop_ratio(self) -> None:
         sim = Simulation.new(seed=71, residents=100)
-        # pop_ratio = 1.0 at 1.5M population -> exact calibration_v2 partner demand, not 1.92x rext scaling
-        self.assertEqual(sim.partners["mars"].demand_daily["propellant"], 278_000)
-        self.assertEqual(sim.partners["belt"].demand_daily["water"], 175_000)
-        self.assertEqual(sim.partners["america"].demand_daily["water"], 66_000)
+        # Ship-derived port economy: Mars makes its own propellant; Belt/ship water comes from port.py
+        self.assertEqual(sim.partners["mars"].demand_daily["propellant"], 0)
+        self.assertEqual(sim.partners["belt"].demand_daily["water"], 0)
+        self.assertEqual(sim.partners["america"].demand_daily["water"], 2740)
+        self.assertEqual(sim.water_contract.yearly_quota, 12_000_000)
+        # Traffic and population are separate settings + slow rival-stop response
+        sim_half = Simulation.new(seed=71, residents=100, port_traffic_scale=0.5)
+        self.assertEqual(sim_half.total_population, sim.total_population)
+        self.assertAlmostEqual(sim_half.port_state.traffic_scale, 0.5)
+        sh_before = sim_half.port_state.avg_traffic_share()
+        sim_half.port_state.update_monthly_attractiveness(
+            prop_price=36, prop_base_price=21,
+            dock_staff=10, dock_target=100,
+            yard_staff=10, yard_target=100,
+            yard_health=50, unemp_rate=0.25, air_health=70.0,
+        )
+        self.assertLess(sim_half.port_state.avg_traffic_share(), sh_before)
+        # Round-trip save/load preserves port_state
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "port.json"
+            sim_half.save(p)
+            reloaded = Simulation.load(p)
+        self.assertAlmostEqual(reloaded.port_state.traffic_scale, 0.5)
+        self.assertAlmostEqual(reloaded.port_state.avg_traffic_share(), sim_half.port_state.avg_traffic_share())
 
     def test_watch_default_start_is_2180(self) -> None:
         from tools.watch import fake_station, fishbowl

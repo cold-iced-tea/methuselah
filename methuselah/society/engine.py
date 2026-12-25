@@ -71,6 +71,12 @@ from .houses import (
 )
 from .models import Employer, Good, Person, Place, Routine, Ship
 from .names import generate_age, generate_ambition, generate_name
+from .port import (
+    DEFAULT_MARS_EARTH_WATER_DAILY,
+    DEFAULT_NON_CALL_EXPORTS_DAILY,
+    DEFAULT_SHIP_CLASSES,
+    PortTrafficState,
+)
 from .shares import TOTAL_SHARES, ShareRegistry, WaterContract
 
 _CAL = load_calibration()
@@ -445,6 +451,7 @@ class Simulation:
         self.houses: dict[str, House] = {}
         self.house_pressures: dict[str, bool] = default_pressure_flags()
         self.sponsored_events: list[dict[str, Any]] = []
+        self.port_state: PortTrafficState = PortTrafficState()
         self.shares: ShareRegistry = ShareRegistry()
 
         self.monthly_reports: list[dict[str, Any]] = []
@@ -485,6 +492,7 @@ class Simulation:
         cut_off_mars_day: int | None = None,
         cut_off_belt_day: int | None = None,
         calibration: str | Path | None = None,
+        port_traffic_scale: float | None = None,
     ) -> "Simulation":
         sim = cls(seed=seed, start_iso=start, calibration=calibration)
         sim.total_population = max(len(sim.content.residents), int(total_population))
@@ -498,12 +506,12 @@ class Simulation:
         sim.cut_off_mars_day = cut_off_mars_day
         sim.cut_off_belt_day = cut_off_belt_day
         indiv = max(len(sim.content.residents), min(int(residents), sim.total_population))
-        sim._build_world(indiv)
+        sim._build_world(indiv, port_traffic_scale=port_traffic_scale)
         sim._pick_tracked_residents()
         sim.check_invariants()
         return sim
 
-    def _build_world(self, indiv_count: int) -> None:
+    def _build_world(self, indiv_count: int, port_traffic_scale: float | None = None) -> None:
         sc = self.scale
         pop_ratio = self.total_population / 1_500_000.0
 
@@ -542,7 +550,7 @@ class Simulation:
             ("ceres-council",          "Ceres Council",          "ceres-council",        "council",  "civic-records",        None,                int(_e["ceres-council"]["target_per_500"]["value"] * sc),    int(_e["ceres-council"]["min_per_500"]["value"] * sc),    _e["ceres-council"]["wage"]["value"],    False, "ceres-credit", _e["ceres-council"]["k_per_staff"]["value"],    _e["ceres-council"]["oh_per_staff_day"]["value"]),
             ("civic-registry",         "Civic Registry",         "civic-registry",       "registry", "civic-records",        None,                27,           6,            50, False, "ceres-credit",  5000, 15),
             ("repair-yard",            "Dockside Repair Yard",   "repair-yard",          "yard",     "hull-and-seals",       "petra-solis",       int(_e["repair-yard"]["target_per_500"]["value"] * sc),      int(_e["repair-yard"]["min_per_500"]["value"] * sc),      _e["repair-yard"]["wage"]["value"],      False, "usna-finance", _e["repair-yard"]["k_per_staff"]["value"],      _e["repair-yard"]["oh_per_staff_day"]["value"]),
-            ("port-office",            "Port Authority Office",  "port-office",          "port",     "manifest-and-ledger",  None,                int(_e["port-office"]["target_per_500"]["value"] * sc),      int(_e["port-office"]["min_per_500"]["value"] * sc),      _e["port-office"]["wage"]["value"],      False, "usna-finance", _e["port-office"]["k_per_staff"]["value"],      _e["port-office"]["oh_per_staff_day"]["value"]),
+            ("port-office",            "Port Authority Office",  "port-office",          "port",     "manifest-and-ledger",  None,                int(_e["port-office"]["target_per_500"]["value"] * sc),      int(_e["port-office"]["min_per_500"]["value"] * sc),      _e["port-office"]["wage"]["value"],      False, "ceres-credit", _e["port-office"]["k_per_staff"]["value"],      _e["port-office"]["oh_per_staff_day"]["value"]),
             ("hiring-hall",            "Dock Hiring Hall",       "hiring-hall",          "hiring",   "cargo-handling",       "chidi-okonkwo",     int(_e["hiring-hall"]["target_per_500"]["value"] * sc),      int(_e["hiring-hall"]["min_per_500"]["value"] * sc),      _e["hiring-hall"]["wage"]["value"],      False, "ceres-credit", _e["hiring-hall"]["k_per_staff"]["value"],      _e["hiring-hall"]["oh_per_staff_day"]["value"]),
             ("claims-exchange",        "Claims Exchange",        "claims-exchange",      "claims",   "brokerage-and-escrow", "farid-mensah",      19,           3,            56, False, "usna-finance",  8000, 20),
             ("clinic-spinning-ward",   "Spinning Ward Clinic",   "clinic-spinning-ward", "clinic",   "spin-ward-care",       None,                int(_e["clinic-spinning-ward"]["target_per_500"]["value"] * sc), int(_e["clinic-spinning-ward"]["min_per_500"]["value"] * sc), _e["clinic-spinning-ward"]["wage"]["value"], False, "ceres-credit", _e["clinic-spinning-ward"]["k_per_staff"]["value"], _e["clinic-spinning-ward"]["oh_per_staff_day"]["value"]),
@@ -751,9 +759,9 @@ class Simulation:
             # Seed trailing full daily cost from opening unit prices so Caiani full-cost pricing starts consistent
             for fid, est_d in (
                 ("ceres-power", int(4_442_000 * pop_ratio)),
-                ("occator-refinery", int(12_869_000 * pop_ratio)),
+                ("occator-refinery", int(1_950_000 * pop_ratio)),
                 ("ceres-vats", int(11_904_000 * pop_ratio)),
-                ("repair-yard", int(8_052_000 * pop_ratio)),
+                ("repair-yard", int(10_500_000 * pop_ratio)),
             ):
                 if fid in self.employers:
                     self.v2_trailing_cost_day[fid] = max(1, est_d)
@@ -796,6 +804,9 @@ class Simulation:
         self.usna_finance_start_share = round(self.banks["usna-finance"].deposits / max(1, tot_dep), 4)
 
         # 8. Founding shares (60,000 certs) & 2151-2181 Water Agreement (with America!)
+        if self.is_v2:
+            ts = float(port_traffic_scale) if port_traffic_scale is not None else float(self.cal["macro"].get("port_traffic_scale", {}).get("value", 1.0))
+            self.port_state = PortTrafficState(traffic_scale=max(0.0, ts))
         self.hh_cargo_ewma = 1_100_000.0 * pop_ratio
         self.shares = ShareRegistry.from_cohorts(self.cohorts, TOTAL_SHARES)
         # Move the 60 leading houses' carved shares into the ShareRegistry cleanly
@@ -821,7 +832,7 @@ class Simulation:
         self._emit(
             "opening", "ceres-council", [], ["ceres-council", "ceres-credit", "usna-finance"],
             f"Ceres opens 2180-08-14 with {self.total_population:,} residents, "
-            f"{self.usna_finance_start_share:.0%} USNA finance share (partly funded by Europe), and 100M t/yr Water Agreement with America.",
+            f"{self.usna_finance_start_share:.0%} USNA finance share (partly funded by Europe), and {self.water_contract.yearly_quota / 1e6:.0f}M t/yr Water Agreement with America.",
         )
 
     def _pick_tracked_residents(self) -> None:
@@ -1593,6 +1604,19 @@ class Simulation:
             self._run_monthly_accounting_and_dividends()
             self._run_monthly_credit_and_banks()
             if self.is_v2:
+                emp_p = sum(c.employed for c in self.cohorts.values()) + sum(1 for p in self.people.values() if p.employer)
+                un_p = sum(c.count for c in self.cohorts.values() if c.trade == "unemployed")
+                ur_p = un_p / max(1, emp_p + un_p)
+                hh_e = self.employers["hiring-hall"]
+                yd_e = self.employers["repair-yard"]
+                self.port_state.update_monthly_attractiveness(
+                    prop_price=self.goods["propellant"].price,
+                    prop_base_price=self.goods["propellant"].base_price,
+                    dock_staff=hh_e.staff, dock_target=max(1, hh_e.target_staff),
+                    yard_staff=yd_e.staff, yard_target=max(1, yd_e.target_staff),
+                    yard_health=yd_e.equipment_health,
+                    unemp_rate=ur_p, air_health=self.air_health,
+                )
                 self._run_monthly_council_budget()
             self._run_monthly_cohort_life()
             if self.is_v2 and self.houses:
@@ -1826,15 +1850,23 @@ class Simulation:
                 pt = self.partners[pid]
                 payer = "america" if pid == "mars" else "earth_rest"
                 pp = self.partners[payer]
-                if not pt.cut_off and not pp.cut_off and pt.earth_trade_daily > 0:
-                    # Throttle multilateral payment if payer is deep in deficit vs clearing limit
-                    mult = pp.credit_tightness()
-                    # Also respond to counterparty surplus so no partner accumulates infinite + or - clearing!
-                    if pt.clearing_balance > pt.credit_limit // 2:
-                        mult *= 0.5
-                    amt = int(pt.earth_trade_daily * mult)
-                    if amt > 0:
-                        self._transfer(payer, pid, amt, f"tri-{pid}-{payer}")
+                if not pt.cut_off and not pp.cut_off and pt.earth_trade_daily != 0:
+                    if pt.earth_trade_daily > 0:
+                        # Throttle multilateral payment if payer is deep in deficit vs clearing limit
+                        mult = pp.credit_tightness()
+                        if pt.clearing_balance > pt.credit_limit // 2:
+                            mult *= 0.5
+                        amt = int(pt.earth_trade_daily * mult)
+                        if amt > 0:
+                            self._transfer(payer, pid, amt, f"tri-{pid}-{payer}")
+                    else:
+                        # Signed reverse flow: Mars buys Belt ore & American goods to balance food exports
+                        mult = pt.credit_tightness()
+                        amt = int(-pt.earth_trade_daily * mult)
+                        if amt > 0:
+                            self._transfer(pid, "america", (amt * 40) // 100, "tri-america-mars")
+                            if not self.partners["belt"].cut_off:
+                                self._transfer(pid, "belt", amt - (amt * 40) // 100, "tri-belt-mars")
 
         # 2. Power generation (collects industrial power bills from Occator & Vats too!)
         pw_emp, pw_g = self.employers["ceres-power"], self.goods["power"]
@@ -1861,7 +1893,9 @@ class Simulation:
         ref = self.employers["occator-refinery"]
         if ref.status != "failed" and ref.staff > 0:
             w_g, pr_g = self.goods["water"], self.goods["propellant"]
-            w_want = max(0, int(w_g.used_per_day + (w_g.used_per_day * w_g.target_days - w_g.stock) / 6.0))
+            # With 90% closed-loop municipal water recovery (docs/research/03), Occator supplies export + net makeup
+            w_eff_used = max(1, int(w_g.used_per_day * 0.25)) if self.is_v2 else w_g.used_per_day
+            w_want = max(0, int(w_eff_used + (w_eff_used * w_g.target_days - w_g.stock) / 6.0))
             w_made = min(int(ref.staff * float(self.cal["productivity"]["water_tonnes_per_worker_day"]["value"])), w_want)
             if w_made > 0:
                 pw_need = max(1, w_made // 2)
@@ -1972,10 +2006,21 @@ class Simulation:
         rb_val = rb_got * rb_g.price
         if ch_val + rb_val > 0 and yard.status != "failed":
             tot = ch_val + rb_val
-            for fid, frac in (("occator-refinery", 35), ("ceres-power", 25), ("ceres-vats", 20), ("port-office", 20)):
-                paid = self._transfer(fid, "repair-yard", (tot * frac) // 100, "chips-robots-upkeep")
-                self.employers[fid].cost_month += paid
-                yard.revenue_month += paid
+            payers_cr = (
+                (
+                    ("occator-refinery", 18), ("ceres-power", 24), ("ceres-vats", 20),
+                    ("port-office", 12), ("hiring-hall", 4), ("claims-houses", 12),
+                    ("clinic-spinning-ward", 6), ("ring-housing", 4),
+                )
+                if self.is_v2
+                else (("occator-refinery", 35), ("ceres-power", 25), ("ceres-vats", 20), ("port-office", 20))
+            )
+            for fid, frac in payers_cr:
+                pe = self.employers.get(fid)
+                if pe and pe.status != "failed":
+                    paid = self._transfer(fid, "repair-yard", (tot * frac) // 100, "chips-robots-upkeep")
+                    pe.cost_month += paid
+                    yard.revenue_month += paid
 
         # 7. Exports (Water Agreement with America + spot water/propellant/metals)
         if not self._is_ice_export_paused() and not self.partners["europe"].cut_off and ref.status != "failed":
@@ -2057,19 +2102,8 @@ class Simulation:
             self._run_v2_trade_and_b2b_contracts(pop_ratio)
 
     def _run_v2_trade_and_b2b_contracts(self, pop_ratio: float) -> None:
-        # 1. Off-station crew/mining charters paid by named partners to belt-crews
-        bc = self.employers.get("belt-crews")
-        if bc and bc.status != "failed" and not self.partners["europe"].cut_off:
-            for pid in ("america", "mars", "belt", "earth_rest"):
-                pt = self.partners[pid]
-                if pt.cut_off or pt.crew_charter_daily <= 0:
-                    continue
-                amt = int(pt.crew_charter_daily * self.belt_demand_wave * pt.credit_tightness())
-                if amt > 0:
-                    paid = self._transfer(pid, bc.id, amt, "crew-charter")
-                    bc.revenue_today += paid
-                    bc.revenue_month += paid
-                    pt.exports_to_partner_total += paid
+        # 1. Traffic-derived ship calls, fuel/water exports & bottom-up port services (port.py)
+        self._run_v2_port_traffic_day()
 
         # 2. Housing buildout / seal contracts paid to ring-builders
         sc_cfg = self.cal["sector_contracts"]
@@ -2083,10 +2117,27 @@ class Simulation:
                     ll.cost_month += paid
                     rb.revenue_month += paid
 
-        # 3. B2B contracts bought by operating firms from ordinary sectors
+        # 3. Real port shore power, drydock welding/CNC, dock cranes & common habitat lifts/HVAC
+        if pw_emp := self.employers.get("ceres-power"):
+            if pw_emp.status != "failed":
+                pw_g = self.goods["power"]
+                for pfid, base_u in (("repair-yard", 120_000), ("port-office", 80_000), ("hiring-hall", 50_000), ("ring-housing", 50_000), ("deck-housing", 30_000)):
+                    pe = self.employers.get(pfid)
+                    if not pe or pe.status == "failed":
+                        continue
+                    got_pw = self._consume_good("power", max(1, int(base_u * pop_ratio)))
+                    if got_pw > 0:
+                        paid_pw = self._transfer(pfid, "ceres-power", got_pw * pw_g.price, "industrial-power")
+                        pe.cost_month += paid_pw
+                        pw_emp.revenue_month += paid_pw
+
+        # 4. B2B contracts bought by operating firms (scaled to port-economy workforce & cash flow)
         b2b_payers = (
-            ("occator-refinery", 30), ("ceres-power", 18), ("ceres-vats", 16),
-            ("repair-yard", 14), ("port-office", 12), ("ring-housing", 10),
+            ("occator-refinery", 8), ("ceres-power", 10), ("ceres-vats", 14),
+            ("repair-yard", 14), ("port-office", 5), ("hiring-hall", 3),
+            ("claims-houses", 10), ("clinic-spinning-ward", 3), ("ring-housing", 10),
+            ("deck-housing", 7), ("retail-guild", 6), ("commons-guild", 4),
+            ("ring-builders", 3), ("ceres-comms", 2), ("ceres-academy", 1),
         )
         for key, payee_id in (
             ("construction_firms_daily", "ring-builders"),
@@ -2382,6 +2433,8 @@ class Simulation:
                     self.employers["occator-refinery"].revenue_today += wr
                     self.employers["occator-refinery"].revenue_month += wr
                     self.v2_cons_month += wr
+                    # 90% of domestic water is recycled back through closed-loop ECLSS
+                    self._produce_good("water", (wt_got * 9) // 10)
 
             if (idx % 7 == slot) and c.trade != "unemployed":
                 pc_now = (c.money + c.deposit) // n
@@ -3256,6 +3309,111 @@ class Simulation:
     # ------------------------------------------------------------------
     # Cohort Labor, Vacancy-Driven Wages & Housing Mobility
     # ------------------------------------------------------------------
+    def _run_v2_port_traffic_day(self) -> None:
+        """Daily ship arrivals derived from port.py ship classes & separate traffic_scale."""
+        if self.partners["europe"].cut_off:
+            return
+        ps = self.port_state
+        ref = self.employers["occator-refinery"]
+        pt_price = self.goods["parts"].price
+        w_price = self.goods["water"].price
+        pr_price = self.goods["propellant"].price
+        ice_open = (not self._is_ice_export_paused()) and ref.status != "failed"
+        wc = self.water_contract
+
+        for sc in DEFAULT_SHIP_CLASSES:
+            pt = self.partners[sc.owner_partner]
+            if pt.cut_off:
+                continue
+            share = ps.traffic_share.get(sc.id, 1.0)
+            base_d = (sc.calls_per_year / 365.0) * ps.traffic_scale * self.belt_demand_wave * pt.credit_tightness()
+            eff_d = base_d * share
+            if base_d > eff_d:
+                ps.calls_lost_total += int(round(base_d - eff_d))
+            acc = ps.call_accum.get(sc.id, 0.0) + eff_d
+            n_calls = int(acc)
+            ps.call_accum[sc.id] = acc - n_calls
+            if n_calls <= 0:
+                continue
+            ps.calls_total += n_calls
+            ps.calls_month += n_calls
+
+            # 1. Ship propellant & water purchases (real buyers!)
+            if ice_open:
+                prop_q = n_calls * sc.prop_t
+                if prop_q > 0 and pr_price <= pt.import_ceilings.get("propellant", 60):
+                    got_pr = self._consume_good("propellant", prop_q)
+                    if got_pr > 0:
+                        paid_pr = self._transfer(sc.owner_partner, ref.id, got_pr * pr_price, "port-propellant")
+                        ref.revenue_today += paid_pr
+                        ref.revenue_month += paid_pr
+                        pt.exports_to_partner_total += paid_pr
+                        ps.prop_shipped_t += got_pr
+                        ps.water_rev_total += paid_pr
+                        self.water_export_margin_month += max(0, got_pr * (pr_price - self.goods["propellant"].unit_cost))
+                wat_q = n_calls * sc.water_t
+                if wat_q > 0:
+                    # Honor American Water Agreement discount on American ships if still active
+                    use_treaty = bool(wc and wc.active and sc.owner_partner == "america" and wc.called_this_year < wc.yearly_quota)
+                    unit_wp = wc.fixed_price if use_treaty else w_price
+                    if use_treaty or w_price <= pt.import_ceilings.get("water", 45):
+                        got_w = self._consume_good("water", wat_q)
+                        if got_w > 0:
+                            paid_w = self._transfer(sc.owner_partner, ref.id, got_w * unit_wp, "port-water")
+                            ref.revenue_today += paid_w
+                            ref.revenue_month += paid_w
+                            pt.exports_to_partner_total += paid_w
+                            ps.water_shipped_t += got_w
+                            ps.water_rev_total += paid_w
+                            self.water_export_margin_month += max(0, got_w * (unit_wp - self.goods["water"].unit_cost))
+                            if use_treaty and wc:
+                                wc.called_this_year += got_w
+                                wc.total_called += got_w
+
+            # 2. Bottom-up port service fees paid to real Ceres port firms
+            fees = sc.call_fees(part_price=pt_price)
+            for dst_id, amt in (
+                ("repair-yard", fees["repair"] * n_calls),
+                ("hiring-hall", fees["cargo"] * n_calls),
+                ("belt-crews", (fees["crew"] * n_calls * 40) // 100),
+                ("retail-guild", (fees["crew"] * n_calls * 35) // 100),
+                ("commons-guild", (fees["crew"] * n_calls * 25) // 100),
+                ("claims-houses", fees["broker"] * n_calls),
+                ("port-office", (fees["berth"] * n_calls * 70) // 100),
+                ("clinic-spinning-ward", (fees["berth"] * n_calls * 30) // 100),
+            ):
+                fe = self.employers.get(dst_id)
+                if amt > 0 and fe and fe.status != "failed":
+                    paid_s = self._transfer(sc.owner_partner, dst_id, amt, "port-service")
+                    fe.revenue_today += paid_s
+                    fe.revenue_month += paid_s
+                    pt.exports_to_partner_total += paid_s
+                    ps.port_rev_total += paid_s
+                    self.v2_exports_month += paid_s
+            self.hh_cargo_day += float(n_calls * max(1, sc.cargo_t))
+
+        # 3. Non-call port exports (major drydock refits, Belt crew charters, clearing brokerage)
+        avg_sh = ps.avg_traffic_share()
+        reason_map = {
+            "major-refits": "port-refit",
+            "crew-charters": "crew-charter",
+            "clearing-broke": "port-clearing",
+        }
+        for nid, (payer_id, payee_id, base_d) in DEFAULT_NON_CALL_EXPORTS_DAILY.items():
+            pt = self.partners[payer_id]
+            fe = self.employers.get(payee_id)
+            if pt.cut_off or not fe or fe.status == "failed":
+                continue
+            amt = int(base_d * ps.traffic_scale * avg_sh * self.belt_demand_wave * pt.credit_tightness())
+            if amt > 0:
+                paid_n = self._transfer(payer_id, payee_id, amt, reason_map.get(nid, "port-export-contract"))
+                fe.revenue_today += paid_n
+                fe.revenue_month += paid_n
+                pt.exports_to_partner_total += paid_n
+                ps.non_call_rev_total += paid_n
+                ps.port_rev_total += paid_n
+                self.v2_exports_month += paid_n
+
     def _run_monthly_cohort_life(self) -> None:
         for e in self.employers.values():
             if e.status == "failed" or e.is_bank:
@@ -3265,9 +3423,13 @@ class Simulation:
             runway_days = e.cash / max(1, e.staff * e.wage) if e.staff > 0 else 999.0
             if openings == 0 and e.id != "hiring-hall" and e.profit_month > payroll_mo // 3 and e.kind in ("refinery", "vats", "yard", "port", "clinic", "housing"):
                 e.target_staff = int(e.target_staff * 1.006) + (1 if e.target_staff < 200 else 0)
-            # Hiring hall scales target_staff directly from rolling cargo handled (not pinned at 105k!)
+            # Hiring hall scales from rolling cargo handled (floored sensibly for port hub staffing)
             if e.id == "hiring-hall":
-                e.target_staff = max(e.min_staff, int(self.hh_cargo_ewma / float(self.cal["productivity"]["hiring_cargo_equiv_per_worker_day"]["value"])))
+                if self.is_v2:
+                    hh_scale = max(0.35, self.port_state.traffic_scale * self.port_state.avg_traffic_share())
+                    e.target_staff = max(e.min_staff, int(self.expected_population * 0.029 * hh_scale))
+                else:
+                    e.target_staff = max(e.min_staff, int(self.hh_cargo_ewma / float(self.cal["productivity"]["hiring_cargo_equiv_per_worker_day"]["value"])))
                 self.hh_cargo_revenue_month = 0
             # Raise wages when short-staffed OR (v2) when profitable and flush with idle cash!
             # (small non-cohort desks like deck-housing won't compound wages forever on 1 missing clerk!)
@@ -3799,6 +3961,18 @@ class Simulation:
         unemp_rate = unemp_pop / max(1, emp_pop + unemp_pop)
         med_sav = self._compute_totals()["median_savings"]
         w_below = max(0.0, (unemp_rate - 0.06) * 4.0) + max(0.0, (700 - med_sav) / 900.0)
+        # Water money (old families) vs port money (repair yard, docks, crews, brokers):
+        # high fuel prices hurt port traffic, creating real political tension on the council.
+        if self.is_v2:
+            water_rev = max(1, self.port_state.water_rev_total)
+            port_rev = max(1, self.port_state.port_rev_total)
+            port_share = port_rev / (water_rev + port_rev)
+            if port_share > 0.65 and self.port_state.rival_fuel_pressure > 0.015 and self.goods["propellant"].markup_bps > 1400:
+                self.goods["propellant"].markup_bps = max(1200, self.goods["propellant"].markup_bps - 100)
+                self._emit(
+                    "council", "ceres-council", [], ["occator-refinery", "repair-yard", "hiring-hall"],
+                    f"Port firms pressed Occator to trim fuel markup ({self.goods['propellant'].markup_bps/100:.0f}%) after rival fuel pressure reached {self.port_state.rival_fuel_pressure:.2f}.",
+                )
 
         # 3. Deficit response: real bloc-weighted choices (borrow, cut contracts/repairs, or targeted tax)
         if council.cash < (reserve_target * 65) // 100:
@@ -4829,6 +5003,7 @@ class Simulation:
             "houses": {k: v.to_dict() for k, v in self.houses.items()},
             "house_pressures": dict(self.house_pressures),
             "sponsored_events": list(self.sponsored_events),
+            "port_state": self.port_state.to_dict(),
         }
 
     def save(self, path: str | Path) -> None:
@@ -4905,5 +5080,6 @@ class Simulation:
         sim.houses = {k: House.from_dict(v) for k, v in data.get("houses", {}).items()}
         sim.house_pressures = dict(data.get("house_pressures", default_pressure_flags()))
         sim.sponsored_events = list(data.get("sponsored_events", []))
+        sim.port_state = PortTrafficState.from_dict(data["port_state"]) if "port_state" in data else PortTrafficState()
         sim._pick_tracked_residents()
         return sim

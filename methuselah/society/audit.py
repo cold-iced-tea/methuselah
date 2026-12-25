@@ -439,7 +439,9 @@ def _run_paper_audit_v2(cal: dict[str, Any]) -> dict[str, Any]:
         # Loan interest to banks
         _pay(fid, "banks", intr)
 
-    # Trade & goods volumes (ordinary year 1 with Water Agreement active)
+    # Trade & goods volumes (ordinary year 1 with ship-derived port economy + Water Agreement)
+    from .port import DEFAULT_NON_CALL_EXPORTS_DAILY, DEFAULT_SHIP_CLASSES
+    pt_scale = float(cal["macro"].get("port_traffic_scale", {}).get("value", 1.0)) * pop_ratio
     wc_quota = int(_v(cal, "macro", "water_contract_quota_yearly")) * pop_ratio
     wc_price = int(_v(cal, "macro", "water_contract_price"))
     am_spot_w = int(_sv(cal, "partners", "america", "demand_water_daily")) * pop_ratio * 365
@@ -447,22 +449,59 @@ def _run_paper_audit_v2(cal: dict[str, Any]) -> dict[str, Any]:
     ma_spot_pr = int(_sv(cal, "partners", "mars", "demand_propellant_daily")) * pop_ratio * 365
     er_metals = int(_sv(cal, "partners", "earth_rest", "demand_metals_daily")) * pop_ratio * 365
 
-    tot_w_exp_t = wc_quota + am_spot_w + be_spot_w
+    tot_w_exp_t = am_spot_w + be_spot_w
     tot_pr_exp_t = ma_spot_pr
-    _pay("america", "occator-refinery", wc_quota * wc_price + am_spot_w * gp["water"])
+    wc_rem = wc_quota
+    # Ship-calling fleet fuel, water & bottom-up port services
+    for sc_cls in DEFAULT_SHIP_CLASSES:
+        n_yr = sc_cls.calls_per_year * pt_scale
+        # Propellant
+        pr_t = n_yr * sc_cls.prop_t
+        tot_pr_exp_t += pr_t
+        _pay(sc_cls.owner_partner, "occator-refinery", pr_t * gp["propellant"])
+        # Water (American ships draw down treaty quota first, matching engine.py)
+        w_t = n_yr * sc_cls.water_t
+        tot_w_exp_t += w_t
+        if sc_cls.owner_partner == "america" and wc_rem > 0:
+            tr_t = min(w_t, wc_rem)
+            wc_rem -= tr_t
+            _pay("america", "occator-refinery", tr_t * wc_price + (w_t - tr_t) * gp["water"])
+        else:
+            _pay(sc_cls.owner_partner, "occator-refinery", w_t * gp["water"])
+        # Bottom-up service fees
+        fees = sc_cls.call_fees(part_price=gp["parts"])
+        _pay(sc_cls.owner_partner, "repair-yard", fees["repair"] * n_yr)
+        _pay(sc_cls.owner_partner, "hiring-hall", fees["cargo"] * n_yr)
+        _pay(sc_cls.owner_partner, "belt-crews", fees["crew"] * n_yr * 0.40)
+        _pay(sc_cls.owner_partner, "retail-guild", fees["crew"] * n_yr * 0.35)
+        _pay(sc_cls.owner_partner, "commons-guild", fees["crew"] * n_yr * 0.25)
+        _pay(sc_cls.owner_partner, "claims-houses", fees["broker"] * n_yr)
+        _pay(sc_cls.owner_partner, "port-office", fees["berth"] * n_yr * 0.70)
+        _pay(sc_cls.owner_partner, "clinic-spinning-ward", fees["berth"] * n_yr * 0.30)
+
+    # Remaining Water Agreement treaty quota + spot potable water / exports
+    if wc_rem > 0:
+        tot_w_exp_t += wc_rem
+        _pay("america", "occator-refinery", wc_rem * wc_price)
+    _pay("america", "occator-refinery", am_spot_w * gp["water"])
     _pay("belt", "occator-refinery", be_spot_w * gp["water"])
     _pay("mars", "occator-refinery", ma_spot_pr * gp["propellant"])
-    # Crew/mining charters paid by off-station partners to belt-crews
-    for pid in ("america", "mars", "belt", "earth_rest"):
-        cc = int(_sv(cal, "partners", pid, "crew_charter_daily")) * pop_ratio * 365
-        if cc > 0:
-            _pay(pid, "belt-crews", cc)
+    # Non-call port exports (major drydock refits, Belt crew charters, clearing brokerage)
+    for _nid, (payer_id, payee_id, base_d) in DEFAULT_NON_CALL_EXPORTS_DAILY.items():
+        _pay(payer_id, payee_id, base_d * pt_scale * 365)
 
-    # Partner-to-partner multilateral clearing
+    # Partner-to-partner multilateral clearing (signed: negative reverses payer/payee)
     tri_ma = int(_sv(cal, "partners", "mars", "earth_trade_daily")) * pop_ratio * 365
     tri_be = int(_sv(cal, "partners", "belt", "earth_trade_daily")) * pop_ratio * 365
-    _pay("america", "mars", tri_ma)
-    _pay("earth_rest", "belt", tri_be)
+    if tri_ma >= 0:
+        _pay("america", "mars", tri_ma)
+    else:
+        _pay("mars", "america", -tri_ma * 0.40)
+        _pay("mars", "belt", -tri_ma * 0.60)
+    if tri_be >= 0:
+        _pay("earth_rest", "belt", tri_be)
+    else:
+        _pay("belt", "earth_rest", -tri_be)
 
     # Household core consumption split cleanly across (ns-emp, ns-unemp, ns-dep, sh)
     def _hh_split(total: float) -> tuple[float, float, float, float]:
@@ -529,19 +568,26 @@ def _run_paper_audit_v2(cal: dict[str, Any]) -> dict[str, Any]:
     _pay("ceres-council", "repair-yard", air_parts_yr * gp["parts"])
     _pay("ceres-council", "ceres-power", air_power_yr * gp["power"])
 
-    # Industrial power & maintenance parts
-    occ_pw_bill = (tot_w_exp_t + hh_water_units + tot_pr_exp_t) * 0.5 * gp["power"]
+    # Industrial power & maintenance parts (with 90% closed-loop municipal water recovery + port shore/drydock power)
+    occ_pw_bill = (tot_w_exp_t + hh_water_units * 0.10 + tot_pr_exp_t) * 0.5 * gp["power"]
     _pay("occator-refinery", "ceres-power", occ_pw_bill)
+    # Real port shore power, drydock welding/CNC, dock cranes & common habitat lifts/HVAC
+    for pfid, units_d in (("repair-yard", 120_000), ("port-office", 80_000), ("hiring-hall", 50_000), ("ring-housing", 50_000), ("deck-housing", 30_000)):
+        _pay(pfid, "ceres-power", units_d * pop_ratio * 365 * gp["power"])
     _pay("occator-refinery", "repair-yard", upkeep_parts_occ * gp["parts"])
     _pay("ceres-power", "repair-yard", upkeep_parts_pw * gp["parts"])
     _pay("ring-housing", "repair-yard", upkeep_parts_rh * gp["parts"])
     _pay("deck-housing", "repair-yard", upkeep_parts_dh * gp["parts"])
 
-    # Chips & robots distributed via repair-yard
+    # Chips & robots distributed via repair-yard (actual capital-intensive port/utility users)
     chips_yr = int(_v(cal, "consumption", "chips_daily_at_15m")) * pop_ratio * 365
     robots_yr = int(_v(cal, "consumption", "robots_daily_at_15m")) * pop_ratio * 365
     cr_rev = chips_yr * gp["chips"] + robots_yr * gp["robots"]
-    for fid, frac in (("occator-refinery", 0.35), ("ceres-power", 0.25), ("ceres-vats", 0.20), ("port-office", 0.20)):
+    for fid, frac in (
+        ("occator-refinery", 0.18), ("ceres-power", 0.24), ("ceres-vats", 0.20),
+        ("port-office", 0.12), ("hiring-hall", 0.04), ("claims-houses", 0.12),
+        ("clinic-spinning-ward", 0.06), ("ring-housing", 0.04),
+    ):
         _pay(fid, "repair-yard", cr_rev * frac)
 
     # Imports (goods + dock handling to hiring-hall)
@@ -605,8 +651,14 @@ def _run_paper_audit_v2(cal: dict[str, Any]) -> dict[str, Any]:
     _pay("ring-housing", "ring-builders", h_con * 0.65)
     _pay("deck-housing", "ring-builders", h_con * 0.35)
 
-    # Operating firms buy B2B construction, manufacturing, transit, comms, finance
-    b2b_payers = (("occator-refinery", 0.30), ("ceres-power", 0.18), ("ceres-vats", 0.16), ("repair-yard", 0.14), ("port-office", 0.12), ("ring-housing", 0.10))
+    # Operating firms buy B2B construction, manufacturing, transit, comms, finance (port-economy weights)
+    b2b_payers = (
+        ("occator-refinery", 0.08), ("ceres-power", 0.10), ("ceres-vats", 0.14),
+        ("repair-yard", 0.14), ("port-office", 0.05), ("hiring-hall", 0.03),
+        ("claims-houses", 0.10), ("clinic-spinning-ward", 0.03), ("ring-housing", 0.10),
+        ("deck-housing", 0.07), ("retail-guild", 0.06), ("commons-guild", 0.04),
+        ("ring-builders", 0.03), ("ceres-comms", 0.02), ("ceres-academy", 0.01),
+    )
     for key, payee in (
         ("construction_firms_daily", "ring-builders"),
         ("manufacturing_firms_daily", "belt-works"),
