@@ -21,6 +21,14 @@ LABOR_RATE_PER_HR = 22         # scrip/worker-hr loaded yard/dock cost + margin
 BERTH_BASE_PER_DAY = 1400      # scrip/berth-day base footprint
 BERTH_PER_CREW_DAY = 90        # scrip/crew-member/berth-day support load
 
+# Honest 1 power unit = 1 MWh energy per tonne of propellant (docs/minerals.md)
+# Single switchable setting; Kash has not chosen final engine type yet (build on h2o2 for now).
+PROPELLANT_MWH_PER_TONNE: dict[str, float] = {
+    "h2o2": 6.16,            # 6.0 MWh/t practical electrolysis + 0.16 MWh/t ice melting
+    "water_thermal": 0.35,   # 0.16 MWh/t ice melting + pumping/conditioning (no splitting)
+}
+WATER_MELT_MWH_PER_TONNE = 0.16
+
 
 @dataclass(slots=True)
 class ShipClass:

@@ -440,7 +440,9 @@ def _run_paper_audit_v2(cal: dict[str, Any]) -> dict[str, Any]:
         _pay(fid, "banks", intr)
 
     # Trade & goods volumes (ordinary year 1 with ship-derived port economy + Water Agreement)
-    from .port import DEFAULT_NON_CALL_EXPORTS_DAILY, DEFAULT_SHIP_CLASSES
+    from .port import DEFAULT_NON_CALL_EXPORTS_DAILY, DEFAULT_SHIP_CLASSES, PROPELLANT_MWH_PER_TONNE, WATER_MELT_MWH_PER_TONNE
+    prop_type = str(cal["macro"].get("propellant_type", {}).get("value", "h2o2"))
+    prop_mwh = PROPELLANT_MWH_PER_TONNE.get(prop_type, 6.16)
     pt_scale = float(cal["macro"].get("port_traffic_scale", {}).get("value", 1.0)) * pop_ratio
     wc_quota = int(_v(cal, "macro", "water_contract_quota_yearly")) * pop_ratio
     wc_price = int(_v(cal, "macro", "water_contract_price"))
@@ -526,7 +528,7 @@ def _run_paper_audit_v2(cal: dict[str, Any]) -> dict[str, Any]:
 
     for hnode, cnt in (("hh-ns-emp", ns_emp_pop), ("hh-ns-unemp", unemp_target), ("hh-ns-dep", dep_target), ("hh-sh", shares)):
         _pay(hnode, "ceres-vats", cnt * food_pp_yr * gp["food"])
-        _pay(hnode, "ceres-power", cnt * pw_pp_yr * max(1, gp["power"] // 2))
+        _pay(hnode, "ceres-power", cnt * pw_pp_yr * gp["power"])
         _pay(hnode, "occator-refinery", cnt * wt_pp_yr * max(1, gp["water"] // 4))
         _pay(hnode, "clinic-spinning-ward", cnt * med_pp_yr * gp["medicine"])
     # Long-life drug paid mostly by shareholders + wealthy/old non-shareholders
@@ -568,11 +570,11 @@ def _run_paper_audit_v2(cal: dict[str, Any]) -> dict[str, Any]:
     _pay("ceres-council", "repair-yard", air_parts_yr * gp["parts"])
     _pay("ceres-council", "ceres-power", air_power_yr * gp["power"])
 
-    # Industrial power & maintenance parts (with 90% closed-loop municipal water recovery + port shore/drydock power)
-    occ_pw_bill = (tot_w_exp_t + hh_water_units * 0.10 + tot_pr_exp_t) * 0.5 * gp["power"]
+    # Industrial power (1 power unit = 1 MWh: water melt + propellant electrolysis + port/habitats)
+    occ_pw_bill = ((tot_w_exp_t + hh_water_units * 0.10) * WATER_MELT_MWH_PER_TONNE + tot_pr_exp_t * prop_mwh) * gp["power"]
     _pay("occator-refinery", "ceres-power", occ_pw_bill)
-    # Real port shore power, drydock welding/CNC, dock cranes & common habitat lifts/HVAC
-    for pfid, units_d in (("repair-yard", 120_000), ("port-office", 80_000), ("hiring-hall", 50_000), ("ring-housing", 50_000), ("deck-housing", 30_000)):
+    # Real port shore power, drydock welding/CNC, dock cranes & common habitat lifts/HVAC (36,000 MWh/d = 1.5 GW)
+    for pfid, units_d in (("repair-yard", 13_000), ("port-office", 9_000), ("hiring-hall", 5_000), ("ring-housing", 6_000), ("deck-housing", 3_000)):
         _pay(pfid, "ceres-power", units_d * pop_ratio * 365 * gp["power"])
     _pay("occator-refinery", "repair-yard", upkeep_parts_occ * gp["parts"])
     _pay("ceres-power", "repair-yard", upkeep_parts_pw * gp["parts"])
@@ -584,9 +586,9 @@ def _run_paper_audit_v2(cal: dict[str, Any]) -> dict[str, Any]:
     robots_yr = int(_v(cal, "consumption", "robots_daily_at_15m")) * pop_ratio * 365
     cr_rev = chips_yr * gp["chips"] + robots_yr * gp["robots"]
     for fid, frac in (
-        ("occator-refinery", 0.18), ("ceres-power", 0.24), ("ceres-vats", 0.20),
-        ("port-office", 0.12), ("hiring-hall", 0.04), ("claims-houses", 0.12),
-        ("clinic-spinning-ward", 0.06), ("ring-housing", 0.04),
+        ("occator-refinery", 0.22), ("ceres-power", 0.05), ("ceres-vats", 0.22),
+        ("port-office", 0.17), ("hiring-hall", 0.06), ("claims-houses", 0.12),
+        ("clinic-spinning-ward", 0.06), ("ring-housing", 0.10),
     ):
         _pay(fid, "repair-yard", cr_rev * frac)
 
@@ -653,11 +655,11 @@ def _run_paper_audit_v2(cal: dict[str, Any]) -> dict[str, Any]:
 
     # Operating firms buy B2B construction, manufacturing, transit, comms, finance (port-economy weights)
     b2b_payers = (
-        ("occator-refinery", 0.08), ("ceres-power", 0.10), ("ceres-vats", 0.14),
-        ("repair-yard", 0.14), ("port-office", 0.05), ("hiring-hall", 0.03),
+        ("occator-refinery", 0.08), ("ceres-power", 0.02), ("ceres-vats", 0.14),
+        ("repair-yard", 0.18), ("port-office", 0.06), ("hiring-hall", 0.04),
         ("claims-houses", 0.10), ("clinic-spinning-ward", 0.03), ("ring-housing", 0.10),
-        ("deck-housing", 0.07), ("retail-guild", 0.06), ("commons-guild", 0.04),
-        ("ring-builders", 0.03), ("ceres-comms", 0.02), ("ceres-academy", 0.01),
+        ("deck-housing", 0.09), ("retail-guild", 0.08), ("commons-guild", 0.04),
+        ("ring-builders", 0.02), ("ceres-comms", 0.01), ("ceres-academy", 0.01),
     )
     for key, payee in (
         ("construction_firms_daily", "ring-builders"),

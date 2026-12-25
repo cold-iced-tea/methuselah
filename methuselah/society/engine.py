@@ -77,6 +77,8 @@ from .port import (
     DEFAULT_MARS_EARTH_WATER_DAILY,
     DEFAULT_NON_CALL_EXPORTS_DAILY,
     DEFAULT_SHIP_CLASSES,
+    PROPELLANT_MWH_PER_TONNE,
+    WATER_MELT_MWH_PER_TONNE,
     PortTrafficState,
 )
 from .shares import TOTAL_SHARES, ShareRegistry, WaterContract
@@ -456,6 +458,7 @@ class Simulation:
         self.house_event_standing_gain: float = EVENT_STANDING_GAIN
         self.sponsored_events: list[dict[str, Any]] = []
         self.port_state: PortTrafficState = PortTrafficState()
+        self.propellant_type: str = str(self.cal["macro"].get("propellant_type", {}).get("value", "h2o2")) if self.is_v2 else "h2o2"
         self.shares: ShareRegistry = ShareRegistry()
 
         self.monthly_reports: list[dict[str, Any]] = []
@@ -762,10 +765,10 @@ class Simulation:
         if self.is_v2:
             # Seed trailing full daily cost from opening unit prices so Caiani full-cost pricing starts consistent
             for fid, est_d in (
-                ("ceres-power", int(3_563_000 * pop_ratio)),
-                ("occator-refinery", int(3_383_000 * pop_ratio)),
-                ("ceres-vats", int(11_700_000 * pop_ratio)),
-                ("repair-yard", int(10_634_000 * pop_ratio)),
+                ("ceres-power", int(2_096_000 * pop_ratio)),
+                ("occator-refinery", int(4_900_000 * pop_ratio)),
+                ("ceres-vats", int(11_800_000 * pop_ratio)),
+                ("repair-yard", int(10_500_000 * pop_ratio)),
             ):
                 if fid in self.employers:
                     self.v2_trailing_cost_day[fid] = max(1, est_d)
@@ -1889,9 +1892,9 @@ class Simulation:
             if made_p > 0:
                 norm_p = max(made_p, pw_g.expected_used_per_day // 2)
                 if self.is_v2:
-                    # Full normal cost over effective full-price equivalent units (port/shore/air pay full; hh pays 1/2)
+                    # 1 unit = 1 MWh: full normal cost per MWh across all buyers (no //2 subsidy hack on v2)
                     tc = self.v2_trailing_cost_day.get("ceres-power", 0)
-                    eff_u = max(1, int(norm_p * 0.85))
+                    eff_u = max(1, norm_p)
                     pw_g.unit_cost = max(4, (tc + eff_u // 2) // eff_u) if tc > 0 else pw_g.unit_cost
                 else:
                     pw_g.unit_cost = max(1, (pw_emp.staff * pw_emp.wage + pw_emp.depreciation_per_day + pw_emp.overhead_per_day) // norm_p + 4)
@@ -1905,7 +1908,7 @@ class Simulation:
             w_want = max(0, int(w_eff_used + (w_eff_used * w_g.target_days - w_g.stock) / 6.0))
             w_made = min(int(ref.staff * float(self.cal["productivity"]["water_tonnes_per_worker_day"]["value"])), w_want)
             if w_made > 0:
-                pw_need = max(1, w_made // 2)
+                pw_need = max(1, int(round(w_made * WATER_MELT_MWH_PER_TONNE))) if self.is_v2 else max(1, w_made // 2)
                 pw_got = self._consume_good("power", pw_need)
                 if pw_got > 0 and pw_emp.status != "failed":
                     if self.is_v2:
@@ -1941,17 +1944,20 @@ class Simulation:
             if pr_target > 0:
                 # Keep a 2-day domestic water buffer before diverting ice water into electrolysis
                 w_avail = max(0, w_g.stock - w_g.expected_used_per_day * 2) if self.is_v2 else w_g.stock
+                prop_mwh = PROPELLANT_MWH_PER_TONNE.get(self.propellant_type, 6.16) if self.is_v2 else 0.5
                 w_in = self._consume_good("water", min(pr_target, w_avail))
-                pw_in = self._consume_good("power", max(1, pr_target // 2))
-                pr_made = min(w_in, pw_in * 2)
+                pw_need_pr = max(1, int(round(w_in * prop_mwh))) if w_in > 0 else 0
+                pw_in = self._consume_good("power", pw_need_pr) if pw_need_pr > 0 else 0
+                pr_made = min(w_in, int(pw_in / prop_mwh)) if prop_mwh > 0 else w_in
+                if pr_made > 0 and self.is_v2 and pw_emp.status != "failed":
+                    pb_pr = self._transfer("occator-refinery", "ceres-power", pw_in * self.v2_power_contract_price, "industrial-power")
+                    pw_emp.revenue_month += pb_pr
+                    ref.cost_month += pb_pr
                 self._produce_good("propellant", pr_made)
                 if pr_made > 0:
                     if self.is_v2:
-                        tc = self.v2_trailing_cost_day.get("occator-refinery", 0)
-                        pr_norm = max(pr_made, pr_g.expected_used_per_day)
-                        pr_tc = (tc * 30) // 100
-                        pw_adj = max(0, self.v2_power_contract_price - 5)
-                        pr_g.unit_cost = max(16, min(26, (pr_tc + pr_norm // 2) // pr_norm + pw_adj)) if pr_tc > 0 else pr_g.unit_cost
+                        # Honest fuel unit cost: water + electricity (MWh/t * contract price) + electrolysis plant overhead
+                        pr_g.unit_cost = max(14, w_g.unit_cost + int(round(prop_mwh * self.v2_power_contract_price)) + 2)
                     else:
                         pr_g.unit_cost = max(1, (w_in * w_g.unit_cost + pw_in * pw_g.price) // max(1, pr_made) + 8)
 
@@ -2017,9 +2023,9 @@ class Simulation:
             tot = ch_val + rb_val
             payers_cr = (
                 (
-                    ("occator-refinery", 18), ("ceres-power", 24), ("ceres-vats", 20),
-                    ("port-office", 12), ("hiring-hall", 4), ("claims-houses", 12),
-                    ("clinic-spinning-ward", 6), ("ring-housing", 4),
+                    ("occator-refinery", 22), ("ceres-power", 5), ("ceres-vats", 22),
+                    ("port-office", 17), ("hiring-hall", 6), ("claims-houses", 12),
+                    ("clinic-spinning-ward", 6), ("ring-housing", 10),
                 )
                 if self.is_v2
                 else (("occator-refinery", 35), ("ceres-power", 25), ("ceres-vats", 20), ("port-office", 20))
@@ -2130,7 +2136,7 @@ class Simulation:
         if pw_emp := self.employers.get("ceres-power"):
             if pw_emp.status != "failed":
                 pw_g = self.goods["power"]
-                for pfid, base_u in (("repair-yard", 120_000), ("port-office", 80_000), ("hiring-hall", 50_000), ("ring-housing", 50_000), ("deck-housing", 30_000)):
+                for pfid, base_u in (("repair-yard", 13_000), ("port-office", 9_000), ("hiring-hall", 5_000), ("ring-housing", 6_000), ("deck-housing", 3_000)):
                     pe = self.employers.get(pfid)
                     if not pe or pe.status == "failed":
                         continue
@@ -2142,11 +2148,11 @@ class Simulation:
 
         # 4. B2B contracts bought by operating firms (scaled to port-economy workforce & cash flow)
         b2b_payers = (
-            ("occator-refinery", 8), ("ceres-power", 10), ("ceres-vats", 14),
-            ("repair-yard", 14), ("port-office", 5), ("hiring-hall", 3),
+            ("occator-refinery", 8), ("ceres-power", 2), ("ceres-vats", 14),
+            ("repair-yard", 18), ("port-office", 6), ("hiring-hall", 4),
             ("claims-houses", 10), ("clinic-spinning-ward", 3), ("ring-housing", 10),
-            ("deck-housing", 7), ("retail-guild", 6), ("commons-guild", 4),
-            ("ring-builders", 3), ("ceres-comms", 2), ("ceres-academy", 1),
+            ("deck-housing", 9), ("retail-guild", 8), ("commons-guild", 4),
+            ("ring-builders", 2), ("ceres-comms", 1), ("ceres-academy", 1),
         )
         for key, payee_id in (
             ("construction_firms_daily", "ring-builders"),
@@ -2256,7 +2262,7 @@ class Simulation:
     # ------------------------------------------------------------------
     def _run_cohorts_day(self, dow: int) -> None:
         fp = self.goods["food"].price
-        pwb = max(1, self.goods["power"].price // 2)
+        pwb = max(1, self.goods["power"].price if self.is_v2 else self.goods["power"].price // 2)
         wtb = max(1, self.goods["water"].price // 4)
         tax_bps = self.tax_rate_income_bps
         if self.is_v2:
@@ -2429,13 +2435,15 @@ class Simulation:
                 self.v2_cons_month += paid_r
 
             u_n = n // 3
-            if u_n > 0:
-                pw_got = self._consume_good("power", min(u_n, c.money // pwb))
+            pw_n = max(1, int(round(n * float(self.cal["consumption"]["power_units_per_person_day"]["value"])))) if self.is_v2 else u_n
+            if pw_n > 0:
+                pw_got = self._consume_good("power", min(pw_n, c.money // pwb))
                 if pw_got > 0:
                     pr = self._transfer(c.account_id, "ceres-power", pw_got * pwb, "power-bill")
                     self.employers["ceres-power"].revenue_today += pr
                     self.employers["ceres-power"].revenue_month += pr
                     self.v2_cons_month += pr
+            if u_n > 0:
                 wt_got = self._consume_good("water", min(u_n, c.money // wtb))
                 if wt_got > 0:
                     wr = self._transfer(c.account_id, "occator-refinery", wt_got * wtb, "water-buy")
@@ -2473,7 +2481,7 @@ class Simulation:
 
     def _run_residents_day(self, dow: int) -> None:
         fp = self.goods["food"].price
-        pwb = max(1, self.goods["power"].price // 2)
+        pwb = max(1, self.goods["power"].price if self.is_v2 else self.goods["power"].price // 2)
         wtb = max(1, self.goods["water"].price // 4)
         tax_bps = self.tax_rate_income_bps
         do_util, do_wk = (self.day % 3 == 0), (self.day % 7 == 0)
@@ -3121,7 +3129,7 @@ class Simulation:
             if bank.update_rates_and_status(ann_def):
                 self._emit("failure", self.employers[bid].place, [], [bid], f"{bank.name} fell below 2% CAR and entered receivership.")
             if bank.status == "receivership":
-                need = max(1_000_000, int(bank.loans * 0.08) - bank.equity)
+                need = max(1_000_000, int(bank.loans * 0.10) - bank.equity)
                 if europe_open and bid == "usna-finance":
                     self._transfer("europe", bid, need, "bank-recap", allow_overdraft=True)
                     bank.recaps_total += 1
@@ -3984,8 +3992,7 @@ class Simulation:
         unemp_rate = unemp_pop / max(1, emp_pop + unemp_pop)
         med_sav = self._compute_totals()["median_savings"]
         w_below = max(0.0, (unemp_rate - 0.06) * 4.0) + max(0.0, (700 - med_sav) / 900.0)
-        # Water money (old families) vs port money (repair yard, docks, crews, brokers):
-        # high fuel prices hurt port traffic, creating real political tension on the council.
+        # Three separate Council interests: water families, port money, and reactor owners.
         if self.is_v2:
             water_rev = max(1, self.port_state.water_rev_total)
             port_rev = max(1, self.port_state.port_rev_total)
@@ -3996,6 +4003,22 @@ class Simulation:
                     "council", "ceres-council", [], ["occator-refinery", "repair-yard", "hiring-hall"],
                     f"Port firms pressed Occator to trim fuel markup ({self.goods['propellant'].markup_bps/100:.0f}%) after rival fuel pressure reached {self.port_state.rival_fuel_pressure:.2f}.",
                 )
+            # Reactor owners press for adequate power tariffs; water families push back when power squeezes electrolysis
+            pw_emp = self.employers.get("ceres-power")
+            pw_g = self.goods.get("power")
+            if pw_emp and pw_g:
+                if pw_emp.profit_month < 0 and pw_g.markup_bps < 2600:
+                    pw_g.markup_bps = min(2600, pw_g.markup_bps + 150)
+                    self._emit(
+                        "council", "ceres-council", [], ["ceres-power"],
+                        f"Reactor owners pressed Council to lift power markup ({pw_g.markup_bps/100:.0f}%) to cover 19.6 GW plant upkeep.",
+                    )
+                elif pw_g.markup_bps > 2800 and self.employers["occator-refinery"].profit_month < 0:
+                    pw_g.markup_bps = max(1800, pw_g.markup_bps - 100)
+                    self._emit(
+                        "council", "ceres-council", [], ["occator-refinery", "ceres-power"],
+                        f"Water families pressed reactor owners to ease power markup ({pw_g.markup_bps/100:.0f}%) to protect fuel margins.",
+                    )
 
         # 3. Deficit response: real bloc-weighted choices (borrow, cut contracts/repairs, or targeted tax)
         if council.cash < (reserve_target * 65) // 100:

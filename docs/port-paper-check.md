@@ -57,13 +57,28 @@ Paper check v2 — incorporates coordinator review of v1 (`task_065694b54d66`). 
 - Traffic (`port_calls_scale`) and population (`total_population`) remain **separate settings** in `calibration_v2.json`.
 - `water_tonnes_per_worker_day` (`48.0`) stays a standalone input in `calibration_v2.json` so a deposit's Aurora 4X `accessibility` modifier (`0.1–1.0`) can multiply it directly in a future round (not built this round).
 
-## 6. Power Cost of Making Fuel (`docs/minerals.md` Check)
-- **Energy required for `20.07M t/yr` (`55,000 t/d`) of H₂/O₂ propellant:**
-  - Melting cold ice (`0.16 MWh/t`) + practical electrolysis (`6.0 MWh/t`; theoretical best `4.4 MWh/t`) = **`6.16 MWh/t`** → **`123.6 TWh/yr` = `14.1 GW` continuous** (`338,800 MWh/day`).
-  - *(Using plain water-thermal/nuclear-thermal or hydrogen-only propulsion would change these numbers sharply.)*
-- **What 1 power unit is today & whether `21 scrip/t` covers it:**
-  - Currently `engine.py` bills `occator-refinery` `0.5` power units per tonne of propellant (`27,500` units/day) at `5 scrip/unit` = **`2.5 scrip/t`**, leaving `4.5 scrip/t` margin between water (`14`) and propellant (`21`). That implicitly equates **`1 power unit ≈ 12.3 MWh`** (i.e., **`0.41 scrip/MWh`** — ultra-cheap 2180 fusion).
-  - If instead **`1 power unit = 1 MWh`** at `5 scrip/MWh`, electrolysis power alone would cost **`30.8 scrip/t`**, forcing propellant to **`~48–50 scrip/t`** (`963M–1,004M/yr` across the calling fleet instead of `421.4M/yr`). Note that even at `48 scrip/t`, prospectors (`220 t × 27 extra = +5,940`) still net `+18,766/call`, though bulkers/freighters take a steeper fuel hit.
-- **Reactors & staffing (`0.5–1.2 workers/MW`, `docs/research/04-work-and-robots.md`):**
-  - `14.1 GW` for electrolysis (plus `~2 GW` station/port load ≈ **`16 GW` total**) needs roughly **`16 × 1 GW` fusion/fission reactors** and **`8,000–19,200` workers** at Earth nuclear O&M ratios (or **`~6,000–8,000`** with automated 2180 plants near `0.4–0.5/MW`, versus `ceres-power`'s current `6,000` target).
-  - **Bottom line:** Either `1 power unit` must be explicitly documented as `~12 MWh` of cheap fusion electricity (`~0.4 scrip/MWh`), OR `ceres-power` must be enlarged and `propellant` raised near `~48–50 scrip/t` in the next calibration pass. This is recorded here honestly and **not** papered over.
+## 6. Honest `1 power unit = 1 MWh` Re-Run (`docs/minerals.md` & `msg_e1496a58832b`)
+- **Decision adopted:** **`1 power unit = 1 MWh`** at **`5 scrip/MWh`** base (no cheap-fusion handwave). `propellant_type` is one switchable setting in `calibration_v2.json` (`"h2o2"` built now; `"water_thermal"` reported below for comparison).
+- **Wage sanity check (`5 scrip/MWh` vs `74 scrip/shift`):** `74 / 5 = 14.8 MWh/shift` — about **`3×` cheaper than Earth wholesale** (`$220/shift ÷ $45/MWh = 4.9 MWh/shift`) and **`10×` cheaper than Earth retail** (`$150/MWh = 1.5 MWh/shift`). Modest industrial-nuclear discount for dedicated co-located reactors without long-distance grid transmission. (At Earth wholesale `15 scrip/MWh`, `h2o2` fuel would hit `~110 scrip/t` and push bulkers negative at `-16k/call`.)
+- **Restated station power loads in `MWh/day` (`1.5M` residents, `h2o2`):**
+  - Propellant electrolysis + melting (`55,000 t/d × 6.16 MWh/t`): **`338,800 MWh/d` (`14.12 GW`)** → `618.3M/yr` *(vs `water_thermal`: `0.35 MWh/t` = `19,250 MWh/d` / `0.80 GW`)*
+  - Net water melting (`150,000 t/d × 0.16 MWh/t`): **`24,000 MWh/d` (`1.00 GW`)** → `43.8M/yr`
+  - Households (`1.5M × 0.032 MWh/p/d` = `32 kWh/p/d`, ~`2.5×` U.S. residential): **`48,000 MWh/d` (`2.00 GW`)** → `87.6M/yr` (billed at full `5 scrip/MWh`)
+  - Air plant scrubbers/lights/pumps (`8 MWh/500res/d`): **`24,000 MWh/d` (`1.00 GW`)** → `43.8M/yr`
+  - Port shore power, drydock welding, cranes & habitats: **`36,000 MWh/d` (`1.50 GW`)** → `65.7M/yr`
+  - **Total (`h2o2`):** **`470,800 MWh/d` = `19.62 GW`** (`~20 × 1 GW` reactors, **`10,000` staff** at `0.51 workers/MW`, shifted `+4,000` from `retail-guild 87k → 83k` so total stays `870,000`). **Total (`water_thermal`):** **`151,250 MWh/d` = `6.30 GW`** (`~6–7 × 1 GW` reactors).
+- **Ship balance sheets & estimated calls lost (`h2o2` @ `49 scrip/t` vs `water_thermal` @ `17 scrip/t` vs old `21 scrip/t`):**
+
+| Ship Class | Old Bill (`21`) | `h2o2` Bill (`49`) | `h2o2` Net (Margin) | Est. Calls Lost\* | `water_thermal` Bill (`17`) | `water_thermal` Net (Margin) |
+|---|---:|---:|---:|---:|---:|---:|
+| Belt bulker | 134,160 | **167,760** (+25.0%) | +57,240 (18.5%) | 684 / 7,800 | 129,360 | +95,640 (30.9%) |
+| Freighter | 363,380 | **424,980** (+17.0%) | +215,020 (23.4%) | 66 / 2,600 | 354,580 | +285,420 (31.0%) |
+| Liner | 394,890 | **445,290** (+12.8%) | +314,710 (26.7%) | 12 / 650 | 387,690 | +372,310 (31.6%) |
+| Prospector | 25,294 | **31,454** (+24.4%) | +18,546 (27.3%) | 938 / 11,000 | 24,414 | +25,586 (37.6%) |
+| Water tanker | 482,520 | **507,720** (+5.2%) | +72,280 (10.5%) | 15 / 800 | 478,920 | +101,080 (14.6%) |
+| Outer tender | 722,340 | **848,340** (+17.4%) | +571,660 (27.2%) | 4 / 150 | 704,340 | +715,660 (34.1%) |
+| **Total Calling** | **3,020.5M** | **3,582.3M** (+561.8M) | — | **1,719 (7.5%)** | **2,940.3M** (-80.3M) | — |
+
+*(\*Illustrative total-bill elasticity: `-0.35` on fuel-sensitive bulkers/prospectors/tankers, `-0.15` on freighters/liners/tenders.)*
+- **Council interests (3-way split):** Water families (`occator-refinery`, export margins & cheap power), port money (`repair-yard`, `hiring-hall`, `port-office`, `belt-crews`, `claims-houses`, cheap fuel & turnaround investment), and **reactor owners** (`ceres-power`, adequate power tariffs & plant upkeep) now lobby separately in `_run_monthly_council_budget()`.
+- **Closed paper audit (`h2o2`, `19.62 GW`, `10,000` power staff):** All **19/19** firms positive (`ceres-power +93.2M`, `occator-refinery +122.8M`), Council **`+0.4M`**, `ceres-credit` `22.10% CAR`, `usna-finance` `17.23% CAR` (`232.3M` equity), exact `Paid == Received` (`65,841.3M`).
