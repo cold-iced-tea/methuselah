@@ -123,6 +123,19 @@ Worked example, proposed and unnamed, at one of Mercury's poles: the ice lies in
 - **The quarrel now:** long life. Sets that have already governed no longer die. They are rich, bored and numerous, and want a second turn.
 - **What outsiders get wrong:** they see experienced leaders thrown out all at once. On Vesta, letting the people who filled the store also decide who drinks from it is what looks insane.
 
+### What real societies taught us (proposed)
+
+From research/07a-survival-societies.md. Each is a mechanism to adapt, never a culture to copy whole.
+
+- **Two dangers make a fair bargain (Bali).** Upstream farmers shared water because the downstream farmers' pests would ruin them too. A lasting settlement needs each side to hold something the other fears. Mercury's crater works because of this. Ceres has no such balance: whoever holds the water needs nobody.
+- **Coordination without a ruler (Bali).** The temples set the calendar that everyone planted by. They were central to the system and did not command it. On Vesta, whoever keeps the orbital calendar has quiet power.
+- **You pay, so you have a say (Dutch water boards).** This is the demand Ceres's voteless workers would make.
+- **Chosen long before serving (Borana gadaa).** Leaders are elected 21 years before office, and spend 13 of them in a travelling council. On Vesta everyone can watch the next rulers grow up, and has decades to flatter, corrupt or ruin them.
+- **A power held by people without office (Oromo Siinqee).** Women could halt a fight by raising a ritual stick, and owned cattle nobody could sell. Vesta should have a group outside the ruling set that can stop everything, and some property that can never be sold.
+- **Insult as a safety valve (Inuit).** People who could not walk away from each other settled quarrels by song, judged on wit and not on who was right. Later they used local radio. Stations would do the same.
+- **Rights that die by neglect (Tuareg).** Nobles still owned dates on former slaves' trees, but nobody would climb for them any more. Old privileges on Ceres should fade this way before any law changes.
+- **Staying hard to count (Zomia).** Some people avoid writing, fixed names and settled homes on purpose, because records are how a state taxes them. The small asteroids should be full of people who left no forwarding address, and who are not backward but deliberate.
+
 ### Mars
 
 (Kash) Mars is the natural focus of the space race, so even small powers tried to get in, and it is the most multicultural place off Earth. India is there in a big way. Kash wants a fusion of Indian and southern Texan culture, in the spirit of The Expanse. Arabs, Indians, Americans, Chinese and Indonesians all have a real presence. The Japanese keep a few sparse, autonomous stations of their own.
