@@ -1304,13 +1304,16 @@ class Simulation:
             self.tracked_logs[p.id].append(f"Day {self.day}: {reason}")
 
     def _gain_skill(self, p: Person, sid: str, base_gain: int, mentor_name: str | None = None, source: str = "work") -> int:
-        """EVE/RuneScape-style slow diminishing-return skill climb (months to learn, years to master)."""
+        """Fast onboarding below 420 (employable in months, 400 in ~1 yr w/ mentor), slow mastery tail 600-1000."""
         cur = p.skills.get(sid, 0)
         if cur >= 1000 or base_gain <= 0:
             return 0
-        # Diminishing returns: fast at low skill, hard grind past 500, years to reach 800-1000
-        factor = max(0.08, (1.0 - cur / 1060.0) ** 1.45)
-        gain = max(1, int(round(base_gain * factor))) if (cur < 850 or self.rng.random() < factor * 3.0) else 0
+        if cur < 420:
+            # Smooth linear taper down to the exact tail junction (0.458 at cur=420)
+            factor = 2.65 - 2.192 * (cur / 420.0)
+        else:
+            factor = max(0.075, (1.0 - cur / 1055.0) ** 1.55)
+        gain = max(1, int(round(base_gain * factor))) if (cur < 840 or self.rng.random() < factor * 2.75) else 0
         if gain <= 0:
             return 0
         nxt = min(1000, cur + gain)
