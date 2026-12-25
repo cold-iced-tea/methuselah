@@ -57,14 +57,14 @@ Living on ice, nobody is thirsty for lack of water. What matters is what leaks, 
 |---|---:|---|---|---|
 | Moon and orbit | About 150,000 t from living, plus fuel | Polar ice, Earth lift and near-Earth rocks. Ceres is one bidder among several | Lunar shuttles, tugs | Towns and ship owners |
 | Mars | About 250,000 t from living | Its own ice | Pipes and rail | Town water boards |
-| Ceres | About 75,000 t from living, plus everything sold | Its own ice | None needed | Residents beyond the basic ration; ships |
+| Ceres | About 75,000 t from living, plus everything sold | Its own ice | None needed | Residents beyond the basic ration, about 100 scrip a tonne to the old families **(Kash)**; ships |
 | Vesta | About 50,000 t from living and 20,000 t from industry | The store | See below | A levy on every crew |
 | Psyche | About 2,500 t from living, plus industry | Mars and Earth now; Hygiea after 2186 | Freighters coming for metal | The metal company |
 | Hungaria | 80 to 120 t | Mars | Small tankers | Each household |
 
 Losses use 9.12 litres of **essential** use a person each day (drinking, cooking, a wash) and 98.5% recovery. That is 50 kg a person a year. Three other flows are separate and must never be folded into it:
 
-- **Washing and laundry.** The station prototype gives Ceres 333 litres a day at 98% recovery, which loses 3.65 million t a year. Ceres can afford that. Vesta cannot: at that use and its own 98.5% recovery it would lose 1.8 million t a year and empty its store in five months. Vesta washes by the cupful.
+- **Washing and laundry.** The station prototype gives Ceres 333 litres a day at 98% recovery, which loses 3.65 million t a year. Ceres can afford that. This is the water the city's bill is charged on, about 243 scrip a resident a year, and it is the old families' income ([old-money.md](old-money.md)). Vesta cannot: at that use and its own 98.5% recovery it would lose 1.8 million t a year and empty its store in five months. Vesta washes by the cupful.
 - **Industry**, counted above only for Vesta.
 - **Ships**, counted in [port-ledger.md](port-ledger.md).
 

@@ -121,3 +121,31 @@ american = earth[1] + liners[1] + fast[1]
 print("Earth-bound draw", round(american), "a year;", round(american * 1.28 / 90), "t/day if loaded in a 90-day season; average of all sales", round(total[1] / 365))
 print("Themis 300 MW as plain water, t/year", round(300 * 8760 / .3), "as fuel", round(300 * 8760 / 6.5))
 print("prototype: water+fuel", (20_005_650 * 145 + 25_294_500 * 16) / 1e9, "bn; workshop", 6300 * 365 * 18500 / 1e9, "bn; berths", 22995 * 85000 / 1e9)
+
+# ---- docs/places/old-money.md. City price is Kash's; everything else here is a GUESS.
+TOWN, CITY = 130, 100
+YEAR = 240 * TOWN
+pool = CITY_WATER * (CITY - 12) + total[1] * (WATER - 12)
+per = pool / SHARES
+tiers = {"great": (40, 150), "comfortable": (400, 40), "middling": (2_000, 10), "small": (7_560, 18_000 / 7_560)}
+print("\nOLD MONEY: pool", round(pool), "a share", round(per), "families", sum(n for n, _ in tiers.values()),
+      "shares", round(sum(n * s for n, s in tiers.values())))
+def person_year(rate, people): return rate * 365 * people
+# income besides water, then house, table, staff, duty shifts hired out (12 a share a year), customs, medicine
+books = {"great, no American drug": (150, 0, person_year(26, 12), 60_000, 8 * YEAR, 150 * 12 * TOWN, 150_000, 0),
+         "great, one on the drug": (150, 0, person_year(26, 12), 60_000, 8 * YEAR, 150 * 12 * TOWN, 150_000, 2_600 * TOWN),
+         "comfortable, half its duty": (40, YEAR, person_year(26, 6), 25_000, 2 * YEAR, 20 * 12 * TOWN, 35_000, 200 * TOWN),
+         "middling, as custom wants": (10, YEAR, person_year(14, 6), 18_000, YEAR, 10 * 12 * TOWN, 12_000, 100 * TOWN),
+         "middling, one port job": (10, 240 * 275, person_year(14, 6), 18_000, YEAR, 10 * 12 * TOWN, 12_000, 100 * TOWN),
+         "middling, no staff, own duty": (10, YEAR, person_year(14, 6), 18_000, 0, 0, 12_000, 100 * TOWN)}
+for k, (sh, other, *costs) in books.items():
+    print(f"  {k:<30} water {sh*per:>9,.0f} other {other:>7,.0f} costs {[round(c) for c in costs]} = {sum(costs):>9,.0f}  left {sh*per+other-sum(costs):>9,.0f}")
+gap = -(10 * per + YEAR - sum(books["middling, as custom wants"][2:]))
+price = per / .08
+owed, years = 0, 0
+while owed < 10 * price / 2: owed, years = owed * 1.08 + gap, years + 1
+print(f"  share worth {price:,.0f} at 8%, {price/YEAR:.1f} town years; borrowing {gap:,.0f} a year at 8% reaches half the shares' value in year {years}")
+half = (CITY_WATER / 2 * 188 + total[1] * 4) / SHARES
+print(f"  price doubled, sales halved: {half:,.0f} a share ({half/per-1:+.0%}); sales unchanged {(CITY_WATER*188+total[1]*4)/SHARES:,.0f}")
+print(f"  America pays 100: {american*84/SHARES:+,.0f} a share; America leaves: {-american*4/SHARES:+,.0f}; bill a head {CITY_WATER*CITY/1.5e6:,.0f} a year")
+print(f"  half the votes cost {30_001*price/1e9:.1f} billion; 1,200 families short {1200*gap/1e6:,.0f} million a year")

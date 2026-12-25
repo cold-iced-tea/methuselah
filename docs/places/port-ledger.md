@@ -9,7 +9,7 @@ Money is in **yard shifts** of 275 scrip, the station prototype's port-yard pay,
 1. **Water and fuel.** Ceres can honestly sell ships about **0.33 million tonnes a year at the low end, 0.88 in the middle and 2.4 at the high end**. The prototype sells 45. About a fifth of the middle figure is split into fuel.
 2. **Can 1.5 million people live on it?** Not in the middle case. The port, the workshop and the city's other sales bring in about 4.6 billion scrip a year. Paying for imports takes about 7.2 billion (G: 15% of all pay). That carries about 960,000 people. Low carries 380,000 and high about 2 million.
 3. **Water's share of outside income is about 1%.** With berths, repairs and lodging it is 4 to 6%.
-4. **Kash's decisions hold, and one is strained.** Old families cannot live off water sold to ships. They can live off the city's own water bill. See the end.
+4. **Kash's decisions hold.** Old families cannot live off water sold to ships. They live off the city's own water bill **(Kash, 2026-12-25)**. See the end.
 
 ## The ships
 
@@ -94,13 +94,13 @@ Pay is the prototype's: 816,800 jobs, 250 shifts, 235 scrip, about 48 billion a 
 - machines worth 80 scrip a kilo where it now sells at 40 (1.2 billion);
 - credit, insurance, arbitration and design for the whole Belt (up to 1.5 billion).
 
-Two of the three would do it. Clinics and schooling for the small places would help and are not counted. **Ceres is a workshop and a bank with a port attached.** That fits Kash's workshop decision and the Venice it is modelled on.
+Two of the three would do it. Clinics and schooling for the small places would help and are not counted. **Ceres is a workshop and a bank with a port attached (proposed; Kash has not answered this).** That fits Kash's workshop decision and the Venice it is modelled on.
 
 ## What this does to Kash's decisions
 
-**Old families live off water shares (Kash): strained, and fixable with one number.** If ships were the only customers, a founding share would earn half a town shift a year. But the city itself is the big customer. The prototype's households lose 3.65 million tonnes a year, so ships take only 19% of the water sold.
+**The old families own all the water on Ceres, and the city's water bill, about 100 scrip a tonne, is how they collect their income (Kash, 2026-12-25).** It is a mild grievance, and nobody is hurting for water **(Kash)**. The sums show why it must be the city. If ships were the only customers, a founding share would earn half a town shift a year. But the city itself is the big customer. The prototype's households lose 3.65 million tonnes a year, so ships take only 19% of the water sold.
 
-> **Smallest honest change (proposed): the city pays about 100 scrip a tonne for water beyond the basic ration. Ships still pay 16.**
+Ships still pay 16, and the basic ration stays free (both proposed).
 
 | City price, scrip a tonne | A share earns, town shifts a year | A resident pays, town shifts a year | Shares that make a year's pay |
 |---:|---:|---:|---:|
@@ -109,9 +109,9 @@ Two of the three would do it. Clinics and schooling for the small places would h
 | **100** | **42** | **1.9** | **6** |
 | 200 | 88 | 3.7 | 3 |
 
-(G: water costs 12 scrip a tonne to make, and all the margin is paid out.) One share is then two months' pay a year. Six are a living, and a family that married well holds six. The old families live off **their neighbours' showers**, not off ships. That gives the voteless a reason to care, and it makes the split with port money sharper. It only works if homes lose water as the prototype says, 2% of 333 litres a day. On this ledger's essential use alone, 75,000 t a year, it does not, and the shares would have to be paid from rents or port dues.
+(G: water costs 12 scrip a tonne to make, and all the margin is paid out.) One share is then two months' pay a year. Six are a living, before staff and custom. How the shares are spread, and why some families are going broke, is in [old-money.md](old-money.md). It only works if homes lose water as the prototype says, 2% of 333 litres a day. On this ledger's essential use alone, 75,000 t a year, it does not, and the shares would have to be paid from rents or port dues.
 
-**Newer money lives off the port (Kash): holds**, if "the port" means yards, overhauls, cargo, credit and insurance. Berths and repairs alone would support about 34,000 people.
+**New money, new families and cadet branches of old ones are in the port (Kash): holds**, if "the port" means yards, overhauls, cargo, credit and insurance. Berths and repairs alone would support about 34,000 people. Some old families work the port too. Most do not, because of their own idea of proper work **(Kash)**.
 
 **America's first call on water (Kash): holds, and it is about order, not tonnes.** Ships bound for Earth draw about 187,000 t a year, a fifth of all sales to ships, and cost about 3 million scrip at the plain water price. But they load in one season. Squeezed into 90 days, with lighter fuel, that is about 2,650 t a day, more than the plant's average sales of 2,400. In those weeks first call decides who sails and who misses the window. That is worth fighting over in 2181. An American owner can use the right by refuelling here. No water has to go to Earth.
 

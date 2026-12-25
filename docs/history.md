@@ -47,11 +47,12 @@ Earth is not one country (proposed; Kash undecided). The powers share a treaty p
 ## Who runs Ceres
 
 - Power comes from **founding shares**, inherited by the families of the workers who took the station (Kash). There were about 60,000, one per worker. A share is a vote and a cut of the water money, and it passes whole to one heir (proposed).
+- **The old families own all the water on Ceres. The city's water bill, about 100 scrip a tonne, is how they collect their income.** It is a mild grievance. Nobody is hurting for water (Kash, 2026-12-25).
 - **Some families take it seriously**, or at least have a history of doing so (Kash). Each is known for something it has kept running since the takeover, such as air, locks, water or records (proposed).
 - **A growing number have checked out** (Kash). They attach themselves to a powerful company and ride it to wealth. They are corrupt, but mostly they do not know or care: they want to spend their water money.
 - They do it by signing over their vote. The company advances next year's water money, and the family never attends another meeting (proposed).
 - So the council is weak and the companies stand behind it (Kash). No company broke a law or seized anything. They hold the votes of people who stopped showing up (proposed).
-- About 4 in 100 residents hold a share. Everyone else works without a vote (proposed).
+- About 4 in 100 residents belong to a family that holds shares, some 10,000 families. Everyone else works without a vote (proposed).
 - A share is a **physical thing**, an old-fashioned certificate you can hold (Kash). It can change hands, and some have been gamed or lost, but parting with one is nearly unthinkable. A family would have to have lost everything (Kash).
 - **The duty clause** (Kash: keep it disputed, and let players settle it). In 2105 every share came with a duty: one shift a month keeping the station alive. It is still law. Checked-out families pay newcomers to work it for them. An old line says whoever does the duty holds the share, and nobody has settled what that means.
 
@@ -66,7 +67,8 @@ Earth is not one country (proposed; Kash undecided). The powers share a treaty p
 What follows (proposed):
 - **The fear.** Other asteroids have ice. If a rival opens a cheaper fuel stop, traffic can move, and Ceres can decline naturally.
 - **The water agreement** is about who fuels the Belt and on what terms, and whether America's small pilot at Themis grows into a real rival after it ends in 2181.
-- **Two kinds of rich.** The old families live off water. Newer money lives off the port. High fuel prices suit the first and drive ships away from the second, so they want different things from the council. The count in [port-ledger.md](places/port-ledger.md) finds that ships buy far too little water to keep the old families. Its smallest fix is that the city's own water bill keeps them (proposed; needs Kash's yes).
+- **Two kinds of rich** (Kash, 2026-12-25). The old families live off the city's water bill. New money, new families and cadet branches of old ones are in the port. Some old families work the port too. Most do not, only because of a self-limiting culture about what is proper work for their class. The feel is The Great Gatsby. How it works: [old-money.md](places/old-money.md).
+- **What they disagree about** (proposed). Dear water and fuel for ships costs the first nothing and drives ships away from the second, so they want different things from the council.
 
 ### What the fact checks changed (2026-12-24)
 
@@ -347,7 +349,7 @@ Kash was told about these on 2026-12-25 and has not objected. They are not Kash'
 ## Open
 
 - How does Ceres earn its living? The counted customers buy about 0.9 million tonnes of water a year, not 45, and the middle case is 2.6 billion scrip a year short ([port-ledger.md](places/port-ledger.md)).
-- Should the city's own water bill keep the old families?
+- Does Ceres earn most of its living from ships, repairs, machines, banking and insurance? (Proposed. Kash has not answered.)
 - Which small asteroids are near Ceres in August 2180, for the first family ship to visit?
 - What do the peoples of Mars fight over?
 - What became of China's other stations?

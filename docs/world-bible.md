@@ -66,11 +66,12 @@ The cliff: once lifespans stop improving, Earth loses about 2.2bn people in the 
 ### Physical facts
 Gravity about 0.03 g. A day lasts about 9 hours. Sunlight is about an eighth of Earth's. Water ice and salts are plentiful, with bright salt deposits in Occator crater.
 ### Proposal
+- (Kash, 2026-12-25) The old families own all the water, and collect their income through the city's water bill, about 100 scrip a tonne. It is a mild grievance; nobody is hurting for water. New money, new families and cadet branches are in the port. Most old families keep out of it only because of what their class calls proper work. The feel is The Great Gatsby. See places/old-money.md.
 - Why settle: water, sold as propellant to ships in the Belt. The port that grew around it is now the larger living (see history.md, "Water built it, the port keeps it").
 - (Kash, 2026-12-24) Ceres lives on water, and salvage is how a newcomer gets in. My reasoning, not settled: ice mining is mostly machines, while every wreck is different and needs human judgment.
 - (Legacy, replaced by history.md: first crews in the 2090s. China built Ceres in the 2070s and 2080s.) Families follow once spinning residential rings make pregnancy and childhood safer. (Kash, 2026-12-25) Children on Ceres need spinning rings. On Mars they grow up healthy without them.
 - Founding grievance: workers were charged for air. (Legacy: an Air Strike in the 2140s. history.md makes the charge the last straw of the takeover, about 2105.) Breathable air has been a public right since, and the bill is still argued over in every election.
-- (Legacy: 12 million people in 2260. In 2180 it is about 1.5 million.) The largest port in the Belt, mostly under 40. Elected council, but old Earth companies still own much of the ice and dock capacity.
+- (Legacy: 12 million people in 2260. In 2180 it is about 1.5 million.) The largest port in the Belt, mostly under 40. Elected council. (Legacy: old Earth companies own much of the ice. The old families own the water now.) Earth companies still own dock capacity.
 - Daily life runs on a 24-hour clock that ignores the sun. Home is in the rings, work is in the light.
 
 ## Copies and the law
