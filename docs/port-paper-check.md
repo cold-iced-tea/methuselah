@@ -1,72 +1,57 @@
-# Port Economy Paper Check (Normal Year, Traffic-Derived)
+# Port Economy Paper Check v2 (Bottom-Up Ship Balance Sheets & Fleet)
 
-Paper check only — no simulation code changed yet. Grounded in `docs/history.md` (*"Water built it, the port keeps it"*, 12M off-Earth population in 2180: 3M Earth-Moon, 5M Mars, 1.5M Ceres, 1M Vesta, 50k Psyche, small Belt stations), `docs/research/01-ships-and-travel.md`, and `data/society/calibration_v2.json`.
+Paper check v2 — incorporates coordinator review of v1 (`task_065694b54d66`). Grounded in `docs/history.md` (*"Water built it, the port keeps it"*, 12M off-Earth in 2180), `docs/research/01-ships-and-travel.md`, and `data/society/calibration_v2.json`.
 
-## 1. Old vs. New Export Scale
+## 1. Bottom-Up Fee Assumptions (Not Chosen to Close Any Gap)
+- **Loaded yard/dock labor:** `22` scrip/worker-hr (~`70` scrip/8h shift + overhead/margin).
+- **Maintenance parts:** `68` scrip/unit (`calibration_v2` base price).
+- **Propellant:** `21` scrip/t. **Spot water:** `14` scrip/t. *(Water Agreement `2151–2181`: `12M t/yr` at `12` scrip/t, ~`26%` of total exports.)*
+- **Berth fee:** `1,400 + 90 × crew` scrip per berth-day (scales with ship footprint & support load).
+- **Crew shore spend:** `240–650` scrip/crew-member/day docked (lodging, galley, clinics, entertainment).
 
-- **Old `calibration_v2.json` (unsourced):** `188.0M t/yr` water + `101.5M t/yr` Mars propellant = **`289.5M t/yr`** (**`4,562.4M` scrip/yr**). Mars does not need Ceres propellant (`~3.6 km/s` from Mars surface vs `~2.9 km/s` + 19-month trip from Ceres).
-- **New rule:** Demand comes from **ships calling at Ceres** plus **dry Belt settlements (Vesta)**. Mars and Earth take minimal water (`1.0M t/yr` combined for deep-space/treaty ships only).
+## 2. Ship Balance Sheets & Implied Fleet (`23,000` Calls/yr = `63.0` Ships/day)
 
-## 2. Two Traffic Scenarios (All Assumptions Visible & Changeable)
+| Ship Class (Owner) | Calls/yr | Cycle (d) | Fleet | Crew/ship (Total) | Stay (d) | Prop / Water (t) | Repair (`hrs`, `pts`) | Cargo (`t×rate`) | Crew$ | Fin$ | Berth$ | **Ceres Bill** | Voy. Rev | Other Cost | **Net/Voy** |
+|---|---:|---:|---:|---:|---:|---|---|---|---:|---:|---:|---:|---:|---:|---:|
+| Belt bulker (`belt`) | 7,800 | 75 | 1,603 | 14 (22,442) | 4 | 1,200 / 300 | 21.8k (`620h`, `120p`) | 32.4k (`18k×1.8`) | 17.9k | 22.0k | 10.6k | **134,160** | 310,000 | 85,000 | **+90,840 (29%)** |
+| Freighter (`america`) | 2,600 | 180 | 1,282 | 26 (33,332) | 6 | 2,200 / 400 | 51.5k (`1350h`, `320p`) | 100.8k (`42k×2.4`) | 74.9k | 62.0k | 22.4k | **363,380** | 920,000 | 280,000 | **+276,620 (30%)** |
+| Liner (`america`) | 650 | 150 | 267 | 65 (17,355) | 5 | 1,800 / 500 | 49.8k (`1400h`, `280p`) | 12.0k (`4k×3.0`) | 182.0k | 70.0k | 36.3k | **394,890** | 1,180,000 | 420,000 | **+365,110 (31%)** |
+| Prospector (`belt`) | 11,000 | 90 | 2,712 | 5 (13,560) | 3 | 220 / 40 | 5.9k (`180h`, `28p`) | 0.6k (`0.3k×2.0`) | 3.6k | 4.5k | 5.6k | **25,294** | 68,000 | 18,000 | **+24,706 (36%)** |
+| Water tanker (`belt`) | 800 | 160 | 351 | 12 (4,212) | 5 | 900 / 25,000 | 23.8k (`650h`, `140p`) | 25.0k (`25k×1.0`) | 20.4k | 32.0k | 12.4k | **482,520** | 690,000\* | 110,000 | **+97,480 (14%)** |
+| Outer tender (`america`) | 150 | 420 | 173 | 38 (6,574) | 12 | 4,500 / 600 | 128.2k (`3200h`, `850p`) | 42.0k (`12k×3.5`) | 296.4k | 95.0k | 57.8k | **722,340** | 2,100,000 | 680,000 | **+697,660 (33%)** |
+| **Total** | **23,000** | — | **6,388** | **97,475** | — | **20.07M / 25.23M\*\*** | **439.0M** | **555.5M** | **553.1M** | **467.6M** | **244.5M** | **3,034.5M** | — | — | — |
 
-Prices: propellant **`21` scrip/t**, spot water **`14` scrip/t**. *(Vesta = `1M` people; `20M t/yr` = `54.8 L/person/day` gross incl. leaks, shielding, and local fuel.)*
+*(\*Water tanker sells `25,000 t` at Vesta at `27.6 scrip/t` landed = `690,000`. \*\*Water total includes `1.0M t/yr` Mars/Earth ship water.)*
 
-### Per-Call Assumptions — Scenario B (Balanced for `1.5M` Residents)
-| Ship Class | Calls/yr | Prop (t) | Water (t) | Repair/Refit | Cargo/Store | Crew Spend | Ins/Cred/Brk | Berth/Clin/Sup |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Belt ore bulkers & tugs (Vesta/Psyche/rock) | 7,800 | 1,200 | 300 | 55,000 | 65,000 | 40,000 | 28,000 | 32,000 |
-| Scheduled freighters (Earth/Mars/Belt) | 2,600 | 2,200 | 400 | 115,000 | 165,000 | 95,000 | 75,000 | 65,000 |
-| Passenger liners & colony ferries | 650 | 1,800 | 500 | 130,000 | 70,000 | 210,000 | 85,000 | 110,000 |
-| Independent prospectors, salvagers, runners | 11,000 | 220 | 40 | 22,000 | 12,000 | 16,000 | 8,000 | 14,000 |
-| Water tankers to Vesta / dry Belt | 800 | 900 | 25,000 | 60,000 | 45,000 | 35,000 | 42,000 | 30,000 |
-| Jupiter / outer-system survey & tenders | 150 | 4,500 | 600 | 280,000 | 100,000 | 130,000 | 120,000 | 120,000 |
-| **Total (`63.0` ships/day; ~`252` docked at 4d stay)** | **23,000** | **20.07M t** | **25.23M t\*** | **1,144.5M** | **1,164.5M** | **919.0M** | **608.2M** | **686.1M** |
+- **Independent prospector check:** Now **`25,294` scrip/call** (down from `72,000` in v1) — about `1.2` years of one worker's wage across a `5`-person crew sharing `68,000` voyage ore/salvage proceeds (`+24,706` net before hull amortization), calling ~`4×/yr`.
+- **Implied fleet vs. `12M` off-Earth:** **`6,388` ships** carrying **`97,475` active crew** = **`0.81%`** of `12M` off-Earth residents (plus ashore maintenance/dispatch/port staff). Reasonable!
+- **Simultaneous docked berths:** ~`252` ships at 4d mean stay (plus drydock bays).
 
-*(\*Includes `1.0M t/yr` Mars/Earth water. Scenario A below uses `11,560` calls/yr = `31.7` ships/day with ~`15–20%` lower per-call fees.)*
+## 3. External Balance (`1.5M` Residents, `M` scrip/yr)
 
-### Side-by-Side External Balance (`M` scrip/yr)
-| Line Item | Scenario A (`31.7/day`) | Scenario B (`63.0/day`) | Notes |
+| Line Item | Amount | Share | Notes |
 |---|---:|---:|---|
-| Propellant sales (`21/t`) | 198.4 (`9.45M t`) | 421.4 (`20.07M t`) | Ships refueling at Ceres |
-| Water sales (`14/t`) | 181.8 (`12.99M t`) | 353.3 (`25.23M t`) | Vesta/Belt tankers + ship potable + `1M t` Mars/Earth |
-| **Water + Propellant subtotal** | **380.3 (`17.3%`)** | **774.7 (`14.6%`)** | Down `83–92%` from old `4,562.4M` |
-| Repairs & refits | 452.6 | 1,144.5 | `repair-yard`, small yards |
-| Cargo handling & storage | 465.4 | 1,164.5 | `hiring-hall`, `port-office` |
-| Crew hiring & shore spend | 385.2 | 919.0 | `belt-crews`, `retail-guild`, `commons-guild` |
-| Insurance, credit & brokerage | 236.3 | 608.2 | `claims-houses`, banks, brokers |
-| Berth fees, clinics & ship supplies | 283.9 | 686.1 | `port-office`, `clinic-spinning-ward`, `ceres-vats` |
-| **Port services subtotal** | **1,823.4 (`82.7%`)** | **4,522.4 (`85.4%`)** | Port is `~5–6×` larger than water |
-| **Total Outside Income** | **2,203.7** | **5,297.0** | Buyers = ship owners, Vesta, Belt/Mars/Earth lines |
-| Food imports (`35%` of meals @ `4`) | -1,533.0 | -1,533.0 | Scaled linearly with population in Scenario A check |
-| Plastics + metals + parts imports | -728.5 | -728.5 | `361.4` plastics + `70.8` metals + `296.3` parts |
-| Chips + robots imports | -1,306.7 | -1,306.7 | `642.4` chips (USNA) + `664.3` robots (Rest of Earth) |
-| Long-life drugs + basic medicine | -422.9 | -422.9 | `362.9` drugs (USNA) + `60.0` medicine (Europe) |
-| Foreign dividends & Europe interest | -450.0 | -450.0 | Approx. opening baseline |
-| **Total External Outflows (`1.5M`)** | **-4,441.0** | **-4,441.0** | Matches `calibration_v2.json` |
-| **Net Balance (Income − Outflows)** | **`-2,237.4`** | **`+856.0`** | Scenario B leaves `~16%` buffer for shocks/growth |
-| **Implied Sustainable Population** | **`~744,000`** | **`~1,500,000+`** | At `calibration_v2` import intensity per person |
+| Propellant (`20.07M t @ 21`) | 421.4 | 9.3% | Ship refueling at Ceres |
+| Water (`25.23M t @ 14`; `12M t` treaty @ `12` = `-24M`) | 353.3 | 7.8% | Vesta tankers (`20M t` = `54.8 L/p/d`), ship potable, `1M t` Mars/Earth |
+| Port call services (repair, cargo, crew, fin, berth) | 2,259.9 | 49.8% | Bottom-up bills from calling fleet above |
+| **Calling-fleet subtotal** | **3,034.5** | **66.9%** | **Alone supports `~1.02M` residents** |
+| Non-call port exports (major refits/builds, Belt crew charters, Belt-Mars-Earth brokerage/escrow) | 1,500.0 | 33.1% | `550M` refits/builds (`repair-yard`) + `550M` crew charters (`belt-crews`) + `400M` clearing/escrow (`claims-houses`) |
+| **Total Outside Income** | **4,534.5** | **100.0%** | **Port share = `82.9%` (`3,759.9M`); Water+Prop = `17.1%` (`774.7M`)** |
+| Essential imports (`calibration_v2`, `1.5M` pop) | -3,991.0 | — | Food `1,533M`, robots `664M`, chips `642M`, plastics `361M`, drugs `363M`, parts `296M`, metals `71M`, med `60M` |
+| Foreign dividends & Europe interest | -450.0 | — | Approximate opening baseline |
+| **Net Balance (Income − Outflows)** | **`+93.5`** | — | Balanced (with `12M t @ 12` treaty discount: `+69.5M/yr`) |
 
-*(Arithmetic check: Scenario A `198.4+181.8=380.3`, port `452.6+465.4+385.2+236.3+283.9=1823.4`, total `2203.7`. Scenario B `421.4+353.3=774.7`, port `1144.5+1164.5+919.0+608.2+686.1=4522.4`, total `5297.0`. Outflows `1533.0+728.5+1306.7+422.9+450.0=4441.0`.)*
+## 4. Stress Tests (What Breaks)
+- **Traffic `-25%` (`17,250` calls/yr = `47.3/d`):** Calling income drops to `2,275.9M` (plus non-call `1,125.0M` = `3,400.9M`) vs `4,441.0M` outflows → **`-1,040.1M/yr` deficit**. What breaks first: `repair-yard`, `hiring-hall`, `belt-crews`, and `claims-houses` cut staff and wages; `ceres-council` tax receipts fall; sustainable population drops toward **`~1.15M`** (or Ceres loses reserves until imports contract).
+- **Fees `-25%` (same `63/d` traffic, price war vs rival stop):** Port fees drop to `1,694.9M` (plus non-call `1,125.0M` + unchanged fuel `774.7M` = `3,594.6M`) vs `4,441.0M` outflows → **`-846.4M/yr` deficit**. What breaks first: port firms run operating losses, dividends vanish, hiring stalls, sustainable population drops toward **`~1.21M`**.
+- **Pure calling-fleet only (no non-call refits/charters/brokerage):** `3,034.5M` vs `4,441.0M` → **`-1,406.5M/yr` deficit** (supports **`~1.02M`** residents, not `1.5M`).
 
-## 3. Can `1.5 Million` People Be Supported on Reasonable Traffic?
-
-- **On `11,560` calls/yr (`31.7` ships/day): NO.** It covers half of `1.5M` essential imports (`-2,237M/yr`), supporting **`~744,000` residents**.
-- **On `23,000` calls/yr (`63.0` ships/day): YES** (`+856M/yr` margin). For context, Rotterdam handles `~80` sea-going ships/day and Singapore `~356`/day; in space, every trip is a ship and Ceres is the Belt's main junction. However, for a `12M` off-Earth total this is still dense traffic (roughly `1.9` calls per `1,000` off-Earth residents/year), so if Kash prefers leaner traffic (`~10–12k/yr`), Ceres should either shrink toward **`~750k–900k`** or cut per-person imports (more local food/recycling/parts fabrication).
-- **Refinery shift:** At `45.3M t/yr` (`124k t/d` export) + `~50k t/d` net domestic, `occator-refinery` needs **`~3,600–5,000` staff** (at `48 t/worker/d`), down from `30,000`, freeing `~25,000` workers for port trades.
-- **Water Agreement (`2151–2181`):** The old `100M t/yr` quota is **`2.2×` larger** than all Scenario B exports (`45.3M t/yr`). A comparable treaty quota is **`~10–15M t/yr`** (first call on ~`25–35%` of total export volume at a discount), still letting America threaten to build a rival fuel stop in 2181.
-
-## 4. Ownership Split & Competing Council Interests
-
-| Bloc | Owns | Wants from Council |
-|---|---|---|
-| **Old Water Families** | `occator-refinery` shares, water royalties | Higher fuel/water prices, protection against rival fuel stops, low royalty/water taxes |
-| **New Port Money** | `repair-yard`, `hiring-hall`, `port-office`, `belt-crews`, `claims-houses`, shipyards | **Cheap fuel** to attract ships, expanded berths/docks, fast turnaround, open trade |
-| **Foreign Powers** | USNA equity & credit, Europe clearing/insurance/basic meds | Treaty renewal or leverage, debt repayment, clearing access |
-| **Workers / Below** | Wages (port trades, clinics, services, retail), no shares | Jobs, low food/rent/income tax, reliable air, safe shift hours |
-
-**Traffic response rule (to build after approval):** A slow moving share of each ship class shifts away to an unnamed rival fuel stop when `(fuel_price, queue_days, repair_delay, unrest)` worsen relative to baseline, and returns slowly when Ceres stays competitive. No scheduled rival opening.
-
-## 5. Open Decisions Before Simulation Code
-1. Keep **`1.5M` residents at `~63` ships/day (`23,000/yr`)**, or scale Ceres down to **`~750k–900k` at `~32` ships/day (`11,560/yr`)**?
-2. Confirm replacing the `100M t/yr` Water Agreement quota with **`~10–15M t/yr`** (matching `~25–35%` of the new export total).
-3. Confirm moving `~25,000` jobs from `occator-refinery` (`30k → ~4–5k`) into port trades (`repair-yard`, `hiring-hall`, `port-office`, `belt-crews`, `claims-houses`).
+## 5. Workforce Shift (`occator-refinery` → Port Trades, Total Still `870,000` Jobs)
+- `occator-refinery`: **`30,000 → 5,000`** (`-25,000`; `124k t/d` exports + domestic makeup at `48 t/worker/d` needs `~3.6–5k` workers).
+- Moved `+25,000` into port trades:
+  - `repair-yard`: `21,000 → 31,000` (`+10,000`)
+  - `hiring-hall`: `31,500 → 38,500` (`+7,000`)
+  - `port-office`: `24,000 → 28,000` (`+4,000`)
+  - `belt-crews`: `60,000 → 62,000` (`+2,000`)
+  - `claims-houses`: `51,000 → 53,000` (`+2,000`)
+- Traffic (`port_calls_scale`) and population (`total_population`) remain **separate settings** in `calibration_v2.json`.
