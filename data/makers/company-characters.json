@@ -1874,13 +1874,13 @@
       ],
       "historical_sources": [
         "**Saskatchewan Athabasca Basin uranium mining (Cameco est. 1988 from SMDC + Eldorado Nuclear; McArthur River & Cigar Lake jet-boring/freeze-wall engineering; fly-in/fly-out shift model; 1999 Impact Management & Collaboration Agreements with First Nations/Métis communities)**: documented in Cameco corporate archives, *Canadian Mining Journal*, InterGroup studies, and *Journal of Aboriginal Economic Development*.",
-        "**Ceres uranium scarcity (~8 ppb U, ~15–45 t/yr breeder fuel demand)**: documented in `docs/history.md` and `docs/research/checks/`.",
         "**Data anchors:** [earth-start.json](../../data/makers/earth-start.json) (CAN 2025 earnings 4,278 USD/mo, 2026 elec. 0.110 USD/kWh, metals/mining margin 23.85%, UN WPP 2024 CAN working-age 25.99M → 27.96M)."
       ],
       "later_history": {
         "visibility": "history_engine_only_never_send_to_player",
         "notes": [
-          "Because Ceres holds almost no uranium (~8 ppb), General Fuel and Steppe Resources compete over the ~15–45 tonnes/year breeder fuel lifeline keeping Ceres's reactors running in 2180."
+          "Because Ceres holds almost no uranium (~8 ppb), General Fuel and Steppe Resources compete over the ~15–45 tonnes/year breeder fuel lifeline keeping Ceres's reactors running in 2180.",
+          "**Ceres uranium scarcity (~8 ppb U, ~15–45 t/yr breeder fuel demand)**: documented in `docs/history.md` and `docs/research/checks/`."
         ]
       },
       "private_brief": {
