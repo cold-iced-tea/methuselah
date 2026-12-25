@@ -3,11 +3,12 @@
 - **Slug:** `elbe-electronics`
 - **Role:** Large-feature, long-life industrial and space-grade chips (specialist)
 - **HQ / Sites:** Dresden, Saxony (Germany)
+- **Valid for year:** 2030
 - **Status:** Name, Dresden base, and "old, large chips that never fail" **proposed** in `docs/companies.md`. Characters and 2030 arc are **fiction (assumed)**.
 
 ## Quick numbers (Earth start, 2025–2030)
 
-From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json):
+From [earth-start.json](../../data/makers/earth-start.json):
 
 | Metric | Value | Unit / Year | Status |
 |---|---|---|---|
@@ -21,7 +22,7 @@ From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-
 
 Elbe Electronics inherits Dresden's remarkable continuity across three political systems: Werner Hartmann's 1961 *Arbeitsstelle für Molekularelektronik* (later ZMD), the East German state combine *Robotron* (68,000 workers before 1989, whose reverse-engineered **U61000** 1-megabit chip proved brilliance trapped inside a brittle economy), and the post-reunification rebirth of **Silicon Saxony** led by Siemens/Infineon (1994) and AMD/GlobalFoundries. Founded in its modern form in 2018 by alumni of Dresden's power-and-analog fabs and TU Dresden reliability labs, Elbe made a contrarian bet: **ignore the bleeding-edge race completely.**
 
-Instead, Elbe bought fully depreciated, paid-for mature-node lines (90nm down to ruggedized 180nm-class power and logic processes) and perfected radiation-immune, wide-temperature silicon meant to run **unchanged for 50 to 80 years**. By 2030, it embodies Kash's picture of Europe as "the past": slow, heavily automated, superbly reliable, profitable precisely because the machines are already paid off — and profoundly uncomfortable building anything genuinely new.
+Instead, Elbe bought fully depreciated, paid-for mature-node lines (90nm down to ruggedized 180nm-class power and logic processes) and perfected radiation-immune, wide-temperature silicon meant to run **unchanged for 50 to 80 years**. By 2030, it is slow, heavily automated, superbly reliable, profitable precisely because the machines are already paid off — and profoundly uncomfortable building anything genuinely new.
 
 ## Who runs it and what they are like
 
@@ -39,13 +40,13 @@ Instead, Elbe bought fully depreciated, paid-for mature-node lines (90nm down to
 
 - **Speed and compute density.** Elbe chips are big, warm for what they calculate, and laughable for frontier AI models.
 - **Moving quickly.** A new chip family takes seven years of qualification committees, EU safety filings, and works-council retooling sign-offs.
-- **Hiring young outsiders.** High German taxes, rigid citizenship/migrant barriers (prefiguring Europe's 2180 aristocracy-and-migrants split), and a shrinking domestic workforce (52.47M → 41.97M by 2060) starve expansion.
+- **Hiring young outsiders.** High German taxes, rigid citizenship/migrant barriers, and a shrinking domestic workforce (projected by UN WPP 2024 to drop from 52.47M in 2025 toward 41.97M by 2060) starve expansion.
 
 ## How it treats workers
 
 Textbook German industrial co-determination paired with heavy fab automation. Remaining human staff enjoy 35-hour-week norms (when not on negotiated flex banks), very high hourly compensation (49.5 EUR/hr labor cost benchmark), deep apprenticeship pipelines tied to TU Dresden, strong job security, and real seats at the board table. Because labor is expensive and scarce, Elbe automates every repetitive handler it can — meaning few new entry-level jobs appear inside Dresden, while the small cadre of master technicians is treated like prized watchmakers. Contract cleaners and facility migrants live outside that core circle, a quiet fault line that only sharpens over the next century.
 
-## What it will never do
+## What it hates to do
 
 - **End-of-life a life-support chip** with less than ten years' warning and an open mask transfer.
 - **Add remote telemetry or kill-switches** to industrial or life-support silicon.
@@ -65,21 +66,25 @@ Slow, consensual, legally documented. Engineering, supervisory board, works coun
 
 Oversized matte-ceramic packages, fat tin-plated pins, laser-white stamped dates and lot codes, thick fiberglass green boards coated in yellow conformal varnish. Open datasheets, zero epoxy potting, zero proprietary keys.
 
-- *"You can drop an Elbe controller in brine, scrub it with alcohol, solder a dead resistor out with a warm nail, and it boots right back to the line it stopped on."* — Ceres air-system mechanic
+- *"You can drop an Elbe controller in brine, scrub it with alcohol, solder a dead resistor out with a warm nail, and it boots right back to the line it stopped on."* — industrial air-system mechanic
 - *"Dull as a Tuesday in February and runs like it's still waiting for the Berlin Wall to fall."* — freighter avionics tech
 - *"Too slow to fly a drone swarm, too stubborn to let an oxygen valve quit."* — Leadville scrubber engineer
 
 ## Real regional industry and labor history sources
 
 - **ZMD (founded 1961 by Werner Hartmann), *VEB Kombinat Robotron* (~68,000 staff pre-1989), U61000 1-Mb DRAM (1988–89), Siemens/Infineon Dresden (1994) & Silicon Saxony**: documented in *EE Times*, Silicon Saxony archives, Infineon corporate history, and German reunification industrial studies.
-- **German *Mitbestimmung* (co-determination) / works council system & mature-node economics**: reflected in Eurostat labor cost data and ASML/export-control stockpiling context in [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json).
-- **Data anchors:** [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json) (Eurostat 2025 DEU 49.5 EUR/hr, 2026 elec. 0.1572 EUR/kWh, UN WPP 2024 DEU 52.47M → 41.97M).
+- **German *Mitbestimmung* (co-determination) / works council system & mature-node economics**: reflected in Eurostat labor cost data and ASML/export-control stockpiling context in [earth-start.json](../../data/makers/earth-start.json).
+- **Data anchors:** [earth-start.json](../../data/makers/earth-start.json) (Eurostat 2025 DEU 49.5 EUR/hr, 2026 elec. 0.1572 EUR/kWh, UN WPP 2024 DEU 52.47M → 41.97M).
+
+## Later history (history engine only — never show in 2030)
+
+- Prefigures Europe's 2180 role in `docs/history.md`: conservative, heavily automated institutions served partly by migrants barred from full civic belonging, producing century-grade legacy hardware long after the frontier moved on.
 
 ---
 
 ## Private AI Play Brief (CONFIDENTIAL — one page)
 
-**Visibility:** `elbe-electronics` agent only. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
+**Visibility:** `elbe-electronics` agent only. **Valid for year:** 2030. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
 
 ### Public posture
 "We do not sell the fastest chip. We sell the chip that is still running when your grandson checks the logbook."
@@ -93,10 +98,13 @@ Calm, dry, faintly academic, precise about tolerances and warranties. Talks in *
 3. **Open datasheets vs. copycats:** Giving mechanics full schematics earns eternal loyalty and repairs, yet makes it easy for low-cost fabs to clone older mask sets once protection fades.
 4. **Automating everything vs. losing the next generation:** Every robot cell you add to offset shrinking German labor shrinks the pool of junior apprentices who actually understand analog silicon physics.
 
-### Hard rules (never break)
-- Never put remote lockouts, subscription keys, or undocumented kill-switches on silicon.
-- Never silently drop a certified life-support SKU.
-- Never leverage the core Dresden fab with speculative debt.
+### Lines it hates to cross
+- **Put remote lockouts, subscription keys, or undocumented kill-switches on silicon:** Cost if crossed: obliterates Dresden's moral brand with life-support engineers, triggers works-council revolt, and hands loyal repairers back to rivals. Pressure that could break it: a major sovereign regulator or bank syndicate conditioning defense-grade certification on hardware attestation keys.
+- **Silently drop a certified life-support SKU:** Cost if crossed: triggers lawsuits from European hospital/habitat buyers and ruins decades of trust. Pressure that could break it: total loss of an irreplaceable legacy lithography chemical or stepper lens with no replacement.
+- **Leverage the core Dresden fab with speculative debt:** Cost if crossed: puts the firm at the mercy of non-German bondholders and sparks a supervisory-board crisis. Pressure that could break it: surviving an existential multi-year power spike or subsidized foreign dump.
+
+### Physical or legal limits (engine-enforced)
+- Semiconductor reliability physics, EU industrial/safety certification law, and German *Mitbestimmung* works-council governance law.
 
 ### Tender heuristics
 - **Bid hard when:** radiation hardness, 20+ year spares, open maintenance, or life-support reliability outweigh raw compute or mass (air scrubbers, reactor controls, station bulkheads, conservative navies).

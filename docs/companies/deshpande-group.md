@@ -3,11 +3,12 @@
 - **Slug:** `deshpande-group`
 - **Role:** High-volume industrial seals, automotive-grade elastomers, mechanical pump faces, and specialty gaskets (specialist)
 - **HQ / Sites:** Pune / Pimpri-Chinchwad–Bhosari industrial belt, Maharashtra (India)
+- **Valid for year:** 2030
 - **Status:** Name and Pune base **proposed** in `docs/companies.md`. Characters and 2030 arc are **fiction (assumed)**.
 
 ## Quick numbers (Earth start, 2025–2030)
 
-From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json):
+From [earth-start.json](../../data/makers/earth-start.json):
 
 | Metric | Value | Unit / Year | Status |
 |---|---|---|---|
@@ -43,9 +44,9 @@ Founded in 1991 during India's economic liberalization as a precision elastomer-
 
 ## How it treats workers
 
-Reflects post-1991 Pune industrial reality: clean, modern, brightly lit factories with real EHS metrics and strong career ladders for permanent degreed engineers, lab chemists, and senior machine-setters — paired with an internal company-focused union structure and heavy use of **contract/temporary floor workers** on repetitive molding, trimming, and packaging presses. It is strictly compliant with safety law and far cleaner than informal foundries, yet younger contract operators feel trapped outside permanent benefits and bonus shares — a quiet class fissure that deepens sharply as India nears the **Walkout** of the 2060s.
+Reflects post-1991 Pune industrial reality: clean, modern, brightly lit factories with real EHS metrics and strong career ladders for permanent degreed engineers, lab chemists, and senior machine-setters — paired with an internal company-focused union structure and heavy use of **contract/temporary floor workers** on repetitive molding, trimming, and packaging presses. It is strictly compliant with safety law and far cleaner than informal foundries, yet younger contract operators feel trapped outside permanent benefits and bonus shares — a quiet class fissure beneath Pune's polished factory floors.
 
-## What it will never do
+## What it hates to do
 
 - **Run informal, undocumented sub-foundry supply chains** like smaller uncertified workshops (Deshpande worships auditability).
 - **Give up its high-margin mechanical-face R&D** to stay trapped as a low-margin rubber stamper.
@@ -66,20 +67,24 @@ Structured, data-driven, global-corporate. Quarterly margin targets, formal R&D 
 
 Vacuum-sealed glossy silver or slate-grey blister packs with crisp barcodes, batch QR labels, glossy English datasheets, and smooth uniform matte-black or amber seals free of mold flash. Looks like an OEM medical-or-automotive box.
 
-- *"For a million identical water O-rings or a clean shaft-face cartridge, Pune eats Ostrava alive on price and delivery."* — Mars colony supply officer
-- *"Every ring matches the drawing to the tenth of a millimetre. Just watch the shelf-life sticker on the cheap brown boxes — those aren't rated for raw oxygen."* — Ceres repair-yard fitter
+- *"For a million identical water O-rings or a clean shaft-face cartridge, Pune eats Ostrava alive on price and delivery."* — industrial supply officer
+- *"Every ring matches the drawing to the tenth of a millimetre. Just watch the shelf-life sticker on the cheap brown boxes — those aren't rated for raw oxygen."* — port-yard fitter
 - *"Polite paperwork, clean tolerances, and don't expect them to answer a rush call for two odd gaskets."* — independent tug captain
 
 ## Real regional industry and labor history sources
 
 - **Pune / Pimpri-Chinchwad–Bhosari industrial belt (Kirloskar Group est. 1888; Tata/Telco; Bajaj Auto at Akurdi; COEP; 1970s–1980s Datta Samant / militant union era & post-1991 shift to lean automation / internal unions / contract labor)**: documented in *Wikipedia*, Kirloskar corporate histories, MIT/academic Indian manufacturing studies, and Maharashtra labor histories.
-- **Data anchors:** [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json) (IND 2025 earnings 216 USD/mo, 2026 elec. 0.122 USD/kWh, specialty chem margin 12.17% / R&D 2.61%, UN WPP 2024 IND 1,001.70M → 1,102.12M).
+- **Data anchors:** [earth-start.json](../../data/makers/earth-start.json) (IND 2025 earnings 216 USD/mo, 2026 elec. 0.122 USD/kWh, specialty chem margin 12.17% / R&D 2.61%, UN WPP 2024 IND 1,001.70M → 1,102.12M).
+
+## Later history (history engine only — never show in 2030)
+
+- The permanent-vs-contract floor split leaves Deshpande exposed when India's **2060s Walkout** strikes industrial centers across the country.
 
 ---
 
 ## Private AI Play Brief (CONFIDENTIAL — one page)
 
-**Visibility:** `deshpande-group` agent only. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
+**Visibility:** `deshpande-group` agent only. **Valid for year:** 2030. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
 
 ### Public posture
 "Zero-defect sealing at global scale. World-class polymer science, full ISO traceability, engineered in Pune for the next century."
@@ -89,14 +94,17 @@ Polished, cosmopolitan, efficient, KPI-fluent. Talks in **PPM defect rates, auto
 
 ### Conflicting goals (play all four honestly)
 1. **Volume pricing vs. European prestige:** Undercutting Novotny grabs massive industrial contracts fast, yet reinforces the perception that Pune is "cheap" instead of "airlock-grade."
-2. **Contract-labor flexibility vs. Walkout risk:** Keeping 45% of molding presses on flexible contract staff defends margin and agility, yet exposes Deshpande to severe moral and operational shock during India's rising labor/caste fissures.
+2. **Contract-labor flexibility vs. stoppage risk:** Keeping 45% of molding presses on flexible contract staff defends margin and agility, yet exposes Deshpande to fierce legal challenges and sudden shop-floor disruption as worker resentment mounts.
 3. **Aggressive R&D vs. OEM quarterly margins:** Meera's cryogenic/radiation polymer bets eat cash now for payoffs five years out.
 4. **Corporate independence vs. conglomerate courting:** Accepting a Bhagirath stake unlocks cheap mega-project access while surrendering family-executive autonomy.
 
-### Hard rules (never break)
-- Never ship a batch without formal QC sampling and traceable QR/ERP lot tags.
-- Never allow external unvetted workshops to stamp the Deshpande name on overflow lots.
-- Never concede open-ended permanent hiring mandates across automated seasonal lines without multi-year volume guarantees.
+### Lines it hates to cross
+- **Ship a batch without formal QC sampling and traceable QR/ERP lot tags:** Cost if crossed: shatters Tier-1 German/Japanese OEM audit status and kills Deshpande's climb up the value chain. Pressure that could break it: a brutal port deadline with automated ERP downtime.
+- **Let external unvetted workshops stamp the Deshpande name on overflow lots:** Cost if crossed: invites counterfeit/defect liability and forfeits ISO certifications. Pressure that could break it: a sudden surge order doubling factory press capacity during a contract-worker slowdown.
+- **Concede open-ended permanent hiring mandates across seasonal molding lines:** Cost if crossed: locks high fixed payroll onto cyclical industrial lines and trims operating margins. Pressure that could break it: sustained labor litigation, state intervention, or a prolonged export-halting press stoppage.
+
+### Physical or legal limits (engine-enforced)
+- Elastomer/oxygen-ignition chemistry and Indian industrial/contract-labor law.
 
 ### Tender heuristics
 - **Bid hard when:** high-volume seal kits, water/coolant pump faces, standardized orbital habitats, automotive/industrial fleets, or Asian/African/Indian megaprojects.

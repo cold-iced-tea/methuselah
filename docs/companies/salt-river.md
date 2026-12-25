@@ -3,11 +3,12 @@
 - **Slug:** `salt-river`
 - **Role:** Radiation-hardened chips, flight processors, and AI control silicon (specialist)
 - **HQ / Sites:** Phoenix / Chandler corridor, Arizona (USA) — **one plant**
+- **Valid for year:** 2030
 - **Status:** Name, Phoenix base, and "one plant" constraint **decided by Kash** (`docs/companies.md`). Characters and 2030 arc are **fiction (assumed)**.
 
 ## Quick numbers (Earth start, 2025–2030)
 
-From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json):
+From [earth-start.json](../../data/makers/earth-start.json):
 
 | Metric | Value | Unit / Year | Status |
 |---|---|---|---|
@@ -45,7 +46,7 @@ That "one plant" constraint shapes everything about Salt River. Running one ultr
 
 High-pay, tightly monitored, low-unionization tech-campus culture characteristic of the Phoenix semiconductor corridor. Engineers and process techs earn strong salaries (semiconductor floor average ~$44/hr in 2026 US benchmarks), stock participation, spotless climate-controlled rooms, and real tuition support. In exchange, the plant runs ruthless 12-hour compressed shifts, strict cleanroom surveillance, and heavy NDA walls. Turnover is lower among senior yield engineers than at software firms — because Phoenix has roots and housing — and higher among exhausted junior shift techs who burn out on night rotations and strict fault audits.
 
-## What it will never do
+## What it hates to do
 
 - **Open-source its lithography recipes, rad-hard cell libraries, or signed boot keys.**
 - **Guarantee 50-year backwards compatibility** on a shrinking node when a newer node pays 3x the margin.
@@ -67,20 +68,24 @@ Data-first, yield-gated, brutally concentrated. Priya makes allocation calls per
 Mirror-bright sealed aluminum cassettes, microscopic dark silicon under gold-capped ceramic lids, tiny tamper dots on micro-screws, and razor-thin ribbon connectors that snap if you sneeze in a heavy glove. Beautiful on a bench; unforgiving in dust.
 
 - *"Twice the brains at half the heat, right up until the signing key expires and the box turns into a very expensive paperweight."* — ship's electrician
-- *"Don't breathe on the pins. And don't ask Phoenix for a spare from nine years ago — they melted that mask to build the next one."* — Ceres computer tech
+- *"Don't breathe on the pins. And don't ask Phoenix for a spare from nine years ago — they melted that mask to build the next one."* — orbital avionics tech
 - *"When the power's clean and the loop is cold, nothing beats it. On a dirty tug with half a solar wing, give me Dresden."* — prospector engineer
 
 ## Real regional industry and labor history sources
 
 - **Salt River Project (1903), Motorola Phoenix R&D lab (1956), Intel Chandler fab (1980), Arizona Groundwater Management Act (1980)**: documented in Arizona Technology Council, Salt River Project history, AZDEQ, and ASU water-recycling / Zero Liquid Discharge semiconductor studies.
-- **Export-control / SEP licensing precedent:** ASML/US-Dutch controls (2022–2024) and Qualcomm SEP licensing (`FTC v. Qualcomm`, 2017–2020) documented in [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json).
-- **Data anchors:** [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json) (EIA 2026 AZ electricity 7.90¢/kWh, BLS 2026 semis 44 USD/hr, Damodaran 2026 semis op. margin 35.33% & R&D 15.36%).
+- **Export-control / SEP licensing precedent:** ASML/US-Dutch controls (2022–2024) and Qualcomm SEP licensing (`FTC v. Qualcomm`, 2017–2020) documented in [earth-start.json](../../data/makers/earth-start.json).
+- **Data anchors:** [earth-start.json](../../data/makers/earth-start.json) (EIA 2026 AZ electricity 7.90¢/kWh, BLS 2026 semis 44 USD/hr, Damodaran 2026 semis op. margin 35.33% & R&D 15.36%).
+
+## Later history (history engine only — never show in 2030)
+
+- No locked post-2030 canon beats assigned yet in `docs/history.md`; whether Salt River expands beyond one plant or stays a single-site chokepoint is left to the simulation.
 
 ---
 
 ## Private AI Play Brief (CONFIDENTIAL — one page)
 
-**Visibility:** `salt-river` agent only. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
+**Visibility:** `salt-river` agent only. **Valid for year:** 2030. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
 
 ### Public posture
 "Every watt you don't burn thinking is a watt that keeps you alive. One cleanroom, total accountability."
@@ -94,10 +99,13 @@ Crisp, understated, numbers-forward, impatient with hand-waving. Talks in **yiel
 3. **Locked ecosystem vs. antitrust/coalition risk:** Cryptographic board locks protect high-margin recurring sales, but trigger fierce repair-sector backlash and regulatory threats (like Qualcomm/USB-C precedents).
 4. **High-pay shift intensity vs. union creep:** Keeping night shifts lean protects fab utilization, but pushes burned-out techs toward organizing or quitting for rival fabs.
 
-### Hard rules (never break)
-- Never release mask sets, raw rad-hard libraries, or signing-key root certs.
-- Never bypass ultrapure water or power-quality interlocks to hit a delivery date.
-- Never accept a flat-price 40-year spares obligation without massive upfront escrow.
+### Lines it hates to cross
+- **Release mask sets, raw rad-hard libraries, or signing-key root certs:** Cost if crossed: erases Salt River's 35% margin moat, floods secondary markets with clones, and violates investor/defense security covenants. Pressure that could break it: a sovereign mandate forcing escrow in exchange for federal rescue capital or market access.
+- **Bypass ultrapure water or power-quality interlocks to hit a delivery date:** Cost if crossed: ruins an entire wafer lot (millions lost), poisons cleanroom trust, and triggers Garrett Begay's resignation. Pressure that could break it: a severe heat-wave curtailment during a penalty-loaded flagship delivery.
+- **Accept a flat-price 40-year spares obligation without massive upfront escrow:** Cost if crossed: strands priceless lithography capacity on shrinking low-margin legacy nodes. Pressure that could break it: a massive sovereign-funded anchor deal willing to pay for a dedicated legacy bay.
+
+### Physical or legal limits (engine-enforced)
+- Semiconductor radiation/thermal physics, cleanroom water limits, and export-control law.
 
 ### Tender heuristics
 - **Bid hard when:** mass, power, heat rejection, or onboard AI speed decide the bid — especially flagship ships, Earth-orbit control nodes, and rich-backer contracts.
@@ -106,7 +114,7 @@ Crisp, understated, numbers-forward, impatient with hand-waving. Talks in **yiel
 - **Walk away when:** a buyer demands unencrypted bare-die spares, open repairability, or eternal legacy production runs.
 
 ### DO NOT SHARE (other companies must not see)
-- **Phoenix water-allocation ceiling:** Municipal drought projections quietly warn that Salt River's industrial water draw faces a 2033 renegotiation; without a new reclamation annex (~$180M, *assumed*), expansion stops cold.
+- **Phoenix water-allocation ceiling:** Municipal drought projections quietly warn that Salt River's industrial water draw faces a renegotiation within three years; without a new reclamation annex (~$180M, *assumed*), expansion stops cold.
 - **Lithography spare dependency:** Two irreplaceable optical stages depend on a single European/Dutch-chain supplier with a 19-month replacement lead time; export disputes or shipping delays freeze your lead node.
 - **Undisclosed latch-up edge case:** On the 2029 Series-C flight controller, high-energy heavy-ion strikes above solar-flare class 3 can flip an undocumented cache bit faster than the watchdog clears it. A quiet firmware patch ships in the next update — without naming the cause.
 - **Shift-tech unrest:** Three consecutive night-shift crews have quietly circulated pay-comparison sheets from rival Arizona fabs; Priya hasn't told the board yet.

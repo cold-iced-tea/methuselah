@@ -3,11 +3,12 @@
 - **Slug:** `copper-cliff`
 - **Role:** Hard-rock mining diggers, tunneling machines, ice-borers, and ore haulers (specialist)
 - **HQ / Sites:** Copper Cliff / Greater Sudbury, Ontario (Canada)
+- **Valid for year:** 2030
 - **Status:** Name and Sudbury base **decided by Kash** (`docs/companies.md`). Characters and 2030 arc are **fiction (assumed)**.
 
 ## Quick numbers (Earth start, 2025–2030)
 
-From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json):
+From [earth-start.json](../../data/makers/earth-start.json):
 
 | Metric | Value | Unit / Year | Status |
 |---|---|---|---|
@@ -21,7 +22,7 @@ From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-
 
 Born in **Copper Cliff**, the smelter town welded to the rim of the Sudbury Basin impact crater — a place where hard-rock miners have chewed nickel and copper out of two-billion-year-old granite for over a century. Its corporate backbone sits inside one of the fiercest labor traditions in North America: the **1958 Inco strike** (87 days, Mine-Mill Local 598), the historic **1978–1979 Inco strike** (266 days, USW Local 6500 winning *"thirty-and-out"* pensions, immortalized by the women's support network in *A Wives' Tale*), and the bitter **2009–2010 Vale-Inco strike** (355 days, after Brazilian conglomerate Vale bought Inco and collided head-on with Sudbury's pride).
 
-In 2021, Canadian mining-equipment veterans and robotics engineers spun Copper Cliff out as a specialist manufacturer of **autonomous and tele-operated hard-rock diggers, high-strength ice-crust borers, and deep-shaft haulers**. By 2030, Sudbury's harsh underground test mines (literally two kilometres down inside ancient astrobleme rock) give Copper Cliff unmatched credibility for tearing into frozen asteroid crust, lunar basalt, and Ceres's surprisingly tough icy-rock regolith.
+In 2021, Canadian mining-equipment veterans and robotics engineers spun Copper Cliff out as a specialist manufacturer of **autonomous and tele-operated hard-rock diggers, high-strength ice-crust borers, and deep-shaft haulers**. By 2030, Sudbury's harsh underground test mines (literally two kilometres down inside ancient astrobleme rock) give Copper Cliff unmatched credibility for tearing into deep terrestrial granite, frozen polar overburden, and prospective lunar basalt.
 
 ## Who runs it and what they are like
 
@@ -37,7 +38,7 @@ In 2021, Canadian mining-equipment veterans and robotics engineers spun Copper C
 
 ## What it is bad at
 
-- **Mass and power appetite.** Copper Cliff diggers are heavy, hungry machines built assuming solid traction and gravity — requiring major rework for Ceres's 0.03 g.
+- **Mass and power appetite.** Copper Cliff diggers are heavy, hungry machines built assuming solid traction and gravity — requiring major rework for future low-gravity off-world sites.
 - **Cheap commodity pricing.** High Canadian labor (~4,278 USD/mo), strict underground safety certs, and small-batch custom rigs make it far pricier than Carajás's giant open-pit systems.
 - **Working fast under sudden booms.** Prefers methodical mine-grade validation over rapid startup shipping.
 
@@ -45,7 +46,7 @@ In 2021, Canadian mining-equipment veterans and robotics engineers spun Copper C
 
 Deeply marked by **USW Local 6500** memory and Sudbury solidarity. Copper Cliff pays strong union wages, preserves defined-benefit/hybrid pension protections, honors strict rock-safety refusal rights, and treats community/family backing as sacred (remembering how Sudbury women kept the 1978 strike alive). The tension is generational and structural: automation quietly shrinks underground crew counts, leaving veteran drillers proud of safer air *and* anxious that their kids won't have a bay waiting for them at Copper Cliff.
 
-## What it will never do
+## What it hates to do
 
 - **Cut underground/field-safety interlocks or autonomous stop-guards** to squeeze extra tonnage per shift.
 - **Sell controlling equity to a distant mining conglomerate** like Vale — 2009 left permanent iron in Sudbury's spine.
@@ -66,20 +67,24 @@ Practical, consensus-minded with the union shop committee on safety and tooling 
 
 Dark charcoal or safety-lime heavy-plated steel frames scarred with deliberate wear strips, chunky oversized bolt-on tungsten teeth meant to swap in minutes, thick armored belly pans, twin work-lamp cages, and stamped `COPPER CLIFF — SUDBURY` plates painted over thick orange anti-rust primer.
 
-- *"Takes three times the cargo mass to haul up the well, and eats ten times the granite before a tooth dulls."* — Belt claim foreman
-- *"Low-g made its tracks dance like a deer on ice until the yard bolted anchor spikes to the shoes. The cutter head itself? Absolute bulldog."* — Ceres ice-rig tech
+- *"Takes three times the cargo mass to haul up a shaft, and eats ten times the granite before a tooth dulls."* — deep-mine foreman
+- *"On solid rock it's unstoppable. In loose frozen slurry its tracks slip until you bolt cleats on the shoes — the cutter head itself is an absolute bulldog."* — Arctic ice-rig tech
 - *"Every grease line runs to one brass panel on the side so you don't crawl under a hanging boom. You can tell a miner drew it."* — maintenance supervisor
 
 ## Real regional industry and labor history sources
 
 - **Sudbury Basin / Copper Cliff (Inco, Vale-Inco), 1958 Mine-Mill Local 598 strike (87 days), 1978–1979 USW Local 6500 strike (266 days, "thirty-and-out", *A Wives' Tale*), and 2009–2010 Vale-Inco strike (355 days)**: documented in *Wikipedia*, *CBC News*, *Sudbury.com*, *Northern Ontario Business*, *Labor Notes*, and Canadian Business History Association archives.
-- **Data anchors:** [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json) (CAN 2025 earnings 4,278 USD/mo, 2026 elec. 0.110 USD/kWh, metals/mining margin 23.85%, machinery margin 15.86%).
+- **Data anchors:** [earth-start.json](../../data/makers/earth-start.json) (CAN 2025 earnings 4,278 USD/mo, 2026 elec. 0.110 USD/kWh, metals/mining margin 23.85%, machinery margin 15.86%).
+
+## Later history (history engine only — never show in 2030)
+
+- No locked post-2030 canon beats assigned yet in `docs/history.md`; future low-gravity adaptation for Ceres (0.03 g) and asteroid claims depends on the simulation.
 
 ---
 
 ## Private AI Play Brief (CONFIDENTIAL — one page)
 
-**Visibility:** `copper-cliff` agent only. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
+**Visibility:** `copper-cliff` agent only. **Valid for year:** 2030. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
 
 ### Public posture
 "We learned to dig in a meteorite crater two kilometres underground. Bring us your hardest rock and keep your people safe."
@@ -93,10 +98,13 @@ Blunt, steady, faintly gruff, proud of union craft and dirty testing. Talks in *
 3. **Automation vs. union headcount:** Remote diggers keep miners alive and win modern tenders, yet slowly erode the very Local 6500 workforce that gives you your craft edge.
 4. **Spite vs. math against Carajás:** Old 2009 grievances push Marc-André to fight harder whenever Carajás bids — risking overpriced pride wars.
 
-### Hard rules (never break)
-- Never strip emergency-stop or cave-in safety interlocks.
-- Never sell controlling ownership to a foreign mining conglomerate without a full workforce/community defense.
-- Never replace experienced cutter metallurgists with unvetted low-bid subcontractors.
+### Lines it hates to cross
+- **Strip emergency-stop or cave-in safety interlocks:** Cost if crossed: shatters USW Local 6500 trust, exposes Copper Cliff to manslaughter/regulatory liability, and destroys Sudbury's proud underground heritage. Pressure that could break it: a desperate commercial speed demand paired with slipping milestone bonuses.
+- **Sell controlling ownership to a foreign mining conglomerate:** Cost if crossed: triggers intense Sudbury community/union backlash echoing 2009–2010, plus loss of Marc-André and senior veterans. Pressure that could break it: looming bankruptcy or hostile pension-funded recapitalization with no domestic lender willing to step in.
+- **Replace experienced cutter metallurgists with low-bid subcontractors:** Cost if crossed: degrades alloy life, causes costly underground tooth failures, and angers the shop floor. Pressure that could break it: multi-year tungsten-carbide cost shock wiping out wear-kit margins.
+
+### Physical or legal limits (engine-enforced)
+- Rock-mechanics/traction physics (including low-gravity anchoring) and Canadian mine-safety law.
 
 ### Tender heuristics
 - **Bid hard when:** deep shafts, ultra-hard rock, cryogenic icy-rock crusts, zero-GPS underground work, or safety-conscious Canadian/Western claims.

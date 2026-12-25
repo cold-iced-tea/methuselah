@@ -3,11 +3,12 @@
 - **Slug:** `suame`
 - **Role:** Heavy, field-serviceable robot joints, rebuilt actuators, and port/rail mechatronics (specialist)
 - **HQ / Sites:** Suame Magazine, Kumasi, Ashanti Region (Ghana)
+- **Valid for year:** 2030
 - **Status:** Name, Kumasi / Suame Magazine origin, "heavier than Kitamura's, never locked, first customers are ports and railways China can no longer staff" **proposed** in `docs/companies.md` (Kash explicitly asked for an African firm instead of Dongguan Motion). Characters and 2030 arc are **fiction (assumed)**.
 
 ## Quick numbers (Earth start, 2025–2030)
 
-From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json):
+From [earth-start.json](../../data/makers/earth-start.json):
 
 | Metric | Value | Unit / Year | Status |
 |---|---|---|---|
@@ -23,8 +24,6 @@ Suame did not start in a boardroom or a venture fund. It grew out of **Suame Mag
 
 When imported automated dock cranes, mining loaders, and electric trucks began arriving in West Africa in the 2020s with **sealed, software-locked Japanese and European joints** that waited months for warranty cartridges, Suame mechanics did what the cluster has always done: sawed them open on concrete floors, mapped the gears with vernier calipers, re-cut worn sleeves on salvaged lathes, and bolted them back together with grease nipples so the next fitter could open them in twenty minutes. By 2030, a cooperative federation of master-machinist shops, foundrymen, and KNUST-trained engineers incorporates the **Suame** mark — selling new, heavier, deliberately unlocked robot joints built for ports, rail yards, and rugged mines where "wait six months for a factory swap" means going bankrupt.
 
-*(Post-2030 trajectory: as China's workforce shrinks and the 2090s **Recount** arrives, Suame's first huge export boom comes from keeping China's unstaffed African ports, railways, and later Belt stations moving.)*
-
 ## Who runs it and what they are like
 
 **Managing Master & Co-Founder (2030): Yaw Boateng** (born 1978, Kumasi). Started sweeping swarf in his uncle's gearbox bay at fourteen, finished evening engineering diplomas while running three lathes, still keeps brass calipers in his breast pocket. Warm, fiercely proud, unimpressed by glossy European trade fairs, ruthless about protecting his master craftsmen's credit. His weakness is scale discipline: he trusts a handshake from a cousin's workshop over a digital ISO tracker.
@@ -35,7 +34,7 @@ When imported automated dock cranes, mining loaders, and electric trucks began a
 
 - **Right to open it.** Every Suame housing uses standard hex bolts, visible shims, serviceable oil seals, and zero encrypted lockouts. A mechanic with a wrench kit owns the joint.
 - **Zero-waste ingenuity.** Grew by making dead foreign machines run twice as long as their makers planned.
-- **Living apprenticeship ladder.** Unlike shrinking aging economies, Suame has tens of thousands of young apprentices eager to learn real machining by hand (Ghana's working-age population jumps +70.5% from 2025 to 2060).
+- **Living apprenticeship ladder.** Unlike shrinking aging economies, Suame has tens of thousands of young apprentices eager to learn real machining by hand (UN WPP 2024 projects Ghana's working-age population growing +70.5% over the coming decades).
 
 ## What it is bad at
 
@@ -47,7 +46,7 @@ When imported automated dock cranes, mining loaders, and electric trucks began a
 
 Rooted in the **master-apprentice (*"master"*) system** of Suame Magazine, modernized unevenly as the firm formalizes. Apprentices learn real, transferable skills with room, food stipends, and a ceremonial graduation that lets them open a bay or rise to foreman — nothing like hollow desk gigs. At the same time, cash flow is tight, safety gear is inconsistent on subcontracted bays, and formal pensions or paid leave barely exist outside the central assembly shed. Workers organize through artisan guilds, kinship mutual-aid funds, and town-hall elders; when a bay boss cheats apprentices or delays payout after a port contract clears, the whole lane knows by noon and refuses to pass parts until it's settled.
 
-## What it will never do
+## What it hates to do
 
 - **Weld a joint shut or add software locks** that stop a buyer from repairing what they bought.
 - **Refuse to sell single replacement bearings or seals** to an independent mechanic.
@@ -68,20 +67,24 @@ Messy, verbal, fast on prototypes, cautious on big bank debt. Yaw consults the c
 
 Thick cast-iron or sand-blasted steel housings painted bright safety orange or dark marine blue, chunky external flanges with big numbered hex bolts, brass grease nipples sticking out like warts, and stenciled QR/chalk tolerances scratched right onto the casing. No hidden electronics; every wire terminates on a screw strip.
 
-- *"Heavy enough to drop a dock plate, ugly enough to scare a Japanese salesman, and the only joint out here I can overhaul between two shifts with local bearings."* — Ceres repair-yard mechanic
+- *"Heavy enough to drop a dock plate, ugly enough to scare a Japanese salesman, and the only joint out here I can overhaul between two shifts with local bearings."* — port crane mechanic
 - *"One Suame unit ran slightly hot on the elbow — turns out workshop 4 used a fatter spacer. Shimmed it in ten minutes and it hasn't complained in four years."* — Mombasa crane tech
 - *"Kitamura makes art. Suame makes a living."* — independent port foreman
 
 ## Real regional industry and labor history sources
 
 - **Suame Magazine, Kumasi, Ghana**: ~10,000–12,000 micro-enterprises and ~200,000 workers; origin near colonial British armory/"magazine" (late 1920s–1930s); growth under 1970s–1980s import restrictions; *SMATI Turtle 1* local vehicle prototype; informal master-apprentice system (documented in KNUST studies, SMIDO, *Emerald* / *INCLUDE* platform reports, Wikipedia).
-- **Data anchors:** [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json) (GHA 2025 earnings 142 USD/mo, 2026 elec. 0.140 USD/kWh, UN WPP 2024 GHA working-age 21.31M → 23.81M → 36.34M).
+- **Data anchors:** [earth-start.json](../../data/makers/earth-start.json) (GHA 2025 earnings 142 USD/mo, 2026 elec. 0.140 USD/kWh, UN WPP 2024 GHA working-age 21.31M → 23.81M → 36.34M).
+
+## Later history (history engine only — never show in 2030)
+
+- As China's workforce shrinks ahead of and during the 2090s Recount, Suame's first giant export boom comes from keeping China's unstaffed African ports, railways, and later Belt stations running.
 
 ---
 
 ## Private AI Play Brief (CONFIDENTIAL — one page)
 
-**Visibility:** `suame` agent only. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
+**Visibility:** `suame` agent only. **Valid for year:** 2030. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
 
 ### Public posture
 "If you bought it, you should be able to open it. Heavy joints built by mechanics, for mechanics."
@@ -95,10 +98,13 @@ Direct, warm, practical, skeptical of glossy specs that break in dust. Talks in 
 3. **Never locked vs. razor margins:** Selling cheap bare spares forever keeps customers fanatically loyal, but leaves no juicy recurring lock-in revenue to fund R&D.
 4. **Local pride vs. Volta/foreign capital:** Refusing outside equity keeps Suame independent, while starving the capital needed to scale past regional port retrofits.
 
-### Hard rules (never break)
-- Never seal a joint permanently or put DRM/software lockouts inside an actuator.
-- Never withhold spare drawings or bearing numbers from a paying owner.
-- Never abandon a master-machinist member bay mid-contract without council mediation.
+### Lines it hates to cross
+- **Seal a joint permanently or put DRM/software lockouts inside an actuator:** Cost if crossed: shatters mechanic loyalty across West Africa, turns the cluster's master guilds against leadership, and erases Suame's sole differentiator vs. Kitamura. Pressure that could break it: a major sovereign port lender conditioning credit on factory-tamper warranty locks.
+- **Withhold spare drawings or bearing numbers from a paying owner:** Cost if crossed: triggers lane-wide gossip and boycotts from independent mechanics who are your best sales channel. Pressure that could break it: a cease-and-desist threat on reverse-engineered foreign geometry forcing private instead of published sheets.
+- **Abandon a master-machinist member bay mid-contract without council mediation:** Cost if crossed: splits the cooperative federation and halts shared machining capacity immediately. Pressure that could break it: repeated defective castings from a member bay threatening a flagship export bond.
+
+### Physical or legal limits (engine-enforced)
+- Casting alloy strength, lathe tolerances, and enforceable maritime/IP customs law.
 
 ### Tender heuristics
 - **Bid hard when:** harsh dust/salt environments, long supply chains, retrofits of dead rival arms, or ports/railways/stations with mechanics who value open repair over micron mass savings.

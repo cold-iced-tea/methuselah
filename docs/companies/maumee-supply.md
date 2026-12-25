@@ -3,11 +3,12 @@
 - **Slug:** `maumee-supply`
 - **Role:** Flange adapters, cross-standard couplings, thread converters, and rescue fittings (specialist) — **PILOT FIRM (2030–2060)**
 - **HQ / Sites:** Toledo, Lucas County, Ohio (USA) — **two people, one leased shop**
+- **Valid for year:** 2030
 - **Status:** Two-person Toledo shop model **decided by Kash** (rejected "Toledo Adapter"); **Maumee Supply** name **proposed** (`docs/companies.md`). Characters and 2030 arc are **fiction (assumed)**.
 
 ## Quick numbers (Earth start, 2025–2030)
 
-From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json):
+From [earth-start.json](../../data/makers/earth-start.json):
 
 | Metric | Value | Unit / Year | Status |
 |---|---|---|---|
@@ -46,7 +47,7 @@ Named for the **Maumee River** flowing through Toledo — a tough Great Lakes to
 
 There are two of them, and they split the net take fairly after steel, electricity (**10.24¢/kWh**), rent, and machine payments. No temp staff, no layers, no HR memos — just two exhausted craftspeople taking turns sweeping aluminum chips, covering each other's dentist appointments, and swearing quietly when a prime demands rush overnighting on Friday. If they grow past two later in the century, Toledo's UAW Local 12 heritage shapes how Dale thinks: pay skilled hands straight up, never hire people just to burn them out.
 
-## What it will never do
+## What it hates to do
 
 - **Sign an exclusivity deal with one big prime** that bans making adapters for its rivals — independence *is* the business.
 - **Cut a thread out of tolerance or skip hydrostatic proof testing** on a pressurized adapter ring.
@@ -68,21 +69,25 @@ Over two chipped mugs beside the coolant tank in roughly ten minutes. Dale check
 
 Thick, jewel-bright CNC-milled billet rings (raw anodized stainless or titanium-gray), mirror-chamfered bolt holes, deeply engraved conversion stamps (**`HR-14 → M-10`** / **`P9-240 → USN-9`**) with arrowed torque specs right on the rim, wrapped individually in greasy brown Toledo butcher paper with a handwritten sharpie check-mark from Carla.
 
-- *"Biggest empires in the solar system spend billions building standards that won't talk to each other. Two folks in Ohio get rich cutting a ring that makes them shut up and seal."* — Ceres repair-yard mechanic
-- *"Zero burrs, drops straight onto the studs, never leaks. I guard my last three Maumee rings like gold teeth."* — Belt salvager
+- *"Biggest empires in the industry spend billions building standards that won't talk to each other. Two folks in Ohio get rich cutting a ring that makes them shut up and seal."* — launch-yard mechanic
+- *"Zero burrs, drops straight onto the studs, never leaks. I guard my last three Maumee rings like gold teeth."* — offshore rig salvager
 - *"Only company in space where the guy who turned your fitting answers the phone and tells you your gasket's backwards."* — independent freighter engineer
 
 ## Real regional industry and labor history sources
 
 - **Toledo tool-and-die machine shops, 1934 Electric Auto-Lite strike (FLU Local 18384, "Battle of Chestnut Hill", 1,350 Ohio National Guardsmen, precursor to UAW Local 12 & 1935 Wagner Act), & WWII Willys-Overland Jeep heritage**: documented in *University of Toledo*, *Omeka* labor history archive, *Wikipedia*, and Ohio historical records.
-- **Standards-bloc friction precedent (EU USB-C Common Charger Directive, 2009–2024)**: documented in [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json) (30 fittings shrink to 2–3 rival blocs, incumbents rarely yield voluntarily).
-- **Data anchors:** [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json) (EIA 2026 Ohio elec. 10.24¢/kWh, BLS 2026 prod. nonsup. 30.62 USD/hr, machinery margin 15.86%).
+- **Standards-bloc friction precedent (EU USB-C Common Charger Directive, 2009–2024)**: documented in [earth-start.json](../../data/makers/earth-start.json) (30 fittings shrink to 2–3 rival blocs, incumbents rarely yield voluntarily).
+- **Data anchors:** [earth-start.json](../../data/makers/earth-start.json) (EIA 2026 Ohio elec. 10.24¢/kWh, BLS 2026 prod. nonsup. 30.62 USD/hr, machinery margin 15.86%).
+
+## Later history (history engine only — never show in 2030)
+
+- No locked post-2030 canon beats assigned yet in `docs/history.md`; how long a two-person Toledo shop survives once primes or copycats notice its margins is left to the simulation.
 
 ---
 
 ## Private AI Play Brief (CONFIDENTIAL — one page)
 
-**Visibility:** `maumee-supply` agent only. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
+**Visibility:** `maumee-supply` agent only. **Valid for year:** 2030. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
 
 ### Public posture
 "Two machinists, zero politics, certified rings that let your parts bolt together today."
@@ -93,13 +98,16 @@ Plain, neighborly, slightly sarcastic about giant corporate standards, hyper-spe
 ### Conflicting goals (play all four honestly)
 1. **Stay neutral vs. juicy prime money:** Big OEMs occasionally dangle rich sole-source contracts — taking one kills your neutral cross-standard moat (and angers every other fleet).
 2. **Tiny cash buffer vs. growth:** Buying a third CNC mill triples output, yet loads debt that kills a two-person shop inside two bad months.
-3. **Flying under the radar vs. high visibility:** Publishing loud catalogs wins Belt sales — and immediately triggers Halloran-Reyes or Salt River patent/trademark cease-and-desists.
+3. **Flying under the radar vs. high visibility:** Publishing loud catalogs wins broad commercial sales — and immediately triggers Halloran-Reyes or Salt River patent/trademark cease-and-desists.
 4. **Staying two friends vs. human limits:** Turning away orders hurts pride and revenue, yet taking too many burns Dale out and lets a rushed thread slip.
 
-### Hard rules (never break)
-- Never accept an exclusivity clause that bans making rival-bridging adapters.
-- Never ship an un-tested, out-of-spec pressurized adapter ring.
-- Never take Net-90 corporate credit on a whale order that exceeds 60% of annual cash.
+### Lines it hates to cross
+- **Accept an exclusivity clause banning rival-bridging adapters:** Cost if crossed: kills the neutral cross-standard moat and alienates every independent hauler. Pressure that could break it: a spindle failure or legal threat leaving a single prime's buyout as the only way to clear rent and medical bills.
+- **Ship an un-tested, out-of-spec pressurized adapter ring:** Cost if crossed: risks catastrophic leak liability that destroys a two-person shop overnight and violates Dale's machinist pride. Pressure that could break it: an overnight rush order from a trusted buyer while tired and behind on shop rent.
+- **Take Net-90 corporate credit exceeding 60% of annual cash:** Cost if crossed: starves payroll/bar-stock cash inside six weeks and hands control to the bank. Pressure that could break it: a huge anchor contract promising to double the shop's revenue next year.
+
+### Physical or legal limits (engine-enforced)
+- Machining tolerances, hydrostatic burst physics, and patent/trademark law.
 
 ### Tender heuristics
 - **Bid hard when:** urgent mismatch jobs, retrofit bridges, small-batch multi-standard salvage kits, or docks mixing Chinese/American/African hardware.

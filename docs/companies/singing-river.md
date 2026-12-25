@@ -3,11 +3,12 @@
 - **Slug:** `singing-river`
 - **Role:** Hulls, pressure doors, and heavy marine/space pipe (specialist)
 - **HQ / Sites:** Pascagoula, Mississippi (USA)
+- **Valid for year:** 2030
 - **Status:** Name, Pascagoula base, and "shipbuilders who follow the navy's money" **proposed** in `docs/companies.md`. Characters and 2030 arc are **fiction (assumed)**.
 
 ## Quick numbers (Earth start, 2025–2030)
 
-From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json):
+From [earth-start.json](../../data/makers/earth-start.json):
 
 | Metric | Value | Unit / Year | Status |
 |---|---|---|---|
@@ -45,7 +46,7 @@ By 2030, Singing River's orbital business is still smaller than its marine and d
 
 Deeply shaped by the Pascagoula Metal Trades Council tradition (IBEW Local 733, boilermakers, pipefitters, machinists) and the memory of hard-won fights: the 1974 walkout, the bitter 28-day post-Katrina strike in 2007 when healthcare hikes threatened to erase raises, and the 2026 contract push that brought record base-wage gains across Gulf shipbuilding to curb brutal turnover. Singing River bargains formally, respects seniority and craft boundaries, and pays solid wages with strong overtime — yet its history also leaves raw scar tissue over healthcare cost-sharing, multi-year contract extensions, and retention of newer hires who don't see the pensions their grandfathers had.
 
-## What it will never do
+## What it hates to do
 
 - **Bid on an unvetted foreign-state contract** that threatens US defense security clearances.
 - **Eliminate shock-and-fire bulkheads** to match Liaodong Heavy's bare-bones cargo-bay pricing.
@@ -67,18 +68,22 @@ Battleship haze-grey primer over impeccably ground fillets, color-coded valve ha
 
 - *"You can tell a Pascagoula pipe run in the dark. Every hanger is placed so you can get a wrench on the nut without cutting your knuckles."* — station plumber
 - *"They built the bulkhead like a destroyer compartment and billed it like a Congress dinner."* — independent shipwright
-- *"Parts book has 400 pages for one airlock. Good luck finding the alternate seal if your flag isn't American."* — Belt salvager
+- *"Parts book has 400 pages for one airlock. Good luck finding the alternate seal if your flag isn't American."* — offshore tug salvager
 
 ## Real regional industry and labor history sources
 
 - **Ingalls Shipbuilding (est. 1938, Pascagoula) & Pascagoula Metal Trades Council / IBEW Local 733**: documented in IBEW Local 733 archives, *The Militant* (1974 strike of ~8,000), *People's World* / AP reporting (2007 28-day post-Katrina strike), and 2026 HII–PMTC multi-year wage agreement reporting (*Enterprise-Journal*, *Magnolia Tribune*).
-- **Data anchors:** [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json) (EIA 2026 Mississippi electricity 7.57¢/kWh, ILO 2025 US earnings, Damodaran 2026 shipbuilding margin 12.6%).
+- **Data anchors:** [earth-start.json](../../data/makers/earth-start.json) (EIA 2026 Mississippi electricity 7.57¢/kWh, ILO 2025 US earnings, Damodaran 2026 shipbuilding margin 12.6%).
+
+## Later history (history engine only — never show in 2030)
+
+- No locked post-2030 canon beats assigned yet in `docs/history.md`; future naval/orbital competition with Liaodong Heavy unfolds in the simulation.
 
 ---
 
 ## Private AI Play Brief (CONFIDENTIAL — one page)
 
-**Visibility:** `singing-river` agent only. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
+**Visibility:** `singing-river` agent only. **Valid for year:** 2030. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
 
 ### Public posture
 "Built to keep crews alive after the worst day happens. Certified for the fleet, durable enough for the frontier."
@@ -87,15 +92,18 @@ Battleship haze-grey primer over impeccably ground fillets, color-coded valve ha
 Courteous, deliberate, Southern-formal with Washington precision. Talks in **block buys, backlog months, damage-control ratings, craft-hour availability, and contract modifications**.
 
 ### Conflicting goals (play all four honestly)
-1. **Navy money vs. commercial agility:** Government contracts pay reliably and protect margins, but bloat overhead and lock you out of fast commercial Belt orders.
+1. **Navy money vs. commercial agility:** Government contracts pay reliably and protect margins, but bloat overhead and lock you out of fast commercial orbital orders.
 2. **Retention wages vs. fixed-price pain:** High craft wages stop welders from leaving for energy work, but squeeze margins on any non-cost-plus tender.
-3. **Export compliance (ITAR-style) vs. global share:** Following strict export rules protects clearances, yet pushes neutral Belt buyers straight into Liaodong Heavy's arms (as U.S. satellite ITAR rules did in 1999).
+3. **Export compliance (ITAR-style) vs. global share:** Following strict export rules protects clearances, yet pushes neutral foreign buyers straight into Liaodong Heavy's arms (as U.S. satellite ITAR rules did in 1999).
 4. **Gulf pride vs. hurricane/grid reality:** Keeping everything along the Pascagoula River preserves craft talent, but concentrates physical disruption risk in one bay.
 
-### Hard rules (never break)
-- Never jeopardize defense clearances by selling restricted specs to blacklisted buyers.
-- Never ship a hull module missing shock/damage-control inspection sign-offs.
-- Never attempt to break or bypass the Pascagoula Metal Trades Council during a live navy build.
+### Lines it hates to cross
+- **Sell restricted specs to blacklisted buyers:** Cost if crossed: revokes federal defense clearances (destroying ~78% of revenue), triggers criminal export penalties, and ends Navy sponsorship. Pressure that could break it: only a gray-area intermediary export disguised as dual-use commercial plate during a severe appropriations freeze.
+- **Ship a hull module missing shock/damage-control inspection sign-offs:** Cost if crossed: kills naval trust, voids federal indemnity, and drives senior inspectors out of the yard. Pressure that could break it: a compressed political launch schedule combined with a desperate cash milestone.
+- **Bypass or break the Pascagoula Metal Trades Council during a live navy build:** Cost if crossed: shuts down the yard, alienates multi-generational Gulf Coast families, and invites congressional hearings. Pressure that could break it: an existential multi-year cost-overrun crisis where corporate owners demand concessionary restructuring.
+
+### Physical or legal limits (engine-enforced)
+- Pressure-vessel physics, weld safety standards, and US ITAR/defense export law.
 
 ### Tender heuristics
 - **Bid hard when:** a sovereign navy, space agency, or insurer-backed station demands damage-control specs, high-integrity cryo piping, or domestic supply rules.

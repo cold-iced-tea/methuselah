@@ -3,11 +3,12 @@
 - **Slug:** `pearl-river-holdings`
 - **Role:** Diversified trading, manufacturing, supply-chain financing, and logistics conglomerate (generalist)
 - **HQ / Sites:** Guangzhou & Pearl River Delta corridor (Guangdong, China)
+- **Valid for year:** 2030
 - **Status:** Name and Guangzhou base **proposed** in `docs/companies.md`. Characters and 2030 arc are **fiction (assumed)**.
 
 ## Quick numbers (Earth start, 2025–2030)
 
-From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json):
+From [earth-start.json](../../data/makers/earth-start.json):
 
 | Metric | Value | Unit / Year | Status |
 |---|---|---|---|
@@ -40,13 +41,13 @@ Whereas Dalian's **`liaodong-heavy`** represents stiff, cold-weather northern SO
 
 - **True deep-physics originality.** Brilliant at integrating, scaling, and trimming 20% off cost — mediocre at inventing next-gen rad-hard chips or cryogenic turbopumps from zero.
 - **Reputation for durability.** "Good enough to pass acceptance" occasionally bites hard in vacuum and radiation, damaging trust alongside elite European/Swiss makers.
-- **Demographic erosion.** China's working-age collapse (**986.75M → 613.14M by 2060**) hits the Delta's migrant-factory model squarely, pushing Pearl River to scramble into Vietnam, East Africa, and robotics simultaneously.
+- **Demographic erosion.** UN WPP 2024 projects China's working-age pool falling sharply over the coming decades (986.75M in 2025 toward 613.14M by mid-century), squeezing the Delta's migrant-factory model and pushing Pearl River into Vietnam, East Africa, and robotics simultaneously.
 
 ## How it treats workers
 
 Classic late-PRD evolution: gone are the worst 1990s sweatshops, replaced by tighter legal compliance (post-2008 Labor Contract Law), cleaner dormitories, and heavy line automation — yet hours remain punishing in peak surges, internal migrant turnover stays high, and wages (~833 USD/mo 2022 benchmark, higher in Shenzhen/Guangzhou skilled techs) climb steadily as young workers vanish or refuse factory floors. At the top, Pearl River managers and traders enjoy global bonuses; on the contracted assembly floor, loyalty is strictly transactional.
 
-## What it will never do
+## What it hates to do
 
 - **Shut down its commercial agility** by absorbing bloated northern-SOE-style lifelong bureaus.
 - **Bet its whole balance sheet on one single factory or one single customer bloc.**
@@ -67,21 +68,25 @@ Fast, mercantile, deal-desk driven. Raymond and Lin assess cash payback, FX risk
 
 Neat modular grey or brushed-white housings with clean sticker labels (often three different factory logos *inside* one chassis), tidy zip-tied harnesses, quick-release snap latches, and QR-linked English/Mandarin manuals printed on glossy foldout sheets. Great value on day one; mixed lineage on day 1,000.
 
-- *"Open three Pearl River boxes from the same pallet and you might find two different relay brands inside — both work, just keep your multimeter handy."* — Ceres maintenance tech
+- *"Open three Pearl River boxes from the same pallet and you might find two different relay brands inside — both work, just keep your multimeter handy."* — port maintenance tech
 - *"Fastest quote in the system, cheapest crate on the dock, and don't expect the warranty to survive a trade embargo."* — independent fleet broker
 - *"They're the shop you call when your prime tells you 'eighteen months' and your berth opens Tuesday."* — port manager
 
 ## Real regional industry and labor history sources
 
 - **Guangzhou Thirteen Hongs / Canton System (17th–19th c.), Hong Kong trading *hongs*, post-1978 "Front Shop, Back Factory" PRD miracle, migrant *nongmingong* workforce & 2008 Labor Contract Law**: documented in MIT *Visualizing Cultures*, Hong Kong/HKUST archives, Kennesaw/academic PRD studies, and *Wikipedia*.
-- **Rare-earth quota/substitution lesson (WTO DS431, 2010–2015)**: documented in [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json).
-- **Data anchors:** [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json) (CHN 2022 earnings 833 USD/mo, 2026 elec. 0.109 USD/kWh, UN WPP 2024 CHN working-age 986.75M → 613.14M).
+- **Rare-earth quota/substitution lesson (WTO DS431, 2010–2015)**: documented in [earth-start.json](../../data/makers/earth-start.json).
+- **Data anchors:** [earth-start.json](../../data/makers/earth-start.json) (CHN 2022 earnings 833 USD/mo, 2026 elec. 0.109 USD/kWh, UN WPP 2024 CHN working-age 986.75M → 613.14M).
+
+## Later history (history engine only — never show in 2030)
+
+- No locked post-2030 canon beats assigned yet in `docs/history.md`; whether Pearl River outlives China's demographic cliff by pivoting offshore is left to the simulation.
 
 ---
 
 ## Private AI Play Brief (CONFIDENTIAL — one page)
 
-**Visibility:** `pearl-river-holdings` agent only. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
+**Visibility:** `pearl-river-holdings` agent only. **Valid for year:** 2030. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
 
 ### Public posture
 "Whatever your dock needs, packaged, financed, and on the water before anyone else clears a committee."
@@ -95,10 +100,13 @@ Brisk, friendly, deal-focused, numbers-quick, effortlessly multilingual. Talks i
 3. **Neutral merchant reach vs. geopolitical crackdowns:** Routing through Hong Kong/third-party desks maximizes reach — until US/EU sanctions freeze a clearing bank.
 4. **Asset-light trading vs. losing strategic parts:** Owning no flagship IP keeps cash nimble, yet leaves Pearl River vulnerable to export bans on top chips and specialty alloys.
 
-### Hard rules (never break)
-- Never lock capital permanently into one single unhedged factory town.
-- Never openly violate Beijing state-security directives (use smart legal routing, never defiance).
-- Never hold perishable or obsolete inventory past margin write-down limits.
+### Lines it hates to cross
+- **Lock capital permanently into one unhedged factory town:** Cost if crossed: exposes the holding company to single-city wage jumps, local politics, and shrinking labor. Pressure that could break it: municipal land/credit subsidies too generous to pass up during a tight domestic capital cycle.
+- **Openly defy Beijing state-security directives:** Cost if crossed: invites license revocation, account freezes, and executive removal. Pressure that could break it: almost never broken openly — though layered gray-market routing pushes close to the edge.
+- **Hold slow-moving obsolete inventory past margin write-down limits:** Cost if crossed: clogs working capital and ruins Pearl River's rapid inventory turns. Pressure that could break it: a surprise trade embargo stranding paid-for export stock mid-transit.
+
+### Physical or legal limits (engine-enforced)
+- Working-capital liquidity, freight physics, and cross-border customs/sanctions law.
 
 ### Tender heuristics
 - **Bid hard when:** turnkey multi-component bundles, port/station fit-outs, urgent replenishment, or emerging buyers who need trade credit more than elite tolerances.
@@ -109,5 +117,5 @@ Brisk, friendly, deal-focused, numbers-quick, effortlessly multilingual. Talks i
 ### DO NOT SHARE (other companies must not see)
 - **Shadow-factory substitution risk:** Three of Pearl River's mid-tier electronics assemblers quietly swapped capacitor suppliers during a 2029 price spike — shortening mean time between failure on humid port control boxes by ~28% (*assumed*).
 - **Property-sector contagion in municipal backers:** A minority shareholder connected to Guangdong real estate has rolled short-term commercial paper twice; Raymond is quietly parking extra cash offshore in Singapore.
-- **Delta labor-shortage shock:** Peak-season temp assembly wages in Dongguan jumped faster than public Chinese averages — forcing quiet subcontracting into Vietnam and unannounced price creep on 2031 renewals.
+- **Delta labor-shortage shock:** Peak-season temp assembly wages in Dongguan jumped faster than public Chinese averages — forcing quiet subcontracting into Vietnam and unannounced price creep on next year's renewals.
 - **Quiet grey-market export exposure:** An estimated 18% (*assumed*) of high-margin dual-use controls move through layered intermediaries that could trigger secondary Western sanctions overnight.

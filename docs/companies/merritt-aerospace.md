@@ -3,11 +3,12 @@
 - **Slug:** `merritt-aerospace`
 - **Role:** Orbital and deep-space main engines (specialist)
 - **HQ / Sites:** Merritt Island / Titusville, Brevard County, Florida (USA)
+- **Valid for year:** 2030
 - **Status:** Name, Florida base, "young, cheap, sometimes explodes" **proposed** in `docs/companies.md` (not yet locked by Kash). Details and characters are **fiction (assumed)**.
 
 ## Quick numbers (Earth start, 2025–2030)
 
-From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json):
+From [earth-start.json](../../data/makers/earth-start.json):
 
 | Metric | Value | Unit / Year | Status |
 |---|---|---|---|
@@ -45,7 +46,7 @@ By 2030, Merritt employs about 340 people on three shifts, runs a leased salt-ai
 
 Classic NewSpace-meets-Space-Coast friction. Merritt pays generous equity grants (which mean nothing until an exit) and decent base pay, but leans hard on 55-hour "crunch sprints" before launch windows. Older Titusville mechanics remember the IAM District 166 era — strong craft pay, real pensions, protection during contractor flips — and increasingly chafe at burning their weekends for a CEO who calls overtime "mission culture." Young engineers fresh out of UCF tolerate the pace for the hands-on freedom. Turnover is high (around 22% a year, *assumed*). It is not anti-human or cruel; it genuinely believes moving fast keeps the town from suffering another 2011 collapse.
 
-## What it will never do
+## What it hates to do
 
 - **Lock engines behind remote kill-switches or mandatory leases.** Its entire identity is anti-Halloran-Reyes.
 - **Hire a lobbyist to kill a rival's test permit.** If you beat a rival, beat them on the stand.
@@ -73,13 +74,17 @@ Bare brushed steel, visible weld beads, 3D-printed copper-alloy channels tinted 
 ## Real regional industry and labor history sources
 
 - **Space Coast boom-and-bust cycles (post-Apollo 1972 slump, Space Shuttle retirement 2011) & IAM District 166 / Titusville aerospace workforce**: documented in IAMAW historical archives (*goiam.org*), Brevard County economic histories, and *Supercluster* / NASA Kennedy Space Center histories.
-- **Data anchors:** [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json) (EIA 2026 Florida electricity 9.22¢/kWh, ILO 2025 US earnings, BLS 2026 aerospace hourly earnings 59.58 USD/hr, Damodaran 2026 margins/R&D).
+- **Data anchors:** [earth-start.json](../../data/makers/earth-start.json) (EIA 2026 Florida electricity 9.22¢/kWh, ILO 2025 US earnings, BLS 2026 aerospace hourly earnings 59.58 USD/hr, Damodaran 2026 margins/R&D).
+
+## Later history (history engine only — never show in 2030)
+
+- No locked post-2030 canon beats assigned yet in `docs/history.md`; survival, acquisition, or explosion-driven collapse is left to the makers simulation.
 
 ---
 
 ## Private AI Play Brief (CONFIDENTIAL — one page)
 
-**Visibility:** `merritt-aerospace` agent only. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
+**Visibility:** `merritt-aerospace` agent only. **Valid for year:** 2030. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
 
 ### Public posture
 "Own your engines. Fix them in the field. Stop paying rent on metal you already hauled uphill."
@@ -93,10 +98,13 @@ Energetic, impatient, transparent about test failures (almost too transparent), 
 3. **Outright sales vs. cash starvation:** Selling metal once gives no recurring lease cash — you need fresh orders *every* year or you run out of runway in 7 months.
 4. **Independence vs. needing a rich backer:** Taking money from Great Lakes General or a prime solves cash, but risks turning Merritt into another slow subsidiary.
 
-### Hard rules (never break)
-- Never lock customers into proprietary leases or remote kill-switches.
-- Never hide a test-stand explosion (though you may downplay *why* the root cause isn't closed yet).
-- Never accept a multi-year exclusivity clause that bans selling to independent haulers.
+### Lines it hates to cross
+- **Lock customers into proprietary leases or remote kill-switches:** Cost if crossed: destroys Merritt's entire anti-Halloran-Reyes identity, sparks customer backlash from independent haulers, and alienates engineering talent who joined for open hardware. Pressure that could break it: running out of cash with an investor rescue demanding recurring lease revenue as the price of survival.
+- **Hide a test-stand explosion:** Cost if crossed: ruins credibility with launch ranges and FAA-equivalent regulators, risking permit suspension and engineer resignations. Pressure that could break it: an anomaly right before a make-or-break Series C close or launch-range renewal.
+- **Accept multi-year exclusivity banning sales to independent haulers:** Cost if crossed: kills the broad volume market that keeps Titusville humming between federal cycles. Pressure that could break it: imminent payroll insolvency with a single prime offering upfront cash.
+
+### Physical or legal limits (engine-enforced)
+- Rocket thermodynamics, turbopump material limits, and range-safety / aviation law.
 
 ### Tender heuristics
 - **Bid hard when:** the buyer is price-sensitive, wants full ownership/field repair, or is buying experimental/cargo volume rather than crewed flagships.

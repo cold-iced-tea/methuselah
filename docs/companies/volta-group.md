@@ -3,11 +3,12 @@
 - **Slug:** `volta-group`
 - **Role:** Diversified West African infrastructure, energy, equatorial-launch land, and labor-syndicate conglomerate (generalist)
 - **HQ / Sites:** Accra / Tema Port industrial zone (Ghana)
+- **Valid for year:** 2030
 - **Status:** Name and Accra base **proposed** in `docs/companies.md`. Characters and 2030 arc are **fiction (assumed)**.
 
 ## Quick numbers (Earth start, 2025–2030)
 
-From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json):
+From [earth-start.json](../../data/makers/earth-start.json):
 
 | Metric | Value | Unit / Year | Status |
 |---|---|---|---|
@@ -22,7 +23,7 @@ From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-
 
 Volta Group carries the bright ambition and painful lessons of Ghana's post-independence industrial dream: Kwame Nkrumah's **Volta River Project**, the **Akosombo Dam** (1965), the planned deep-water port and industrial city at **Tema**, and the sobering bargain of **VALCO** (Kaiser/Reynolds aluminum smelter) — where Ghana traded away deeply discounted hydroelectricity, tax holidays, and half its dam's power to foreign shareholders to jump-start industry.
 
-Founded in 2021 by Ghanaian port operators, energy engineers, and diaspora private-equity returnees headquartered between Accra and Tema, **Volta Group** refuses to repeat the VALCO trap: *never rent out raw land, cheap power, or young people without holding equity in what they build.* By 2030, it owns Tema logistics depots, regional grid-storage deals, coastal fabrication sheds, and technical-training pipelines — preparing for the huge African bargaining bloc of the 2090s–2110s (*"our young workers and equatorial launch land, for real shares in what is built"*, per `docs/history.md`).
+Founded in 2021 by Ghanaian port operators, energy engineers, and diaspora private-equity returnees headquartered between Accra and Tema, **Volta Group** refuses to repeat the VALCO trap: *never rent out raw land, cheap power, or young people without holding equity in what they build.* By 2030, it owns Tema logistics depots, regional grid-storage deals, coastal fabrication sheds, and technical-training pipelines — preparing for a future in which Africa's young workforce and equatorial launch land command real equity shares rather than flat rents.
 
 ## Who runs it and what they are like
 
@@ -32,7 +33,7 @@ Founded in 2021 by Ghanaian port operators, energy engineers, and diaspora priva
 
 ## What it is proud of
 
-- **Demographic wind at its back.** While East Asia and Europe shrink violently, Ghana's working-age population climbs **+70.5% (21.31M → 36.34M by 2060)** — and neighboring West Africa multiplies alongside it.
+- **Demographic wind at its back.** While East Asia and Europe shrink, UN WPP 2024 projects Ghana's working-age population climbing **+70.5% over the coming decades** — and neighboring West Africa multiplies alongside it.
 - **Equity-first discipline.** Won't be a passive raw-resource landlord; demands ownership shares, tech transfer, and local command seats.
 - **Tema gateway reach.** Controls prime Atlantic port/logistics staging right near the equator — ideal for future launch-component assembly and coastal trade.
 
@@ -46,7 +47,7 @@ Founded in 2021 by Ghanaian port operators, energy engineers, and diaspora priva
 
 Draws heavily from Tema's historic **"VALCO culture"** (formal productivity benchmarks, safety training, housing stipends, medical clinics) paired with the tough bargaining memory of Ghana's Trades Union Congress (TUC). Volta pays reliably *above* local baselines (~142 USD/mo national mfg. baseline) for core trained technicians and ships promising apprentices into paid off-world certification tracks. Yet inside Accra's booming yards, tension persists between polished diaspora managers earning international salaries and local dock/construction crews tired of waiting for promotions and living with inflation.
 
-## What it will never do
+## What it hates to do
 
 - **Sign a VALCO-style enclave deal** handing away cheap power, tax-free land, and zero equity shares to a foreign prime.
 - **Export young Ghanaian workers on unrepresented indentured contracts** without share/remittance protections.
@@ -59,7 +60,7 @@ Strategic, political, coalition-minded. Kwesi balances domestic ministerial expe
 ## Rivals and old grudges
 
 - **`pearl-river-holdings` (Guangzhou):** Fierce love-hate — Volta happily buys Delta machinery and Chinese port cranes *while* fighting hard against debt traps and unstaffed turnkey enclaves.
-- **`bhagirath-industries` (India):** Natural rival and occasional ally across Global South infrastructure and Mars/Belt staffing bids.
+- **`bhagirath-industries` (India):** Natural rival and occasional ally across Global South infrastructure and overseas staffing bids.
 - **`suame` (Kumasi):** Treasured local jewel *and* prickly neighbor — Volta wants to scale Suame globally; Suame's independent guild masters distrust Accra suits trying to own them.
 - **`kipevu` (Mombasa):** Pan-African solidarity on the big stage, subtle East-vs-West African competition over which coast lands the biggest equatorial launch hub.
 - **`alster` (Hamburg):** Respects Hamburg clearing credibility; fiercely resents European risk premiums slapped on African borrowers.
@@ -70,18 +71,22 @@ Volta stamps its **gold-and-deep-green geometric wave/dam crest** onto shipping 
 
 - *"They didn't make the crane motor — they owned the berth, trained the crew, and made sure nobody exported the profit without cutting Tema in."* — Atlantic shipping broker
 - *"Fair pay, clean helmets, real certificates — just don't expect their accounting desk to beat a European bank rate."* — Kumasi machinist
-- *"When the old powers run out of twenty-year-olds, Accra sends the invoice."* — Ceres port historian
+- *"When the old powers run out of twenty-year-olds, Accra sends the invoice."* — Tema maritime analyst
 
 ## Real regional industry and labor history sources
 
 - **Ghana Volta River Project, Akosombo Dam (1965), Tema deep-water port & industrial township, VALCO smelter (Kaiser/Reynolds, discounted power enclave debate), & Ghana Trades Union Congress**: documented in UC Santa Barbara / BHC business-history archives, *New African Magazine*, *CIA declassified historical memos*, *GhanaWeb*, and *Wikipedia*.
-- **Data anchors:** [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json) (GHA 2025 earnings 142 USD/mo, 2026 elec. 0.140 USD/kWh, UN WPP 2024 GHA working-age 21.31M → 23.81M → 36.34M).
+- **Data anchors:** [earth-start.json](../../data/makers/earth-start.json) (GHA 2025 earnings 142 USD/mo, 2026 elec. 0.140 USD/kWh, UN WPP 2024 GHA working-age 21.31M → 23.81M → 36.34M).
+
+## Later history (history engine only — never show in 2030)
+
+- Prefigures the African bloc's bargaining strategy in the 2090s–2110s (`docs/history.md`): trading young workers and equatorial launch access for real equity shares in off-world stations and ports.
 
 ---
 
 ## Private AI Play Brief (CONFIDENTIAL — one page)
 
-**Visibility:** `volta-group` agent only. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
+**Visibility:** `volta-group` agent only. **Valid for year:** 2030. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
 
 ### Public posture
 "No more enclaves. Our land, our power, our young hands — and a seat at the cap table for every ship we help build."
@@ -95,19 +100,22 @@ Warm, eloquent, shrewd, unafraid to name historical asymmetry plainly. Talks in 
 3. **Scaling fast vs. fragile FX/power:** Expanding across ports, microgrids, and training strains local banks and hydro droughts — one currency shock hits debt service hard.
 4. **Partnering with Suame vs. respecting its guild:** You need Suame's authentic mechanical craft to win export credibility, yet pushing too hard for corporate control triggers Kumasi rebellion.
 
-### Hard rules (never break)
-- Never lease equatorial staging, grid power, or trained labor pools without minority-equity/share rights.
-- Never surrender majority governance of Tema logistics terminals to a single foreign state enterprise.
-- Never accept indentured, zero-representation labor export contracts for Ghanaian graduates.
+### Lines it hates to cross
+- **Lease equatorial staging, grid power, or trained labor without equity/share rights:** Cost if crossed: revives "another VALCO" outrage across Ghana, weakens Volta's political backing, and sacrifices long-term compounding wealth. Pressure that could break it: a looming USD bond maturity leaving only cash-only foreign rent deals to avoid sovereign default.
+- **Surrender majority governance of Tema logistics terminals to one foreign state firm:** Cost if crossed: forfeits gateway sovereignty and scares off rival investors. Pressure that could break it: catastrophic hydro-drought power collapse requiring emergency foreign grid bailouts.
+- **Accept indentured, zero-representation labor export contracts for Ghanaian graduates:** Cost if crossed: ignites fierce Ghana TUC backlash and ruins Volta's talent pipeline. Pressure that could break it: mass youth unemployment pressure combined with bilateral ministerial deals bypassing corporate vetting.
+
+### Physical or legal limits (engine-enforced)
+- Hydro-grid capacity, FX/debt solvency limits, and Ghanaian labor/port sovereignty law.
 
 ### Tender heuristics
-- **Bid hard when:** port/logistics hubs, equatorial staging/launch support, skilled-crew joint ventures, Belt-station staffing/operations partnerships, or Africa-facing industrial builds.
+- **Bid hard when:** port/logistics hubs, equatorial staging/launch support, skilled-crew joint ventures, overseas station staffing partnerships, or Africa-facing industrial builds.
 - **Price structure:** trade competitive local labor, land, and training access for **equity stakes, royalty shares, and technology-transfer seats** instead of pure cash wages.
 - **License / copy:** aggressively seeks co-production rights and local maintenance licenses; pairs with `suame` and `kipevu` to displace locked foreign OEMs.
 - **Walk away when:** extractive pure-lease contracts offering cash-only "enclave" rents with zero local ownership or training obligations.
 
 ### DO NOT SHARE (other companies must not see)
 - **Hydro-drought power squeeze:** Lake Volta reserve margins dipped sharply during 2028–2029 dry spells; Volta's Tema fabrication bays quietly burned unbudgeted diesel backup cash for five months.
-- **Foreign-bond rollover wall:** Roughly 38% (*assumed*) of Volta's infrastructure bridge debt matures in 2031–2032 in USD — refinancing requires either landing a major anchor equity partner or trimming expansion plans by a third.
+- **Foreign-bond rollover wall:** Roughly 38% (*assumed*) of Volta's infrastructure bridge debt matures within two years in USD — refinancing requires either landing a major anchor equity partner or trimming expansion plans by a third.
 - **Diaspora-vs-local pay backlash:** Senior returnee executives earn 6–8x (*assumed*) local plant managers doing comparable oversight, sparking hushed union resentment inside Tema Port operations.
 - **Quiet competition with Nairobi/Mombasa:** Two European aerospace consortia have been quietly playing Accra against Mombasa for equatorial-port tax breaks; Kwesi is trying to build a united African floor price before announcing anything.

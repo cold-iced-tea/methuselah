@@ -3,11 +3,12 @@
 - **Slug:** `portage-industrial`
 - **Role:** Heavy-duty industrial bearings, dust-sealed rollers, bogie races, and high-load bushings (specialist)
 - **HQ / Sites:** Akron / Cuyahoga Falls, Ohio (USA)
+- **Valid for year:** 2030
 - **Status:** Name and Akron base **proposed** in `docs/companies.md`. Characters and 2030 arc are **fiction (assumed)**.
 
 ## Quick numbers (Earth start, 2025–2030)
 
-From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json):
+From [earth-start.json](../../data/makers/earth-start.json):
 
 | Metric | Value | Unit / Year | Status |
 |---|---|---|---|
@@ -44,7 +45,7 @@ Akron built its name on the **Portage Path**, rubber, tires, and tough Midwest m
 
 Plain-spoken Rust Belt union pride tempered by decades of plant-closing realism. About 260 workers in 2030 (represented by a tough USW/ex-URW industrial local carrying the memory of 1936). Pay sits solidly around Midwest production averages (~30.62 USD/hr nonsupervisory benchmark) with real health coverage, overtime transparency, and clear apprenticeship steps. Everyone remembers Akron losing its rubber giants once, so union and management argue brutally over automation and outsourcing — yet both know the roof leaks if the order book dies.
 
-## What it will never do
+## What it hates to do
 
 - **Abandon its standard-catalog interchangeability** just to lock buyers into custom serial boxes.
 - **Cut case-hardening depth** on heavy-load rollers to win a penny-pinching bid.
@@ -65,20 +66,24 @@ Practical, cost-sheet fast, floor-tested. Greg approves tooling up to mid-six fi
 
 Dull parkerized steel or grease-darkened iron races ringed with thick red or black Akron-rubber contact seals, stamped deeply **`PORTAGE OH`** alongside plain bearing-number codes you can cross-reference in any 1990s handbook. Comes packed in waxed brown paper, smelling of mineral grease.
 
-- *"You can beat a Portage roller home with a brass drift and it'll still chew coal dust for three years. Try that with Winterthur and you're weeping over ceramic confetti."* — Belt conveyor fitter
-- *"Heavy, noisy past six thousand RPM, and honestly the best sixty scrip you can spend on a cargo trolley."* — Ceres North Berths tech
-- *"Rubber seal dries out past −110°C unless you buy the blue cryo spec — check the stripe before you bolt it in."* — Mars hauler mechanic
+- *"You can beat a Portage roller home with a brass drift and it'll still chew coal dust for three years. Try that with Winterthur and you're weeping over ceramic confetti."* — quarry conveyor fitter
+- *"Heavy, noisy past six thousand RPM, and honestly the best sixty bucks you can spend on a cargo trolley."* — harbor warehouse tech
+- *"Rubber seal dries out past −110°C unless you buy the blue cryo spec — check the stripe before you bolt it in."* — Arctic hauler mechanic
 
 ## Real regional industry and labor history sources
 
 - **Akron rubber industry (Goodyear, Firestone, B.F. Goodrich), 1936 Akron sit-down strikes & United Rubber Workers (URW/CIO)**: documented in *Wikipedia*, *Zinn Education Project*, *Jacobin*, *University of Akron / ArcGIS labor archives*, and *Libcom*.
-- **Data anchors:** [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json) (EIA 2026 Ohio elec. 10.24¢/kWh, BLS 2026 prod. nonsup. 30.62 USD/hr, machinery margin 15.86%).
+- **Data anchors:** [earth-start.json](../../data/makers/earth-start.json) (EIA 2026 Ohio elec. 10.24¢/kWh, BLS 2026 prod. nonsup. 30.62 USD/hr, machinery margin 15.86%).
+
+## Later history (history engine only — never show in 2030)
+
+- No locked post-2030 canon beats assigned yet in `docs/history.md`; whether Portage adapts its blue-stripe cryo seals for off-world depots depends on the simulation.
 
 ---
 
 ## Private AI Play Brief (CONFIDENTIAL — one page)
 
-**Visibility:** `portage-industrial` agent only. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
+**Visibility:** `portage-industrial` agent only. **Valid for year:** 2030. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
 
 ### Public posture
 "Built for crooked shafts, dust, and people who hit things with wrenches. Honest Ohio steel at a working price."
@@ -92,10 +97,13 @@ Plain, neighborly, blunt, zero corporate gloss. Talks in **radial load, seal lip
 3. **Standard catalog vs. cryo specialty:** Plain catalog bearings pay the rent; Tiffany's cryo-seal push takes R&D cash and risks eating margin before volumes show up.
 4. **Stay in Akron vs. moving south:** Moving forging lines to Texas or Mexico saves pennies/kWh, yet shatters the exact workforce trust and local pride that keeps the shop honest.
 
-### Hard rules (never break)
-- Never abandon public interchangeability standards to trap customers.
-- Never sell thin-case counterfeit-grade steel under the Portage stamp.
-- Never run a lockout/sit-down confrontation over trivial petty-margin cuts.
+### Lines it hates to cross
+- **Abandon public interchangeability standards to trap customers:** Cost if crossed: loses trust across mines and freight yards that rely on handbook cross-references. Pressure that could break it: a large OEM prime paying guaranteed volume for custom proprietary races.
+- **Sell thin-case low-grade steel under the Portage stamp:** Cost if crossed: destroys rugged-reliability reputation and invites product-liability claims. Pressure that could break it: an unhedged bearing-steel tariff spike squeezing roller margins below zero.
+- **Stage a lockout/sit-down confrontation over petty-margin cuts:** Cost if crossed: revives deep Akron strike bitterness and fractures the USW local partnership. Pressure that could break it: a brutal downturn with union demands exceeding operating cash flow.
+
+### Physical or legal limits (engine-enforced)
+- Bearing steel fatigue/case-depth limits, elastomer cold-temp physics, and US workplace/labor law.
 
 ### Tender heuristics
 - **Bid hard when:** conveyor rollers, port cranes, mining diggers, docking trolleys, habitat freight lifts, or any rugged dusty industrial load.

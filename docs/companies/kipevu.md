@@ -3,11 +3,12 @@
 - **Slug:** `kipevu`
 - **Role:** Port cranes, cargo clamps, docking grapples, and heavy lifting gear (specialist)
 - **HQ / Sites:** Kipevu / Mombasa (Kenya)
+- **Valid for year:** 2030
 - **Status:** **Kipevu** name and Mombasa base **liked by Kash** (dropped "Yard") (`docs/companies.md`). Characters and 2030 arc are **fiction (assumed)**.
 
 ## Quick numbers (Earth start, 2025–2030)
 
-From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json):
+From [earth-start.json](../../data/makers/earth-start.json):
 
 | Metric | Value | Unit / Year | Status |
 |---|---|---|---|
@@ -20,7 +21,7 @@ From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-
 
 Named after the deep-water berths and container terminals of Mombasa's **Kipevu** channel — East Africa's historic maritime hinge — Kipevu grew out of coastal crane-rigging, tug fabrication, and rail-transfer engineering shops serving the Mombasa–Nairobi–Uganda corridor. Its culture sits on deep, proud working-class history: the **1939 Mombasa dockworkers' strike** (Kenya's first major coordinated industrial action) and the **January 1947 General Strike** (roughly 15,000 workers, ~75% of Mombasa's labor force, rallying at *Kiwanja cha Maskini* and forming the African Workers Federation before giving rise to Kenya's modern Dock Workers Union).
 
-Founded in 2022 as a Mombasa port-hardware consortium that tired of paying European and East Asian OEMs astronomical wait-times for spreader bars, twist-locks, and gantry pins, Kipevu began fabricating brutal, salt-proof cargo clamps, boom latches, and quick-release docking hardware right behind the container yards. By 2030, it is expanding fast on East Africa's huge demographic engine (Kenya's working-age pool surges **+76.4% from 2025 to 2060**, overtaking both Germany and Japan) — eyeing equatorial launch logistics and, later, the docking clamps of Ceres and Vesta.
+Founded in 2022 as a Mombasa port-hardware consortium that tired of paying European and East Asian OEMs astronomical wait-times for spreader bars, twist-locks, and gantry pins, Kipevu began fabricating brutal, salt-proof cargo clamps, boom latches, and quick-release docking hardware right behind the container yards. By 2030, it is expanding fast on East Africa's huge demographic engine (UN WPP 2024 projects Kenya's working-age pool surging **+76.4% by mid-century**) — eyeing equatorial launch logistics and future deep-space port hardware.
 
 ## Who runs it and what they are like
 
@@ -44,7 +45,7 @@ Founded in 2022 as a Mombasa port-hardware consortium that tired of paying Europ
 
 Strongly shaped by the Mombasa **Dock Workers Union (DWU)** ethos and bitter memory of the colonial casual-labor system. Full-time Kipevu riggers and machinists hold formal contracts, clear safety rules, housing allowances, and fierce solidarity — **nobody forgets 1947**. Still, around the edges of peak port booms, Kipevu uses short-term yard contractors and faces rising pressure over overtime heat, safety harnesses, and wage erosion from inflation. When management misses a housing stipend or ignores a near-miss crane drop, the entire Mombasa quay hears about it before the shift whistle blows.
 
-## What it will never do
+## What it hates to do
 
 - **Install a "single-failure" cargo clamp** that drops a loaded pod on a dock crew when a wire cuts.
 - **Return to colonial-style day-labor casualization** for its core rigging floor.
@@ -65,20 +66,24 @@ Fast on emergency spares and harbor fixes; cautious and union-checked on big mul
 
 Sun-faded signal yellow or oxide-orange steel beams, fat rounded catch-jaws designed to shrug off dented collars, oversized bright stainless drop-pins tethered on braided wire lanyards so nobody loses them in zero-g, and bilingual Swahili/English load markings stenciled big enough to read from a tug cockpit.
 
-- *"Yeongdo builds for a catalogue photograph. Kipevu builds for the freighter that came in crooked at two in the morning with half its lugs bent."* — Ceres cargo boss
+- *"Yeongdo builds for a catalogue photograph. Kipevu builds for the freighter that came in crooked at two in the morning with half its lugs bent."* — Mombasa cargo boss
 - *"Every pin is chained to the frame, every jaw opens with a crowbar if the servo quits, and it weighs like a harbor anchor."* — dock loader, North Berths
 - *"Check the load-plate twice — the paint chips fast, the steel doesn't."* — salvage rigger
 
 ## Real regional industry and labor history sources
 
 - **Mombasa port / Kipevu labor history: 1939 dockworkers' strike, January 1947 General Strike (~15,000 workers, *Kiwanja cha Maskini*, Chege Kibachia / African Workers Federation), and Dock Workers Union (DWU)**: documented in Global Nonviolent Action Database (*Swarthmore*), *George Mason University* labor archives, *Kenyan History*, and Wikipedia / UK Parliamentary archives.
-- **Data anchors:** [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json) (KEN 2019 earnings 131 USD/mo, 2026 elec. 0.175 USD/kWh, UN WPP 2024 KEN working-age 34.93M → 39.38M → 61.63M).
+- **Data anchors:** [earth-start.json](../../data/makers/earth-start.json) (KEN 2019 earnings 131 USD/mo, 2026 elec. 0.175 USD/kWh, UN WPP 2024 KEN working-age 34.93M → 39.38M → 61.63M).
+
+## Later history (history engine only — never show in 2030)
+
+- Long-term candidate to supply heavy docking clamps for equatorial launch platforms, Ceres, and Vesta as African-bloc trade grows after 2090.
 
 ---
 
 ## Private AI Play Brief (CONFIDENTIAL — one page)
 
-**Visibility:** `kipevu` agent only. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
+**Visibility:** `kipevu` agent only. **Valid for year:** 2030. Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
 
 ### Public posture
 "Built for the berth at 02:00 when the cargo is crooked and the tide won't wait. Safe jaws, cheap spares, no dead docks."
@@ -92,13 +97,16 @@ Warm, kinetic, practical, faintly amused by over-delicate aerospace specs. Talks
 3. **Rapid delivery vs. fatigue discipline:** Hassan loves saying yes to tight berth deadlines; Faith knows rushing weld inspections risks the one dropped load that ruins Kipevu forever.
 4. **African industrial pride vs. sensor/finance dependence:** You need cheap foreign export credit and imported load cells to compete with Yeongdo — yet dislike handing control away.
 
-### Hard rules (never break)
-- Never ship a load-bearing clamp without mechanical fail-safe latching (no pure-power drop hazard).
-- Never casualize core licensed riggers into day-labor temps.
-- Never lock shear-pin or wearing-shoe dimensions behind secret patents.
+### Lines it hates to cross
+- **Ship a load-bearing clamp without mechanical fail-safe latching:** Cost if crossed: risks a dropped load killing dock crew, triggers instant DWU stoppage, and ruins Kipevu's safety reputation across East Africa. Pressure that could break it: extreme mass-saving demand on an experimental orbital grapple tender.
+- **Casualize core licensed riggers into day-labor temps:** Cost if crossed: revives bitter 1939/1947 port-labor anger and paralyzes the Mombasa yard immediately. Pressure that could break it: a prolonged port downturn combined with crushing shilling debt service.
+- **Lock shear-pin or wearing-shoe dimensions behind secret patents:** Cost if crossed: alienates harbor mechanics and slows emergency swaps during tide windows. Pressure that could break it: a foreign OEM joint venture conditioning cheap alloy supply on proprietary spares.
+
+### Physical or legal limits (engine-enforced)
+- Lifting-gear tensile strength, fatigue physics, and maritime harbor-safety law.
 
 ### Tender heuristics
-- **Bid hard when:** commercial ports, dirty cargo transfer, rough equatorial/Belt docking, salvage grapples, or retrofitting aging Chinese-built yards.
+- **Bid hard when:** commercial ports, dirty cargo transfer, rough equatorial/orbital docking, salvage grapples, or retrofitting aging Chinese-built yards.
 - **Price structure:** competitive unit price plus bundled rapid-swap spare kits; undercut Yeongdo on lifetime downtime rather than financing terms.
 - **License / copy:** happily partners with Suame and regional African yards; open to local joint assembly if the buyer brings power/steel.
 - **Walk away when:** a buyer demands ultra-light mass margins that strip safety guards, or requires 10-year deferred sovereign-bond payment with zero deposit.

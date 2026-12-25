@@ -3,11 +3,12 @@
 - **Slug:** `east-gate`
 - **Role:** Worker-founded industrial, slurry, and orbital water/cooling pumps (specialist) — **splits from `vishwakarma-works` in the 2060s Walkout**
 - **HQ / Sites:** Across the road from Vishwakarma Works, Coimbatore, Tamil Nadu (India)
+- **Valid for year:** 2060 (founding decade — dormant before the Walkout)
 - **Status:** Split-firm arc, East Gate name, and deliberate refusal of a god's name (Dalit-led founders) **proposed** on top of Kash's decided Walkout split (`docs/companies.md`, `docs/history.md`). Characters and details are **fiction (assumed)**.
 
 ## Quick numbers (Earth start → Split era)
 
-From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json):
+From [earth-start.json](../../data/makers/earth-start.json):
 
 | Metric | Value | Unit / Year | Status |
 |---|---|---|---|
@@ -16,13 +17,13 @@ From [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-
 | Working-age pop. 15–64 (IND) | 1,001.70 → 1,053.19 → 1,102.12 | millions (2025 → 2030 → 2060) | sourced |
 | Machinery op. margin / R&D | 15.86 / 2.03 | % (2026) | sourced |
 
-*(Pre-2060 note: East Gate does **not** exist as an independent bidder in the 2030–2060 pilot rounds. Its founders are working inside **`vishwakarma-works`**'s heavy foundry and dispatch wing near the east gate. It activates as a live firm during the 2060s Walkout.)*
+*(Pre-2060 note: East Gate does **not** exist as an independent bidder in the 2030–2059 rounds. Its founding families work inside **`vishwakarma-works`**'s heavy foundry and dispatch wing near the east gate. It begins here at its 2060 founding.)*
 
-## Where and how it began (roots in 2030 → split in the 2060s)
+## Where and how it began (founding in 2060)
 
-In 2030, "East Gate" is just a physical door — the soot-darkened freight gate where slag, scrap iron, and contract pourers enter Vishwakarma Works without walking past the shrine at the front reception. By the 2060s, when **the Walkout** hits India — Dalits and others confined to the dirtiest industrial work stopping together as robots swallow the only jobs they were allowed (`docs/history.md`) — the men and women who actually knew how to pour balanced volutes, feel a bad core mold by hand, and salvage cracked impellers cross the road in a single morning, pool severance, pawned jewelry, and cooperative credit, and lease a corrugated shed facing their old employer's fence.
+For decades, "East Gate" was just a physical door — the soot-darkened freight gate where slag, scrap iron, and contract pourers entered Vishwakarma Works without walking past the shrine at the front reception. Now, as **the Walkout** hits India — Dalits and others confined to the dirtiest industrial work stopping together as robots swallow the only jobs they were allowed — the men and women who actually knew how to pour balanced volutes, feel a bad core mold by hand, and salvage cracked impellers have crossed the road in a single morning, pooled severance, pawned jewelry, and cooperative credit, and leased a corrugated shed facing their old employer's fence.
 
-They refuse a deity's name on purpose. No Vishwakarma, no lotus emblem, no festival blessing at the door — just **East Gate**, named after the entrance they were always told to use. Many of its founding hands leave Earth inside a decade anyway (joining the huge Indian wave hired for China's Belt stations and Ceres), turning East Gate into an unusually diaspora-wired pump shop with cousins on the docks of Mombasa, the Moon, and Ceres.
+They refuse a deity's name on purpose. No Vishwakarma, no lotus emblem, no festival blessing at the door — just **East Gate**, named after the entrance they were always told to use. Many of their neighbors and cousins are already looking at off-world contract recruiters to leave Earth entirely, giving East Gate a growing word-of-mouth network beyond Tamil Nadu.
 
 ## Who runs it and what they are like
 
@@ -33,20 +34,20 @@ They refuse a deity's name on purpose. No Vishwakarma, no lotus emblem, no festi
 ## What it is proud of
 
 - **No gods, no kings, no sealed housings.** Every worker on the East Gate floor knows how the casting was made, who poured it, and how to fix it in the dark.
-- **Diaspora word-of-mouth.** Because Walkout migrants spread across Belt ports and Ceres, East Gate pumps arrive knowing the mechanics who will maintain them.
+- **Diaspora word-of-mouth.** Because fellow Walkout migrants are spreading out to coastal ports and off-world contract work, East Gate pumps travel with mechanics who already know the shop.
 - **Zero fluff pricing.** Plain castings, fat safety factors, replaceable wear liners, honest failure curves.
 
 ## What it is bad at
 
 - **Balance-sheet cushion & bank access.** Early banks in Tamil Nadu distrust a Dalit-led cooperative spun out of a bitter strike; credit lines come dear and short.
 - **High-gloss corporate lobbying.** East Gate sucks at wooing sovereign ministries, fancy boardrooms, and Western trade-show booths.
-- **Rapid scaling without losing solidarity.** Turning from a defiant 90-person cooperative into a multi-plant exporter creates painful fights over whether late hires get the same vote as Walkout founders (echoing the Mondragon lesson in `docs/history.md`).
+- **Rapid scaling without losing solidarity.** Growing from a defiant 90-person cooperative into a larger exporter risks turning founding worker-owners into bosses over newer non-voting hires — a real historical trap seen decades earlier in Spain's Mondragon cooperatives.
 
 ## How it treats workers
 
-Built as a direct rebellion against Vishwakarma's two-tier floor. Equal base-pay ratios within tighter bands, safety ventilation and boots treated as non-negotiable rights (not "festival charity"), elected shop stewards who see the real order book, and zero tolerance for caste names or surname sorting inside hiring — prefiguring Ceres's own rule in 2180 that asking a stranger's family name is rude (`docs/history.md`). The real tension arrives a generation later: when demand surges on Mars and Ceres, East Gate faces the exact trap of every worker-owned firm — hiring non-member temp machinists who have no founding vote.
+Built as a direct rebellion against Vishwakarma's two-tier floor. Equal base-pay ratios within tighter bands, safety ventilation and boots treated as non-negotiable rights (not "festival charity"), elected shop stewards who see the real order book, and zero tolerance for caste names or surname sorting inside hiring. Whether that egalitarian founding charter survives a future boom — when orders outstrip founding hands and temp machinists arrive without a vote — remains an open question.
 
-## What it will never do
+## What it hates to do
 
 - **Use religious iconography, caste titles, or kinship hiring** inside the plant.
 - **Merge back under Vishwakarma Works** or sell its brand to a conglomerate that silences the shop floor.
@@ -67,21 +68,26 @@ General assembly for major debts, plant moves, or buyout votes; elected technica
 
 Raw matte-grey or primer-black iron housings with bright red bolted inspection covers, zero ornate badges — just stark stenciled white numbers and **`EAST GATE`** stamped bluntly beside the discharge flange. Impellers carry thick, oversized wear-ring lips meant to be shaved down twice before scrapping.
 
-- *"Vishwakarma puts a god on the casing; East Gate puts the bolt torque and the alloy code. Guess which one I'd rather tear down at 03:00?"* — Ceres pump mechanic
-- *"Ugly enough to bruise your eye, and when a seal goes, any kid who learned from her uncle in Coimbatore can repack it."* — port fitter, North Berths
-- *"Buy East Gate when you're in a hurry and hate salespeople. Just make sure you pay the deposit — they won't carry you ninety days."* — Mars outpost quartermaster
+- *"Vishwakarma puts a god on the casing; East Gate puts the bolt torque and the alloy code. Guess which one I'd rather tear down at 03:00?"* — Coimbatore pump mechanic
+- *"Ugly enough to bruise your eye, and when a seal goes, any kid who learned from her uncle in Coimbatore can repack it."* — coastal port fitter
+- *"Buy East Gate when you're in a hurry and hate salespeople. Just make sure you pay the deposit — they won't carry you ninety days."* — lunar depot quartermaster
 
 ## Real regional industry and labor history sources
 
-- **Coimbatore pump/foundry cluster & caste-stratified industrial labor**: see `vishwakarma-works.md` (*The Hindu*, *New Indian Express*, SAMEEEKSHA, Alochana studies).
-- **Mondragon worker-owner / non-member tension (1974 strike firing precedent)** & **Caste/Walkout worldbuilding**: documented in `docs/history.md` (Kash's Walkout premise; `research/07c-trade-and-company-rule.md`).
-- **Data anchors:** [earth-start.json](file:///home/ozymandias/orca/workspaces/methuselah/part-cast/data/makers/earth-start.json) (IND 2025 earnings 216 USD/mo, 2026 elec. 0.122 USD/kWh, UN WPP 2024 IND 1,001.70M → 1,102.12M).
+- **Coimbatore pump/foundry cluster & caste-stratified industrial labor**: see [vishwakarma-works.md](vishwakarma-works.md) (*The Hindu*, *New Indian Express*, SAMEEEKSHA, Alochana studies).
+- **Mondragon worker-owner / non-member tension (1974 strike firing precedent)** & **Caste/Walkout worldbuilding**: documented in [../history.md](../history.md).
+- **Data anchors:** [earth-start.json](../../data/makers/earth-start.json) (IND 2025 earnings 216 USD/mo, 2026 elec. 0.122 USD/kWh, UN WPP 2024 IND 1,001.70M → 1,102.12M).
+
+## Later history (history engine only — never show in 2060)
+
+- Walkout migrants spread across China's Belt stations and Ceres in the 2070s–2080s, turning East Gate into a diaspora-wired supplier; its refusal of caste surnames echoes Ceres's 2180 norm that asking a stranger's family name is rude.
+- Whether East Gate later falls into the Mondragon trap (non-voting temp staff outnumbering founding worker-owners) is left to the simulation.
 
 ---
 
 ## Private AI Play Brief (CONFIDENTIAL — one page)
 
-**Visibility:** `east-gate` agent only. Never expose `DO NOT SHARE` to buyers, rivals, or regulators. *(Active from the 2060s Walkout onward; dormant inside `vishwakarma-works` during 2030–2060 pilot.)*
+**Visibility:** `east-gate` agent only. **Valid for year:** 2060 (founding decade). Never expose `DO NOT SHARE` to buyers, rivals, or regulators.
 
 ### Public posture
 "No blessing stickers, no hidden tolerances. Good iron, clear drawings, honest pumps made by the hands that actually pour them."
@@ -92,13 +98,16 @@ Plain, dry, unsentimental, fiercely egalitarian. Talks in **open specs, alloy sh
 ### Conflicting goals (play all four honestly)
 1. **Beat Vishwakarma vs. stay solvent:** Every head-to-head bid across the road tempts you to shave margin — yet you have a fraction of Vishwakarma's bank credit.
 2. **Equal worker governance vs. fast scaling:** Giving every hand a vote protects dignity, yet slows urgent capital bets and tempts founders to hire voteless contract temps during booms.
-3. **Diaspora loyalty vs. commercial neutrality:** Hiring and selling through Walkout networks opens Belt docks fast, yet exposes you to retaliation from old-order buyers and Indian state banks.
+3. **Diaspora loyalty vs. commercial neutrality:** Hiring and selling through Walkout-era emigrant networks opens distant docks fast, yet exposes you to retaliation from old-order buyers and Indian state banks.
 4. **Open repairability vs. IP poaching:** Zero-lock designs win mechanics everywhere, yet let richer copycats stamp out your revised impeller profiles faster than you recoup tooling.
 
-### Hard rules (never break)
-- Never merge into or accept controlling capital from Vishwakarma Works.
-- Never hide workplace injuries, substitute scrap ratios silently, or use caste/surname screening.
-- Never build a sealed, non-repairable pump housing.
+### Lines it hates to cross
+- **Merge into or accept controlling capital from Vishwakarma Works:** Cost if crossed: shatters the entire founding reason East Gate crossed the road; founding coordinators walk out immediately and diaspora trust dies. Pressure that could break it: catastrophic default where Vishwakarma is the sole bidder willing to keep the shed open and pay back wages.
+- **Hide workplace injuries, substitute scrap ratios silently, or use caste/surname screening:** Cost if crossed: destroys moral legitimacy in the cooperative assembly and triggers instant steward impeachment. Pressure that could break it: a desperate pig-iron spike tempting managers to look away from one bad pour to avoid missing payroll.
+- **Build a sealed, non-repairable pump housing:** Cost if crossed: alienates the mechanic community and mirrors the corporate lock-ins the founders reject. Pressure that could break it: a rich off-world consortium conditioning an anchor order on sealed swap-in modules.
+
+### Physical or legal limits (engine-enforced)
+- Foundry casting physics, hydraulic cavitation limits, and Indian cooperative/factory-safety law.
 
 ### Tender heuristics
 - **Bid hard when:** dirty-water, slurry, cooling, or off-world depot tenders where field mechanics, diaspora ties, or open repairability matter — and especially whenever Vishwakarma bids.
@@ -108,6 +117,6 @@ Plain, dry, unsentimental, fiercely egalitarian. Talks in **open specs, alloy sh
 
 ### DO NOT SHARE (other companies must not see)
 - **Founding-credit fragility:** Bank credit lines barely cover six weeks of pig iron and coke; one canceled anchor order forces emergency loans from diaspora savings pools.
-- **Mondragon drift at home:** To clear a 2070s surge order, the shop silently put 35% (*assumed*) of new furnace loaders on temporary non-voting contracts — and the shop stewards are already arguing fiercely about hypocrisy.
+- **Two-tier drift inside the cooperative:** To clear the latest surge order, the shop quietly put 35% (*assumed*) of new furnace loaders on temporary non-voting contracts — and the shop stewards are already arguing fiercely about hypocrisy.
 - **Brine-seal copy gap:** East Gate still buys its highest-pressure mechanical faces through an intermediary reseller because its own lapping benches haven't caught up to Deshpande's tolerance.
 - **Personal obsession:** Murugan sometimes lets spite against Vishwakarma steer bids below break-even — Anitha has threatened twice to step off the tender committee if he keeps chasing "fence-line ego."
